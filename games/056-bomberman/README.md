@@ -2,6 +2,8 @@
 
 仕様書：[plan/games/056-bomberman.md](../../plan/games/056-bomberman.md)／実装計画：[plan/games/056-bomberman-implementation.md](../../plan/games/056-bomberman-implementation.md)
 
+状態：完了（2026-11-29 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
+
 爆弾を置いて壁を壊し、相手を爆風に巻き込んで最後の 1 人を目指す対戦。人間 1 人と CPU 3 人。参考作品からはメカニクスだけを採用し、名前・人物・見た目・音は独自に作る。
 
 ## 環境
