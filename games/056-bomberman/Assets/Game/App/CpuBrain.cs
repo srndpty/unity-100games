@@ -10,14 +10,20 @@ namespace Game.App
     /// 1 人の CPU。<see cref="Decide"/> を毎 Tick 呼び、人間の入力と同じ <see cref="FighterInput"/> を返す。
     /// 考え直すとき（間隔ごと、注意深い段階は危ないとき）に危険の地図を作り、
     /// 1. いるマスが危ないなら、燃える前に届く安全なマスへ逃げる
-    /// 2. 置く価値があり、置いた後の危険の地図でも燃える前に安全なマスへ逃げられるなら置いて逃げる
+    /// 2. 置く価値があり、置いた後の危険の地図でも燃える前に安全なマスへ逃げられるなら、その逃げ道を
+    ///    対戦の複製（<see cref="Match.Clone"/>）で本番の移動として再生し、生き残れるときだけ置いて逃げる
     /// 3. 安全に届くマスから、アイテム → 相手を狙う位置 → 壁を壊す位置 を選んで近づく
-    /// 道は「到着から離れるまでの間に燃えないマス」だけを通る。乱数は（試合シード × 座席 × CPU）の系列。
+    /// 道は幅優先の近似：各マスに最初に届いた経路だけを見て（待つ・回り道で後から通れる経路は見ない）、深さは <see cref="MaxDepth"/> マスまで。
+    /// 最初のマスは今の箱の位置から抜け出す Tick を向きごとに求め、抜け出す前に今のマスが燃えるなら、その向きへは逃げない。
+    /// 2 マス目からは「1 マスの Tick ± 余裕」の滞在の見込みに燃えないマスだけを通る。乱数は（試合シード × 座席 × CPU）の系列。
     /// </summary>
     public sealed class CpuBrain
     {
-        /// <summary>道を探す深さ（マス）。</summary>
+        /// <summary>道を探す深さ（マス）。これより遠い逃げ場・目的地は見ない。</summary>
         public const int MaxDepth = 16;
+
+        /// <summary>逃げられないとした置き場所を覚えておく Tick（盤が変わらなくても、炎が消えるなどで逃げられるようになるので見直す）。</summary>
+        public const int NoEscapeTtl = 60;
 
         private readonly CpuProfile _profile;
         private readonly RandomSeries _random;
@@ -27,9 +33,11 @@ namespace Game.App
         private readonly List<BlastCell> _scan = new();
         private int[] _parent = Array.Empty<int>();
         private int[] _depth = Array.Empty<int>();
+        private int[] _enter = Array.Empty<int>();
         private readonly Queue<int> _queue = new();
         private readonly HashSet<int> _noEscape = new();
         private int _boardSignature = -1;
+        private int _noEscapeSince;
         private int _cooldown;
         private int _stuck;
         private Dir _lastMove;
@@ -49,6 +57,15 @@ namespace Game.App
 
         /// <summary>考え直した回数（テスト用）。</summary>
         public int Thoughts { get; private set; }
+
+        /// <summary>逃げられないとして外している置き場所の数（テスト用）。</summary>
+        internal int RememberedNoEscape => _noEscape.Count;
+
+        /// <summary>置く前の再生で、逃げ切れないとして置くのをやめた回数（テスト用）。</summary>
+        internal int RejectedByReplay { get; private set; }
+
+        /// <summary>覚えておく期限が切れて、逃げられないとした置き場所を見直した回数（テスト用）。</summary>
+        internal int NoEscapeExpiries { get; private set; }
 
         public FighterInput Decide(Match match)
         {
@@ -106,15 +123,21 @@ namespace Game.App
                 return false;
             }
 
-            // 2. 置く
-            if (match.CheckPlace(Seat) == PlaceVerdict.None && WorthBombing(match, me) && _random.Chance(_profile.BombChance))
+            // 2. 置く。見積もりで逃げ道が見つかっても、本番の移動で再生して逃げ切れなければ置かず、しばらくその場所を外す
+            ForgetStaleSpots(match);
+            if (match.CheckPlace(Seat) == PlaceVerdict.None && !_noEscape.Contains(here) && WorthBombing(match, me) && _random.Chance(_profile.BombChance))
             {
                 _what.Compute(match, _profile.ChainAware, here, me.Range);
-                if (Route(match, me, _what, here, Purpose.Shelter, bombedStart: true)) { return true; }
+                if (Route(match, me, _what, here, Purpose.Shelter, bombedStart: true))
+                {
+                    if (SurvivesBombing(match, _path)) { return true; }
+                    RejectedByReplay++;
+                    _noEscape.Add(here);
+                    _path.Clear();
+                }
             }
 
-            // 3. 近づく。置く位置を目指すなら、そこに置いて逃げられるかを先に確かめ、逃げられない位置は盤が変わるまで外す
-            ForgetStaleSpots(match);
+            // 3. 近づく。置く位置を目指すなら、そこに置いて逃げられるかを先に確かめ、逃げられない位置はしばらく外す
             for (var attempt = 0; attempt < 4; attempt++)
             {
                 if (!Route(match, me, _danger, here, Purpose.Forage)) { break; }
@@ -134,9 +157,21 @@ namespace Game.App
             return false;
         }
 
-        /// <summary>壁・爆弾の数が変わったら、逃げられないとした位置を忘れる。</summary>
+        /// <summary>
+        /// 逃げられないとした位置を忘れる：壁・爆弾の数が変わったとき（逃げ道が開いた・塞がった）と、
+        /// <see cref="NoEscapeTtl"/> Tick たったとき（爆弾の位置だけが変わった・炎が消えた・火力が伸びたなど、数では分からない変化）。
+        /// </summary>
         private void ForgetStaleSpots(Match match)
         {
+            if (_noEscape.Count > 0 && match.Tick - _noEscapeSince >= NoEscapeTtl)
+            {
+                NoEscapeExpiries++;
+                _noEscape.Clear();
+                _noEscapeSince = match.Tick;
+            }
+
+            if (_noEscape.Count == 0) { _noEscapeSince = match.Tick; }
+
             var soft = 0;
             for (var cell = 0; cell < match.Arena.CellCount; cell++)
             {
@@ -156,10 +191,15 @@ namespace Game.App
             return walls > 0 || rivals > 0 || (near > 0 && _profile.Cornering);
         }
 
-        /// <summary>そのマスに置いたとき、そこから燃える前に安全なマスへ逃げられるか（着いた時点から数える近似）。道は上書きする。</summary>
+        /// <summary>
+        /// 目的地を選ぶための見積もり：そのマスに置いたとき、そこから燃える前に安全なマスへ逃げられるか（着いた時点から数える近似）。道は上書きする。
+        /// 候補ごとに時刻順の予測を作ると重いので、今の盤で各爆弾を導火線どおりに走査する近似の地図を使う。
+        /// 実際に置くときは、時刻順の予測と本番の移動の再生で確かめ直す（<see cref="Think"/> の 2）。
+        /// </summary>
         private bool CanEscapeAfterBombing(Match match, Fighter me, int cell)
         {
-            _what.Compute(match, _profile.ChainAware, cell, me.Range);
+            if (match.BombAt(cell) != null) { return false; }
+            _what.Compute(match, chain: false, cell, me.Range);
             return Route(match, me, _what, cell, Purpose.Shelter, bombedStart: true);
         }
 
@@ -175,7 +215,71 @@ namespace Game.App
             Linger,
         }
 
-        private static int StepTicks(Match match) => (Units.Tile + match.Config.Speed - 1) / match.Config.Speed;
+        private static int StepTicks(Match match) => (Units.Tile + match.Rules.Speed - 1) / match.Rules.Speed;
+
+        /// <summary>
+        /// 今の箱の位置から、<paramref name="dir"/> の隣のマスへ中心が移るまでの Tick の見込み。
+        /// 直交するずれ（通路の中心へそろえる分）と、進む向きの境界までの距離を足して速さで割る（切り上げ）。
+        /// </summary>
+        internal static int ExitTicks(Match match, Fighter me, Dir dir)
+        {
+            var speed = match.Rules.Speed;
+            var cx = me.Body.X + (Units.Tile / 2);
+            var cy = me.Body.Y + (Units.Tile / 2);
+            var col = me.Column;
+            var row = me.Row;
+            int along, across;
+            switch (dir)
+            {
+                case Dir.Right:
+                    along = ((col + 1) * Units.Tile) - cx;
+                    across = Math.Abs(me.Body.Y - (row * Units.Tile));
+                    break;
+                case Dir.Left:
+                    along = cx - (col * Units.Tile) + 1;
+                    across = Math.Abs(me.Body.Y - (row * Units.Tile));
+                    break;
+                case Dir.Up:
+                    along = ((row + 1) * Units.Tile) - cy;
+                    across = Math.Abs(me.Body.X - (col * Units.Tile));
+                    break;
+                default:
+                    along = cy - (row * Units.Tile) + 1;
+                    across = Math.Abs(me.Body.X - (col * Units.Tile));
+                    break;
+            }
+
+            return (Math.Max(1, along) + across + speed - 1) / speed;
+        }
+
+        /// <summary>今いるマスから燃える前の安全なマスへの道があるか（テスト用。道は上書きする）。</summary>
+        internal bool CanReachShelter(Match match)
+        {
+            var me = match.Fighters[Seat];
+            _danger.Compute(match, _profile.ChainAware);
+            return Route(match, me, _danger, match.Arena.Index(me.Column, me.Row), Purpose.Shelter);
+        }
+
+        /// <summary>
+        /// 今のマスに置いて <paramref name="path"/> をたどったとき、本番の移動（<see cref="Match.Step"/>）で生き残るかを、
+        /// 対戦の複製で置いた爆弾が爆発して炎が消えるまで再生して確かめる。ほかの人物は動かず置かないとする。
+        /// </summary>
+        internal bool SurvivesBombing(Match match, IReadOnlyList<int> path)
+        {
+            var sim = match.Clone();
+            var route = new List<int>(path);
+            var inputs = new FighterInput[Match.Seats];
+            var steps = sim.Rules.FuseTicks + sim.Rules.FireTicks + 2;
+            for (var t = 0; t < steps && !sim.IsOver; t++)
+            {
+                var me = sim.Fighters[Seat];
+                inputs[Seat] = new FighterInput(SteerAlong(sim, me, route), t == 0);
+                sim.Step(inputs);
+                if (!sim.Fighters[Seat].Alive) { return false; }
+            }
+
+            return sim.Fighters[Seat].Alive;
+        }
 
         /// <summary>
         /// 幅優先で道を探して <see cref="_path"/> に入れる。各マスの滞在の見込み（深さ × 1 マスの Tick ± 余裕）に燃えないマスだけを通る。
@@ -190,12 +294,14 @@ namespace Game.App
                 _depth = new int[arena.CellCount];
             }
 
+            if (_enter.Length != arena.CellCount) { _enter = new int[arena.CellCount]; }
             for (var i = 0; i < _parent.Length; i++) { _depth[i] = -1; }
             var stepTicks = StepTicks(match);
             var margin = (stepTicks / 2) + 2;
             _queue.Clear();
             _queue.Enqueue(start);
             _depth[start] = 0;
+            _enter[start] = 0;
             _parent[start] = -1;
             var best = -1;
             var bestScore = int.MinValue;
@@ -203,7 +309,7 @@ namespace Game.App
             {
                 var cell = _queue.Dequeue();
                 var depth = _depth[cell];
-                var arrive = depth == 0 ? 0 : ((depth - 1) * stepTicks) + (stepTicks / 2);
+                var arrive = _enter[cell];
                 var score = Score(match, me, danger, cell, depth, arrive, purpose, bombedStart && cell == start);
                 if (score > bestScore)
                 {
@@ -221,11 +327,22 @@ namespace Game.App
                     var next = arena.Index(c, r);
                     if (_depth[next] >= 0 || arena.TileAt(next) != Tile.Floor || match.BombAt(next) != null) { continue; }
 
+                    // 最初のマスは今の箱の位置から抜け出す Tick を求め、抜け出すまで今のマスが燃えないこと
+                    int enter;
+                    if (cell == start)
+                    {
+                        enter = ExitTicks(match, me, dir);
+                        if (danger.Overlaps(start, 1, enter + 2)) { continue; }
+                    }
+                    else
+                    {
+                        enter = _enter[cell] + stepTicks;
+                    }
+
                     // 入ってから離れるまで（中心がこのマスにある間 ± 余裕）燃えない
-                    var enter = Math.Max(1, (depth * stepTicks) + (stepTicks / 2) - margin);
-                    var leave = ((depth + 1) * stepTicks) + (stepTicks / 2) + margin;
-                    if (danger.Overlaps(next, enter, leave)) { continue; }
+                    if (danger.Overlaps(next, Math.Max(1, enter - margin), enter + stepTicks + margin)) { continue; }
                     _depth[next] = depth + 1;
+                    _enter[next] = enter;
                     _parent[next] = cell;
                     _queue.Enqueue(next);
                 }
@@ -331,18 +448,20 @@ namespace Game.App
             return true;
         }
 
+        private Dir Steer(Match match, Fighter me) => SteerAlong(match, me, _path);
+
         /// <summary>道の次のマスの中心へ向かう向き。中心の近く（速さ未満）に着いたマスは道から外す。</summary>
-        private Dir Steer(Match match, Fighter me)
+        private static Dir SteerAlong(Match match, Fighter me, List<int> path)
         {
-            var speed = match.Config.Speed;
-            while (_path.Count > 0)
+            var speed = match.Rules.Speed;
+            while (path.Count > 0)
             {
-                var cell = _path[0];
+                var cell = path[0];
                 var dx = (match.Arena.Column(cell) * Units.Tile) - me.Body.X;
                 var dy = (match.Arena.Row(cell) * Units.Tile) - me.Body.Y;
                 if (Math.Abs(dx) < speed && Math.Abs(dy) < speed)
                 {
-                    _path.RemoveAt(0);
+                    path.RemoveAt(0);
                     continue;
                 }
 

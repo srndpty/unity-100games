@@ -96,7 +96,7 @@ namespace Game.Core.Tests
             match.Step(Lab.Idle());
             var cell = Lab.Cell(match, 3, 2);
             Assert.That(match.Arena.VisibleItem(cell), Is.EqualTo(Item.None), "まだ壁");
-            for (var i = 1; i < match.Config.FireTicks; i++)
+            for (var i = 1; i < match.Rules.FireTicks; i++)
             {
                 match.Step(Lab.Idle());
                 Assert.That(match.Arena.TileAt(cell), Is.EqualTo(Tile.Soft), $"{i} Tick 後");
@@ -304,7 +304,7 @@ namespace Game.Core.Tests
 
                     Assert.That(f.Placed, Is.EqualTo(own));
                     Assert.That(f.Placed, Is.LessThanOrEqualTo(f.Capacity));
-                    Assert.That(f.Range, Is.InRange(match.Config.InitialRange, match.Config.MaxRange));
+                    Assert.That(f.Range, Is.InRange(match.Rules.InitialRange, match.Rules.MaxRange));
                     if (!f.Alive) { continue; }
 
                     // 生きている人物は、通れないマスに重ならない

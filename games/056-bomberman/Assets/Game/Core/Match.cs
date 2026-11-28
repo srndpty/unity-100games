@@ -30,9 +30,9 @@ namespace Game.Core
         private readonly SeatGrid[] _grids;
         private int _nextBombId = 1;
 
-        private Match(MatchConfig config, Arena arena, Fighter[] fighters)
+        private Match(MatchRules rules, Arena arena, Fighter[] fighters)
         {
-            Config = config;
+            Rules = rules;
             _arena = arena;
             _fighters = fighters;
             _bombs = new List<Bomb>();
@@ -45,7 +45,7 @@ namespace Game.Core
 
         private Match(Match source)
         {
-            Config = source.Config;
+            Rules = source.Rules; // 変更できないので共有してよい
             _arena = source._arena.Clone();
             _fighters = new Fighter[Seats];
             for (var i = 0; i < Seats; i++) { _fighters[i] = source._fighters[i].Clone(); }
@@ -63,8 +63,8 @@ namespace Game.Core
             _grids = CreateGrids();
         }
 
-        /// <summary>検証済みの規則（複製）。書き換えても試合には効かない。</summary>
-        public MatchConfig Config { get; }
+        /// <summary>検証済みの規則（変更できない写し）。</summary>
+        public MatchRules Rules { get; }
 
         public Arena Arena => _arena;
 
@@ -91,20 +91,20 @@ namespace Game.Core
 
         public int Height => _arena.Height;
 
-        public int RemainingTicks => Math.Max(0, Config.TimeLimitTicks - Tick);
+        public int RemainingTicks => Math.Max(0, Rules.TimeLimitTicks - Tick);
 
         /// <summary>標準の盤で、シードから壁とアイテムを置いて 4 人を開始マスに置く。</summary>
         public static Match Create(MatchConfig config, int seed)
         {
-            var copy = Checked(config);
-            var arena = Arena.Generate(copy, seed);
+            var rules = Checked(config);
+            var arena = Arena.Generate(rules.ToConfig(), seed);
             var fighters = new Fighter[Seats];
             for (var seat = 0; seat < Seats; seat++)
             {
-                fighters[seat] = Spawn(copy, seat, Arena.SpawnColumn(arena.Width, seat), Arena.SpawnRow(arena.Height, seat));
+                fighters[seat] = Spawn(rules, seat, Arena.SpawnColumn(arena.Width, seat), Arena.SpawnRow(arena.Height, seat));
             }
 
-            return new Match(copy, arena, fighters);
+            return new Match(rules, arena, fighters);
         }
 
         /// <summary>
@@ -115,7 +115,7 @@ namespace Game.Core
         public static Match FromMap(MatchConfig config, params string[] rows)
         {
             if (rows == null || rows.Length < 3) { throw new ArgumentException("地図は 3 行以上です。", nameof(rows)); }
-            var copy = Checked(config);
+            var rules = Checked(config);
             var height = rows.Length;
             var width = rows[0].Length;
             var arena = new Arena(width, height);
@@ -139,25 +139,25 @@ namespace Game.Core
                         case 'b': arena.SetItem(cell, Item.Bomb); break;
                         case '.': break;
                         case >= '0' and <= '3':
-                            fighters[ch - '0'] = Spawn(copy, ch - '0', column, row);
+                            fighters[ch - '0'] = Spawn(rules, ch - '0', column, row);
                             break;
                         default: throw new ArgumentException($"地図の文字 '{ch}' は使えません。", nameof(rows));
                     }
                 }
             }
 
-            return new Match(copy, arena, fighters);
+            return new Match(rules, arena, fighters);
         }
 
-        private static MatchConfig Checked(MatchConfig config)
+        private static MatchRules Checked(MatchConfig config)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
             var errors = config.Validate();
             if (errors.Count > 0) { throw new ArgumentException("設定が範囲外です: " + string.Join(" / ", errors), nameof(config)); }
-            return config.Copy();
+            return new MatchRules(config);
         }
 
-        private static Fighter Spawn(MatchConfig config, int seat, int column, int row) => new(seat)
+        private static Fighter Spawn(MatchRules config, int seat, int column, int row) => new(seat)
         {
             Present = true,
             Alive = true,
@@ -169,12 +169,12 @@ namespace Game.Core
         public Match Clone() => new(this);
 
         /// <summary>
-        /// 場面を作るために爆弾を置く（テスト・撮影の決まった場面）。始める前（Tick 0）だけで、置ける数の上限は見ない。
+        /// 場面を作るために爆弾を置く（テスト・撮影の決まった場面）。始める前（Tick 0）か予測用の複製（<see cref="Forecast"/>）だけで、置ける数の上限は見ない。
         /// 床で爆弾の無いマスに限る。重なっている人物には通過の印を付ける。
         /// </summary>
         public Bomb AddBomb(int owner, int column, int row, int fuse, int range)
         {
-            if (Tick != 0) { throw new InvalidOperationException("爆弾を直接置けるのは始める前だけです。"); }
+            if (Tick != 0 && !IsForecast) { throw new InvalidOperationException("爆弾を直接置けるのは始める前（か予測用の複製）だけです。"); }
             if (owner < 0 || owner >= Seats || !_fighters[owner].Present) { throw new ArgumentOutOfRangeException(nameof(owner)); }
             if (!_arena.InBounds(column, row)) { throw new ArgumentOutOfRangeException(nameof(column)); }
             if (fuse < 1 || range < 1) { throw new ArgumentOutOfRangeException(nameof(fuse), "導火線と火力は 1 以上です。"); }
@@ -236,6 +236,7 @@ namespace Game.Core
         /// <summary>1 Tick 進める。<paramref name="inputs"/> は座席の順（足りない座席は入力なし）。決着の後は何もしない。</summary>
         public void Step(IReadOnlyList<FighterInput> inputs)
         {
+            if (IsForecast) { throw new InvalidOperationException("予測用の複製は Step で進めません（AdvanceBoard を使う）。"); }
             _events.Clear();
             if (IsOver) { return; }
             if (inputs == null) { throw new ArgumentNullException(nameof(inputs)); }
@@ -255,7 +256,7 @@ namespace Game.Core
                 if (!f.Alive || seat >= inputs.Count || inputs[seat].Move == Dir.None) { continue; }
                 var dir = inputs[seat].Move;
                 var body = f.Body;
-                FighterMotion.Move(_grids[seat], ref body, dir, Config.Speed, Config.CornerAssist);
+                FighterMotion.Move(_grids[seat], ref body, dir, Rules.Speed, Rules.CornerAssist);
                 var moved = Math.Abs(body.X - f.Body.X) + Math.Abs(body.Y - f.Body.Y);
                 f.Facing = dir;
                 f.Moved = moved > 0;
@@ -273,29 +274,14 @@ namespace Game.Core
                 var cell = _arena.Index(f.Column, f.Row);
                 var item = _arena.VisibleItem(cell);
                 if (item == Item.None) { continue; }
-                if (item == Item.Fire) { f.Range = Math.Min(Config.MaxRange, f.Range + 1); }
-                else { f.Capacity = Math.Min(Config.MaxBombs, f.Capacity + 1); }
+                if (item == Item.Fire) { f.Range = Math.Min(Rules.MaxRange, f.Range + 1); }
+                else { f.Capacity = Math.Min(Rules.MaxBombs, f.Capacity + 1); }
                 _arena.SetItem(cell, Item.None);
                 _events.Add(new MatchEvent(MatchEventKind.ItemTaken, seat, cell: cell, item: item));
             }
 
-            // 4. 炎を進める
-            for (var cell = 0; cell < _arena.CellCount; cell++)
-            {
-                var fire = _arena.Fire(cell);
-                if (fire <= 0) { continue; }
-                _arena.SetFire(cell, fire - 1);
-                if (fire - 1 == 0 && _arena.IsBreaking(cell))
-                {
-                    _arena.SetBreaking(cell, false);
-                    _arena.SetTile(cell, Tile.Floor);
-                    var item = _arena.ItemUnder(cell);
-                    if (item != Item.None) { _events.Add(new MatchEvent(MatchEventKind.ItemRevealed, cell: cell, item: item)); }
-                }
-            }
-
-            // 5. 導火線と連鎖
-            ResolveChain();
+            // 4. 炎を進める・5. 導火線と連鎖
+            AdvanceFireAndFuses();
 
             // 6. 倒れる
             for (var seat = 0; seat < Seats; seat++)
@@ -320,13 +306,69 @@ namespace Game.Core
                 IsOver = true;
                 Winner = alive == 1 ? last : -1;
             }
-            else if (Tick >= Config.TimeLimitTicks)
+            else if (Tick >= Rules.TimeLimitTicks)
             {
                 IsOver = true;
                 TimedOut = true;
             }
 
             if (IsOver) { _events.Add(new MatchEvent(MatchEventKind.Ended, Winner)); }
+        }
+
+        /// <summary>1 Tick の 4・5（炎を進めて燃え終わった壁を床にし、導火線を進めて連鎖を解く）。予測（<see cref="AdvanceBoard"/>）と同じ処理。</summary>
+        private void AdvanceFireAndFuses()
+        {
+            for (var cell = 0; cell < _arena.CellCount; cell++)
+            {
+                var fire = _arena.Fire(cell);
+                if (fire <= 0) { continue; }
+                _arena.SetFire(cell, fire - 1);
+                if (fire - 1 == 0 && _arena.IsBreaking(cell))
+                {
+                    _arena.SetBreaking(cell, false);
+                    _arena.SetTile(cell, Tile.Floor);
+                    var item = _arena.ItemUnder(cell);
+                    if (item != Item.None) { _events.Add(new MatchEvent(MatchEventKind.ItemRevealed, cell: cell, item: item)); }
+                }
+            }
+
+            ResolveChain();
+        }
+
+        /// <summary>予測用の複製か（<see cref="Forecast"/>）。</summary>
+        public bool IsForecast { get; private set; }
+
+        /// <summary>
+        /// 予測用の複製を作る。盤だけを Tick ごとに進め（<see cref="AdvanceBoard"/>）、爆弾をいつでも足せる（<see cref="AddBomb"/>）。
+        /// 人物の入力・移動・取得・倒れる・決着は扱わないので、<see cref="Step"/> は使えない。
+        /// </summary>
+        public Match Forecast() => new(this) { IsForecast = true };
+
+        /// <summary>
+        /// 予測用：本番の 1 Tick の 4・5 だけを進める（炎の残り・燃え終わった壁を床にする・導火線と連鎖）。
+        /// 炎や壁の跡・焼けたアイテムの跡は本番と同じ時刻に変わるので、後の爆風は消えた障害物の跡を通る。
+        /// 人物は動かず倒れず、<see cref="Tick"/> と決着も変えない。
+        /// </summary>
+        public void AdvanceBoard()
+        {
+            if (!IsForecast) { throw new InvalidOperationException("盤だけを進めるのは予測用の複製（Forecast）だけです。"); }
+            _events.Clear();
+            AdvanceFireAndFuses();
+        }
+
+        /// <summary>盤に燃えているマスか、置かれた爆弾が残っているか（予測を続ける必要があるか）。</summary>
+        public bool HasPendingBlasts
+        {
+            get
+            {
+                if (_bombs.Count > 0) { return true; }
+                for (var cell = 0; cell < _arena.CellCount; cell++)
+                {
+                    if (_arena.IsBurning(cell)) { return true; }
+                }
+
+                return false;
+            }
         }
 
         private void Place(int seat)
@@ -339,7 +381,7 @@ namespace Game.Core
             }
 
             var f = _fighters[seat];
-            var bomb = Put(seat, _arena.Index(f.Column, f.Row), Config.FuseTicks, f.Range);
+            var bomb = Put(seat, _arena.Index(f.Column, f.Row), Rules.FuseTicks, f.Range);
             _events.Add(new MatchEvent(MatchEventKind.BombPlaced, seat, bomb.Id, bomb.Cell));
         }
 
@@ -400,7 +442,7 @@ namespace Game.Core
                 foreach (var hit in _scan)
                 {
                     var cell = hit.Cell;
-                    _arena.SetFire(cell, Math.Max(_arena.Fire(cell), Config.FireTicks));
+                    _arena.SetFire(cell, Math.Max(_arena.Fire(cell), Rules.FireTicks));
                     _events.Add(new MatchEvent(MatchEventKind.Flame, bomb.Owner, bomb.Id, cell));
                     switch (hit.Stop)
                     {
@@ -460,11 +502,39 @@ namespace Game.Core
             return rank;
         }
 
-        /// <summary>以後の進行を決める状態全てのハッシュ（規則の指紋を含む）。</summary>
+        /// <summary>
+        /// 盤だけのハッシュ（マス・アイテム・壊れる途中・炎・爆弾）。人物と Tick は含めない。
+        /// 予測（<see cref="Forecast"/>）を進めた盤と本番の盤が同じかを安く比べるのに使う。<paramref name="excludeBombId"/> の爆弾は数えない。
+        /// </summary>
+        public uint BoardHash(int excludeBombId = 0)
+        {
+            var h = StateHash.Start();
+            for (var cell = 0; cell < _arena.CellCount; cell++)
+            {
+                h.Mix(((int)_arena.TileAt(cell) * 8) + ((int)_arena.ItemUnder(cell) * 2) + (_arena.IsBreaking(cell) ? 1 : 0));
+                h.Mix(_arena.Fire(cell));
+            }
+
+            foreach (var b in _bombs)
+            {
+                if (b.Id == excludeBombId) { continue; }
+                h.Mix(b.Cell);
+                h.Mix(b.Fuse);
+                h.Mix(b.Range);
+            }
+
+            return h.Value;
+        }
+
+        /// <summary>
+        /// 以後の進行を決める試合の状態全てのハッシュ（規則の指紋を含む）。
+        /// 描画のための <see cref="Fighter.Moved"/>・<see cref="Fighter.Walked"/> と、CPU の判断の状態（App の <c>CpuBrain</c>）は含めない。
+        /// CPU の判断の状態まで含めた識別子ではない（CPU は前の Tick に動けたか（Moved）も見るので、CPU 込みの再現はシードと入力の列で確かめる）。
+        /// </summary>
         public uint Hash()
         {
             var h = StateHash.Start();
-            Config.MixInto(ref h);
+            Rules.MixInto(ref h);
             h.Mix(Tick);
             h.Mix(IsOver);
             h.Mix(Winner);

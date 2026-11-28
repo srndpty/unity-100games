@@ -68,8 +68,15 @@ namespace Game.Unity
                 flow.StepTicks(1);
             }
 
+            if (flow.Screen != FlowScreen.Playing || !flow.IsRunning || !flow.Match!.Fighters[BombFlow.HumanSeat].Alive)
+            {
+                throw new InvalidOperationException($"対戦中の場面になりません（{flow.Screen}、決着 {flow.Match?.IsOver}）");
+            }
+
             await Shoot("04_playing", "対戦中（花火玉・火花・壊れる木箱・道具）");
+            var pausedAt = flow.Match.Tick;
             Press(InputButton.Cancel);
+            if (flow.Screen != FlowScreen.Paused || flow.Match.Tick != pausedAt) { throw new InvalidOperationException("一時停止になりません"); }
             await Shoot("05_pause", "一時停止");
 
             // 連鎖の場面：一時停止からタイトルへ戻り、決まった盤で始める

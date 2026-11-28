@@ -152,15 +152,46 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void 設定は複製して使い後から書き換えても効かない()
+        public void 渡した設定を後から書き換えても試合に効かない()
         {
             var config = Lab.Config();
             var match = Match.Create(config, 1);
             config.Speed = 100;
+            config.FuseTicks = 0;
             match.Step(Lab.Only(0, Dir.Right));
             Assert.That(match.Fighters[0].Body.X, Is.EqualTo(256 + 15));
-            Assert.That(match.Config, Is.Not.SameAs(config));
+            Assert.That(match.Rules.Speed, Is.EqualTo(15));
+            Assert.That(match.Rules.FuseTicks, Is.EqualTo(150));
             Assert.Throws<ArgumentNullException>(() => Match.Create(null!, 1));
+        }
+
+        [Test]
+        public void 公開する規則は変更できない()
+        {
+            // 公開の口は読み取りだけ（setter も公開のフィールドもない）なので、検証を通らない値を試合の途中に入れられない
+            var type = typeof(MatchRules);
+            Assert.That(type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance), Is.Empty);
+            foreach (var p in type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                Assert.That(p.SetMethod, Is.Null, p.Name);
+            }
+
+            Assert.That(typeof(Match).GetProperty("Config"), Is.Null, "書き換えられる設定は公開しない");
+        }
+
+        [Test]
+        public void 規則から作った設定を書き換えても元の試合と複製に効かない()
+        {
+            var match = Match.Create(Lab.Config(), 1);
+            var clone = match.Clone();
+            var derived = clone.Rules.ToConfig();
+            derived.FuseTicks = 30;
+            derived.Speed = 0;
+            Assert.That(clone.Rules.FuseTicks, Is.EqualTo(150));
+            Assert.That(match.Rules.Speed, Is.EqualTo(15));
+            clone.Step(Lab.Only(0, Dir.Right));
+            match.Step(Lab.Only(0, Dir.Right));
+            Assert.That(clone.Hash(), Is.EqualTo(match.Hash()), "複製と元は同じ規則で進む");
         }
 
         [Test]

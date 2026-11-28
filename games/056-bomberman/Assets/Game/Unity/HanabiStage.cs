@@ -77,7 +77,7 @@ namespace Game.Unity
                 if (tile == Tile.Soft && arena.IsBreaking(cell))
                 {
                     // 燃えて崩れる木箱：残りの炎に合わせて小さく、赤く
-                    var left = Mathf.Clamp01(arena.Fire(cell) / (float)match.Config.FireTicks);
+                    var left = Mathf.Clamp01(arena.Fire(cell) / (float)match.Rules.FireTicks);
                     block.transform.localScale = Vector3.one * (0.55f + (0.45f * left));
                     block.color = new Color(1f, 0.45f + (0.4f * left), 0.3f, 1f);
                 }

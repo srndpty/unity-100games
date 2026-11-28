@@ -2,9 +2,9 @@
     "Product": "HanabiPlaza",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "eef251bc37d14bc08f2c46a0c9a3d0bd",
+    "BuildGuid": "a42d50c64c4f445b88ce0d4329ad2523",
     "Seed": 1,
-    "CapturedAtUtc": "2026-11-28T15:12:45.8698763Z",
+    "CapturedAtUtc": "2026-11-28T16:13:17.1039976Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -37,13 +37,13 @@
         },
         {
             "File": "04_playing.jpg",
-            "Sha256": "0f9f07bafc8643e943894fcd74fa1b07b18cf346fde228949674f31bcf011016",
-            "Note": "対戦中（花火玉・火花・壊れる木箱・道具） (tick=841, hash=0xE93C0278)"
+            "Sha256": "1d35c8b3786d63df41585d572df02a5fedc73bf7e9f238c6b5c041a0c4409c54",
+            "Note": "対戦中（花火玉・火花・壊れる木箱・道具） (tick=841, hash=0x67538C51)"
         },
         {
             "File": "05_pause.jpg",
-            "Sha256": "bdc905d5354f0b874f7dd2609b3828abd779eca0259ebf99a73767d47a205bb3",
-            "Note": "一時停止 (tick=841, hash=0xE93C0278)"
+            "Sha256": "c48a04ca7849c1963f765068a56a7178eef84dcb9bf118e54e7dedee7fff6aba",
+            "Note": "一時停止 (tick=841, hash=0x67538C51)"
         },
         {
             "File": "06_chain.jpg",
@@ -57,8 +57,8 @@
         },
         {
             "File": "08_result.jpg",
-            "Sha256": "0bf8f49ecd665cb7f9d8bcd31a34e8648002be19e2107d4132fbd28a9161df4a",
-            "Note": "結果（順位） (tick=1533, hash=0xD5D1F090)"
+            "Sha256": "529973b693c56890e87839b234467dd4701576143a19386cea4cfaff3857120a",
+            "Note": "結果（順位） (tick=3308, hash=0x17222BBE)"
         }
     ]
 }

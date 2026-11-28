@@ -46,7 +46,7 @@ namespace Game.App.Tests
             danger.Compute(match, chain: true);
             var below = match.Arena.Index(5, 1);
             Assert.That(danger.Start(below), Is.EqualTo(60), "連鎖で 60 Step 目");
-            Assert.That(danger.End(below), Is.EqualTo(60 + match.Config.FireTicks - 1));
+            Assert.That(danger.End(below), Is.EqualTo(60 + match.Rules.FireTicks - 1));
             danger.Compute(match, chain: false);
             Assert.That(danger.Start(below), Is.EqualTo(600), "連鎖を見ないなら導火線どおり");
             Assert.That(danger.IsDangerous(match.Arena.Index(1, 1)), Is.False);
@@ -65,9 +65,9 @@ namespace Game.App.Tests
             danger.Compute(match, chain: true);
             var fire = match.Arena.Index(3, 1);
             Assert.That(danger.Start(fire), Is.EqualTo(1));
-            Assert.That(danger.End(fire), Is.EqualTo(match.Config.FireTicks - 1), "今 FireTicks 残り → Step FireTicks − 1 まで");
+            Assert.That(danger.End(fire), Is.EqualTo(match.Rules.FireTicks - 1), "今 FireTicks 残り → Step FireTicks − 1 まで");
             danger.Compute(match, chain: true, extraCell: match.Arena.Index(1, 1), extraRange: 1);
-            Assert.That(danger.Start(match.Arena.Index(1, 1)), Is.EqualTo(match.Config.FuseTicks), "仮定の爆弾のマス");
+            Assert.That(danger.Start(match.Arena.Index(1, 1)), Is.EqualTo(match.Rules.FuseTicks), "仮定の爆弾のマス");
         }
 
         [TestCase(CpuLevel.Weak)]
@@ -102,6 +102,85 @@ namespace Game.App.Tests
                 "#########");
             var (placed, _) = Run(match, level, 600);
             Assert.That(placed, Is.Zero);
+            Assert.That(match.Fighters[0].Alive, Is.True);
+        }
+
+        private static Match Corridor() => Map(
+            "#########",
+            "#1#######",
+            "#########",
+            "#.......#",
+            "#.#.#.#.#",
+            "#...0...#",
+            "#########");
+
+        [Test]
+        public void 出発マスを離れる前に燃えるなら隣が安全でも逃げ道にしない()
+        {
+            // (5,1) の爆弾は 5 Step 目に (4,1) を燃やす。マスの中心から左の (3,1) へ移るには 9 Tick かかる
+            var match = Corridor();
+            match.AddBomb(1, 5, 1, 5, 1);
+            var brain = new CpuBrain(0, Profile(CpuLevel.Normal), 1);
+            Assert.That(CpuBrain.ExitTicks(match, match.Fighters[0], Dir.Left), Is.EqualTo(9));
+            Assert.That(brain.CanReachShelter(match), Is.False, "隣の (3,1) は燃えないが、着く前に今のマスで倒れる");
+        }
+
+        [Test]
+        public void マスの途中にいるなら抜け出す向きごとの時間で判定する()
+        {
+            // 左へ 7 Tick 歩くと、中心が (3,1) との境界まで 24 単位（2 Tick）。爆弾は残り 5 で今のマスを燃やす
+            var match = Corridor();
+            match.AddBomb(1, 5, 1, 12, 1);
+            var inputs = new FighterInput[Match.Seats];
+            inputs[0] = new FighterInput(Dir.Left, false);
+            for (var t = 0; t < 7; t++) { match.Step(inputs); }
+            var me = match.Fighters[0];
+            Assert.That(me.Column, Is.EqualTo(4));
+            Assert.That(CpuBrain.ExitTicks(match, me, Dir.Left), Is.EqualTo(2));
+            Assert.That(CpuBrain.ExitTicks(match, me, Dir.Right), Is.GreaterThan(9), "右へは遠い");
+            var brain = new CpuBrain(0, Profile(CpuLevel.Normal), 1);
+            Assert.That(brain.CanReachShelter(match), Is.True, "左へは燃える前に抜け出せる");
+        }
+
+        [Test]
+        public void 置く前の再生は逃げ切れない道を拒否し逃げ切れる道を通す()
+        {
+            var match = Map(
+                "#########",
+                "#1#######",
+                "#########",
+                "#.......#",
+                "#.#.#.#+#",
+                "#......0#",
+                "#########");
+            var brain = new CpuBrain(0, Profile(CpuLevel.Normal), 1);
+            int Cell(int c, int r) => match.Arena.Index(c, r);
+            Assert.That(brain.SurvivesBombing(match, new[] { Cell(6, 1) }), Is.False, "火力 2 の中で止まる");
+            Assert.That(brain.SurvivesBombing(match, new[] { Cell(6, 1), Cell(5, 1), Cell(5, 2) }), Is.True, "柱の陰へ曲がる");
+            Assert.That(match.Bombs.Count, Is.Zero, "再生は複製で行い、元の試合は変えない");
+        }
+
+        [Test]
+        public void 逃げられないとした置き場所は期限が切れたら見直す()
+        {
+            var match = Map(
+                "#########",
+                "#1#######",
+                "#########",
+                "#0+.....#",
+                "#########");
+            var brain = new CpuBrain(0, Profile(CpuLevel.Strong), 1);
+            var inputs = new FighterInput[Match.Seats];
+            var placed = 0;
+            for (var t = 0; t < 400; t++)
+            {
+                inputs[0] = brain.Decide(match);
+                if (inputs[0].Bomb) { placed++; }
+                match.Step(inputs);
+            }
+
+            Assert.That(placed, Is.Zero, "見直しても逃げられないので置かない");
+            Assert.That(brain.NoEscapeExpiries, Is.GreaterThanOrEqualTo(400 / CpuBrain.NoEscapeTtl - 1), "期限ごとに見直す");
             Assert.That(match.Fighters[0].Alive, Is.True);
         }
 
@@ -186,9 +265,9 @@ namespace Game.App.Tests
             Assert.That(a.Ticks, Is.EqualTo(b.Ticks));
 
             // 整数だけで書いているので .NET と Mono（Unity）で一致する
-            Assert.That(a.Hash, Is.EqualTo(0x0EE8D649u), $"{a.Ticks} Tick、勝者 {a.Winner}");
-            Assert.That(a.Ticks, Is.EqualTo(4123));
-            Assert.That(a.Winner, Is.EqualTo(2));
+            Assert.That(a.Hash, Is.EqualTo(0x47F8A738u), $"{a.Ticks} Tick、勝者 {a.Winner}");
+            Assert.That(a.Ticks, Is.EqualTo(8798));
+            Assert.That(a.Winner, Is.EqualTo(3));
         }
 
         [Test]

@@ -71,6 +71,73 @@ namespace Game.Core
 
             return e;
         }
+    }
+
+    /// <summary>
+    /// 検証済みの規則の写し（変更できない）。<see cref="Match"/> は作るときに設定からこれを作って持ち、複製とも共有する。
+    /// 設定アセットから読むための書き換えられる <see cref="MatchConfig"/> とは分ける（作った後に設定を書き換えても、検証を通らない値を入れても試合に効かない）。
+    /// </summary>
+    public sealed class MatchRules
+    {
+        internal MatchRules(MatchConfig config)
+        {
+            SoftWallPercent = config.SoftWallPercent;
+            FireItems = config.FireItems;
+            BombItems = config.BombItems;
+            InitialRange = config.InitialRange;
+            MaxRange = config.MaxRange;
+            InitialBombs = config.InitialBombs;
+            MaxBombs = config.MaxBombs;
+            FuseTicks = config.FuseTicks;
+            FireTicks = config.FireTicks;
+            Speed = config.Speed;
+            CornerAssist = config.CornerAssist;
+            TimeLimitTicks = config.TimeLimitTicks;
+        }
+
+        public int SoftWallPercent { get; }
+
+        public int FireItems { get; }
+
+        public int BombItems { get; }
+
+        public int InitialRange { get; }
+
+        public int MaxRange { get; }
+
+        public int InitialBombs { get; }
+
+        public int MaxBombs { get; }
+
+        /// <summary>置いた Tick を含めて、この Tick 目に爆発する。</summary>
+        public int FuseTicks { get; }
+
+        /// <summary>爆風のマスが燃える Tick 数（爆発した Tick を含む）。</summary>
+        public int FireTicks { get; }
+
+        /// <summary>移動の速さ（単位/Tick）。</summary>
+        public int Speed { get; }
+
+        public int CornerAssist { get; }
+
+        public int TimeLimitTicks { get; }
+
+        /// <summary>同じ値の設定（新しい試合を同じ規則で作るとき）。</summary>
+        public MatchConfig ToConfig() => new()
+        {
+            SoftWallPercent = SoftWallPercent,
+            FireItems = FireItems,
+            BombItems = BombItems,
+            InitialRange = InitialRange,
+            MaxRange = MaxRange,
+            InitialBombs = InitialBombs,
+            MaxBombs = MaxBombs,
+            FuseTicks = FuseTicks,
+            FireTicks = FireTicks,
+            Speed = Speed,
+            CornerAssist = CornerAssist,
+            TimeLimitTicks = TimeLimitTicks,
+        };
 
         /// <summary>規則の指紋（状態のハッシュに混ぜる）。</summary>
         internal void MixInto(ref TileMotion.StateHash hash)

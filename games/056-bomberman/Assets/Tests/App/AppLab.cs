@@ -12,10 +12,32 @@ namespace Game.App.Tests
         public sealed class Tally
         {
             public int[] Placed { get; } = new int[Match.Seats];
+
+            /// <summary>倒れたマスに自分の爆風が届いていた（自分だけ・他人と重なったの両方）。</summary>
             public int[] SelfKills { get; } = new int[Match.Seats];
+
+            /// <summary>倒れたマスに届いていたのが自分の爆風だけ。</summary>
+            public int[] OwnOnly { get; } = new int[Match.Seats];
+
+            /// <summary>倒れたマスに届いていたのが他人の爆風だけ。</summary>
+            public int[] OthersOnly { get; } = new int[Match.Seats];
+
+            /// <summary>倒れたマスに自分と他人の爆風が重なっていた。</summary>
+            public int[] Mixed { get; } = new int[Match.Seats];
+
+            /// <summary>倒した数（倒れたマスに届いていた爆風の持ち主の、本人以外の全員に 1 ずつ）。</summary>
+            public int[] Kills { get; } = new int[Match.Seats];
+
+            /// <summary>壊した壁の数。</summary>
+            public int[] Walls { get; } = new int[Match.Seats];
+
+            /// <summary>生き残った Tick 数（倒れた Tick、生き残りは試合の長さ）。</summary>
+            public int[] Survived { get; } = new int[Match.Seats];
+
             public int[] Ranks { get; } = new int[Match.Seats];
             public int Winner { get; set; } = -1;
             public int Ticks { get; set; }
+            public bool TimedOut { get; set; }
             public uint Hash { get; set; }
         }
 
@@ -53,7 +75,10 @@ namespace Game.App.Tests
             }
         }
 
-        /// <summary>座席ごとの判断（null の座席は素朴な爆弾魔）で 1 試合を回す。</summary>
+        /// <summary>
+        /// 座席ごとの判断（null の座席は素朴な爆弾魔）で 1 試合を回す。
+        /// 爆風の持ち主は、燃えている間に届いた全員をマスごとのビットで持つ（最後の 1 人だけにしない。処理の順序に依らない）。
+        /// </summary>
         public static Tally Play(int seed, CpuProfile?[] profiles, int maxTicks = 10800, MatchConfig? config = null)
         {
             var match = Match.Create(config ?? new MatchConfig(), seed);
@@ -66,7 +91,7 @@ namespace Game.App.Tests
             }
 
             var tally = new Tally();
-            var owner = new int[match.Arena.CellCount];
+            var owners = new int[match.Arena.CellCount];
             var inputs = new FighterInput[Match.Seats];
             while (!match.IsOver && match.Tick < maxTicks)
             {
@@ -75,21 +100,44 @@ namespace Game.App.Tests
                 foreach (var e in match.Events)
                 {
                     if (e.Kind == MatchEventKind.BombPlaced) { tally.Placed[e.Seat]++; }
-                    if (e.Kind == MatchEventKind.Flame) { owner[e.Cell] = e.Seat; }
+                    if (e.Kind == MatchEventKind.Flame) { owners[e.Cell] |= 1 << e.Seat; }
+                    if (e.Kind == MatchEventKind.WallBroken) { tally.Walls[e.Seat]++; }
                 }
 
                 foreach (var e in match.Events)
                 {
                     if (e.Kind != MatchEventKind.Down) { continue; }
                     var f = match.Fighters[e.Seat];
-                    if (owner[match.Arena.Index(f.Column, f.Row)] == e.Seat) { tally.SelfKills[e.Seat]++; }
+                    var mask = owners[match.Arena.Index(f.Column, f.Row)];
+                    var own = 1 << e.Seat;
+                    if (mask == own) { tally.OwnOnly[e.Seat]++; }
+                    else if ((mask & own) == 0) { tally.OthersOnly[e.Seat]++; }
+                    else { tally.Mixed[e.Seat]++; }
+                    if ((mask & own) != 0) { tally.SelfKills[e.Seat]++; }
+                    for (var s = 0; s < Match.Seats; s++)
+                    {
+                        if (s != e.Seat && (mask & (1 << s)) != 0) { tally.Kills[s]++; }
+                    }
+                }
+
+                // 燃え終わったマスは持ち主を忘れる
+                for (var cell = 0; cell < owners.Length; cell++)
+                {
+                    if (!match.Arena.IsBurning(cell)) { owners[cell] = 0; }
                 }
             }
 
             tally.Winner = match.Winner;
             tally.Ticks = match.Tick;
+            tally.TimedOut = !match.IsOver || match.TimedOut;
             tally.Hash = match.Hash();
-            for (var s = 0; s < Match.Seats; s++) { tally.Ranks[s] = match.Rank(s); }
+            for (var s = 0; s < Match.Seats; s++)
+            {
+                tally.Ranks[s] = match.Rank(s);
+                var f = match.Fighters[s];
+                tally.Survived[s] = f.Alive ? match.Tick : f.DownTick;
+            }
+
             return tally;
         }
     }
