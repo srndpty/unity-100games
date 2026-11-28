@@ -1,4 +1,5 @@
 # 054 リーチ麻雀
+状態：完了（2026-11-28 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
 
 Unity 6000.6.9f1、2D URP、Windows x64。人間1人とCPU3人で四人打ちの東風戦を行う。
 

@@ -2,6 +2,8 @@
 
 仕様書：[plan/games/026-twin-stick.md](../../plan/games/026-twin-stick.md)　実装計画：[plan/games/026-twin-stick-implementation.md](../../plan/games/026-twin-stick-implementation.md)
 
+状態：完了（2026-11-28 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
+
 画面より広いアリーナで、キーで動きながらマウスで狙って撃ち、1 分間生き残る。敵は 3 種で、時間とともに湧く間隔が短くなる（最後は最初の 3 倍の頻度）。参考作品からはメカニクスだけを採用し、名称と見た目は独自に作る。
 
 ## 環境
