@@ -23,14 +23,17 @@ namespace Game.App
     /// <summary>
     /// 入力の意図。押下と解放を物理キーごとに送る（<see cref="Key"/> は同じ操作に割り当てた別のキーを区別する番号）。
     /// 押している移動キーは Flow がキーごとに持ち、一時停止・フォーカス喪失・画面の切り替えで空にする（035・037）。
+    /// <see cref="Time"/> は入力が起きた時刻（秒、<see cref="BombFlow.Advance"/> に渡す時計と同じ）。
+    /// 時刻を持たない意図（NaN。テスト・撮影・操縦役）は、当てはめた時点の時刻に起きたとする。
     /// </summary>
     public readonly struct Intent : IEquatable<Intent>
     {
-        public Intent(InputButton button, bool pressed, int key = 0)
+        public Intent(InputButton button, bool pressed, int key = 0, double time = double.NaN)
         {
             Button = button;
             Pressed = pressed;
             Key = key;
+            Time = time;
         }
 
         public InputButton Button { get; }
@@ -40,11 +43,14 @@ namespace Game.App
 
         public int Key { get; }
 
-        public static Intent Press(InputButton button, int key = 0) => new(button, true, key);
+        /// <summary>入力が起きた時刻（秒）。NaN なら時刻を持たない。</summary>
+        public double Time { get; }
 
-        public static Intent Release(InputButton button, int key = 0) => new(button, false, key);
+        public static Intent Press(InputButton button, int key = 0, double time = double.NaN) => new(button, true, key, time);
 
-        public bool Equals(Intent other) => Button == other.Button && Pressed == other.Pressed && Key == other.Key;
+        public static Intent Release(InputButton button, int key = 0, double time = double.NaN) => new(button, false, key, time);
+
+        public bool Equals(Intent other) => Button == other.Button && Pressed == other.Pressed && Key == other.Key && Time.Equals(other.Time);
 
         public override bool Equals(object? obj) => obj is Intent other && Equals(other);
 
@@ -76,7 +82,7 @@ namespace Game.App
         /// <summary>固定 Tick の数（1 秒あたり）。</summary>
         public const int TickRate = 60;
 
-        /// <summary>処理落ちしたフレームで進める Tick の上限。</summary>
+        /// <summary>1 フレームで進める Tick の上限（入力の反映と時計の進行で分け合う。超えた区間は進めずに飛ばす）。</summary>
         public int MaxTicksPerFrame { get; set; } = 8;
 
         /// <summary>試合の始めの「よーい」の Tick。この間は操作を受け付けない。</summary>

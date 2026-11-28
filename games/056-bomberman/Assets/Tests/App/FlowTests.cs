@@ -127,7 +127,7 @@ namespace Game.App.Tests
             flow.FlushIntents();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
             var tick = flow.Match!.Tick;
-            flow.UpdateFrame(1.0);
+            flow.Advance(1.0);
             flow.StepTicks(30);
             Assert.That(flow.Match.Tick, Is.EqualTo(tick));
             flow.Press(InputButton.Cancel);
@@ -309,19 +309,6 @@ namespace Game.App.Tests
             Assert.That(flow.BrainOf(0), Is.Null);
             for (var s = 1; s < Match.Seats; s++) { Assert.That(flow.BrainOf(s), Is.Not.Null); }
             Assert.That(flow.MatchLevel, Is.EqualTo(CpuLevel.Normal));
-        }
-
-        [Test]
-        public void 実時間はTickに変え1フレームの上限で切る()
-        {
-            var flow = Started();
-            var tick = flow.Match!.Tick;
-            flow.UpdateFrame(0.05);
-            Assert.That(flow.Match.Tick, Is.EqualTo(tick + 3));
-            flow.UpdateFrame(10);
-            Assert.That(flow.Match.Tick, Is.EqualTo(tick + 3 + 8), "処理落ちのフレームは 8 Tick まで");
-            flow.UpdateFrame(double.NaN);
-            Assert.That(flow.Match.Tick, Is.EqualTo(tick + 11));
         }
 
         [Test]

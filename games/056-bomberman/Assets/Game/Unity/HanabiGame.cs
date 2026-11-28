@@ -10,7 +10,8 @@ using UnityEngine.UIElements;
 namespace Game.Unity
 {
     /// <summary>
-    /// シーンの進行役。設定から <see cref="BombFlow"/> を作り、物理キーごとの押下と解放を <see cref="Intent"/> にして渡す（035・037・042）。
+    /// シーンの進行役。設定から <see cref="BombFlow"/> を作り、物理キーごとの押下と解放を、起きた時刻つきの <see cref="Intent"/> にして渡す（035・037・042）。
+    /// 毎フレーム、今の時刻で <see cref="BombFlow.Advance"/> を呼び、入力はその時刻を含む Tick に効く（フレームの長さに依らない、022）。
     /// Stage・HUD・効果音はその Tick の状態を写すだけ。撮影中は実時間でも入力でも進めず、台本が Tick を進める。
     /// </summary>
     public sealed class HanabiGame : MonoBehaviour
@@ -29,6 +30,9 @@ namespace Game.Unity
         private Font? _font;
         private int _hudVersion = -1;
         private bool _quitCalled;
+
+        /// <summary>入力の時刻と Flow の時計（<see cref="InputAction.CallbackContext.time"/> と同じ時計）。</summary>
+        public static double Now => Time.realtimeSinceStartupAsDouble;
 
         /// <summary>終了の処理（PlayMode テストでは差し替えてエディタを閉じない）。</summary>
         public static Action QuitHandler { get; set; } = Application.Quit;
@@ -115,7 +119,8 @@ namespace Game.Unity
 
         private void Update()
         {
-            if (!EvidenceCapture.IsRunning) { Flow.UpdateFrame(Time.timeScale > 0f ? Time.unscaledDeltaTime : 0); }
+            // 撮影中とテストで実時間を止めた間（timeScale 0）は時計で進めない（台本とテストが Tick を進める）
+            if (!EvidenceCapture.IsRunning && Time.timeScale > 0f) { Flow.Advance(Now); }
             if (Flow.QuitRequested && !_quitCalled)
             {
                 _quitCalled = true;
@@ -147,20 +152,23 @@ namespace Game.Unity
             _hud.Render(Flow);
         }
 
-        /// <summary>物理キーごとのアクション。押下と解放を、キーの番号つきで送る。</summary>
+        /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>
+        private static double EventTime(InputAction.CallbackContext context) => Math.Min(context.time, Now);
+
+        /// <summary>物理キーごとのアクション。押下と解放を、キーの番号と起きた時刻つきで送る。</summary>
         private void Bind(InputButton button, params string[] paths)
         {
             for (var key = 0; key < paths.Length; key++)
             {
                 var id = key;
                 var action = new InputAction($"{button}_{paths[key]}", InputActionType.Button, paths[key]);
-                action.performed += _ =>
+                action.performed += context =>
                 {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Press(button, id); }
+                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Press(button, id, EventTime(context)); }
                 };
-                action.canceled += _ =>
+                action.canceled += context =>
                 {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Release(button, id); }
+                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Release(button, id, EventTime(context)); }
                 };
                 _actions.Add(action);
             }

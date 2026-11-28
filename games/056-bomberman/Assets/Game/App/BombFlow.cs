@@ -23,9 +23,13 @@ namespace Game.App
 
     /// <summary>
     /// 画面の流れと、プレイヤーの操作を Core へ渡す窓口。人間は座席 0、CPU は座席 1〜3。
-    /// 入力は意図の列にため、フレームの始めに順に当てはめる。意図を当てはめて画面が変わったら、同じフレームにたまった残りの意図を捨てる。
+    /// 入力は意図の列にため、順に当てはめる。意図を当てはめて画面が変わったら、同じフレームにたまった残りの意図を捨てる。
     /// 押している移動キーはキーごとに持ち、最後に押したものの向きに進む。爆弾は押下を次の Tick の 1 回に変える。
-    /// 実時間を固定 Tick に変える。一時停止・フォーカス喪失・試合の外では Tick が止まる（044）。
+    /// 時刻と Tick の対応（022 の PrecisionFlow と同じ）：試合を始めた・再開した時刻を t0 とし、Tick n は区間 [t0 + (n−1)/60, t0 + n/60) を表す。
+    /// 時刻 τ の入力は、τ より前に終わる Tick を先に進めてから当てはめ、τ を含む区間の Tick から効く（<see cref="Advance"/>）。
+    /// どのフレームで届いても同じ Tick に効くので、フレームの長さに依らず同じ入力の列なら同じ結果になる（フレームの途中で押して離した移動も消えない）。
+    /// 1 フレームで進める Tick は入力の反映と時計の進行で合わせて <see cref="FlowSettings.MaxTicksPerFrame"/> まで。超えた区間は進めずに飛ばす（その間の時間はなかったことにする）が、入力は起きた順に全て当てはめる。
+    /// 一時停止・フォーカス喪失・試合の外では Tick が止まる（044）。テストと撮影は時計を使わず <see cref="StepTicks"/> で Tick を直接進める。
     /// 人間が倒れても決着まで観戦を続け、決定キーで早送り（1 Tick に <see cref="FlowSettings.FastForward"/> Step）を切り替える。
     /// </summary>
     public sealed class BombFlow
@@ -54,8 +58,11 @@ namespace Game.App
         private readonly CpuBrain?[] _brains = new CpuBrain?[Match.Seats];
         private readonly FighterInput[] _inputs = new FighterInput[Match.Seats];
         private int _nextSeed;
-        private double _accumulator;
         private bool _bombPending;
+        private double _now = double.NaN;
+        private double _origin;
+        private long _ticksDone;
+        private int _frameBudget;
 
         public BombFlow(MatchConfig config, CpuConfig cpu, int firstSeed, FlowSettings? settings = null)
         {
@@ -138,28 +145,58 @@ namespace Game.App
 
         public void Enqueue(Intent intent) => _intents.Enqueue(intent);
 
-        public void Press(InputButton button, int key = 0) => Enqueue(Intent.Press(button, key));
+        public void Press(InputButton button, int key = 0, double time = double.NaN) => Enqueue(Intent.Press(button, key, time));
 
-        public void Release(InputButton button, int key = 0) => Enqueue(Intent.Release(button, key));
+        public void Release(InputButton button, int key = 0, double time = double.NaN) => Enqueue(Intent.Release(button, key, time));
 
-        /// <summary>実時間で進める。たまった入力を順に当ててから、経過時間ぶんの Tick を進める（1 フレームの上限あり）。</summary>
-        public void UpdateFrame(double deltaSeconds)
+        /// <summary>
+        /// 1 フレームの処理：たまった入力を起きた順に、その時刻までの Tick を進めてから当てはめ、最後に <paramref name="now"/>（秒）までの Tick を進める。
+        /// 入力の時刻は今より後にしない。1 フレームで進める Tick の上限は入力の反映と時計の進行で分け合う。
+        /// </summary>
+        public void Advance(double now)
         {
-            FlushIntents();
-            if (!IsTicking || !HasFocus)
+            if (!double.IsFinite(now)) { return; }
+            if (double.IsNaN(_now)) { _now = now; }
+            _frameBudget = _settings.MaxTicksPerFrame;
+            while (_intents.Count > 0)
             {
-                _accumulator = 0;
-                return;
+                var intent = _intents.Dequeue();
+                var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _now;
+                AdvanceTo(time);
+                if (time > _now) { _now = time; }
+                var screen = Screen;
+                Apply(intent);
+                if (Screen != screen) { _intents.Clear(); }
             }
 
-            if (double.IsFinite(deltaSeconds) && deltaSeconds > 0) { _accumulator += deltaSeconds * FlowSettings.TickRate; }
-            var whole = Math.Floor(_accumulator);
-            _accumulator -= whole;
-            var ticks = whole > _settings.MaxTicksPerFrame ? _settings.MaxTicksPerFrame : (int)whole;
-            for (var i = 0; i < ticks; i++) { TickOnce(); }
+            AdvanceTo(now);
+            if (now > _now) { _now = now; }
         }
 
-        /// <summary>入力を当ててから Tick を進める（テスト・撮影）。</summary>
+        /// <summary>時刻 <paramref name="time"/> より前に終わる Tick を進める（このフレームの上限まで。超えた区間は飛ばす）。</summary>
+        private void AdvanceTo(double time)
+        {
+            if (!IsTicking || !HasFocus) { return; }
+            var elapsed = Math.Floor((time - _origin) * FlowSettings.TickRate);
+            if (elapsed <= _ticksDone) { return; }
+            var target = elapsed > long.MaxValue / 2 ? long.MaxValue / 2 : (long)elapsed;
+            if (target - _ticksDone > _frameBudget) { _ticksDone = target - _frameBudget; }
+            while (_ticksDone < target && IsTicking)
+            {
+                _ticksDone++;
+                _frameBudget--;
+                TickOnce();
+            }
+        }
+
+        /// <summary>時計を今の時刻から数え直す（試合を始めた・再開した）。</summary>
+        private void RestartClock()
+        {
+            _origin = double.IsNaN(_now) ? 0 : _now;
+            _ticksDone = 0;
+        }
+
+        /// <summary>時計を使わずに、入力を当ててから Tick を進める（テスト・撮影）。入力の時刻は見ない。</summary>
         public void StepTicks(int ticks)
         {
             FlushIntents();
@@ -473,7 +510,7 @@ namespace Game.App
         private void SetScreen(FlowScreen screen)
         {
             Screen = screen;
-            _accumulator = 0;
+            RestartClock();
             Version++;
         }
     }
