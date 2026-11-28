@@ -341,6 +341,12 @@
     <Project Path="games/057-worms/dotnet/Core.Tests/G057.Core.Tests.csproj" />
     <Project Path="games/057-worms/dotnet/Core/G057.Core.csproj" />
   </Folder>
+  <Folder Name="/058-4x/">
+    <Project Path="games/058-4x/dotnet/App.Tests/G058.App.Tests.csproj" />
+    <Project Path="games/058-4x/dotnet/App/G058.App.csproj" />
+    <Project Path="games/058-4x/dotnet/Core.Tests/G058.Core.Tests.csproj" />
+    <Project Path="games/058-4x/dotnet/Core/G058.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
