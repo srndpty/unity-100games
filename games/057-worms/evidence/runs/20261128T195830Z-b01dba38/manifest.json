@@ -1,0 +1,60 @@
+{
+    "Product": "MoleArtillery",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "bbd0dd58e55349c7bf29b835c29576ba",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-28T19:58:28.6503404Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "最初の 1 発は台本のキー入力、以後の人間のチームは操縦役（CPU と同じ撃ち方の選び方をキーの意図に変える）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "4d0fb988d98172b5f650cac24de880883e980036288bcb1268b333787182b37b",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "3418796f3cb1d13c21112803e2e815cfd6924013abe2df7c7d9aecc97435d9d4",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_aiming.jpg",
+            "Sha256": "03279663b4cde2a8d296dca7de9a39a858cb2696f80e98b03c5d07eac164c60b",
+            "Note": "狙いと溜め（照準と強さのゲージ） (turn=1, tick=112, hash=0xD1B66AC8)"
+        },
+        {
+            "File": "04_flight.jpg",
+            "Sha256": "f44fba2c18a3c9fa419ea63f73a20d41864f8da4fdf65e49b1d7a25556765253",
+            "Note": "弾の飛行（バズーカは風で流れる） (turn=1, tick=142, hash=0x2DF29671)"
+        },
+        {
+            "File": "05_crater.jpg",
+            "Sha256": "1f0da702ef439b2b48259481faf0b67c41499f180e6c7dc54f9854375649d52c",
+            "Note": "爆発で地形が削れた直後（閃光と穴） (turn=1, tick=276, hash=0xDF654E33)"
+        },
+        {
+            "File": "06_cpu_turn.jpg",
+            "Sha256": "9fb8997832aa168cf68ae1ea5d463f31873c73dbf04f4fa07ccaab8d2b0eea1c",
+            "Note": "CPU のターン（撃ち方を考え中） (turn=2, tick=303, hash=0x1D5AC5AF)"
+        },
+        {
+            "File": "07_pause.jpg",
+            "Sha256": "1a8937d886cf891757be25cdff063fe50957778d45154490fc704c529cd68402",
+            "Note": "一時停止 (turn=2, tick=303, hash=0x1D5AC5AF)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "8ad936e19aac0d00b5c50883217d01a565c7519ffa4cd4e72fb3818d6df9c9df",
+            "Note": "結果 (turn=26, tick=6353, hash=0xC06B9097)"
+        }
+    ]
+}

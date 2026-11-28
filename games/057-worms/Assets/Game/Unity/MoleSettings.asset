@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dacc951bc5f23d94ebcade0f7c2b91a4, type: 3}
+  m_Name: MoleSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.MoleSettings
+  TurnSeconds: 30
+  RetreatTicks: 180
+  MaxTurns: 60
+  MaxShotSpeed: 2300
+  PowerTicks: 60
+  Gravity: 20
+  WindAccel: 1
+  MaxWind: 10
+  BazookaRadius: 40
+  BazookaDamage: 50
+  GrenadeRadius: 40
+  GrenadeDamage: 50
+  ShotgunRadius: 12
+  ShotgunDamage: 25
+  DynamiteRadius: 60
+  DynamiteDamage: 75
+  KnockSpeed: 1400
+  CpuCandidates: 120
+  CpuEvalPerTick: 6
+  CpuThinkTicks: 45
+  CpuAimError: 2
+  CpuPowerError: 3
+  FinishTicks: 150
+  AimTicksPerDegree: 2
+  Volume: 0.05
