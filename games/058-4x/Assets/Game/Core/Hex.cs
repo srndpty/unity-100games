@@ -103,5 +103,11 @@ namespace Game.Core
 
         /// <summary>点対称の向かいのマス。</summary>
         public int Mirror(int index) => Count - 1 - index;
+
+        /// <summary>
+        /// 文明から見たマスの順番（文明 0 はそのまま、文明 1 は向かいの番号）。同点を「番号の小さい方」で決める所はこの順で比べ、
+        /// 点対称の地図で両方の文明が鏡写しに同じ決め方をする。
+        /// </summary>
+        public int Relative(int civ, int index) => civ == 0 ? index : Mirror(index);
     }
 }

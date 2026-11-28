@@ -134,6 +134,8 @@ namespace Game.Core
             Id = id;
             Explored = new bool[tiles];
             Visible = new bool[tiles];
+            SeenCityOwner = new int[tiles];
+            for (var i = 0; i < tiles; i++) { SeenCityOwner[i] = -1; }
             Research = Tech.None;
         }
 
@@ -159,6 +161,9 @@ namespace Game.Core
 
         internal bool[] Visible { get; private set; }
 
+        /// <summary>マスごとに、最後に見た都市の持ち主（都市を見ていなければ −1）。</summary>
+        internal int[] SeenCityOwner { get; private set; }
+
         public bool IsKnown(Tech t) => t == Tech.None || (Known & (1 << (int)t)) != 0;
 
         public int KnownCount
@@ -176,6 +181,7 @@ namespace Game.Core
             var c = (Civ)MemberwiseClone();
             c.Explored = (bool[])Explored.Clone();
             c.Visible = (bool[])Visible.Clone();
+            c.SeenCityOwner = (int[])SeenCityOwner.Clone();
             return c;
         }
     }

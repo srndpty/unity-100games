@@ -272,14 +272,13 @@ namespace Game.Core
             {
                 var start = map.Starts[civ];
                 match.Place(civ, Item.Settler, start);
+                var spot = -1;
                 foreach (var nb in rules.Board.Neighbors(start))
                 {
-                    if (Catalog.Of(map.Terrain[nb]).Passable)
-                    {
-                        match.Place(civ, Item.Warrior, nb);
-                        break;
-                    }
+                    if (Catalog.Of(map.Terrain[nb]).Passable && (spot < 0 || rules.Board.Relative(civ, nb) < rules.Board.Relative(civ, spot))) { spot = nb; }
                 }
+
+                match.Place(civ, Item.Warrior, spot);
             }
 
             match.BeginCivTurn(0);
@@ -376,38 +375,13 @@ namespace Game.Core
         public Dictionary<int, (int MovesLeft, int From)> Reachable(Unit unit)
         {
             if (unit == null) { throw new ArgumentNullException(nameof(unit)); }
-            var best = new Dictionary<int, (int MovesLeft, int From)> { [unit.Tile] = (unit.MovesLeft, -1) };
-            var open = new List<int> { unit.Tile };
-            while (open.Count > 0)
+            return Movement.Reachable(Board, unit.Tile, unit.MovesLeft, nb =>
             {
-                // 残りの移動力が最も多いマスから広げる（同点は番号の小さい方）
-                var pick = 0;
-                for (var i = 1; i < open.Count; i++)
-                {
-                    var a = best[open[i]].MovesLeft;
-                    var b = best[open[pick]].MovesLeft;
-                    if (a > b || (a == b && open[i] < open[pick])) { pick = i; }
-                }
-
-                var tile = open[pick];
-                open.RemoveAt(pick);
-                var moves = best[tile].MovesLeft;
-                if (moves <= 0) { continue; }
-                foreach (var nb in Board.Neighbors(tile))
-                {
-                    var info = Catalog.Of(_terrain[nb]);
-                    if (!info.Passable || UnitAt(nb) != null) { continue; }
-                    var city = CityAt(nb);
-                    if (city != null && city.Owner != unit.Owner) { continue; }
-                    var left = Math.Max(0, moves - info.MoveCost);
-                    if (NextToEnemy(nb, unit.Owner)) { left = 0; }
-                    if (best.TryGetValue(nb, out var old) && old.MovesLeft >= left) { continue; }
-                    best[nb] = (left, tile);
-                    if (!open.Contains(nb)) { open.Add(nb); }
-                }
-            }
-
-            return best;
+                var info = Catalog.Of(_terrain[nb]);
+                if (!info.Passable || UnitAt(nb) != null) { return 0; }
+                var city = CityAt(nb);
+                return city != null && city.Owner != unit.Owner ? 0 : info.MoveCost;
+            }, nb => NextToEnemy(nb, unit.Owner));
         }
 
         private bool NextToEnemy(int tile, int civ)
@@ -437,9 +411,7 @@ namespace Game.Core
             if (r != Rejection.None) { return Reject(civ, r, unitId); }
             var u = FindUnit(unitId)!;
             var reach = Reachable(u);
-            var path = new List<int>();
-            for (var t = target; t != u.Tile; t = reach[t].From) { path.Add(t); }
-            path.Reverse();
+            var path = Movement.Path(reach, target);
             var from = u.Tile;
             foreach (var step in path)
             {
@@ -606,6 +578,18 @@ namespace Game.Core
             return Rejection.None;
         }
 
+        /// <summary>命令を当てる（AI・人間の操作・操縦役の共通の入口）。</summary>
+        public Rejection Apply(int civ, Command command) => command.Kind switch
+        {
+            CommandKind.Move => Move(civ, command.Unit, command.Tile),
+            CommandKind.Attack => Attack(civ, command.Unit, command.Tile),
+            CommandKind.Found => Found(civ, command.Unit),
+            CommandKind.Produce => SetProduction(civ, command.City, command.Item),
+            CommandKind.Research => SetResearch(civ, command.Tech),
+            CommandKind.EndTurn => EndTurn(civ),
+            _ => Reject(civ, Rejection.InvalidValue),
+        };
+
         /// <summary>手番を終える：精算を段の順に行い、次の文明の手番（文明 1 の後なら次のターン、最後のターンならスコアで決着）。</summary>
         public Rejection EndTurn(int civ)
         {
@@ -743,13 +727,15 @@ namespace Game.Core
         private int SpawnTile(City c)
         {
             if (UnitAt(c.Tile) == null) { return c.Tile; }
+            var spot = -1;
             foreach (var nb in Board.Neighbors(c.Tile))
             {
                 var other = CityAt(nb);
-                if (Catalog.Of(_terrain[nb]).Passable && UnitAt(nb) == null && (other == null || other.Owner == c.Owner)) { return nb; }
+                if (!Catalog.Of(_terrain[nb]).Passable || UnitAt(nb) != null || (other != null && other.Owner != c.Owner)) { continue; }
+                if (spot < 0 || Board.Relative(c.Owner, nb) < Board.Relative(c.Owner, spot)) { spot = nb; }
             }
 
-            return -1;
+            return spot;
         }
 
         internal void RunGrowth(int civ)
@@ -810,6 +796,7 @@ namespace Game.Core
                 h.Mix(c.Eliminated);
                 foreach (var e in c.Explored) { h.Mix(e); }
                 foreach (var v in c.Visible) { h.Mix(v); }
+                foreach (var o in c.SeenCityOwner) { h.Mix(o); }
             }
 
             foreach (var u in _units)

@@ -7,7 +7,10 @@ namespace Game.Core.Tests
     /// <summary>テストの場面を作る補助。</summary>
     internal static class Lab
     {
-        public static GameConfig Config() => new();
+        /// <summary>
+        /// テストの計算の基準の設定：中心は 食 2・生 1、成長は 10 ＋ 人口 × 5（既定の値は試遊で替えるので、テストの数の計算は固定の値で書く）。
+        /// </summary>
+        public static GameConfig Config() => new() { CenterFood = 2, CenterProduction = 1, GrowthBase = 10, GrowthPerPop = 5 };
 
         public static Board Board => GameRules.From(Config()).Board;
 

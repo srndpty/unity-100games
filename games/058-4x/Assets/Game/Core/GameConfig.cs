@@ -30,8 +30,12 @@ namespace Game.Core
 
         /// <summary>人口 1 が食べる食料、成長に要る食料 = 基本 + 人口 × 1 人あたり。</summary>
         public int FoodPerPop = 2;
-        public int GrowthBase = 10;
-        public int GrowthPerPop = 5;
+        public int GrowthBase = 8;
+        public int GrowthPerPop = 4;
+
+        /// <summary>都市の中心のマスの最低の食料と生産。</summary>
+        public int CenterFood = 3;
+        public int CenterProduction = 2;
 
         /// <summary>穀物庫の食料・図書館の研究・人口 1 あたりの研究。</summary>
         public int GranaryFood = 2;
@@ -77,6 +81,8 @@ namespace Game.Core
             Range(nameof(FoodPerPop), FoodPerPop, 1, 5);
             Range(nameof(GrowthBase), GrowthBase, 1, 100);
             Range(nameof(GrowthPerPop), GrowthPerPop, 0, 50);
+            Range(nameof(CenterFood), CenterFood, 0, 10);
+            Range(nameof(CenterProduction), CenterProduction, 0, 10);
             Range(nameof(GranaryFood), GranaryFood, 0, 10);
             Range(nameof(LibraryScience), LibraryScience, 0, 20);
             Range(nameof(SciencePerPop), SciencePerPop, 0, 5);
@@ -111,6 +117,8 @@ namespace Game.Core
             FoodPerPop = c.FoodPerPop;
             GrowthBase = c.GrowthBase;
             GrowthPerPop = c.GrowthPerPop;
+            CenterFood = c.CenterFood;
+            CenterProduction = c.CenterProduction;
             GranaryFood = c.GranaryFood;
             LibraryScience = c.LibraryScience;
             SciencePerPop = c.SciencePerPop;
@@ -148,6 +156,8 @@ namespace Game.Core
         public int FoodPerPop { get; }
         public int GrowthBase { get; }
         public int GrowthPerPop { get; }
+        public int CenterFood { get; }
+        public int CenterProduction { get; }
         public int GranaryFood { get; }
         public int LibraryScience { get; }
         public int SciencePerPop { get; }
@@ -169,7 +179,7 @@ namespace Game.Core
         {
             foreach (var v in new[]
             {
-                Width, Height, Turns, Ruins, RuinScience, CityMinDistance, UnitSight, CitySight, FoodPerPop, GrowthBase, GrowthPerPop,
+                Width, Height, Turns, Ruins, RuinScience, CityMinDistance, UnitSight, CitySight, FoodPerPop, GrowthBase, GrowthPerPop, CenterFood, CenterProduction,
                 GranaryFood, LibraryScience, SciencePerPop, CityStrengthBase, CityStrengthPerPop, WallsPercent, CityHeal, UnitHeal,
                 UnitHealInCity, CapturedCityHp, DamageBase, DamageMin, DamageMax,
             })

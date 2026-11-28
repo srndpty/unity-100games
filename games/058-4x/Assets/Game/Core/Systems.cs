@@ -33,7 +33,7 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 都市の収穫と働くマス：中心（最低 食 2・生 1・研 1）＋ 人口の数だけ選んだ周りのマス ＋ 人口 × 研究 ＋ 建物。
+        /// 都市の収穫と働くマス：中心（食・生は設定の最低（既定 食 3・生 2）、研 1）＋ 人口の数だけ選んだ周りのマス ＋ 人口 × 研究 ＋ 建物。
         /// マスは食 × 3 ＋ 生 × 2 の大きい順（同点は食の多い順、さらにマスの番号の小さい順）。持ち主の技術で数える。
         /// </summary>
         public static (Yield Yield, int[] Worked) Harvest(Match match, City city)
@@ -42,7 +42,7 @@ namespace Game.Core
             if (city == null) { throw new ArgumentNullException(nameof(city)); }
             var rules = match.Rules;
             var center = TileYield(match, city.Tile, city.Owner);
-            var total = new Yield(Math.Max(2, center.Food), Math.Max(1, center.Production), 1);
+            var total = new Yield(Math.Max(rules.CenterFood, center.Food), Math.Max(rules.CenterProduction, center.Production), 1);
             var candidates = new List<(int Tile, Yield Y)>();
             foreach (var nb in match.Board.Neighbors(city.Tile))
             {
@@ -55,7 +55,7 @@ namespace Game.Core
                 var sb = (b.Y.Food * 3) + (b.Y.Production * 2);
                 if (sa != sb) { return sb.CompareTo(sa); }
                 if (a.Y.Food != b.Y.Food) { return b.Y.Food.CompareTo(a.Y.Food); }
-                return a.Tile.CompareTo(b.Tile);
+                return match.Board.Relative(city.Owner, a.Tile).CompareTo(match.Board.Relative(city.Owner, b.Tile));
             });
 
             var n = Math.Min(city.Pop, candidates.Count);
@@ -222,7 +222,63 @@ namespace Game.Core
         }
     }
 
-    /// <summary>視界：部隊と都市の周りを見えている・探索済みにする（遮蔽なし）。</summary>
+    /// <summary>
+    /// 移動の探索：残りの移動力が最も多い経路で広げる（足りなくても移動力が残っていれば 1 マスは入れる。支配地域に入ったら止まる）。
+    /// 入れるかと費用・支配地域は呼び出し側が決める（試合は本当の状態、<see cref="CivView"/> は見えている物だけで）。
+    /// </summary>
+    public static class Movement
+    {
+        /// <param name="cost">マスへ入る費用（0 は入れない）。</param>
+        /// <param name="zoc">入ったら止まるマスか（敵の戦える部隊の隣）。</param>
+        public static Dictionary<int, (int MovesLeft, int From)> Reachable(Board board, int start, int moves, Func<int, int> cost, Func<int, bool> zoc)
+        {
+            if (board == null) { throw new ArgumentNullException(nameof(board)); }
+            if (cost == null) { throw new ArgumentNullException(nameof(cost)); }
+            if (zoc == null) { throw new ArgumentNullException(nameof(zoc)); }
+            var best = new Dictionary<int, (int MovesLeft, int From)> { [start] = (moves, -1) };
+            var open = new List<int> { start };
+            while (open.Count > 0)
+            {
+                // 残りの移動力が最も多いマスから広げる（同点は番号の小さい方）
+                var pick = 0;
+                for (var i = 1; i < open.Count; i++)
+                {
+                    var a = best[open[i]].MovesLeft;
+                    var b = best[open[pick]].MovesLeft;
+                    if (a > b || (a == b && open[i] < open[pick])) { pick = i; }
+                }
+
+                var tile = open[pick];
+                open.RemoveAt(pick);
+                var left0 = best[tile].MovesLeft;
+                if (left0 <= 0) { continue; }
+                foreach (var nb in board.Neighbors(tile))
+                {
+                    var c = cost(nb);
+                    if (c <= 0) { continue; }
+                    var left = zoc(nb) ? 0 : Math.Max(0, left0 - c);
+                    if (best.TryGetValue(nb, out var old) && old.MovesLeft >= left) { continue; }
+                    best[nb] = (left, tile);
+                    if (!open.Contains(nb)) { open.Add(nb); }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>移動の探索の結果から、<paramref name="target"/> までの経路（始まりを除く）。</summary>
+        public static List<int> Path(Dictionary<int, (int MovesLeft, int From)> reach, int target)
+        {
+            if (reach == null) { throw new ArgumentNullException(nameof(reach)); }
+            var path = new List<int>();
+            if (!reach.ContainsKey(target)) { return path; }
+            for (var t = target; reach[t].From >= 0; t = reach[t].From) { path.Add(t); }
+            path.Reverse();
+            return path;
+        }
+    }
+
+    /// <summary>視界：部隊と都市の周りを見えている・探索済みにする（遮蔽なし）。見えた都市の持ち主を覚える。</summary>
     public static class Sight
     {
         public static void Update(Match match, int civ)
@@ -239,6 +295,11 @@ namespace Game.Core
             foreach (var city in match.Cities)
             {
                 if (city.Owner == civ) { Mark(board, c, city.Tile, match.Rules.CitySight); }
+            }
+
+            foreach (var city in match.Cities)
+            {
+                if (c.Visible[city.Tile]) { c.SeenCityOwner[city.Tile] = city.Owner; }
             }
         }
 
