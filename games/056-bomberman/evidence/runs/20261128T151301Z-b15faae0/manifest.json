@@ -1,0 +1,64 @@
+{
+    "Product": "HanabiPlaza",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "eef251bc37d14bc08f2c46a0c9a3d0bd",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-28T15:13:00.4970420Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人間の席は操縦役（強いの判断をキーの押下・解放に変える）"
+        },
+        {
+            "Key": "cpu",
+            "Value": "普通"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "be4e3725dbaf78d9db70c031048b91c6808bde1c2c91ab2caa74e05a767b9dde",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "728b109c65416a4663c9e864a96587e56092bb9010028ac4a34338f59c09b221",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_ready.jpg",
+            "Sha256": "c4b22fd0f80625216d9d60fb2bebf89103689e0bebbdcc2c0813ae76a2c9005b",
+            "Note": "よーい（操作を受け付けない） (tick=0, hash=0xB48AD5B9)"
+        },
+        {
+            "File": "04_playing.jpg",
+            "Sha256": "0f9f07bafc8643e943894fcd74fa1b07b18cf346fde228949674f31bcf011016",
+            "Note": "対戦中（花火玉・火花・壊れる木箱・道具） (tick=841, hash=0xE93C0278)"
+        },
+        {
+            "File": "05_pause.jpg",
+            "Sha256": "bdc905d5354f0b874f7dd2609b3828abd779eca0259ebf99a73767d47a205bb3",
+            "Note": "一時停止 (tick=841, hash=0xE93C0278)"
+        },
+        {
+            "File": "06_chain.jpg",
+            "Sha256": "e86ac98ecd2c3dd2bc503c0965776d641372d7545bcb65f2f55a27233d278e98",
+            "Note": "連鎖：左の玉の火花が 2 つの玉に届き、同じ Tick に 3 つ破裂する（木箱で止まる） (tick=30, hash=0xEB3BC9F7)"
+        },
+        {
+            "File": "07_spectate.jpg",
+            "Sha256": "769df73f9a788848d1cf4d25e59c3bfd9299101a6cdd92eafbed4f4a482bb932",
+            "Note": "やられた後の観戦（早送り） (tick=174, hash=0x20172266)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "0bf8f49ecd665cb7f9d8bcd31a34e8648002be19e2107d4132fbd28a9161df4a",
+            "Note": "結果（順位） (tick=1533, hash=0xD5D1F090)"
+        }
+    ]
+}
