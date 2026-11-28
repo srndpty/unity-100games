@@ -47,6 +47,12 @@ namespace Game.App.Tests
             public int Turns { get; set; }
             public int Ticks { get; set; }
             public bool ByTurnLimit { get; set; }
+
+            /// <summary>正式に決着したか（false は Tick の上限で打ち切った未決着。引き分けの Winner −1 と区別する）。</summary>
+            public bool Decided { get; set; }
+
+            /// <summary>着地の落下ダメージ（受けたチームごと。発生源は数えない）。</summary>
+            public int[] FallDamage { get; } = new int[2];
             public int[] DamageDealt { get; } = new int[2];
             public int[] SelfDamage { get; } = new int[2];
             public int[] Shots { get; } = new int[2];
@@ -72,16 +78,21 @@ namespace Game.App.Tests
                 if (cpus[team] != null) { cpus[team]!.Act(battle); }
                 else { naive[team]!.Act(battle); }
                 battle.Step();
+
+                // 爆発のダメージ（Damaged）は撃ったチームのターンの中で起きる（弾は落ち着き待ちの打ち切りで消える）ので、
+                // Step の前のターンのチームを発生源にする。ターンをまたぎうる落下ダメージは発生源を決めず、受けたチームで数える
                 foreach (var e in battle.World.Events)
                 {
                     if (e.Kind == WorldEventKind.Fired) { tally.Shots[battle.World.Worms[e.Worm].Team]++; }
+                    if (e.Kind == WorldEventKind.Landed && e.Amount > 0) { tally.FallDamage[battle.World.Worms[e.Worm].Team] += e.Amount; }
                     if (e.Kind != WorldEventKind.Damaged) { continue; }
                     var victim = battle.World.Worms[e.Worm].Team;
-                    if (victim == battle.ActiveTeam) { tally.SelfDamage[victim] += e.Amount; }
-                    else { tally.DamageDealt[battle.ActiveTeam] += e.Amount; }
+                    if (victim == team) { tally.SelfDamage[victim] += e.Amount; }
+                    else { tally.DamageDealt[team] += e.Amount; }
                 }
             }
 
+            tally.Decided = battle.IsOver;
             tally.Winner = battle.Winner;
             tally.Turns = battle.Turn;
             tally.Ticks = battle.Tick;

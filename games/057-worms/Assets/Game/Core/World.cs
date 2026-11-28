@@ -463,7 +463,10 @@ namespace Game.Core
             w.WalkDir = 0;
         }
 
-        /// <summary>落ち着き待ちの上限：弾を消し、全員の動きを止める（宙にいる人物は次に動くときに落ちる）。</summary>
+        /// <summary>
+        /// 落ち着き待ちの上限：弾を消し、全員の速度を 0 にする。接地は実際の地面で決め直す（宙にいる人物は接地にせず、次の Tick から落ち始める。宙で跳べない）。
+        /// 落ちた先の落下ダメージは次のターンの出来事で、今の人物が受ければ構えを打ち切る（ほかのダメージと同じ）。
+        /// </summary>
         public void ForceSettle()
         {
             _projectiles.Clear();
@@ -471,10 +474,20 @@ namespace Game.Core
             {
                 w.Vx = 0;
                 w.Vy = 0;
-                w.Grounded = true;
+                w.Grounded = w.Gone || Supported(w.Px, w.Py, R);
                 w.WalkDir = 0;
                 w.WalkAccum = 0;
             }
+        }
+
+        /// <summary>
+        /// 着地の落下ダメージ：下向きの速さ <paramref name="fallSpeed"/> が安全な速さを超えた分に比例し、端数は切り捨て
+        /// （超えた分 × 1 段あたりのダメージ ÷ 256。既定では超えた 64 単位ごとに 1）。安全な速さちょうどまでは 0。
+        /// </summary>
+        public static int FallDamage(BattleRules rules, int fallSpeed)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            return fallSpeed > rules.FallSafeSpeed ? (int)((long)(fallSpeed - rules.FallSafeSpeed) * rules.FallDamagePerStep / 256) : 0;
         }
 
         private int R => Rules.WormRadius;
@@ -546,7 +559,7 @@ namespace Game.Core
             if (w.Vy <= 0 && Supported(lastX, lastY, R))
             {
                 var fall = -w.Vy;
-                var damage = fall > Rules.FallSafeSpeed ? (int)((long)(fall - Rules.FallSafeSpeed) * Rules.FallDamagePerStep / 256) : 0;
+                var damage = FallDamage(Rules, fall);
                 w.Vx = 0;
                 w.Vy = 0;
                 w.Grounded = true;
@@ -817,6 +830,7 @@ namespace Game.Core
             foreach (var w in _worms)
             {
                 h.Mix(w.Id);
+                h.Mix(w.Team);
                 h.Mix(w.Hp);
                 h.Mix(w.X);
                 h.Mix(w.Y);
@@ -827,6 +841,7 @@ namespace Game.Core
                 h.Mix(w.Gone);
                 h.Mix((int)w.ExitReason);
                 h.Mix(w.WalkAccum);
+                h.Mix(w.WalkDir);
             }
 
             h.Mix(_projectiles.Count);

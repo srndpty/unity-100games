@@ -100,8 +100,11 @@ namespace Game.Core
     {
         public const int Teams = 2;
 
+        /// <summary>ターンの始めの狙い（規則の範囲に収める）。</summary>
+        public const int DefaultAim = 30;
+
         private readonly bool[] _eliminated;
-        private readonly int[] _nextIndex = new int[Teams];
+        private readonly int[] _lastWorm = { -1, -1 };
         private readonly Weapon[] _teamWeapon = new Weapon[Teams];
         private readonly List<BattleEvent> _events = new();
         private readonly int _seed;
@@ -127,7 +130,7 @@ namespace Game.Core
             Rules = source.Rules;
             _seed = source._seed;
             _eliminated = (bool[])source._eliminated.Clone();
-            Array.Copy(source._nextIndex, _nextIndex, Teams);
+            Array.Copy(source._lastWorm, _lastWorm, Teams);
             Array.Copy(source._teamWeapon, _teamWeapon, Teams);
             _activeHp = source._activeHp;
             Events = _events.AsReadOnly();
@@ -229,6 +232,13 @@ namespace Game.Core
         {
             if (world == null) { throw new ArgumentNullException(nameof(world)); }
             if (firstTeam < 0 || firstTeam >= Teams) { throw new ArgumentOutOfRangeException(nameof(firstTeam)); }
+            for (var team = 0; team < Teams; team++)
+            {
+                var any = false;
+                foreach (var w in world.Worms) { any |= w.Team == team && !w.Gone; }
+                if (!any) { throw new ArgumentException($"チーム {team} の人物がいません。", nameof(world)); }
+            }
+
             return new Battle(world, seed, firstTeam);
         }
 
@@ -285,13 +295,13 @@ namespace Game.Core
             return Rejection.None;
         }
 
-        /// <summary>武器を選ぶ（構えで、まだ撃っていないときだけ）。</summary>
+        /// <summary>武器を選ぶ（構えで、まだ撃っていないときだけ）。撃った後に同じ武器を選び直しても何も変えない（撃てる回数を戻さない）。</summary>
         public Rejection Select(int worm, Weapon weapon)
         {
             if (weapon < Weapon.Bazooka || weapon > Weapon.Dynamite) { return Reject(worm, Rejection.InvalidValue); }
             var r = Check(worm);
             if (r != Rejection.None) { return Reject(worm, r); }
-            if (ShotsFired > 0 && weapon != Weapon) { return Reject(worm, Rejection.WeaponLocked); }
+            if (ShotsFired > 0) { return weapon == Weapon ? Rejection.None : Reject(worm, Rejection.WeaponLocked); }
             Weapon = weapon;
             _teamWeapon[ActiveTeam] = weapon;
             ShotsLeft = weapon == Weapon.Shotgun ? Rules.ShotgunShots : 1;
@@ -431,31 +441,43 @@ namespace Game.Core
             _events.Add(new BattleEvent(BattleEventKind.Ended, team: winner));
         }
 
-        /// <summary>チームの次の残っている人物でターンを始める。風は（試合シード × ターン × 風）の系列から決める。</summary>
+        /// <summary>
+        /// チームの次の残っている人物でターンを始める。順番は人物の番号の順で、前回動かした人物の次から回り、取り除かれた人物を飛ばす
+        /// （残っている人の並びの添字で持つと、退場で添字の指す人がずれる）。狙いは 30 度を規則の範囲に収めた値。風は（試合シード × ターン × 風）の系列から決める。
+        /// </summary>
         private void BeginTurn(int team)
         {
             Turn++;
             ActiveTeam = team;
-            var members = new List<int>();
-            foreach (var w in World.Worms)
-            {
-                if (w.Team == team && !_eliminated[w.Id]) { members.Add(w.Id); }
-            }
-
-            var pick = members[_nextIndex[team] % members.Count];
-            _nextIndex[team] = (_nextIndex[team] % members.Count) + 1;
+            var pick = NextMember(team, _lastWorm[team]);
+            _lastWorm[team] = pick;
             ActiveWorm = pick;
             _activeHp = World.Worms[pick].Hp;
             Phase = TurnPhase.Aiming;
             PhaseTicks = Rules.TurnTicks;
             SettleTicks = 0;
-            Aim = 30;
+            Aim = IntMath.Clamp(DefaultAim, Rules.AimMin, Rules.AimMax);
             Weapon = _teamWeapon[team];
             ShotsLeft = Weapon == Weapon.Shotgun ? Rules.ShotgunShots : 1;
             ShotsFired = 0;
             var wind = RandomSeries.Derive(_seed, Turn, RandomPurpose.Wind);
             World.SetWind(wind.Range(-Rules.MaxWind, Rules.MaxWind));
             _events.Add(new BattleEvent(BattleEventKind.TurnStarted, pick, team));
+        }
+
+        /// <summary>チームの人物を番号の順に回り、<paramref name="last"/> の次の取り除かれていない人物（last が −1 なら最初の人物）。</summary>
+        private int NextMember(int team, int last)
+        {
+            var worms = World.Worms;
+            var n = worms.Count;
+            var start = last < 0 ? 0 : last + 1;
+            for (var k = 0; k < n; k++)
+            {
+                var w = worms[(start + k) % n];
+                if (w.Team == team && !_eliminated[w.Id]) { return w.Id; }
+            }
+
+            throw new InvalidOperationException($"チーム {team} に残っている人物がいません。");
         }
 
         /// <summary>以後の進行を決める状態全てのハッシュ。</summary>
@@ -478,7 +500,7 @@ namespace Game.Core
             h.Mix(Tick);
             h.Mix(_activeHp);
             foreach (var e in _eliminated) { h.Mix(e); }
-            foreach (var n in _nextIndex) { h.Mix(n); }
+            foreach (var n in _lastWorm) { h.Mix(n); }
             foreach (var w in _teamWeapon) { h.Mix((int)w); }
             return h.Value;
         }

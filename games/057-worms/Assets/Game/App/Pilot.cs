@@ -6,6 +6,7 @@ namespace Game.App
     /// <summary>
     /// 操縦役：人間のチームを CPU と同じ撃ち方の選び方（<see cref="ShotPlanner"/>）で動かし、キーの押下・解放の意図に変えて Flow に送る（撮影・テスト用）。
     /// 向きは ←→ を 1 Tick 押し、武器は数字のキー、狙いは ↑↓ を押し続け、強さは Space を押している長さで決める。実際のプレイと同じ入力の経路を通す。
+    /// CPU（<see cref="CpuGunner"/>）と同じく、世界が静かになってから考え始め、良い撃ち方が無ければいちばん近い相手へ歩いてからパスする。
     /// Tick ごとに 1 回 <see cref="Drive"/> を呼ぶ。
     /// </summary>
     public sealed class Pilot
@@ -18,6 +19,7 @@ namespace Game.App
         private InputButton? _holding;
         private bool _charging;
         private int _shots;
+        private int _approach;
 
         public Pilot(CpuSettings settings)
         {
@@ -41,10 +43,11 @@ namespace Game.App
             {
                 _serial = flow.MatchSerial;
                 _turn = battle.Turn;
-                _planner = new ShotPlanner(battle, _settings, flow.MatchSeed);
+                _planner = null;
                 _plan = null;
                 _charging = false;
                 _shots = 0;
+                _approach = -1;
             }
 
             if (battle.Phase == TurnPhase.Retreat)
@@ -55,7 +58,13 @@ namespace Game.App
             }
 
             if (battle.Phase != TurnPhase.Aiming) { return; }
-            if (!_planner!.Done)
+            if (_planner == null)
+            {
+                if (!battle.World.IsQuiet) { return; }
+                _planner = new ShotPlanner(battle, _settings, flow.MatchSeed);
+            }
+
+            if (!_planner.Done)
             {
                 _planner.Run(_settings.EvalPerTick);
                 return;
@@ -65,7 +74,17 @@ namespace Game.App
             var plan = _plan.Value;
             if (plan.Score < 1)
             {
+                if (_approach < 0) { _approach = Math.Max(1, _settings.ApproachTicks); }
+                if (_approach > 0)
+                {
+                    _approach--;
+                    Hold(CpuGunner.NearestEnemyDir(battle, battle.ActiveWorm) > 0 ? InputButton.Right : InputButton.Left, send);
+                    return;
+                }
+
+                Hold(null, send);
                 send(Intent.Press(InputButton.Skip));
+                send(Intent.Release(InputButton.Skip));
                 return;
             }
 

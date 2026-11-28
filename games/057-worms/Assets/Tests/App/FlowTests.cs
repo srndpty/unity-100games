@@ -281,5 +281,160 @@ namespace Game.App.Tests
             flow.Advance(10);
             Assert.That(flow.Battle.Tick, Is.EqualTo(tick + 11));
         }
+
+        /// <summary>CPU のターンへ進める（人間がパスし、CPU は考える間を長くして撃たない）。</summary>
+        private static BattleFlow AtCpuTurn()
+        {
+            var flow = Started(cpu: new CpuSettings { ThinkTicks = 600, Candidates = 1, ApproachTicks = 30 });
+            flow.Press(InputButton.Skip);
+            for (var i = 0; i < 2000 && flow.Battle!.ActiveTeam == 0; i++) { flow.StepTicks(1); }
+            Assert.That(flow.Battle!.ActiveTeam, Is.EqualTo(1));
+            return flow;
+        }
+
+        [Test]
+        public void CPUのターンに押したキーは次の人間のターンへ持ち越さない()
+        {
+            var flow = AtCpuTurn();
+            flow.Press(InputButton.Right);
+            flow.Press(InputButton.Up);
+            for (var i = 0; i < 3000 && flow.Battle!.ActiveTeam == 1; i++) { flow.StepTicks(1); }
+            var battle = flow.Battle!;
+            Assert.That(flow.IsHumanTurn, Is.True);
+            var me = battle.World.Worms[battle.ActiveWorm];
+            var x = me.X;
+            var aim = battle.Aim;
+            flow.StepTicks(20);
+            Assert.That(me.X, Is.EqualTo(x), "押したままでも歩かない");
+            Assert.That(battle.Aim, Is.EqualTo(aim), "狙いも動かない");
+
+            flow.Release(InputButton.Right);
+            flow.Press(InputButton.Right);
+            flow.StepTicks(20);
+            Assert.That(me.X, Is.GreaterThan(x), "押し直すと歩く");
+        }
+
+        [Test]
+        public void 人間のターンの終わりに押していたキーも次の人間のターンへ持ち越さない()
+        {
+            var flow = Started(cpu: new CpuSettings { ThinkTicks = 600, Candidates = 1, ApproachTicks = 30 });
+            flow.Press(InputButton.Left);
+            flow.StepTicks(5);
+            flow.Press(InputButton.Skip);
+            for (var i = 0; i < 4000 && !(flow.IsHumanTurn && flow.Battle!.Turn == 3); i++) { flow.StepTicks(1); }
+            var battle = flow.Battle!;
+            Assert.That(battle.Turn, Is.EqualTo(3));
+            var me = battle.World.Worms[battle.ActiveWorm];
+            var x = me.X;
+            flow.StepTicks(20);
+            Assert.That(me.X, Is.EqualTo(x));
+        }
+
+        [TestCase(InputButton.Weapon, false)]
+        [TestCase(InputButton.Weapon, true)]
+        [TestCase(InputButton.NextWeapon, false)]
+        public void 溜めている途中に武器を替えると溜めを取り消し離しても撃たない(InputButton change, bool same)
+        {
+            var flow = Started();
+            var battle = flow.Battle!;
+            Assert.That(battle.Weapon, Is.EqualTo(Weapon.Bazooka));
+            flow.Press(InputButton.Fire);
+            flow.StepTicks(10);
+            Assert.That(flow.IsCharging, Is.True);
+            var key = change == InputButton.Weapon ? (same ? (int)Weapon.Bazooka : (int)Weapon.Dynamite) : 0;
+            flow.Press(change, key);
+            flow.Release(change, key);
+            flow.StepTicks(1);
+            Assert.That(flow.IsCharging, Is.False, "武器を替えたら溜めを取り消す");
+            flow.Release(InputButton.Fire);
+            flow.StepTicks(2);
+            Assert.That(battle.ShotsFired, Is.Zero, "離しても撃たない（溜め始めの武器と違う武器を使わない）");
+            Assert.That(battle.World.Projectiles, Is.Empty);
+            Assert.That(battle.Phase, Is.EqualTo(TurnPhase.Aiming));
+
+            flow.Press(InputButton.Fire);
+            flow.StepTicks(5);
+            flow.Release(InputButton.Fire);
+            flow.StepTicks(1);
+            Assert.That(battle.ShotsFired, Is.EqualTo(1), "押し直すと今の武器で撃つ");
+        }
+
+        [Test]
+        public void 溜めている途中のパスは撃たずに終わる()
+        {
+            var flow = Started();
+            var battle = flow.Battle!;
+            flow.Press(InputButton.Fire);
+            flow.StepTicks(10);
+            var rejects = flow.Cues.Reject;
+            flow.Press(InputButton.Skip);
+            flow.StepTicks(1);
+            Assert.That(flow.IsCharging, Is.False);
+            flow.Release(InputButton.Fire);
+            flow.StepTicks(1);
+            Assert.That(battle.ShotsFired, Is.Zero);
+            Assert.That(flow.Cues.Reject, Is.EqualTo(rejects), "離しても拒否の音を鳴らさない");
+        }
+
+        [Test]
+        public void 時刻まで進める途中で結果へ移ったら前の画面の入力は捨てる()
+        {
+            Battle Won(int seed)
+            {
+                var b = Field(seed);
+                foreach (var id in new[] { 1, 3 })
+                {
+                    var w = b.World.Worms[id];
+                    b.World.Explode(w.Px, w.Py, Weapon.Dynamite);
+                    b.World.Explode(w.Px, w.Py, Weapon.Dynamite);
+                }
+
+                return b;
+            }
+
+            var flow = new BattleFlow(new BattleConfig(), new CpuSettings(), 1, new FlowSettings { FinishTicks = 10 }) { BattleFactory = Won };
+            flow.Press(InputButton.Confirm, time: 0);
+            flow.Advance(0);
+            flow.Press(InputButton.Skip);
+            for (var i = 0; i < 3000 && !flow.Battle!.IsOver; i++) { flow.StepTicks(1); }
+            flow.StepTicks(flow.FinishTicks - 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            var serial = flow.MatchSerial;
+
+            // 次の Tick で結果へ移る。その後の時刻の Enter は、対戦の画面で押されたもの
+            flow.Press(InputButton.Confirm, time: 0.5);
+            flow.Advance(0.5);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result), "結果の「もう一度」として扱わない");
+            Assert.That(flow.MatchSerial, Is.EqualTo(serial));
+        }
+
+        [Test]
+        public void 遊ぶときのCPUの評価は1フレームに1Tick分までで撮影とテストは1Tickごと()
+        {
+            var cpu = new CpuSettings();
+            var flow = new BattleFlow(new BattleConfig(), cpu, 99) { BattleFactory = Field };
+            flow.Press(InputButton.Confirm, time: 0);
+            flow.Advance(0);
+            flow.Press(InputButton.Skip, time: 0);
+            var now = 0.0;
+            for (var i = 0; i < 400 && flow.Cpu?.Planner == null; i++)
+            {
+                now += 1.0 / 60;
+                flow.Advance(now);
+            }
+
+            var planner = flow.Cpu!.Planner!;
+            for (var frame = 0; frame < 5 && !planner.Done; frame++)
+            {
+                var before = planner.Evaluated;
+                now += 8.0 / 60; // 処理落ちして 8 Tick 進めるフレーム
+                flow.Advance(now);
+                Assert.That(planner.Evaluated - before, Is.LessThanOrEqualTo(cpu.EvalPerTick), $"フレーム {frame}");
+            }
+
+            var evaluated = planner.Evaluated;
+            flow.StepTicks(2);
+            Assert.That(planner.Evaluated, Is.EqualTo(System.Math.Min(planner.Total, evaluated + (2 * cpu.EvalPerTick))), "StepTicks は 1 Tick ごとに評価する");
+        }
     }
 }

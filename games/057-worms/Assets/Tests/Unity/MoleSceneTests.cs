@@ -237,6 +237,24 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator ショットガンは数字キーで選び直しても3発目を撃てない()
+        {
+            Flow.BattleFactory = FlatBattle;
+            yield return StartMatch();
+            var battle = Flow.Battle!;
+            for (var i = 0; i < 3; i++)
+            {
+                yield return Press(Key.Digit3);
+                yield return Press(Key.Space);
+            }
+
+            Assert.That(battle.Weapon, Is.EqualTo(Weapon.Shotgun));
+            Assert.That(battle.ShotsFired, Is.EqualTo(battle.Rules.ShotgunShots), "設定の発数まで");
+            Assert.That(battle.Phase, Is.Not.EqualTo(TurnPhase.Aiming), "撃ち切って構えを終えた");
+            Flow.BattleFactory = null;
+        }
+
+        [UnityTest]
         public IEnumerator CPUのターンの人間の操作は拒否され人物は動かない()
         {
             Flow.BattleFactory = FlatBattle;

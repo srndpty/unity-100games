@@ -57,6 +57,7 @@ namespace Game.App
         private double _origin;
         private long _ticksDone;
         private int _frameBudget;
+        private int _evalBudget = int.MaxValue;
         private bool _charging;
         private int _chargeTicks;
         private int _aimTimer;
@@ -145,19 +146,31 @@ namespace Game.App
             if (!double.IsFinite(now)) { return; }
             if (double.IsNaN(_now)) { _now = now; }
             _frameBudget = _settings.MaxTicksPerFrame;
+
+            // CPU の評価は 1 フレームに 1 Tick 分まで（処理落ちして何 Tick も進めるフレームに探索を集めない。回数で止めるので選ぶ手は同じ、055）
+            _evalBudget = _cpu.EvalPerTick;
             while (_intents.Count > 0)
             {
                 var intent = _intents.Dequeue();
                 var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _now;
+                var screen = Screen;
                 AdvanceTo(time);
                 if (time > _now) { _now = time; }
-                var screen = Screen;
+
+                // 時刻まで進める途中で画面が移ったら（決着して結果へ）、前の画面で起きた入力は捨てる
+                if (Screen != screen)
+                {
+                    _intents.Clear();
+                    break;
+                }
+
                 Apply(intent);
                 if (Screen != screen) { _intents.Clear(); }
             }
 
             AdvanceTo(now);
             if (now > _now) { _now = now; }
+            _evalBudget = int.MaxValue;
         }
 
         private void AdvanceTo(double time)
@@ -243,8 +256,9 @@ namespace Game.App
                 case InputButton.Right:
                 case InputButton.Up:
                 case InputButton.Down:
+                    // 押しているキーは人間のターンの間だけ覚える（CPU のターンの押下を次のターンへ持ち越さない）。離すのはいつでも
                     _held.RemoveAll(h => h.Button == intent.Button && h.Key == intent.Key);
-                    if (intent.Pressed) { _held.Add((intent.Button, intent.Key)); }
+                    if (intent.Pressed && IsHumanTurn) { _held.Add((intent.Button, intent.Key)); }
                     if (intent.Pressed && intent.Button is InputButton.Up or InputButton.Down) { _aimTimer = 0; }
                     return;
                 case InputButton.Cancel:
@@ -271,18 +285,31 @@ namespace Game.App
                     if (_charging) { FireCharged(battle); }
                     break;
                 case InputButton.Weapon when intent.Pressed:
+                    CancelCharge();
                     Command(battle.Select(_humanWorm, (Weapon)Math.Max(0, Math.Min(3, intent.Key))));
                     break;
                 case InputButton.NextWeapon when intent.Pressed:
+                    CancelCharge();
                     Command(battle.Select(_humanWorm, (Weapon)(((int)battle.Weapon + 1) % 4)));
                     break;
                 case InputButton.Confirm when intent.Pressed:
                     Command(battle.Jump(_humanWorm));
                     break;
                 case InputButton.Skip when intent.Pressed:
+                    CancelCharge();
                     Command(battle.Skip(_humanWorm));
                     break;
             }
+        }
+
+        /// <summary>
+        /// 溜めを取り消す（武器を替える・パスする）。溜め始めた武器と離したときの武器を必ず揃えるため、
+        /// 取り消した後は Space を一度離して押し直すまで撃たない。
+        /// </summary>
+        private void CancelCharge()
+        {
+            _charging = false;
+            _chargeTicks = 0;
         }
 
         private void FireCharged(Battle battle)
@@ -380,6 +407,7 @@ namespace Game.App
             _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
             Battle = BattleFactory?.Invoke(MatchSeed) ?? Battle.Create(_config, MatchSeed);
             _blasts.Clear();
+            FlowTicks = 0;
             Cpu = new CpuGunner(CpuTeam, _cpu, MatchSeed);
             _humanWorm = FirstHumanWorm(Battle);
             MatchSerial++;
@@ -438,7 +466,7 @@ namespace Game.App
             else
             {
                 _charging = false;
-                Cpu!.Act(battle);
+                _evalBudget -= Cpu!.Act(battle, _evalBudget);
             }
 
             battle.Step();
@@ -478,7 +506,8 @@ namespace Game.App
                 if (e.Kind == BattleEventKind.TurnStarted)
                 {
                     Cues.TurnStart++;
-                    _charging = false;
+                    _held.Clear();
+                    CancelCharge();
                     _aimTimer = 0;
                 }
             }
