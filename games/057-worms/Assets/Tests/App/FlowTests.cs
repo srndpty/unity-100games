@@ -315,6 +315,24 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void 人間のターンが始まった直後の操作は新しい人物へ届く()
+        {
+            var flow = AtCpuTurn();
+            for (var i = 0; i < 3000 && !flow.IsHumanTurn; i++) { flow.StepTicks(1); }
+            var battle = flow.Battle!;
+            Assert.That(battle.ActiveWorm, Is.EqualTo(2), "前の人間のターンは 0、今は 2");
+            var rejects = flow.Cues.Reject;
+
+            // ターンが始まった Tick の後、次の Tick より前に届いた入力
+            flow.Press(InputButton.Weapon, (int)Weapon.Shotgun);
+            flow.Press(InputButton.Confirm);
+            flow.FlushIntents();
+            Assert.That(flow.Cues.Reject, Is.EqualTo(rejects), "前の人物宛てにして拒否しない");
+            Assert.That(battle.Weapon, Is.EqualTo(Weapon.Shotgun));
+            Assert.That(flow.HumanWorm, Is.EqualTo(2));
+        }
+
+        [Test]
         public void 人間のターンの終わりに押していたキーも次の人間のターンへ持ち越さない()
         {
             var flow = Started(cpu: new CpuSettings { ThinkTicks = 600, Candidates = 1, ApproachTicks = 30 });

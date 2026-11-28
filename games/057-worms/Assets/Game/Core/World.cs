@@ -393,12 +393,25 @@ namespace Game.Core
             var sx = w.Px + (int)((long)offset * cos / Trig.One);
             var sy = w.Py + (int)((long)offset * sin / Trig.One);
             var fuse = weapon == Weapon.Grenade ? Rules.GrenadeFuseTicks : -1;
-            if (Terrain.CircleOverlaps(sx, sy, Rules.ProjectileRadius))
+
+            // 人物の中心から発射位置までも 1 ピクセルずつ地形を調べる（薄い壁に接して撃っても向こうへ抜けない）
+            var walk = new PixelWalk(w.Px, w.Py, sx, sy);
+            var blockedAt = (X: 0, Y: 0, Hit: false);
+            while (walk.Next(out var px, out var py))
             {
-                // 壁に向けて撃った：バズーカはその場で破裂、手榴弾は手元に落とす
+                if (Terrain.CircleOverlaps(px, py, Rules.ProjectileRadius))
+                {
+                    blockedAt = (px, py, true);
+                    break;
+                }
+            }
+
+            if (blockedAt.Hit)
+            {
+                // 壁に向けて撃った：バズーカは最初に触れた点で破裂、手榴弾は手元に落とす
                 if (weapon == Weapon.Bazooka)
                 {
-                    Explode(sx, sy, weapon);
+                    Explode(blockedAt.X, blockedAt.Y, weapon);
                     return;
                 }
 

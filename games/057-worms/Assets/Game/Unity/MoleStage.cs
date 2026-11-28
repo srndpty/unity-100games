@@ -182,8 +182,12 @@ namespace Game.Unity
 
             _drawn = world;
             _revision = terrain.Revision;
+
+            // 盤の外だけの爆発（上方で破裂した手榴弾など）は変わった範囲が空になる。版は進めて、テクスチャは書き換えない
+            rect = new PixelRect(Math.Max(0, rect.MinX), Math.Max(0, rect.MinY), Math.Min(Terrain.Width - 1, rect.MaxX), Math.Min(Terrain.Height - 1, rect.MaxY));
             var w = rect.MaxX - rect.MinX + 1;
             var h = rect.MaxY - rect.MinY + 1;
+            if (w <= 0 || h <= 0) { return; }
             var block = new Color32[w * h];
             for (var y = 0; y < h; y++)
             {

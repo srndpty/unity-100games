@@ -338,7 +338,7 @@ namespace Game.Core.Tests
         public void 乱数の命令の通しの最終ハッシュは固定値()
         {
             // 整数だけで書いているので .NET と Mono（Unity）で一致する
-            Assert.That(Play(2026, 3000), Is.EqualTo(0x46CCB7BBu));
+            Assert.That(Play(2026, 3000), Is.EqualTo(0x38D2F7A0u));
         }
     }
 }

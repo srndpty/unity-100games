@@ -506,6 +506,9 @@ namespace Game.App
                 if (e.Kind == BattleEventKind.TurnStarted)
                 {
                     Cues.TurnStart++;
+
+                    // 次の Tick を待たずに操作の届け先を新しい人物にする（ターンの始めから次の Tick までの入力も今の人物へ）
+                    if (battle.ActiveTeam == HumanTeam) { _humanWorm = battle.ActiveWorm; }
                     _held.Clear();
                     CancelCharge();
                     _aimTimer = 0;

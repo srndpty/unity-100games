@@ -157,6 +157,27 @@ namespace Game.Core.Tests
             Assert.That(t1.Hash(), Is.Not.EqualTo(t0.Hash()), "同じ位置でもチームが違う");
         }
 
+        [TestCase(Weapon.Bazooka)]
+        [TestCase(Weapon.Grenade)]
+        public void 薄い壁に接して撃っても弾は壁の向こうへ抜けない(Weapon weapon)
+        {
+            // 人物の中心 x 100（縁は 106）、厚さ 1 の壁 x 107。発射位置（中心から 10）は壁の向こう
+            var rules = Lab.Rules();
+            var sketch = Lab.Flat().Fill(107, 101, 107, 300);
+            var y = World.PlaceAbove(rules, sketch, 100);
+            var world = World.FromSketch(rules, sketch, new[] { (0, 100, y), (1, 600, World.PlaceAbove(rules, sketch, 600)) });
+            Assert.That(world.Terrain.CircleOverlaps(100, y, rules.WormRadius), Is.False, "人物は壁に埋まっていない");
+            world.Face(0, 1);
+            world.Fire(0, weapon, 0, 50);
+            Lab.Run(world, 200);
+            foreach (var p in world.Projectiles) { Assert.That(p.Px, Is.LessThan(107), "弾が壁の向こうにない"); }
+            foreach (var e in Lab.Of(world, WorldEventKind.Exploded)) { Assert.That(e.X, Is.LessThanOrEqualTo(107), "壁の手前で破裂する"); }
+            if (weapon == Weapon.Bazooka)
+            {
+                Assert.That(Lab.Of(world, WorldEventKind.Exploded).Count, Is.EqualTo(1), "最初に触れた点で破裂");
+            }
+        }
+
         [Test]
         public void 片方のチームに人物がいない世界からは始めない()
         {

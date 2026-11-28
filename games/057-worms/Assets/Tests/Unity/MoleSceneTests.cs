@@ -179,6 +179,16 @@ namespace Game.Unity.Tests
             Assert.That(last.MaxX - last.MinX + 1, Is.LessThan(Terrain.Width), "全体ではなく範囲だけ");
             _game.Render();
             Assert.That(_game.Stage.Repaints, Is.EqualTo(repaints + spots.Length), "変わらなければ書き換えない");
+
+            // 円が盤の上の外だけ（上方で破裂した手榴弾）：変わった範囲が空になるので書き換えず、例外も出さない
+            world.Explode(480, Terrain.Height + 80, Weapon.Grenade);
+            _game.Render();
+            Assert.That(_game.Stage.Repaints, Is.EqualTo(repaints + spots.Length), "盤の外だけなら書き換えない");
+            AssertTextureMatches(world, "盤の外の爆発");
+            world.Explode(300, 100, Weapon.Bazooka);
+            _game.Render();
+            Assert.That(_game.Stage.Repaints, Is.EqualTo(repaints + spots.Length + 1), "次の爆発は描く");
+            AssertTextureMatches(world, "盤の外の爆発の後");
             Flow.BattleFactory = null;
             yield return null;
         }
