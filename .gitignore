@@ -40,7 +40,9 @@ Thumbs.db
 
 # Claude Code のローカル設定
 .claude/settings.local.json
-tmp/
+
+# レビュー用の diff などの作業ファイル
+/tmp/
 
 # dev capture の一時フォルダ・ロック・ポインタの一時ファイル（通常は撮影の終わりに消える）
 /games/*/evidence/.staging-*/
