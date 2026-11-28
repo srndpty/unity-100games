@@ -452,6 +452,17 @@ namespace Game.Core
             }
         }
 
+        /// <summary>ターン管理が取り除いた人物（体力 0）を物理から外す。退場の出来事は出さない（水・盤の外の退場は <see cref="Step"/> が 1 回だけ出す）。</summary>
+        public void Retire(int wormId)
+        {
+            var w = _worms[wormId];
+            w.Gone = true;
+            w.Grounded = true;
+            w.Vx = 0;
+            w.Vy = 0;
+            w.WalkDir = 0;
+        }
+
         /// <summary>落ち着き待ちの上限：弾を消し、全員の動きを止める（宙にいる人物は次に動くときに落ちる）。</summary>
         public void ForceSettle()
         {
