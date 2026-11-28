@@ -214,7 +214,7 @@ namespace Game.App
                     ApplyTitle(intent);
                     break;
                 case FlowScreen.HowTo:
-                    if (intent.Button is InputButton.Confirm or InputButton.Cancel) { ToTitle(); }
+                    if (intent.Button is InputButton.Confirm or InputButton.Cancel or InputButton.Bomb) { ToTitle(); }
                     break;
                 case FlowScreen.Paused:
                     if (intent.Button == InputButton.Cancel) { Resume(); }

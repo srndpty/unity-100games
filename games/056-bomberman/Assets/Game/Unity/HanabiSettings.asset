@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c948add54692d8644aaa1e219af19e98, type: 3}
+  m_Name: HanabiSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.HanabiSettings
+  SoftWallPercent: 75
+  FireItems: 8
+  BombItems: 8
+  Speed: 15
+  CornerAssist: 96
+  FuseTicks: 150
+  FireTicks: 30
+  InitialRange: 2
+  MaxRange: 8
+  InitialBombs: 1
+  MaxBombs: 8
+  TimeLimitSeconds: 180
+  WeakThinkInterval: 20
+  WeakBombChance: 40
+  NormalThinkInterval: 8
+  NormalBombChance: 80
+  NormalHuntDistance: 4
+  StrongThinkInterval: 2
+  StrongBombChance: 100
+  StrongHuntDistance: 12
+  ReadyTicks: 90
+  FinishTicks: 150
+  FastForward: 4
+  Volume: 0.05
