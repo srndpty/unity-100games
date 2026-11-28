@@ -112,11 +112,11 @@ namespace Game.Core
         /// '#' 硬い壁、'+' 壊せる壁、'F' / 'B' 火力 / 爆弾数を隠した壁、'f' / 'b' 床のアイテム、'.' 床、'0'〜'3' 人物（床）。
         /// 地図に無い座席は参加しない。
         /// </summary>
-        public static Match FromMap(MatchConfig config, IReadOnlyList<string> rows)
+        public static Match FromMap(MatchConfig config, params string[] rows)
         {
-            if (rows == null || rows.Count < 3) { throw new ArgumentException("地図は 3 行以上です。", nameof(rows)); }
+            if (rows == null || rows.Length < 3) { throw new ArgumentException("地図は 3 行以上です。", nameof(rows)); }
             var copy = Checked(config);
-            var height = rows.Count;
+            var height = rows.Length;
             var width = rows[0].Length;
             var arena = new Arena(width, height);
             var fighters = new Fighter[Seats];
