@@ -61,6 +61,9 @@ namespace Game.App
 
         public int MenuCursor { get; private set; }
 
+        /// <summary>描き直しの版：命令（人間・AI）・選択・画面が替わるたびに進む（描画はこれが替わったときだけ盤を作り直す）。</summary>
+        public int Changes { get; private set; }
+
         public AudioCues Cues { get; } = new();
 
         public bool QuitRequested { get; private set; }
@@ -209,10 +212,12 @@ namespace Game.App
                 case InputButton.Up:
                     MenuCursor = (MenuCursor + count - 1) % count;
                     Cues.Cursor++;
+                    Changes++;
                     break;
                 case InputButton.Down:
                     MenuCursor = (MenuCursor + 1) % count;
                     Cues.Cursor++;
+                    Changes++;
                     break;
                 case InputButton.Confirm:
                     confirm();
@@ -241,6 +246,7 @@ namespace Game.App
                             NextUnit();
                             break;
                         case InputButton.EndTurn:
+                        case InputButton.Confirm:
                             EndHumanTurn();
                             break;
                         case InputButton.Found:
@@ -330,6 +336,7 @@ namespace Game.App
             SelectedCity = city;
             Cues.Cursor++;
             Version++;
+            Changes++;
         }
 
         /// <summary>次の動ける自分の部隊を選ぶ（今の部隊の次の番号から回る）。</summary>
@@ -433,6 +440,7 @@ namespace Game.App
         /// <summary>出来事を音の合図と出来事の欄へ。手番が替わったら版を進め、人間の手番の始めに部隊を選ぶ。</summary>
         private void Collect(Match match)
         {
+            Changes++;
             var turnChanged = false;
             foreach (var e in match.Events)
             {
@@ -579,6 +587,7 @@ namespace Game.App
         {
             Screen = screen;
             Version++;
+            Changes++;
             _origin = double.IsNaN(_now) ? 0 : _now;
             _ticksDone = 0;
         }

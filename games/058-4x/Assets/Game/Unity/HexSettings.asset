@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d20e7d6249148184f9aaff5d51f9b4f5, type: 3}
+  m_Name: HexSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.HexSettings
+  Turns: 30
+  RuinScience: 15
+  CenterFood: 3
+  CenterProduction: 2
+  GrowthBase: 8
+  GrowthPerPop: 4
+  AiCityTarget: 4
+  AiArmyPerCity: 2
+  AiAttackArmy: 3
+  AiAttackTurn: 14
+  AiStepTicks: 12
+  FinishTicks: 90
+  Volume: 0.05
