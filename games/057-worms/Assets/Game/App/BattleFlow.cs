@@ -51,6 +51,7 @@ namespace Game.App
         private readonly FlowSettings _settings;
         private readonly Queue<Intent> _intents = new();
         private readonly List<(InputButton Button, int Key)> _held = new();
+        private readonly List<Blast> _blasts = new();
         private int _nextSeed;
         private double _now = double.NaN;
         private double _origin;
@@ -100,6 +101,15 @@ namespace Game.App
         public int FinishTicks { get; private set; }
 
         public Outcome? Outcome { get; private set; }
+
+        /// <summary>試合中に進めた Tick の数（決着の後の待ちも数える。閃光の歳に使う）。</summary>
+        public int FlowTicks { get; private set; }
+
+        /// <summary>最近の爆発（描画の閃光用。<see cref="FlowTicks"/> で歳を取り、<see cref="BlastTicks"/> を過ぎたら消す）。</summary>
+        public IReadOnlyList<Blast> RecentBlasts => _blasts;
+
+        /// <summary>爆発の閃光を見せる Tick。</summary>
+        public const int BlastTicks = 24;
 
         /// <summary>試合の作り方。テストと撮影が決まった場面から始めるときに差し替える（引数は試合シード）。</summary>
         public Func<int, Battle>? BattleFactory { get; set; }
@@ -369,6 +379,7 @@ namespace Game.App
             // 再戦は新しいシード（起動時の値から試合ごとに進める、010）。
             _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
             Battle = BattleFactory?.Invoke(MatchSeed) ?? Battle.Create(_config, MatchSeed);
+            _blasts.Clear();
             Cpu = new CpuGunner(CpuTeam, _cpu, MatchSeed);
             _humanWorm = FirstHumanWorm(Battle);
             MatchSerial++;
@@ -396,6 +407,8 @@ namespace Game.App
         {
             if (!IsTicking) { return; }
             var battle = Battle!;
+            FlowTicks++;
+            _blasts.RemoveAll(b => FlowTicks - b.Tick >= BlastTicks);
             if (battle.IsOver)
             {
                 if (--FinishTicks <= 0) { ToResult(); }
@@ -444,6 +457,7 @@ namespace Game.App
                         break;
                     case WorldEventKind.Exploded:
                         Cues.Explode++;
+                        _blasts.Add(new Blast(e.X, e.Y, e.Radius, FlowTicks));
                         break;
                     case WorldEventKind.Damaged:
                         Cues.Hurt++;
@@ -491,6 +505,7 @@ namespace Game.App
         {
             Battle = null;
             Cpu = null;
+            _blasts.Clear();
             MenuCursor = TitleStart;
             ReleaseAll();
             SetScreen(FlowScreen.Title);
@@ -511,5 +526,25 @@ namespace Game.App
             _ticksDone = 0;
             Version++;
         }
+    }
+
+    /// <summary>爆発の記録（ピクセルの中心と半径、起きた <see cref="BattleFlow.FlowTicks"/>）。</summary>
+    public readonly struct Blast
+    {
+        public Blast(int x, int y, int radius, int tick)
+        {
+            X = x;
+            Y = y;
+            Radius = radius;
+            Tick = tick;
+        }
+
+        public int X { get; }
+
+        public int Y { get; }
+
+        public int Radius { get; }
+
+        public int Tick { get; }
     }
 }
