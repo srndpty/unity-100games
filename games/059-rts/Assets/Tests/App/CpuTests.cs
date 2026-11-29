@@ -99,6 +99,26 @@ namespace Game.App.Tests
             Assert.That(flow.Stats[0].Razed, Is.GreaterThanOrEqualTo(1));
         }
 
+        /// <summary>撮影台本の流れ（シード 1、攻撃を遅らせた操縦役）：CPU が先に攻めてきて、操縦役が最後に勝つ。</summary>
+        [Test]
+        public void TheCaptureTimelineHasACpuAttackAndAWin()
+        {
+            var flow = new RtsFlow(AppLab.Rules, new CpuSettings(), 1, AppLab.Flow());
+            var pilot = new Pilot(Pilot.PatientBrain());
+            flow.Press(InputButton.Confirm);
+            flow.StepTicks(0);
+            var cpuAttackedFirst = false;
+            for (var t = 0; t < 40000 && flow.Screen == FlowScreen.Playing; t++)
+            {
+                pilot.Drive(flow, flow.Enqueue);
+                flow.StepTicks(1);
+                if (flow.Cpu!.Waves > 0 && flow.Match!.Tick < 7200) { cpuAttackedFirst = true; }
+            }
+
+            Assert.That(cpuAttackedFirst, Is.True, "CPU の攻撃が操縦役の攻撃より先");
+            Assert.That(flow.Outcome, Is.EqualTo(Outcome.Win));
+        }
+
         [Test]
         public void TheSameSeedReplaysTheSameMatch()
         {

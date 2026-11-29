@@ -199,7 +199,7 @@ namespace Game.App
     }
 
     /// <summary>左クリックの意味。</summary>
-    public enum CursorMode
+    public enum PointerMode
     {
         Select,
         AttackMove,

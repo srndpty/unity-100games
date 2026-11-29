@@ -98,7 +98,7 @@ namespace Game.App
         /// <summary>見ている相手のユニット・建物（情報の表示だけ。無ければ −1）。</summary>
         public int Inspected { get; private set; } = -1;
 
-        public CursorMode Mode { get; private set; }
+        public PointerMode Mode { get; private set; }
 
         /// <summary>配置のモードで置く建物。</summary>
         public BuildingKind PlaceKind { get; private set; }
@@ -121,6 +121,9 @@ namespace Game.App
 
         /// <summary>CPU を止める（テスト・撮影の場面）。</summary>
         public bool CpuEnabled { get; set; } = true;
+
+        /// <summary>次の Tick までの進み具合（0〜1。描画の補間用。時計で進めないときは 1）。</summary>
+        public float Alpha { get; private set; } = 1f;
 
         public bool IsPlaying => Screen == FlowScreen.Playing && Match != null && !Match.IsOver;
 
@@ -169,6 +172,8 @@ namespace Game.App
             }
 
             RunTo(TickAt(_now));
+            var fraction = ((_now - _origin) * Match.TicksPerSecond) - _ticksDone;
+            Alpha = Screen == FlowScreen.Playing ? (float)Math.Min(1.0, Math.Max(0.0, fraction)) : 1f;
         }
 
         private long TickAt(double time) => (long)Math.Floor((time - _origin) * Match.TicksPerSecond);
@@ -193,6 +198,7 @@ namespace Game.App
         /// <summary>時計を使わずに、入力を当ててから Tick を進める（テスト・撮影）。</summary>
         public void StepTicks(int ticks)
         {
+            Alpha = 1f;
             FlushIntents();
             for (var i = 0; i < ticks; i++) { TickOnce(); }
         }
@@ -224,7 +230,7 @@ namespace Game.App
             _dropNextPointer = false;
             _intents.Clear();
             DragStart = null;
-            SetMode(CursorMode.Select);
+            SetMode(PointerMode.Select);
             if (Screen == FlowScreen.Playing) { Pause(); }
         }
 
@@ -299,7 +305,7 @@ namespace Game.App
             var match = Match!;
             if (intent.Kind == IntentKind.Button && intent.Button == InputButton.Cancel)
             {
-                if (Mode != CursorMode.Select) { SetMode(CursorMode.Select); }
+                if (Mode != PointerMode.Select) { SetMode(PointerMode.Select); }
                 else if (DragStart != null) { DragStart = null; }
                 else if (_selected.Count > 0 || SelectedBuilding >= 0 || Inspected >= 0) { ClearSelection(); }
                 else { Pause(); }
@@ -393,7 +399,7 @@ namespace Game.App
         private void BeginAttackMove()
         {
             if (!HasSoldiersOrWorkers()) { return; }
-            SetMode(CursorMode.AttackMove);
+            SetMode(PointerMode.AttackMove);
         }
 
         private bool HasSoldiersOrWorkers() => _selected.Count > 0;
@@ -414,7 +420,7 @@ namespace Game.App
             }
 
             PlaceKind = kind;
-            SetMode(CursorMode.Place);
+            SetMode(PointerMode.Place);
         }
 
         private Unit? FirstSelectedWorker()
@@ -438,24 +444,24 @@ namespace Game.App
         {
             switch (Mode)
             {
-                case CursorMode.Place:
+                case PointerMode.Place:
                     {
                         var worker = NearestSelectedWorker(p);
                         if (worker == null)
                         {
-                            SetMode(CursorMode.Select);
+                            SetMode(PointerMode.Select);
                             return;
                         }
 
                         var (x, y) = PlaceCell(p, PlaceKind);
                         var r = Order(Command.Build(worker.Id, PlaceKind, x, y));
-                        if (r == Rejection.None && !shift) { SetMode(CursorMode.Select); }
+                        if (r == Rejection.None && !shift) { SetMode(PointerMode.Select); }
                         return;
                     }
 
-                case CursorMode.AttackMove:
+                case PointerMode.AttackMove:
                     Order(Command.AttackMove(_selected, p));
-                    SetMode(CursorMode.Select);
+                    SetMode(PointerMode.Select);
                     return;
                 default:
                     DragStart = p;
@@ -660,13 +666,13 @@ namespace Game.App
             _selected.Clear();
             SelectedBuilding = -1;
             Inspected = -1;
-            SetMode(CursorMode.Select);
+            SetMode(PointerMode.Select);
             Changes++;
         }
 
         private void Selection()
         {
-            SetMode(CursorMode.Select);
+            SetMode(PointerMode.Select);
             Cues.Select++;
             Changes++;
         }
@@ -674,9 +680,9 @@ namespace Game.App
         /// <summary>右クリック：モードを取り消すか、選んだユニットへ文脈の指示（敵 = 攻撃、資源 = 採掘、自分の基礎 = 建設の再開、地面 = 移動）。</summary>
         private void RightClick(Vec2i p)
         {
-            if (Mode != CursorMode.Select)
+            if (Mode != PointerMode.Select)
             {
-                SetMode(CursorMode.Select);
+                SetMode(PointerMode.Select);
                 return;
             }
 
@@ -737,7 +743,7 @@ namespace Game.App
             Changes++;
         }
 
-        private void SetMode(CursorMode mode)
+        private void SetMode(PointerMode mode)
         {
             if (Mode == mode) { return; }
             Mode = mode;
@@ -784,8 +790,8 @@ namespace Game.App
                 changed = true;
             }
 
-            if (Mode == CursorMode.Place && FirstSelectedWorker() == null) { SetMode(CursorMode.Select); }
-            if (Mode == CursorMode.AttackMove && _selected.Count == 0) { SetMode(CursorMode.Select); }
+            if (Mode == PointerMode.Place && FirstSelectedWorker() == null) { SetMode(PointerMode.Select); }
+            if (Mode == PointerMode.AttackMove && _selected.Count == 0) { SetMode(PointerMode.Select); }
             if (changed) { Changes++; }
         }
 
@@ -849,7 +855,8 @@ namespace Game.App
                     case GameEventKind.BuildingDestroyed:
                         Cues.Destroyed++;
                         Stats[1 - e.Side].Razed++;
-                        AddLog(mine ? $"{Messages.BuildingName((BuildingKind)e.Amount)}を壊されました" : $"相手の{Messages.BuildingName((BuildingKind)e.Amount)}を壊しました");
+                        // 本拠地は決着の文で知らせる。
+                        if ((BuildingKind)e.Amount != BuildingKind.Base) { AddLog(mine ? $"{Messages.BuildingName((BuildingKind)e.Amount)}を壊されました" : $"相手の{Messages.BuildingName((BuildingKind)e.Amount)}を壊しました"); }
                         break;
                     case GameEventKind.GameOver:
                         Cues.End++;
@@ -933,7 +940,7 @@ namespace Game.App
             _selected.Clear();
             SelectedBuilding = -1;
             Inspected = -1;
-            Mode = CursorMode.Select;
+            Mode = PointerMode.Select;
             DragStart = null;
             _lastAlert = int.MinValue / 2;
             _idleCursor = 0;
@@ -947,7 +954,7 @@ namespace Game.App
             Outcome = m.Winner == Human ? App.Outcome.Win : m.Winner < 0 ? App.Outcome.Draw : App.Outcome.Loss;
             MenuCursor = ResultAgain;
             DragStart = null;
-            Mode = CursorMode.Select;
+            Mode = PointerMode.Select;
             SetScreen(FlowScreen.Result);
         }
 
@@ -964,7 +971,7 @@ namespace Game.App
         {
             MenuCursor = PauseResume;
             DragStart = null;
-            Mode = CursorMode.Select;
+            Mode = PointerMode.Select;
             SetScreen(FlowScreen.Paused);
         }
 

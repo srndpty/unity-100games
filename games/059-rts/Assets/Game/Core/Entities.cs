@@ -101,6 +101,7 @@ namespace Game.Core
             Side = side;
             Kind = kind;
             Position = position;
+            PreviousPosition = position;
             Hp = hp;
             Waypoints = new ReadOnlyCollection<Vec2i>(PathPoints);
         }
@@ -112,6 +113,9 @@ namespace Game.Core
         public UnitKind Kind { get; }
 
         public Vec2i Position { get; internal set; }
+
+        /// <summary>直前の Tick の始めの位置（描画の補間用。以後の動きには使わない）。</summary>
+        public Vec2i PreviousPosition { get; internal set; }
 
         public int Hp { get; internal set; }
 

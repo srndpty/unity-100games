@@ -28,6 +28,9 @@ namespace Game.App
             _settings = settings?.Copy() ?? throw new ArgumentNullException(nameof(settings));
         }
 
+        /// <summary>攻める時刻を 6 分まで遅らせた頭（撮影で、先に CPU の攻撃を受ける場面を作る）。</summary>
+        public static CpuSettings PatientBrain() => new() { FirstAttackTicks = 7200 };
+
         /// <summary>実行された指示・受け付けられなかった（または諦めた）指示の数。</summary>
         public int Done { get; private set; }
 
@@ -114,7 +117,7 @@ namespace Game.App
                         var w = match.UnitById(c.Units[0]);
                         if (w == null) { Drop(); return; }
                         if (!Only(flow, w.Id)) { Click(flow, send, w.Position); return; }
-                        if (flow.Mode != CursorMode.Place || flow.PlaceKind != c.Building)
+                        if (flow.Mode != PointerMode.Place || flow.PlaceKind != c.Building)
                         {
                             send(Intent.Press(c.Building == BuildingKind.Barracks ? InputButton.BuildBarracks : InputButton.BuildDepot));
                             return;
@@ -130,7 +133,7 @@ namespace Game.App
                     {
                         if (!AllArmy(flow, match)) { send(Intent.Press(InputButton.SelectArmy)); return; }
                         if (flow.Selected.Count == 0) { Drop(); return; }
-                        if (flow.Mode != CursorMode.AttackMove) { send(Intent.Press(InputButton.AttackMove)); return; }
+                        if (flow.Mode != PointerMode.AttackMove) { send(Intent.Press(InputButton.AttackMove)); return; }
                         Final(flow, send, Intent.Down(c.Point, false, flow.Version));
                         return;
                     }

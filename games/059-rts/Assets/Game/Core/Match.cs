@@ -416,6 +416,7 @@ namespace Game.Core
             PathSearches = 0;
             PathExpanded = 0;
             if (IsOver) { return; }
+            foreach (var u in _units) { u.PreviousPosition = u.Position; }
             Produce();
             foreach (var b in _buildings) { b.Builders = 0; }
             BuildSpatial();

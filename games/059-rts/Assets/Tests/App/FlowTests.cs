@@ -188,12 +188,12 @@ namespace Game.App.Tests
             var w = AppLab.UnitOf(m, 0, UnitKind.Worker);
             flow.Press(InputButton.BuildDepot);
             flow.FlushIntents();
-            Assert.That(flow.Mode, Is.EqualTo(CursorMode.Select), "作業員を選んでいなければ配置にしない");
+            Assert.That(flow.Mode, Is.EqualTo(PointerMode.Select), "作業員を選んでいなければ配置にしない");
             Assert.That(flow.Log[flow.Log.Count - 1].StartsWith("作業員を選んで", System.StringComparison.Ordinal), Is.True);
             AppLab.Click(flow, w.Position);
             flow.Press(InputButton.BuildDepot);
             flow.FlushIntents();
-            Assert.That(flow.Mode, Is.EqualTo(CursorMode.Place));
+            Assert.That(flow.Mode, Is.EqualTo(PointerMode.Place));
             var center = new CellRect(12, 6, 2, 2).CenterUnits;
             Assert.That(flow.PlaceCell(center, BuildingKind.Depot), Is.EqualTo((12, 6)), "カーソルを建物の中心に合わせる");
             flow.Enqueue(Intent.Down(center, false, flow.Version));
@@ -201,13 +201,13 @@ namespace Game.App.Tests
             flow.FlushIntents();
             Assert.That(w.Order.Kind, Is.EqualTo(OrderKind.Build));
             Assert.That((w.Order.CellX, w.Order.CellY), Is.EqualTo((12, 6)));
-            Assert.That(flow.Mode, Is.EqualTo(CursorMode.Select));
+            Assert.That(flow.Mode, Is.EqualTo(PointerMode.Select));
             Assert.That(flow.Selected, Is.EqualTo(new[] { w.Id }), "置いた後の離しで選び直さない");
 
             flow.Press(InputButton.BuildBarracks);
             flow.Press(InputButton.Cancel);
             flow.FlushIntents();
-            Assert.That(flow.Mode, Is.EqualTo(CursorMode.Select), "Esc で配置をやめる");
+            Assert.That(flow.Mode, Is.EqualTo(PointerMode.Select), "Esc で配置をやめる");
             Assert.That(flow.Selected, Is.Not.Empty, "モードの取り消しでは選択を残す");
         }
 
@@ -219,10 +219,10 @@ namespace Game.App.Tests
             flow.Press(InputButton.SelectArmy);
             flow.Press(InputButton.AttackMove);
             flow.FlushIntents();
-            Assert.That(flow.Mode, Is.EqualTo(CursorMode.AttackMove));
+            Assert.That(flow.Mode, Is.EqualTo(PointerMode.AttackMove));
             flow.Enqueue(Intent.Right(AppLab.At(3, 12), flow.Version));
             flow.FlushIntents();
-            Assert.That(flow.Mode, Is.EqualTo(CursorMode.Select), "右クリックはモードの取り消し");
+            Assert.That(flow.Mode, Is.EqualTo(PointerMode.Select), "右クリックはモードの取り消し");
             Assert.That(AppLab.UnitOf(m, 0, UnitKind.Infantry).Order.Kind, Is.EqualTo(OrderKind.Idle));
             flow.Press(InputButton.AttackMove);
             flow.FlushIntents();
