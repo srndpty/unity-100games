@@ -96,7 +96,8 @@ namespace Game.Core.Tests
             var hash = m.Hash();
             Assert.That(m.Attack(0, w.Id, far.Tile), Is.EqualTo(Rejection.NotVisible));
             Assert.That(m.Attack(0, w.Id, friend.Tile), Is.EqualTo(Rejection.InvalidTarget));
-            Assert.That(m.Attack(0, w.Id, Lab.T(7, 7)), Is.EqualTo(Rejection.InvalidTarget));
+            Assert.That(m.Attack(0, w.Id, Lab.T(7, 7)), Is.EqualTo(Rejection.NotVisible), "見えていないマスは敵がいなくても同じ答え");
+            Assert.That(m.Attack(0, w.Id, Lab.T(3, 5)), Is.EqualTo(Rejection.InvalidTarget), "見えている空きマス");
             Assert.That(m.Hash(), Is.EqualTo(hash));
             var near = m.Place(1, Item.Warrior, Lab.T(5, 4));
             m.Start();

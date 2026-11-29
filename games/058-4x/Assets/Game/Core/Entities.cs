@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Game.Core
 {
@@ -113,16 +114,15 @@ namespace Game.Core
 
         public int HarvestedBy { get; internal set; } = -1;
 
-        /// <summary>直前の精算で働いたマス（中心を除く）。</summary>
-        public int[] Worked { get; internal set; } = Array.Empty<int>();
+        /// <summary>直前の精算で働いたマス（中心を除く）。読み取り専用（精算が新しい列に替える）。</summary>
+        public IReadOnlyList<int> Worked { get; internal set; } = Array.AsReadOnly(Array.Empty<int>());
 
         public bool Has(Item building) => (Buildings & Catalog.BuildingBit(building)) != 0;
 
         internal City Clone()
         {
-            var c = (City)MemberwiseClone();
-            c.Worked = (int[])Worked.Clone();
-            return c;
+            // 働くマスの列は読み取り専用で書き換えないので、複製と共有してよい
+            return (City)MemberwiseClone();
         }
     }
 
@@ -135,6 +135,7 @@ namespace Game.Core
             Explored = new bool[tiles];
             Visible = new bool[tiles];
             SeenCityOwner = new int[tiles];
+            SeenRuins = new bool[tiles];
             for (var i = 0; i < tiles; i++) { SeenCityOwner[i] = -1; }
             Research = Tech.None;
         }
@@ -164,6 +165,9 @@ namespace Game.Core
         /// <summary>マスごとに、最後に見た都市の持ち主（都市を見ていなければ −1）。</summary>
         internal int[] SeenCityOwner { get; private set; }
 
+        /// <summary>マスごとに、最後に見たときに遺跡があったか（見ていなければ false）。遺跡は取られて消えるので、霧の中は最後に見た値を出す。</summary>
+        internal bool[] SeenRuins { get; private set; }
+
         public bool IsKnown(Tech t) => t == Tech.None || (Known & (1 << (int)t)) != 0;
 
         public int KnownCount
@@ -182,6 +186,7 @@ namespace Game.Core
             c.Explored = (bool[])Explored.Clone();
             c.Visible = (bool[])Visible.Clone();
             c.SeenCityOwner = (int[])SeenCityOwner.Clone();
+            c.SeenRuins = (bool[])SeenRuins.Clone();
             return c;
         }
     }

@@ -225,12 +225,13 @@ namespace Game.Core
     /// <summary>
     /// 移動の探索：残りの移動力が最も多い経路で広げる（足りなくても移動力が残っていれば 1 マスは入れる。支配地域に入ったら止まる）。
     /// 入れるかと費用・支配地域は呼び出し側が決める（試合は本当の状態、<see cref="CivView"/> は見えている物だけで）。
+    /// 同点（残りの移動力が同じ）は動かす文明から見たマスの順（<see cref="Board.Relative"/>）で広げるので、点対称の盤で両方の文明の経路が鏡写しになる。
     /// </summary>
     public static class Movement
     {
         /// <param name="cost">マスへ入る費用（0 は入れない）。</param>
         /// <param name="zoc">入ったら止まるマスか（敵の戦える部隊の隣）。</param>
-        public static Dictionary<int, (int MovesLeft, int From)> Reachable(Board board, int start, int moves, Func<int, int> cost, Func<int, bool> zoc)
+        public static Dictionary<int, (int MovesLeft, int From)> Reachable(Board board, int civ, int start, int moves, Func<int, int> cost, Func<int, bool> zoc)
         {
             if (board == null) { throw new ArgumentNullException(nameof(board)); }
             if (cost == null) { throw new ArgumentNullException(nameof(cost)); }
@@ -239,13 +240,13 @@ namespace Game.Core
             var open = new List<int> { start };
             while (open.Count > 0)
             {
-                // 残りの移動力が最も多いマスから広げる（同点は番号の小さい方）
+                // 残りの移動力が最も多いマスから広げる（同点は文明から見たマスの順の小さい方）
                 var pick = 0;
                 for (var i = 1; i < open.Count; i++)
                 {
                     var a = best[open[i]].MovesLeft;
                     var b = best[open[pick]].MovesLeft;
-                    if (a > b || (a == b && open[i] < open[pick])) { pick = i; }
+                    if (a > b || (a == b && board.Relative(civ, open[i]) < board.Relative(civ, open[pick]))) { pick = i; }
                 }
 
                 var tile = open[pick];
@@ -278,7 +279,7 @@ namespace Game.Core
         }
     }
 
-    /// <summary>視界：部隊と都市の周りを見えている・探索済みにする（遮蔽なし）。見えた都市の持ち主を覚える。</summary>
+    /// <summary>視界：部隊と都市の周りを見えている・探索済みにする（遮蔽なし）。見えたマスの都市の持ち主と遺跡の有無を覚える。</summary>
     public static class Sight
     {
         public static void Update(Match match, int civ)
@@ -297,9 +298,20 @@ namespace Game.Core
                 if (city.Owner == civ) { Mark(board, c, city.Tile, match.Rules.CitySight); }
             }
 
+            Observe(match, c);
+        }
+
+        /// <summary>今見えているマスの都市の持ち主と遺跡を記録する（霧の中は最後に見た値のまま）。</summary>
+        private static void Observe(Match match, Civ c)
+        {
             foreach (var city in match.Cities)
             {
                 if (c.Visible[city.Tile]) { c.SeenCityOwner[city.Tile] = city.Owner; }
+            }
+
+            for (var t = 0; t < c.Visible.Length; t++)
+            {
+                if (c.Visible[t]) { c.SeenRuins[t] = match.HasRuin(t); }
             }
         }
 

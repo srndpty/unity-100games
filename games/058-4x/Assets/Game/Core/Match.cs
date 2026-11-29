@@ -50,6 +50,9 @@ namespace Game.Core
         Eliminated,
         GameOver,
         Rejected,
+
+        /// <summary>移動が途中で止まった（霧の中の敵に気づいた・支配地域に入った・塞がれた）。Tile は止まったマス。</summary>
+        MoveStopped,
     }
 
     /// <summary>出来事（表示・音・テスト用）。</summary>
@@ -130,6 +133,8 @@ namespace Game.Core
 
         private Match(GameRules rules, int seed, Terrain[] terrain, bool[] ruins, TurnPipeline pipeline)
         {
+            var missing = TurnPipeline.MissingStages(pipeline.Stages);
+            if (missing.Count > 0) { throw new ArgumentException("精算の段が足りません：" + string.Join("・", missing), nameof(pipeline)); }
             Rules = rules;
             Seed = seed;
             Pipeline = pipeline;
@@ -346,9 +351,16 @@ namespace Game.Core
 
         // ---- 命令 ----
 
+        /// <summary>命令の入口：前の命令の出来事を消してから受け付けられるかを見る。</summary>
         private Rejection Fresh(int civ)
         {
             _events.Clear();
+            return TurnState(civ);
+        }
+
+        /// <summary>手番の文明か（問い合わせ用。状態も出来事も変えない）。</summary>
+        private Rejection TurnState(int civ)
+        {
             if (IsOver) { return Rejection.GameOver; }
             return civ != Active ? Rejection.NotYourTurn : Rejection.None;
         }
@@ -362,7 +374,7 @@ namespace Game.Core
         private Rejection OwnUnit(int civ, int unitId, out Unit unit)
         {
             unit = null!;
-            var r = Fresh(civ);
+            var r = TurnState(civ);
             if (r != Rejection.None) { return r; }
             var u = FindUnit(unitId);
             if (u == null) { return Rejection.NoSuchUnit; }
@@ -375,7 +387,7 @@ namespace Game.Core
         public Dictionary<int, (int MovesLeft, int From)> Reachable(Unit unit)
         {
             if (unit == null) { throw new ArgumentNullException(nameof(unit)); }
-            return Movement.Reachable(Board, unit.Tile, unit.MovesLeft, nb =>
+            return Movement.Reachable(Board, unit.Owner, unit.Tile, unit.MovesLeft, nb =>
             {
                 var info = Catalog.Of(_terrain[nb]);
                 if (!info.Passable || UnitAt(nb) != null) { return 0; }
@@ -395,38 +407,97 @@ namespace Game.Core
             return false;
         }
 
+        /// <summary>
+        /// 動かせるか：行き先は動かす文明に見えている物だけで決めた移動先（<see cref="CivView.Reachable"/>）。
+        /// 霧の中の物で答えが変わらないので、問い合わせから見えていない敵の位置は分からない。
+        /// </summary>
         public Rejection CheckMove(int civ, int unitId, int target)
         {
             var r = OwnUnit(civ, unitId, out var u);
             if (r != Rejection.None) { return r; }
             if (target < 0 || target >= Board.Count || target == u.Tile) { return Rejection.InvalidTarget; }
             if (u.MovesLeft <= 0) { return Rejection.NoMovesLeft; }
-            return Reachable(u).ContainsKey(target) ? Rejection.None : Rejection.Unreachable;
+            return new CivView(this, civ).Reachable(unitId).ContainsKey(target) ? Rejection.None : Rejection.Unreachable;
         }
 
-        /// <summary>部隊を動かす。通ったマスの遺跡を取り、視界を広げる。</summary>
+        /// <summary>
+        /// 部隊を動かす：見えている物で決めた経路を 1 マスずつ進み、マスごとに視界を広げ（通る途中で見えたマスも探索済み）、遺跡を取る。
+        /// 次のマスが塞がれている（霧の中にいた部隊・都市）、支配地域に入った（移動力 0）、新しい敵が見えた、のどれかで止まる。
+        /// </summary>
         public Rejection Move(int civ, int unitId, int target)
         {
+            _events.Clear();
             var r = CheckMove(civ, unitId, target);
             if (r != Rejection.None) { return Reject(civ, r, unitId); }
             var u = FindUnit(unitId)!;
-            var reach = Reachable(u);
+            var reach = new CivView(this, civ).Reachable(unitId);
             var path = Movement.Path(reach, target);
-            var from = u.Tile;
-            foreach (var step in path)
+
+            // 動かす文明の部隊の視界は 1 以上なので、最初のマスは見えていて塞がれない（念のため、動かす前に確かめる）
+            if (path.Count == 0 || Blocked(path[0], civ)) { return Reject(civ, Rejection.Unreachable, unitId); }
+            var seen = new HashSet<int>();
+            foreach (var e in _units)
             {
-                if (!_ruins[step]) { continue; }
-                _ruins[step] = false;
-                _civs[civ].ScienceStock += Rules.RuinScience;
-                _events.Add(new GameEvent(GameEventKind.RuinFound, civ, u.Id, tile: step, amount: Rules.RuinScience));
+                if (e.Owner != civ && _civs[civ].Visible[e.Tile]) { seen.Add(e.Id); }
             }
 
-            u.Tile = target;
-            u.MovesLeft = reach[target].MovesLeft;
+            var from = u.Tile;
             u.Acted = true;
-            _events.Add(new GameEvent(GameEventKind.Moved, civ, u.Id, tile: target, other: from));
-            Sight.Update(this, civ);
+            var stopped = false;
+            foreach (var step in path)
+            {
+                if (Blocked(step, civ))
+                {
+                    stopped = true;
+                    break;
+                }
+
+                u.Tile = step;
+                u.MovesLeft = reach[step].MovesLeft;
+                if (_ruins[step])
+                {
+                    _ruins[step] = false;
+                    _civs[civ].ScienceStock += Rules.RuinScience;
+                    _events.Add(new GameEvent(GameEventKind.RuinFound, civ, u.Id, tile: step, amount: Rules.RuinScience));
+                }
+
+                Sight.Update(this, civ);
+                if (step == target) { break; }
+                if (NextToEnemy(step, civ))
+                {
+                    u.MovesLeft = 0;
+                    stopped = true;
+                    break;
+                }
+
+                if (NewEnemyInSight(civ, seen))
+                {
+                    stopped = true;
+                    break;
+                }
+            }
+
+            _events.Add(new GameEvent(GameEventKind.Moved, civ, u.Id, tile: u.Tile, other: from));
+            if (stopped) { _events.Add(new GameEvent(GameEventKind.MoveStopped, civ, u.Id, tile: u.Tile)); }
             return Rejection.None;
+        }
+
+        /// <summary>入れないマスか（部隊がいる・相手の都市）。</summary>
+        private bool Blocked(int tile, int civ)
+        {
+            if (UnitAt(tile) != null) { return true; }
+            var city = CityAt(tile);
+            return city != null && city.Owner != civ;
+        }
+
+        private bool NewEnemyInSight(int civ, HashSet<int> seen)
+        {
+            foreach (var e in _units)
+            {
+                if (e.Owner != civ && _civs[civ].Visible[e.Tile] && !seen.Contains(e.Id)) { return true; }
+            }
+
+            return false;
         }
 
         public Rejection CheckAttack(int civ, int unitId, int target)
@@ -437,11 +508,13 @@ namespace Game.Core
             if (u.Attacked) { return Rejection.AlreadyAttacked; }
             if (u.MovesLeft <= 0) { return Rejection.NoMovesLeft; }
             if (target < 0 || target >= Board.Count) { return Rejection.InvalidTarget; }
+
+            // 見えているかを先に見る（見えていないマスは、敵の有無に依らず同じ答え。問い合わせで霧の中の敵を探せない）
+            if (!_civs[civ].Visible[target]) { return Rejection.NotVisible; }
             var defender = UnitAt(target);
             var city = CityAt(target);
             var enemy = (defender != null && defender.Owner != civ) || (defender == null && city != null && city.Owner != civ);
             if (!enemy) { return Rejection.InvalidTarget; }
-            if (!_civs[civ].Visible[target]) { return Rejection.NotVisible; }
             var range = u.Info.Ranged > 0 ? u.Info.Range : 1;
             return Board.Distance(u.Tile, target) > range ? Rejection.OutOfRange : Rejection.None;
         }
@@ -449,6 +522,7 @@ namespace Game.Core
         /// <summary>攻撃する（<see cref="Combat.Preview"/> と同じ値で解決する）。</summary>
         public Rejection Attack(int civ, int unitId, int target)
         {
+            _events.Clear();
             var r = CheckAttack(civ, unitId, target);
             if (r != Rejection.None) { return Reject(civ, r, unitId); }
             var u = FindUnit(unitId)!;
@@ -532,6 +606,7 @@ namespace Game.Core
         /// <summary>開拓者が今のマスに都市を建てる（開拓者は消える）。</summary>
         public Rejection Found(int civ, int unitId)
         {
+            _events.Clear();
             var r = CheckFound(civ, unitId);
             if (r != Rejection.None) { return Reject(civ, r, unitId); }
             var u = FindUnit(unitId)!;
@@ -678,7 +753,7 @@ namespace Game.Core
                 c.HarvestedBy = civ;
                 var (y, worked) = Economy.Harvest(this, c);
                 c.LastYield = y;
-                c.Worked = worked;
+                c.Worked = Array.AsReadOnly(worked);
                 income += y;
             }
 
@@ -797,6 +872,7 @@ namespace Game.Core
                 foreach (var e in c.Explored) { h.Mix(e); }
                 foreach (var v in c.Visible) { h.Mix(v); }
                 foreach (var o in c.SeenCityOwner) { h.Mix(o); }
+                foreach (var s in c.SeenRuins) { h.Mix(s); }
             }
 
             foreach (var u in _units)
@@ -827,7 +903,7 @@ namespace Game.Core
                 h.Mix(c.LastYield.Science);
                 h.Mix(c.HarvestedTurn);
                 h.Mix(c.HarvestedBy);
-                h.Mix(c.Worked.Length);
+                h.Mix(c.Worked.Count);
                 foreach (var w in c.Worked) { h.Mix(w); }
             }
 

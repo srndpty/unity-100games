@@ -92,6 +92,9 @@ namespace Game.App
 
         public int FinishTicks { get; private set; }
 
+        /// <summary>AI の命令が上限（<see cref="MaxAiCommands"/>）に届いて手番を打ち切った回数（統計とテスト用。0 のはず）。</summary>
+        public int ForcedAiEnds { get; private set; }
+
         /// <summary>選んでいる自分の部隊（無ければ −1）。</summary>
         public int SelectedUnit { get; private set; } = -1;
 
@@ -442,6 +445,7 @@ namespace Game.App
 
         private void ForceAiEnd(Match match)
         {
+            ForcedAiEnds++;
             match.EndTurn(match.Active);
             Collect(match);
         }
@@ -462,7 +466,8 @@ namespace Game.App
                         if (e.Civ == Human || match.IsVisible(Human, e.Tile)) { Cues.Attack++; }
                         break;
                     case GameEventKind.UnitKilled:
-                        Cues.Kill++;
+                        // 見えない所で倒れた部隊は鳴らさない（出来事の文と同じ規則）
+                        if (e.Civ == Human || match.IsVisible(Human, e.Tile)) { Cues.Kill++; }
                         break;
                     case GameEventKind.CityFounded:
                         if (e.Civ == Human) { Cues.Found++; }

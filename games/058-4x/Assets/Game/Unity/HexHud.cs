@@ -397,7 +397,7 @@ namespace Game.Unity
                 var info = su.Info;
                 _selection.text = info.Name;
                 var power = info.Strength <= 0 ? "戦えない" : info.Ranged > 0 ? $"強さ {info.Strength}・遠隔 {info.Ranged}（射程 {info.Range}）" : $"強さ {info.Strength}";
-                _details.text = $"体力 {su.Hp}・移動 {su.MovesLeft}/{info.Moves}・{power}\n青：行ける所 ／ 赤：攻撃できる相手";
+                _details.text = $"体力 {su.Hp}・移動 {su.MovesLeft}/{info.Moves}・{power}\n青：行ける所（見えている物から。霧の中の敵に気づくと途中で止まる）\n赤：攻撃できる相手";
             }
             else if (city != null)
             {

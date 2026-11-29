@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Game.App;
 using Game.Core;
@@ -15,7 +16,8 @@ namespace Game.App.Tests
 
             public Naive(int seed) => _random = new SeededRandom((seed * 31) + 7);
 
-            public void PlayTurn(Match m, int civ)
+            /// <summary>手番を進める。命令を当てるたびに <paramref name="after"/> を呼ぶ（集計用）。</summary>
+            public void PlayTurn(Match m, int civ, Action<Match>? after = null)
             {
                 for (var k = 0; k < 40 && !m.IsOver && m.Active == civ; k++)
                 {
@@ -61,13 +63,18 @@ namespace Game.App.Tests
 
                     if (cands.Count == 0) { break; }
                     m.Apply(civ, cands[_random.Next(cands.Count)]);
+                    after?.Invoke(m);
                 }
 
-                if (!m.IsOver && m.Active == civ) { m.EndTurn(civ); }
+                if (!m.IsOver && m.Active == civ)
+                {
+                    m.EndTurn(civ);
+                    after?.Invoke(m);
+                }
             }
         }
 
-        /// <summary>1 試合の結果。</summary>
+        /// <summary>1 試合の結果（文明ごとの値は添字が文明）。「ターン」の値は起きなければ 0。</summary>
         public sealed class Tally
         {
             public int Winner { get; set; } = -1;
@@ -81,6 +88,22 @@ namespace Game.App.Tests
             public int[] Captures { get; } = new int[2];
             public int[] Kills { get; } = new int[2];
             public int[] Score { get; } = new int[2];
+
+            /// <summary>完成した部隊（開拓者を含む）の数。</summary>
+            public int[] UnitsBuilt { get; } = new int[2];
+
+            /// <summary>完成した軍（開拓者を除く部隊）の費用の合計。</summary>
+            public int[] MilitarySpent { get; } = new int[2];
+
+            /// <summary>2 つ目の都市を持ったターン。</summary>
+            public int[] SecondCityTurn { get; } = new int[2];
+
+            public int FirstCombatTurn { get; set; }
+            public int FirstCaptureTurn { get; set; }
+
+            /// <summary>AI の命令が上限に届いて手番を打ち切った回数。</summary>
+            public int ForcedEnds { get; set; }
+
             public int Commands { get; set; }
             public uint Hash { get; set; }
         }
@@ -103,7 +126,8 @@ namespace Game.App.Tests
                 var civ = m.Active;
                 if (ais[civ] is { } ai)
                 {
-                    for (var k = 0; k < MatchFlow.MaxAiCommands && !m.IsOver && m.Active == civ; k++)
+                    var k = 0;
+                    for (; k < MatchFlow.MaxAiCommands && !m.IsOver && m.Active == civ; k++)
                     {
                         var cmd = ai.Next(new CivView(m, civ));
                         var r = m.Apply(civ, cmd);
@@ -112,11 +136,16 @@ namespace Game.App.Tests
                         Count(m, tally);
                     }
 
-                    if (!m.IsOver && m.Active == civ) { m.EndTurn(civ); }
+                    if (!m.IsOver && m.Active == civ)
+                    {
+                        tally.ForcedEnds++;
+                        m.EndTurn(civ);
+                        Count(m, tally);
+                    }
                 }
                 else
                 {
-                    naive[civ]!.PlayTurn(m, civ);
+                    naive[civ]!.PlayTurn(m, civ, x => Count(x, tally));
                 }
             }
 
@@ -129,7 +158,6 @@ namespace Game.App.Tests
                 foreach (var city in m.Cities) { tally.Cities[c] += city.Owner == c ? 1 : 0; }
                 tally.Techs[c] = m.Civs[c].KnownCount;
                 tally.Explored[c] = m.ExploredCount(c);
-                tally.Attacks[c] = ais[c]?.Attacks ?? 0;
                 tally.Score[c] = m.ScoreOf(c);
             }
 
@@ -137,12 +165,37 @@ namespace Game.App.Tests
             return tally;
         }
 
+        /// <summary>直前の命令の出来事を数える（AI と素朴な相手で同じ数え方）。</summary>
         private static void Count(Match m, Tally t)
         {
             foreach (var e in m.Events)
             {
-                if (e.Kind == GameEventKind.CityCaptured) { t.Captures[e.Civ]++; }
-                if (e.Kind == GameEventKind.UnitKilled) { t.Kills[1 - e.Civ]++; }
+                switch (e.Kind)
+                {
+                    case GameEventKind.Attacked:
+                        t.Attacks[e.Civ]++;
+                        if (t.FirstCombatTurn == 0) { t.FirstCombatTurn = m.Turn; }
+                        break;
+                    case GameEventKind.CityCaptured:
+                        t.Captures[e.Civ]++;
+                        if (t.FirstCaptureTurn == 0) { t.FirstCaptureTurn = m.Turn; }
+                        break;
+                    case GameEventKind.UnitKilled:
+                        t.Kills[1 - e.Civ]++;
+                        break;
+                    case GameEventKind.Built when e.Unit >= 0:
+                        t.UnitsBuilt[e.Civ]++;
+                        if (e.Item != Item.Settler) { t.MilitarySpent[e.Civ] += Catalog.Of(e.Item).Cost; }
+                        break;
+                }
+            }
+
+            for (var c = 0; c < 2; c++)
+            {
+                if (t.SecondCityTurn[c] != 0) { continue; }
+                var n = 0;
+                foreach (var city in m.Cities) { n += city.Owner == c ? 1 : 0; }
+                if (n >= 2) { t.SecondCityTurn[c] = m.Turn; }
             }
         }
     }

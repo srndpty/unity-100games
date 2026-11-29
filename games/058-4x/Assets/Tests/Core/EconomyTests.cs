@@ -174,7 +174,7 @@ namespace Game.Core.Tests
             m.EndTurn(0);
             Assert.That(Economy.TileOwner(m, Lab.T(5, 4)), Is.EqualTo(old.Id));
             Assert.That(Economy.TileOwner(m, Lab.T(6, 4)), Is.EqualTo(young.Id));
-            Assert.That(old.Worked.Length, Is.EqualTo(1));
+            Assert.That(old.Worked.Count, Is.EqualTo(1));
             Assert.That(m.TerrainAt(old.Worked[0]), Is.EqualTo(Terrain.Grassland), "草原（6）は平地（5）・森（4）より先");
             foreach (var w in young.Worked) { Assert.That(Economy.TileOwner(m, w), Is.EqualTo(young.Id), "古い都市のマスを使わない"); }
         }

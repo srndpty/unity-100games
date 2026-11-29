@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Game.Core
 {
@@ -64,7 +65,7 @@ namespace Game.Core
             Width = width;
             Height = height;
             Count = width * height;
-            _neighbors = new int[Count][];
+            _neighbors = new System.Collections.ObjectModel.ReadOnlyCollection<int>[Count];
             for (var i = 0; i < Count; i++)
             {
                 var list = new System.Collections.Generic.List<int>(6);
@@ -75,11 +76,11 @@ namespace Game.Core
                     if (n >= 0) { list.Add(n); }
                 }
 
-                _neighbors[i] = list.ToArray();
+                _neighbors[i] = Array.AsReadOnly(list.ToArray());
             }
         }
 
-        private readonly int[][] _neighbors;
+        private readonly System.Collections.ObjectModel.ReadOnlyCollection<int>[] _neighbors;
 
         public int Width { get; }
 
@@ -96,8 +97,8 @@ namespace Game.Core
             return col < 0 || col >= Width || row < 0 || row >= Height ? -1 : (row * Width) + col;
         }
 
-        /// <summary>盤の中の隣（番号の小さい方向から、方向 0〜5 の順）。</summary>
-        public int[] Neighbors(int index) => _neighbors[index];
+        /// <summary>盤の中の隣（方向 0〜5 の順）。読み取り専用（盤の隣の関係は外から書き換えられない）。</summary>
+        public IReadOnlyList<int> Neighbors(int index) => _neighbors[index];
 
         public int Distance(int a, int b) => Hex.Distance(HexOf(a), HexOf(b));
 

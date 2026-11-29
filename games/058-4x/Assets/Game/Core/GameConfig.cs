@@ -97,7 +97,21 @@ namespace Game.Core
             Range(nameof(DamageMin), DamageMin, 1, 100);
             Range(nameof(DamageMax), DamageMax, 1, 100);
             if (DamageMin > DamageMax) { e.Add($"DamageMin（{DamageMin}）は DamageMax（{DamageMax}）以下"); }
+            if (e.Count == 0) { ValidateMapShape(e); }
             return e;
+        }
+
+        /// <summary>
+        /// 盤の大きさとの組み合わせの検証：両方の開始地点に最初の都市を建てられる（開始地点どうしが都市の間の距離以上離れている）こと。
+        /// 範囲の中の組み合わせで地図ができ両方が建てられることはテスト（MapShapeTests）で総当たりに確かめる。
+        /// </summary>
+        private void ValidateMapShape(List<string> e)
+        {
+            var board = new Board(Width, Height);
+            var start = MapGen.StartOf(Width, Height);
+            var other = board.Mirror(start);
+            var gap = board.Distance(start, other);
+            if (gap < CityMinDistance) { e.Add($"開始地点どうしの距離 {gap} が CityMinDistance（{CityMinDistance}）より小さい（{Width} × {Height} の盤では両方が最初の都市を建てられない）"); }
         }
     }
 

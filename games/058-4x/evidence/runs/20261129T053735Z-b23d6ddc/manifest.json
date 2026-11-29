@@ -1,0 +1,60 @@
+{
+    "Product": "HexaDawn",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "58fcedaf73ae4628a49ba0c80717ae0b",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-29T05:37:33.9821046Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人間の文明は操縦役（AI と同じ決め方を盤のクリックと HUD のボタンの意図に変える）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "134eadbcaae811f57f1843e92b7b4ce8d3d47b51e7ddd8c07b9a23322a08cfa3",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "416a783ebf3345313d9b62fbc8c18491bb7a00b46579f8e171e5170514e9097e",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "aac69933a8028ea7745f350d4b76df94e64827cce23d1b850332bd1ce17a5ba9",
+            "Note": "開始（開拓者を選び、行ける所が青） (turn=1, active=0, hash=0x93C9E3C2)"
+        },
+        {
+            "File": "04_city.jpg",
+            "Sha256": "1416ae4fe1900ecacb92b58c225fbc0a34d5c54e7c09fd0ea1c947ca3ab365ae",
+            "Note": "都市を建てた直後（右の板で生産を選ぶ） (turn=1, active=0, hash=0xF2F592DB)"
+        },
+        {
+            "File": "05_midgame.jpg",
+            "Sha256": "21d71c2de4c886d2db93615ef7abcd9b23435e44e7a269c5c5adfb2293509218",
+            "Note": "中盤（霧・遺跡・複数の都市） (turn=12, active=0, hash=0x949B1BE0)"
+        },
+        {
+            "File": "06_battle.jpg",
+            "Sha256": "36bbde43b18c5b7e6ced0c64e9c69f72cb8008f2c73c34a0ec41df77db1e3350",
+            "Note": "戦闘（攻撃の直後、体力の帯） (turn=18, active=0, hash=0x6EF94FA5)"
+        },
+        {
+            "File": "07_ai_turn.jpg",
+            "Sha256": "44d21b6ac8d2dbca406a71d1d58f7a6d28f22ea8607c703ca308c3ce26f6e0d0",
+            "Note": "AI の手番（命令を 1 つずつ見せる） (turn=21, active=1, hash=0x64F67DB2)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "90b0c3bee93ee25cb2f16eae922b5f1a7d09b8e3d361f9d300294e07992447d7",
+            "Note": "結果 (turn=30, active=1, hash=0x43357C36)"
+        }
+    ]
+}

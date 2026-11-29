@@ -15,6 +15,7 @@ namespace Game.App.Tests
             var t = AppLab.Play(seed, new[] { new AiSettings(), new AiSettings() });
             Assert.That(t.Decided, Is.True, "30 ターンで勝者（か引き分け）が決まる");
             Assert.That(t.Turns, Is.LessThanOrEqualTo(30));
+            Assert.That(t.ForcedEnds, Is.Zero, "AI は命令の上限の前に手番を終える");
             for (var c = 0; c < 2; c++)
             {
                 Assert.That(t.Explored[c], Is.GreaterThanOrEqualTo(60), $"文明 {c} の探索（160 マス中）");
@@ -106,7 +107,7 @@ namespace Game.App.Tests
             var t = AppLab.Play(2026, new[] { new AiSettings(), new AiSettings() });
 
             // 整数だけで書いているので .NET と Mono（Unity）で一致する
-            Assert.That(t.Hash, Is.EqualTo(0x44B3058Fu), $"勝者 {t.Winner}、都市 {t.Cities[0]}・{t.Cities[1]}、技術 {t.Techs[0]}・{t.Techs[1]}、命令 {t.Commands}");
+            Assert.That(t.Hash, Is.EqualTo(0xCBD08272u), $"勝者 {t.Winner}、都市 {t.Cities[0]}・{t.Cities[1]}、技術 {t.Techs[0]}・{t.Techs[1]}、命令 {t.Commands}");
         }
 
         [Test]
@@ -114,6 +115,7 @@ namespace Game.App.Tests
         {
             Assert.That(new AiSettings().Validate(), Is.Empty);
             Assert.That(new AiSettings { CityTarget = 0, ActionsPerUnit = 0 }.Validate().Count, Is.EqualTo(2));
+            Assert.Throws<ArgumentException>(() => _ = new AiPlayer(new AiSettings { CityTarget = 0 }), "作るときにも検証する");
         }
     }
 }

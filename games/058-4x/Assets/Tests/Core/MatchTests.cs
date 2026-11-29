@@ -207,7 +207,7 @@ namespace Game.Core.Tests
             Assert.That(a.Hash(), Is.EqualTo(b.Hash()));
 
             // 整数だけで書いているので .NET と Mono（Unity）で一致する
-            Assert.That(a.Hash(), Is.EqualTo(0x9D54A07Eu), $"ターン {a.Turn}、勝者 {a.Winner}、都市 {a.Cities.Count}、部隊 {a.Units.Count}");
+            Assert.That(a.Hash(), Is.EqualTo(0x63537A8Cu), $"ターン {a.Turn}、勝者 {a.Winner}、都市 {a.Cities.Count}、部隊 {a.Units.Count}");
         }
     }
 }

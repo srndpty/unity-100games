@@ -48,8 +48,11 @@ namespace Game.Core
         public static int StartOf(GameRules rules)
         {
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
-            return ((rules.Height / 2) * rules.Width) + 2;
+            return StartOf(rules.Width, rules.Height);
         }
+
+        /// <summary>盤の大きさから開始地点（設定の検証でも使う）。</summary>
+        public static int StartOf(int width, int height) => ((height / 2) * width) + 2;
 
         private static MapData? TryGenerate(GameRules rules, RandomSeries random)
         {

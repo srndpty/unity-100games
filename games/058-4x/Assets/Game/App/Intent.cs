@@ -155,7 +155,8 @@ namespace Game.App
     /// <summary>出来事と拒否の理由を、人間に見せる文にする。</summary>
     public static class Messages
     {
-        public static string Reason(Rejection r) => r switch
+        /// <summary>拒否の理由の文。都市の間の距離は <paramref name="rules"/> の値で出す（無ければ数を出さない）。</summary>
+        public static string Reason(Rejection r, GameRules? rules = null) => r switch
         {
             Rejection.None => "",
             Rejection.GameOver => "試合は終わりました",
@@ -172,7 +173,7 @@ namespace Game.App
             Rejection.CannotAttack => "この部隊は戦えません",
             Rejection.NotSettler => "都市を建てられるのは開拓者だけです",
             Rejection.BadCitySite => "ここには都市を建てられません（平地・草原・丘だけ）",
-            Rejection.TooCloseToCity => "ほかの都市に近すぎます（3 マス以上離す）",
+            Rejection.TooCloseToCity => rules == null ? "ほかの都市に近すぎます" : $"ほかの都市に近すぎます（{rules.CityMinDistance} マス以上離す）",
             Rejection.TechNotKnown => "その技術をまだ研究していません",
             Rejection.PrerequisiteMissing => "前提の技術をまだ研究していません",
             Rejection.AlreadyKnown => "研究済みです",
@@ -223,7 +224,8 @@ namespace Game.App
                 GameEventKind.UnitKilled when e.Civ == me || match.IsVisible(me, e.Tile) => $"{(e.Civ == me ? "あなた" : "相手")}の{Catalog.Of(e.Item).Name}が倒れました",
                 GameEventKind.CityCaptured => $"{who}が{CityName(e.City)}を占領しました",
                 GameEventKind.Eliminated => e.Civ == me ? "あなたの文明は滅びました" : "相手の文明は滅びました",
-                GameEventKind.Rejected when e.Civ == me => Reason(e.Rejection),
+                GameEventKind.Rejected when e.Civ == me => Reason(e.Rejection, match.Rules),
+                GameEventKind.MoveStopped when e.Civ == me => "敵に気づいて、移動を途中で止めました",
                 _ => null,
             };
         }

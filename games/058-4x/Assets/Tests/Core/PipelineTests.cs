@@ -7,6 +7,7 @@ namespace Game.Core.Tests
     /// <summary>ターンの依存順序（中心課題）：精算の段の宣言と検証・実行の順。</summary>
     public sealed class PipelineTests
     {
+        private static readonly string[] _sightOnly = { "視界" };
         private static readonly string[] _defaultOrder = { "収穫", "研究", "生産", "成長", "回復", "視界", "スコア" };
 
         private static List<Stage> Reordered(params string[] order)
@@ -40,6 +41,35 @@ namespace Game.Core.Tests
             foreach (var e in errors) { hit |= e.Contains($"「{stage}」") && e.Contains(facet); }
             Assert.That(hit, Is.True, string.Join(" / ", errors));
             Assert.Throws<System.ArgumentException>(() => _ = new TurnPipeline(Reordered(order)));
+        }
+
+        [Test]
+        public void 生産と成長は収穫の記録を読むので収穫より前に置けない()
+        {
+            foreach (var stage in new[] { "生産", "成長" })
+            {
+                var order = new List<string> { stage, "収穫" };
+                foreach (var n in _defaultOrder)
+                {
+                    if (n != stage && n != "収穫") { order.Add(n); }
+                }
+
+                var hit = false;
+                foreach (var e in TurnPipeline.Validate(Reordered(order.ToArray()))) { hit |= e.Contains($"「{stage}」") && e.Contains(nameof(Facet.Harvest)); }
+                Assert.That(hit, Is.True, stage);
+            }
+        }
+
+        [Test]
+        public void 依存に合っても段が欠けた並びは試合に使えない()
+        {
+            var partial = new TurnPipeline(Reordered("収穫", "研究", "生産", "成長", "回復", "スコア"));
+            Assert.That(TurnPipeline.Validate(partial.Stages), Is.Empty, "依存だけなら通る");
+            Assert.That(TurnPipeline.MissingStages(partial.Stages), Is.EqualTo(_sightOnly));
+            Assert.That(TurnPipeline.MissingStages(new TurnPipeline(new List<Stage>()).Stages), Has.Count.EqualTo(7), "空の並び");
+            Assert.That(TurnPipeline.MissingStages(TurnPipeline.Default.Stages), Is.Empty);
+            Assert.Throws<System.ArgumentException>(() => Match.Create(Lab.Config(), 1, partial));
+            Assert.Throws<System.ArgumentException>(() => Match.Custom(Lab.Config(), Lab.Plain(), pipeline: partial));
         }
 
         [Test]

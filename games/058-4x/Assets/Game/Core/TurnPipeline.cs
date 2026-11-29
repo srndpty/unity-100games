@@ -4,26 +4,49 @@ using System.Collections.ObjectModel;
 
 namespace Game.Core
 {
-    /// <summary>精算の段が読み書きする状態の種類。</summary>
+    /// <summary>精算の段が読み書きする状態の種類（宣言は実際に読み書きする値と一致させる）。</summary>
     [Flags]
     public enum Facet
     {
         None = 0,
+
+        /// <summary>都市の有無・位置・持ち主。</summary>
         Cities = 1 << 0,
+
+        /// <summary>マスの地形。</summary>
         Terrain = 1 << 1,
+
+        /// <summary>研究済みの技術と研究している技術。</summary>
         Techs = 1 << 2,
+
         Buildings = 1 << 3,
         Population = 1 << 4,
+
+        /// <summary>都市の今回の収穫（LastYield）と文明の収入（LastIncome）。</summary>
         Yields = 1 << 5,
+
         ScienceStock = 1 << 6,
         ProductionProgress = 1 << 7,
         FoodStock = 1 << 8,
+
+        /// <summary>部隊の有無・位置・種類。</summary>
         Units = 1 << 9,
+
+        /// <summary>部隊がこの手番に動いたか。</summary>
         Acted = 1 << 10,
+
+        /// <summary>部隊と都市の体力。</summary>
         Health = 1 << 11,
+
         Vision = 1 << 12,
         Explored = 1 << 13,
         Score = 1 << 14,
+
+        /// <summary>都市の収穫の記録（収穫したターン・そのときの持ち主・働いたマス）。生産・成長は「この精算で収穫した都市」だけを扱う。</summary>
+        Harvest = 1 << 15,
+
+        /// <summary>霧の中の記憶（最後に見た都市の持ち主・遺跡）。</summary>
+        Memory = 1 << 16,
     }
 
     /// <summary>
@@ -55,6 +78,7 @@ namespace Game.Core
     /// <summary>
     /// 文明の手番の終わりの精算：段の並びと、その依存の検証（ターンの依存順序を明示する）。
     /// 規則：段 s が読む f を別の段 t が書くなら、t は s より前（s が f を「前の値」として読むと宣言したなら、t は s より後）。
+    /// 依存の検証は任意の段の並びに使える。試合に使う並びは、さらに <see cref="RequiredStages"/> の段が全て揃っていること（<see cref="MissingStages"/>）。
     /// </summary>
     public sealed class TurnPipeline
     {
@@ -67,6 +91,24 @@ namespace Game.Core
         }
 
         public ReadOnlyCollection<Stage> Stages { get; }
+
+        /// <summary>試合の精算に要る段（欠けた並びは試合に使えない）。</summary>
+        public static IReadOnlyList<string> RequiredStages { get; } = Array.AsReadOnly(new[] { "収穫", "研究", "生産", "成長", "回復", "視界", "スコア" });
+
+        /// <summary>試合の精算に要る段のうち欠けている物（揃っていれば空）。</summary>
+        public static IReadOnlyList<string> MissingStages(IReadOnlyList<Stage> stages)
+        {
+            if (stages == null) { throw new ArgumentNullException(nameof(stages)); }
+            var names = new HashSet<string>();
+            foreach (var s in stages) { names.Add(s.Name); }
+            var missing = new List<string>();
+            foreach (var r in RequiredStages)
+            {
+                if (!names.Contains(r)) { missing.Add(r); }
+            }
+
+            return missing;
+        }
 
         /// <summary>段の並びが依存に合うかを確かめ、合わない理由を返す。</summary>
         public static IReadOnlyList<string> Validate(IReadOnlyList<Stage> stages)
@@ -112,12 +154,15 @@ namespace Game.Core
         /// <summary>既定の 7 段：収穫 → 研究 → 生産 → 成長 → 回復 → 視界 → スコア。</summary>
         public static TurnPipeline Default { get; } = new(new[]
         {
-            new Stage("収穫", Facet.Cities | Facet.Terrain | Facet.Techs | Facet.Buildings | Facet.Population, Facet.Techs | Facet.Buildings | Facet.Population, Facet.Yields, (m, c) => m.RunHarvest(c)),
+            // 収穫：収穫の記録（このターンに収穫済みか）を読み、収穫と記録を書く。技術・建物・人口は後の段が書く前（前の精算までの値）を読む
+            new Stage("収穫", Facet.Cities | Facet.Terrain | Facet.Techs | Facet.Buildings | Facet.Population | Facet.Harvest, Facet.Techs | Facet.Buildings | Facet.Population, Facet.Yields | Facet.Harvest, (m, c) => m.RunHarvest(c)),
             new Stage("研究", Facet.Yields | Facet.ScienceStock, Facet.None, Facet.Techs | Facet.ScienceStock, (m, c) => m.RunResearch(c)),
-            new Stage("生産", Facet.Yields | Facet.Techs | Facet.Population | Facet.ProductionProgress | Facet.Units | Facet.Buildings, Facet.Population, Facet.ProductionProgress | Facet.Units | Facet.Population | Facet.Buildings, (m, c) => m.RunProduction(c)),
-            new Stage("成長", Facet.Yields | Facet.Population | Facet.FoodStock, Facet.None, Facet.Population | Facet.FoodStock, (m, c) => m.RunGrowth(c)),
-            new Stage("回復", Facet.Units | Facet.Acted | Facet.Cities, Facet.None, Facet.Health, (m, c) => m.RunHealing(c)),
-            new Stage("視界", Facet.Units | Facet.Cities, Facet.None, Facet.Vision | Facet.Explored, (g, c) => Sight.Update(g, c)),
+
+            // 生産：この精算で収穫した都市だけ。部隊を置くマスは地形・都市・部隊から決める
+            new Stage("生産", Facet.Yields | Facet.Harvest | Facet.Techs | Facet.Population | Facet.ProductionProgress | Facet.Units | Facet.Buildings | Facet.Cities | Facet.Terrain, Facet.Population, Facet.ProductionProgress | Facet.Units | Facet.Population | Facet.Buildings, (m, c) => m.RunProduction(c)),
+            new Stage("成長", Facet.Yields | Facet.Harvest | Facet.Population | Facet.FoodStock, Facet.None, Facet.Population | Facet.FoodStock, (m, c) => m.RunGrowth(c)),
+            new Stage("回復", Facet.Units | Facet.Acted | Facet.Cities | Facet.Health, Facet.None, Facet.Health, (m, c) => m.RunHealing(c)),
+            new Stage("視界", Facet.Units | Facet.Cities, Facet.None, Facet.Vision | Facet.Explored | Facet.Memory, (g, c) => Sight.Update(g, c)),
             new Stage("スコア", Facet.Cities | Facet.Population | Facet.Techs | Facet.Buildings | Facet.Explored, Facet.None, Facet.Score, (m, c) => m.RunScore(c)),
         });
     }

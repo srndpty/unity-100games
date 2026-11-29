@@ -63,18 +63,19 @@ namespace Game.Core
         public override string ToString() => $"{Kind}(部隊 {Unit}, マス {Tile}, 都市 {City}, {Item}, {Tech})";
     }
 
-    /// <summary>自分の部隊（画面に出してよい値の写し）。</summary>
+    /// <summary>部隊（画面に出してよい値の写し）。相手の部隊は位置・種類・体力だけで、残りの移動力と攻撃済みは出さない。</summary>
     public readonly struct UnitView
     {
-        public UnitView(Unit u)
+        public UnitView(Unit u, bool own)
         {
+            if (u == null) { throw new ArgumentNullException(nameof(u)); }
             Id = u.Id;
             Owner = u.Owner;
             Kind = u.Kind;
             Tile = u.Tile;
             Hp = u.Hp;
-            MovesLeft = u.MovesLeft;
-            Attacked = u.Attacked;
+            MovesLeft = own ? u.MovesLeft : 0;
+            Attacked = own && u.Attacked;
         }
 
         public int Id { get; }
@@ -90,6 +91,7 @@ namespace Game.Core
         /// <summary>自分の部隊だけ正しい値（相手の部隊は 0）。</summary>
         public int MovesLeft { get; }
 
+        /// <summary>自分の部隊だけ正しい値（相手の部隊は false）。</summary>
         public bool Attacked { get; }
 
         public ItemInfo Info => Catalog.Of(Kind);
@@ -201,8 +203,12 @@ namespace Game.Core
         /// <summary>探索済みのマスの地形（探索していなければ null）。</summary>
         public Terrain? TerrainAt(int tile) => IsExplored(tile) ? _match.TerrainAt(tile) : null;
 
-        /// <summary>探索済みのマスの遺跡（取られたかは、今見えていれば正しい。見えていなければ最後に見たまま）。</summary>
-        public bool HasRuin(int tile) => IsExplored(tile) && _match.HasRuin(tile);
+        /// <summary>遺跡（今見えているマスは今の値、見えていないマスは最後に見た値。霧の中で取られても分からない）。</summary>
+        public bool HasRuin(int tile)
+        {
+            if (Omniscient) { return (uint)tile < (uint)Board.Count && _match.HasRuin(tile); }
+            return (uint)tile < (uint)Board.Count && _match.Civs[Civ].SeenRuins[tile];
+        }
 
         public int ExploredCount => _match.ExploredCount(Civ);
 
@@ -226,7 +232,7 @@ namespace Game.Core
             var list = new List<UnitView>();
             foreach (var u in _match.Units)
             {
-                if (u.Owner == Civ) { list.Add(new UnitView(u)); }
+                if (u.Owner == Civ) { list.Add(new UnitView(u, true)); }
             }
 
             return list;
@@ -252,7 +258,7 @@ namespace Game.Core
             var list = new List<UnitView>();
             foreach (var u in _match.Units)
             {
-                if (u.Owner != Civ && IsVisible(u.Tile)) { list.Add(new UnitView(u)); }
+                if (u.Owner != Civ && IsVisible(u.Tile)) { list.Add(new UnitView(u, false)); }
             }
 
             return list;
@@ -262,7 +268,7 @@ namespace Game.Core
         public UnitView? UnitAt(int tile)
         {
             var u = _match.UnitAt(tile);
-            return u != null && (u.Owner == Civ || IsVisible(tile)) ? new UnitView(u) : (UnitView?)null;
+            return u != null && (u.Owner == Civ || IsVisible(tile)) ? new UnitView(u, u.Owner == Civ) : (UnitView?)null;
         }
 
         /// <summary>知っている都市：自分の都市と、今見えている相手の都市（全て）と、見えていない所で最後に見た都市（位置と持ち主だけ）。</summary>
@@ -307,7 +313,7 @@ namespace Game.Core
             if (u == null || u.Owner != Civ) { return new Dictionary<int, (int, int)>(); }
             var enemies = VisibleEnemies();
             var cities = KnownCities();
-            return Movement.Reachable(Board, u.Tile, u.MovesLeft, nb =>
+            return Movement.Reachable(Board, Civ, u.Tile, u.MovesLeft, nb =>
             {
                 var t = TerrainAt(nb);
                 if (t == null || !Catalog.Of(t.Value).Passable || UnitAt(nb) != null) { return 0; }
@@ -335,9 +341,31 @@ namespace Game.Core
             return Combat.Preview(_match, _match.FindUnit(unitId)!, tile);
         }
 
+        /// <summary>攻撃できるか。見えていないマスは敵の有無に依らず <see cref="Rejection.NotVisible"/>（見えているマスの答えは見えている物だけで決まる）。</summary>
         public Rejection CheckAttack(int unitId, int tile) => _match.CheckAttack(Civ, unitId, tile);
 
-        public Rejection CheckFound(int unitId) => _match.CheckFound(Civ, unitId);
+        /// <summary>
+        /// 都市を建てられるか（自分の部隊・探索済みの地形・知っている都市の位置だけで決める）。
+        /// 見えていない所の都市に近すぎれば、命令（<see cref="Match.Found"/>）は本当の状態で拒否されうる。
+        /// </summary>
+        public Rejection CheckFound(int unitId)
+        {
+            if (_match.IsOver) { return Rejection.GameOver; }
+            if (_match.Active != Civ) { return Rejection.NotYourTurn; }
+            var u = _match.FindUnit(unitId);
+            if (u == null) { return Rejection.NoSuchUnit; }
+            if (u.Owner != Civ) { return Rejection.NotYours; }
+            if (u.Kind != Item.Settler) { return Rejection.NotSettler; }
+            if (u.MovesLeft <= 0) { return Rejection.NoMovesLeft; }
+            var t = TerrainAt(u.Tile);
+            if (t == null || !Catalog.Of(t.Value).CityOk) { return Rejection.BadCitySite; }
+            foreach (var c in KnownCities())
+            {
+                if (Board.Distance(c.Tile, u.Tile) < Rules.CityMinDistance) { return Rejection.TooCloseToCity; }
+            }
+
+            return Rejection.None;
+        }
 
         /// <summary>都市の生産に選べるか（自分の都市だけ）。</summary>
         public Rejection CanBuild(int cityId, Item item)
