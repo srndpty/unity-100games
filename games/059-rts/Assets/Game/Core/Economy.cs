@@ -130,49 +130,78 @@ namespace Game.Core
         }
     }
 
-    /// <summary>建物の生産キュー。予約の時点で費用を払い、先頭だけが進む。</summary>
+    /// <summary>生産キューの先頭が止まっている理由。</summary>
+    public enum QueueBlock
+    {
+        None = 0,
+
+        /// <summary>人口が足りない。</summary>
+        Supply,
+
+        /// <summary>建物の周りに出る所がない。</summary>
+        NoSpace,
+    }
+
+    /// <summary>
+    /// 建物の生産キュー。予約の時点で費用を払い、先頭だけが進む。予約は試合の中で一意の番号を持ち、取り消しは番号で指す
+    /// （先頭が完成して並びがずれても、別の予約を取り消さない）。
+    /// </summary>
     public sealed class Production
     {
-        private readonly List<UnitKind> _items = new();
+        private readonly List<(int Id, UnitKind Kind)> _items = new();
 
         public int Count => _items.Count;
 
-        public UnitKind this[int index] => _items[index];
+        public UnitKind this[int index] => _items[index].Kind;
+
+        /// <summary>予約の番号。</summary>
+        public int EntryId(int index) => _items[index].Id;
+
+        /// <summary>予約の番号の位置（無ければ −1）。</summary>
+        public int IndexOf(int entryId)
+        {
+            for (var i = 0; i < _items.Count; i++)
+            {
+                if (_items[i].Id == entryId) { return i; }
+            }
+
+            return -1;
+        }
 
         /// <summary>先頭の進み（Tick）。</summary>
         public int Progress { get; internal set; }
 
-        /// <summary>先頭が完成したが人口が足りずに待っている。</summary>
-        public bool Waiting { get; internal set; }
+        /// <summary>先頭が完成したが出られずに待っている理由。</summary>
+        public QueueBlock Blocked { get; internal set; }
 
-        internal void Add(UnitKind kind) => _items.Add(kind);
+        public bool Waiting => Blocked != QueueBlock.None;
+
+        internal void Add(int id, UnitKind kind) => _items.Add((id, kind));
 
         internal UnitKind RemoveAt(int index)
         {
-            var k = _items[index];
+            var k = _items[index].Kind;
             _items.RemoveAt(index);
             if (index == 0)
             {
                 Progress = 0;
-                Waiting = false;
+                Blocked = QueueBlock.None;
             }
 
             return k;
         }
 
-        internal void Clear()
-        {
-            _items.Clear();
-            Progress = 0;
-            Waiting = false;
-        }
-
         internal void MixInto(ref StateHash h)
         {
             h.Mix(_items.Count);
-            foreach (var k in _items) { h.Mix((int)k); }
+            foreach (var (id, k) in _items)
+            {
+                h.Mix(id);
+                h.Mix((int)k);
+            }
+
             h.Mix(Progress);
-            h.Mix(Waiting);
+            h.Mix((int)Blocked);
         }
     }
 }

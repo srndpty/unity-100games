@@ -49,6 +49,7 @@ namespace Game.Core
         private Vec2i[] _push = new Vec2i[64];
         private readonly int _maxRadius;
         private int _nextId = 1;
+        private int _nextEntry = 1;
         private long _nextJob;
 
         private Match(GameRules rules, int seed, MatchSetup setup)
@@ -136,6 +137,11 @@ namespace Game.Core
 
         public Treasury TreasuryOf(int side) => _treasury[side];
 
+        /// <summary>倒れた作業員と一緒に失われた資源（世界全体の資源の保存の照合用）。</summary>
+        public long LostOre { get; private set; }
+
+        public long LostWood { get; private set; }
+
         public Unit? UnitById(int id) => _unitById.TryGetValue(id, out var u) ? u : null;
 
         public Building? BuildingById(int id) => _buildingById.TryGetValue(id, out var b) ? b : null;
@@ -176,7 +182,21 @@ namespace Game.Core
             if (x < 0 || y < 0 || rect.Right > Grid.Width || rect.Top > Grid.Height) { return Rejection.OutOfMap; }
             if (SameFoundation(side, kind, rect) != null) { return Rejection.None; }
             if (!Grid.IsFree(rect)) { return Rejection.BadSite; }
+            if (EnemyOn(side, rect)) { return Rejection.Occupied; }
             return _treasury[side].CanAfford(Rules.CostOf(kind)) ? Rejection.None : Rejection.NotEnoughResources;
+        }
+
+        /// <summary>敵のユニットが矩形に掛かっているか（敵がいる場所に基礎を置いて押し出さない）。</summary>
+        private bool EnemyOn(int side, CellRect rect)
+        {
+            foreach (var u in _units)
+            {
+                if (u.Side == side) { continue; }
+                long r = Rules.Radius(u.Kind);
+                if (rect.DistanceSquared(u.Position) < r * r) { return true; }
+            }
+
+            return false;
         }
 
         private Building? SameFoundation(int side, BuildingKind kind, CellRect rect)
@@ -215,7 +235,7 @@ namespace Game.Core
                         var b = BuildingById(c.Target);
                         if (b == null) { return Rejection.NoSuchBuilding; }
                         if (b.Side != side) { return Rejection.NotYours; }
-                        return c.Slot >= 0 && c.Slot < b.Queue.Count ? Rejection.None : Rejection.NoSuchSlot;
+                        return b.Queue.IndexOf(c.Slot) >= 0 ? Rejection.None : Rejection.NoSuchEntry;
                     }
 
                 case CommandKind.CancelFoundation:
@@ -348,7 +368,7 @@ namespace Game.Core
                         var b = BuildingById(c.Target)!;
                         var cost = Rules.CostOf(c.Unit);
                         if (!_treasury[side].TrySpend(cost)) { throw new InvalidOperationException("受付で確かめた支払いができない"); }
-                        b.Queue.Add(c.Unit);
+                        b.Queue.Add(_nextEntry++, c.Unit);
                         _events.Add(new GameEvent(GameEventKind.Queued, side, target: b.Id, amount: cost.Ore, other: cost.Wood));
                         break;
                     }
@@ -356,7 +376,7 @@ namespace Game.Core
                 case CommandKind.CancelTrain:
                     {
                         var b = BuildingById(c.Target)!;
-                        var kind = b.Queue.RemoveAt(c.Slot);
+                        var kind = b.Queue.RemoveAt(b.Queue.IndexOf(c.Slot));
                         var cost = Rules.CostOf(kind);
                         _treasury[side].Refund(cost);
                         _events.Add(new GameEvent(GameEventKind.QueueCanceled, side, target: b.Id, amount: cost.Ore, other: cost.Wood));
@@ -442,13 +462,21 @@ namespace Game.Core
                 if (q.Progress < Rules.TrainTicks(kind)) { q.Progress++; }
                 if (q.Progress < Rules.TrainTicks(kind)) { continue; }
 
-                // 先頭が完成した：人口が足りなければ、進みを貯めずに先頭で待つ。
-                if (SupplyUsed(b.Side) + Rules.Pop(kind) > SupplyCap(b.Side) || SpawnPoint(b, 0) is not { } p)
+                // 先頭が完成した：人口が足りないか出る所が無ければ、進みを貯めずに先頭で待つ。
+                var block = SupplyUsed(b.Side) + Rules.Pop(kind) > SupplyCap(b.Side) ? QueueBlock.Supply : QueueBlock.None;
+                Vec2i p = default;
+                if (block == QueueBlock.None)
                 {
-                    if (!q.Waiting)
+                    if (SpawnPoint(b, 0) is { } at) { p = at; }
+                    else { block = QueueBlock.NoSpace; }
+                }
+
+                if (block != QueueBlock.None)
+                {
+                    if (q.Blocked != block)
                     {
-                        q.Waiting = true;
-                        _events.Add(new GameEvent(GameEventKind.SupplyBlocked, b.Side, target: b.Id, amount: (int)kind));
+                        q.Blocked = block;
+                        _events.Add(new GameEvent(GameEventKind.QueueBlocked, b.Side, target: b.Id, amount: (int)kind, other: (int)block));
                     }
 
                     continue;
@@ -586,11 +614,29 @@ namespace Game.Core
             Follow(u, u.Order.Point, null);
         }
 
+        /// <summary>
+        /// 移動の指示を終える。理由は実際の位置で決める：目標の点から体の半径以内なら着いた、経路が目標に届いていなければ行ける所で止まった、
+        /// それ以外（経路は届くのにほかのユニットに阻まれた・押し出された）は阻まれた。
+        /// </summary>
         private void Arrive(Unit u)
         {
-            _events.Add(new GameEvent(GameEventKind.Arrived, u.Side, unit: u.Id, job: u.JobId));
+            long r = Rules.Radius(u.Kind);
+            var reason = Vec2i.DistanceSquared(u.Position, u.Order.Point) <= r * r ? ArrivalReason.Reached
+                : !u.PathReached ? ArrivalReason.NearestReachable
+                : ArrivalReason.Blocked;
+            _events.Add(new GameEvent(GameEventKind.Arrived, u.Side, unit: u.Id, other: (int)reason, job: u.JobId));
             Finish(u);
         }
+
+        /// <summary>採掘・建設の続きが目標へ行けずに終わる（基礎は残す）。</summary>
+        private void Fail(Unit u)
+        {
+            _events.Add(new GameEvent(GameEventKind.JobFailed, u.Side, unit: u.Id, amount: (int)u.Order.Kind, rejection: Rejection.Unreachable, job: u.JobId));
+            Finish(u);
+        }
+
+        /// <summary>行けないと分かった：経路が目標の隣に届かない、または詰まって引き直した回数が上限を超えた。</summary>
+        private bool Unreachable(Unit u) => (u.PathVersion >= 0 && !u.PathReached) || u.Repaths > Rules.StuckRepaths;
 
         /// <summary>
         /// 相手と戦う。<paramref name="seek"/> なら今の相手が狙う距離の外へ出たら捨て、近くの敵を自分から探す。
@@ -765,8 +811,8 @@ namespace Game.Core
             var node = NodeById(u.NodeId);
             if (node == null)
             {
-                // 資源が尽きた：近くの同じ種類の資源へ替える。無ければ、運んでいれば納めてから待機。
-                node = NearestNode(u.Side, u.GatherKind, u.GatherCell);
+                // 資源が尽きた：近くの行ける同じ種類の資源へ替える。無ければ、運んでいれば納めてから待機。
+                node = ReachableNode(u, u.GatherKind, u.GatherCell, -1);
                 if (node == null)
                 {
                     if (u.CarryAmount > 0) { u.Phase = JobPhase.ToDrop; }
@@ -820,6 +866,29 @@ namespace Game.Core
 
             u.Phase = JobPhase.ToNode;
             Follow(u, node.Rect.CenterUnits, node.Rect);
+            if (!Unreachable(u)) { return; }
+
+            // 行けない資源：行ける別の同じ種類の資源へ替える。無ければ、運んでいれば納めに行き、運んでいなければ失敗で終える。
+            var other = ReachableNode(u, node.Kind, node.Rect.CenterUnits, node.Id);
+            if (other != null)
+            {
+                u.NodeId = other.Id;
+                u.GatherCell = other.Rect.CenterUnits;
+                u.ClearPath();
+                ResetProgress(u);
+                u.Repaths = 0;
+                return;
+            }
+
+            if (u.CarryAmount > 0)
+            {
+                u.Phase = JobPhase.ToDrop;
+                u.ClearPath();
+                u.Repaths = 0;
+                return;
+            }
+
+            Fail(u);
         }
 
         /// <summary>陣営から見たマスの番号（陣営 1 は 180 度回した番号。点対称の面で同点の決め方を陣営に依らせない、058）。</summary>
@@ -843,24 +912,34 @@ namespace Game.Core
             return best;
         }
 
-        private ResourceNode? NearestNode(int side, ResourceKind kind, Vec2i from)
+        /// <summary>
+        /// <paramref name="from"/> から探す距離の中の同じ種類の資源を近い順（同じ距離は陣営から見たマスの順）にたどり、
+        /// ユニットのマスから隣まで行ける最初の資源（<paramref name="exclude"/> を除く）。経路の探索は近い順に 6 つまで。
+        /// </summary>
+        private ResourceNode? ReachableNode(Unit u, ResourceKind kind, Vec2i from, int exclude)
         {
-            ResourceNode? best = null;
-            long bestD = long.MaxValue;
             var limit = (long)Rules.GatherSearchRange * Rules.GatherSearchRange;
+            var candidates = new List<(long D, int R, ResourceNode N)>();
             foreach (var n in _nodes)
             {
-                if (n.Kind != kind) { continue; }
+                if (n.Kind != kind || n.Id == exclude) { continue; }
                 var d = Vec2i.DistanceSquared(from, n.Rect.CenterUnits);
-                if (d > limit) { continue; }
-                if (d < bestD || (d == bestD && Relative(side, n.X, n.Y) < Relative(side, best!.X, best.Y)))
-                {
-                    best = n;
-                    bestD = d;
-                }
+                if (d <= limit) { candidates.Add((d, Relative(u.Side, n.X, n.Y), n)); }
             }
 
-            return best;
+            candidates.Sort((a, c) => a.D != c.D ? a.D.CompareTo(c.D) : a.R.CompareTo(c.R));
+            var sx = IntMath.Clamp(Space.CellOf(u.Position.X), 0, Grid.Width - 1);
+            var sy = IntMath.Clamp(Space.CellOf(u.Position.Y), 0, Grid.Height - 1);
+            for (var i = 0; i < candidates.Count && i < 6; i++)
+            {
+                var n = candidates[i].N;
+                PathSearches++;
+                var ok = _finder.Find(Grid, sx, sy, PathGoal.Beside(n.Rect), _cells, out _, u.Side == 1);
+                PathExpanded += _finder.Expanded;
+                if (ok) { return n; }
+            }
+
+            return null;
         }
 
         private void ThinkBuild(Unit u)
@@ -878,6 +957,13 @@ namespace Game.Core
             {
                 u.Phase = JobPhase.ToSite;
                 Follow(u, rect.CenterUnits, rect);
+                if (Unreachable(u))
+                {
+                    // 行けない建設場所：払う前なので返す物もない。失敗を知らせて待機へ。
+                    _events.Add(new GameEvent(GameEventKind.BuildFailed, u.Side, unit: u.Id, amount: (int)kind, rejection: Rejection.Unreachable, job: u.JobId));
+                    Finish(u);
+                }
+
                 return;
             }
 
@@ -889,9 +975,10 @@ namespace Game.Core
                 return;
             }
 
-            if (!Grid.IsFree(rect))
+            var blocked = !Grid.IsFree(rect) ? Rejection.BadSite : EnemyOn(u.Side, rect) ? Rejection.Occupied : Rejection.None;
+            if (blocked != Rejection.None)
             {
-                _events.Add(new GameEvent(GameEventKind.BuildFailed, u.Side, unit: u.Id, amount: (int)kind, rejection: Rejection.BadSite, job: u.JobId));
+                _events.Add(new GameEvent(GameEventKind.BuildFailed, u.Side, unit: u.Id, amount: (int)kind, rejection: blocked, job: u.JobId));
                 Finish(u);
                 return;
             }
@@ -924,6 +1011,9 @@ namespace Game.Core
             {
                 u.Phase = JobPhase.ToSite;
                 Follow(u, site.Rect.CenterUnits, site.Rect);
+
+                // 行けない基礎：基礎は残し、作業員を待機へ（ほかの作業員に回せる）。
+                if (Unreachable(u)) { Fail(u); }
                 return;
             }
 
@@ -933,14 +1023,47 @@ namespace Game.Core
         }
 
         /// <summary>基礎を置いた矩形に重なるユニットを外へ出す。</summary>
+        /// <summary>
+        /// 基礎を置いた矩形に重なる（自分の陣営の）ユニットを外へ出す。最も近い辺の外へ押し、壁で解決しても通れないマスに中心が入る
+        /// （建物と岩に挟まれた狭い所）なら、矩形の周りの最も近い通れるマスの中心へ移す。
+        /// </summary>
         private void Eject(CellRect rect)
         {
             foreach (var u in _units)
             {
                 var r = Rules.Radius(u.Kind);
                 if (rect.DistanceSquared(u.Position) >= (long)r * r) { continue; }
-                u.Position = Steering.ResolveWalls(Grid, Steering.PushOut(u.Position, r, rect), r);
+                var p = Steering.ResolveWalls(Grid, Steering.PushOut(u.Position, r, rect), r);
+                if (!Grid.Passable(Space.CellOf(p.X), Space.CellOf(p.Y)) || rect.DistanceSquared(p) < (long)r * r) { p = NearestOpenCell(rect, u.Position) ?? p; }
+                u.Position = p;
+                u.PreviousPosition = p;
             }
+        }
+
+        /// <summary>矩形の周り（1〜4 マス外）の通れるマスのうち、点に最も近いマスの中心。</summary>
+        private Vec2i? NearestOpenCell(CellRect rect, Vec2i from)
+        {
+            Vec2i? best = null;
+            long bestD = long.MaxValue;
+            for (var ring = 1; ring <= 4 && best == null; ring++)
+            {
+                for (var y = rect.Y - ring; y < rect.Top + ring; y++)
+                {
+                    for (var x = rect.X - ring; x < rect.Right + ring; x++)
+                    {
+                        if (rect.Chebyshev(x, y) != ring || !Grid.Passable(x, y)) { continue; }
+                        var c = Space.Center(x, y);
+                        var d = Vec2i.DistanceSquared(c, from);
+                        if (d < bestD)
+                        {
+                            best = c;
+                            bestD = d;
+                        }
+                    }
+                }
+            }
+
+            return best;
         }
 
         private static void ResetProgress(Unit u)
@@ -991,6 +1114,7 @@ namespace Game.Core
             PathSmoother.Build(Grid, u.Position, _cells, final, Rules.Radius(u.Kind), u.PathPoints);
             u.PathIndex = 0;
             u.PathVersion = Grid.Version;
+            u.PathReached = reached;
             u.PathGoal = goal;
             u.PathToRect = rect.HasValue;
             u.PathRect = rect ?? default;
@@ -1245,6 +1369,12 @@ namespace Game.Core
             {
                 var u = _units[i];
                 if (u.Alive) { continue; }
+                if (u.CarryAmount > 0)
+                {
+                    if (u.CarryKind == ResourceKind.Ore) { LostOre += u.CarryAmount; }
+                    else { LostWood += u.CarryAmount; }
+                }
+
                 _events.Add(new GameEvent(GameEventKind.UnitKilled, u.Side, unit: u.Id, amount: (int)u.Kind));
                 _unitById.Remove(u.Id);
             }
@@ -1288,7 +1418,10 @@ namespace Game.Core
             h.Mix(Winner);
             h.Mix(_nextId);
             h.Mix(_nextJob);
-            h.Mix(Grid.Version);
+            h.Mix(_nextEntry);
+            h.Mix(LostOre);
+            h.Mix(LostWood);
+            Grid.MixInto(ref h);
             foreach (var t in _treasury) { t.MixInto(ref h); }
             h.Mix(_units.Count);
             foreach (var u in _units) { u.MixInto(ref h); }

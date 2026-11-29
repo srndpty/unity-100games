@@ -21,7 +21,9 @@ namespace Game.App.Tests
             {
                 foreach (var c in cpu.Think(m))
                 {
-                    if (m.Issue(1, c) != Rejection.None) { rejected++; }
+                    var r = m.Issue(1, c);
+                    cpu.Report(c, r);
+                    if (r != Rejection.None) { rejected++; }
                 }
 
                 m.Step();
@@ -95,7 +97,8 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result), "決着して結果の画面");
             Assert.That(flow.Outcome, Is.EqualTo(Outcome.Win));
             Assert.That(pilot.Done, Is.GreaterThan(30));
-            Assert.That(pilot.Failed, Is.LessThanOrEqualTo(pilot.Done / 10), "操縦役の指示はほぼ全て実行される");
+            Assert.That(pilot.Mismatched, Is.Zero, "届いた入力は頭の指示と同じ内容で実行される");
+            Assert.That(pilot.Expired, Is.LessThanOrEqualTo(pilot.Done / 10), "入力に変える途中で失効する指示は少ない");
             Assert.That(flow.Stats[0].Razed, Is.GreaterThanOrEqualTo(1));
         }
 
@@ -112,7 +115,7 @@ namespace Game.App.Tests
             {
                 pilot.Drive(flow, flow.Enqueue);
                 flow.StepTicks(1);
-                if (flow.Cpu!.Waves > 0 && flow.Match!.Tick < 7200) { cpuAttackedFirst = true; }
+                if (flow.Cpu!.Waves > 0 && flow.Match!.Tick < 4800) { cpuAttackedFirst = true; }
             }
 
             Assert.That(cpuAttackedFirst, Is.True, "CPU の攻撃が操縦役の攻撃より先");

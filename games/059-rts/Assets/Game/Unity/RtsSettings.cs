@@ -50,6 +50,9 @@ namespace Game.Unity
         [Tooltip("人口の余りがこれ以下なら補給所を建てる")]
         public int CpuSupplyMargin = 4;
 
+        [Tooltip("この Tick のあいだ攻撃を始めなければ、そろっていなくても自陣の兵で攻める（膠着から抜ける）")]
+        public int CpuStallTicks = 3600;
+
         [Header("演出")]
         [Tooltip("1 フレームで進める Tick の上限")]
         public int MaxTicksPerFrame = 6;
@@ -77,6 +80,7 @@ namespace Game.Unity
             DefendRange = CpuDefendCells * Space.Cell,
             SecondBarracksTicks = CpuSecondBarracksTicks,
             SupplyMargin = CpuSupplyMargin,
+            StallTicks = CpuStallTicks,
         };
 
         public FlowSettings ToFlowSettings() => new() { MaxTicksPerFrame = MaxTicksPerFrame, FinishTicks = FinishTicks, AlertTicks = AlertTicks };

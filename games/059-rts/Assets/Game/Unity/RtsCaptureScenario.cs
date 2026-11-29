@@ -27,7 +27,7 @@ namespace Game.Unity
             game.Reinitialize(EvidenceCapture.Seed);
             var flow = game.Flow;
             var pilot = new Pilot(Pilot.PatientBrain());
-            capture.Record("pilot", "人間の陣営は操縦役（CPU と同じ決め方をクリック・右クリック・キー・HUD のボタンの意図に変える。攻撃は 6 分から）");
+            capture.Record("pilot", "人間の陣営は操縦役（CPU と同じ決め方をクリック・右クリック・キー・HUD のボタンの意図に変える。攻撃は 4 分から）");
 
             async Awaitable Shoot(string name, string note)
             {

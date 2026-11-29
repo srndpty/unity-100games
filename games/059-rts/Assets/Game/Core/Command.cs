@@ -28,7 +28,28 @@ namespace Game.Core
         AlreadyComplete,
         CannotTrain,
         QueueFull,
-        NoSuchSlot,
+
+        /// <summary>その建物に、その番号の予約がない（完成した・取り消した）。</summary>
+        NoSuchEntry,
+
+        /// <summary>敵のユニットがいる場所には基礎を置けない。</summary>
+        Occupied,
+
+        /// <summary>目標へ行けない（採掘・建設の実行の失敗）。</summary>
+        Unreachable,
+    }
+
+    /// <summary>移動の指示を終えた理由。</summary>
+    public enum ArrivalReason
+    {
+        /// <summary>目標の点に着いた（体の半径以内）。</summary>
+        Reached = 0,
+
+        /// <summary>目標へは行けず、行ける中で最も近い所で止まった。</summary>
+        NearestReachable,
+
+        /// <summary>経路はあったが、ほかのユニットに阻まれて目標の手前で止まった。</summary>
+        Blocked,
     }
 
     public enum CommandKind
@@ -82,6 +103,7 @@ namespace Game.Core
 
         public UnitKind Unit { get; }
 
+        /// <summary>取り消す予約の番号。</summary>
         public int Slot { get; }
 
         private static ReadOnlyCollection<int> Copy(IEnumerable<int> units)
@@ -110,7 +132,8 @@ namespace Game.Core
 
         public static Command Train(int building, UnitKind kind) => new(CommandKind.Train, _none, target: building, unit: kind);
 
-        public static Command CancelTrain(int building, int slot) => new(CommandKind.CancelTrain, _none, target: building, slot: slot);
+        /// <summary>生産の予約を、予約の番号（<see cref="Production.EntryId"/>）で取り消す。</summary>
+        public static Command CancelTrain(int building, int entryId) => new(CommandKind.CancelTrain, _none, target: building, slot: entryId);
 
         public static Command CancelFoundation(int foundation) => new(CommandKind.CancelFoundation, _none, target: foundation);
 
@@ -125,8 +148,8 @@ namespace Game.Core
         /// <summary>生産の予約を取り消した（返した費用）。</summary>
         QueueCanceled,
 
-        /// <summary>先頭が完成したが人口が足りない（待ち始めた Tick だけ）。</summary>
-        SupplyBlocked,
+        /// <summary>先頭が完成したが出られない（待ち始めた Tick だけ。Amount は種類、Other は <see cref="QueueBlock"/>）。</summary>
+        QueueBlocked,
 
         Trained,
 
@@ -153,8 +176,11 @@ namespace Game.Core
         UnitKilled,
         BuildingDestroyed,
 
-        /// <summary>移動の指示で目標に着いた。</summary>
+        /// <summary>移動の指示を終えた（Other は <see cref="ArrivalReason"/>）。</summary>
         Arrived,
+
+        /// <summary>採掘・建設の続きが目標へ行けずに終わった（Amount は <see cref="OrderKind"/>、Rejection は理由）。</summary>
+        JobFailed,
 
         GameOver,
     }

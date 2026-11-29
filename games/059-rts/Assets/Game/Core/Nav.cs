@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using IntGeometry;
+using TileMotion;
 
 namespace Game.Core
 {
@@ -60,6 +61,19 @@ namespace Game.Core
             }
 
             return true;
+        }
+
+        /// <summary>格子の全て（大きさ・岩・占める物・版）をハッシュに混ぜる（初期の地形が違う試合も区別する）。</summary>
+        internal void MixInto(ref StateHash h)
+        {
+            h.Mix(Width);
+            h.Mix(Height);
+            h.Mix(Version);
+            for (var i = 0; i < _rock.Length; i++)
+            {
+                h.Mix(_rock[i]);
+                h.Mix(_occupant[i]);
+            }
         }
 
         internal void Occupy(CellRect r, int id)

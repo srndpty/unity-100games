@@ -98,12 +98,16 @@ namespace Game.App.Tests
             {
                 foreach (var c in p0.Think(m))
                 {
-                    if (m.Issue(0, c) != Rejection.None) { rejected++; }
+                    var r = m.Issue(0, c);
+                    p0.Report(c, r);
+                    if (r != Rejection.None) { rejected++; }
                 }
 
                 foreach (var c in p1.Think(m))
                 {
-                    if (m.Issue(1, c) != Rejection.None) { rejected++; }
+                    var r = m.Issue(1, c);
+                    p1.Report(c, r);
+                    if (r != Rejection.None) { rejected++; }
                 }
 
                 m.Step();

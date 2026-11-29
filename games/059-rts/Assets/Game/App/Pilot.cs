@@ -6,13 +6,14 @@ using IntGeometry;
 namespace Game.App
 {
     /// <summary>
-    /// 操縦役：人間の陣営を CPU の頭（<see cref="CpuPlayer"/>）で考え、その指示を実際のプレイと同じ入力（クリック・右クリック・キー・HUD のボタン）に変えて Flow に送る（撮影・テスト用）。
-    /// 兵への指示は「全ての兵を選ぶ」キーでまとめて選んで送る。Tick ごとに 1 回 <see cref="Drive"/> を呼ぶ。
-    /// 指示ごとに Flow の指示の通し番号と結果で、実行されたかを確かめる（048）。
+    /// 操縦役：人間の陣営を CPU の頭（<see cref="CpuPlayer"/>）で考え、その指示を実際のプレイと同じ入力（クリック・Shift ＋ クリック・右クリック・キー・HUD のボタン）に変えて Flow に送る（撮影・テスト用）。
+    /// 指示の対象のユニットの集合をそのまま選び（クリックで 1 体、Shift ＋ クリックで足す）、移動と攻撃移動を区別する。Tick ごとに 1 回 <see cref="Drive"/> を呼ぶ。
+    /// 実行の確認は、Flow の指示の通し番号に加えて、最後の指示の内容（種類・対象のユニット・相手・点・建物と場所・兵種）が頭の指示と同じかで行う（048）。
+    /// 入力に変える途中で対象が倒れた・点の上に別の物があるなどで成り立たなくなった指示は、失効として数える。
     /// </summary>
     public sealed class Pilot
     {
-        private const int MaxSteps = 6;
+        private const int MaxSteps = 80;
 
         private readonly CpuSettings _settings;
         private readonly Queue<Command> _plan = new();
@@ -28,13 +29,20 @@ namespace Game.App
             _settings = settings?.Copy() ?? throw new ArgumentNullException(nameof(settings));
         }
 
-        /// <summary>攻める時刻を 6 分まで遅らせた頭（撮影で、先に CPU の攻撃を受ける場面を作る）。</summary>
-        public static CpuSettings PatientBrain() => new() { FirstAttackTicks = 7200 };
+        /// <summary>攻める時刻を 4 分まで遅らせた頭（撮影で、先に CPU の攻撃を受ける場面を作る）。</summary>
+        public static CpuSettings PatientBrain() => new() { FirstAttackTicks = 4800 };
 
-        /// <summary>実行された指示・受け付けられなかった（または諦めた）指示の数。</summary>
+        /// <summary>頭の指示と同じ内容で実行された指示の数。</summary>
         public int Done { get; private set; }
 
-        public int Failed { get; private set; }
+        /// <summary>入力は届いたが、実行された指示が頭の指示と違った・拒否された数（0 のはず）。</summary>
+        public int Mismatched { get; private set; }
+
+        /// <summary>入力に変える途中で成り立たなくなった（対象が倒れた・選べない・点の上に別の物がある・手順が長すぎる）指示の数。</summary>
+        public int Expired { get; private set; }
+
+        /// <summary>頭（テスト用）。</summary>
+        public CpuPlayer? Brain => _brain;
 
         public void Drive(RtsFlow flow, Action<Intent> send)
         {
@@ -59,8 +67,10 @@ namespace Game.App
             var match = flow.Match!;
             if (_awaiting)
             {
-                if (flow.CommandSerial == _expect && flow.LastRejection == Rejection.None) { Done++; }
-                else { Failed++; }
+                var ok = flow.CommandSerial == _expect && flow.LastRejection == Rejection.None && flow.LastCommand is { } last && Same(last, _current!);
+                if (ok) { Done++; }
+                else { Mismatched++; }
+                _brain.Report(_current!, ok ? Rejection.None : flow.LastRejection == Rejection.None ? Rejection.InvalidValue : flow.LastRejection);
                 _awaiting = false;
                 _current = null;
             }
@@ -79,8 +89,7 @@ namespace Game.App
 
             if (++_steps > MaxSteps)
             {
-                Failed++;
-                _current = null;
+                Expire();
                 return;
             }
 
@@ -94,29 +103,27 @@ namespace Game.App
                 case CommandKind.Train:
                     {
                         var b = match.BuildingById(c.Target);
-                        if (b == null) { Drop(); return; }
-                        if (flow.SelectedBuilding != b.Id) { Click(flow, send, b.Rect.CenterUnits); return; }
-                        Final(flow, send, Intent.Ui(UiAction.Train, flow.Version, unit: c.Unit).AsMouse());
+                        if (b == null) { Expire(); return; }
+                        if (flow.SelectedBuilding != b.Id) { Click(flow, send, b.Rect.CenterUnits, false); return; }
+                        Final(flow, send, Intent.Ui(UiAction.Train, flow.Version, unit: c.Unit, selection: flow.SelectionVersion).AsMouse());
                         return;
                     }
 
                 case CommandKind.Gather:
                 case CommandKind.Resume:
+                case CommandKind.Attack:
                     {
-                        var w = match.UnitById(c.Units[0]);
-                        if (w == null) { Drop(); return; }
-                        if (!Only(flow, w.Id)) { Click(flow, send, w.Position); return; }
-                        var target = c.Kind == CommandKind.Gather ? match.NodeById(c.Target)?.Rect.CenterUnits : match.BuildingById(c.Target)?.Rect.CenterUnits;
-                        if (target is not { } p) { Drop(); return; }
-                        Final(flow, send, Intent.Right(p, flow.Version));
+                        if (!SelectExactly(flow, match, c.Units, send)) { return; }
+                        var p = c.Kind == CommandKind.Gather ? match.NodeById(c.Target)?.Rect.CenterUnits
+                            : match.UnitById(c.Target)?.Position ?? match.BuildingById(c.Target)?.Rect.CenterUnits;
+                        if (p is not { } point || !RightClickMeans(flow, match, point, c)) { Expire(); return; }
+                        Final(flow, send, Intent.Right(point, flow.Version));
                         return;
                     }
 
                 case CommandKind.Build:
                     {
-                        var w = match.UnitById(c.Units[0]);
-                        if (w == null) { Drop(); return; }
-                        if (!Only(flow, w.Id)) { Click(flow, send, w.Position); return; }
+                        if (!SelectExactly(flow, match, c.Units, send)) { return; }
                         if (flow.Mode != PointerMode.Place || flow.PlaceKind != c.Building)
                         {
                             send(Intent.Press(c.Building == BuildingKind.Barracks ? InputButton.BuildBarracks : InputButton.BuildDepot));
@@ -128,46 +135,125 @@ namespace Game.App
                         return;
                     }
 
-                case CommandKind.Move:
                 case CommandKind.AttackMove:
                     {
-                        if (!AllArmy(flow, match)) { send(Intent.Press(InputButton.SelectArmy)); return; }
-                        if (flow.Selected.Count == 0) { Drop(); return; }
+                        if (!SelectExactly(flow, match, c.Units, send)) { return; }
                         if (flow.Mode != PointerMode.AttackMove) { send(Intent.Press(InputButton.AttackMove)); return; }
                         Final(flow, send, Intent.Down(c.Point, false, flow.Version));
                         return;
                     }
 
+                case CommandKind.Move:
+                    {
+                        if (!SelectExactly(flow, match, c.Units, send)) { return; }
+                        if (!RightClickMeans(flow, match, c.Point, c)) { Expire(); return; }
+                        Final(flow, send, Intent.Right(c.Point, flow.Version));
+                        return;
+                    }
+
+                case CommandKind.Stop:
+                    if (!SelectExactly(flow, match, c.Units, send)) { return; }
+                    Final(flow, send, Intent.Press(InputButton.Stop));
+                    return;
                 default:
-                    // 作業員の突撃・停止は使わない。
-                    Drop();
+                    Expire();
                     return;
             }
         }
 
-        private static bool Only(RtsFlow flow, int id) => flow.Selected.Count == 1 && flow.Selected[0] == id;
-
-        private static bool AllArmy(RtsFlow flow, Match match)
+        /// <summary>
+        /// 選択が指示の対象と同じ集合か。違えば 1 つ入力を送って false：余分を選んでいれば最初の 1 体をクリックで選び直し、足りなければ Shift ＋ クリックで足す。
+        /// クリックする点で別のユニットが選ばれる（中心がもっと近い）なら、正しく選べないので失効にする。
+        /// </summary>
+        private bool SelectExactly(RtsFlow flow, Match match, IReadOnlyList<int> ids, Action<Intent> send)
         {
-            var n = 0;
-            foreach (var u in match.Units)
+            foreach (var id in ids)
             {
-                if (u.Side == RtsFlow.Human && u.Kind != UnitKind.Worker) { n++; }
+                if (match.UnitById(id) == null)
+                {
+                    Expire();
+                    return false;
+                }
             }
 
-            if (n != flow.Selected.Count) { return false; }
+            var extra = false;
             foreach (var id in flow.Selected)
             {
-                if (match.UnitById(id) is not { Kind: not UnitKind.Worker }) { return false; }
+                if (!Contains(ids, id)) { extra = true; }
+            }
+
+            if (extra || flow.Selected.Count == 0 || flow.SelectedBuilding >= 0) { return ClickUnit(flow, match, ids[0], false, send); }
+            foreach (var id in ids)
+            {
+                if (!Contains(flow.Selected, id)) { return ClickUnit(flow, match, id, true, send); }
             }
 
             return true;
         }
 
-        private static void Click(RtsFlow flow, Action<Intent> send, Vec2i p)
+        private bool ClickUnit(RtsFlow flow, Match match, int id, bool shift, Action<Intent> send)
         {
-            send(Intent.Down(p, false, flow.Version));
-            send(Intent.Up(p, false, flow.Version));
+            var u = match.UnitById(id)!;
+            if (flow.UnitAt(u.Position, RtsFlow.Human)?.Id != id)
+            {
+                Expire();
+                return false;
+            }
+
+            Click(flow, send, u.Position, shift);
+            return false;
+        }
+
+        /// <summary>右クリックがその点で指示と同じ意味になるか（攻撃なら相手、採掘なら資源、続きなら自分の基礎、移動なら何もない地面）。</summary>
+        private static bool RightClickMeans(RtsFlow flow, Match match, Vec2i p, Command c)
+        {
+            var foe = flow.UnitAt(p, RtsFlow.Computer)?.Id ?? flow.BuildingAt(p, RtsFlow.Computer)?.Id ?? -1;
+            return c.Kind switch
+            {
+                CommandKind.Attack => foe == c.Target,
+                CommandKind.Gather => foe < 0 && flow.NodeAt(p)?.Id == c.Target,
+                CommandKind.Resume => foe < 0 && flow.NodeAt(p) == null && flow.BuildingAt(p, RtsFlow.Human) is { Complete: false } b && b.Id == c.Target,
+                CommandKind.Move => foe < 0 && flow.NodeAt(p) == null && flow.BuildingAt(p, RtsFlow.Human) is not { Complete: false } && match.Grid.Inside(Space.CellOf(p.X), Space.CellOf(p.Y)),
+                _ => false,
+            };
+        }
+
+        /// <summary>実行された指示が頭の指示と同じか（ユニットは集合として比べる）。</summary>
+        public static bool Same(Command a, Command b)
+        {
+            if (a == null) { throw new ArgumentNullException(nameof(a)); }
+            if (b == null) { throw new ArgumentNullException(nameof(b)); }
+            if (a.Kind != b.Kind || a.Units.Count != b.Units.Count) { return false; }
+            foreach (var id in a.Units)
+            {
+                if (!Contains(b.Units, id)) { return false; }
+            }
+
+            return a.Kind switch
+            {
+                CommandKind.Move or CommandKind.AttackMove => a.Point == b.Point,
+                CommandKind.Attack or CommandKind.Gather or CommandKind.Resume or CommandKind.CancelFoundation => a.Target == b.Target,
+                CommandKind.Build => a.Building == b.Building && a.CellX == b.CellX && a.CellY == b.CellY,
+                CommandKind.Train => a.Target == b.Target && a.Unit == b.Unit,
+                CommandKind.CancelTrain => a.Target == b.Target && a.Slot == b.Slot,
+                _ => true,
+            };
+        }
+
+        private static bool Contains(IReadOnlyList<int> list, int id)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] == id) { return true; }
+            }
+
+            return false;
+        }
+
+        private static void Click(RtsFlow flow, Action<Intent> send, Vec2i p, bool shift)
+        {
+            send(Intent.Down(p, shift, flow.Version));
+            send(Intent.Up(p, shift, flow.Version));
         }
 
         private void Final(RtsFlow flow, Action<Intent> send, Intent intent)
@@ -177,9 +263,10 @@ namespace Game.App
             _expect = flow.CommandSerial + 1;
         }
 
-        private void Drop()
+        private void Expire()
         {
-            Failed++;
+            Expired++;
+            _brain?.Report(_current!, Rejection.InvalidValue);
             _current = null;
         }
     }

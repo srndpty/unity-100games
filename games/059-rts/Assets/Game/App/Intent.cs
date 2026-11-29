@@ -58,8 +58,9 @@ namespace Game.App
     /// </summary>
     public readonly struct Intent
     {
-        private Intent(IntentKind kind, InputButton button, Vec2i point, bool shift, UiAction action, UnitKind unit, BuildingKind building, int index, int version, bool fromMouse, double time)
+        private Intent(IntentKind kind, InputButton button, Vec2i point, bool shift, UiAction action, UnitKind unit, BuildingKind building, int index, int version, bool fromMouse, double time, int selection = -1)
         {
+            Selection = selection;
             Kind = kind;
             Button = button;
             Point = point;
@@ -89,8 +90,11 @@ namespace Game.App
 
         public BuildingKind Building { get; }
 
-        /// <summary>メニューの項目・生産キューの枠。</summary>
+        /// <summary>メニューの項目。生産の予約の取り消しでは予約の番号（<see cref="Production.EntryId"/>）。</summary>
         public int Index { get; }
+
+        /// <summary>押したときの選択の版（HUD の板のボタン。選んだ物が替わっていれば捨てる。−1 は照合しない）。</summary>
+        public int Selection { get; }
 
         public int Version { get; }
 
@@ -108,10 +112,10 @@ namespace Game.App
         public static Intent Right(Vec2i point, int version, double time = double.NaN) => new(IntentKind.RightClick, default, point, false, default, default, default, -1, version, true, time);
 
         /// <summary>HUD のボタンの意図（キー・撮影・テストから。マウスで押したなら <see cref="AsMouse"/> を付ける）。</summary>
-        public static Intent Ui(UiAction action, int version, UnitKind unit = UnitKind.Worker, BuildingKind building = BuildingKind.Base, int index = -1, double time = double.NaN) =>
-            new(IntentKind.Ui, default, default, false, action, unit, building, index, version, false, time);
+        public static Intent Ui(UiAction action, int version, UnitKind unit = UnitKind.Worker, BuildingKind building = BuildingKind.Base, int index = -1, double time = double.NaN, int selection = -1) =>
+            new(IntentKind.Ui, default, default, false, action, unit, building, index, version, false, time, selection);
 
-        public Intent AsMouse() => new(Kind, Button, Point, Shift, Action, Unit, Building, Index, Version, true, Time);
+        public Intent AsMouse() => new(Kind, Button, Point, Shift, Action, Unit, Building, Index, Version, true, Time, Selection);
 
         public override string ToString() => $"{Kind}({Button}, {Point}{(Shift ? "、Shift" : "")}, {Action}, {Unit}, {Building}, {Index}, 版 {Version}{(FromMouse ? "、マウス" : "")}, {Time})";
     }
@@ -269,6 +273,9 @@ namespace Game.App
             Rejection.AlreadyComplete => "もう完成しています",
             Rejection.CannotTrain => "この建物では作れません",
             Rejection.QueueFull => "予約がいっぱいです",
+            Rejection.NoSuchEntry => "その予約はもうありません",
+            Rejection.Occupied => "敵のいる所には建てられません",
+            Rejection.Unreachable => "そこへは行けません",
             Rejection.InvalidTarget => "その相手には指示できません",
             _ => "受け付けられません",
         };

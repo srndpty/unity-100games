@@ -107,6 +107,7 @@ MonoBehaviour:
   CpuDefendCells: 12
   CpuSecondBarracksTicks: 6000
   CpuSupplyMargin: 4
+  CpuStallTicks: 3600
   MaxTicksPerFrame: 6
   FinishTicks: 60
   AlertTicks: 160

@@ -135,10 +135,10 @@ namespace Game.Core.Tests
             Lab.Ok(m, 0, Command.Train(hq.Id, UnitKind.Worker));
             Lab.Ok(m, 0, Command.Train(hq.Id, UnitKind.Worker));
             var events = Lab.Run(m, m.Rules.TrainTicks(UnitKind.Worker) + 200);
-            Assert.That(Lab.Of(events, GameEventKind.SupplyBlocked), Has.Count.EqualTo(1), "待ち始めだけ知らせる");
+            Assert.That(Lab.Of(events, GameEventKind.QueueBlocked), Has.Count.EqualTo(1), "待ち始めだけ知らせる");
             Assert.That(Lab.Of(events, GameEventKind.Trained), Is.Empty);
             Assert.That(hq.Queue.Progress, Is.EqualTo(m.Rules.TrainTicks(UnitKind.Worker)), "進みを貯めない");
-            Assert.That(hq.Queue.Waiting, Is.True);
+            Assert.That(hq.Queue.Blocked, Is.EqualTo(QueueBlock.Supply));
 
             // 補給所を建てると人口が増え、先頭が出て、2 つ目は最初から作る。
             var w = Lab.UnitOf(m, 0, UnitKind.Worker);
@@ -162,16 +162,18 @@ namespace Game.Core.Tests
             Lab.Ok(m, 0, Command.Train(b.Id, UnitKind.Siege));
             Lab.Run(m, 50);
             Assert.That(b.Queue.Progress, Is.EqualTo(50));
-            Lab.Ok(m, 0, Command.CancelTrain(b.Id, 1));
+            var first = b.Queue.EntryId(0);
+            var archer = b.Queue.EntryId(1);
+            Lab.Ok(m, 0, Command.CancelTrain(b.Id, archer));
             Assert.That(b.Queue.Progress, Is.EqualTo(50), "先頭でない取り消しは進みを変えない");
             Assert.That(b.Queue[1], Is.EqualTo(UnitKind.Siege));
-            Lab.Ok(m, 0, Command.CancelTrain(b.Id, 0));
+            Lab.Ok(m, 0, Command.CancelTrain(b.Id, first));
             Assert.That(b.Queue.Progress, Is.Zero);
             Assert.That(b.Queue[0], Is.EqualTo(UnitKind.Siege));
             Assert.That(m.TreasuryOf(0).Ore, Is.EqualTo(1000 - 100));
             Assert.That(m.TreasuryOf(0).Wood, Is.EqualTo(1000 - 100));
-            Assert.That(m.Issue(0, Command.CancelTrain(b.Id, 1)), Is.EqualTo(Rejection.NoSuchSlot));
-            Assert.That(m.Issue(0, Command.CancelTrain(b.Id, -1)), Is.EqualTo(Rejection.NoSuchSlot));
+            Assert.That(m.Issue(0, Command.CancelTrain(b.Id, archer)), Is.EqualTo(Rejection.NoSuchEntry), "取り消した予約は二度と取り消せない");
+            Assert.That(m.Issue(0, Command.CancelTrain(b.Id, -1)), Is.EqualTo(Rejection.NoSuchEntry));
         }
 
         // ---- 採掘 ----
@@ -409,7 +411,7 @@ namespace Game.Core.Tests
                 (0, Command.Resume(new[] { w.Id }, 9999), Rejection.NoSuchBuilding),
                 (0, Command.Train(9999, UnitKind.Worker), Rejection.NoSuchBuilding),
                 (0, Command.Train(foundation.Id, UnitKind.Infantry), Rejection.NotComplete),
-                (0, Command.CancelTrain(hq.Id, 0), Rejection.NoSuchSlot),
+                (0, Command.CancelTrain(hq.Id, 0), Rejection.NoSuchEntry),
                 (1, Command.CancelTrain(hq.Id, 0), Rejection.NotYours),
                 (0, Command.CancelFoundation(hq.Id), Rejection.AlreadyComplete),
                 (0, Command.CancelFoundation(foeFoundation.Id), Rejection.NotYours),
@@ -455,7 +457,7 @@ namespace Game.Core.Tests
             Assert.That(ChaosRun(21, 4000).ToString("X8", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(FixedHash));
         }
 
-        private const string FixedHash = "6527A671";
+        private const string FixedHash = "C2D190F0";
 
         [Test]
         public void StepTimeWithManyUnitsFightingIsMeasured([Values(100, 200)] int count)

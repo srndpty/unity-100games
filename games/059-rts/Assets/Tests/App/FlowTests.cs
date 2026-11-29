@@ -245,7 +245,7 @@ namespace Game.App.Tests
             Assert.That(b.Queue.Count, Is.EqualTo(1));
             Assert.That(flow.LastRejection, Is.EqualTo(Rejection.CannotTrain));
             Assert.That(flow.Log[flow.Log.Count - 1], Is.EqualTo(Messages.Reason(Rejection.CannotTrain)));
-            flow.Ui(UiAction.CancelTrain, index: 0);
+            flow.Ui(UiAction.CancelTrain, index: b.Queue.EntryId(0));
             flow.FlushIntents();
             Assert.That(b.Queue.Count, Is.Zero);
             Assert.That(m.TreasuryOf(0).Ore, Is.EqualTo(2000));

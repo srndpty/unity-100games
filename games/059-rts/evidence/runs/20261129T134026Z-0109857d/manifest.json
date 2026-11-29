@@ -1,0 +1,70 @@
+{
+    "Product": "SandstoneKeep",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "fbf5283b9d054019ab636bfc762691d1",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-29T13:40:24.1525992Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人間の陣営は操縦役（CPU と同じ決め方をクリック・右クリック・キー・HUD のボタンの意図に変える。攻撃は 4 分から）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "c2fce70606ec3e536eac60e7879491beb5b3f0e6d95c220148687e1442b85087",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "211d51854999b7857b6af7b67187b7b0ad898fb9585cbf6e1be4871e9d8c3507",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "a0e0374046a9c2d605209da909ca082dfd4160ca49a91e8ea22244488199ac75",
+            "Note": "開始（本拠地と作業員 4 人） (tick=1, hash=0x71C8A945)"
+        },
+        {
+            "File": "04_box_select.jpg",
+            "Sha256": "b7448aef3740c8b864bdc23bb8a5492174883f8f26923b8b7ef18d805eb0003e",
+            "Note": "箱選択（左ドラッグで作業員を囲む） (tick=1, hash=0x71C8A945)"
+        },
+        {
+            "File": "05_gathering.jpg",
+            "Sha256": "fbbc25d96b95ea7aaf1d18e1bcd415fa96f947fa7bb10f75b2ddfaba3174da20",
+            "Note": "採掘（作業員が鉱石と木材を往復する） (tick=900, hash=0xE976BA62)"
+        },
+        {
+            "File": "06_construction.jpg",
+            "Sha256": "2bc1f9d9bfe5f30a25f734fdf1d0a771bea3b8a804715158f4b5f965ce617c40",
+            "Note": "建設中の基礎（払ったのは置いた瞬間の 1 回だけ） (tick=1244, hash=0x603297B3)"
+        },
+        {
+            "File": "07_queue.jpg",
+            "Sha256": "cb9dc5a9e3e1de1ce9d8e549e5d3efa043b6da78381d2f988dd6758f5dd17831",
+            "Note": "兵舎の生産キュー（押すと取り消し・全額を返す） (tick=1615, hash=0x3E5B36EA)"
+        },
+        {
+            "File": "08_cpu_attack.jpg",
+            "Sha256": "e1772f24e8e216da7c499959bd5c95ee7806bf7b408f2f37020396006b603fca",
+            "Note": "CPU の攻撃（攻撃移動で本拠地へ向かう兵） (tick=3627, hash=0x3E708983)"
+        },
+        {
+            "File": "09_battle.jpg",
+            "Sha256": "a363d3cb373a30a2349fcd7de79ade1b008a57c5658edef3bdcf37b355267888",
+            "Note": "戦闘（押し合いながら射程に入った兵が撃ち合う） (tick=3681, hash=0xA026CD08)"
+        },
+        {
+            "File": "10_result.jpg",
+            "Sha256": "e80dc4caa53d2758ada015952aad1a1bee3d9e9fffa4b6cca95b3412db648118",
+            "Note": "結果 (tick=12598, hash=0xAA0103DE)"
+        }
+    ]
+}

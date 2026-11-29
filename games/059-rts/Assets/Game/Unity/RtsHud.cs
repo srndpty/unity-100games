@@ -62,6 +62,7 @@ namespace Game.Unity
         private readonly Label _outcome;
         private readonly Label _resultDetail;
         private readonly Row[] _resultRows = new Row[RtsFlow.ResultCount];
+        private readonly int[] _queueEntries = new int[5];
         private string _logText = "";
         private int _logChanges = -1;
 
@@ -253,7 +254,11 @@ namespace Game.Unity
             for (var i = _buttons.Count - 1; i >= 0; i--)
             {
                 var b = _buttons[i];
-                if (IsShown(b.Element) && b.Element.worldBound.Contains(panelPoint)) { return Intent.Ui(b.Action, flow.Version, b.Unit, b.Building, b.Index); }
+                if (!IsShown(b.Element) || !b.Element.worldBound.Contains(panelPoint)) { continue; }
+
+                // 予約の取り消しは、描いた行の予約の番号で指す（押すまでに先頭が完成して並びがずれても、別の予約を取り消さない）。
+                var index = b.Action == UiAction.CancelTrain ? _queueEntries[b.Index] : b.Index;
+                return Intent.Ui(b.Action, flow.Version, b.Unit, b.Building, index, selection: flow.SelectionVersion);
             }
 
             return null;
@@ -358,7 +363,13 @@ namespace Game.Unity
                 Show(_queue[i], show);
                 if (!show) { continue; }
                 var k = queue![i];
-                var state = i == 0 ? (queue.Waiting ? "　人口が足りない" : $"　{queue.Progress * 100 / rules.TrainTicks(k)}%") : "";
+                _queueEntries[i] = queue.EntryId(i);
+                var state = i != 0 ? "" : queue.Blocked switch
+                {
+                    QueueBlock.Supply => "　人口が足りない",
+                    QueueBlock.NoSpace => "　出る所がない",
+                    _ => $"　{queue.Progress * 100 / rules.TrainTicks(k)}%",
+                };
                 _queue[i].text = $"{i + 1}. {Messages.UnitName(k)}{state}　×";
             }
 

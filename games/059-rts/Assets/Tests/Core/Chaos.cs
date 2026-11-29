@@ -123,7 +123,7 @@ namespace Game.Core.Tests
                     {
                         var b = m.Buildings[_r.Next(m.Buildings.Count)];
                         if (_r.Next(8) == 0 && !b.Complete) { return Command.CancelFoundation(b.Id); }
-                        return Command.CancelTrain(b.Id, _r.Range(-1, 4));
+                        return Command.CancelTrain(b.Id, b.Queue.Count > 0 && _r.Next(4) > 0 ? b.Queue.EntryId(_r.Next(b.Queue.Count)) : _r.Range(-1, 4));
                     }
             }
         }

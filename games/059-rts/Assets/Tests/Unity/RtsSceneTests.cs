@@ -314,7 +314,8 @@ namespace Game.Unity.Tests
         [UnityTest]
         public IEnumerator ThePilotWinsThroughTheSceneAndRematchStartsFresh()
         {
-            var pilot = new Pilot(new CpuSettings());
+            // 操縦役は早く攻める組（現行の CPU に 12 戦 12 勝、README の戦略の比較）で、実シーンの入力の経路だけで CPU の本拠地を壊す。
+            var pilot = new Pilot(CpuSettings.EarlyAttack());
             yield return StartMatch();
             var serial = Flow.MatchSerial;
             for (var frame = 0; frame < 2000 && Flow.Screen == FlowScreen.Playing; frame++)

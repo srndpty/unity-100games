@@ -168,6 +168,9 @@ namespace Game.Core
 
         internal bool PathToRect { get; set; }
 
+        /// <summary>経路が目標（点のマス、または矩形の隣）に届いたか。届かなければ行ける中で最も近い所までの経路。</summary>
+        public bool PathReached { get; internal set; }
+
         internal CellRect PathRect { get; set; }
 
         internal int BestDistance { get; set; } = int.MaxValue;
@@ -223,6 +226,7 @@ namespace Game.Core
             h.Mix(PathGoal.X);
             h.Mix(PathGoal.Y);
             h.Mix(PathToRect);
+            h.Mix(PathReached);
             h.Mix(BestDistance);
             h.Mix(StuckTicks);
             h.Mix(Repaths);

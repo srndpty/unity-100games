@@ -27,11 +27,14 @@ namespace Game.App.Tests
         [Explicit("調整用の集計")]
         public void PilotVersusCpu()
         {
-            for (var seed = 1; seed <= 10; seed++)
+            foreach (var (name, brain) in new[] { ("現行の頭", new CpuSettings()), ("早期攻撃の頭", CpuSettings.EarlyAttack()) })
             {
-                var (flow, pilot) = AppLab.PilotGame(seed, 72000);
-                var m = flow.Match!;
-                TestContext.WriteLine($"シード {seed}：{flow.Screen}・{flow.Outcome}・{Messages.Clock(m.Tick)}・指示 {pilot.Done} 失敗 {pilot.Failed}・CPU の攻撃 {flow.Cpu!.Waves}・ユニット {m.Units.Count(u => u.Side == 0)}/{m.Units.Count(u => u.Side == 1)}・作った {flow.Stats[0].Trained}/{flow.Stats[1].Trained}");
+                for (var seed = 1; seed <= 10; seed++)
+                {
+                    var (flow, pilot) = AppLab.PilotGame(seed, 72000, brain);
+                    var m = flow.Match!;
+                    TestContext.WriteLine($"{name} シード {seed}：{flow.Screen}・{flow.Outcome}・{Messages.Clock(m.Tick)}・指示 {pilot.Done} 食い違い {pilot.Mismatched} 失効 {pilot.Expired}・CPU の攻撃 {flow.Cpu!.Waves}・作った {flow.Stats[0].Trained}/{flow.Stats[1].Trained}");
+                }
             }
         }
     }

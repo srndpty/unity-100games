@@ -100,6 +100,9 @@ namespace Game.App
 
         public PointerMode Mode { get; private set; }
 
+        /// <summary>選択の版：選んだユニット・建物が替わるたびに進む（倒れて選択から外れたときも）。HUD の板のボタンは押したときの版で照合する。</summary>
+        public int SelectionVersion { get; private set; }
+
         /// <summary>配置のモードで置く建物。</summary>
         public BuildingKind PlaceKind { get; private set; }
 
@@ -150,7 +153,7 @@ namespace Game.App
 
         public void Press(InputButton button, double time = double.NaN) => Enqueue(Intent.Press(button, time));
 
-        public void Ui(UiAction action, UnitKind unit = UnitKind.Worker, BuildingKind building = BuildingKind.Base, int index = -1) => Enqueue(Intent.Ui(action, Version, unit, building, index));
+        public void Ui(UiAction action, UnitKind unit = UnitKind.Worker, BuildingKind building = BuildingKind.Base, int index = -1) => Enqueue(Intent.Ui(action, Version, unit, building, index, selection: SelectionVersion));
 
         /// <summary>1 フレーム：入力をその時刻の Tick で当てながら、今の時刻までの Tick を進める。</summary>
         public void Advance(double now)
@@ -167,7 +170,18 @@ namespace Game.App
             while (_intents.Count > 0)
             {
                 var intent = _intents.Dequeue();
-                if (!double.IsNaN(intent.Time)) { RunTo(TickAt(Math.Min(intent.Time, _now))); }
+                if (!double.IsNaN(intent.Time))
+                {
+                    // 入力の時刻まで進める間に画面が替わった（決着から結果へ）なら、その入力と後に続く入力は前の画面に向けたものなので捨てる（057）。
+                    var screen = Screen;
+                    RunTo(TickAt(Math.Min(intent.Time, _now)));
+                    if (Screen != screen)
+                    {
+                        _intents.Clear();
+                        break;
+                    }
+                }
+
                 ApplyOne(intent);
             }
 
@@ -367,6 +381,9 @@ namespace Game.App
 
         private void UiPlaying(Intent intent)
         {
+            // 選んだ物に向けたボタンは、押した後に選択が替わっていれば捨てる（別の建物の生産・別のユニットへの指示にしない）。
+            var targeted = intent.Action is UiAction.Train or UiAction.CancelTrain or UiAction.CancelFoundation or UiAction.Build or UiAction.Stop or UiAction.AttackMove;
+            if (targeted && intent.Selection >= 0 && intent.Selection != SelectionVersion) { return; }
             switch (intent.Action)
             {
                 case UiAction.Train:
@@ -667,6 +684,7 @@ namespace Game.App
             SelectedBuilding = -1;
             Inspected = -1;
             SetMode(PointerMode.Select);
+            SelectionVersion++;
             Changes++;
         }
 
@@ -674,6 +692,7 @@ namespace Game.App
         {
             SetMode(PointerMode.Select);
             Cues.Select++;
+            SelectionVersion++;
             Changes++;
         }
 
@@ -766,7 +785,7 @@ namespace Game.App
 
             if (CpuEnabled && Cpu != null)
             {
-                foreach (var c in Cpu.Think(match)) { match.Issue(Computer, c); }
+                foreach (var c in Cpu.Think(match)) { Cpu.Report(c, match.Issue(Computer, c)); }
             }
 
             match.Step();
@@ -792,7 +811,9 @@ namespace Game.App
 
             if (Mode == PointerMode.Place && FirstSelectedWorker() == null) { SetMode(PointerMode.Select); }
             if (Mode == PointerMode.AttackMove && _selected.Count == 0) { SetMode(PointerMode.Select); }
-            if (changed) { Changes++; }
+            if (!changed) { return; }
+            SelectionVersion++;
+            Changes++;
         }
 
         /// <summary>出来事を音の合図・出来事の欄・集計へ。</summary>
@@ -813,8 +834,11 @@ namespace Game.App
                         }
 
                         break;
-                    case GameEventKind.SupplyBlocked:
-                        if (mine) { AddLog("人口が足りません（補給所を建てる）"); }
+                    case GameEventKind.QueueBlocked:
+                        if (mine) { AddLog((QueueBlock)e.Other == QueueBlock.Supply ? "人口が足りません（補給所を建てる）" : "建物の周りがふさがっていて、ユニットが出られません"); }
+                        break;
+                    case GameEventKind.JobFailed:
+                        if (mine) { Reject((OrderKind)e.Amount == OrderKind.Gather ? "作業員が資源へ行けないので、待機に戻りました" : "作業員が基礎へ行けないので、待機に戻りました"); }
                         break;
                     case GameEventKind.FoundationPlaced:
                         if (mine) { Cues.Place++; }
@@ -940,6 +964,7 @@ namespace Game.App
             _selected.Clear();
             SelectedBuilding = -1;
             Inspected = -1;
+            SelectionVersion++;
             Mode = PointerMode.Select;
             DragStart = null;
             _lastAlert = int.MinValue / 2;
