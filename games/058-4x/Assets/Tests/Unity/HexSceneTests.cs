@@ -392,12 +392,39 @@ namespace Game.Unity.Tests
         [UnityTest]
         public IEnumerator タイトルから遊び方と終了を選べる()
         {
-            yield return ClickButton("title-row-1");
+            yield return ClickButton("title-row-" + MatchFlow.TitleHowTo);
             Assert.That(Visible("howto"), Is.True);
             yield return ClickButton("howto");
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
-            yield return ClickButton("title-row-2");
+            yield return ClickButton("title-row-" + MatchFlow.TitleQuit);
             Assert.That(_quits, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator 観戦は霧の無い盤で両方の文明をAIが進めEscで止まる()
+        {
+            Flow.MatchFactory = Field;
+            yield return ClickButton("title-row-" + MatchFlow.TitleWatch);
+            Assert.That(Flow.Spectating, Is.True);
+            Assert.That(Visible("banner"), Is.True, "AI の番の帯");
+            var m = Flow.Match!;
+            var hiddenEnemy = m.UnitAt((3 * 16) + 12)!;
+            Assert.That(m.IsVisible(0, hiddenEnemy.Tile), Is.False, "赤の国からは霧の中");
+            Assert.That(System.Array.IndexOf(_game.Stage.DrawnUnits, hiddenEnemy.Id), Is.GreaterThanOrEqualTo(0), "観戦は霧の中の部隊も描く");
+            for (var t = 0; t < 160; t++) { Assert.That(_game.Stage.Tiles[t].sprite, Is.Not.SameAs(_game.Stage.FogSprite), $"マス {t} に霧を描かない"); }
+
+            var hash = m.Hash();
+            yield return ClickTile((4 * 16) + 3);
+            yield return Press(Key.Enter);
+            yield return Ticks(30);
+            Assert.That(m.Hash(), Is.Not.EqualTo(hash), "AI が赤の国を進める");
+            Assert.That(Flow.SelectedUnit, Is.EqualTo(-1), "観戦では選択しない");
+
+            yield return Press(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            hash = m.Hash();
+            yield return Ticks(60);
+            Assert.That(m.Hash(), Is.EqualTo(hash), "一時停止の間は進まない");
         }
 
         /// <summary>計測（README に記録）：AI どうしの試合で、精算 1 回（EndTurn）と AI の手番 1 回の命令の時間を Mono で測る。</summary>

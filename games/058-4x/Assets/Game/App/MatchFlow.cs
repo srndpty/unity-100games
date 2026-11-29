@@ -9,6 +9,7 @@ namespace Game.App
     /// 人間の手番では、クリック（部隊を選ぶ・動かす・攻撃する・都市を選ぶ）と HUD のボタン（生産・研究・都市を建てる・手番を終える）を命令にする。
     /// AI の手番では、設定の間隔で AI の命令を 1 つずつ当てて見せ、人間の盤の操作は捨てる。
     /// 押したときの画面の版が違うクリック・ボタンと、フォーカスが戻った直後のクリックは捨てる（010・044）。
+    /// 観戦（タイトルの「観戦」）では両方の文明を AI が同じ間隔で進め、人間の操作は一時停止だけを受け付ける。画面は霧の無い窓口で全体を描く。
     /// </summary>
     public sealed class MatchFlow
     {
@@ -17,8 +18,9 @@ namespace Game.App
 
         public const int TitleStart = 0;
         public const int TitleHowTo = 1;
-        public const int TitleQuit = 2;
-        public const int TitleCount = 3;
+        public const int TitleWatch = 2;
+        public const int TitleQuit = 3;
+        public const int TitleCount = 4;
         public const int PauseResume = 0;
         public const int PauseTitle = 1;
         public const int PauseCount = 2;
@@ -34,6 +36,7 @@ namespace Game.App
         private readonly FlowSettings _settings;
         private readonly Queue<Intent> _intents = new();
         private readonly List<string> _log = new();
+        private readonly AiPlayer?[] _ais = new AiPlayer?[Core.Match.CivCount];
         private int _nextSeed;
         private double _now = double.NaN;
         private double _origin;
@@ -79,7 +82,11 @@ namespace Game.App
         /// <summary>人間に見えている試合（画面はこれだけを読む）。</summary>
         public CivView? View { get; private set; }
 
-        public AiPlayer? Ai { get; private set; }
+        /// <summary>相手（文明 1）の AI。</summary>
+        public AiPlayer? Ai => _ais[Computer];
+
+        /// <summary>観戦中か（両方の文明を AI が進める）。再戦も観戦のまま。</summary>
+        public bool Spectating { get; private set; }
 
         public Outcome? Outcome { get; private set; }
 
@@ -97,9 +104,9 @@ namespace Game.App
         /// <summary>試合を作る関数（テスト・撮影の場面。無ければシードから作る）。</summary>
         public Func<int, Match>? MatchFactory { get; set; }
 
-        public bool IsHumanTurn => Screen == FlowScreen.Playing && Match != null && !Match.IsOver && Match.Active == Human;
+        public bool IsHumanTurn => Screen == FlowScreen.Playing && Match != null && !Match.IsOver && !Spectating && Match.Active == Human;
 
-        public bool IsAiTurn => Screen == FlowScreen.Playing && Match != null && !Match.IsOver && Match.Active == Computer;
+        public bool IsAiTurn => Screen == FlowScreen.Playing && Match != null && !Match.IsOver && (Spectating || Match.Active == Computer);
 
         public void Enqueue(Intent intent) => _intents.Enqueue(intent);
 
@@ -405,35 +412,37 @@ namespace Game.App
                 return;
             }
 
-            if (match.Active != Computer) { return; }
+            if (!IsAiTurn) { return; }
+            var civ = match.Active;
             if (_settings.AiStepTicks == 0)
             {
-                for (var i = 0; i < MaxAiCommands && match.Active == Computer && !match.IsOver; i++) { AiStep(match); }
-                if (match.Active == Computer && !match.IsOver) { ForceAiEnd(match); }
+                for (var i = 0; i < MaxAiCommands && match.Active == civ && !match.IsOver; i++) { AiStep(match); }
+                if (match.Active == civ && !match.IsOver) { ForceAiEnd(match); }
                 return;
             }
 
             if (++_aiTimer < _settings.AiStepTicks) { return; }
             _aiTimer = 0;
             AiStep(match);
-            if (_aiCommands >= MaxAiCommands && match.Active == Computer && !match.IsOver) { ForceAiEnd(match); }
+            if (_aiCommands >= MaxAiCommands && match.Active == civ && !match.IsOver) { ForceAiEnd(match); }
         }
 
         private int _aiCommands;
 
         private void AiStep(Match match)
         {
-            var view = new CivView(match, Computer);
-            var cmd = Ai!.Next(view);
-            var r = match.Apply(Computer, cmd);
+            var civ = match.Active;
+            var ai = _ais[civ] ?? throw new InvalidOperationException($"文明 {civ} の AI がいません");
+            var cmd = ai.Next(new CivView(match, civ));
+            var r = match.Apply(civ, cmd);
             _aiCommands++;
-            if (r != Rejection.None) { Ai.Rejected(cmd); }
+            if (r != Rejection.None) { ai.Rejected(cmd); }
             Collect(match);
         }
 
         private void ForceAiEnd(Match match)
         {
-            match.EndTurn(Computer);
+            match.EndTurn(match.Active);
             Collect(match);
         }
 
@@ -477,7 +486,7 @@ namespace Game.App
                         break;
                 }
 
-                var text = Messages.Describe(e, match, Human);
+                var text = Spectating ? Messages.DescribeSpectating(e, match) : Messages.Describe(e, match, Human);
                 if (text != null) { AddLog(text); }
             }
 
@@ -485,7 +494,7 @@ namespace Game.App
             _aiCommands = 0;
             _aiTimer = 0;
             Version++;
-            if (match.Active == Human && !match.IsOver)
+            if (match.Active == Human && !match.IsOver && !Spectating)
             {
                 SelectedUnit = -1;
                 SelectedCity = -1;
@@ -507,7 +516,10 @@ namespace Game.App
             switch (MenuCursor)
             {
                 case TitleStart:
-                    StartMatch();
+                    StartMatch(false);
+                    break;
+                case TitleWatch:
+                    StartMatch(true);
                     break;
                 case TitleHowTo:
                     SetScreen(FlowScreen.HowTo);
@@ -528,19 +540,21 @@ namespace Game.App
         private void ConfirmResult()
         {
             Cues.Choose++;
-            if (MenuCursor == ResultAgain) { StartMatch(); }
+            if (MenuCursor == ResultAgain) { StartMatch(Spectating); }
             else { ToTitle(); }
         }
 
-        private void StartMatch()
+        private void StartMatch(bool spectate)
         {
+            Spectating = spectate;
             MatchSeed = _nextSeed;
 
             // 再戦は新しいシード（起動時の値から試合ごとに進める、010）
             _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
             Match = MatchFactory?.Invoke(MatchSeed) ?? Core.Match.Create(_config, MatchSeed);
-            View = new CivView(Match, Human);
-            Ai = new AiPlayer(_ai);
+            View = spectate ? CivView.Observer(Match, Human) : new CivView(Match, Human);
+            _ais[Human] = spectate ? new AiPlayer(_ai) : null;
+            _ais[Computer] = new AiPlayer(_ai);
             MatchSerial++;
             Outcome = null;
             FinishTicks = _settings.FinishTicks;
@@ -550,9 +564,11 @@ namespace Game.App
             SelectedUnit = -1;
             SelectedCity = -1;
             SetScreen(FlowScreen.Playing);
-            AddLog($"ターン 1：あなたの番です（{_config.Turns} ターンでスコアの多い方の勝ち）");
+            AddLog(spectate
+                ? $"観戦：赤の国と青の国を AI が進めます（{_config.Turns} ターン、Esc で一時停止）"
+                : $"ターン 1：あなたの番です（{_config.Turns} ターンでスコアの多い方の勝ち）");
             Cues.TurnStart++;
-            if (Match.Active == Human) { NextUnit(); }
+            if (Match.Active == Human && !spectate) { NextUnit(); }
         }
 
         private void ToResult()
@@ -567,7 +583,9 @@ namespace Game.App
         {
             Match = null;
             View = null;
-            Ai = null;
+            _ais[Human] = null;
+            _ais[Computer] = null;
+            Spectating = false;
             SelectedUnit = -1;
             SelectedCity = -1;
             _log.Clear();

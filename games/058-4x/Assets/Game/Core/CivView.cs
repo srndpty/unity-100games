@@ -153,13 +153,28 @@ namespace Game.Core
         private readonly Match _match;
 
         public CivView(Match match, int civ)
+            : this(match, civ, false)
+        {
+        }
+
+        private CivView(Match match, int civ, bool omniscient)
         {
             _match = match ?? throw new ArgumentNullException(nameof(match));
             if (civ < 0 || civ >= Match.CivCount) { throw new ArgumentOutOfRangeException(nameof(civ)); }
             Civ = civ;
+            Omniscient = omniscient;
         }
 
+        /// <summary>
+        /// 観戦の画面用：<paramref name="civ"/> の立場で、霧を除いて全てのマスを探索済み・見えているとする窓口。
+        /// AI には渡さない（AI は Flow が作る通常の窓口だけを受け取る）。
+        /// </summary>
+        public static CivView Observer(Match match, int civ) => new(match, civ, true);
+
         public int Civ { get; }
+
+        /// <summary>霧を除いた観戦用の窓口か。</summary>
+        public bool Omniscient { get; }
 
         public GameRules Rules => _match.Rules;
 
@@ -179,9 +194,9 @@ namespace Game.Core
 
         public bool ByElimination => _match.ByElimination;
 
-        public bool IsExplored(int tile) => _match.IsExplored(Civ, tile);
+        public bool IsExplored(int tile) => Omniscient ? (uint)tile < (uint)_match.Board.Count : _match.IsExplored(Civ, tile);
 
-        public bool IsVisible(int tile) => _match.IsVisible(Civ, tile);
+        public bool IsVisible(int tile) => Omniscient ? (uint)tile < (uint)_match.Board.Count : _match.IsVisible(Civ, tile);
 
         /// <summary>探索済みのマスの地形（探索していなければ null）。</summary>
         public Terrain? TerrainAt(int tile) => IsExplored(tile) ? _match.TerrainAt(tile) : null;

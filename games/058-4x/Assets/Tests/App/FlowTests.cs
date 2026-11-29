@@ -235,6 +235,67 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void 観戦は両方の文明をAIが進めて結果まで行き再戦も観戦()
+        {
+            var flow = new MatchFlow(new GameConfig { Turns = 6 }, new AiSettings(), 7, new FlowSettings { AiStepTicks = 1, FinishTicks = 5 });
+            flow.Ui(UiAction.Menu, index: MatchFlow.TitleWatch);
+            flow.StepTicks(1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(flow.Spectating, Is.True);
+            Assert.That(flow.View!.Omniscient, Is.True, "画面は霧の無い窓口");
+            Assert.That(flow.IsHumanTurn, Is.False);
+            Assert.That(flow.IsAiTurn, Is.True, "文明 0 の手番も AI");
+            Assert.That(flow.SelectedUnit, Is.EqualTo(-1));
+
+            // 人間の操作は捨てる（手番を終える・盤のクリック）
+            var m = flow.Match!;
+            var hash = m.Hash();
+            flow.Press(InputButton.EndTurn);
+            flow.ClickTile(0);
+            flow.FlushIntents();
+            Assert.That(m.Hash(), Is.EqualTo(hash));
+
+            // 等速：AI の命令は設定の間隔で 1 つずつ
+            var before = flow.Changes;
+            flow.StepTicks(1);
+            Assert.That(flow.Changes, Is.GreaterThan(before));
+
+            var guard = 0;
+            while (flow.Screen != FlowScreen.Result && guard++ < 100_000) { flow.StepTicks(1); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(m.IsOver, Is.True);
+            for (var civ = 0; civ < Match.CivCount; civ++)
+            {
+                var cities = 0;
+                foreach (var c in m.Cities) { cities += c.Owner == civ ? 1 : 0; }
+                Assert.That(cities, Is.GreaterThan(0), $"文明 {civ} の AI が都市を建てた");
+            }
+            Assert.That(flow.Log, Is.Not.Empty);
+            Assert.That(string.Join("\n", flow.Log).Contains("あなた", StringComparison.Ordinal), Is.False, "観戦の文は文明の名前");
+
+            var seed = flow.MatchSeed;
+            flow.Ui(UiAction.Menu, index: MatchFlow.ResultAgain);
+            flow.StepTicks(1);
+            Assert.That(flow.Spectating, Is.True, "再戦も観戦");
+            Assert.That(flow.MatchSeed, Is.Not.EqualTo(seed));
+
+            // タイトルへ戻って対戦を始めると、人間の手番に戻る
+            flow.Press(InputButton.Cancel);
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused), "観戦中も Esc で一時停止");
+            flow.Press(InputButton.Down);
+            flow.Press(InputButton.Confirm);
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Spectating, Is.False);
+            flow.Ui(UiAction.Menu, index: MatchFlow.TitleStart);
+            flow.StepTicks(1);
+            Assert.That(flow.Spectating, Is.False);
+            Assert.That(flow.View!.Omniscient, Is.False);
+            Assert.That(flow.IsHumanTurn, Is.True);
+        }
+
+        [Test]
         public void 時計でTickを進め1フレームの上限を超えた区間は飛ばす()
         {
             var flow = Started(new FlowSettings { AiStepTicks = 1, FinishTicks = 5, MaxTicksPerFrame = 4 });

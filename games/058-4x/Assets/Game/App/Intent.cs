@@ -181,6 +181,28 @@ namespace Game.App
             _ => r.ToString(),
         };
 
+        /// <summary>文明の名前（観戦の文と結果）。</summary>
+        public static string CivName(int civ) => civ == 0 ? "赤の国" : "青の国";
+
+        /// <summary>観戦の出来事の文：両方の文明の大きな出来事だけを、文明の名前で出す（霧は無い）。</summary>
+        public static string? DescribeSpectating(GameEvent e, Match match)
+        {
+            if (match == null) { throw new ArgumentNullException(nameof(match)); }
+            var who = CivName(e.Civ);
+            string CityName(int id) => match.FindCity(id)?.Name ?? "都市";
+            return e.Kind switch
+            {
+                GameEventKind.TurnStarted => $"ターン {e.Amount}：{who}の番",
+                GameEventKind.TechDiscovered => $"{who}が{Catalog.Of(e.Tech).Name}を研究",
+                GameEventKind.CityFounded => $"{who}が{CityName(e.City)}を建てた",
+                GameEventKind.Attacked => $"{who}の攻撃：{e.Amount} を与え {e.Other} を受けた",
+                GameEventKind.UnitKilled => $"{who}の{Catalog.Of(e.Item).Name}が倒れた",
+                GameEventKind.CityCaptured => $"{who}が{CityName(e.City)}を占領",
+                GameEventKind.Eliminated => $"{who}は滅びた",
+                _ => null,
+            };
+        }
+
         /// <summary>出来事の文（人間に見せない物は null）。<paramref name="me"/> は人間の文明。</summary>
         public static string? Describe(GameEvent e, Match match, int me)
         {

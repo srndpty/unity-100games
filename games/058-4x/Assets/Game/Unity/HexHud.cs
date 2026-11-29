@@ -346,11 +346,13 @@ namespace Game.Unity
             Show(_side, inMatch && screen == FlowScreen.Playing);
             Show(_logBox, inMatch && screen == FlowScreen.Playing);
             Show(_banner, flow.IsAiTurn);
+            if (flow.IsAiTurn) { _banner.text = flow.Spectating ? $"{Messages.CivName(flow.Match!.Active)}の番…" : "相手の番です…"; }
 
             if (screen == FlowScreen.Title)
             {
                 _titleRows[MatchFlow.TitleStart].Set("対戦を始める", flow.MenuCursor == MatchFlow.TitleStart);
                 _titleRows[MatchFlow.TitleHowTo].Set("遊び方", flow.MenuCursor == MatchFlow.TitleHowTo);
+                _titleRows[MatchFlow.TitleWatch].Set("観戦（AI 対 AI）", flow.MenuCursor == MatchFlow.TitleWatch);
                 _titleRows[MatchFlow.TitleQuit].Set("終了", flow.MenuCursor == MatchFlow.TitleQuit);
             }
 
@@ -369,9 +371,9 @@ namespace Game.Unity
         {
             var rules = view.Rules;
             _turn.text = $"ターン {view.Turn} / {rules.Turns}";
-            _scores.text = $"スコア あなた {view.Score(0)} ／ 相手 {view.Score(1)}";
+            _scores.text = flow.Spectating ? $"スコア 赤 {view.Score(0)} ／ 青 {view.Score(1)}" : $"スコア あなた {view.Score(0)} ／ 相手 {view.Score(1)}";
             var inc = view.LastIncome;
-            _income.text = $"収入 食 {inc.Food}・生 {inc.Production}・研 {inc.Science}";
+            _income.text = $"{(flow.Spectating ? "赤の" : "")}収入 食 {inc.Food}・生 {inc.Production}・研 {inc.Science}";
             _research.text = view.Research == Tech.None
                 ? $"研究：未選択（貯え {view.ScienceStock}）"
                 : $"研究：{Catalog.Of(view.Research).Name} {view.ScienceStock}/{Catalog.Of(view.Research).Cost}";
@@ -444,7 +446,7 @@ namespace Game.Unity
                 }
             }
 
-            _endTurn.text = flow.IsHumanTurn ? "手番を終える（Enter）" : "相手の番…";
+            _endTurn.text = flow.Spectating ? "観戦中（Esc で一時停止）" : flow.IsHumanTurn ? "手番を終える（Enter）" : "相手の番…";
 
             // 出来事の欄
             if (hoverTile >= 0 && view.TerrainAt(hoverTile) is { } terrain)
@@ -484,7 +486,7 @@ namespace Game.Unity
         private void RenderResult(MatchFlow flow)
         {
             var m = flow.Match!;
-            _outcome.text = flow.Outcome switch
+            _outcome.text = flow.Spectating ? (m.Winner < 0 ? "引き分け" : $"{Messages.CivName(m.Winner)}の勝ち") : flow.Outcome switch
             {
                 Outcome.Win => "勝利！",
                 Outcome.Loss => "敗北",
@@ -499,7 +501,8 @@ namespace Game.Unity
                 return n;
             }
 
-            _detail.text = $"{how}\nあなた：スコア {m.ScoreOf(0)}・都市 {Cities(0)}・技術 {m.Civs[0].KnownCount}\n相手：スコア {m.ScoreOf(1)}・都市 {Cities(1)}・技術 {m.Civs[1].KnownCount}";
+            string Name(int civ) => flow.Spectating ? Messages.CivName(civ) : civ == MatchFlow.Human ? "あなた" : "相手";
+            _detail.text = $"{how}\n{Name(0)}：スコア {m.ScoreOf(0)}・都市 {Cities(0)}・技術 {m.Civs[0].KnownCount}\n{Name(1)}：スコア {m.ScoreOf(1)}・都市 {Cities(1)}・技術 {m.Civs[1].KnownCount}";
             _resultRows[MatchFlow.ResultAgain].Set("もう一度（新しい地図）", flow.MenuCursor == MatchFlow.ResultAgain);
             _resultRows[MatchFlow.ResultTitle].Set("タイトルへ", flow.MenuCursor == MatchFlow.ResultTitle);
         }

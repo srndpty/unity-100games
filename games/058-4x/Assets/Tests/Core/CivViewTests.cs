@@ -38,6 +38,26 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void 観戦の窓口は霧を除いて全てを出し試合の霧は変えない()
+        {
+            var m = Lab.Custom();
+            m.PlaceCity(0, Lab.T(2, 4));
+            var far = m.PlaceCity(1, Lab.T(14, 8), pop: 3);
+            var hidden = m.Place(1, Item.Warrior, Lab.T(12, 2));
+            m.Start();
+            var normal = new CivView(m, 0);
+            var observer = CivView.Observer(m, 0);
+            Assert.That(normal.Omniscient, Is.False);
+            Assert.That(observer.Omniscient, Is.True);
+            Assert.That(observer.VisibleEnemies().Exists(u => u.Id == hidden.Id), Is.True);
+            Assert.That(observer.CityAt(far.Tile)!.Value.Pop, Is.EqualTo(3));
+            for (var t = 0; t < m.Board.Count; t++) { Assert.That(observer.TerrainAt(t), Is.EqualTo(m.TerrainAt(t))); }
+            Assert.That(observer.IsVisible(-1) || observer.IsVisible(m.Board.Count), Is.False, "盤の外は見えない");
+            Assert.That(normal.VisibleEnemies().Exists(u => u.Id == hidden.Id), Is.False, "通常の窓口は霧のまま");
+            Assert.That(m.IsExplored(0, far.Tile), Is.False, "観戦の窓口は探索の記録を変えない");
+        }
+
+        [Test]
         public void 移動先は見えている物だけで決め霧の中の部隊の位置を明かさない()
         {
             var m = Lab.Custom();
