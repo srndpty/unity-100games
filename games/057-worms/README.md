@@ -2,6 +2,8 @@
 
 仕様書：[plan/games/057-worms.md](../../plan/games/057-worms.md)／実装計画：[plan/games/057-worms-implementation.md](../../plan/games/057-worms-implementation.md)
 
+状態：完了（2026-11-29 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
+
 2 チームが交代で武器を撃ち合い、地形を壊しながら相手のチームの全滅を目指す。人間のチーム 対 CPU のチーム。参考作品からはメカニクスだけを採用し、名前・人物・見た目・音は独自に作る。
 
 ## 環境
