@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/059-rts.md](../../plan/games/059-rts.md)／実装計画：[plan/games/059-rts-implementation.md](../../plan/games/059-rts-implementation.md)
 
-状態：検証待ち（自動検証まで済み、人間の試遊の前）。[検証記録](evidence/README.md)。
+状態：完了（2026-11-29 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
 
 ## 環境
 
