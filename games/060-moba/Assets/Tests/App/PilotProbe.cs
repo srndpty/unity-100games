@@ -20,7 +20,8 @@ namespace Game.App.Tests
                     AppLab.Start(f, hero);
                     var m = f.Match!;
                     var p = AppLab.PlayOut(f, CpuSettings.Sharp());
-                    sb.AppendLine($"{hero} seed {seed}: {m.Winner?.ToString() ?? "draw"} {m.EndReason} {m.Tick / 20}s sent {p.Sent} ok {p.Executed} mismatch {p.Mismatched} lost {p.Lost}");
+                    var me = m.Hero(Team.Blue)!;
+                    sb.AppendLine($"{hero} seed {seed}: {m.Winner?.ToString() ?? "draw"} {m.EndReason} {m.Tick / 20}s deaths {me.Deaths} tiers {me.Tier(UpgradeKind.Attack) + me.Tier(UpgradeKind.Health) + me.Tier(UpgradeKind.Speed)} sent {p.Sent} ok {p.Executed} mismatch {p.Mismatched} lost {p.Lost}");
                 }
             }
 

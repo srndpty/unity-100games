@@ -415,7 +415,10 @@ namespace Game.App
 
         private Rejection Issue(Command c)
         {
-            var r = Match!.Issue(Human, c);
+            var match = Match!;
+            var start = match.Events.Count;
+            var r = match.Issue(Human, c);
+            Collect(match, start);
             CommandSerial++;
             LastCommand = c;
             LastRejection = r;
@@ -463,11 +466,16 @@ namespace Game.App
 
             if (CpuEnabled && Cpu != null)
             {
-                foreach (var c in Cpu.Think(match)) { match.Issue(Computer, c); }
+                foreach (var c in Cpu.Think(match))
+                {
+                    var start = match.Events.Count;
+                    match.Issue(Computer, c);
+                    Collect(match, start);
+                }
             }
 
             match.Step();
-            Collect(match);
+            Collect(match, 0);
 
             // 泉の外へ出た（倒れた）ら強化の画面を閉じる。
             if (ShopOpen)
@@ -477,11 +485,17 @@ namespace Game.App
             }
         }
 
-        private void Collect(Match match)
+        /// <summary>
+        /// 出来事の <paramref name="start"/> 番目から後を、音の合図と出来事の欄にする。スキルは命令の時点で使われ、その出来事（当たり・とどめ・賞金）は
+        /// 次の Step の始めに消えるので、命令の直後にもその命令の分だけを拾う。
+        /// </summary>
+        private void Collect(Match match, int start)
         {
             var me = match.Hero(Human);
-            foreach (var e in match.Events)
+            var events = match.Events;
+            for (var i = start; i < events.Count; i++)
             {
+                var e = events[i];
                 var actor = match.Find(e.Actor);
                 switch (e.Kind)
                 {

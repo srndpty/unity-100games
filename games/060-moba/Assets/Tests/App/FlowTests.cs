@@ -113,12 +113,39 @@ namespace Game.App.Tests
             f.FlushIntents();
             Assert.That(f.LastRejection, Is.EqualTo(Rejection.None));
             Assert.That(f.Match.Projectiles.Count, Is.EqualTo(1));
+            Assert.That(f.Cues.Skill, Is.EqualTo(1), "スキルは命令の時点で使われるので、その場で合図を数える");
             var rejects = f.Cues.Reject;
             f.Enqueue(Intent.Skill(0, hero.Position + C(3, 0)));
             f.FlushIntents();
             Assert.That(f.LastRejection, Is.EqualTo(Rejection.OnCooldown));
             Assert.That(f.Cues.Reject, Is.EqualTo(rejects + 1));
             Assert.That(f.Log[f.Log.Count - 1], Does.Contain("待ち時間"));
+        }
+
+        /// <summary>命令の時点で起きたとどめ（即時のスキル）も、出来事の欄と音の合図に出る（次の Step で出来事が消える前に拾う）。</summary>
+        [Test]
+        public void KillBySkillIsReportedAtTheCommand()
+        {
+            var f = AppLab.Flow();
+            f.MatchFactory = (seed, hero) =>
+            {
+                var setup = new MatchSetup { BlueHero = hero, RedHero = MobaFlow.Opponent(hero), Waves = false };
+                setup.HeroAt[0] = C(36, 6);
+                setup.HeroAt[1] = C(38, 6);
+                setup.HeroHp[1] = 10;
+                return new Match(GameRules.Default, seed, setup);
+            };
+            AppLab.Start(f, HeroKind.Blade);
+            f.CpuEnabled = false;
+            var deaths = f.Cues.Death;
+            f.Enqueue(Intent.Skill(0, C(40, 6)));
+            f.FlushIntents();
+            Assert.That(f.Match!.Hero(Team.Red)!.Down, Is.True);
+            Assert.That(f.Cues.Death, Is.EqualTo(deaths + 1));
+            Assert.That(f.Cues.Hit, Is.EqualTo(1));
+            Assert.That(string.Join(" / ", f.Log), Does.Contain("敵の英雄を倒した"));
+            f.StepTicks(1);
+            Assert.That(f.Cues.Death, Is.EqualTo(deaths + 1), "次の Step で二重に数えない");
         }
 
         [Test]

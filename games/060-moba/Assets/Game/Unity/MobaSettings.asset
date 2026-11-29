@@ -1,0 +1,222 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bba99a4526c73fc4297566b68320e57c, type: 3}
+  m_Name: MobaSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.MobaSettings
+  Rules:
+    TimeLimitTicks: 18000
+    FirstWaveTick: 200
+    WaveInterval: 600
+    WaveMelee: 3
+    WaveRanged: 2
+    WaveGrowthEvery: 5
+    WaveGrowthPercent: 10
+    TowerBonusPercent: 20
+    MinionStructurePercent: 200
+    MinionSense: 6144
+    LeashRange: 8192
+    CallForHelpTicks: 40
+    HeroAcquireRange: 6144
+    Melee:
+      MaxHp: 450
+      Damage: 12
+      Range: 820
+      Cooldown: 25
+      Speed: 128
+      Radius: 358
+      Gold: 20
+      Xp: 30
+    Ranged:
+      MaxHp: 300
+      Damage: 22
+      Range: 5120
+      Cooldown: 32
+      Speed: 128
+      Radius: 358
+      Gold: 15
+      Xp: 30
+    OuterTower:
+      MaxHp: 1500
+      Damage: 120
+      Range: 7168
+      Cooldown: 20
+      Radius: 920
+    InnerTower:
+      MaxHp: 1800
+      Damage: 150
+      Range: 7168
+      Cooldown: 20
+      Radius: 920
+    Base:
+      MaxHp: 2500
+      Damage: 0
+      Range: 0
+      Cooldown: 0
+      Radius: 1640
+    TowerGold: 150
+    Blade:
+      MaxHp: 700
+      HpPerLevel: 95
+      Damage: 66
+      DamagePerLevel: 5
+      Range: 1229
+      Cooldown: 20
+      Speed: 184
+      Radius: 410
+      Armor: 40
+      Skills:
+      - Name: "\u7A81\u9032\u65AC\u308A"
+        Targeting: 2
+        Range: 4096
+        Radius: 717
+        Speed: 0
+        Pierce: 1
+        Cooldown: 140
+        Effects:
+        - Kind: 0
+          Amount: 70
+          PerLevel: 25
+          Ticks: 0
+          Percent: 0
+          Distance: 0
+        - Kind: 2
+          Amount: 0
+          PerLevel: 0
+          Ticks: 0
+          Percent: 0
+          Distance: 4096
+      - Name: "\u69CB\u3048"
+        Targeting: 0
+        Range: 0
+        Radius: 0
+        Speed: 0
+        Pierce: 0
+        Cooldown: 240
+        Effects:
+        - Kind: 5
+          Amount: 100
+          PerLevel: 25
+          Ticks: 60
+          Percent: 0
+          Distance: 0
+        - Kind: 1
+          Amount: 40
+          PerLevel: 10
+          Ticks: 0
+          Percent: 0
+          Distance: 0
+      - Name: "\u65AD\u3061\u5207\u308A"
+        Targeting: 3
+        Range: 1843
+        Radius: 1536
+        Speed: 0
+        Pierce: 0
+        Cooldown: 280
+        Effects:
+        - Kind: 0
+          Amount: 60
+          PerLevel: 20
+          Ticks: 0
+          Percent: 0
+          Distance: 0
+        - Kind: 4
+          Amount: 0
+          PerLevel: 0
+          Ticks: 20
+          Percent: 0
+          Distance: 0
+    Mage:
+      MaxHp: 540
+      HpPerLevel: 80
+      Damage: 52
+      DamagePerLevel: 3
+      Range: 5632
+      Cooldown: 22
+      Speed: 169
+      Radius: 410
+      Armor: 15
+      Skills:
+      - Name: "\u5149\u5F3E"
+        Targeting: 2
+        Range: 9216
+        Radius: 358
+        Speed: 768
+        Pierce: 0
+        Cooldown: 100
+        Effects:
+        - Kind: 0
+          Amount: 75
+          PerLevel: 25
+          Ticks: 0
+          Percent: 0
+          Distance: 0
+      - Name: "\u51CD\u571F"
+        Targeting: 1
+        Range: 7168
+        Radius: 2048
+        Speed: 0
+        Pierce: 0
+        Cooldown: 200
+        Effects:
+        - Kind: 0
+          Amount: 45
+          PerLevel: 15
+          Ticks: 0
+          Percent: 0
+          Distance: 0
+        - Kind: 3
+          Amount: 0
+          PerLevel: 0
+          Ticks: 40
+          Percent: 40
+          Distance: 0
+      - Name: "\u8EE2\u79FB"
+        Targeting: 1
+        Range: 5120
+        Radius: 0
+        Speed: 0
+        Pierce: 0
+        Cooldown: 320
+        Effects:
+        - Kind: 2
+          Amount: 0
+          PerLevel: 0
+          Ticks: 0
+          Percent: 0
+          Distance: 0
+    HeroBounty: 300
+    HeroXpBase: 120
+    HeroXpPerLevel: 30
+    XpRange: 9216
+    LevelXp: 0000000064000000f0000000a40100008002000084030000i
+    RespawnBaseTicks: 120
+    RespawnPerLevelTicks: 40
+    FountainRadius: 2560
+    FountainHealPercent: 10
+    FountainDamage: 200
+    PassiveGold: 2
+    StartGold: 0
+    UpgradeAttack: 12
+    UpgradeHealth: 150
+    UpgradeSpeed: 15
+    UpgradePrices: 2c010000f401000020030000i
+  CpuThinkTicks: 10
+  CpuThinkJitter: 3
+  CpuRetreatHpPercent: 35
+  CpuReturnHpPercent: 90
+  CpuEngageMargin: 20
+  CpuRecallGold: 800
+  CpuAimError: 640
+  CpuSkillChance: 50
+  MaxTicksPerFrame: 6
+  FinishTicks: 60
+  Volume: 0.05
