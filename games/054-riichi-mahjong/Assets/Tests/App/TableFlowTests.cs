@@ -2,8 +2,8 @@ using System;
 using System.Linq;
 using Game.App;
 using Game.Core;
-using NUnit.Framework;
 using IntGeometry;
+using NUnit.Framework;
 
 namespace Game.App.Tests
 {

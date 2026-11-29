@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8039f3d9cb57334191b95ec5337dfc3, type: 3}
+  m_Name: RtsSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.RtsSettings
+  Rules:
+    StartOre: 200
+    StartWood: 50
+    StartWorkers: 4
+    MaxSupply: 50
+    MaxBuildings: 20
+    QueueLimit: 5
+    CarryAmount: 8
+    GatherTicks: 40
+    OrePerNode: 800
+    WoodPerNode: 200
+    Reach: 256
+    AcquireRange: 7168
+    GatherSearchRange: 8192
+    StuckTicks: 20
+    StuckRepaths: 3
+    FoundationHpPercent: 10
+    Worker:
+      Ore: 50
+      Wood: 0
+      TrainTicks: 240
+      MaxHp: 40
+      Damage: 4
+      BuildingDamage: 4
+      Range: 96
+      Cooldown: 20
+      Speed: 140
+      Radius: 192
+      Pop: 1
+    Infantry:
+      Ore: 60
+      Wood: 0
+      TrainTicks: 300
+      MaxHp: 100
+      Damage: 10
+      BuildingDamage: 10
+      Range: 96
+      Cooldown: 20
+      Speed: 128
+      Radius: 224
+      Pop: 1
+    Archer:
+      Ore: 40
+      Wood: 40
+      TrainTicks: 300
+      MaxHp: 55
+      Damage: 8
+      BuildingDamage: 8
+      Range: 4608
+      Cooldown: 24
+      Speed: 128
+      Radius: 192
+      Pop: 1
+    Siege:
+      Ore: 100
+      Wood: 100
+      TrainTicks: 500
+      MaxHp: 150
+      Damage: 10
+      BuildingDamage: 90
+      Range: 6144
+      Cooldown: 60
+      Speed: 76
+      Radius: 320
+      Pop: 2
+    Base:
+      Ore: 0
+      Wood: 0
+      BuildTicks: 1
+      MaxHp: 1500
+      Size: 3
+      Supply: 10
+    Barracks:
+      Ore: 150
+      Wood: 0
+      BuildTicks: 600
+      MaxHp: 800
+      Size: 3
+      Supply: 0
+    Depot:
+      Ore: 75
+      Wood: 25
+      BuildTicks: 300
+      MaxHp: 400
+      Size: 2
+      Supply: 8
+  CpuThinkTicks: 10
+  CpuWorkerTarget: 12
+  CpuWoodPercent: 35
+  CpuFirstWave: 6
+  CpuWaveGrowth: 2
+  CpuMaxWave: 24
+  CpuFirstAttackTicks: 3600
+  CpuDefendCells: 12
+  CpuSecondBarracksTicks: 6000
+  CpuSupplyMargin: 4
+  CpuStallTicks: 3600
+  MaxTicksPerFrame: 6
+  FinishTicks: 60
+  AlertTicks: 160
+  Volume: 0.05
