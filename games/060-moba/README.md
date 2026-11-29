@@ -2,6 +2,8 @@
 
 仕様書：[plan/games/060-moba.md](../../plan/games/060-moba.md)　実装計画：[plan/games/060-moba-implementation.md](../../plan/games/060-moba-implementation.md)
 
+状態：完了（2026-11-30 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
+
 ## 環境
 
 - Unity：6000.6.9f1
