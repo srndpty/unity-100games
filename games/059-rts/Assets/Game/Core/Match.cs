@@ -90,7 +90,7 @@ namespace Game.Core
                     if (b.Kind != BuildingKind.Base) { continue; }
                     for (var i = 0; i < rules.StartWorkers; i++)
                     {
-                        if (SpawnPoint(b, i) is { } p) { AddUnit(b.Side, UnitKind.Worker, p); }
+                        if (SpawnPoint(b, 0) is { } p) { AddUnit(b.Side, UnitKind.Worker, p); }
                     }
                 }
             }
@@ -459,25 +459,44 @@ namespace Game.Core
             }
         }
 
-        /// <summary>建物の周りの通れるマスのうち、相手の本拠地の方を向いた <paramref name="skip"/> 番目のマスの中心（無ければ null）。</summary>
+        /// <summary>
+        /// 建物の周りの通れるマスを相手の本拠地の方（陣営 0 は右下、陣営 1 は左上の角に近い順。同じ距離は陣営から見たマスの順）に並べ、
+        /// <paramref name="skip"/> 番目から、中心にユニットが重なっていない最初のマスの中心（全て重なっていれば <paramref name="skip"/> 番目、通れるマスが無ければ null）。
+        /// </summary>
         private Vec2i? SpawnPoint(Building b, int skip)
         {
             var r = b.Rect;
             var toward = new Vec2i(b.Side == 0 ? Grid.Width * Space.Cell : 0, b.Side == 0 ? 0 : Grid.Height * Space.Cell);
-            var best = new List<(long D, int I)>();
+            var ring = new List<(long D, int R, int X, int Y)>();
             for (var y = r.Y - 1; y <= r.Top; y++)
             {
                 for (var x = r.X - 1; x <= r.Right; x++)
                 {
                     if (r.Contains(x, y) || !Grid.Passable(x, y)) { continue; }
-                    best.Add((Vec2i.DistanceSquared(Space.Center(x, y), toward), Grid.Index(x, y)));
+                    ring.Add((Vec2i.DistanceSquared(Space.Center(x, y), toward), Relative(b.Side, x, y), x, y));
                 }
             }
 
-            if (best.Count <= skip) { return null; }
-            best.Sort((a, c) => a.D != c.D ? a.D.CompareTo(c.D) : a.I.CompareTo(c.I));
-            var i = best[skip].I;
-            return Space.Center(i % Grid.Width, i / Grid.Width);
+            if (ring.Count <= skip) { return null; }
+            ring.Sort((a, c) => a.D != c.D ? a.D.CompareTo(c.D) : a.R.CompareTo(c.R));
+            for (var i = skip; i < ring.Count; i++)
+            {
+                var p = Space.Center(ring[i].X, ring[i].Y);
+                if (!Occupied(p)) { return p; }
+            }
+
+            return Space.Center(ring[skip].X, ring[skip].Y);
+        }
+
+        private bool Occupied(Vec2i p)
+        {
+            foreach (var u in _units)
+            {
+                long reach = Rules.Radius(u.Kind) + Space.Half;
+                if (Vec2i.DistanceSquared(u.Position, p) < reach * reach) { return true; }
+            }
+
+            return false;
         }
 
         private Unit AddUnit(int side, UnitKind kind, Vec2i p)
@@ -746,7 +765,7 @@ namespace Game.Core
             if (node == null)
             {
                 // 資源が尽きた：近くの同じ種類の資源へ替える。無ければ、運んでいれば納めてから待機。
-                node = NearestNode(u.GatherKind, u.GatherCell);
+                node = NearestNode(u.Side, u.GatherKind, u.GatherCell);
                 if (node == null)
                 {
                     if (u.CarryAmount > 0) { u.Phase = JobPhase.ToDrop; }
@@ -802,6 +821,9 @@ namespace Game.Core
             Follow(u, node.Rect.CenterUnits, node.Rect);
         }
 
+        /// <summary>陣営から見たマスの番号（陣営 1 は 180 度回した番号。点対称の面で同点の決め方を陣営に依らせない、058）。</summary>
+        public int Relative(int side, int x, int y) => side == 0 ? (y * Grid.Width) + x : ((Grid.Height - 1 - y) * Grid.Width) + (Grid.Width - 1 - x);
+
         private Building? NearestDrop(Unit u)
         {
             Building? best = null;
@@ -820,7 +842,7 @@ namespace Game.Core
             return best;
         }
 
-        private ResourceNode? NearestNode(ResourceKind kind, Vec2i from)
+        private ResourceNode? NearestNode(int side, ResourceKind kind, Vec2i from)
         {
             ResourceNode? best = null;
             long bestD = long.MaxValue;
@@ -830,7 +852,7 @@ namespace Game.Core
                 if (n.Kind != kind) { continue; }
                 var d = Vec2i.DistanceSquared(from, n.Rect.CenterUnits);
                 if (d > limit) { continue; }
-                if (d < bestD)
+                if (d < bestD || (d == bestD && Relative(side, n.X, n.Y) < Relative(side, best!.X, best.Y)))
                 {
                     best = n;
                     bestD = d;
@@ -945,7 +967,7 @@ namespace Game.Core
             var gx = IntMath.Clamp(Space.CellOf(goal.X), 0, Grid.Width - 1);
             var gy = IntMath.Clamp(Space.CellOf(goal.Y), 0, Grid.Height - 1);
             var g = rect is { } rr ? PathGoal.Beside(rr) : PathGoal.Cell(gx, gy);
-            var reached = _finder.Find(Grid, sx, sy, g, _cells, out _);
+            var reached = _finder.Find(Grid, sx, sy, g, _cells, out _, u.Side == 1);
             PathSearches++;
             PathExpanded += _finder.Expanded;
             var lastIndex = _cells.Count > 0 ? _cells[_cells.Count - 1] : Grid.Index(sx, sy);
@@ -1005,6 +1027,7 @@ namespace Game.Core
                 if (!u.Moving) { continue; }
                 var start = u.Position;
                 var p = start;
+                var index = u.PathIndex;
                 var remaining = Rules.Speed(u.Kind);
                 while (remaining > 0 && u.PathIndex < u.PathPoints.Count)
                 {
@@ -1021,6 +1044,13 @@ namespace Game.Core
                         p = Steering.Toward(p, wp, remaining);
                         remaining = 0;
                     }
+                }
+
+                // 止まっているユニットへ踏み込む一歩なら、脇へそらす（押して運ばない）。そらした Tick は経路の点に着いていない。
+                if (Deflect(u, start, p) is { } turned)
+                {
+                    p = turned;
+                    u.PathIndex = index;
                 }
 
                 u.Position = Steering.ResolveWalls(Grid, p, Rules.Radius(u.Kind));
@@ -1051,7 +1081,7 @@ namespace Game.Core
                             if (d2 >= (long)sum * sum) { continue; }
                             var dist = (int)IntMath.Sqrt(d2);
                             var overlap = sum - dist;
-                            if (d.IsZero) { d = new Vec2i(1, 0); }
+                            if (d.IsZero) { d = new Vec2i(a.Side == 0 ? 1 : -1, 0); }
                             var wb = b.Moving ? 1 : 3;
                             var total = Math.Max(1, overlap / 2);
                             var pa = (int)((long)total * wb / (wa + wb));
@@ -1099,6 +1129,64 @@ namespace Game.Core
 
                 u.PathVersion = -1;
             }
+        }
+
+        /// <summary>
+        /// 一歩（<paramref name="from"/> → <paramref name="to"/>）が止まっているユニットに近づいて重なるなら、45 度・90 度ずつ回した一歩のうち重ならない最初の一歩を返す。
+        /// 相手が進む向きの左にいれば右へ、右にいれば左へ先に回す（向きの判定は回転に依らないので、点対称の場面で両陣営が同じに動く）。
+        /// どれも重なれば null（押し合いに任せる）。
+        /// </summary>
+        private Vec2i? Deflect(Unit u, Vec2i from, Vec2i to)
+        {
+            var step = to - from;
+            if (step.IsZero) { return null; }
+            var blocker = Blocking(u, from, to);
+            if (blocker == null) { return null; }
+            var rel = blocker.Position - from;
+            var cross = ((long)step.X * rel.Y) - ((long)step.Y * rel.X);
+            var right = cross > 0 || (cross == 0 && u.Id % 2 == 0);
+            var len = Space.Distance(from, to);
+            Vec2i R45(Vec2i v, bool cw) => cw ? new Vec2i(v.X + v.Y, v.Y - v.X) : new Vec2i(v.X - v.Y, v.X + v.Y);
+            Vec2i R90(Vec2i v, bool cw) => cw ? new Vec2i(v.Y, -v.X) : new Vec2i(-v.Y, v.X);
+            var candidates = new[] { R45(step, right), R45(step, !right), R90(step, right), R90(step, !right) };
+            foreach (var c in candidates)
+            {
+                var next = from + IntMath.Scale(c, len);
+                if (!Grid.Passable(Space.CellOf(next.X), Space.CellOf(next.Y))) { continue; }
+                if (Blocking(u, from, next) == null) { return next; }
+            }
+
+            return null;
+        }
+
+        /// <summary>一歩の先で、近づきながら重なる止まっているユニット（最も近い者）。</summary>
+        private Unit? Blocking(Unit u, Vec2i from, Vec2i to)
+        {
+            var r = Rules.Radius(u.Kind);
+            Unit? best = null;
+            long bestD = long.MaxValue;
+            _spatial.Range(to, r + _maxRadius, out var x0, out var x1, out var y0, out var y1);
+            for (var y = y0; y <= y1; y++)
+            {
+                for (var x = x0; x <= x1; x++)
+                {
+                    for (var i = _spatial.First(x, y); i >= 0; i = _spatial.Next(i))
+                    {
+                        var o = _units[i];
+                        if (o == u || o.Moving) { continue; }
+                        long sum = r + Rules.Radius(o.Kind);
+                        var after = Vec2i.DistanceSquared(to, o.Position);
+                        if (after >= sum * sum || after >= Vec2i.DistanceSquared(from, o.Position)) { continue; }
+                        if (after < bestD || (after == bestD && o.Id < best!.Id))
+                        {
+                            best = o;
+                            bestD = after;
+                        }
+                    }
+                }
+            }
+
+            return best;
         }
 
         // ---- 攻撃 ----

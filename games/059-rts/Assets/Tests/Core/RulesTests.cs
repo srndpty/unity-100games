@@ -455,7 +455,7 @@ namespace Game.Core.Tests
             Assert.That(ChaosRun(21, 4000).ToString("X8", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(FixedHash));
         }
 
-        private const string FixedHash = "C543A2A4";
+        private const string FixedHash = "6527A671";
 
         [Test]
         public void StepTimeWithManyUnitsFightingIsMeasured([Values(100, 200)] int count)

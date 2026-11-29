@@ -160,9 +160,12 @@ namespace Game.Core
         /// <summary>
         /// 開始のマスから目標への経路のマスの列（開始を除く）を <paramref name="cells"/> に入れ、目標に届いたかを返す。
         /// <paramref name="cost"/> は列の費用。開始のマスがふさがっていても、そこから隣へは出られる。
+        /// <paramref name="mirrored"/> なら同点のマスの番号を 180 度回した番号で比べる（点対称の面で、陣営 1 の経路が陣営 0 の経路を回した形になる）。
         /// </summary>
-        public bool Find(NavGrid grid, int startX, int startY, PathGoal goal, List<int> cells, out int cost)
+        public bool Find(NavGrid grid, int startX, int startY, PathGoal goal, List<int> cells, out int cost, bool mirrored = false)
         {
+            _mirrored = mirrored;
+            _count = grid?.Count ?? 0;
             if (grid == null) { throw new ArgumentNullException(nameof(grid)); }
             if (cells == null) { throw new ArgumentNullException(nameof(cells)); }
             if (!grid.Inside(startX, startY)) { throw new ArgumentOutOfRangeException(nameof(startX), $"開始 ({startX}, {startY}) が地図の外"); }
@@ -180,7 +183,7 @@ namespace Game.Core
             while (_heap.Count > 0)
             {
                 var key = Pop();
-                var index = (int)(key & 0xFFFFF);
+                var index = Order((int)(key & 0xFFFFF));
                 if (_closed[index]) { continue; }
                 _closed[index] = true;
                 Expanded++;
@@ -188,7 +191,7 @@ namespace Game.Core
                 var y = index / w;
                 if (goal.IsGoal(grid, x, y)) { reached = index; break; }
                 var distance = goal.Distance(x, y);
-                if (distance < bestDistance || (distance == bestDistance && (_g[index] < _g[best] || (_g[index] == _g[best] && index < best))))
+                if (distance < bestDistance || (distance == bestDistance && (_g[index] < _g[best] || (_g[index] == _g[best] && Order(index) < Order(best)))))
                 {
                     best = index;
                     bestDistance = distance;
@@ -214,6 +217,12 @@ namespace Game.Core
             cells.Reverse();
             return reached >= 0;
         }
+
+        private bool _mirrored;
+        private int _count;
+
+        /// <summary>同点を比べる番号（回した番号は同じ式で元に戻る）。</summary>
+        private int Order(int index) => _mirrored ? _count - 1 - index : index;
 
         private void Prepare(int count)
         {
@@ -244,7 +253,7 @@ namespace Game.Core
         // 鍵 = f（上位）・目標への距離・マスの番号。同じ f なら目標に近い方、さらに番号の小さい方（決まった順）。
         private void Push(int f, int h, int index)
         {
-            var key = ((long)f << 40) | ((long)h << 20) | (uint)index;
+            var key = ((long)f << 40) | ((long)h << 20) | (uint)Order(index);
             _heap.Add(key);
             var i = _heap.Count - 1;
             while (i > 0)
