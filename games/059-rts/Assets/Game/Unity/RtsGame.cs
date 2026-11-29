@@ -204,7 +204,8 @@ namespace Game.Unity
                 if (!right && _hud.HitTest(p, Flow) is { } intent)
                 {
                     // マウスで押したボタンも、面のクリックと同じくフォーカスが戻った直後の 1 回を捨てる対象。
-                    Flow.Enqueue(intent.AsMouse());
+                    // 押した時刻を付け、その時刻を含む Tick に当てる（前のフレームの状態に当てない、022）。
+                    Flow.Enqueue(intent.AsMouse().At(time));
                     return;
                 }
 

@@ -117,6 +117,9 @@ namespace Game.App
 
         public Intent AsMouse() => new(Kind, Button, Point, Shift, Action, Unit, Building, Index, Version, true, Time, Selection);
 
+        /// <summary>起きた時刻を付ける（HUD のボタンもクリックの時刻を含む Tick に当てる）。</summary>
+        public Intent At(double time) => new(Kind, Button, Point, Shift, Action, Unit, Building, Index, Version, FromMouse, time, Selection);
+
         public override string ToString() => $"{Kind}({Button}, {Point}{(Shift ? "、Shift" : "")}, {Action}, {Unit}, {Building}, {Index}, 版 {Version}{(FromMouse ? "、マウス" : "")}, {Time})";
     }
 
@@ -275,6 +278,7 @@ namespace Game.App
             Rejection.QueueFull => "予約がいっぱいです",
             Rejection.NoSuchEntry => "その予約はもうありません",
             Rejection.Occupied => "敵のいる所には建てられません",
+            Rejection.BuildingLimit => "これ以上は建物を建てられません",
             Rejection.Unreachable => "そこへは行けません",
             Rejection.InvalidTarget => "その相手には指示できません",
             _ => "受け付けられません",

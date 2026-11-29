@@ -90,7 +90,15 @@ namespace Game.Unity
         {
             var errors = new List<string>();
             if (Rules == null) { errors.Add("Rules がない"); }
-            else { errors.AddRange(Rules.Validate()); }
+            else
+            {
+                errors.AddRange(Rules.Validate());
+
+                // 画面が支える範囲（描画の置き場・HUD の行）に、規則の範囲を揃える（010）。
+                if (Rules.MaxBuildings * 2 > RtsStage.BuildingSlots) { errors.Add($"Rules.MaxBuildings は {RtsStage.BuildingSlots / 2} 以下（{Rules.MaxBuildings}、建物の描画の置き場 {RtsStage.BuildingSlots} を両陣営で分ける）"); }
+                if (Rules.MaxSupply * 2 > RtsStage.UnitSlots) { errors.Add($"Rules.MaxSupply は {RtsStage.UnitSlots / 2} 以下（{Rules.MaxSupply}、ユニットの描画の置き場 {RtsStage.UnitSlots} を両陣営で分ける）"); }
+                if (Rules.QueueLimit > RtsHud.QueueRows) { errors.Add($"Rules.QueueLimit は {RtsHud.QueueRows} 以下（{Rules.QueueLimit}、HUD の生産キューの行の数）"); }
+            }
             if (CpuDefendCells < 1 || CpuDefendCells > 40) { errors.Add($"CpuDefendCells は 1〜40（{CpuDefendCells}）"); }
             else { errors.AddRange(ToCpu().Validate()); }
             errors.AddRange(ToFlowSettings().Validate());

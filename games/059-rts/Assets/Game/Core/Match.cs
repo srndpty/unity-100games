@@ -183,7 +183,20 @@ namespace Game.Core
             if (SameFoundation(side, kind, rect) != null) { return Rejection.None; }
             if (!Grid.IsFree(rect)) { return Rejection.BadSite; }
             if (EnemyOn(side, rect)) { return Rejection.Occupied; }
+            if (BuildingCount(side) >= Rules.MaxBuildings) { return Rejection.BuildingLimit; }
             return _treasury[side].CanAfford(Rules.CostOf(kind)) ? Rejection.None : Rejection.NotEnoughResources;
+        }
+
+        /// <summary>陣営の建物の数（基礎を含む）。</summary>
+        public int BuildingCount(int side)
+        {
+            var n = 0;
+            foreach (var b in _buildings)
+            {
+                if (b.Side == side) { n++; }
+            }
+
+            return n;
         }
 
         /// <summary>敵のユニットが矩形に掛かっているか（敵がいる場所に基礎を置いて押し出さない）。</summary>
@@ -662,6 +675,9 @@ namespace Game.Core
             }
 
             u.Phase = JobPhase.Chasing;
+
+            // 経路を歩き終えても射程の外なら、相手が 1 マスより少ししか動いていなくても今の位置へ引き直す（古い終点で止まり続けない）。
+            if (u.PathVersion >= 0 && u.PathIndex >= u.PathPoints.Count) { u.PathVersion = -1; }
             if (e.Unit is { } eu) { Follow(u, eu.Position, null); }
             else { Follow(u, e.Building!.Rect.CenterUnits, e.Building.Rect); }
             return true;
@@ -975,7 +991,10 @@ namespace Game.Core
                 return;
             }
 
-            var blocked = !Grid.IsFree(rect) ? Rejection.BadSite : EnemyOn(u.Side, rect) ? Rejection.Occupied : Rejection.None;
+            var blocked = !Grid.IsFree(rect) ? Rejection.BadSite
+                : EnemyOn(u.Side, rect) ? Rejection.Occupied
+                : BuildingCount(u.Side) >= Rules.MaxBuildings ? Rejection.BuildingLimit
+                : Rejection.None;
             if (blocked != Rejection.None)
             {
                 _events.Add(new GameEvent(GameEventKind.BuildFailed, u.Side, unit: u.Id, amount: (int)kind, rejection: blocked, job: u.JobId));

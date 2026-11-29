@@ -256,6 +256,28 @@ namespace Game.App.Tests
             Assert.That(b.Queue[0], Is.EqualTo(UnitKind.Archer));
         }
 
+        /// <summary>HUD のボタンもクリックの時刻を持ち、その時刻を含む Tick に当てる：完成した後に押した取り消しは、完成した予約を返金しない。</summary>
+        [Test]
+        public void AHudClickLandsOnTheTickOfItsTime()
+        {
+            var flow = AppLab.Start(AppLab.Scene(s => s.Buildings.Add((0, BuildingKind.Barracks, 8, 1, true))));
+            var m = flow.Match!;
+            var b = AppLab.BuildingOf(m, 0, BuildingKind.Barracks);
+            AppLab.Click(flow, b.Rect.CenterUnits);
+            flow.Ui(UiAction.Train, UnitKind.Infantry);
+            flow.FlushIntents();
+            var head = b.Queue.EntryId(0);
+            var ore = m.TreasuryOf(0).Ore;
+            flow.Advance(100.0);
+            for (var k = 1; k <= 59; k++) { flow.Advance(100.0 + (k * 0.25)); }
+            Assert.That(b.Queue.Count, Is.EqualTo(1), "まだ完成していない");
+            flow.Enqueue(Intent.Ui(UiAction.CancelTrain, flow.Version, index: head, selection: flow.SelectionVersion).AsMouse().At(115.2));
+            flow.Advance(115.25);
+            Assert.That(flow.LastRejection, Is.EqualTo(Rejection.NoSuchEntry), "押した時刻には完成していた");
+            Assert.That(m.TreasuryOf(0).Ore, Is.EqualTo(ore), "完成した予約は返金しない");
+            Assert.That(m.Units.Count(u => u.Kind == UnitKind.Infantry), Is.EqualTo(1));
+        }
+
         [Test]
         public void APanelButtonPressedForAnotherSelectionIsDropped()
         {

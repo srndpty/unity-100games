@@ -290,6 +290,54 @@ namespace Game.Core.Tests
             Assert.That(m.TreasuryOf(0).Payments + m.TreasuryOf(1).Payments, Is.EqualTo(1));
         }
 
+        // ---- PR のレビュー：追跡の終点・建物の数の上限 ----
+
+        [Test]
+        public void AChaserRepathsWhenTheTargetStopsJustOutOfRangeNearTheOldGoal()
+        {
+            var setup = Lab.Setup();
+            setup.Units.Add((0, UnitKind.Infantry, Lab.At(5, 6)));
+            setup.Units.Add((1, UnitKind.Worker, Lab.At(10, 6)));
+            var m = Lab.Make(setup);
+            var inf = Lab.UnitOf(m, 0, UnitKind.Infantry);
+            var foe = Lab.UnitOf(m, 1, UnitKind.Worker);
+            Lab.Ok(m, 0, Command.Attack(new[] { inf.Id }, foe.Id));
+            m.Step();
+
+            // 相手は 1 マスより少しだけ（900）動いて止まる：追う経路の目標は引き直しの条件（1 マス）の内側のまま。
+            Lab.Ok(m, 1, Command.Move(new[] { foe.Id }, new Vec2i(foe.Position.X + 900, foe.Position.Y)));
+            var events = Lab.RunUntil(m, x => Lab.Of(x.Events, GameEventKind.Attacked).Any(e => e.Unit == inf.Id), 300, "追いついて攻撃");
+            Assert.That(inf.Phase, Is.EqualTo(JobPhase.Attacking));
+            _ = events;
+        }
+
+        [Test]
+        public void TheBuildingLimitIsCheckedWhenIssuingAndWhenPlacing()
+        {
+            var c = Lab.Config();
+            c.MaxBuildings = 3;
+            var setup = Lab.Setup();
+            setup.Buildings.Add((0, BuildingKind.Depot, 12, 1, true));
+            setup.Units.Add((0, UnitKind.Worker, Lab.At(8, 6)));
+            setup.Units.Add((0, UnitKind.Worker, Lab.At(8, 9)));
+            var m = Lab.Make(setup, c);
+            var w0 = Lab.UnitOf(m, 0, UnitKind.Worker, 0);
+            var w1 = Lab.UnitOf(m, 0, UnitKind.Worker, 1);
+            Assert.That(m.BuildingCount(0), Is.EqualTo(2));
+
+            // 受付の時点では 2 つなので両方受け付け、先に置いた 1 つで上限に達し、後の 1 つは置かない。
+            Lab.Ok(m, 0, Command.Build(w0.Id, BuildingKind.Depot, 10, 6));
+            Lab.Ok(m, 0, Command.Build(w1.Id, BuildingKind.Depot, 10, 10));
+            var events = Lab.RunUntil(m, x => w0.Order.Kind != OrderKind.Build && w1.Order.Kind != OrderKind.Build, 400, "両方の建設の結果");
+            Assert.That(Lab.Of(events, GameEventKind.FoundationPlaced), Has.Count.EqualTo(1));
+            Assert.That(Lab.Of(events, GameEventKind.BuildFailed).Single().Rejection, Is.EqualTo(Rejection.BuildingLimit));
+            Assert.That(m.TreasuryOf(0).Payments, Is.EqualTo(1));
+            Assert.That(m.CheckSite(0, BuildingKind.Depot, 14, 10), Is.EqualTo(Rejection.BuildingLimit));
+            var hash = m.Hash();
+            Assert.That(m.Issue(0, Command.Build(w1.Id, BuildingKind.Depot, 14, 10)), Is.EqualTo(Rejection.BuildingLimit));
+            Assert.That(m.Hash(), Is.EqualTo(hash));
+        }
+
         // ---- 世界全体の資源の保存と状態のハッシュ（7.2・P3-6） ----
 
         [Test]

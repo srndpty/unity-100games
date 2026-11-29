@@ -98,6 +98,9 @@ namespace Game.Core
         /// <summary>人口の上限の最大。</summary>
         public int MaxSupply = 50;
 
+        /// <summary>陣営ごとの建物の数の上限（本拠地と基礎を含む）。</summary>
+        public int MaxBuildings = 20;
+
         /// <summary>建物ごとの生産キューの長さ。</summary>
         public int QueueLimit = 5;
 
@@ -179,6 +182,7 @@ namespace Game.Core
             Range(nameof(MaxSupply), MaxSupply, 1, 100);
             Range(nameof(StartWorkers), StartWorkers, 0, 8);
             Range(nameof(QueueLimit), QueueLimit, 1, 10);
+            Range(nameof(MaxBuildings), MaxBuildings, 1, 100);
             Range(nameof(CarryAmount), CarryAmount, 1, 100);
             Range(nameof(GatherTicks), GatherTicks, 1, 600);
             Range(nameof(OrePerNode), OrePerNode, 1, 100000);
@@ -258,6 +262,7 @@ namespace Game.Core
         public int StartWorkers => _c.StartWorkers;
         public int MaxSupply => _c.MaxSupply;
         public int QueueLimit => _c.QueueLimit;
+        public int MaxBuildings => _c.MaxBuildings;
         public int CarryAmount => _c.CarryAmount;
         public int GatherTicks => _c.GatherTicks;
         public int OrePerNode => _c.OrePerNode;
@@ -300,7 +305,7 @@ namespace Game.Core
         {
             foreach (var v in new[]
             {
-                StartOre, StartWood, StartWorkers, MaxSupply, QueueLimit, CarryAmount, GatherTicks, OrePerNode, WoodPerNode, Reach, AcquireRange,
+                StartOre, StartWood, StartWorkers, MaxSupply, QueueLimit, MaxBuildings, CarryAmount, GatherTicks, OrePerNode, WoodPerNode, Reach, AcquireRange,
                 GatherSearchRange, StuckTicks, StuckRepaths, FoundationHpPercent,
             })
             {

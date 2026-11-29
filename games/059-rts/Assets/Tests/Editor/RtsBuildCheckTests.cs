@@ -39,6 +39,12 @@ namespace Game.Unity.EditorTests
                 bad.CpuDefendCells = 0;
                 Assert.That(RtsBuildCheck.Check(bad), Does.Contain("CpuDefendCells"));
                 bad.CpuDefendCells = 12;
+                bad.Rules.QueueLimit = 6;
+                Assert.That(RtsBuildCheck.Check(bad), Does.Contain("QueueLimit"), "HUD の生産キューの行より長いキューは拒否");
+                bad.Rules.QueueLimit = 5;
+                bad.Rules.MaxBuildings = 21;
+                Assert.That(RtsBuildCheck.Check(bad), Does.Contain("MaxBuildings"), "描画の置き場より多い建物は拒否");
+                bad.Rules.MaxBuildings = 20;
                 Assert.That(RtsBuildCheck.Check(bad), Is.Null, "戻せば通る");
             }
             finally

@@ -32,6 +32,9 @@ namespace Game.Core
         /// <summary>その建物に、その番号の予約がない（完成した・取り消した）。</summary>
         NoSuchEntry,
 
+        /// <summary>陣営の建物（基礎を含む）が上限の数に達している。</summary>
+        BuildingLimit,
+
         /// <summary>敵のユニットがいる場所には基礎を置けない。</summary>
         Occupied,
 

@@ -17,6 +17,7 @@ MonoBehaviour:
     StartWood: 50
     StartWorkers: 4
     MaxSupply: 50
+    MaxBuildings: 20
     QueueLimit: 5
     CarryAmount: 8
     GatherTicks: 40

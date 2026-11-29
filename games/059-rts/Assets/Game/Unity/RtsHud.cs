@@ -19,6 +19,9 @@ namespace Game.Unity
     public sealed class RtsHud
     {
         public const string Title = "砂礫の砦";
+
+        /// <summary>生産キューの行の数（設定の <see cref="GameConfig.QueueLimit"/> はこれ以下に限る）。</summary>
+        public const int QueueRows = 5;
         public const string Subtitle = "SANDSTONE KEEP ― 資源を集め、兵を作り、相手の本拠地を壊す";
 
         private static readonly Color WindowBg = new(0.07f, 0.08f, 0.10f, 0.92f);
@@ -48,7 +51,7 @@ namespace Game.Unity
         private readonly Label _trainWorker;
         private readonly Label[] _trainSoldiers = new Label[3];
         private readonly Label _queueTitle;
-        private readonly Label[] _queue = new Label[5];
+        private readonly Label[] _queue = new Label[QueueRows];
         private readonly Label _cancelFoundation;
         private readonly VisualElement _logBox;
         private readonly Label _hover;
@@ -62,7 +65,7 @@ namespace Game.Unity
         private readonly Label _outcome;
         private readonly Label _resultDetail;
         private readonly Row[] _resultRows = new Row[RtsFlow.ResultCount];
-        private readonly int[] _queueEntries = new int[5];
+        private readonly int[] _queueEntries = new int[QueueRows];
         private string _logText = "";
         private int _logChanges = -1;
 
