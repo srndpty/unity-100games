@@ -1,4 +1,4 @@
-# 060. MOBA
+# 060. MOBA ―『双塔の小径』（TWIN SPIRE LANE）
 
 仕様書：[plan/games/060-moba.md](../../plan/games/060-moba.md)　実装計画：[plan/games/060-moba-implementation.md](../../plan/games/060-moba-implementation.md)
 
@@ -26,8 +26,8 @@ dev capture 060  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 攻撃移動 | A → 左クリック（途中の敵を攻撃しながら進む。Esc で取り消し） |
 | 止まる | S |
 | スキル | Q・W・E（マウスの位置へ即発動） |
-| 強化の画面 | B（泉にいるときだけ。開いている間も試合は進む。B・Esc で閉じる） |
-| カメラを英雄へ戻す | Space |
+| 強化の画面 | B（泉にいるときだけ。開いている間も試合は進む。1・2・3 またはクリックで買う。B・Esc で閉じる） |
+| カメラ | 自分の英雄を横に追う（倒れている間は泉）。下の帯にレーン全体と見えている範囲 |
 | 一時停止 | Esc |
 | メニュー | ↑↓・Enter（マウスのクリックでも選べる） |
 
@@ -167,10 +167,22 @@ dev capture 060  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 件数 | 実行 |
 |---|---|---|---|
 | Core | `Assets/Tests/Core/`（`SpecTests`・`LaneTests`・`HeroTests`・`PerfTests`） | 55 | `dev test 060`（.NET）・`dev test 060 -Unity`（Mono） |
-| App | `Assets/Tests/App/`（`FlowTests`・`CpuTests`、調整用の集計 `CpuStatsProbe`・`PilotProbe` は `[Explicit]`） | 18 | 同上 |
+| App | `Assets/Tests/App/`（`FlowTests`・`CpuTests`、調整用の集計 `CpuStatsProbe`・`PilotProbe` は `[Explicit]`） | 19 | 同上 |
+| Editor | `Assets/Tests/Editor/MobaBuildCheckTests` | 3 | `dev test 060 -Unity` |
+| PlayMode | `Assets/Tests/Unity/MobaSceneTests`（実シーン・仮想マウスとキー） | 9 | `dev test 060 -Unity -Mode PlayMode` |
 
-- 固定ハッシュ：乱数の命令で 6000 Tick の通し `0x1621E517`、操縦役（術士・シード 6）が CPU の基地を壊した試合 `0x8749B9A5`（.NET と Mono で一致）。
-- Core の Step：ミニオン 60 体・英雄 2 人で p95 0.16 ms（.NET）・0.50 ms（Mono）。
+検証の記録（自動検証・性能・撮影の再現・画面）は [evidence/README.md](evidence/README.md)。
+
+### CPU の統計（.NET、調整用の集計 `CpuStatsProbe`・`PilotProbe`）
+
+| 組 | 結果 |
+|---|---|
+| CPU どうし、英雄 4 組 × シード 1〜10 | 剣士 − 術士：青 3・赤 6・引き分け 1。術士 − 剣士：青 5・赤 4・引き分け 1。同じ英雄どうしは多くが引き分け（強さが同じなので押し切れない） |
+| 操縦役（`CpuSettings.Sharp()`）対 CPU（既定）、シード 1〜10 | 剣士で 3 勝（基地の破壊 2）、術士で 5 勝（基地の破壊 4）。命令の取り違え 0。基地の破壊は 10:47〜14:38 |
+| 反応の速い CPU（操縦役に近い設定）対 今の既定の CPU | 強い側が多く勝ち、基地まで壊す（5:19〜14:38） |
+
+- 互角の CPU どうしは外塔を壊し合った後に内塔の前で膠着したので、敵の塔を壊した陣営のミニオンを強くする規則（塔 1 本ごとに +20%）とミニオンの建物への攻撃 2 倍を足した。それでも互角なら引き分けが多い。差がつけば決着する。
+- 遊ぶ相手の CPU は、操縦役より反応を遅く（考え直す間隔 10〜13 Tick）、狙いを粗く（± 0.6 マス）、攻撃のスキルを使う確率を 50% にしてある。強さは試遊で設定アセットから決める。
 
 ## 未実装範囲
 
