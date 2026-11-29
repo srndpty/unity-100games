@@ -1,0 +1,1213 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using IntGeometry;
+using TileMotion;
+
+namespace Game.Core
+{
+    /// <summary>試合の始めの配置（テストの場面づくり用。既定は遊ぶ面の本拠地と作業員）。</summary>
+    public sealed class MatchSetup
+    {
+        public MapData Map = MapData.Default;
+
+        /// <summary>地図の本拠地の周りに作業員（<see cref="GameRules.StartWorkers"/> 人）を置くか。</summary>
+        public bool StartingWorkers = true;
+
+        /// <summary>陣営ごとの最初の資源（null なら規則の値）。</summary>
+        public int[]? Ore;
+
+        public int[]? Wood;
+
+        public List<(int Side, UnitKind Kind, Vec2i Position)> Units = new();
+
+        public List<(int Side, BuildingKind Kind, int X, int Y, bool Complete)> Buildings = new();
+    }
+
+    /// <summary>
+    /// 対戦の状態。20 Tick/秒の固定刻みで、整数だけで進む（Mono と .NET で同じ結果）。
+    /// 1 Tick の順：生産 → 各ユニットの判断（指示から実行状態を進める）→ 移動と押し合い → 攻撃 → 建設 → 倒れた物の除去 → 勝敗。
+    /// 指示（<see cref="Issue"/>）は Tick の間に受け付け、受け付けたユニットの実行状態を捨てて作り直す。
+    /// </summary>
+    public sealed class Match
+    {
+        public const int Sides = 2;
+        public const int TicksPerSecond = 20;
+
+        private readonly List<Unit> _units = new();
+        private readonly Dictionary<int, Unit> _unitById = new();
+        private readonly List<Building> _buildings = new();
+        private readonly Dictionary<int, Building> _buildingById = new();
+        private readonly List<ResourceNode> _nodes = new();
+        private readonly Dictionary<int, ResourceNode> _nodeById = new();
+        private readonly Treasury[] _treasury = new Treasury[Sides];
+        private readonly List<GameEvent> _events = new();
+        private readonly PathFinder _finder = new();
+        private readonly List<int> _cells = new();
+        private readonly SpatialGrid _spatial;
+        private Vec2i[] _positions = new Vec2i[64];
+        private Vec2i[] _push = new Vec2i[64];
+        private readonly int _maxRadius;
+        private int _nextId = 1;
+        private long _nextJob;
+
+        private Match(GameRules rules, int seed, MatchSetup setup)
+        {
+            Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            if (setup == null) { throw new ArgumentNullException(nameof(setup)); }
+            Seed = seed;
+            Map = setup.Map ?? throw new ArgumentException("地図がない", nameof(setup));
+            Grid = new NavGrid(Map);
+            _spatial = new SpatialGrid(Map.Width, Map.Height);
+            foreach (UnitKind k in Enum.GetValues(typeof(UnitKind))) { _maxRadius = Math.Max(_maxRadius, rules.Radius(k)); }
+            Units = new ReadOnlyCollection<Unit>(_units);
+            Buildings = new ReadOnlyCollection<Building>(_buildings);
+            Nodes = new ReadOnlyCollection<ResourceNode>(_nodes);
+            Events = new ReadOnlyCollection<GameEvent>(_events);
+            for (var s = 0; s < Sides; s++)
+            {
+                _treasury[s] = new Treasury(setup.Ore?[s] ?? rules.StartOre, setup.Wood?[s] ?? rules.StartWood);
+            }
+
+            foreach (var r in Map.Resources)
+            {
+                var node = new ResourceNode(_nextId++, r.Kind, r.X, r.Y, rules.NodeAmount(r.Kind));
+                _nodes.Add(node);
+                _nodeById.Add(node.Id, node);
+                Grid.Occupy(node.Rect, node.Id);
+            }
+
+            for (var s = 0; s < Sides; s++)
+            {
+                if (Map.BaseOf(s) is { } b) { AddBuilding(s, BuildingKind.Base, b.X, b.Y, true); }
+            }
+
+            foreach (var b in setup.Buildings) { AddBuilding(b.Side, b.Kind, b.X, b.Y, b.Complete); }
+            if (setup.StartingWorkers)
+            {
+                foreach (var b in _buildings.ToArray())
+                {
+                    if (b.Kind != BuildingKind.Base) { continue; }
+                    for (var i = 0; i < rules.StartWorkers; i++)
+                    {
+                        if (SpawnPoint(b, i) is { } p) { AddUnit(b.Side, UnitKind.Worker, p); }
+                    }
+                }
+            }
+
+            foreach (var u in setup.Units) { AddUnit(u.Side, u.Kind, u.Position); }
+        }
+
+        /// <summary>遊ぶ面で試合を作る。</summary>
+        public static Match Create(GameRules rules, int seed) => new(rules, seed, new MatchSetup());
+
+        /// <summary>場面を指定して試合を作る（テスト用）。</summary>
+        public static Match Custom(GameRules rules, MatchSetup setup, int seed = 1) => new(rules, seed, setup);
+
+        public GameRules Rules { get; }
+
+        /// <summary>試合のシード（CPU の揺らぎの系列の元。Core の規則は乱数を使わない）。</summary>
+        public int Seed { get; }
+
+        public MapData Map { get; }
+
+        public NavGrid Grid { get; }
+
+        public int Tick { get; private set; }
+
+        public bool IsOver { get; private set; }
+
+        /// <summary>勝った陣営（引き分けか決着前なら -1）。</summary>
+        public int Winner { get; private set; } = -1;
+
+        public IReadOnlyList<Unit> Units { get; }
+
+        public IReadOnlyList<Building> Buildings { get; }
+
+        public IReadOnlyList<ResourceNode> Nodes { get; }
+
+        /// <summary>直前の <see cref="Step"/> とその後の <see cref="Issue"/> で起きた出来事。</summary>
+        public IReadOnlyList<GameEvent> Events { get; }
+
+        /// <summary>直前の Step で経路を引いた回数と、探索で閉じたマスの合計（計測用）。</summary>
+        public int PathSearches { get; private set; }
+
+        public int PathExpanded { get; private set; }
+
+        public Treasury TreasuryOf(int side) => _treasury[side];
+
+        public Unit? UnitById(int id) => _unitById.TryGetValue(id, out var u) ? u : null;
+
+        public Building? BuildingById(int id) => _buildingById.TryGetValue(id, out var b) ? b : null;
+
+        public ResourceNode? NodeById(int id) => _nodeById.TryGetValue(id, out var n) ? n : null;
+
+        /// <summary>陣営が使っている人口。</summary>
+        public int SupplyUsed(int side)
+        {
+            var n = 0;
+            foreach (var u in _units)
+            {
+                if (u.Side == side) { n += Rules.Pop(u.Kind); }
+            }
+
+            return n;
+        }
+
+        /// <summary>陣営の人口の上限（完成した建物の合計、最大 <see cref="GameRules.MaxSupply"/>）。</summary>
+        public int SupplyCap(int side)
+        {
+            var n = 0;
+            foreach (var b in _buildings)
+            {
+                if (b.Side == side && b.Complete) { n += Rules.Supply(b.Kind); }
+            }
+
+            return Math.Min(n, Rules.MaxSupply);
+        }
+
+        /// <summary>その場所に建物を置けるか（建設の指示の受付と同じ判定。自分の同じ基礎の上なら続きを建てられる）。</summary>
+        public Rejection CheckSite(int side, BuildingKind kind, int x, int y)
+        {
+            if (!Enum.IsDefined(typeof(BuildingKind), kind)) { return Rejection.InvalidValue; }
+            if (!GameRules.CanBuild(kind)) { return Rejection.CannotBuild; }
+            var size = Rules.Size(kind);
+            var rect = new CellRect(x, y, size, size);
+            if (x < 0 || y < 0 || rect.Right > Grid.Width || rect.Top > Grid.Height) { return Rejection.OutOfMap; }
+            if (SameFoundation(side, kind, rect) != null) { return Rejection.None; }
+            if (!Grid.IsFree(rect)) { return Rejection.BadSite; }
+            return _treasury[side].CanAfford(Rules.CostOf(kind)) ? Rejection.None : Rejection.NotEnoughResources;
+        }
+
+        private Building? SameFoundation(int side, BuildingKind kind, CellRect rect)
+        {
+            foreach (var b in _buildings)
+            {
+                if (b.Side == side && b.Kind == kind && !b.Complete && b.Rect == rect) { return b; }
+            }
+
+            return null;
+        }
+
+        // ================================================================
+        // 指示の受付
+        // ================================================================
+
+        /// <summary>指示を受け付ける。拒否したら理由を返し、状態を変えない。</summary>
+        public Rejection Issue(int side, Command command)
+        {
+            if (command == null) { throw new ArgumentNullException(nameof(command)); }
+            var r = Check(side, command);
+            if (r != Rejection.None) { return r; }
+            Apply(side, command);
+            return Rejection.None;
+        }
+
+        private Rejection Check(int side, Command c)
+        {
+            if (IsOver) { return Rejection.GameOver; }
+            if (side < 0 || side >= Sides || !Enum.IsDefined(typeof(CommandKind), c.Kind)) { return Rejection.InvalidValue; }
+            switch (c.Kind)
+            {
+                case CommandKind.Train: return CheckTrain(side, c);
+                case CommandKind.CancelTrain:
+                    {
+                        var b = BuildingById(c.Target);
+                        if (b == null) { return Rejection.NoSuchBuilding; }
+                        if (b.Side != side) { return Rejection.NotYours; }
+                        return c.Slot >= 0 && c.Slot < b.Queue.Count ? Rejection.None : Rejection.NoSuchSlot;
+                    }
+
+                case CommandKind.CancelFoundation:
+                    {
+                        var b = BuildingById(c.Target);
+                        if (b == null) { return Rejection.NoSuchBuilding; }
+                        if (b.Side != side) { return Rejection.NotYours; }
+                        return b.Complete ? Rejection.AlreadyComplete : Rejection.None;
+                    }
+            }
+
+            var units = CheckUnits(side, c.Units);
+            if (units != Rejection.None) { return units; }
+            switch (c.Kind)
+            {
+                case CommandKind.Move:
+                case CommandKind.AttackMove:
+                    return InsideMap(c.Point) ? Rejection.None : Rejection.OutOfMap;
+                case CommandKind.Attack:
+                    {
+                        if (UnitById(c.Target) is { } t) { return t.Side == side ? Rejection.InvalidTarget : Rejection.None; }
+                        if (BuildingById(c.Target) is { } b) { return b.Side == side ? Rejection.InvalidTarget : Rejection.None; }
+                        return NodeById(c.Target) != null ? Rejection.InvalidTarget : Rejection.NoSuchTarget;
+                    }
+
+                case CommandKind.Gather:
+                    if (!AllWorkers(c.Units)) { return Rejection.NotWorker; }
+                    if (NodeById(c.Target) != null) { return Rejection.None; }
+                    return UnitById(c.Target) != null || BuildingById(c.Target) != null ? Rejection.InvalidTarget : Rejection.NoSuchTarget;
+                case CommandKind.Build:
+                    if (c.Units.Count != 1) { return Rejection.TooManyUnits; }
+                    if (!AllWorkers(c.Units)) { return Rejection.NotWorker; }
+                    return CheckSite(side, c.Building, c.CellX, c.CellY);
+                case CommandKind.Resume:
+                    {
+                        if (!AllWorkers(c.Units)) { return Rejection.NotWorker; }
+                        var b = BuildingById(c.Target);
+                        if (b == null) { return Rejection.NoSuchBuilding; }
+                        if (b.Side != side) { return Rejection.NotYours; }
+                        return b.Complete ? Rejection.AlreadyComplete : Rejection.None;
+                    }
+
+                case CommandKind.Stop:
+                    return Rejection.None;
+                default:
+                    return Rejection.InvalidValue;
+            }
+        }
+
+        private Rejection CheckTrain(int side, Command c)
+        {
+            var b = BuildingById(c.Target);
+            if (b == null) { return Rejection.NoSuchBuilding; }
+            if (b.Side != side) { return Rejection.NotYours; }
+            if (!Enum.IsDefined(typeof(UnitKind), c.Unit)) { return Rejection.InvalidValue; }
+            if (!b.Complete) { return Rejection.NotComplete; }
+            if (!GameRules.CanTrain(b.Kind, c.Unit)) { return Rejection.CannotTrain; }
+            if (b.Queue.Count >= Rules.QueueLimit) { return Rejection.QueueFull; }
+            return _treasury[side].CanAfford(Rules.CostOf(c.Unit)) ? Rejection.None : Rejection.NotEnoughResources;
+        }
+
+        private Rejection CheckUnits(int side, IReadOnlyList<int> ids)
+        {
+            if (ids.Count == 0) { return Rejection.NoUnits; }
+            if (ids.Count > Command.MaxUnits) { return Rejection.TooManyUnits; }
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var u = UnitById(ids[i]);
+                if (u == null) { return Rejection.NoSuchUnit; }
+                if (u.Side != side) { return Rejection.NotYours; }
+                for (var j = 0; j < i; j++)
+                {
+                    if (ids[j] == ids[i]) { return Rejection.DuplicateUnit; }
+                }
+            }
+
+            return Rejection.None;
+        }
+
+        private bool AllWorkers(IReadOnlyList<int> ids)
+        {
+            foreach (var id in ids)
+            {
+                if (UnitById(id)!.Kind != UnitKind.Worker) { return false; }
+            }
+
+            return true;
+        }
+
+        private bool InsideMap(Vec2i p) => p.X >= 0 && p.Y >= 0 && p.X < Grid.Width * Space.Cell && p.Y < Grid.Height * Space.Cell;
+
+        private void Apply(int side, Command c)
+        {
+            switch (c.Kind)
+            {
+                case CommandKind.Move:
+                case CommandKind.AttackMove:
+                    {
+                        var goals = Formation.Assign(this, c.Units, c.Point);
+                        var kind = c.Kind == CommandKind.Move ? OrderKind.Move : OrderKind.AttackMove;
+                        for (var i = 0; i < c.Units.Count; i++) { SetOrder(UnitById(c.Units[i])!, new Order(kind, goals[i])); }
+                        break;
+                    }
+
+                case CommandKind.Attack:
+                    foreach (var id in c.Units) { SetOrder(UnitById(id)!, new Order(OrderKind.Attack, target: c.Target)); }
+                    break;
+                case CommandKind.Gather:
+                    foreach (var id in c.Units) { SetOrder(UnitById(id)!, new Order(OrderKind.Gather, target: c.Target)); }
+                    break;
+                case CommandKind.Build:
+                    {
+                        var u = UnitById(c.Units[0])!;
+                        var size = Rules.Size(c.Building);
+                        var same = SameFoundation(side, c.Building, new CellRect(c.CellX, c.CellY, size, size));
+
+                        // 自分の同じ基礎がすでにあれば、続きを建てる指示にする（建設費は 1 回だけ）。
+                        SetOrder(u, same != null ? new Order(OrderKind.Resume, target: same.Id) : new Order(OrderKind.Build, building: c.Building, cellX: c.CellX, cellY: c.CellY));
+                        break;
+                    }
+
+                case CommandKind.Resume:
+                    foreach (var id in c.Units) { SetOrder(UnitById(id)!, new Order(OrderKind.Resume, target: c.Target)); }
+                    break;
+                case CommandKind.Stop:
+                    foreach (var id in c.Units) { SetOrder(UnitById(id)!, Order.Idle); }
+                    break;
+                case CommandKind.Train:
+                    {
+                        var b = BuildingById(c.Target)!;
+                        var cost = Rules.CostOf(c.Unit);
+                        if (!_treasury[side].TrySpend(cost)) { throw new InvalidOperationException("受付で確かめた支払いができない"); }
+                        b.Queue.Add(c.Unit);
+                        _events.Add(new GameEvent(GameEventKind.Queued, side, target: b.Id, amount: cost.Ore, other: cost.Wood));
+                        break;
+                    }
+
+                case CommandKind.CancelTrain:
+                    {
+                        var b = BuildingById(c.Target)!;
+                        var kind = b.Queue.RemoveAt(c.Slot);
+                        var cost = Rules.CostOf(kind);
+                        _treasury[side].Refund(cost);
+                        _events.Add(new GameEvent(GameEventKind.QueueCanceled, side, target: b.Id, amount: cost.Ore, other: cost.Wood));
+                        break;
+                    }
+
+                case CommandKind.CancelFoundation:
+                    {
+                        var b = BuildingById(c.Target)!;
+                        var cost = Rules.CostOf(b.Kind);
+                        _treasury[side].Refund(cost);
+                        RemoveBuilding(b);
+                        _events.Add(new GameEvent(GameEventKind.FoundationCanceled, side, target: b.Id, amount: cost.Ore, other: cost.Wood));
+                        break;
+                    }
+            }
+        }
+
+        /// <summary>指示を与え、古い実行状態を捨てて新しく作る（運んでいる資源だけは残す）。</summary>
+        private void SetOrder(Unit u, Order order)
+        {
+            u.Order = order;
+            u.JobId = ++_nextJob;
+            u.TargetId = order.Kind == OrderKind.Attack ? order.Target : -1;
+            u.NodeId = -1;
+            u.SiteId = order.Kind == OrderKind.Resume ? order.Target : -1;
+            u.Timer = 0;
+            u.ClearPath();
+            u.BestDistance = int.MaxValue;
+            u.StuckTicks = 0;
+            u.Repaths = 0;
+            u.Phase = order.Kind switch
+            {
+                OrderKind.Move => JobPhase.Moving,
+                OrderKind.AttackMove => JobPhase.Moving,
+                OrderKind.Attack => JobPhase.Chasing,
+                OrderKind.Gather => u.CarryAmount > 0 ? JobPhase.ToDrop : JobPhase.ToNode,
+                OrderKind.Build => JobPhase.ToSite,
+                OrderKind.Resume => JobPhase.ToSite,
+                _ => JobPhase.Idle,
+            };
+            if (order.Kind == OrderKind.Gather && NodeById(order.Target) is { } n)
+            {
+                u.NodeId = n.Id;
+                u.GatherKind = n.Kind;
+                u.GatherCell = n.Rect.CenterUnits;
+            }
+        }
+
+        // ================================================================
+        // 1 Tick
+        // ================================================================
+
+        public void Step()
+        {
+            _events.Clear();
+            PathSearches = 0;
+            PathExpanded = 0;
+            if (IsOver) { return; }
+            Produce();
+            foreach (var b in _buildings) { b.Builders = 0; }
+            BuildSpatial();
+            for (var i = 0; i < _units.Count; i++) { Think(_units[i]); }
+            Move();
+            Combat();
+            Construct();
+            RemoveDead();
+            Judge();
+            Tick++;
+        }
+
+        // ---- 生産 ----
+
+        private void Produce()
+        {
+            for (var i = 0; i < _buildings.Count; i++)
+            {
+                var b = _buildings[i];
+                if (!b.Complete || b.Queue.Count == 0) { continue; }
+                var q = b.Queue;
+                var kind = q[0];
+                if (q.Progress < Rules.TrainTicks(kind)) { q.Progress++; }
+                if (q.Progress < Rules.TrainTicks(kind)) { continue; }
+
+                // 先頭が完成した：人口が足りなければ、進みを貯めずに先頭で待つ。
+                if (SupplyUsed(b.Side) + Rules.Pop(kind) > SupplyCap(b.Side) || SpawnPoint(b, 0) is not { } p)
+                {
+                    if (!q.Waiting)
+                    {
+                        q.Waiting = true;
+                        _events.Add(new GameEvent(GameEventKind.SupplyBlocked, b.Side, target: b.Id, amount: (int)kind));
+                    }
+
+                    continue;
+                }
+
+                q.RemoveAt(0);
+                var u = AddUnit(b.Side, kind, p);
+                _events.Add(new GameEvent(GameEventKind.Trained, b.Side, unit: u.Id, target: b.Id, amount: (int)kind));
+            }
+        }
+
+        /// <summary>建物の周りの通れるマスのうち、相手の本拠地の方を向いた <paramref name="skip"/> 番目のマスの中心（無ければ null）。</summary>
+        private Vec2i? SpawnPoint(Building b, int skip)
+        {
+            var r = b.Rect;
+            var toward = new Vec2i(b.Side == 0 ? Grid.Width * Space.Cell : 0, b.Side == 0 ? 0 : Grid.Height * Space.Cell);
+            var best = new List<(long D, int I)>();
+            for (var y = r.Y - 1; y <= r.Top; y++)
+            {
+                for (var x = r.X - 1; x <= r.Right; x++)
+                {
+                    if (r.Contains(x, y) || !Grid.Passable(x, y)) { continue; }
+                    best.Add((Vec2i.DistanceSquared(Space.Center(x, y), toward), Grid.Index(x, y)));
+                }
+            }
+
+            if (best.Count <= skip) { return null; }
+            best.Sort((a, c) => a.D != c.D ? a.D.CompareTo(c.D) : a.I.CompareTo(c.I));
+            var i = best[skip].I;
+            return Space.Center(i % Grid.Width, i / Grid.Width);
+        }
+
+        private Unit AddUnit(int side, UnitKind kind, Vec2i p)
+        {
+            var u = new Unit(_nextId++, side, kind, p, Rules.MaxHp(kind)) { JobId = ++_nextJob };
+            if (side == 1) { u.Facing = new Vec2i(-1, 0); }
+            _units.Add(u);
+            _unitById.Add(u.Id, u);
+            return u;
+        }
+
+        private Building AddBuilding(int side, BuildingKind kind, int x, int y, bool complete)
+        {
+            var size = Rules.Size(kind);
+            var rect = new CellRect(x, y, size, size);
+            if (!Grid.IsFree(rect)) { throw new ArgumentException($"建物 {kind} を ({x}, {y}) に置けない"); }
+            var max = Rules.MaxHp(kind);
+            var b = new Building(_nextId++, side, kind, rect, complete ? max : FoundationHp(kind), complete);
+            if (complete) { b.Progress = Rules.BuildTicks(kind); }
+            _buildings.Add(b);
+            _buildingById.Add(b.Id, b);
+            Grid.Occupy(rect, b.Id);
+            return b;
+        }
+
+        private int FoundationHp(BuildingKind kind) => Math.Max(1, Rules.MaxHp(kind) * Rules.FoundationHpPercent / 100);
+
+        private void RemoveBuilding(Building b)
+        {
+            _buildings.Remove(b);
+            _buildingById.Remove(b.Id);
+            Grid.Release(b.Rect, b.Id);
+        }
+
+        // ---- 判断 ----
+
+        private void Think(Unit u)
+        {
+            u.Moving = false;
+            switch (u.Order.Kind)
+            {
+                case OrderKind.Idle:
+                    if (u.Kind == UnitKind.Worker || !Engage(u, true))
+                    {
+                        u.Phase = JobPhase.Idle;
+                        u.TargetId = -1;
+                        u.ClearPath();
+                    }
+
+                    break;
+                case OrderKind.Move:
+                    WalkTo(u);
+                    break;
+                case OrderKind.AttackMove:
+                    if (u.Kind == UnitKind.Worker || !Engage(u, true)) { WalkTo(u); }
+                    break;
+                case OrderKind.Attack:
+                    if (!Engage(u, false)) { Finish(u); }
+                    break;
+                case OrderKind.Gather:
+                    ThinkGather(u);
+                    break;
+                case OrderKind.Build:
+                    ThinkBuild(u);
+                    break;
+                case OrderKind.Resume:
+                    ThinkResume(u);
+                    break;
+            }
+        }
+
+        /// <summary>指示を終えて待機に戻る（新しい実行状態にする）。</summary>
+        private void Finish(Unit u) => SetOrder(u, Order.Idle);
+
+        /// <summary>移動・攻撃移動：目標の点へ歩き、経路を歩き終えたら着く。</summary>
+        private void WalkTo(Unit u)
+        {
+            u.Phase = JobPhase.Moving;
+            u.TargetId = -1;
+            if (u.PathVersion >= 0 && u.PathIndex >= u.PathPoints.Count)
+            {
+                Arrive(u);
+                return;
+            }
+
+            Follow(u, u.Order.Point, null);
+        }
+
+        private void Arrive(Unit u)
+        {
+            _events.Add(new GameEvent(GameEventKind.Arrived, u.Side, unit: u.Id, job: u.JobId));
+            Finish(u);
+        }
+
+        /// <summary>
+        /// 相手と戦う。<paramref name="seek"/> なら今の相手が狙う距離の外へ出たら捨て、近くの敵を自分から探す。
+        /// 戦う相手がいなければ false（攻撃の指示なら、相手が倒れた）。
+        /// </summary>
+        private bool Engage(Unit u, bool seek)
+        {
+            var target = TargetOf(u.TargetId, u.Side);
+            if (seek && target is { } t && !WithinAcquire(u, t)) { target = null; }
+            if (target == null && seek) { target = Acquire(u); }
+            if (target is not { } e)
+            {
+                u.TargetId = -1;
+                return false;
+            }
+
+            u.TargetId = e.Id;
+            if (InRange(u, e))
+            {
+                u.Phase = JobPhase.Attacking;
+                u.ClearPath();
+                return true;
+            }
+
+            u.Phase = JobPhase.Chasing;
+            if (e.Unit is { } eu) { Follow(u, eu.Position, null); }
+            else { Follow(u, e.Building!.Rect.CenterUnits, e.Building.Rect); }
+            return true;
+        }
+
+        /// <summary>攻撃の相手（敵のユニットか建物）。</summary>
+        private readonly struct Foe
+        {
+            public Foe(Unit? unit, Building? building)
+            {
+                Unit = unit;
+                Building = building;
+            }
+
+            public Unit? Unit { get; }
+
+            public Building? Building { get; }
+
+            public int Id => Unit?.Id ?? Building!.Id;
+        }
+
+        private Foe? TargetOf(int id, int side)
+        {
+            if (id < 0) { return null; }
+            if (UnitById(id) is { } u && u.Side != side && u.Alive) { return new Foe(u, null); }
+            if (BuildingById(id) is { } b && b.Side != side && b.Alive) { return new Foe(null, b); }
+            return null;
+        }
+
+        private bool WithinAcquire(Unit u, Foe f)
+        {
+            if (f.Unit is { } t)
+            {
+                long reach = Rules.AcquireRange + Rules.Radius(t.Kind);
+                return Vec2i.DistanceSquared(u.Position, t.Position) <= reach * reach;
+            }
+
+            return f.Building!.Rect.DistanceSquared(u.Position) <= (long)Rules.AcquireRange * Rules.AcquireRange;
+        }
+
+        /// <summary>
+        /// 狙う距離の中の最も近い敵（同じ距離は ID の小さい方）。攻城はまず建物を、ほかの兵はまずユニットを狙う。
+        /// </summary>
+        private Foe? Acquire(Unit u)
+        {
+            var unit = NearestEnemyUnit(u);
+            var building = NearestEnemyBuilding(u);
+            if (u.Kind == UnitKind.Siege) { return building ?? unit; }
+            return unit ?? building;
+        }
+
+        private Foe? NearestEnemyUnit(Unit u)
+        {
+            Unit? best = null;
+            long bestD = long.MaxValue;
+            _spatial.Range(u.Position, Rules.AcquireRange + _maxRadius, out var x0, out var x1, out var y0, out var y1);
+            for (var y = y0; y <= y1; y++)
+            {
+                for (var x = x0; x <= x1; x++)
+                {
+                    for (var i = _spatial.First(x, y); i >= 0; i = _spatial.Next(i))
+                    {
+                        var t = _units[i];
+                        if (t.Side == u.Side || !t.Alive) { continue; }
+                        var d = Vec2i.DistanceSquared(u.Position, t.Position);
+                        long reach = Rules.AcquireRange + Rules.Radius(t.Kind);
+                        if (d > reach * reach) { continue; }
+                        if (d < bestD || (d == bestD && t.Id < best!.Id))
+                        {
+                            best = t;
+                            bestD = d;
+                        }
+                    }
+                }
+            }
+
+            return best == null ? null : new Foe(best, null);
+        }
+
+        private Foe? NearestEnemyBuilding(Unit u)
+        {
+            Building? best = null;
+            long bestD = long.MaxValue;
+            foreach (var b in _buildings)
+            {
+                if (b.Side == u.Side || !b.Alive) { continue; }
+                var d = b.Rect.DistanceSquared(u.Position);
+                if (d > (long)Rules.AcquireRange * Rules.AcquireRange) { continue; }
+                if (d < bestD || (d == bestD && b.Id < best!.Id))
+                {
+                    best = b;
+                    bestD = d;
+                }
+            }
+
+            return best == null ? null : new Foe(null, best);
+        }
+
+        /// <summary>射程の中か（体の縁から相手の縁まで）。</summary>
+        private bool InRange(Unit u, Foe f)
+        {
+            long reach = Rules.Radius(u.Kind) + Rules.Range(u.Kind);
+            if (f.Unit is { } t)
+            {
+                reach += Rules.Radius(t.Kind);
+                return Vec2i.DistanceSquared(u.Position, t.Position) <= reach * reach;
+            }
+
+            return f.Building!.Rect.DistanceSquared(u.Position) <= reach * reach;
+        }
+
+        /// <summary>矩形（資源・建物）に手が届くか（体の縁から矩形まで <see cref="GameRules.Reach"/> 以内）。</summary>
+        private bool InReach(Unit u, CellRect rect)
+        {
+            long reach = Rules.Radius(u.Kind) + Rules.Reach;
+            return rect.DistanceSquared(u.Position) <= reach * reach;
+        }
+
+        private void ThinkGather(Unit u)
+        {
+            if (u.Phase is JobPhase.ToDrop or JobPhase.WaitingDrop)
+            {
+                var drop = NearestDrop(u);
+                if (drop == null)
+                {
+                    u.Phase = JobPhase.WaitingDrop;
+                    u.ClearPath();
+                    return;
+                }
+
+                if (InReach(u, drop.Rect))
+                {
+                    _treasury[u.Side].Earn(u.CarryKind, u.CarryAmount);
+                    _events.Add(new GameEvent(GameEventKind.Deposited, u.Side, unit: u.Id, target: drop.Id, amount: u.CarryAmount, other: (int)u.CarryKind, job: u.JobId));
+                    u.CarryAmount = 0;
+                    u.Phase = JobPhase.ToNode;
+                    u.ClearPath();
+                    ResetProgress(u);
+                    return;
+                }
+
+                u.Phase = JobPhase.ToDrop;
+                Follow(u, drop.Rect.CenterUnits, drop.Rect);
+                return;
+            }
+
+            var node = NodeById(u.NodeId);
+            if (node == null)
+            {
+                // 資源が尽きた：近くの同じ種類の資源へ替える。無ければ、運んでいれば納めてから待機。
+                node = NearestNode(u.GatherKind, u.GatherCell);
+                if (node == null)
+                {
+                    if (u.CarryAmount > 0) { u.Phase = JobPhase.ToDrop; }
+                    else { Finish(u); }
+                    return;
+                }
+
+                u.NodeId = node.Id;
+                u.GatherCell = node.Rect.CenterUnits;
+                u.Phase = JobPhase.ToNode;
+                u.ClearPath();
+                ResetProgress(u);
+            }
+
+            if (u.Phase == JobPhase.Mining)
+            {
+                if (!InReach(u, node.Rect))
+                {
+                    u.Phase = JobPhase.ToNode;
+                    return;
+                }
+
+                u.Timer--;
+                if (u.Timer > 0) { return; }
+                var take = Math.Min(Rules.CarryAmount, node.Amount);
+                node.Amount -= take;
+                u.CarryKind = node.Kind;
+                u.CarryAmount = take;
+                _events.Add(new GameEvent(GameEventKind.Mined, u.Side, unit: u.Id, target: node.Id, amount: take, other: (int)node.Kind, job: u.JobId));
+                if (node.Amount == 0)
+                {
+                    _nodes.Remove(node);
+                    _nodeById.Remove(node.Id);
+                    Grid.Release(node.Rect, node.Id);
+                    _events.Add(new GameEvent(GameEventKind.Depleted, u.Side, unit: u.Id, target: node.Id, other: (int)node.Kind));
+                }
+
+                u.Phase = JobPhase.ToDrop;
+                u.ClearPath();
+                ResetProgress(u);
+                return;
+            }
+
+            if (InReach(u, node.Rect))
+            {
+                u.Phase = JobPhase.Mining;
+                u.Timer = Rules.GatherTicks;
+                u.ClearPath();
+                return;
+            }
+
+            u.Phase = JobPhase.ToNode;
+            Follow(u, node.Rect.CenterUnits, node.Rect);
+        }
+
+        private Building? NearestDrop(Unit u)
+        {
+            Building? best = null;
+            long bestD = long.MaxValue;
+            foreach (var b in _buildings)
+            {
+                if (b.Side != u.Side || b.Kind != BuildingKind.Base || !b.Complete || !b.Alive) { continue; }
+                var d = b.Rect.DistanceSquared(u.Position);
+                if (d < bestD)
+                {
+                    best = b;
+                    bestD = d;
+                }
+            }
+
+            return best;
+        }
+
+        private ResourceNode? NearestNode(ResourceKind kind, Vec2i from)
+        {
+            ResourceNode? best = null;
+            long bestD = long.MaxValue;
+            var limit = (long)Rules.GatherSearchRange * Rules.GatherSearchRange;
+            foreach (var n in _nodes)
+            {
+                if (n.Kind != kind) { continue; }
+                var d = Vec2i.DistanceSquared(from, n.Rect.CenterUnits);
+                if (d > limit) { continue; }
+                if (d < bestD)
+                {
+                    best = n;
+                    bestD = d;
+                }
+            }
+
+            return best;
+        }
+
+        private void ThinkBuild(Unit u)
+        {
+            if (u.SiteId >= 0)
+            {
+                ThinkResume(u);
+                return;
+            }
+
+            var kind = u.Order.Building;
+            var size = Rules.Size(kind);
+            var rect = new CellRect(u.Order.CellX, u.Order.CellY, size, size);
+            if (!InReach(u, rect))
+            {
+                u.Phase = JobPhase.ToSite;
+                Follow(u, rect.CenterUnits, rect);
+                return;
+            }
+
+            // 着いた：同じ基礎がすでにあれば続きを建てる（2 回目は払わない）。
+            if (SameFoundation(u.Side, kind, rect) is { } same)
+            {
+                u.SiteId = same.Id;
+                ThinkResume(u);
+                return;
+            }
+
+            if (!Grid.IsFree(rect))
+            {
+                _events.Add(new GameEvent(GameEventKind.BuildFailed, u.Side, unit: u.Id, amount: (int)kind, rejection: Rejection.BadSite, job: u.JobId));
+                Finish(u);
+                return;
+            }
+
+            var cost = Rules.CostOf(kind);
+            if (!_treasury[u.Side].TrySpend(cost))
+            {
+                _events.Add(new GameEvent(GameEventKind.BuildFailed, u.Side, unit: u.Id, amount: (int)kind, rejection: Rejection.NotEnoughResources, job: u.JobId));
+                Finish(u);
+                return;
+            }
+
+            var b = AddBuilding(u.Side, kind, rect.X, rect.Y, false);
+            Eject(rect);
+            _events.Add(new GameEvent(GameEventKind.FoundationPlaced, u.Side, unit: u.Id, target: b.Id, amount: cost.Ore, other: cost.Wood, job: u.JobId));
+            u.SiteId = b.Id;
+            ThinkResume(u);
+        }
+
+        private void ThinkResume(Unit u)
+        {
+            var site = BuildingById(u.SiteId);
+            if (site == null || site.Complete || site.Side != u.Side)
+            {
+                Finish(u);
+                return;
+            }
+
+            if (!InReach(u, site.Rect))
+            {
+                u.Phase = JobPhase.ToSite;
+                Follow(u, site.Rect.CenterUnits, site.Rect);
+                return;
+            }
+
+            u.Phase = JobPhase.Constructing;
+            u.ClearPath();
+            site.Builders++;
+        }
+
+        /// <summary>基礎を置いた矩形に重なるユニットを外へ出す。</summary>
+        private void Eject(CellRect rect)
+        {
+            foreach (var u in _units)
+            {
+                var r = Rules.Radius(u.Kind);
+                if (rect.DistanceSquared(u.Position) >= (long)r * r) { continue; }
+                u.Position = Steering.ResolveWalls(Grid, Steering.PushOut(u.Position, r, rect), r);
+            }
+        }
+
+        private static void ResetProgress(Unit u)
+        {
+            u.BestDistance = int.MaxValue;
+            u.StuckTicks = 0;
+        }
+
+        // ---- 経路 ----
+
+        /// <summary>目標（点、または矩形の隣）への経路に沿って動く。格子の版・目標が変わっていれば引き直す。</summary>
+        private void Follow(Unit u, Vec2i goal, CellRect? rect)
+        {
+            var isRect = rect.HasValue;
+            var stale = u.PathVersion != Grid.Version || u.PathToRect != isRect
+                || (isRect ? u.PathRect != rect!.Value : Vec2i.DistanceSquared(u.PathGoal, goal) > (long)Space.Cell * Space.Cell);
+            if (stale) { Repath(u, goal, rect); }
+            u.Moving = true;
+        }
+
+        private void Repath(Unit u, Vec2i goal, CellRect? rect)
+        {
+            var sx = IntMath.Clamp(Space.CellOf(u.Position.X), 0, Grid.Width - 1);
+            var sy = IntMath.Clamp(Space.CellOf(u.Position.Y), 0, Grid.Height - 1);
+            var gx = IntMath.Clamp(Space.CellOf(goal.X), 0, Grid.Width - 1);
+            var gy = IntMath.Clamp(Space.CellOf(goal.Y), 0, Grid.Height - 1);
+            var g = rect is { } rr ? PathGoal.Beside(rr) : PathGoal.Cell(gx, gy);
+            var reached = _finder.Find(Grid, sx, sy, g, _cells, out _);
+            PathSearches++;
+            PathExpanded += _finder.Expanded;
+            var lastIndex = _cells.Count > 0 ? _cells[_cells.Count - 1] : Grid.Index(sx, sy);
+            var lx = lastIndex % Grid.Width;
+            var ly = lastIndex / Grid.Width;
+            Vec2i final;
+            if (rect is { } r)
+            {
+                final = Approach(lx, ly, r, Rules.Radius(u.Kind));
+            }
+            else if (reached)
+            {
+                final = goal;
+            }
+            else
+            {
+                final = _cells.Count > 0 ? Space.Center(lx, ly) : u.Position;
+            }
+
+            PathSmoother.Build(Grid, u.Position, _cells, final, Rules.Radius(u.Kind), u.PathPoints);
+            u.PathIndex = 0;
+            u.PathVersion = Grid.Version;
+            u.PathGoal = goal;
+            u.PathToRect = rect.HasValue;
+            u.PathRect = rect ?? default;
+        }
+
+        /// <summary>矩形の隣のマスの中で、矩形の側へ寄せた点（体が隣のマスに収まる範囲）。</summary>
+        private static Vec2i Approach(int x, int y, CellRect rect, int radius)
+        {
+            var c = Space.Center(x, y);
+            var shift = Space.Half - radius - 8;
+            var dx = x < rect.X ? shift : x >= rect.Right ? -shift : 0;
+            var dy = y < rect.Y ? shift : y >= rect.Top ? -shift : 0;
+            return new Vec2i(c.X + dx, c.Y + dy);
+        }
+
+        // ---- 移動と押し合い ----
+
+        private void BuildSpatial()
+        {
+            if (_positions.Length < _units.Count)
+            {
+                _positions = new Vec2i[_units.Count * 2];
+                _push = new Vec2i[_units.Count * 2];
+            }
+
+            for (var i = 0; i < _units.Count; i++) { _positions[i] = _units[i].Position; }
+            _spatial.Build(_positions, _units.Count);
+        }
+
+        private void Move()
+        {
+            // 1. 経路に沿って進む。
+            foreach (var u in _units)
+            {
+                if (!u.Moving) { continue; }
+                var start = u.Position;
+                var p = start;
+                var remaining = Rules.Speed(u.Kind);
+                while (remaining > 0 && u.PathIndex < u.PathPoints.Count)
+                {
+                    var wp = u.PathPoints[u.PathIndex];
+                    var d = Space.Distance(p, wp);
+                    if (d <= remaining)
+                    {
+                        p = wp;
+                        remaining -= d;
+                        u.PathIndex++;
+                    }
+                    else
+                    {
+                        p = Steering.Toward(p, wp, remaining);
+                        remaining = 0;
+                    }
+                }
+
+                u.Position = Steering.ResolveWalls(Grid, p, Rules.Radius(u.Kind));
+                if (u.Position != start) { u.Facing = u.Position - start; }
+            }
+
+            // 2. 重なりを押し離す（全ての組の押しを集めてから一度に当てる。順序に依らない）。
+            BuildSpatial();
+            for (var i = 0; i < _units.Count; i++) { _push[i] = Vec2i.Zero; }
+            var range = _maxRadius * 2;
+            for (var i = 0; i < _units.Count; i++)
+            {
+                var a = _units[i];
+                var ra = Rules.Radius(a.Kind);
+                var wa = a.Moving ? 1 : 3;
+                _spatial.Range(a.Position, range, out var x0, out var x1, out var y0, out var y1);
+                for (var y = y0; y <= y1; y++)
+                {
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        for (var j = _spatial.First(x, y); j >= 0; j = _spatial.Next(j))
+                        {
+                            if (j <= i) { continue; }
+                            var b = _units[j];
+                            var sum = ra + Rules.Radius(b.Kind);
+                            var d = b.Position - a.Position;
+                            var d2 = d.LengthSquared;
+                            if (d2 >= (long)sum * sum) { continue; }
+                            var dist = (int)IntMath.Sqrt(d2);
+                            var overlap = sum - dist;
+                            if (d.IsZero) { d = new Vec2i(1, 0); }
+                            var wb = b.Moving ? 1 : 3;
+                            var total = Math.Max(1, overlap / 2);
+                            var pa = (int)((long)total * wb / (wa + wb));
+                            var pb = total - pa;
+                            _push[i] -= IntMath.Scale(d, pa);
+                            _push[j] += IntMath.Scale(d, pb);
+                        }
+                    }
+                }
+            }
+
+            for (var i = 0; i < _units.Count; i++)
+            {
+                if (_push[i].IsZero) { continue; }
+                var u = _units[i];
+                var r = Rules.Radius(u.Kind);
+                u.Position = Steering.ResolveWalls(Grid, u.Position + Steering.Limit(_push[i], r / 2), r);
+            }
+
+            // 3. 詰まり：目標へ近づけない Tick が続いたら経路を引き直す（移動の指示は、近いか回数を超えたらその場で着く）。
+            foreach (var u in _units)
+            {
+                if (!u.Moving || u.Phase == JobPhase.Chasing) { continue; }
+                var d = u.PathToRect ? (int)IntMath.Sqrt(u.PathRect.DistanceSquared(u.Position)) : Space.Distance(u.Position, u.PathGoal);
+                if (d + (Rules.Speed(u.Kind) / 4) < u.BestDistance || u.BestDistance == int.MaxValue)
+                {
+                    u.BestDistance = d;
+                    u.StuckTicks = 0;
+                    continue;
+                }
+
+                u.StuckTicks++;
+                if (u.StuckTicks < Rules.StuckTicks) { continue; }
+                u.StuckTicks = 0;
+                u.BestDistance = d;
+                u.Repaths++;
+                var walking = u.Order.Kind is OrderKind.Move or OrderKind.AttackMove;
+                if (walking && (d <= 2 * Space.Cell || u.Repaths > Rules.StuckRepaths))
+                {
+                    // 次の判断で着く。
+                    u.PathIndex = u.PathPoints.Count;
+                    u.PathVersion = Grid.Version;
+                    continue;
+                }
+
+                u.PathVersion = -1;
+            }
+        }
+
+        // ---- 攻撃 ----
+
+        private void Combat()
+        {
+            foreach (var u in _units)
+            {
+                if (u.Cooldown > 0) { u.Cooldown--; }
+            }
+
+            // この段の始めに生きていた全員が攻撃する（同じ Tick の相討ちが、処理の順序に依らない）。
+            foreach (var u in _units)
+            {
+                if (u.Phase != JobPhase.Attacking || u.Cooldown > 0) { continue; }
+                Foe? target = null;
+                if (UnitById(u.TargetId) is { } t && t.Side != u.Side) { target = new Foe(t, null); }
+                else if (BuildingById(u.TargetId) is { } b && b.Side != u.Side) { target = new Foe(null, b); }
+                if (target is not { } f || !InRange(u, f)) { continue; }
+                var damage = f.Unit != null ? Rules.Damage(u.Kind) : Rules.BuildingDamage(u.Kind);
+                if (f.Unit != null) { f.Unit.Hp -= damage; }
+                else { f.Building!.Hp -= damage; }
+                u.Cooldown = Rules.Cooldown(u.Kind);
+                _events.Add(new GameEvent(GameEventKind.Attacked, u.Side, unit: u.Id, target: f.Id, amount: damage, job: u.JobId));
+            }
+        }
+
+        // ---- 建設 ----
+
+        private void Construct()
+        {
+            foreach (var b in _buildings)
+            {
+                if (b.Complete || b.Builders == 0 || !b.Alive) { continue; }
+                var total = Rules.BuildTicks(b.Kind);
+                var start = FoundationHp(b.Kind);
+                var gain = Rules.MaxHp(b.Kind) - start;
+                var before = (long)gain * b.Progress / total;
+                b.Progress++;
+                var after = (long)gain * b.Progress / total;
+                b.Hp = (int)Math.Min(Rules.MaxHp(b.Kind), b.Hp + (after - before));
+                if (b.Progress >= total)
+                {
+                    b.Complete = true;
+                    _events.Add(new GameEvent(GameEventKind.Completed, b.Side, target: b.Id, amount: (int)b.Kind));
+                }
+            }
+        }
+
+        // ---- 除去と勝敗 ----
+
+        private void RemoveDead()
+        {
+            for (var i = 0; i < _units.Count; i++)
+            {
+                var u = _units[i];
+                if (u.Alive) { continue; }
+                _events.Add(new GameEvent(GameEventKind.UnitKilled, u.Side, unit: u.Id, amount: (int)u.Kind));
+                _unitById.Remove(u.Id);
+            }
+
+            _units.RemoveAll(u => !u.Alive);
+            for (var i = _buildings.Count - 1; i >= 0; i--)
+            {
+                var b = _buildings[i];
+                if (b.Alive) { continue; }
+                _events.Add(new GameEvent(GameEventKind.BuildingDestroyed, b.Side, target: b.Id, amount: (int)b.Kind));
+                RemoveBuilding(b);
+            }
+        }
+
+        private void Judge()
+        {
+            var alive = new bool[Sides];
+            foreach (var b in _buildings)
+            {
+                if (b.Kind == BuildingKind.Base && b.Alive) { alive[b.Side] = true; }
+            }
+
+            if (alive[0] && alive[1]) { return; }
+            IsOver = true;
+            Winner = alive[0] ? 0 : alive[1] ? 1 : -1;
+            _events.Add(new GameEvent(GameEventKind.GameOver, Winner));
+        }
+
+        // ================================================================
+        // 照合
+        // ================================================================
+
+        /// <summary>以後の動きを決める全ての状態のハッシュ。</summary>
+        public uint Hash()
+        {
+            var h = StateHash.Start();
+            Rules.MixInto(ref h);
+            h.Mix(Seed);
+            h.Mix(Tick);
+            h.Mix(IsOver);
+            h.Mix(Winner);
+            h.Mix(_nextId);
+            h.Mix(_nextJob);
+            h.Mix(Grid.Version);
+            foreach (var t in _treasury) { t.MixInto(ref h); }
+            h.Mix(_units.Count);
+            foreach (var u in _units) { u.MixInto(ref h); }
+            h.Mix(_buildings.Count);
+            foreach (var b in _buildings) { b.MixInto(ref h); }
+            h.Mix(_nodes.Count);
+            foreach (var n in _nodes) { n.MixInto(ref h); }
+            return h.Value;
+        }
+    }
+}
