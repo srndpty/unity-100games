@@ -68,7 +68,7 @@ namespace Game.Core.Tests
 
             TestContext.WriteLine($"Tick {m.Tick} hash 0x{m.Hash():X8} 命令 {chaos.Issued} 受付 {chaos.Accepted}");
             Assert.That(chaos.Accepted, Is.GreaterThan(chaos.Issued / 4));
-            Assert.That(m.Hash(), Is.EqualTo(0x1621E517u));
+            Assert.That(m.Hash(), Is.EqualTo(0x00F76358u));
         }
     }
 }

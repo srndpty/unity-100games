@@ -109,8 +109,11 @@ namespace Game.App
 
         public static Intent Right(Vec2i point, int version, double time = double.NaN) => new(IntentKind.RightClick, default, point, default, -1, version, true, time);
 
-        /// <summary>スキルのキー（マウスの位置へ使う。キーなので画面の版は照合しない）。</summary>
-        public static Intent Skill(int slot, Vec2i point, double time = double.NaN) => new(IntentKind.Skill, default, point, default, slot, -1, false, time);
+        /// <summary>
+        /// スキルのキー（マウスの位置へ使う）。<paramref name="modeVersion"/> は押したときの <see cref="MobaFlow.ModeVersion"/>：
+        /// 当てるまでに強化の画面の開閉や画面の切り替えがあれば捨てる（入力の意味を変えるモードの世代、050・059）。負なら照合しない。
+        /// </summary>
+        public static Intent Skill(int slot, Vec2i point, int modeVersion, double time = double.NaN) => new(IntentKind.Skill, default, point, default, slot, modeVersion, false, time);
 
         /// <summary>HUD のボタンの意図（キー・撮影・テストから。マウスで押したなら <see cref="AsMouse"/> を付ける）。</summary>
         public static Intent Ui(UiAction action, int version, int index = -1, double time = double.NaN) => new(IntentKind.Ui, default, default, action, index, version, false, time);

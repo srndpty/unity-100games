@@ -126,6 +126,9 @@ namespace Game.Core
         public const int MaxRadius = 4 * Lane.Cell;
         public const int MaxProjectileSpeed = 2 * Lane.Cell;
 
+        /// <summary>方向のスキルの射程 ＋ 半径の上限（相手の半径を足しても掃引 <c>Sweep.First</c> の扱える範囲に収まる）。</summary>
+        public const int MaxDirectionReach = 12 * Lane.Cell;
+
         public static HeroStats DefaultBlade() => new()
         {
             MaxHp = 700,
@@ -241,8 +244,9 @@ namespace Game.Core
                     Range(nameof(s.Radius), s.Radius, enemyEffects ? 1 : 0, MaxRadius);
                     break;
                 case Targeting.Direction:
-                    Range(nameof(s.Range), s.Range, 1, Lane.MaxSegment);
+                    Range(nameof(s.Range), s.Range, 1, MaxDirectionReach);
                     Range(nameof(s.Radius), s.Radius, 1, MaxRadius);
+                    Range("Range + Radius", (long)s.Range + s.Radius, 2, MaxDirectionReach);
                     Range(nameof(s.Speed), s.Speed, 0, MaxProjectileSpeed);
                     break;
                 case Targeting.Unit:

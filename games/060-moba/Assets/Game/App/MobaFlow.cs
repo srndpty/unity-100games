@@ -62,6 +62,11 @@ namespace Game.App
         /// <summary>画面の版（画面・強化の画面の開閉・攻撃移動のモードが替わるたびに増える）。マウスと HUD の意図はこの版と照合する。</summary>
         public int Version { get; private set; }
 
+        /// <summary>
+        /// 入力の意味を変えるモードの版（強化の画面の開閉と画面の切り替えで増える。攻撃移動の構えでは増えない）。スキルのキーはこの版と照合する。
+        /// </summary>
+        public int ModeVersion { get; private set; }
+
         public int MenuCursor { get; private set; }
 
         /// <summary>表示の書き換えの要否の版（見た目を決める状態が替わるたびに増える）。</summary>
@@ -243,6 +248,7 @@ namespace Game.App
             }
 
             if (intent.Kind is IntentKind.PointerDown or IntentKind.RightClick or IntentKind.Ui && intent.Version != Version) { return; }
+            if (intent.Kind == IntentKind.Skill && intent.Version >= 0 && intent.Version != ModeVersion) { return; }
             switch (Screen)
             {
                 case FlowScreen.Title:
@@ -688,6 +694,7 @@ namespace Game.App
             if (ShopOpen == open) { return; }
             ShopOpen = open;
             Version++;
+            ModeVersion++;
             Changes++;
             Cues.Choose++;
         }
@@ -696,6 +703,7 @@ namespace Game.App
         {
             Screen = screen;
             Version++;
+            ModeVersion++;
             Changes++;
             _origin = double.IsNaN(_now) ? 0 : _now;
             _ticksDone = 0;

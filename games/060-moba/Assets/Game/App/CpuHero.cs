@@ -37,6 +37,9 @@ namespace Game.App
         /// <summary>味方の先頭のミニオンから下がって立つ距離。</summary>
         public int FarmDistance { get; set; } = 2 * Lane.Cell;
 
+        /// <summary>退くとき、家へ近づく移動のスキル（敵への効果があっても）と守りのスキル（盾・回復）を使うか。</summary>
+        public bool RetreatSkills { get; set; } = true;
+
         public CpuSettings Copy() => (CpuSettings)MemberwiseClone();
 
         /// <summary>操縦役（人間の席）の設定：既定の CPU より反応が速く狙いが正確（遊ぶ相手の CPU は既定の値）。</summary>
@@ -122,9 +125,12 @@ namespace Game.App
 
             var enemy = m.Hero(Lane.Other(Team));
             var hp = Percent(me);
-            if (m.InFountain(me)) { Shop(m, me); }
+            var bought = m.InFountain(me) && Shop(m, me);
 
             Mode = ChooseMode(m, me, enemy, hp);
+
+            // 買った強化はこの判断の能力値に入っていないので、同じ判断では仕掛けない（次の判断で、買った後の能力値で決める）。
+            if (bought && Mode == CpuMode.Fight) { Mode = CpuMode.Farm; }
             switch (Mode)
             {
                 case CpuMode.Retreat:
@@ -153,7 +159,7 @@ namespace Game.App
             if (Mode == CpuMode.Shop && !m.InFountain(me)) { return CpuMode.Shop; }
             var enemyNear = enemy != null && enemy.Alive && Lane.Within(me.Position, enemy.Position, _s.EngageRange);
             if (!m.InFountain(me) && me.Gold >= _s.RecallGold && !enemyNear && CheapestPrice(m, me) <= me.Gold) { return CpuMode.Shop; }
-            if (enemyNear && Advantage(me, enemy!) >= _s.EngageMargin && !UnderEnemyTower(m, enemy!.Position)) { return CpuMode.Fight; }
+            if (enemyNear && Advantage(me, enemy!) >= _s.EngageMargin && !UnderEnemyTower(m, enemy!)) { return CpuMode.Fight; }
             return CpuMode.Farm;
         }
 
@@ -171,9 +177,10 @@ namespace Game.App
             return best;
         }
 
-        /// <summary>買える強化を 攻撃 → 体力 → 速さ の順に、安い段から買う。</summary>
-        private void Shop(Match m, Actor me)
+        /// <summary>買える強化を 攻撃 → 体力 → 速さ の順に、安い段から買う。1 つでも買えば true。</summary>
+        private bool Shop(Match m, Actor me)
         {
+            var any = false;
             var gold = me.Gold;
             var tiers = new int[3];
             foreach (UpgradeKind k in Enum.GetValues(typeof(UpgradeKind))) { tiers[(int)k] = me.Tier(k); }
@@ -194,41 +201,40 @@ namespace Game.App
                 tiers[pick]++;
                 _out.Add(Command.Buy((UpgradeKind)pick));
                 bought = true;
+                any = true;
             }
+
+            return any;
         }
 
-        /// <summary>敵の塔の射程の中か（体の半径は英雄の分を足す）。</summary>
-        private bool UnderEnemyTower(Match m, Vec2i p)
+        /// <summary><paramref name="hero"/> が、その敵の塔（<paramref name="hero"/> の陣営から見た相手の塔）の射程の中か（本番と同じ体の縁どうしの判定）。</summary>
+        private static bool UnderTowerOf(Match m, Actor hero, Team towers)
         {
-            var other = Lane.Other(Team);
             foreach (var kind in new[] { ActorKind.OuterTower, ActorKind.InnerTower })
             {
-                var t = m.Structure(other, kind);
-                if (t.Alive && Lane.Within(t.Position, p, (long)m.Rules.Range(kind) + t.Radius + Lane.Cell / 2)) { return true; }
+                var t = m.Structure(towers, kind);
+                if (t.Alive && !t.Down && Match.InReach(t, hero, m.Rules.Range(kind))) { return true; }
             }
 
             return false;
         }
 
-        /// <summary>敵の塔の射程にいて、その塔の射程に味方のミニオンがいない（塔が自分を撃つ）。</summary>
+        /// <summary>敵の英雄が、その陣営の塔（自分を撃つ塔）の射程の中か。</summary>
+        private bool UnderEnemyTower(Match m, Actor enemy) => UnderTowerOf(m, enemy, Lane.Other(Team));
+
+        /// <summary>
+        /// 敵の塔に撃たれる所にいるか。塔の標的は Core の本番の選び方（<see cref="Match.ChooseTowerTarget"/>）で調べる：
+        /// 今の標的が自分か、射程の少し外にいて塔に他の標的が無い（踏み込めば自分が撃たれる）なら危ない。
+        /// </summary>
         private bool Exposed(Match m, Actor me)
         {
             var other = Lane.Other(Team);
             foreach (var kind in new[] { ActorKind.OuterTower, ActorKind.InnerTower })
             {
                 var t = m.Structure(other, kind);
-                if (!t.Alive || !Match.InReach(t, me, m.Rules.Range(kind) + (Lane.Cell / 2))) { continue; }
-                var covered = false;
-                foreach (var a in m.Actors)
-                {
-                    if (a.IsMinion && a.Team == Team && a.Alive && Match.InReach(t, a, m.Rules.Range(kind) - Lane.Cell))
-                    {
-                        covered = true;
-                        break;
-                    }
-                }
-
-                if (!covered) { return true; }
+                if (!t.Alive || t.Down || !Match.InReach(t, me, m.Rules.Range(kind) + (Lane.Cell / 2))) { continue; }
+                var target = m.ChooseTowerTarget(t);
+                if (target == me.Id || target < 0) { return true; }
             }
 
             return false;
@@ -243,20 +249,32 @@ namespace Game.App
                 return;
             }
 
-            // 逃げるための移動（敵への効果のない移動）のスキルを、追われているときに家の方向へ使う。
+            // 追われているときは、家へ近づける移動のスキル（敵への効果があってもよい。突進斬りを家の方向へ）と、
+            // 生き残りやすくなる守りのスキル（盾・回復）を使う。移動のスキルは 1 つだけ（位置が変わると後のスキルの判断が変わる）。
             if (enemy != null && enemy.Alive && Lane.Within(me.Position, enemy.Position, 6 * Lane.Cell))
             {
+                var dashed = false;
                 for (var slot = 0; slot < SkillBook.Slots; slot++)
                 {
                     var s = m.Rules.Skill(me.HeroKind, slot);
-                    if (!s.Has(EffectKind.Dash) || HasEnemyEffect(s)) { continue; }
-                    var reach = s.Targeting == Targeting.Point ? s.Range - (Lane.Cell / 4) : s.Range;
-                    var point = me.Position + IntMath.Scale(home - me.Position, Math.Max(1, reach));
-                    if (m.CanCast(Team, slot, point) == Rejection.None)
+                    var dash = s.Has(EffectKind.Dash);
+                    var guard = s.Targeting == Targeting.Self && (s.Has(EffectKind.Shield) || s.Has(EffectKind.Heal));
+                    if (dash && (dashed || (!_s.RetreatSkills && HasEnemyEffect(s)))) { continue; }
+                    if (!dash && !(guard && _s.RetreatSkills)) { continue; }
+                    Vec2i point;
+                    if (dash)
                     {
-                        _out.Add(Command.Cast(slot, point));
-                        break;
+                        var reach = s.Targeting == Targeting.Point ? s.Range - (Lane.Cell / 4) : s.Range;
+                        point = me.Position + IntMath.Scale(home - me.Position, Math.Max(1, reach));
                     }
+                    else
+                    {
+                        point = me.Position;
+                    }
+
+                    if (m.CanCast(Team, slot, point) != Rejection.None) { continue; }
+                    _out.Add(Command.Cast(slot, point));
+                    dashed |= dash;
                 }
             }
 
@@ -296,6 +314,9 @@ namespace Game.App
 
                 if (m.CanCast(Team, slot, point) != Rejection.None || !_rng.Chance(_s.SkillChance)) { continue; }
                 _out.Add(Command.Cast(slot, point));
+
+                // 位置を変えるスキルの後は、残りのスキルの射程と狙いが今の位置では決まらないので、次の判断へ回す。
+                if (s.Has(EffectKind.Dash)) { break; }
             }
 
             if (me.Order != OrderKind.Attack || me.OrderTarget != enemy.Id) { _out.Add(Command.Attack(enemy.Id)); }
@@ -356,13 +377,13 @@ namespace Game.App
             }
 
             // 敵の英雄が攻撃のスキルの届く所にいて塔の下でなければ、スキルで削る（当たる見込みのない所へは撃たない）。
-            if (enemy != null && enemy.Alive && hp >= 50 && !UnderEnemyTower(m, enemy.Position))
+            if (enemy != null && enemy.Alive && hp >= 50 && !UnderEnemyTower(m, enemy))
             {
                 Poke(m, me, enemy);
             }
 
             // 敵の英雄が射程にいて塔の下でなければ、通常攻撃で削る。
-            if (enemy != null && enemy.Alive && hp >= 60 && Match.InReach(me, enemy, range) && !UnderEnemyTower(m, enemy.Position))
+            if (enemy != null && enemy.Alive && hp >= 60 && Match.InReach(me, enemy, range) && !UnderEnemyTower(m, enemy))
             {
                 AttackTarget(me, enemy);
                 return;
@@ -410,10 +431,18 @@ namespace Game.App
             _out.Add(Command.Attack(t.Id));
         }
 
-        /// <summary>移動の命令（既に近い所へ向かっているか着いていれば出さない）。</summary>
+        /// <summary>
+        /// 移動の命令（既に近い所へ向かっていれば出さない）。もう近くにいるなら、前の命令（追って殴る・別の所への移動）を止める
+        /// （CPU の状態が替わったのに、Core では前の状態の命令が続かないようにする。止まった後も射程の中の敵は自動で殴る）。
+        /// </summary>
         private void MoveTo(Actor me, Vec2i p, int slack)
         {
-            if (Lane.Within(me.Position, p, slack)) { return; }
+            if (Lane.Within(me.Position, p, slack))
+            {
+                if (me.Order != OrderKind.None) { _out.Add(Command.Stop()); }
+                return;
+            }
+
             if (me.Order == OrderKind.Move && Lane.Within(me.OrderPoint, p, slack)) { return; }
             _out.Add(Command.Move(p));
         }

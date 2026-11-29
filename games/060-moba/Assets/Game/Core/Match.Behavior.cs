@@ -218,7 +218,6 @@ namespace Game.Core
                 case OrderKind.Move:
                     h.Target = -1;
                     MoveTo(i, h.OrderPoint, speed);
-                    if (Lane.Within(h.Position, h.OrderPoint, speed)) { h.Order = OrderKind.None; }
                     break;
                 case OrderKind.Attack:
                     {
@@ -248,7 +247,6 @@ namespace Game.Core
                         {
                             h.Target = -1;
                             MoveTo(i, h.OrderPoint, speed);
-                            if (Lane.Within(h.Position, h.OrderPoint, speed)) { h.Order = OrderKind.None; }
                         }
                         else if (InReach(h, t, range)) { TryAttack(h, t, damage, cooldown); }
                         else
@@ -335,19 +333,38 @@ namespace Game.Core
                 var push = _push[i];
                 if (push.LengthSquared > (long)a.Radius * a.Radius) { push = IntMath.Scale(push, a.Radius); }
                 var p = a.Position + push;
-                foreach (var s in _actors)
+
+                // 建物からの押し出しと壁への寄せは 2 回まで繰り返す（ある建物から押し出した先が壁や別の建物に重なる場合）。
+                // 建物どうしは十分離れているので 2 回で解ける。残った重なりは次の Tick に解く。
+                for (var pass = 0; pass < 2; pass++)
                 {
-                    if (!s.IsStructure || s.Down) { continue; }
-                    var d = p - s.Position;
-                    var reach = s.Radius + a.Radius;
-                    if (d.LengthSquared >= (long)reach * reach) { continue; }
-                    if (d.IsZero) { d = new Vec2i(Lane.Forward(a.Team), 0); }
-                    p = s.Position + IntMath.Scale(d, reach);
+                    foreach (var s in _actors)
+                    {
+                        if (!s.IsStructure || s.Down) { continue; }
+                        var d = p - s.Position;
+                        var reach = s.Radius + a.Radius;
+                        if (d.LengthSquared >= (long)reach * reach) { continue; }
+                        if (d.IsZero) { d = new Vec2i(Lane.Forward(a.Team), 0); }
+                        p = s.Position + IntMath.Scale(d, reach);
+                    }
+
+                    p = Lane.Clamp(p, a.Radius);
                 }
 
-                a.Position = Lane.Clamp(p, a.Radius);
+                a.Position = p;
+            }
+
+            // 移動の命令の完了は、押し合いの後の位置で決める（押し戻されて着いていなければ命令を続ける）。
+            foreach (var h in _heroes)
+            {
+                if (h == null || h.Down || (h.Order != OrderKind.Move && h.Order != OrderKind.AttackMove)) { continue; }
+                if (h.Order == OrderKind.AttackMove && h.Target >= 0) { continue; }
+                if (Lane.Within(h.Position, h.OrderPoint, ArriveSlack)) { h.Order = OrderKind.None; }
             }
         }
+
+        /// <summary>移動の命令を「着いた」とみなす距離。</summary>
+        public const int ArriveSlack = Lane.Cell / 8;
 
         private static bool Mobile(Actor a) => (a.IsHero || a.IsMinion) && a.Alive && !a.Down;
     }

@@ -22,7 +22,9 @@ namespace Game.App.Tests
             Assert.That(f.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(f.Outcome, Is.EqualTo(Outcome.Win));
             Assert.That(pilot.Mismatched, Is.EqualTo(0));
-            Assert.That(pilot.Executed, Is.GreaterThan(100));
+            Assert.That(pilot.Accepted, Is.GreaterThan(100));
+            Assert.That(pilot.Planned, Is.EqualTo(pilot.Accepted + pilot.Rejected + pilot.Mismatched + pilot.Lost), "判断の命令は 4 つのどれか 1 つに数える");
+            Assert.That(pilot.Rejected, Is.EqualTo(0), "操縦役の命令は全て受け付けられる");
             var me = match.Hero(Team.Blue)!;
             Assert.That(me.Tier(UpgradeKind.Attack) + me.Tier(UpgradeKind.Health) + me.Tier(UpgradeKind.Speed), Is.GreaterThan(0), "強化の画面で買った");
             Assert.That(me.LastHits, Is.GreaterThan(0));
@@ -44,7 +46,7 @@ namespace Game.App.Tests
             var a = Run();
             Assert.That(Run(), Is.EqualTo(a));
             TestContext.WriteLine($"hash 0x{a:X8}");
-            Assert.That(a, Is.EqualTo(0x8749B9A5u));
+            Assert.That(a, Is.EqualTo(0x84DD466Eu));
         }
 
         /// <summary>途中でやめた試合の後の試合も、同じシードで始めた試合と同じに進む（操縦役と CPU の判断の状態を持ち越さない）。</summary>

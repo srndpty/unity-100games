@@ -242,7 +242,7 @@ namespace Game.Unity
             var action = new InputAction($"Skill{slot}", InputActionType.Button, path);
             action.performed += context =>
             {
-                if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Enqueue(Intent.Skill(slot, Aim(), context.time)); }
+                if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Enqueue(Intent.Skill(slot, Aim(), Flow.ModeVersion, context.time)); }
             };
             _actions.Add(action);
         }

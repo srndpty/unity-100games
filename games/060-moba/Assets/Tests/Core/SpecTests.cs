@@ -307,9 +307,14 @@ namespace Game.Core.Tests
             var lastHits = new int[2];
             for (var i = 0; i < 6000 && m.Status == MatchStatus.Running; i++)
             {
+                // スキルでの死亡は命令の時点で起き、その出来事は次の Step で消えるので、命令の直後の出来事も合わせて見る。
+                var start = m.Events.Count;
                 chaos.Act(m);
+                var issued = new List<GameEvent>();
+                for (var k = start; k < m.Events.Count; k++) { issued.Add(m.Events[k]); }
                 m.Step();
-                foreach (var e in m.Events)
+                issued.AddRange(m.Events);
+                foreach (var e in issued)
                 {
                     var a = e.Kind == GameEventKind.Died || e.Kind == GameEventKind.Respawned ? e.Actor : -1;
                     if (a < 0) { continue; }
@@ -325,7 +330,7 @@ namespace Game.Core.Tests
                     else { Assert.That(died.Remove(a), Is.True, $"Tick {m.Tick} 死んでいない英雄の復活"); }
                 }
 
-                Assert.That(Lab.Count(m.Events, GameEventKind.GoldDuplicate), Is.EqualTo(0));
+                Assert.That(Lab.Count(issued, GameEventKind.GoldDuplicate), Is.EqualTo(0));
                 foreach (Team t in new[] { Team.Blue, Team.Red })
                 {
                     var h = Lab.Hero(m, t);

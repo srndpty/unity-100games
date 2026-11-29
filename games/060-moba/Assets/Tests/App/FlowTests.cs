@@ -109,13 +109,13 @@ namespace Game.App.Tests
             AppLab.Start(f, HeroKind.Mage);
             f.CpuEnabled = false;
             var hero = f.Match!.Hero(Team.Blue)!;
-            f.Enqueue(Intent.Skill(0, hero.Position + C(3, 0)));
+            f.Enqueue(Intent.Skill(0, hero.Position + C(3, 0), f.ModeVersion));
             f.FlushIntents();
             Assert.That(f.LastRejection, Is.EqualTo(Rejection.None));
             Assert.That(f.Match.Projectiles.Count, Is.EqualTo(1));
             Assert.That(f.Cues.Skill, Is.EqualTo(1), "スキルは命令の時点で使われるので、その場で合図を数える");
             var rejects = f.Cues.Reject;
-            f.Enqueue(Intent.Skill(0, hero.Position + C(3, 0)));
+            f.Enqueue(Intent.Skill(0, hero.Position + C(3, 0), f.ModeVersion));
             f.FlushIntents();
             Assert.That(f.LastRejection, Is.EqualTo(Rejection.OnCooldown));
             Assert.That(f.Cues.Reject, Is.EqualTo(rejects + 1));
@@ -138,7 +138,7 @@ namespace Game.App.Tests
             AppLab.Start(f, HeroKind.Blade);
             f.CpuEnabled = false;
             var deaths = f.Cues.Death;
-            f.Enqueue(Intent.Skill(0, C(40, 6)));
+            f.Enqueue(Intent.Skill(0, C(40, 6), f.ModeVersion));
             f.FlushIntents();
             Assert.That(f.Match!.Hero(Team.Red)!.Down, Is.True);
             Assert.That(f.Cues.Death, Is.EqualTo(deaths + 1));
@@ -163,7 +163,7 @@ namespace Game.App.Tests
 
             // 開いている間は移動・スキルを受け付けない。
             var serial = f.CommandSerial;
-            f.Enqueue(Intent.Skill(1, hero.Position));
+            f.Enqueue(Intent.Skill(1, hero.Position, f.ModeVersion));
             f.Enqueue(Intent.Right(C(30, 6), f.Version));
             f.FlushIntents();
             Assert.That(f.CommandSerial, Is.EqualTo(serial));
@@ -255,9 +255,9 @@ namespace Game.App.Tests
                 var inputs = new (double T, Intent I)[]
                 {
                     (0.33, Intent.Right(C(20, 4), f.Version)),
-                    (0.41, Intent.Skill(1, C(14, 6))),
+                    (0.41, Intent.Skill(1, C(14, 6), f.ModeVersion)),
                     (1.07, Intent.Right(C(26, 7), f.Version)),
-                    (1.93, Intent.Skill(0, C(40, 6))),
+                    (1.93, Intent.Skill(0, C(40, 6), f.ModeVersion)),
                     (2.52, Intent.Press(InputButton.Stop)),
                 };
                 var next = 0;

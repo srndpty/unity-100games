@@ -467,7 +467,7 @@ namespace Game.Core
         /// ダメージ。倒れかけ（体力 0 以下）の相手と無敵の建物には効かない。英雄には防御（固定ダメージは除く）と盾が効く。
         /// 英雄が敵の英雄に与えたら、塔とミニオンの優先度のために印を付ける。
         /// </summary>
-        private int Deal(Actor source, Actor target, int amount, bool trueDamage)
+        private int Deal(Actor source, Actor target, int amount, bool trueDamage, bool marks = true)
         {
             if (!target.Alive || target.Down) { return 0; }
             if (target.IsStructure && Invulnerable(target))
@@ -486,17 +486,20 @@ namespace Game.Core
                 dmg -= take;
             }
 
+            var before = target.Hp;
             target.Hp = Math.Max(0, target.Hp - dmg);
             target.LastHitBy = source.Id;
-            if (source.IsHero && target.IsHero && source.Team != target.Team)
+            if (marks && source.IsHero && source.Alive && !source.Down && target.IsHero && source.Team != target.Team)
             {
                 source.AggressionTick = Tick;
                 source.AggressionVictimPosition = target.Position;
                 source.AggressionVictimRadius = target.Radius;
             }
 
-            _events.Add(new GameEvent(GameEventKind.Damaged, source.Team, source.Id, target.Id, dmg));
-            return dmg;
+            // 出来事の量は実際に減った体力（残りを超えた分と盾が受けた分は含まない）。
+            var lost = before - target.Hp;
+            _events.Add(new GameEvent(GameEventKind.Damaged, source.Team, source.Id, target.Id, lost));
+            return lost;
         }
 
         private void Heal(Actor target, int amount)

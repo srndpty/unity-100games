@@ -72,42 +72,5 @@ namespace Game.Core
             if (d.LengthSquared <= (long)step * step) { return to; }
             return from + IntMath.Scale(d, step);
         }
-
-        /// <summary>線分の長さの上限（<see cref="SegmentWithin"/> が long で厳密に計算できる範囲）。</summary>
-        public const int MaxSegment = 16 * Cell;
-
-        /// <summary>
-        /// 点 <paramref name="p"/> が線分（<paramref name="a"/> から <paramref name="b"/>）から <paramref name="reach"/> 以内か。整数で厳密に判定する。
-        /// <paramref name="along"/> は線分上の最も近い点の位置（a からの距離の 2 乗の比較に使える a・b 方向の内積、0〜長さの 2 乗）。
-        /// 線分の長さは <see cref="MaxSegment"/> 以下、<paramref name="reach"/> は 4 マス以下（設定の検証で保証）。
-        /// </summary>
-        public static bool SegmentWithin(Vec2i a, Vec2i b, Vec2i p, int reach, out long along)
-        {
-            along = 0;
-            var ab = b - a;
-            var ap = p - a;
-            var len2 = ab.LengthSquared;
-            if (len2 > (long)MaxSegment * MaxSegment) { throw new System.ArgumentOutOfRangeException(nameof(b), "線分が長すぎる"); }
-
-            // 遠い点は計算しない（以下の積が long に収まる範囲に限る）。
-            var box = MaxSegment + reach;
-            if (System.Math.Abs((long)ap.X) > box || System.Math.Abs((long)ap.Y) > box) { return false; }
-
-            var r2 = (long)reach * reach;
-            if (len2 == 0) { return ap.LengthSquared <= r2; }
-            var dot = Vec2i.Dot(ap, ab);
-            if (dot <= 0) { return ap.LengthSquared <= r2; }
-            if (dot >= len2)
-            {
-                along = len2;
-                return (p - b).LengthSquared <= r2;
-            }
-
-            along = dot;
-
-            // 距離^2 = 外積^2 / |ab|^2。外積は 2^30 未満、外積^2 と r^2 |ab|^2 は 2^62 未満。
-            var cross = ((long)ab.X * ap.Y) - ((long)ab.Y * ap.X);
-            return cross * cross <= r2 * len2;
-        }
     }
 }

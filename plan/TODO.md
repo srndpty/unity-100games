@@ -4,6 +4,12 @@
 
 ## 未対応
 
+### 060：CPU どうしで赤の陣営が多く勝つ偏り
+
+- **対象：** `games/060-moba` の `CpuHero`（乱数の系列は陣営ごとに派生）と `Match`（英雄の座席）
+- **状況：** コードレビュー対応の比較実験（`ReviewProbes.SeatOrder`、既定の CPU どうし・英雄 4 組 × シード 1〜10）で、命令を出す順が青 → 赤でも赤 → 青でも、赤が多く勝った（青 10・赤 19／青 13・赤 17）。英雄の組は対称に回しているので、英雄の差ではない。英雄が泉で待つだけの通しは点対称のまま（`LaneTests`）。
+- **対応：** CPU どうしの通しで 2 陣営が回した形のままかを Tick ごとに照合し（059 の方法）、最初に食い違った Tick と原因（乱数の系列・同点の決め方・CPU の判断の非対称）を突き止める。
+
 ### 021・022：共通パッケージ tile-motion に置き換える
 
 - **対象：** `games/021-platformer-2d`・`games/022-precision-platformer` の `Box`・`Units`・`BodyMotion`・`GroundProbe`（022 は `Countdown`・`StateHash` も）

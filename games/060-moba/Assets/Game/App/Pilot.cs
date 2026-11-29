@@ -1,11 +1,13 @@
 using System;
+using System.Collections.Generic;
 using Game.Core;
 
 namespace Game.App
 {
     /// <summary>
     /// 人間の席の操縦役。CPU と同じ判断（<see cref="CpuHero"/>）の命令を、実際の右クリック・キー・HUD のボタンの意図に変えて Flow へ送る。
-    /// 送るたびに Flow が実行した命令の通し番号と中身を照合し、狙った命令になったかを数える（048・059）。
+    /// 送るたびに Flow が実行した命令の通し番号・中身・結果を照合し、判断の命令ごとに次のどれか 1 つに数える（048・059）：
+    /// 受理（狙いどおりの命令が受け付けられた）・拒否（狙いどおりの命令が届いたが Core が拒否した）・取り違え（違う命令になった）・届かず（意図にできなかった・届かなかった）。
     /// テスト・撮影で使う（実時間の入力は通さず、呼んだ時点で意図を当てる）。
     /// </summary>
     public sealed class Pilot
@@ -19,10 +21,12 @@ namespace Game.App
             _settings = (settings ?? throw new ArgumentNullException(nameof(settings))).Copy();
         }
 
-        /// <summary>送った命令の数と、狙いどおりに実行された数・違う命令になった数・届かなかった数。</summary>
-        public int Sent { get; private set; }
+        /// <summary>判断が出した命令の数（＝ 受理 ＋ 拒否 ＋ 取り違え ＋ 届かず）。</summary>
+        public int Planned { get; private set; }
 
-        public int Executed { get; private set; }
+        public int Accepted { get; private set; }
+
+        public int Rejected { get; private set; }
 
         public int Mismatched { get; private set; }
 
@@ -44,26 +48,47 @@ namespace Game.App
                 _serial = flow.MatchSerial;
             }
 
-            var bought = false;
-            foreach (var c in _brain.Think(match))
-            {
-                Send(flow, c, ref bought);
-            }
-
-            if (bought && flow.ShopOpen)
-            {
-                flow.Press(InputButton.Shop);
-                flow.FlushIntents();
-            }
+            Send(flow, _brain.Think(match));
         }
 
-        private void Send(MobaFlow flow, Command c, ref bool shopping)
+        /// <summary>
+        /// 命令の列を順に意図にして送る。強化の画面はモーダルなので、購入の前に開き、購入以外の命令の前と列の終わりに閉じる
+        /// （購入の後の移動が、開いたままの画面に捨てられないようにする）。
+        /// </summary>
+        public void Send(MobaFlow flow, IReadOnlyList<Command> commands)
         {
-            var match = flow.Match!;
+            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            if (commands == null) { throw new ArgumentNullException(nameof(commands)); }
+            foreach (var c in commands)
+            {
+                Planned++;
+                if (c.Kind != CommandKind.Buy) { CloseShop(flow); }
+                SendOne(flow, c);
+            }
+
+            CloseShop(flow);
+        }
+
+        private static void CloseShop(MobaFlow flow)
+        {
+            if (!flow.ShopOpen) { return; }
+            flow.Press(InputButton.Shop);
+            flow.FlushIntents();
+        }
+
+        private void SendOne(MobaFlow flow, Command c)
+        {
+            var match = flow.Match;
+            if (match == null || flow.Screen != FlowScreen.Playing)
+            {
+                Lost++;
+                return;
+            }
+
             switch (c.Kind)
             {
                 case CommandKind.Move:
-                    // 敵の上を右クリックすると攻撃になるので、その移動は送らない（届かなかったと数える）。
+                    // 敵の上を右クリックすると攻撃になるので、その移動は送らない（届かずと数える）。
                     if (flow.EnemyAt(c.Point) != null)
                     {
                         Lost++;
@@ -94,7 +119,7 @@ namespace Game.App
                     Expect(flow, c, () => flow.Press(InputButton.Stop));
                     break;
                 case CommandKind.Cast:
-                    Expect(flow, c, () => flow.Enqueue(Intent.Skill(c.Slot, c.Point)));
+                    Expect(flow, c, () => flow.Enqueue(Intent.Skill(c.Slot, c.Point, flow.ModeVersion)));
                     break;
                 case CommandKind.Buy:
                     if (!flow.ShopOpen)
@@ -103,8 +128,10 @@ namespace Game.App
                         flow.FlushIntents();
                     }
 
-                    shopping = true;
                     Expect(flow, c, () => flow.Enqueue(Intent.Ui(UiAction.Buy, flow.Version, (int)c.Upgrade)));
+                    break;
+                default:
+                    Lost++;
                     break;
             }
         }
@@ -114,7 +141,6 @@ namespace Game.App
             var before = flow.CommandSerial;
             send();
             flow.FlushIntents();
-            Sent++;
             if (flow.CommandSerial == before)
             {
                 Lost++;
@@ -127,7 +153,8 @@ namespace Game.App
                 return;
             }
 
-            Executed++;
+            if (flow.LastRejection == Rejection.None) { Accepted++; }
+            else { Rejected++; }
         }
 
         private static bool Same(Command a, Command b) =>

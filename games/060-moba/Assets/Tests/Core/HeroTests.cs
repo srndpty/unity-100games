@@ -98,7 +98,7 @@ namespace Game.Core.Tests
             Assert.That(m.Issue(Team.Blue, Command.Cast(0, Lab.C(36, 6))), Is.EqualTo(Rejection.InvalidTarget), "向きのない方向");
             Assert.That(m.Issue(Team.Blue, Command.Cast(3, Lab.C(39, 6))), Is.EqualTo(Rejection.InvalidSlot));
             Assert.That(m.Issue(Team.Blue, Command.Cast(-1, Lab.C(39, 6))), Is.EqualTo(Rejection.InvalidSlot));
-            Assert.That(m.Issue(Team.Blue, Command.Cast(1, new Vec2i(-1, 0))), Is.EqualTo(Rejection.OutsideMap));
+            Assert.That(m.Issue(Team.Blue, Command.Cast(2, new Vec2i(-1, 0))), Is.EqualTo(Rejection.OutsideMap), "位置を使うスキル");
             Assert.That(m.Hash(), Is.EqualTo(hash));
 
             var mage = Lab.Make(At(HeroKind.Mage, HeroKind.Blade, Lab.C(36, 6), Lab.C(60, 6)));

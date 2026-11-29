@@ -298,6 +298,7 @@ namespace Game.Core
             Direction = direction;
             Remaining = remaining;
             Level = level;
+            OwnerLife = owner.Deaths;
         }
 
         public int Id { get; }
@@ -322,6 +323,9 @@ namespace Game.Core
 
         /// <summary>撃ったときの英雄のレベル（量の計算）。</summary>
         public int Level { get; }
+
+        /// <summary>撃ったときの英雄の倒れた回数（倒れて復活した後の当たりを、前の命の攻撃として扱う）。</summary>
+        public int OwnerLife { get; }
 
         internal int[] Hit = Array.Empty<int>();
 
@@ -349,6 +353,7 @@ namespace Game.Core
             h.Mix(Direction.Y);
             h.Mix(Remaining);
             h.Mix(Level);
+            h.Mix(OwnerLife);
             h.Mix(Done);
             foreach (var x in Hit) { h.Mix(x); }
         }
