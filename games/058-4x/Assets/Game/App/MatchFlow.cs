@@ -8,7 +8,7 @@ namespace Game.App
     /// 画面の流れ：タイトル（始める・遊び方・終了）→ 遊び方 → 対戦（人間 = 文明 0、AI = 文明 1）→ 一時停止 → 結果（もう一度・タイトルへ）。
     /// 人間の手番では、クリック（部隊を選ぶ・動かす・攻撃する・都市を選ぶ）と HUD のボタン（生産・研究・都市を建てる・手番を終える）を命令にする。
     /// AI の手番では、設定の間隔で AI の命令を 1 つずつ当てて見せ、人間の盤の操作は捨てる。
-    /// 押したときの画面の版が違うクリック・ボタンと、フォーカスが戻った直後のクリックは捨てる（010・044）。
+    /// 押したときの画面の版が違うクリック・ボタンと、フォーカスが戻った直後のマウスの押下（盤でも HUD のボタンでも）は捨てる（010・044）。
     /// 観戦（タイトルの「観戦」）では両方の文明を AI が同じ間隔で進め、人間の操作は一時停止だけを受け付ける。画面は霧の無い窓口で全体を描く。
     /// </summary>
     public sealed class MatchFlow
@@ -42,7 +42,8 @@ namespace Game.App
         private double _origin;
         private long _ticksDone;
         private int _aiTimer;
-        private bool _dropNextClick;
+        private bool _dropNextPointer;
+        private bool _pointerWhileUnfocused;
 
         public MatchFlow(GameConfig config, AiSettings ai, int firstSeed, FlowSettings? settings = null)
         {
@@ -111,7 +112,20 @@ namespace Game.App
 
         public bool IsAiTurn => Screen == FlowScreen.Playing && Match != null && !Match.IsOver && (Spectating || Match.Active == Computer);
 
-        public void Enqueue(Intent intent) => _intents.Enqueue(intent);
+        /// <summary>
+        /// 意図を積む。フォーカスの無い間に届いたマウスの押下は、ウィンドウを選び直す押下なのでその場で捨て、
+        /// 戻った後に捨てる物は無いと覚える（復帰の通知と押下のどちらが先に届いても、捨てるのは選び直しの 1 回だけ）。
+        /// </summary>
+        public void Enqueue(Intent intent)
+        {
+            if (intent.FromMouse && !HasFocus)
+            {
+                _pointerWhileUnfocused = true;
+                return;
+            }
+
+            _intents.Enqueue(intent);
+        }
 
         public void Press(InputButton button) => Enqueue(Intent.Press(button));
 
@@ -157,16 +171,19 @@ namespace Game.App
             }
         }
 
-        /// <summary>フォーカスを失ったら保留の入力を捨てて一時停止し、戻った直後のクリックを 1 つ捨てる。</summary>
+        /// <summary>フォーカスを失ったら保留の入力を捨てて一時停止し、戻った直後のマウスの押下を 1 つ捨てる（戻る前に押下が届いていればそれで済み）。</summary>
         public void OnFocusChanged(bool hasFocus)
         {
+            if (hasFocus == HasFocus) { return; }
             HasFocus = hasFocus;
             if (hasFocus)
             {
-                _dropNextClick = true;
+                _dropNextPointer = !_pointerWhileUnfocused;
                 return;
             }
 
+            _pointerWhileUnfocused = false;
+            _dropNextPointer = false;
             _intents.Clear();
             if (Screen == FlowScreen.Playing) { Pause(); }
         }
@@ -176,9 +193,9 @@ namespace Game.App
         private void Apply(Intent intent)
         {
             if (!HasFocus) { return; }
-            if (intent.Kind == IntentKind.Click && _dropNextClick)
+            if (intent.FromMouse && _dropNextPointer)
             {
-                _dropNextClick = false;
+                _dropNextPointer = false;
                 return;
             }
 

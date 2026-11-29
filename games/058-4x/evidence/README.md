@@ -8,9 +8,9 @@
 |---|---|
 | dev lint | 成功 |
 | dev check | 成功（警告 0） |
-| dev test | 成功。Core 199/199、App 29/29（.NET 9。調整用の集計 2 件は `[Explicit]`） |
-| Unity EditMode | 300/300（パッケージ int-geometry・tile-motion 70、Core 199、App 29、Editor 2。Mono。調整用の集計 2 件はスキップ） |
-| Unity PlayMode | 25/25（実シーン 9、共通の証跡公開 16） |
+| dev test | 成功。Core 199/199、App 30/30（.NET 9。調整用の集計 2 件は `[Explicit]`） |
+| Unity EditMode | 301/301（パッケージ int-geometry・tile-motion 70、Core 199、App 30、Editor 2。Mono。調整用の集計 2 件はスキップ） |
+| Unity PlayMode | 26/26（実シーン 10、共通の証跡公開 16）。PR レビュー対応（フォーカス復帰の後の HUD の押下）の後の値。撮影は画面が変わらないので撮り直していない |
 | Windows ビルド | 成功、StandaloneWindows64。ビルドの前の検証フック（`HexBuildCheck`）が設定アセットを試合と同じ規則で検証して通過 |
 | 壊した設定のビルド | 設定アセットの `Turns` を 0 にすると、`dev build 058` が `設定の検証に失敗しました（Assets/Game/Unity/HexSettings.asset）` `Turns は 1〜200（0）` で止まる（セッション 4 で確かめてから戻した） |
 | ビルド起動 | dev capture で起動・全場面撮影・正常終了 |

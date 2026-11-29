@@ -162,6 +162,46 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void フォーカス復帰の後のマウスの押下はHUDのボタンでも1回だけ捨てる()
+        {
+            // 順序 1：復帰の通知 → HUD の「タイトルへ」を押す（窓を選び直す押下）→ 捨てる。次の押下は効く
+            var flow = Started();
+            flow.OnFocusChanged(false);
+            flow.OnFocusChanged(true);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            flow.Enqueue(Intent.Ui(UiAction.Menu, flow.Version, index: MatchFlow.PauseTitle).AsMouse());
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused), "選び直しの押下で対戦を捨てない");
+            Assert.That(flow.Match, Is.Not.Null);
+            flow.Enqueue(Intent.Ui(UiAction.Menu, flow.Version, index: MatchFlow.PauseResume).AsMouse());
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing), "2 回目の押下は効く");
+            var warrior = flow.Match!.UnitAt(T(3, 6))!;
+            flow.ClickTile(warrior.Tile);
+            flow.FlushIntents();
+            Assert.That(flow.SelectedUnit, Is.EqualTo(warrior.Id), "捨てるのは 1 回だけ（後の盤のクリックは効く）");
+
+            // 順序 2：フォーカスの無い間に押下が届く → その場で捨て、復帰の後の押下は捨てない
+            var other = Started();
+            other.OnFocusChanged(false);
+            other.Enqueue(Intent.Ui(UiAction.Menu, other.Version, index: MatchFlow.PauseTitle).AsMouse());
+            other.OnFocusChanged(true);
+            other.FlushIntents();
+            Assert.That(other.Screen, Is.EqualTo(FlowScreen.Paused), "選び直しの押下は捨てる");
+            other.Enqueue(Intent.Ui(UiAction.Menu, other.Version, index: MatchFlow.PauseResume).AsMouse());
+            other.FlushIntents();
+            Assert.That(other.Screen, Is.EqualTo(FlowScreen.Playing), "復帰の後の最初の押下は効く");
+
+            // キーの操作（マウスでない HUD の意図）は捨てない
+            var keys = Started();
+            keys.OnFocusChanged(false);
+            keys.OnFocusChanged(true);
+            keys.Ui(UiAction.Menu, index: MatchFlow.PauseResume);
+            keys.FlushIntents();
+            Assert.That(keys.Screen, Is.EqualTo(FlowScreen.Playing));
+        }
+
+        [Test]
         public void Escは選択を外してから一時停止しタイトルへ戻れる()
         {
             var flow = Started();

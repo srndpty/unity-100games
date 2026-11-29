@@ -37,11 +37,13 @@ namespace Game.App
     /// <summary>
     /// 入力の意図。クリックと HUD のボタンは、押したときの画面の版（<see cref="BattleVersion"/>）を持ち、
     /// 当てる時点で版が変わっていれば捨てる（044 の押した画面の照合）。
+    /// マウスから来た意図（盤のクリックと、マウスで押した HUD のボタン）は <see cref="FromMouse"/> を持ち、フォーカスが戻った直後の 1 つを捨てる。
     /// </summary>
     public readonly struct Intent
     {
-        private Intent(IntentKind kind, InputButton button, int tile, bool right, UiAction action, Item item, Tech tech, int index, int version)
+        private Intent(IntentKind kind, InputButton button, int tile, bool right, UiAction action, Item item, Tech tech, int index, int version, bool fromMouse)
         {
+            FromMouse = fromMouse;
             Kind = kind;
             Button = button;
             Tile = tile;
@@ -75,13 +77,20 @@ namespace Game.App
         /// <summary>押したときの画面の版。</summary>
         public int BattleVersion { get; }
 
-        public static Intent Press(InputButton button) => new(IntentKind.Button, button, -1, false, default, Item.None, Tech.None, -1, -1);
+        /// <summary>マウスの押下から来た意図か（盤のクリックは常に true）。</summary>
+        public bool FromMouse { get; }
 
-        public static Intent Click(int tile, int version, bool right = false) => new(IntentKind.Click, default, tile, right, default, Item.None, Tech.None, -1, version);
+        public static Intent Press(InputButton button) => new(IntentKind.Button, button, -1, false, default, Item.None, Tech.None, -1, -1, false);
 
-        public static Intent Ui(UiAction action, int version, Item item = Item.None, Tech tech = Tech.None, int index = -1) => new(IntentKind.Ui, default, -1, false, action, item, tech, index, version);
+        public static Intent Click(int tile, int version, bool right = false) => new(IntentKind.Click, default, tile, right, default, Item.None, Tech.None, -1, version, true);
 
-        public override string ToString() => $"{Kind}({Button}, マス {Tile}, {Action}, {Item}, {Tech}, {Index}, 版 {BattleVersion})";
+        /// <summary>HUD のボタンの意図（キーの操作・撮影・テストから。マウスで押したなら <see cref="AsMouse"/> を付ける）。</summary>
+        public static Intent Ui(UiAction action, int version, Item item = Item.None, Tech tech = Tech.None, int index = -1) => new(IntentKind.Ui, default, -1, false, action, item, tech, index, version, false);
+
+        /// <summary>マウスの押下から来た意図にする。</summary>
+        public Intent AsMouse() => new(Kind, Button, Tile, Right, Action, Item, Tech, Index, BattleVersion, true);
+
+        public override string ToString() => $"{Kind}({Button}, マス {Tile}, {Action}, {Item}, {Tech}, {Index}, 版 {BattleVersion}{(FromMouse ? "、マウス" : "")})";
     }
 
     /// <summary>効果音の合図（数が増えたら鳴らす）。</summary>

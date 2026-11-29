@@ -179,7 +179,8 @@ namespace Game.Unity
             {
                 if (!right && _hud.HitTest(p, Flow) is { } intent)
                 {
-                    Flow.Enqueue(intent);
+                    // マウスで押したボタンは、盤のクリックと同じくフォーカスが戻った直後の 1 回を捨てる対象
+                    Flow.Enqueue(intent.AsMouse());
                     return;
                 }
 

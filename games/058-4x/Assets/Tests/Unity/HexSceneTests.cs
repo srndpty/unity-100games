@@ -272,6 +272,24 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator フォーカス復帰の後にHUDのボタンを押しても選び直しの1回は効かない()
+        {
+            Flow.MatchFactory = Field;
+            yield return Press(Key.Enter);
+            _game.SendMessage("OnApplicationFocus", false);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return ClickButton("pause-row-" + MatchFlow.PauseTitle);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused), "窓を選び直す押下で対戦を捨てない");
+            Assert.That(Flow.Match, Is.Not.Null);
+            yield return ClickButton("pause-row-" + MatchFlow.PauseResume);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing), "次の押下は効く");
+            var warrior = Flow.Match!.UnitAt((6 * 16) + 3)!;
+            yield return ClickTile(warrior.Tile);
+            Assert.That(Flow.SelectedUnit, Is.EqualTo(warrior.Id), "捨てるのは 1 回だけ");
+        }
+
+        [UnityTest]
         public IEnumerator 試合からタイトルへ戻ると起動直後と同じ表示()
         {
             var startup = new Sprite[160];
