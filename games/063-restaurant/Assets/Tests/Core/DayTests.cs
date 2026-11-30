@@ -318,7 +318,7 @@ namespace Game.Core.Tests
             }
 
             TestContext.WriteLine($"売上 {day.Sales}・払った {day.PaidCount}・怒った {day.AngryCount}・入れなかった {day.TurnedAway}・Tick {day.Tick}・ハッシュ 0x{day.StateHash():X8}");
-            Assert.That(day.StateHash(), Is.EqualTo(0x5ED0C4F7u));
+            Assert.That(day.StateHash(), Is.EqualTo(0x1099B34Au));
         }
 
         [Test]

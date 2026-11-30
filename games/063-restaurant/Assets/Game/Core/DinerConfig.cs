@@ -65,10 +65,10 @@ namespace Game.Core
         public int OvertimeTicks = 120 * TickRate;
 
         /// <summary>給仕の歩く速さ（1 Tick の単位）。</summary>
-        public int WaiterSpeed = 14;
+        public int WaiterSpeed = 24;
 
         /// <summary>給仕が着いてから次へ動けるまでの手間。</summary>
-        public int ActionTicks = 20;
+        public int ActionTicks = 15;
 
         /// <summary>行列に並べる組の数。</summary>
         public int QueueCapacity = 5;
@@ -92,24 +92,24 @@ namespace Game.Core
         public CustomerTypeConfig[] Types = DefaultTypes();
 
         /// <summary>この売上以上で成功。</summary>
-        public int TargetSales = 600;
+        public int TargetSales = 350;
 
         /// <summary>星 2・星 3 の売上（星 1 は <see cref="TargetSales"/>）。</summary>
-        public int TwoStarSales = 800;
-        public int ThreeStarSales = 1000;
+        public int TwoStarSales = 450;
+        public int ThreeStarSales = 520;
 
         public static CustomerTypeConfig[] DefaultTypes() => new[]
         {
             // 学生：少人数・安い・チップ少なめ
-            new CustomerTypeConfig { MinSize = 1, MaxSize = 2, Weight = 25, GraceTicks = 10 * TickRate, DrainIntervalTicks = 8, BrowseTicks = 4 * TickRate, EatTicks = 8 * TickRate, CookTicks = 6 * TickRate, Price = 8, TipPercent = 5 },
+            new CustomerTypeConfig { MinSize = 1, MaxSize = 2, Weight = 25, GraceTicks = 12 * TickRate, DrainIntervalTicks = 16, BrowseTicks = 4 * TickRate, EatTicks = 8 * TickRate, CookTicks = 6 * TickRate, Price = 8, TipPercent = 5 },
             // 会社員：1 人・せっかち・チップ多め
-            new CustomerTypeConfig { MinSize = 1, MaxSize = 1, Weight = 20, GraceTicks = 6 * TickRate, DrainIntervalTicks = 5, BrowseTicks = 3 * TickRate, EatTicks = 6 * TickRate, CookTicks = 5 * TickRate, Price = 12, TipPercent = 20 },
+            new CustomerTypeConfig { MinSize = 1, MaxSize = 1, Weight = 20, GraceTicks = 8 * TickRate, DrainIntervalTicks = 10, BrowseTicks = 3 * TickRate, EatTicks = 6 * TickRate, CookTicks = 5 * TickRate, Price = 12, TipPercent = 20 },
             // カップル：2 人
-            new CustomerTypeConfig { MinSize = 2, MaxSize = 2, Weight = 25, GraceTicks = 10 * TickRate, DrainIntervalTicks = 8, BrowseTicks = 6 * TickRate, EatTicks = 10 * TickRate, CookTicks = 8 * TickRate, Price = 12, TipPercent = 10 },
+            new CustomerTypeConfig { MinSize = 2, MaxSize = 2, Weight = 25, GraceTicks = 12 * TickRate, DrainIntervalTicks = 16, BrowseTicks = 6 * TickRate, EatTicks = 10 * TickRate, CookTicks = 8 * TickRate, Price = 12, TipPercent = 10 },
             // 家族：大人数・気長・長居
-            new CustomerTypeConfig { MinSize = 3, MaxSize = 4, Weight = 15, GraceTicks = 14 * TickRate, DrainIntervalTicks = 12, BrowseTicks = 8 * TickRate, EatTicks = 14 * TickRate, CookTicks = 10 * TickRate, Price = 12, TipPercent = 10 },
+            new CustomerTypeConfig { MinSize = 3, MaxSize = 4, Weight = 15, GraceTicks = 16 * TickRate, DrainIntervalTicks = 24, BrowseTicks = 8 * TickRate, EatTicks = 14 * TickRate, CookTicks = 10 * TickRate, Price = 12, TipPercent = 10 },
             // お年寄り：気長・ゆっくり
-            new CustomerTypeConfig { MinSize = 1, MaxSize = 2, Weight = 15, GraceTicks = 14 * TickRate, DrainIntervalTicks = 12, BrowseTicks = 8 * TickRate, EatTicks = 14 * TickRate, CookTicks = 7 * TickRate, Price = 10, TipPercent = 15 },
+            new CustomerTypeConfig { MinSize = 1, MaxSize = 2, Weight = 15, GraceTicks = 16 * TickRate, DrainIntervalTicks = 24, BrowseTicks = 8 * TickRate, EatTicks = 14 * TickRate, CookTicks = 7 * TickRate, Price = 10, TipPercent = 15 },
         };
 
         public DinerConfig Copy()
