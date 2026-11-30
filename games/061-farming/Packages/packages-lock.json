@@ -6,6 +6,12 @@
       "source": "local",
       "dependencies": {}
     },
+    "com.games100.save-text": {
+      "version": "file:../../../packages/com.games100.save-text",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.games100.tile-motion": {
       "version": "file:../../../packages/com.games100.tile-motion",
       "depth": 0,

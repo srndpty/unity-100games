@@ -1,7 +1,7 @@
 {
   "name": "Game.Core",
   "rootNamespace": "Game.Core",
-  "references": ["IntGeometry", "TileMotion"],
+  "references": ["IntGeometry", "SaveText", "TileMotion"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

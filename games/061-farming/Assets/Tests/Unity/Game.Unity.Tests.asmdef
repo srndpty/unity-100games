@@ -5,6 +5,7 @@
     "Game.Core",
     "Game.App",
     "IntGeometry",
+    "SaveText",
     "TileMotion",
     "Game.Unity",
     "Unity.InputSystem",
