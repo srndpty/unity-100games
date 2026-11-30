@@ -80,6 +80,9 @@ namespace Game.Core
         /// <summary>今の押下で歩くと決まったか（短く押しただけなら向くだけ）。</summary>
         public bool Committed { get; internal set; }
 
+        /// <summary>歩いている途中に「使う」を押したか（1 歩が終わった Tick に使う）。</summary>
+        public bool UseQueued { get; internal set; }
+
         public int TargetX => X + FarmMap.Dx(Facing);
 
         public int TargetY => Y + FarmMap.Dy(Facing);
@@ -97,6 +100,7 @@ namespace Game.Core
             PrevHeld = NoDir;
             HoldTicks = 0;
             Committed = false;
+            UseQueued = false;
         }
     }
 }

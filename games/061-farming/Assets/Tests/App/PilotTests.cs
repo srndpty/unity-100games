@@ -39,7 +39,7 @@ namespace Game.App.Tests
         public void PilotFinalHash_IsPinned()
         {
             var s = AppLab.RunToResult(AppLab.NewFlow(2026));
-            Assert.That(s.Hash(), Is.EqualTo(0xEBB66690u), $"0x{s.Hash():X8} 所持金 {s.Money}");
+            Assert.That(s.Hash(), Is.EqualTo(0x909C05CAu), $"0x{s.Hash():X8} 所持金 {s.Money}");
         }
 
         [Test]

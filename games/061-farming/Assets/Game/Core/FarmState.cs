@@ -11,7 +11,6 @@ namespace Game.Core
         None,
         Finished,
         WrongDay,
-        Walking,
         NoEnergy,
         Nothing,
         AlreadyTilled,
@@ -58,6 +57,9 @@ namespace Game.Core
     public enum EventKind
     {
         Rejected,
+
+        /// <summary>歩いている途中の「使う」を、1 歩が終わったときに使う先行入力として受け付けた。</summary>
+        UseQueued,
         Tilled,
         Watered,
         Planted,
@@ -209,7 +211,10 @@ namespace Game.Core
             }
         }
 
-        /// <summary>1 Tick 進める。命令（道具の切り替え・使う）を順に当ててから歩きを進める。</summary>
+        /// <summary>
+        /// 1 Tick 進める。命令（道具の切り替え・使う）を順に当ててから歩きを進める。
+        /// 種屋を開く・寝るが成り立ったら、操作の区切りなので、その Tick の残りの命令と歩きは行わない（店は Tick を止めて開き、寝たら翌朝になる）。
+        /// </summary>
         /// <param name="held">押している方向（<see cref="Farmer.NoDir"/> なら押していない）。</param>
         public void Step(int held, IReadOnlyList<FarmCommand>? commands = null)
         {
@@ -217,16 +222,26 @@ namespace Game.Core
             if (Finished) { return; }
             if (held < Farmer.NoDir || held > (int)Dir.Left) { throw new ArgumentOutOfRangeException(nameof(held)); }
             Tick++;
+            var f = Farmer;
+            bool wasWalking = f.StepLeft > 0;
+            if (wasWalking) { f.StepLeft--; }
+
+            // 1 歩が終わったら、歩いている途中に受け付けた「使う」を着いたマスで使う
+            if (f.StepLeft == 0 && f.UseQueued)
+            {
+                f.UseQueued = false;
+                if (Apply(FarmCommand.Use)) { return; }
+            }
+
             if (commands != null)
             {
                 foreach (var c in commands)
                 {
-                    Apply(c);
-                    if (Finished) { return; }
+                    if (Apply(c)) { return; }
                 }
             }
 
-            Walk(held);
+            Walk(held, wasWalking);
         }
 
         /// <summary>命令を受け付けるか（状態は変えない）。</summary>
@@ -312,6 +327,7 @@ namespace Game.Core
             h.Mix(f.PrevHeld);
             h.Mix(f.HoldTicks);
             h.Mix(f.Committed);
+            h.Mix(f.UseQueued);
             for (int i = 0; i < FarmConfig.CropCount; i++)
             {
                 h.Mix(_seeds[i]);
@@ -360,13 +376,14 @@ namespace Game.Core
 
         internal void ClearEvents() => _events.Clear();
 
-        private void Apply(FarmCommand c)
+        /// <summary>命令を当てる。操作の区切り（種屋を開く・寝る）になったら true。</summary>
+        private bool Apply(FarmCommand c)
         {
             var o = Check(c);
             if (!o.Accepted)
             {
                 _events.Add(new FarmEvent(EventKind.Rejected, Farmer.TargetX, Farmer.TargetY, reason: o.Reason));
-                return;
+                return false;
             }
 
             switch (c.Kind)
@@ -374,20 +391,27 @@ namespace Game.Core
                 case CommandKind.SelectTool:
                     Tool = (Tool)c.Arg;
                     _events.Add(new FarmEvent(EventKind.ToolChanged, amount: c.Arg));
-                    return;
+                    return false;
                 case CommandKind.CycleSeed:
                     SeedChoice = (SeedChoice + c.Arg + FarmConfig.CropCount) % FarmConfig.CropCount;
                     _events.Add(new FarmEvent(EventKind.SeedChanged, crop: SeedChoice));
-                    return;
+                    return false;
                 default:
+                    if (o.Kind == EventKind.UseQueued)
+                    {
+                        Farmer.UseQueued = true;
+                        _events.Add(new FarmEvent(EventKind.UseQueued));
+                        return false;
+                    }
+
                     ApplyUse(o.Kind);
-                    return;
+                    return o.Kind == EventKind.OpenShop || o.Kind == EventKind.Slept;
             }
         }
 
         private Outcome CheckUse()
         {
-            if (Farmer.StepLeft > 0) { return Outcome.No(Reject.Walking); }
+            if (Farmer.StepLeft > 0) { return Outcome.Ok(EventKind.UseQueued); }
             int x = Farmer.TargetX, y = Farmer.TargetY;
             switch (FarmMap.At(x, y))
             {
@@ -502,12 +526,9 @@ namespace Game.Core
         /// 歩き。押し始めた方向が今の向きと同じか、歩いている途中から続けて押したなら歩く。
         /// 違う方向を短く押しただけなら向くだけ（TurnTicks 押し続けたら歩き始める）。
         /// </summary>
-        private void Walk(int held)
+        private void Walk(int held, bool wasWalking)
         {
             var f = Farmer;
-            bool wasWalking = f.StepLeft > 0;
-            if (wasWalking) { f.StepLeft--; }
-
             if (held != f.PrevHeld)
             {
                 f.HoldTicks = 0;

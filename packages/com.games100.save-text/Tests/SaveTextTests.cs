@@ -137,7 +137,7 @@ namespace SaveText.Tests
             Assert.That(store.TryWrite("二回目\n", out var f2), Is.True, f2);
             Assert.That(store.TryRead(out var content, out _), Is.EqualTo(SaveReadStatus.Loaded));
             Assert.That(content, Is.EqualTo("二回目\n"));
-            Assert.That(File.Exists(store.FilePath + ".tmp"), Is.False);
+            Assert.That(Directory.GetFiles(Path.GetDirectoryName(store.FilePath)!), Is.EqualTo(new[] { store.FilePath }), "一時ファイルを残さない");
             Assert.That(store.TryDelete(out var f3), Is.True, f3);
             Assert.That(store.TryRead(out _, out _), Is.EqualTo(SaveReadStatus.Missing));
             Assert.That(store.TryDelete(out _), Is.True, "無いものを消しても成功");
@@ -152,6 +152,49 @@ namespace SaveText.Tests
             var store = new FileSaveStore(path);
             Assert.That(store.TryWrite("x", out var failure), Is.False);
             Assert.That(failure, Is.Not.Empty);
+            Assert.That(Directory.GetFiles(_dir, store.TempPattern), Is.Empty, "失敗しても自分の一時ファイルを片付ける");
+        }
+
+        [Test]
+        public void File_ReadAndDeleteFailures_AreNotReportedAsMissing()
+        {
+            // 記録の場所にあるが読めない・消せない（ディレクトリ）。存在の確認で「無い」としない
+            var path = Path.Combine(_dir, "save.txt");
+            Directory.CreateDirectory(path);
+            var store = new FileSaveStore(path);
+            Assert.That(store.TryRead(out var content, out var readFailure), Is.EqualTo(SaveReadStatus.Failed));
+            Assert.That(content, Is.Empty);
+            Assert.That(readFailure, Is.Not.Empty);
+            Assert.That(store.TryDelete(out var deleteFailure), Is.False, "消せなかったのに成功を返さない");
+            Assert.That(deleteFailure, Is.Not.Empty);
+            Assert.That(Directory.Exists(path), Is.True);
+        }
+
+        [Test]
+        public void File_MissingFolder_IsMissing_AndDeleteSucceeds()
+        {
+            var store = new FileSaveStore(Path.Combine(_dir, "none", "save.txt"));
+            Assert.That(store.TryRead(out _, out var failure), Is.EqualTo(SaveReadStatus.Missing));
+            Assert.That(failure, Is.Empty);
+            Assert.That(store.TryDelete(out var f), Is.True, f);
+        }
+
+        [Test]
+        public void File_TempFiles_ArePerWrite_AndOthersAreLeftAlone()
+        {
+            var path = Path.Combine(_dir, "save.txt");
+            Directory.CreateDirectory(_dir);
+            var other = path + ".0123456789abcdef0123456789abcdef.tmp";
+            File.WriteAllText(other, "他のプロセスが書いている途中");
+            var a = new FileSaveStore(path);
+            var b = new FileSaveStore(path);
+            Assert.That(a.TryWrite("A", out var fa), Is.True, fa);
+            Assert.That(b.TryWrite("B", out var fb), Is.True, fb);
+            Assert.That(a.TryRead(out var content, out _), Is.EqualTo(SaveReadStatus.Loaded));
+            Assert.That(content, Is.EqualTo("B"), "最後に置き換えた方が残る");
+            Assert.That(a.TryDelete(out var fd), Is.True, fd);
+            Assert.That(File.ReadAllText(other), Is.EqualTo("他のプロセスが書いている途中"), "他の一時ファイルは消さない");
+            Assert.That(Directory.GetFiles(_dir), Is.EqualTo(new[] { other }));
         }
 
         [Test]

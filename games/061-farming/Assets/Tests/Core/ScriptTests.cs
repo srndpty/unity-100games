@@ -193,7 +193,7 @@ namespace Game.Core.Tests
             var s = Lab.New(2026);
             Script.Play(s, 1130);
             Assert.That(s.Finished, Is.True);
-            Assert.That(s.Hash(), Is.EqualTo(0x988DD2EBu), $"0x{s.Hash():X8} 所持金 {s.Money}");
+            Assert.That(s.Hash(), Is.EqualTo(0x522E4C89u), $"0x{s.Hash():X8} 所持金 {s.Money}");
         }
 
         [Test]

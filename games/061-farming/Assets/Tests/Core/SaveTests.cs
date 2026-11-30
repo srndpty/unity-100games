@@ -71,6 +71,24 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void QueuedUse_RoundTrips_AndIsUsedAfterLoading()
+        {
+            var s = Lab.New(3);
+            Lab.GoFace(s, 9, 8, Dir.Up);
+            Lab.Select(s, Tool.Hoe);
+            s.Step((int)Dir.Up);
+            s.Step(Farmer.NoDir, new[] { FarmCommand.Use });
+            Assert.That(s.Farmer.UseQueued, Is.True);
+            Assert.That(FarmSaveCodec.TryDecode(s.Rules, FarmSaveCodec.Encode(s), out var loaded, out var error), Is.True, error?.ToString());
+            Assert.That(loaded!.Farmer.UseQueued, Is.True);
+            Assert.That(loaded.Hash(), Is.EqualTo(s.Hash()));
+            Lab.Settle(s);
+            Lab.Settle(loaded);
+            Assert.That(loaded.PlotAt(9, 6).Tilled, Is.True);
+            Assert.That(loaded.Hash(), Is.EqualTo(s.Hash()));
+        }
+
+        [Test]
         public void FinishedGame_IsNotSaved()
         {
             var s = Lab.New(1);
@@ -123,11 +141,14 @@ namespace Game.Core.Tests
         [TestCase("seeds", "0,0,0,0")]
         [TestCase("seeds", "0,0,0,0,1000")]
         [TestCase("bin", "-1,0,0,0,0")]
-        [TestCase("farmer", "0,0,0,0,0,0,-1,0,0")]
-        [TestCase("farmer", "2,5,2,5,4,0,-1,0,0")]
-        [TestCase("farmer", "2,5,2,5,0,3,-1,0,0")]
-        [TestCase("farmer", "2,5,4,5,0,0,-1,0,0")]
-        [TestCase("farmer", "2,5,2,5,0,0,-1,0,2")]
+        [TestCase("farmer", "0,0,0,0,0,0,-1,0,0,0")]
+        [TestCase("farmer", "2,5,2,5,4,0,-1,0,0,0")]
+        [TestCase("farmer", "2,5,2,5,0,3,-1,0,0,0")]
+        [TestCase("farmer", "2,5,4,5,0,0,-1,0,0,0")]
+        [TestCase("farmer", "2,5,2,5,0,0,-1,0,2,0")]
+        [TestCase("farmer", "2,5,2,5,0,0,-1,0,0,1")]
+        [TestCase("farmer", "2,5,2,5,0,0,-1,0,0,2")]
+        [TestCase("farmer", "2,5,2,5,0,0,-1,0,0")]
         [TestCase("plot.8.2", "0,0,0,0,0,0")]
         [TestCase("plot.8.2", "0,1,-1,0,0,0")]
         [TestCase("plot.8.2", "1,0,-1,1,0,0")]

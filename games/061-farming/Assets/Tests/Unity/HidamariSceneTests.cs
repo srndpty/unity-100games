@@ -91,6 +91,9 @@ namespace Game.Unity.Tests
 
         private string Text(string name) => Hud.Q<Label>(name).text;
 
+        /// <summary>体力のゲージの長さ（%）。</summary>
+        private float EnergyFill() => Hud.Q("energy-fill").style.width.value.value;
+
         /// <summary>キーを 1 回押して離し、1 Tick 進める。</summary>
         private IEnumerator Press(Key key)
         {
@@ -333,6 +336,9 @@ namespace Game.Unity.Tests
             var day = Text("day");
             var money = Text("money");
             var energy = Text("energy");
+            var fill = EnergyFill();
+            Assert.That(fill, Is.EqualTo(HidamariHud.EnergyPercent(Flow.State!.Energy, Flow.Rules.MaxEnergy)).Within(0.001f));
+            Assert.That(fill, Is.LessThan(100f), "使った体力の分だけゲージが短い");
             var hash = Flow.State!.Hash();
 
             yield return Press(Key.Escape);
@@ -360,6 +366,45 @@ namespace Game.Unity.Tests
             Assert.That(Text("day"), Is.EqualTo(day));
             Assert.That(Text("money"), Is.EqualTo(money));
             Assert.That(Text("energy"), Is.EqualTo(energy));
+            Assert.That(EnergyFill(), Is.EqualTo(fill).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator 歩いている途中に使うを押すと着いたマスで使いゲージが減る()
+        {
+            yield return StartFarm();
+            Assert.That(EnergyFill(), Is.EqualTo(100f).Within(0.001f));
+            yield return GoFace(6, 5, Dir.Right);
+            Assert.That(Flow.State!.Tool, Is.EqualTo(Tool.Hoe));
+            Hold(Dir.Right);
+            yield return Ticks(1);
+            Hold(null);
+            var f = Flow.State!.Farmer;
+            Assert.That((f.X, f.StepLeft > 1), Is.EqualTo((7, true)), "(7, 5) へ歩いている途中");
+            yield return Press(Key.Space);
+            Assert.That(Flow.State!.Farmer.UseQueued, Is.True, "途中の「使う」は先行入力になる");
+            Assert.That(Flow.State.PlotAt(8, 5).Tilled, Is.False);
+            var soil = SoilAt(8, 5);
+            Assert.That(soil.enabled, Is.False);
+
+            yield return Ticks(Flow.Rules.StepTicks);
+            Assert.That(Flow.State!.Farmer.StepLeft, Is.Zero);
+            Assert.That(Flow.State.PlotAt(8, 5).Tilled, Is.True, "着いたら向いている畑を耕す");
+            Assert.That(soil.enabled, Is.True);
+            Assert.That(Flow.State.Energy, Is.EqualTo(Flow.Rules.MaxEnergy - Flow.Rules.TillCost));
+            Assert.That(EnergyFill(), Is.EqualTo(HidamariHud.EnergyPercent(Flow.State.Energy, Flow.Rules.MaxEnergy)).Within(0.001f));
+            Assert.That(Text("energy"), Is.EqualTo(Flow.State.Energy.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        private SpriteRenderer SoilAt(int x, int y)
+        {
+            var index = FarmMap.Index(x, y);
+            for (var i = 0; i < HidamariStage.FieldIndices.Count; i++)
+            {
+                if (HidamariStage.FieldIndices[i] == index) { return _game.Stage.Soils[i]; }
+            }
+
+            throw new InvalidOperationException($"({x}, {y}) は畑ではありません");
         }
 
         [UnityTest]

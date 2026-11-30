@@ -47,6 +47,6 @@ MonoBehaviour:
   PlantCost: 1
   RainPercent: 25
   StepTicks: 8
-  TurnTicks: 4
+  TurnTicks: 10
   NoticeTicks: 150
   Volume: 0.05

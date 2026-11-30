@@ -26,7 +26,7 @@
 
 - **対象：** `games/041-jrpg`・`games/045-monster-collector`・`games/046-visual-novel`・`games/050-dating-sim` の `SaveText`（041 は `SaveCodec` の中）・`ISaveStore`・`MemorySaveStore`・`FileSaveStore`
 - **状況：** 061 の着手時に `packages/com.games100.save-text`（`SaveLines`・`SaveError`・`ISaveStore`・`MemorySaveStore`・`FileSaveStore`）へ抽出した。チェックサムはパッケージの中の FNV-1a で、tile-motion の `StateHash` に依らない（既存の作品とは値が違う）。完了済みの作品は元の複製のまま残している。
-- **対応：** 各作品のコーデックを `SaveLines` に、保存領域を `ISaveStore`・`FileSaveStore` のパッケージ版に置き換え、置き場所の決定（`CreateDefault`）だけを Unity 層に残す。チェックサムが変わるので既存のセーブは読めなくなる（移行はしない方針）。全ての切り位置・1 文字の改変のテストが .NET と Mono で通ることを確かめる。
+- **対応：** 各作品のコーデックを `SaveLines` に、保存領域を `ISaveStore`・`FileSaveStore` のパッケージ版に置き換え、置き場所の決定（`CreateDefault`）だけを Unity 層に残す。チェックサムが変わるので既存のセーブは読めなくなる（移行はしない方針）。チェックサムの不一致として拒否するのではなく古い版のセーブだと案内できるよう、置き換えのときに各作品のセーブの版を上げる。全ての切り位置・1 文字の改変のテストが .NET と Mono で通ることを確かめる。パッケージ版の `FileSaveStore` は存在の確認をせずに読み・消すので、読めない・消せないの案内が増えることも確かめる。
 
 ### 046・047・050：行指向 DSL の構文解析の土台を共通化する候補
 

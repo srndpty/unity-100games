@@ -63,6 +63,7 @@ namespace Game.Core.Tests
             Rejects(c => c.RainPercent = -1, "雨 -1 %");
             Rejects(c => c.StepTicks = 0, "歩き 0 Tick");
             Rejects(c => c.TurnTicks = 0, "向き 0 Tick");
+            Rejects(c => c.TurnTicks = 1, "向き 1 Tick（短く押して向くだけができない）");
             Rejects(c => c.MaxEnergy = 0, "体力 0");
             Rejects(c => c.TillCost = -1, "負の消費");
             Rejects(c => c.Crops[0].SeedPrice = 0, "種 0 円");
@@ -205,17 +206,90 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void Walls_Stop_AndUseWhileWalkingIsRejected()
+        public void Walls_Stop()
         {
             var s = Lab.New();
             Lab.GoFace(s, 1, 5, Dir.Left);
             for (int i = 0; i < 30; i++) { s.Step((int)Dir.Left); }
             Assert.That(s.Farmer.X, Is.EqualTo(1));
-            Lab.Idle(s, 2);
+            Assert.That(s.Farmer.StepLeft, Is.Zero);
+        }
+
+        [Test]
+        public void UseWhileWalking_IsQueued_AndUsedOnceOnArrival()
+        {
+            var s = Lab.New();
+            var r = s.Rules;
+            Lab.GoFace(s, 9, 8, Dir.Up);
+            Lab.Select(s, Tool.Hoe);
+            s.Step((int)Dir.Up);
+            Assert.That(s.Farmer.Y, Is.EqualTo(7));
+            Assert.That(s.Farmer.StepLeft, Is.EqualTo(r.StepTicks));
+            var o = s.Check(FarmCommand.Use);
+            Assert.That(o.Accepted && o.Kind == EventKind.UseQueued, Is.True, "歩いている途中の「使う」は先行入力");
+
+            s.Step(Farmer.NoDir, new[] { FarmCommand.Use });
+            Assert.That(s.Farmer.UseQueued, Is.True);
+            Assert.That(s.Events, Has.Some.Matches<FarmEvent>(e => e.Kind == EventKind.UseQueued));
+            for (int i = 0; i < r.StepTicks - 2; i++) { s.Step(Farmer.NoDir); }
+            Assert.That(s.Farmer.StepLeft, Is.EqualTo(1));
+            Assert.That(s.PlotAt(9, 6).Tilled, Is.False, "着くまでは使わない");
+            Assert.That(s.Energy, Is.EqualTo(r.MaxEnergy));
+
+            s.Step(Farmer.NoDir);
+            Assert.That(s.Farmer.StepLeft, Is.Zero);
+            Assert.That(s.Farmer.UseQueued, Is.False);
+            Assert.That(s.PlotAt(9, 6).Tilled, Is.True, "着いた Tick に向いているマスを耕す");
+            Assert.That(s.Events, Has.Some.Matches<FarmEvent>(e => e.Kind == EventKind.Tilled));
+            Lab.Idle(s, 30);
+            Assert.That(s.Energy, Is.EqualTo(r.MaxEnergy - r.TillCost), "1 回だけ使う");
+        }
+
+        [Test]
+        public void QueuedUse_HappensBeforeTheNextStep_WhenHoldingOn()
+        {
+            var s = Lab.New();
+            Lab.GoFace(s, 9, 8, Dir.Up);
+            Lab.Select(s, Tool.Hoe);
+            s.Step((int)Dir.Up);
+            s.Step((int)Dir.Up, new[] { FarmCommand.Use });
+            for (int i = 0; i < s.Rules.StepTicks - 1; i++) { s.Step((int)Dir.Up); }
+            Assert.That(s.PlotAt(9, 6).Tilled, Is.True, "(9, 7) に着いた時点で上のマスを耕す");
+            Assert.That(s.Farmer.Y, Is.EqualTo(6), "押し続けているので止まらずに耕したマスへ進む");
+            Assert.That(s.Farmer.UseQueued, Is.False);
+        }
+
+        [Test]
+        public void QueuedUse_RejectedOnArrival_ReportsReason_AndChangesNothingElse()
+        {
+            var s = Lab.New();
+            Lab.GoFace(s, 2, 8, Dir.Right);
             s.Step((int)Dir.Right);
-            for (int i = 0; i < s.Rules.TurnTicks; i++) { s.Step((int)Dir.Right); }
-            Assert.That(s.Farmer.StepLeft, Is.GreaterThan(0));
-            Assert.That(s.Check(FarmCommand.Use).Reason, Is.EqualTo(Reject.Walking));
+            s.Step(Farmer.NoDir, new[] { FarmCommand.Use });
+            int energy = s.Energy;
+            for (int i = 0; i < s.Rules.StepTicks - 2; i++) { s.Step(Farmer.NoDir); }
+            s.Step(Farmer.NoDir);
+            Assert.That(s.Farmer.X, Is.EqualTo(3));
+            Assert.That(s.Events, Has.Some.Matches<FarmEvent>(e => e.Kind == EventKind.Rejected && e.Reason == Reject.Nothing));
+            Assert.That(s.Farmer.UseQueued, Is.False);
+            Assert.That(s.Energy, Is.EqualTo(energy));
+        }
+
+        [Test]
+        public void QueuedUse_ChangesHash_AndIsCloned()
+        {
+            var a = Lab.New();
+            Lab.GoFace(a, 9, 8, Dir.Up);
+            a.Step((int)Dir.Up);
+            var b = a.Clone();
+            a.Step(Farmer.NoDir, new[] { FarmCommand.Use });
+            b.Step(Farmer.NoDir);
+            Assert.That(a.Hash(), Is.Not.EqualTo(b.Hash()), "今は同じ位置でも、着いた後が分かれる");
+            var c = a.Clone();
+            Lab.Settle(a);
+            Lab.Settle(c);
+            Assert.That(c.Hash(), Is.EqualTo(a.Hash()));
+            Assert.That(c.PlotAt(9, 6).Tilled, Is.True);
         }
 
         [Test]

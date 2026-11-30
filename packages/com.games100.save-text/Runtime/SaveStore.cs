@@ -84,7 +84,12 @@ namespace SaveText
     }
 
     /// <summary>
-    /// ファイルの保存領域。一時ファイルに書いてから原子的に置き換える（途中で止まっても古い記録か新しい記録のどちらかが残る）。
+    /// ファイルの保存領域。書き込みごとに別名の一時ファイルへ書いてから原子的に置き換える。
+    /// <list type="bullet">
+    /// <item>保証すること：操作と操作の間で止まっても、古い記録か新しい記録のどちらかが完全な形で残る。同じパスへ 2 つのプロセスが同時に書いても、互いの一時ファイルは混ざらない（最後に置き換えた方が残る）。</item>
+    /// <item>保証しないこと：電源断を含む永続性（一時ファイルはディスクへ書き出してから置き換えるが、置き換え自体の永続化までは確かめない）。書き込みと削除を同時に行ったときの順序（単一ライターを前提にする）。</item>
+    /// <item>存在の確認（File.Exists）はしない。権限がないときも false を返し「無い」と区別できないので、読み込み・削除を直接試し、ファイル・フォルダが無いときだけ「無い」とする。</item>
+    /// </list>
     /// 置き場所の決定（persistentDataPath・撮影中の一時領域）は Unity 層が行う。
     /// </summary>
     public sealed class FileSaveStore : ISaveStore
@@ -103,7 +108,8 @@ namespace SaveText
 
         public string FilePath { get; }
 
-        private string TempPath => FilePath + ".tmp";
+        /// <summary>この保存領域が書く一時ファイルの名前の形（保存先.〈32 桁〉.tmp）。</summary>
+        public string TempPattern => Path.GetFileName(FilePath) + ".*.tmp";
 
         public SaveReadStatus TryRead(out string content, out string failure)
         {
@@ -111,12 +117,20 @@ namespace SaveText
             failure = "";
             try
             {
-                if (!File.Exists(FilePath)) { return SaveReadStatus.Missing; }
                 content = File.ReadAllText(FilePath, _utf8NoBom);
                 return SaveReadStatus.Loaded;
             }
+            catch (FileNotFoundException)
+            {
+                return SaveReadStatus.Missing;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return SaveReadStatus.Missing;
+            }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
+                content = "";
                 failure = ex.Message;
                 return SaveReadStatus.Failed;
             }
@@ -124,18 +138,27 @@ namespace SaveText
 
         public bool TryWrite(string content, out string failure)
         {
+            // 書き込みごとに別名の一時ファイルを使い、成功・失敗に関わらず自分が作ったものだけを片付ける
+            var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 var dir = Path.GetDirectoryName(FilePath);
                 if (!string.IsNullOrEmpty(dir)) { Directory.CreateDirectory(dir); }
-                File.WriteAllText(TempPath, content ?? "", _utf8NoBom);
-                if (File.Exists(FilePath))
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    File.Replace(TempPath, FilePath, destinationBackupFileName: null);
+                    var bytes = _utf8NoBom.GetBytes(content ?? "");
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(flushToDisk: true);
                 }
-                else
+
+                try
                 {
-                    File.Move(TempPath, FilePath);
+                    File.Replace(temp, FilePath, destinationBackupFileName: null);
+                }
+                catch (FileNotFoundException)
+                {
+                    // 置き換える先がまだ無い（最初の書き込み）
+                    File.Move(temp, FilePath);
                 }
 
                 failure = "";
@@ -145,6 +168,10 @@ namespace SaveText
             {
                 failure = ex.Message;
                 return false;
+            }
+            finally
+            {
+                TryRemoveTemp(temp);
             }
         }
 
@@ -152,15 +179,31 @@ namespace SaveText
         {
             try
             {
-                if (File.Exists(FilePath)) { File.Delete(FilePath); }
-                if (File.Exists(TempPath)) { File.Delete(TempPath); }
-                failure = "";
-                return true;
+                // 無いファイルの File.Delete は何もしない。フォルダが無いときも記録は無い
+                File.Delete(FilePath);
+            }
+            catch (DirectoryNotFoundException)
+            {
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 failure = ex.Message;
                 return false;
+            }
+
+            failure = "";
+            return true;
+        }
+
+        private static void TryRemoveTemp(string temp)
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // 片付けの失敗は保存の結果を変えない（自分の一時ファイルが残るだけ）
             }
         }
     }

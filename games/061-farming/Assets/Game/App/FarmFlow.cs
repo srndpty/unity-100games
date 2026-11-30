@@ -79,6 +79,9 @@ namespace Game.App
         private readonly List<(InputButton Button, int Key)> _held = new();
         private readonly List<FarmCommand> _pending = new();
         private FarmState? _saved;
+
+        /// <summary>終わった試合のセーブを消せなかった（読み直しても「続きから」に出さず、次に読むときに消し直す）。</summary>
+        private bool _staleSave;
         private int _nextSeed;
         private double _now = double.NaN;
         private double _origin;
@@ -143,7 +146,6 @@ namespace Game.App
 
         public static string RejectText(Reject reason) => reason switch
         {
-            Reject.Walking => "歩いている途中です",
             Reject.NoEnergy => "体力が足りません（寝ると戻ります）",
             Reject.Nothing => "ここでは使えません",
             Reject.AlreadyTilled => "もう耕してあります",
@@ -161,7 +163,12 @@ namespace Game.App
 
         // ---- 入力 ----
 
-        public void Enqueue(Intent intent) => _intents.Enqueue(intent);
+        /// <summary>意図をためる。フォーカスを失っている間に届いた意図は、戻った後にも当てない（捨てる）。</summary>
+        public void Enqueue(Intent intent)
+        {
+            if (!HasFocus) { return; }
+            _intents.Enqueue(intent);
+        }
 
         public void Press(InputButton button, int key = 0, double time = double.NaN) => Enqueue(Intent.Press(button, key, time));
 
@@ -179,8 +186,17 @@ namespace Game.App
             {
                 var intent = _intents.Dequeue();
                 var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _now;
+                var screen = Screen;
                 AdvanceTo(time);
                 if (time > _now) { _now = time; }
+
+                // その時刻までの Tick で画面が変わった（種屋・夜の報告）なら、この入力は前の画面で押したもの。残りも捨てる
+                if (Screen != screen)
+                {
+                    _intents.Clear();
+                    break;
+                }
+
                 ApplyOne(intent);
             }
 
@@ -188,7 +204,7 @@ namespace Game.App
             if (now > _now) { _now = now; }
         }
 
-        /// <summary>時計を使わずに、たまった入力を当ててから Tick を進める（テスト・撮影・操縦役）。</summary>
+        /// <summary>時計を使わずに、たまった入力を当ててから Tick を進める（テスト・撮影・操縦役）。フォーカスを失っている間は通常の実行と同じく進めない。</summary>
         public void StepTicks(int ticks)
         {
             FlushIntents();
@@ -237,7 +253,7 @@ namespace Game.App
 
         private void TickOnce()
         {
-            if (!IsTicking) { return; }
+            if (!IsTicking || !HasFocus) { return; }
             var s = State!;
             if (NoticeTicks > 0 && --NoticeTicks == 0)
             {
@@ -499,8 +515,14 @@ namespace Game.App
                 return;
             }
 
-            WriteSave(State!, "セーブ");
-            ToTitle();
+            // 書けなかったら一時停止に留まる（今の農場を捨てない）。理由を出し、やり直すか農場へ戻れる
+            if (WriteSave(State!, "セーブ"))
+            {
+                ToTitle();
+                return;
+            }
+
+            Cues.Reject++;
         }
 
         private void ConfirmResult()
@@ -597,6 +619,18 @@ namespace Game.App
         private void ReadSave()
         {
             _saved = null;
+            if (_staleSave)
+            {
+                // 終わった試合のセーブを消せていない。消し直せるまで「続きから」に出さない
+                if (!_store.TryDelete(out var deleteFailure))
+                {
+                    SetNotice($"終わった試合のセーブを消せません：{deleteFailure}");
+                    return;
+                }
+
+                _staleSave = false;
+            }
+
             switch (_store.TryRead(out var text, out var failure))
             {
                 case SaveReadStatus.Missing:
@@ -616,21 +650,26 @@ namespace Game.App
             }
         }
 
-        private void WriteSave(FarmState s, string what)
+        /// <summary>セーブを書く。書けたら true。書けなければ理由を案内に出して false（呼び出し側は今の状態を捨てない）。</summary>
+        private bool WriteSave(FarmState s, string what)
         {
             if (_store.TryWrite(FarmSaveCodec.Encode(s), out var failure))
             {
                 _saved = s.Clone();
-                return;
+                _staleSave = false;
+                return true;
             }
 
             SetNotice($"{what}に失敗しました：{failure}");
+            return false;
         }
 
         private void DeleteSave()
         {
             _saved = null;
-            if (!_store.TryDelete(out var failure)) { SetNotice($"セーブを消せませんでした：{failure}"); }
+            if (_store.TryDelete(out var failure)) { return; }
+            _staleSave = true;
+            SetNotice($"セーブを消せませんでした：{failure}");
         }
     }
 }

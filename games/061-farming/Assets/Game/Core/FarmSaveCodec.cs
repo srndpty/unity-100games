@@ -13,7 +13,10 @@ namespace Game.Core
     public static class FarmSaveCodec
     {
         public const string Kind = "farm-061";
-        public const int Version = 1;
+        public const int Version = 2;
+
+        /// <summary>読み込む Tick の上限（60 Tick/秒で 500 年余り。以後の Step で桁あふれしない）。</summary>
+        public const long MaxTick = 1_000_000_000_000L;
 
         public static string Encode(FarmState s)
         {
@@ -30,7 +33,7 @@ namespace Game.Core
             L("tool", (int)s.Tool);
             L("seedChoice", s.SeedChoice);
             var f = s.Farmer;
-            b.Append(SaveLines.Line("farmer", Join(f.X, f.Y, f.FromX, f.FromY, (int)f.Facing, f.StepLeft, f.PrevHeld, f.HoldTicks, f.Committed ? 1 : 0)));
+            b.Append(SaveLines.Line("farmer", Join(f.X, f.Y, f.FromX, f.FromY, (int)f.Facing, f.StepLeft, f.PrevHeld, f.HoldTicks, f.Committed ? 1 : 0, f.UseQueued ? 1 : 0)));
             b.Append(SaveLines.Line("seeds", Join(s.SeedsArray)));
             b.Append(SaveLines.Line("produce", Join(s.ProduceArray)));
             b.Append(SaveLines.Line("bin", Join(s.BinArray)));
@@ -63,7 +66,7 @@ namespace Game.Core
             if (money < 0 || money > FarmConfig.MaxMoney) { return SaveLines.Fail(SaveErrorKind.Invalid, $"所持金 {money} が範囲の外です", out error); }
             if (!SaveLines.TryInt(map, "energy", 0, rules.MaxEnergy, out var energy, out error)) { return false; }
             if (!SaveLines.TryLong(map, "tick", out var tick, out error)) { return false; }
-            if (tick < 0) { return SaveLines.Fail(SaveErrorKind.Invalid, "Tick が負です", out error); }
+            if (tick < 0 || tick > MaxTick) { return SaveLines.Fail(SaveErrorKind.Invalid, $"Tick {tick} が範囲の外です", out error); }
             if (!SaveLines.TryInt(map, "tool", 0, (int)Tool.Seeds, out var tool, out error)) { return false; }
             if (!SaveLines.TryInt(map, "seedChoice", 0, FarmConfig.CropCount - 1, out var seedChoice, out error)) { return false; }
 
@@ -83,6 +86,7 @@ namespace Game.Core
             if (!TryCounts(map, "bin", s.BinArray, out error)) { return false; }
             if (!TryLedger(map, "sales", s.SalesArray, day, out error)) { return false; }
             if (!TryLedger(map, "seedCost", s.SeedCostArray, day, out error)) { return false; }
+            if (!TryBalance(rules, s.SalesArray, s.SeedCostArray, day, money, out error)) { return false; }
 
             for (int y = 0; y < FarmMap.Height; y++)
             {
@@ -95,6 +99,25 @@ namespace Game.Core
             }
 
             state = s;
+            error = null;
+            return true;
+        }
+
+        /// <summary>
+        /// 帳簿から所持金を作り直して照合する。日ごとに「種代を払う（その日に払える額まで）→ 過ぎた夜なら売上を足す（上限で切り詰め）」と進める。
+        /// 売上は夜にだけ入るので、その日の種代はその日の始めの所持金を超えない。
+        /// </summary>
+        private static bool TryBalance(FarmRules rules, long[] sales, long[] seedCost, int day, long money, out SaveError? error)
+        {
+            long m = rules.StartMoney;
+            for (int d = 1; d <= day; d++)
+            {
+                if (seedCost[d - 1] > m) { return SaveLines.Fail(SaveErrorKind.Invalid, $"{d} 日目の種代 {seedCost[d - 1]} がその日の所持金 {m} を超えます", out error); }
+                m -= seedCost[d - 1];
+                if (d < day) { m = Math.Min(FarmConfig.MaxMoney, m + sales[d - 1]); }
+            }
+
+            if (m != money) { return SaveLines.Fail(SaveErrorKind.Invalid, $"所持金 {money} が帳簿から求めた額 {m} と合いません", out error); }
             error = null;
             return true;
         }
@@ -151,7 +174,7 @@ namespace Game.Core
 
         private static bool TryFarmer(Dictionary<string, string> map, FarmRules rules, Farmer f, out SaveError? error)
         {
-            if (!TryList(map, "farmer", 9, out var v, out error)) { return false; }
+            if (!TryList(map, "farmer", 10, out var v, out error)) { return false; }
             int x = (int)v[0], y = (int)v[1], fx = (int)v[2], fy = (int)v[3];
             bool InMap(long a, long b) => a >= 0 && b >= 0 && a < FarmMap.Width && b < FarmMap.Height;
             if (!InMap(v[0], v[1]) || !FarmMap.Walkable(x, y)) { return SaveLines.Fail(SaveErrorKind.Invalid, "人物の位置が歩けるマスではありません", out error); }
@@ -163,6 +186,7 @@ namespace Game.Core
             if (v[6] < Farmer.NoDir || v[6] > (int)Dir.Left) { return SaveLines.Fail(SaveErrorKind.Invalid, "押していた方向が不正です", out error); }
             if (v[7] < 0 || v[7] > FarmState.MaxHoldTicks) { return SaveLines.Fail(SaveErrorKind.Invalid, "押し続けた Tick が範囲の外です", out error); }
             if (v[8] != 0 && v[8] != 1) { return SaveLines.Fail(SaveErrorKind.Invalid, "歩く印が不正です", out error); }
+            if (v[9] != 0 && (v[9] != 1 || v[5] == 0)) { return SaveLines.Fail(SaveErrorKind.Invalid, "先行入力の印が不正です（歩いている途中だけ持てる）", out error); }
             f.X = x;
             f.Y = y;
             f.FromX = fx;
@@ -172,6 +196,7 @@ namespace Game.Core
             f.PrevHeld = (int)v[6];
             f.HoldTicks = (int)v[7];
             f.Committed = v[8] == 1;
+            f.UseQueued = v[9] == 1;
             return true;
         }
 
@@ -202,6 +227,9 @@ namespace Game.Core
                 if (v[3] > 0 && v[5] == 0) { return Bad("育ったのに最後に育った日がない", out error); }
                 if (v[3] == 0 && v[4] == 0 && v[5] != 0) { return Bad("育っていないのに最後に育った日がある", out error); }
                 if (v[3] > day - 1) { return Bad("育った日数が過ぎた夜の数を超える", out error); }
+
+                // 1 夜に 1 回しか育たないので、最後に育った日までに育てる夜の数は最後に育った日を超えない
+                if (v[3] > v[5]) { return Bad("育った日数が最後に育った日までの夜の数を超える", out error); }
             }
 
             plot = new Plot(tilled, watered, crop, (int)v[3], (int)v[4], (int)v[5]);

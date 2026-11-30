@@ -37,6 +37,7 @@ namespace Game.Unity
         private readonly Label _money;
         private readonly VisualElement _bottom;
         private readonly Label _energy;
+        private readonly VisualElement _energyFill;
         private readonly Label _tools;
         private readonly Label _bag;
         private readonly Label _target;
@@ -92,9 +93,41 @@ namespace Game.Unity
             root.Add(_bottom);
             var line1 = Line("bottom-1");
             _bottom.Add(line1);
-            _energy = Text("energy", 28, Good);
-            _energy.style.width = 260;
-            line1.Add(_energy);
+            // 体力：ゲージ（残りの割合）と数
+            var energyBox = new VisualElement { name = "energy-box", pickingMode = PickingMode.Ignore };
+            energyBox.style.flexDirection = FlexDirection.Row;
+            energyBox.style.alignItems = Align.Center;
+            energyBox.style.width = 340;
+            line1.Add(energyBox);
+            var energyName = Text("energy-name", 26, Light);
+            energyName.text = "体力";
+            energyName.style.marginRight = 12;
+            energyBox.Add(energyName);
+            var track = new VisualElement { name = "energy-track", pickingMode = PickingMode.Ignore };
+            track.style.width = 200;
+            track.style.height = 24;
+            track.style.backgroundColor = new Color(0.25f, 0.20f, 0.15f, 1f);
+            track.style.borderTopWidth = 2;
+            track.style.borderBottomWidth = 2;
+            track.style.borderLeftWidth = 2;
+            track.style.borderRightWidth = 2;
+            track.style.borderTopColor = Border;
+            track.style.borderBottomColor = Border;
+            track.style.borderLeftColor = Border;
+            track.style.borderRightColor = Border;
+            track.style.borderTopLeftRadius = 6;
+            track.style.borderTopRightRadius = 6;
+            track.style.borderBottomLeftRadius = 6;
+            track.style.borderBottomRightRadius = 6;
+            track.style.overflow = Overflow.Hidden;
+            energyBox.Add(track);
+            _energyFill = new VisualElement { name = "energy-fill", pickingMode = PickingMode.Ignore };
+            _energyFill.style.height = Length.Percent(100);
+            _energyFill.style.backgroundColor = Good;
+            track.Add(_energyFill);
+            _energy = Text("energy", 24, Good);
+            _energy.style.marginLeft = 12;
+            energyBox.Add(_energy);
             _tools = Text("tools", 28, Light);
             _tools.style.flexGrow = 1;
             line1.Add(_tools);
@@ -321,8 +354,11 @@ namespace Game.Unity
             _money.text = $"所持金 {Gold(s.Money)}　目標 {Gold(r.GoalMoney)}";
             _money.style.color = s.Money >= r.GoalMoney ? Good : Light;
 
-            _energy.text = $"体力 {s.Energy} / {r.MaxEnergy}";
-            _energy.style.color = s.Energy * 4 < r.MaxEnergy ? Alert : Good;
+            var energyColor = s.Energy * 4 < r.MaxEnergy ? Alert : s.Energy * 2 < r.MaxEnergy ? Accent : Good;
+            _energy.text = $"{s.Energy}";
+            _energy.style.color = energyColor;
+            _energyFill.style.width = Length.Percent(EnergyPercent(s.Energy, r.MaxEnergy));
+            _energyFill.style.backgroundColor = energyColor;
             var seedName = r.Crop(s.SeedChoice).Name;
             _tools.text =
                 Tool(s.Tool == Game.Core.Tool.Hoe, "1 クワ") + "　" +
@@ -451,6 +487,9 @@ namespace Game.Unity
             l.pickingMode = PickingMode.Ignore;
             return l;
         }
+
+        /// <summary>体力のゲージの長さ（0〜100 %）。</summary>
+        public static float EnergyPercent(int energy, int max) => max <= 0 ? 0f : Mathf.Clamp01(energy / (float)max) * 100f;
 
         private static VisualElement Band(string name)
         {

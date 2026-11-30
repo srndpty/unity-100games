@@ -54,13 +54,15 @@ namespace Game.Unity
                 throw new InvalidOperationException($"{what}の場面になりません（{flow.Screen}、{flow.State?.Day} 日目）");
             }
 
-            int Planted()
+            // 種をまいて水をやったマス（濡れた土）の数
+            int WetPlanted()
             {
                 var n = 0;
                 var s = flow.State!;
                 foreach (var i in HidamariStage.FieldIndices)
                 {
-                    if (s.PlotAt(i % FarmMap.Width, i / FarmMap.Width).HasCrop) { n++; }
+                    var p = s.PlotAt(i % FarmMap.Width, i / FarmMap.Width);
+                    if (p.HasCrop && p.Watered) { n++; }
                 }
 
                 return n;
@@ -81,7 +83,7 @@ namespace Game.Unity
             Run(() => flow.Screen == FlowScreen.Shop && flow.ShopCount > 1, "種屋");
             await Shoot("04_shop", "種屋（モーダル、Tick は止まる）");
 
-            Run(() => flow.Screen == FlowScreen.Farm && Planted() >= 12, "植えた畑");
+            Run(() => flow.Screen == FlowScreen.Farm && WetPlanted() >= 12, "植えて水をやった畑");
             await Shoot("05_planted", "耕して種をまき、水をやった畑（濡れた土）");
 
             Run(() => flow.Screen == FlowScreen.Night, "夜の報告");

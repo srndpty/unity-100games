@@ -61,8 +61,11 @@ namespace Game.Core
         /// <summary>1 マス歩く Tick 数。</summary>
         public int StepTicks = 8;
 
-        /// <summary>向いていない方向を押したとき、この Tick 数押し続けたら歩き始める（それより短ければ向くだけ）。</summary>
-        public int TurnTicks = 4;
+        /// <summary>
+        /// 向いていない方向を押したとき、この Tick 数押し続けたら歩き始める（それより短ければ向くだけ）。
+        /// 1 だと押した最初の Tick に歩き始め、短く押して向くだけの操作ができないので 2 以上。
+        /// </summary>
+        public int TurnTicks = 10;
 
         public FarmConfig Copy()
         {
@@ -90,7 +93,7 @@ namespace Game.Core
             Range(nameof(PlantCost), PlantCost, 0, 9999);
             Range(nameof(RainPercent), RainPercent, 0, 100);
             Range(nameof(StepTicks), StepTicks, 1, 120);
-            Range(nameof(TurnTicks), TurnTicks, 1, 120);
+            Range(nameof(TurnTicks), TurnTicks, 2, 120);
 
             if (Crops == null || Crops.Length != CropCount)
             {

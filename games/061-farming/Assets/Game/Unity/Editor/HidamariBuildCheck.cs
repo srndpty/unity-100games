@@ -7,7 +7,10 @@ using UnityEngine;
 
 namespace Game.Unity.Editor
 {
-    /// <summary>ビルドの直前に設定アセットを試合と同じ規則（Core・App の Validate）で検証し、範囲の外ならビルドを止める。</summary>
+    /// <summary>
+    /// ビルドの直前に設定アセットを試合と同じ規則（Core・App の Validate）と製品の成り立ち（<see cref="Game.App.Playability"/>）で検証し、
+    /// 範囲の外・遊べない設定（操縦役が目標に届かない）ならビルドを止める。
+    /// </summary>
     public sealed class HidamariBuildCheck : IPreprocessBuildWithReport
     {
         public const string SettingsPath = "Assets/Game/Unity/HidamariSettings.asset";
@@ -29,12 +32,14 @@ namespace Game.Unity.Editor
             try
             {
                 settings.Validate();
-                return null;
             }
             catch (InvalidOperationException e)
             {
                 return $"設定の検証に失敗しました（{SettingsPath}）\n{e.Message}";
             }
+
+            var pilot = Game.App.Playability.CheckByPilot(settings.ToConfig());
+            return pilot.Count == 0 ? null : $"設定では目標に届きません（{SettingsPath}）\n" + string.Join("\n", pilot);
         }
     }
 }

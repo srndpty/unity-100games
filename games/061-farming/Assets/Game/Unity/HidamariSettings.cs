@@ -39,7 +39,7 @@ namespace Game.Unity
         public int StepTicks = 8;
 
         [Tooltip("違う方向を押したとき、この Tick 押し続けたら歩き始める（短く押すと向くだけ）")]
-        public int TurnTicks = 4;
+        public int TurnTicks = 10;
 
         [Header("画面")]
         [Tooltip("案内（拒否の理由など）を出しておく Tick")]
@@ -70,8 +70,12 @@ namespace Game.Unity
         public void Validate()
         {
             var errors = new List<string>();
-            errors.AddRange(ToConfig().Validate());
+            var config = ToConfig();
+            errors.AddRange(config.Validate());
             errors.AddRange(ToFlowSettings().Validate());
+
+            // 製品として遊べるか（最初の日に植えられる・買える種がある）。目標に届くかは、ビルド前の検証で操縦役を走らせて確かめる
+            if (errors.Count == 0) { errors.AddRange(Playability.Check(config)); }
 
             // 画面の HUD は 7 日の帳簿を 1 列に並べる大きさ
             if (Days > 7) { errors.Add($"Days は画面の帳簿の大きさに合わせて 7 まで（{Days}）"); }

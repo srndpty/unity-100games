@@ -8,6 +8,8 @@ namespace Game.App
     /// 操縦役（撮影・テスト用）。画面を見て、人間と同じ意図（キーの押下・解放）を Flow に送る。
     /// 朝に 1 日の段取り（収穫 → 水やり → 種を買う → 耕して植える → 出荷 → 寝る）を決め、1 つずつ人物を歩かせて行う。
     /// 1 Tick に 1 回 <see cref="Drive"/> を呼び、その後で Flow の Tick を進める。
+    /// 使う・道具の切り替え・購入は、送った後に期待した事後条件（耕した・まいた作物・水・収穫物の数・出荷箱・店が開いた・種の数）を確かめてから次へ進む。
+    /// <see cref="AwaitTicks"/> の間に成り立たなければ理由を <see cref="Failures"/> に記録し、その日の段取りを今の状態から作り直す（寝るのに失敗しても止まらない）。
     /// </summary>
     public sealed class Autopilot
     {
@@ -22,7 +24,7 @@ namespace Game.App
 
         private readonly struct Job
         {
-            public Job(JobKind kind, int x = 0, int y = 0, Dir dir = Dir.Down, int arg = 0, int count = 0)
+            public Job(JobKind kind, int x = 0, int y = 0, Dir dir = Dir.Down, int arg = 0, int count = 0, EventKind expect = EventKind.Rejected)
             {
                 Kind = kind;
                 X = x;
@@ -30,22 +32,40 @@ namespace Game.App
                 Dir = dir;
                 Arg = arg;
                 Count = count;
+                Expect = expect;
             }
 
             public JobKind Kind { get; }
+
+            /// <summary>歩く行き先。使うときは対象の畑のマス。</summary>
             public int X { get; }
             public int Y { get; }
             public Dir Dir { get; }
+
+            /// <summary>道具・種の種類・まく作物。</summary>
             public int Arg { get; }
             public int Count { get; }
+
+            /// <summary>使ったときに起きるはずの操作（耕す・まく・水・収穫・出荷・寝る・店を開く）。</summary>
+            public EventKind Expect { get; }
         }
 
+        /// <summary>送った操作の事後条件を確かめる猶予（Tick）。意図は次の Tick に当たるので、数 Tick あれば足りる。</summary>
+        public const int AwaitTicks = 8;
+
         private readonly Queue<Job> _jobs = new();
+        private readonly List<string> _failures = new();
         private Action<Intent> _send = _ => { };
         private InputButton? _held;
         private int _plannedSerial = -1;
         private int _plannedDay;
-        private bool _bought;
+        private bool _awaiting;
+        private long _sentTick;
+        private int _awaitDrives;
+        private Plot _before;
+        private int _beforeCount;
+        private readonly int[] _beforeProduce = new int[FarmConfig.CropCount];
+        private bool _buying;
 
         /// <summary>結果の画面で「もう一度」を選ぶ（既定は止まる）。</summary>
         public bool Replay { get; set; }
@@ -56,11 +76,38 @@ namespace Game.App
         /// <summary>送った意図の数（テストの確認用）。</summary>
         public int Sent { get; private set; }
 
+        /// <summary>期待した結果にならなかった操作の理由（テストは空であることを確かめる）。</summary>
+        public IReadOnlyList<string> Failures => _failures;
+
+        /// <summary>事後条件を確かめて進んだ操作の数。</summary>
+        public int Confirmed { get; private set; }
+
+        /// <summary>植える作物を固定する（-1 なら日ごとに <see cref="BestCrop"/> で選ぶ）。作物の比較の実験用。</summary>
+        public int FixedCrop { get; set; } = -1;
+
+        // ---- 比較の実験用の集計（試合をまたいで足していく） ----
+
+        public int Harvests { get; private set; }
+        public int Planted { get; private set; }
+
+        /// <summary>寝るまでに使った体力の合計。</summary>
+        public long EnergyUsed { get; private set; }
+
+        /// <summary>寝たときに残っていた体力の合計。</summary>
+        public long EnergyLeft { get; private set; }
+
+        /// <summary>歩いていた Tick の数。</summary>
+        public long WalkTicks { get; private set; }
+
+        /// <summary>結果の時点で、実らないまま・収穫しないまま畑に残った作物の数。</summary>
+        public int Wasted { get; private set; }
+
         /// <summary>画面を見て意図を送る。<paramref name="send"/> を省くと Flow に直接積む（PlayMode は仮想キーボードのキーに変える）。</summary>
         public void Drive(FarmFlow flow, Action<Intent>? send = null)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             _send = send ?? flow.Enqueue;
+            Count(flow);
             switch (flow.Screen)
             {
                 case FlowScreen.Title:
@@ -87,31 +134,182 @@ namespace Game.App
             }
         }
 
+        private int _countedNight = -1;
+        private int _countedResult = -1;
+        private int _lastEnergy;
+
+        private void Count(FarmFlow flow)
+        {
+            var s = flow.State;
+            if (s == null) { return; }
+            if (flow.Screen == FlowScreen.Farm)
+            {
+                _lastEnergy = s.Energy;
+                if (s.Farmer.StepLeft > 0) { WalkTicks++; }
+            }
+            else if (flow.Screen == FlowScreen.Night && flow.LastNight != null && _countedNight != (flow.Serial * 16) + flow.LastNight.Day)
+            {
+                _countedNight = (flow.Serial * 16) + flow.LastNight.Day;
+                EnergyUsed += s.Rules.MaxEnergy - _lastEnergy;
+                EnergyLeft += _lastEnergy;
+            }
+            else if (flow.Screen == FlowScreen.Result && _countedResult != flow.Serial)
+            {
+                _countedResult = flow.Serial;
+                foreach (var (x, y) in FieldCells())
+                {
+                    if (s.PlotAt(x, y).HasCrop) { Wasted++; }
+                }
+            }
+        }
+
         private void Forget()
         {
             _jobs.Clear();
             _held = null;
             _plannedSerial = -1;
+            _plannedDay = 0;
+            _awaiting = false;
+            _buying = false;
+            _awaitDrives = 0;
         }
+
+        /// <summary>送った操作が効いたか待つ。効いたら次へ、猶予を過ぎたら失敗を記録して段取りを作り直す。まだなら true（今回は何も送らない）。</summary>
+        private bool Await(FarmFlow flow, FarmState s, Job job)
+        {
+            if (!_awaiting) { return false; }
+            if (Done(flow, s, job))
+            {
+                _awaiting = false;
+                _jobs.Dequeue();
+                Confirmed++;
+                if (job.Expect == EventKind.Harvested) { Harvests++; }
+                if (job.Expect == EventKind.Planted) { Planted++; }
+                return false;
+            }
+
+            _awaitDrives++;
+            if (s.Tick - _sentTick <= AwaitTicks && _awaitDrives <= AwaitTicks) { return true; }
+            _awaiting = false;
+            Fail(flow, s, $"{s.Day} 日目 Tick {s.Tick}：{Describe(job)}が効きません（{flow.Notice}）");
+            return true;
+        }
+
+        private void Send(FarmFlow flow, FarmState s, InputButton button)
+        {
+            Tap(flow, button);
+            _awaiting = true;
+            _sentTick = s.Tick;
+            _awaitDrives = 0;
+            _before = s.PlotAt(_jobs.Peek().X, _jobs.Peek().Y);
+            _beforeCount = s.SeedCount(_jobs.Peek().Arg);
+            for (int c = 0; c < FarmConfig.CropCount; c++) { _beforeProduce[c] = s.ProduceCount(c); }
+        }
+
+        /// <summary>事後条件。</summary>
+        private bool Done(FarmFlow flow, FarmState s, Job job)
+        {
+            var p = s.PlotAt(job.X, job.Y);
+            switch (job.Kind)
+            {
+                case JobKind.Tool:
+                    return s.Tool == (Tool)job.Arg;
+                case JobKind.Shop:
+                    return flow.Screen == FlowScreen.Shop;
+                case JobKind.Use:
+                    switch (job.Expect)
+                    {
+                        case EventKind.Tilled: return p.Tilled;
+                        case EventKind.Planted: return p.HasCrop && p.Crop == job.Arg && p.Growth == 0;
+                        case EventKind.Watered: return p.Watered;
+                        case EventKind.Harvested:
+                            return _before.HasCrop && s.ProduceCount(_before.Crop) == _beforeProduce[_before.Crop] + 1 && !p.IsMature(s.Rules);
+                        case EventKind.Shipped:
+                            for (int c = 0; c < FarmConfig.CropCount; c++)
+                            {
+                                if (s.ProduceCount(c) != 0 || (_beforeProduce[c] > 0 && s.BinCount(c) < _beforeProduce[c])) { return false; }
+                            }
+
+                            return true;
+                        default:
+                            // 寝る：成り立てば夜の報告に移り、翌朝に段取りを作り直すので、ここで同じ日の農場にいるのは効いていないとき
+                            return false;
+                    }
+
+                default:
+                    return true;
+            }
+        }
+
+        private void Fail(FarmFlow flow, FarmState s, string why)
+        {
+            _failures.Add(why);
+            Release(flow);
+            _jobs.Clear();
+            Plan(s);
+        }
+
+        private static string Describe(Job job) => job.Kind switch
+        {
+            JobKind.Tool => $"道具 {(Tool)job.Arg} への切り替え",
+            JobKind.Shop => "種屋を開く操作",
+            _ => job.Expect switch
+            {
+                EventKind.Tilled => $"({job.X}, {job.Y}) を耕す操作",
+                EventKind.Planted => $"({job.X}, {job.Y}) に作物 {job.Arg} をまく操作",
+                EventKind.Watered => $"({job.X}, {job.Y}) に水をやる操作",
+                EventKind.Harvested => $"({job.X}, {job.Y}) の収穫",
+                EventKind.Shipped => "出荷",
+                _ => "寝る操作",
+            },
+        };
 
         private void DriveShop(FarmFlow flow)
         {
-            if (_jobs.Count == 0 || _jobs.Peek().Kind != JobKind.Shop || _bought)
+            var s = flow.State!;
+            if (_jobs.Count == 0 || _jobs.Peek().Kind != JobKind.Shop)
             {
-                if (_jobs.Count > 0 && _jobs.Peek().Kind == JobKind.Shop) { _jobs.Dequeue(); }
-                _bought = false;
                 Tap(flow, InputButton.Cancel);
                 return;
             }
 
             var job = _jobs.Peek();
+            if (_awaiting)
+            {
+                // 種屋を開く操作が効いた（店の画面にいる）
+                _awaiting = false;
+                Confirmed++;
+            }
+
+            if (_buying)
+            {
+                if (s.SeedCount(job.Arg) == _beforeCount + job.Count)
+                {
+                    _buying = false;
+                    Confirmed++;
+                    _jobs.Dequeue();
+                    Tap(flow, InputButton.Cancel);
+                    return;
+                }
+
+                if (++_awaitDrives <= AwaitTicks) { return; }
+                _buying = false;
+                _failures.Add($"{s.Day} 日目：種 {job.Arg} を {job.Count} 個買えません（{flow.Notice}）");
+                _jobs.Clear();
+                Tap(flow, InputButton.Cancel); // 農場に戻ると今の状態から段取りを作り直す
+                _plannedSerial = -1;
+                return;
+            }
+
             if (flow.ShopCursor != job.Arg) { Tap(flow, InputButton.Down); }
             else if (flow.ShopCount < job.Count) { Tap(flow, InputButton.NextSeed); }
             else if (flow.ShopCount > job.Count) { Tap(flow, InputButton.PrevSeed); }
             else
             {
                 Tap(flow, InputButton.Use);
-                _bought = true;
+                _buying = true;
+                _awaitDrives = 0;
+                _beforeCount = s.SeedCount(job.Arg);
             }
         }
 
@@ -121,13 +319,24 @@ namespace Game.App
             {
                 Release(flow);
                 _jobs.Clear();
+                _awaiting = false;
+                _buying = false;
                 Plan(s);
                 _plannedSerial = flow.Serial;
                 _plannedDay = s.Day;
             }
 
-            if (_jobs.Count == 0) { return; }
+            if (_jobs.Count == 0)
+            {
+                // 段取りの最後は寝る。農場に残っているのは段取りが尽きたとき
+                Fail(flow, s, $"{s.Day} 日目：段取りが尽きました");
+                return;
+            }
+
             var job = _jobs.Peek();
+            if (Await(flow, s, job)) { return; }
+            if (_jobs.Count == 0) { return; }
+            job = _jobs.Peek();
             switch (job.Kind)
             {
                 case JobKind.Walk:
@@ -135,8 +344,8 @@ namespace Game.App
                     return;
                 case JobKind.Tool:
                     Release(flow);
-                    if (s.Tool != (Tool)job.Arg) { Tap(flow, job.Arg == 0 ? InputButton.ToolHoe : job.Arg == 1 ? InputButton.ToolCan : InputButton.ToolSeeds); }
-                    _jobs.Dequeue();
+                    if (s.Tool == (Tool)job.Arg) { _jobs.Dequeue(); }
+                    else { Send(flow, s, job.Arg == 0 ? InputButton.ToolHoe : job.Arg == 1 ? InputButton.ToolCan : InputButton.ToolSeeds); }
                     return;
                 case JobKind.Seed:
                     Release(flow);
@@ -144,25 +353,18 @@ namespace Game.App
                     else { _jobs.Dequeue(); }
                     return;
                 case JobKind.Use:
+                case JobKind.Shop:
                     if (s.Farmer.StepLeft > 0 || _held != null)
                     {
                         Release(flow);
                         return;
                     }
 
-                    Tap(flow, InputButton.Use);
-                    _jobs.Dequeue();
+                    // 店は台の前で使うと開く（店の画面で買って閉じる）
+                    Send(flow, s, InputButton.Use);
                     return;
                 default:
-                    // 店の台の前で使うと店が開く（店の画面で買って閉じる）
-                    if (s.Farmer.StepLeft > 0 || _held != null)
-                    {
-                        Release(flow);
-                        return;
-                    }
-
-                    Tap(flow, InputButton.Use);
-                    return;
+                    throw new InvalidOperationException($"未知の段取り {job.Kind}");
             }
         }
 
@@ -235,7 +437,7 @@ namespace Game.App
             if (OnlySleep)
             {
                 _jobs.Enqueue(new Job(JobKind.Walk, DayScheduler.Wake.X, DayScheduler.Wake.Y, Dir.Up));
-                _jobs.Enqueue(new Job(JobKind.Use));
+                _jobs.Enqueue(new Job(JobKind.Use, expect: EventKind.Slept));
                 return;
             }
 
@@ -246,7 +448,7 @@ namespace Game.App
             // 1. 実った作物を収穫する（体力 0）
             foreach (var (x, y) in cells)
             {
-                if (s.PlotAt(x, y).IsMature(r)) { WorkPlot(x, y, null); }
+                if (s.PlotAt(x, y).IsMature(r)) { WorkPlot(x, y, null, EventKind.Harvested); }
             }
 
             // 2. 育っている作物に水をやる（収穫した後に残る再収穫の作物も）
@@ -262,12 +464,12 @@ namespace Game.App
                 var p = s.PlotAt(x, y);
                 if (!p.HasCrop || p.Watered || harvested.Contains((x, y)) || energy < r.WaterCost) { continue; }
                 if (!WillMatureInTime(s, p)) { continue; }
-                WorkPlot(x, y, Tool.Can);
+                WorkPlot(x, y, Tool.Can, EventKind.Watered);
                 energy -= r.WaterCost;
             }
 
             // 3. 種を選んで買い、空いたマス（耕したマス → 未耕のマス）に植える
-            int crop = BestCrop(s);
+            int crop = FixedCrop >= 0 ? (r.Crop(FixedCrop).GrowDays <= r.Days - s.Day ? FixedCrop : -1) : BestCrop(s);
             if (crop >= 0)
             {
                 var rule = r.Crop(crop);
@@ -308,7 +510,7 @@ namespace Game.App
                 {
                     var (sx, sy) = Find(Ground.Shop);
                     _jobs.Enqueue(new Job(JobKind.Walk, sx - 1, sy, Dir.Right));
-                    _jobs.Enqueue(new Job(JobKind.Shop, arg: crop, count: Math.Min(99, buy)));
+                    _jobs.Enqueue(new Job(JobKind.Shop, sx, sy, arg: crop, count: Math.Min(99, buy)));
                 }
 
                 if (plant.Count > 0)
@@ -317,9 +519,9 @@ namespace Game.App
                     plant.Sort((a, b) => a.y != b.y ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
                     foreach (var c in plant)
                     {
-                        if (!c.tilled) { WorkPlot(c.x, c.y, Tool.Hoe); }
-                        WorkPlot(c.x, c.y, Tool.Seeds, walk: c.tilled);
-                        if (!(c.tilled && s.PlotAt(c.x, c.y).Watered)) { WorkPlot(c.x, c.y, Tool.Can, walk: false); }
+                        if (!c.tilled) { WorkPlot(c.x, c.y, Tool.Hoe, EventKind.Tilled); }
+                        WorkPlot(c.x, c.y, Tool.Seeds, EventKind.Planted, walk: c.tilled, crop: crop);
+                        if (!(c.tilled && s.PlotAt(c.x, c.y).Watered)) { WorkPlot(c.x, c.y, Tool.Can, EventKind.Watered, walk: false); }
                     }
                 }
             }
@@ -331,12 +533,12 @@ namespace Game.App
             {
                 var (bx, by) = Find(Ground.ShipBox);
                 _jobs.Enqueue(new Job(JobKind.Walk, bx - 1, by, Dir.Right));
-                _jobs.Enqueue(new Job(JobKind.Use));
+                _jobs.Enqueue(new Job(JobKind.Use, bx, by, expect: EventKind.Shipped));
             }
 
             // 5. 寝る
             _jobs.Enqueue(new Job(JobKind.Walk, DayScheduler.Wake.X, DayScheduler.Wake.Y, Dir.Up));
-            _jobs.Enqueue(new Job(JobKind.Use));
+            _jobs.Enqueue(new Job(JobKind.Use, expect: EventKind.Slept));
         }
 
         private static bool HasMature(FarmState s)
@@ -349,18 +551,20 @@ namespace Game.App
             return false;
         }
 
-        private void WorkPlot(int x, int y, Tool? tool, bool walk = true)
+        private void WorkPlot(int x, int y, Tool? tool, EventKind expect, bool walk = true, int crop = 0)
         {
             if (walk) { _jobs.Enqueue(new Job(JobKind.Walk, x, y + 1, Dir.Up)); }
-            if (tool != null) { _jobs.Enqueue(new Job(JobKind.Tool, arg: (int)tool.Value)); }
-            _jobs.Enqueue(new Job(JobKind.Use));
+            if (tool != null) { _jobs.Enqueue(new Job(JobKind.Tool, x, y, arg: (int)tool.Value)); }
+            _jobs.Enqueue(new Job(JobKind.Use, x, y, arg: crop, expect: expect));
         }
 
-        /// <summary>今から毎日水をやれば、最後の日までに（もう一度）実るか。</summary>
-        private static bool WillMatureInTime(FarmState s, Plot p)
+        /// <summary>
+        /// 今から毎日水をやれば、最後の日までに（もう一度）実るか。今日実っている再収穫の作物は今日収穫するので、収穫した後の残り（再収穫の日数）で数える。
+        /// </summary>
+        public static bool WillMatureInTime(FarmState s, Plot p)
         {
             var rule = s.Rules.Crop(p.Crop);
-            int nightsNeeded = p.Growth < rule.GrowDays ? rule.GrowDays - p.Growth : p.Regrow;
+            int nightsNeeded = p.Growth < rule.GrowDays ? rule.GrowDays - p.Growth : p.Regrow > 0 ? p.Regrow : rule.RegrowDays;
             return nightsNeeded <= s.Rules.Days - s.Day;
         }
 
