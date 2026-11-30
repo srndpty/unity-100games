@@ -1,0 +1,75 @@
+{
+    "Product": "KomanezumiDiner",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "8db436e20b9a4096b7a488966edb1056",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-30T15:52:52.1897945Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "開店から最初の組が怒って帰るまでは何もしない。その後は操縦役が人と同じクリックで予約する（列は 4 件まで）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "0b173ab8e1d139bf0ad79be346f7686741b186ef67f8b2352deed85f1af54dc8",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "ace33ea9ab2ae79601e0c61af6d3e95b56222c43ddf3ae7533b470f366b6c152",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_open.jpg",
+            "Sha256": "4c774add176d2e4d6e97320a9dc19f705827795a81037e33b5d203636ab57658",
+            "Note": "開店直後（行列の最初のお客さま） (tick=181, sales=0, hash=0x7394C59A)"
+        },
+        {
+            "File": "04_queue.jpg",
+            "Sha256": "2375b8be27beebd6759779cf0d120bb52a372d8af7cbb8ef3b6848998e847d07",
+            "Note": "混雑で行列ができ、待ちすぎた組の満足度が下がる（枠が赤）。先頭の組を選んで席を指す (tick=1854, sales=0, hash=0xFC1B8E85)"
+        },
+        {
+            "File": "05_angry.jpg",
+            "Sha256": "a94c4be2d83975923fec87e85b514e3558b8e88224fa9c889a5cc47af4845e58",
+            "Note": "満足度が 0 になった組（会社員）が払わずに帰る (tick=2315, sales=0, hash=0x850E8AD2)"
+        },
+        {
+            "File": "06_reserved.jpg",
+            "Sha256": "025ac6943ef750dee170de9882900367ebe926ee9904373b3bdff83200cc0752",
+            "Note": "予約の列（上の札と店の中の番号札） (tick=3660, sales=0, hash=0x9BF5ED1B)"
+        },
+        {
+            "File": "07_serving.jpg",
+            "Sha256": "67667416476474c5dd297d3094394b953e528a70b301dd5db7e0aad531b0ecf2",
+            "Note": "料理口の料理を席へ運ぶ (tick=3849, sales=0, hash=0xEDDD8FD0)"
+        },
+        {
+            "File": "08_rush.jpg",
+            "Sha256": "de5ca93619cf5ea1008c050e1145c4de158601d493a7574a711fbc2f88398c33",
+            "Note": "昼の山（料理人が作り、お客さまが食べる） (tick=7200, sales=150, hash=0xD160A5BF)"
+        },
+        {
+            "File": "09_pause.jpg",
+            "Sha256": "fa67c434f55c22ef42455f25471bac2109196f383d1ece1b63b4008ac012fb65",
+            "Note": "一時停止 (tick=7200, sales=150, hash=0xD160A5BF)"
+        },
+        {
+            "File": "10_closing.jpg",
+            "Sha256": "4ea4814be7ea57d7f8927f38a3efff9272df9d7b588f195bf6bbdabe03a67cb0",
+            "Note": "本日の営業終了（売上の確定） (tick=16512, sales=415, hash=0x840BFE9F)"
+        },
+        {
+            "File": "11_result.jpg",
+            "Sha256": "8cca1dafd48c5eccb772cc3652b5ddac61b61810bf1ff9e5ec95d8022d761737",
+            "Note": "結果（売上・星・内訳） (tick=16512, sales=415, hash=0x840BFE9F)"
+        }
+    ]
+}

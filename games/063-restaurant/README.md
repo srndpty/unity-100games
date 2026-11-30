@@ -2,9 +2,9 @@
 
 仕様書：[plan/games/063-restaurant.md](../../plan/games/063-restaurant.md)／実装計画：[plan/games/063-restaurant-implementation.md](../../plan/games/063-restaurant-implementation.md)
 
-状態：制作中（セッション 2：App）。
+状態：制作中（セッション 3：Playable）。
 
-給仕 1 人をマウスで動かす店の経営。客・席・料理口をクリックすると給仕の作業が予約の列に積まれ、給仕が順に歩いて片付けていく。料理人は自動。営業 1 日の売上が目標に届けば成功。参考作品からはメカニクスだけを採用し、名前・見た目・音は独自に作る。
+作品名は『こまねずみ食堂』（KOMANEZUMI DINER）。給仕 1 人をマウスで動かす店の経営。客・席・料理口をクリックすると給仕の作業が予約の列に積まれ、給仕が順に歩いて片付けていく。料理人は自動。営業 1 日の売上が目標に届けば成功。参考作品からはメカニクスだけを採用し、名前・見た目・音は独自に作る。
 
 ## 環境
 
@@ -102,6 +102,7 @@ dev capture 063  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 層 | 内容 |
 |---|---|
 | App | `DinerFlow`（タイトル・遊び方・営業・一時停止・営業終了・結果、時刻付きの意図、クリック → 対象 → 予約、組の選択、画面の版、フォーカス）、`Hostess`（操縦役：人と同じクリックを送り、受理を確かめる）、`Playability`（ビルド前の検証） |
+| Unity | `KomaGame`（マウスとキーを時刻付きの意図に、HUD のボタンを `worldBound` で照合）、`KomaStage`（Prefab：床と席の 1 枚絵・席ごとの客と料理と食器と吹き出しと満足度のゲージ・行列・料理口・給仕・案内中の組・料理人と鍋・予約の番号札・指している物の枠）、`KomaHud`（上の帯の予約の札・時計・売上、下の帯の案内、タイトル・遊び方・一時停止・営業終了・結果の内訳）、`KomaAudio`、`KomaSettings`（設定アセット）、`KomaCaptureScenario`、Editor（`KomaArtGenerator`・`KomaSceneBuilder`・`KomaBuildCheck`） |
 | Core | `DinerLayout`（配置・通路の節点グラフと全点対の最短経路・クリック判定の矩形）、`DinerConfig`（検証つき）、`ArrivalPlan`（来店予定）、`Party`（客の FSM）、`WaiterTask`（作業・予約・拒否の理由）、`Day`（1 日：予約の受付と列の整合・給仕・料理人・客・未精算の消去・帳簿・`Clone`・`StateHash`） |
 
 - 共通パッケージ：int-geometry の `Vec2i`・`Rect`・`RandomSeries`、tile-motion の `StateHash`。

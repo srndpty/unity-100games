@@ -302,8 +302,12 @@ namespace Game.App
                     case DayEventKind.Served: Cues.Serve++; break;
                     case DayEventKind.Paid: Cues.Pay++; break;
                     case DayEventKind.LeftAngry:
+                        Cues.Angry++;
+                        SetNotice("待ちきれずにお客さまが帰りました（お代はいただけません）");
+                        break;
                     case DayEventKind.TurnedAway:
                         Cues.Angry++;
+                        SetNotice("行列がいっぱいで、お客さまが入れずに帰りました");
                         break;
                     case DayEventKind.TaskExpired:
                         Cues.Reject++;
