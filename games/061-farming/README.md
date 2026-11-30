@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/061-farming.md](../../plan/games/061-farming.md)／実装計画：[plan/games/061-farming-implementation.md](../../plan/games/061-farming-implementation.md)
 
-状態：着手（セッション 3：Playable まで）。
+状態：検証待ち（2026-11-30）。[検証記録](evidence/README.md)。
 
 作品名は『ひだまり農園』（HIDAMARI FARM）。畑 1 枚を 7 日間耕して作物を育て、出荷して目標の所持金を目指す。参考作品からはメカニクスだけを採用し、名前・見た目・音は独自に作る。
 
@@ -128,11 +128,13 @@ dev capture 061  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|---|---|
 | Core（NUnit、.NET と Mono） | `Assets/Tests/Core/` | 73 | 題材固有 3 件（未播種の水やり・成熟前の収穫・夜の二重適用）、乱数の操作列で各朝のマスを素朴な数え方と照合、セーブの往復と全ての切り位置・1 文字の改変・矛盾した値の拒否、設定の境界、歩き、拒否が状態を変えない、終わった後の拒否、最終ハッシュの固定値 |
 | App（NUnit、.NET と Mono） | `Assets/Tests/App/` | 20 | 画面の流れ（タイトル・操作説明・一時停止・店のモーダル・夜の報告・結果・再プレイ）、セーブと続きから（作り直した Flow からも）、セーブの失敗・壊れたセーブの案内、フォーカス喪失、同じ時刻の入力列がフレームの間隔に依らず同じ結果、操縦役が全シードで目標に届く・何もしないと届かない・途中でやめた試合の後でも同じ結果・最終ハッシュの固定値 |
+| PlayMode（実シーン） | `Assets/Tests/Unity/HidamariSceneTests.cs` | 8 | Stage の照合とタイトルの表示、短く押すと向くだけ・押し続けると歩く、キーで種を買い耕しまいて水をやり寝ると翌朝に育った姿、操縦役が仮想キーボードだけで 7 日を終えて結果からもう一度、セーブしてタイトルへ → 続きからで土と作物の描画と HUD が一致、フォーカス喪失で一時停止、拒否の理由を下の帯に出す、タイトルの終了 |
 | save-text パッケージ | `packages/com.games100.save-text/Tests/` | 18 | 行の書式・チェックサム・版と指紋・数の書き方・ファイルの原子的な置換・失敗の注入 |
 
 ```
 dev test 061            # .NET
 dev test 061 -Unity     # Mono（EditMode、パッケージを含む）
+dev test 061 -Unity -Mode PlayMode
 ```
 
 ## 未実装範囲
