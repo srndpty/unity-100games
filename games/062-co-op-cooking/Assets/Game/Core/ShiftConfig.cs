@@ -10,7 +10,7 @@ namespace Game.Core
     public sealed class ShiftConfig
     {
         public const int TickRate = Units.TickRate;
-        public const long MaxScore = 999_999L;
+        public const long MaxScore = 99_999_999L;
 
         /// <summary>営業の長さ。この Tick 数を進めたら終わり、以後の提供は無効。</summary>
         public int DurationTicks = 180 * TickRate;
@@ -87,8 +87,10 @@ namespace Game.Core
                 e.Add($"星の得点は {nameof(TargetScore)}（{TargetScore}）＜ {nameof(TwoStarScore)}（{TwoStarScore}）＜ {nameof(ThreeStarScore)}（{ThreeStarScore}）の順にする");
             }
 
-            // 1 試合で出うる注文の数 × 1 皿の最大の点が得点の上限を超えない（long で数える）
-            var orders = (DurationTicks / (long)System.Math.Max(1, OrderIntervalTicks)) + MaxOrders + 1;
+            // 1 試合で出うる注文の数 × 1 皿の最大の点が得点の上限を超えない（long で数える）。
+            // 注文は間隔のほか「待っている注文が 0 になった Tick」にも出るので、間隔では数を抑えられない。
+            // 1 Tick に出る注文は 1 つまでなので、営業の Tick 数を上界にする
+            var orders = (long)DurationTicks;
             var perOrder = (long)System.Math.Max(System.Math.Max(SaladPoints, DonPoints), FishPoints) + TipMax + ExpirePenalty;
             if (orders * perOrder > MaxScore) { e.Add($"注文の数（{orders}）× 1 皿の点（{perOrder}）が得点の上限 {MaxScore} を超えます"); }
             return e;

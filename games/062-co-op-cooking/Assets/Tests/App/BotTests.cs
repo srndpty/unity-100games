@@ -49,12 +49,20 @@ namespace Game.App.Tests
                 // 判断の中で同じ注文・同じ組み立ての台を 2 体が持たない（059）
                 if (a.Order >= 0) { Assert.That(a.Order, Is.Not.EqualTo(b.Order)); }
                 if (a.Assembly >= 0) { Assert.That(a.Assembly, Is.Not.EqualTo(b.Assembly)); }
+
+                // 予定表が担当の唯一の情報源：1 注文 1 人・1 人 1 注文・待っている注文だけ（P2-3）
+                Assert.That(run.Brigade.Violation(run.Shift), Is.Null);
             });
             Assert.That(r.Served, Is.All.GreaterThanOrEqualTo(1), "3 レシピそれぞれを 1 回以上出す");
             Assert.That(r.Shift.Succeeded, Is.True, $"得点 {r.Shift.Score}");
             Assert.That(r.Bots[0]!.Failures, Is.Empty, string.Join(" / ", r.Bots[0]!.Failures));
             Assert.That(r.Bots[1]!.Failures, Is.Empty, string.Join(" / ", r.Bots[1]!.Failures));
             Assert.That(r.Bots[0]!.Presses, Is.GreaterThan(0));
+            foreach (var bot in r.Bots)
+            {
+                bot!.Next(r.Shift);
+                Assert.That(bot.Count(PressOutcome.Matched), Is.EqualTo(bot.Presses), "予約を守る 2 体では全ての押下が期待どおり");
+            }
             long sum = 0;
             foreach (var o in r.Shift.History) { sum += o.Points; }
             Assert.That(r.Shift.Score, Is.EqualTo(sum), "得点 ＝ 注文履歴の合計");
@@ -84,7 +92,7 @@ namespace Game.App.Tests
         {
             // 整数だけで書いているので .NET と Mono で一致する
             var r = Play(2026, 2);
-            Assert.That(r.Shift.StateHash(), Is.EqualTo(3744929686u));
+            Assert.That(r.Shift.StateHash(), Is.EqualTo(2490639396u));
         }
 
         [Test]

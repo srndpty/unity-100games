@@ -316,6 +316,116 @@ namespace Game.App.Tests
             Assert.That(Run(1.0 / 240), Is.EqualTo(expected));
         }
 
+        /// <summary>試合を始めた時刻 0 から、<paramref name="frame"/> 秒ごとに <paramref name="until"/> 秒まで進める。</summary>
+        private static CookFlow Clocked(FlowSettings settings, ShiftConfig? config = null)
+        {
+            var f = new CookFlow(config ?? new ShiftConfig(), 9, settings);
+            f.Press(0, InputButton.Confirm, 0, 0.0);
+            f.Advance(0.0);
+            Assert.That(f.Screen, Is.EqualTo(settings.ReadyTicks > 0 ? FlowScreen.Ready : FlowScreen.Kitchen));
+            return f;
+        }
+
+        [Test]
+        public void ReadyHandsOverToTheKitchenWithoutCountingTimeTwice()
+        {
+            var settings = new FlowSettings { ReadyTicks = 120 };
+            foreach (var frame in new[] { 1.0 / 30, 1.0 / 60, 1.0 / 144, 1.0 / 240 })
+            {
+                var f = Clocked(settings);
+                var target = (120 + 30 + 0.5) / 60.0;
+                for (var t = frame; t < target; t += frame) { f.Advance(t); }
+                f.Advance(target);
+                Assert.That(f.Screen, Is.EqualTo(FlowScreen.Kitchen));
+                Assert.That(f.Shift!.Tick, Is.EqualTo(30), $"よーい 120 Tick の後の 30 Tick だけ進む（{1 / frame:0} fps）");
+            }
+        }
+
+        [Test]
+        public void OneFrameNeverRunsMoreTicksThanTheLimitAcrossScreens()
+        {
+            var settings = new FlowSettings { ReadyTicks = 120, FinishTicks = 30, MaxTicksPerFrame = 8 };
+            var f = Clocked(settings, new ShiftConfig { DurationTicks = 120 });
+            var s = f.Shift!;
+            var shown = 0L;
+            for (var t = 0.25; t < 20; t += 0.25)
+            {
+                var before = s.Tick + f.PhaseTicksLeft;
+                var screen = f.Screen;
+                f.Advance(t);
+                if (screen == FlowScreen.Kitchen && f.Screen == FlowScreen.Kitchen) { Assert.That(s.Tick - (before - f.PhaseTicksLeft), Is.LessThanOrEqualTo(8)); }
+                shown = s.Tick;
+            }
+
+            Assert.That(shown, Is.EqualTo(120));
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Result));
+        }
+
+        [Test]
+        public void ScreenChangesHappenAtTheSameTimeAtAnyFrameRate()
+        {
+            var settings = new FlowSettings { ReadyTicks = 120, FinishTicks = 60 };
+            var config = new ShiftConfig { DurationTicks = 180 };
+            string Run(double frame)
+            {
+                var f = Clocked(settings, config);
+                var log = new System.Text.StringBuilder();
+                var sample = 0.25;
+                f.Enqueue(Intent.Press(0, InputButton.Up, 0, 2.05));
+                f.Enqueue(Intent.Release(0, InputButton.Up, 0, 2.6));
+                for (var t = frame; t < 7; t += frame)
+                {
+                    f.Advance(t);
+                    while (sample <= t)
+                    {
+                        log.Append($"{sample:0.00}:{f.Screen}:{f.Shift?.Tick}:{f.PhaseTicksLeft};");
+                        sample += 0.25;
+                    }
+                }
+
+                log.Append(f.Shift!.StateHash());
+                return log.ToString();
+            }
+
+            // 時刻の標本は、フレームの区切りがその時刻を越えた最初のフレームで取るので、細かいフレームどうしで比べる
+            var expected = Run(1.0 / 240);
+            Assert.That(Run(1.0 / 480), Is.EqualTo(expected));
+            Assert.That(Run(1.0 / 960), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void KeyPressedRightAfterReadyEndsInTheSameFrameIsKept()
+        {
+            var f = Clocked(new FlowSettings { ReadyTicks = 120 });
+            for (var k = 1; k <= 119; k++) { f.Advance((k + 0.5) / 60); }
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Ready));
+            var y = f.Shift!.Chefs[0].Body.Y;
+            f.Enqueue(Intent.Press(0, InputButton.Up, 0, 121.5 / 60));
+            f.Advance(125.5 / 60);
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Kitchen));
+            Assert.That(f.Shift!.Chefs[0].Body.Y, Is.GreaterThan(y), "よーいが終わった直後に押した移動が効く");
+        }
+
+        [Test]
+        public void QueuedGrabsAreDroppedWhenTheShiftEnds()
+        {
+            var f = new CookFlow(new ShiftConfig { DurationTicks = 120 }, 3, new FlowSettings { ReadyTicks = 0, FinishTicks = 30 });
+            Tap(f, 0, InputButton.Confirm);
+            f.StepTicks(119);
+            for (var i = 0; i < 2; i++)
+            {
+                f.Press(0, InputButton.Grab);
+                f.Release(0, InputButton.Grab);
+            }
+
+            f.StepTicks(1);
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Finish));
+            Assert.That(f.HumanInput(0).Grab, Is.False, "終わったら持ち越した押下を捨てる");
+            var hash = f.Shift!.StateHash();
+            f.StepTicks(30);
+            Assert.That(f.Shift!.StateHash(), Is.EqualTo(hash));
+        }
+
         [Test]
         public void TwoBotsThroughTheKeyPathReachTheTarget()
         {

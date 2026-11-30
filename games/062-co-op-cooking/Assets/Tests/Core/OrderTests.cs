@@ -138,6 +138,21 @@ namespace Game.Core.Tests
             Assert.That(s.Score, Is.Zero);
         }
 
+        [Test]
+        public void OrdersAreNotBoundedByTheIntervalAlone()
+        {
+            // 待ち時間 1 Tick：期限切れで待つ注文が 0 になった Tick ごとに次が出る。注文の数の上界は間隔ではなく営業の Tick 数
+            var c = Lab.Config();
+            c.DurationTicks = 600;
+            c.OrderLifetimeTicks = 1;
+            Assert.That(c.Validate(), Is.Empty);
+            var s = Lab.Create(1, c);
+            Lab.Wait(s, c.DurationTicks);
+            Assert.That(s.History.Count, Is.EqualTo(c.DurationTicks));
+            Assert.That(s.History.Count, Is.GreaterThan((c.DurationTicks / c.OrderIntervalTicks) + c.MaxOrders + 1));
+            Lab.CheckInvariants(s);
+        }
+
         [TestCase(1)]
         [TestCase(2)]
         [TestCase(3)]

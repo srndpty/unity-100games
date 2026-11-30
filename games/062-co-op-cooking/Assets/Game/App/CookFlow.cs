@@ -165,8 +165,9 @@ namespace Game.App
                 AdvanceTo(time);
                 if (time > _now) { _now = time; }
 
-                // その時刻までの Tick で画面が変わった（始まった・終わった）なら、この入力は前の画面で押したもの。残りも捨てる
-                if (Screen != screen)
+                // その時刻までの Tick で画面が変わった（終わった）なら、この入力は前の画面で押したもの。残りも捨てる。
+                // よーい → キッチンは同じ試合の続きなので捨てない（始まった直後に押した移動を失わない）
+                if (Screen != screen && !(screen == FlowScreen.Ready && Screen == FlowScreen.Kitchen))
                 {
                     _intents.Clear();
                     break;
@@ -233,7 +234,7 @@ namespace Game.App
             if (elapsed <= _ticksDone) { return; }
             var target = elapsed > long.MaxValue / 2 ? long.MaxValue / 2 : (long)elapsed;
             if (target - _ticksDone > _frameBudget) { _ticksDone = target - _frameBudget; }
-            while (_ticksDone < target && IsTicking)
+            while (_ticksDone < target && IsTicking && _frameBudget > 0)
             {
                 _ticksDone++;
                 _frameBudget--;
@@ -546,10 +547,15 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 画面を替える。よーい・キッチン・そこまでの間の移り変わりでは時計を初期化しない（1 本の時計を共有する）。
+        /// 時計を進めている途中（<see cref="AdvanceTo"/> の中）で画面が替わっても、同じ経過時間を二重に数えない。
+        /// </summary>
         private void SetScreen(FlowScreen screen)
         {
+            var continuous = IsTicking && screen is FlowScreen.Ready or FlowScreen.Kitchen or FlowScreen.Finish;
             Screen = screen;
-            RestartClock();
+            if (!continuous) { RestartClock(); }
             Version++;
         }
 

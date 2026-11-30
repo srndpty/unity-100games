@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace Game.Unity.Editor
 {
     /// <summary>
-    /// 床と台の 1 枚絵（既定のキッチンの地図から）、食材 13 種、皿、2 人 × 4 方向の人物、対象の枠、ゲージ、焦げの警告を
+    /// 床と台の 1 枚絵（既定のキッチンの地図と食材 PNG から）、皿、2 人 × 4 方向の人物、対象の枠、ゲージ、焦げの警告を
     /// 32 × 32 のドット絵の PNG で作り、スプライト（1 単位 = 32 px、点補間）として取り込む。既にある PNG は上書きしない。
     /// </summary>
     public static class FutariArtGenerator
@@ -41,12 +41,6 @@ namespace Game.Unity.Editor
             created |= Write(CursorFile, PaintCursor);
             created |= Write(GaugeFile, t => Rect(t, 0, 0, Size - 1, Size - 1, new Color32(255, 255, 255, 255)));
             created |= Write(WarnFile, PaintWarn);
-            for (var n = 0; n < book.NodeCount; n++)
-            {
-                var id = book.NodeId(n);
-                created |= Write(FoodFile(id), t => PaintFood(t, id, 0, 0, 1));
-            }
-
             for (var c = 0; c < 2; c++)
             {
                 for (var f = 0; f < FutariStage.Facings; f++)
@@ -64,10 +58,18 @@ namespace Game.Unity.Editor
             }
         }
 
-        private static bool Write(string file, Action<Texture2D> paint, int width = Size, int height = Size)
+        [MenuItem("Game/Rebuild Futari Floor")]
+        public static void RebuildFloor()
+        {
+            var book = FutariStage.Book;
+            Write(FloorFile, t => PaintFloor(t, book), StageLayout.Width * Size, StageLayout.Height * Size, overwrite: true);
+            AssetDatabase.ImportAsset(ArtDir + FloorFile);
+        }
+
+        private static bool Write(string file, Action<Texture2D> paint, int width = Size, int height = Size, bool overwrite = false)
         {
             var path = ArtDir + file;
-            if (File.Exists(path)) { return false; }
+            if (!overwrite && File.Exists(path)) { return false; }
             var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
             var pixels = new Color32[width * height];
             for (var i = 0; i < pixels.Length; i++) { pixels[i] = Clear; }
@@ -221,7 +223,7 @@ namespace Game.Unity.Editor
                             Frame(t, x0 + 1, y0 + 1, x0 + Size - 2, y0 + Size - 2, new Color32(96, 60, 32, 255));
                             Rect(t, x0 + 3, y0 + 3, x0 + Size - 4, y0 + 5, new Color32(120, 78, 42, 255));
                             var node = book.CrateNode(c);
-                            if (node >= 0) { PaintFood(t, book.NodeId(node), x0, y0 + 2, 1); }
+                            if (node >= 0) { StampFood(t, book.NodeId(node), x0, y0); }
                             break;
                     }
                 }
@@ -254,121 +256,32 @@ namespace Game.Unity.Editor
 
         // ---- 食材（32 × 32 の中、(ox, oy) からの位置に描く） ----
 
-        private static void PaintFood(Texture2D t, string id, int ox, int oy, int scale)
+        private static void StampFood(Texture2D floor, string id, int ox, int oy)
         {
-            _ = scale;
-            var red = new Color32(222, 52, 44, 255);
-            var redDark = new Color32(160, 30, 30, 255);
-            var green = new Color32(70, 170, 70, 255);
-            var greenDark = new Color32(36, 112, 44, 255);
-            var meat = new Color32(214, 98, 104, 255);
-            var fat = new Color32(250, 226, 220, 255);
-            var grilled = new Color32(150, 82, 40, 255);
-            var grillLine = new Color32(90, 46, 22, 255);
-            var burnt = new Color32(42, 34, 32, 255);
-            var fish = new Color32(120, 150, 186, 255);
-            var fishBelly = new Color32(220, 228, 236, 255);
-            var golden = new Color32(214, 152, 66, 255);
-            switch (id)
+            var path = ArtDir + FoodFile(id);
+            var icon = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            try
             {
-                case DefaultMenu.Tomato:
-                    Disc(t, ox + 16, oy + 14, 10, Outline);
-                    Disc(t, ox + 16, oy + 14, 9, red);
-                    Disc(t, ox + 13, oy + 17, 3, new Color32(250, 140, 130, 255));
-                    Rect(t, ox + 13, oy + 23, ox + 19, oy + 25, greenDark);
-                    Rect(t, ox + 15, oy + 25, ox + 16, oy + 28, greenDark);
-                    break;
-                case DefaultMenu.TomatoCut:
-                    for (var k = 0; k < 3; k++)
-                    {
-                        var cx = ox + 9 + (k * 7);
-                        Disc(t, cx, oy + 15, 6, redDark);
-                        Disc(t, cx, oy + 15, 5, red);
-                        Disc(t, cx, oy + 15, 2, new Color32(250, 200, 120, 255));
-                    }
+                if (!icon.LoadImage(File.ReadAllBytes(path)) || icon.width != Size || icon.height != Size)
+                {
+                    throw new InvalidDataException($"食材の PNG は {Size} × {Size} が必要です: {path}");
+                }
 
-                    break;
-                case DefaultMenu.Greens:
-                    Ellipse(t, ox + 16, oy + 14, 11, 9, greenDark);
-                    Ellipse(t, ox + 16, oy + 14, 10, 8, green);
-                    Rect(t, ox + 15, oy + 6, ox + 16, oy + 22, new Color32(190, 230, 160, 255));
-                    Rect(t, ox + 10, oy + 14, ox + 21, oy + 14, new Color32(150, 210, 120, 255));
-                    break;
-                case DefaultMenu.GreensCut:
-                    for (var k = 0; k < 5; k++)
+                for (var y = 0; y < Size; y++)
+                {
+                    for (var x = 0; x < Size; x++)
                     {
-                        var x = ox + 6 + (k * 4);
-                        Rect(t, x, oy + 8 + (k % 2 * 3), x + 2, oy + 21 - (k % 2 * 2), k % 2 == 0 ? green : greenDark);
+                        var pixel = icon.GetPixel(x, y);
+                        if (pixel.a == 0f) { continue; }
+                        var color = Color.Lerp(floor.GetPixel(ox + x, oy + y), pixel, pixel.a);
+                        color.a = 1f;
+                        floor.SetPixel(ox + x, oy + y, color);
                     }
-
-                    break;
-                case DefaultMenu.Meat:
-                    Ellipse(t, ox + 16, oy + 15, 12, 9, Outline);
-                    Ellipse(t, ox + 16, oy + 15, 11, 8, meat);
-                    Ellipse(t, ox + 20, oy + 17, 3, 2, fat);
-                    Rect(t, ox + 7, oy + 12, ox + 12, oy + 13, fat);
-                    break;
-                case DefaultMenu.MeatCut:
-                    for (var k = 0; k < 4; k++)
-                    {
-                        var x = ox + 6 + (k % 2 * 11);
-                        var y = oy + 7 + (k / 2 * 10);
-                        Rect(t, x, y, x + 8, y + 7, Outline);
-                        Rect(t, x + 1, y + 1, x + 7, y + 6, meat);
-                        Rect(t, x + 2, y + 4, x + 3, y + 5, fat);
-                    }
-
-                    break;
-                case DefaultMenu.MeatGrilled:
-                case DefaultMenu.MeatBurnt:
-                    {
-                        var body = id == DefaultMenu.MeatBurnt ? burnt : grilled;
-                        Ellipse(t, ox + 16, oy + 15, 12, 9, Outline);
-                        Ellipse(t, ox + 16, oy + 15, 11, 8, body);
-                        for (var k = 0; k < 4; k++) { Rect(t, ox + 8 + (k * 5), oy + 9, ox + 9 + (k * 5), oy + 21, id == DefaultMenu.MeatBurnt ? new Color32(20, 16, 16, 255) : grillLine); }
-                        if (id == DefaultMenu.MeatBurnt) { Rect(t, ox + 12, oy + 24, ox + 13, oy + 28, new Color32(120, 120, 120, 255)); }
-                        break;
-                    }
-
-                case DefaultMenu.Fish:
-                    Ellipse(t, ox + 14, oy + 15, 11, 6, Outline);
-                    Ellipse(t, ox + 14, oy + 15, 10, 5, fish);
-                    Ellipse(t, ox + 14, oy + 13, 8, 2, fishBelly);
-                    Rect(t, ox + 24, oy + 11, ox + 29, oy + 19, fish);
-                    Rect(t, ox + 7, oy + 16, ox + 8, oy + 17, Outline);
-                    break;
-                case DefaultMenu.FishCut:
-                    for (var k = 0; k < 2; k++)
-                    {
-                        var y = oy + 8 + (k * 9);
-                        Rect(t, ox + 6, y, ox + 26, y + 6, Outline);
-                        Rect(t, ox + 7, y + 1, ox + 25, y + 5, new Color32(240, 170, 150, 255));
-                        Rect(t, ox + 7, y + 1, ox + 25, y + 1, fishBelly);
-                    }
-
-                    break;
-                case DefaultMenu.FishGrilled:
-                case DefaultMenu.FishBurnt:
-                    {
-                        var body = id == DefaultMenu.FishBurnt ? burnt : golden;
-                        Ellipse(t, ox + 14, oy + 15, 11, 6, Outline);
-                        Ellipse(t, ox + 14, oy + 15, 10, 5, body);
-                        Rect(t, ox + 24, oy + 11, ox + 29, oy + 19, body);
-                        for (var k = 0; k < 3; k++) { Rect(t, ox + 9 + (k * 5), oy + 12, ox + 10 + (k * 5), oy + 18, id == DefaultMenu.FishBurnt ? new Color32(20, 16, 16, 255) : grillLine); }
-                        if (id == DefaultMenu.FishBurnt) { Rect(t, ox + 14, oy + 23, ox + 15, oy + 28, new Color32(120, 120, 120, 255)); }
-                        break;
-                    }
-
-                case DefaultMenu.Rice:
-                    Ellipse(t, ox + 16, oy + 10, 12, 6, new Color32(140, 70, 50, 255));
-                    Rect(t, ox + 4, oy + 10, ox + 28, oy + 13, new Color32(140, 70, 50, 255));
-                    Ellipse(t, ox + 16, oy + 15, 11, 7, new Color32(250, 250, 244, 255));
-                    Disc(t, ox + 12, oy + 17, 1, new Color32(220, 220, 210, 255));
-                    Disc(t, ox + 19, oy + 16, 1, new Color32(220, 220, 210, 255));
-                    break;
-                default:
-                    Disc(t, ox + 16, oy + 16, 8, new Color32(200, 0, 200, 255));
-                    break;
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(icon);
             }
         }
 
