@@ -1,0 +1,75 @@
+{
+    "Product": "FutariKitchen",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "1ad7f7b3bfc042eab1a6ddfded13db0f",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-30T13:07:44.8012495Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "2 人とも操縦役（注文を受け持ち、キーの押下・解放で動かす）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "452afb952a2e8d0fc9a01a52db5f9dc909194cd1f6dd48c8a670ff0939f604a8",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "e7eed9a6995c5bc6b305aabbdc0883d5f2e699062c00e592edc022e445ae79cd",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_ready.jpg",
+            "Sha256": "1d45dd3c45faf28224023d3dbd0e53531903afddcb277e1f19f285b839612da7",
+            "Note": "よーい（キッチンと最初の注文） (tick=0, score=0, hash=0xFA03E131)"
+        },
+        {
+            "File": "04_chop.jpg",
+            "Sha256": "4c7baffff56e526f33f5f42bdf53d4f9a66907a02c0baf11089c8a0d7924764b",
+            "Note": "まな板で切る（ゲージ） (tick=637, score=0, hash=0x92F7E862)"
+        },
+        {
+            "File": "05_grill.jpg",
+            "Sha256": "a5bb4e95ce848314bf8f387f1948694639cb8eedfb19c73a3babb9769d64a56c",
+            "Note": "コンロで焼く（ゲージ） (tick=967, score=0, hash=0x52A1A225)"
+        },
+        {
+            "File": "06_plating.jpg",
+            "Sha256": "def54f1779caa6518331b22b049a32c1ca7146a642fc8badfe31d642832676b7",
+            "Note": "作業台の皿に盛る (tick=1591, score=0, hash=0xE3001213)"
+        },
+        {
+            "File": "07_cooked.jpg",
+            "Sha256": "e0dd270705c8d1d3a00f7bc02d3b439eeadc3dd59d056040bb82a13972a93f37",
+            "Note": "焼き上がり（置いたままだと焦げる警告） (tick=1779, score=0, hash=0x46DEA055)"
+        },
+        {
+            "File": "08_served.jpg",
+            "Sha256": "fb464642a0d9202a06266f7a4d017cb50b5bd77a5bd884e77c8d38ec34318123",
+            "Note": "提供（注文 2） (tick=2013, score=36, hash=0x495F31D8)"
+        },
+        {
+            "File": "09_pause.jpg",
+            "Sha256": "c67693815159b3fbb5a5828d8dc2f4e028fb8b08be9dd0a1a4dc9fca1a3f0b99",
+            "Note": "一時停止 (tick=2013, score=36, hash=0x495F31D8)"
+        },
+        {
+            "File": "10_finish.jpg",
+            "Sha256": "d2283984e3ce6fc0889cd3a10cf6cfc6d7cfa4de2ef216ef4eb869d50ae3264d",
+            "Note": "そこまで（時間切れ） (tick=10800, score=418, hash=0x4D6A1EA7)"
+        },
+        {
+            "File": "11_result.jpg",
+            "Sha256": "54949db0e86326ce7cc237f32ca2be4a72fcaee6d969292768f721fc12b33daa",
+            "Note": "結果（得点・星・注文履歴） (tick=10800, score=418, hash=0x4D6A1EA7)"
+        }
+    ]
+}

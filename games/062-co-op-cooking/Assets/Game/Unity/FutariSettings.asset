@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28f7f6e3614f93545b2f0e7576a6020f, type: 3}
+  m_Name: FutariSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.FutariSettings
+  DurationTicks: 10800
+  ChefSpeed: 20
+  ChopTicks: 90
+  GrillTicks: 300
+  BurnTicks: 360
+  SaladPoints: 20
+  DonPoints: 30
+  FishPoints: 40
+  TipMax: 10
+  ExpirePenalty: 10
+  OrderIntervalTicks: 720
+  OrderLifetimeTicks: 3600
+  MaxOrders: 4
+  TargetScore: 200
+  TwoStarScore: 300
+  ThreeStarScore: 400
+  ReadyTicks: 120
+  FinishTicks: 120
+  NoticeTicks: 90
+  Volume: 0.05

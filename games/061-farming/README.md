@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/061-farming.md](../../plan/games/061-farming.md)／実装計画：[plan/games/061-farming-implementation.md](../../plan/games/061-farming-implementation.md)
 
-状態：検証待ち（2026-11-30）。[検証記録](evidence/README.md)。
+状態：完了（2026-11-30 人間の動作承認）。[検証記録](evidence/README.md)、[振り返り](retrospective.md)。
 
 作品名は『ひだまり農園』（HIDAMARI FARM）。畑 1 枚を 7 日間耕して作物を育て、出荷して目標の所持金を目指す。参考作品からはメカニクスだけを採用し、名前・見た目・音は独自に作る。
 
