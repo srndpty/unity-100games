@@ -103,6 +103,11 @@ namespace Game.Core
         private readonly List<int> _path;
         private readonly List<DayEvent> _events;
 
+        // 変わらない物（規則・店の配置・来店予定）の指紋。作るときに 1 回だけ求めてハッシュに混ぜる。
+        private readonly uint _rulesPrint;
+        private readonly uint _layoutPrint;
+        private readonly uint _arrivalsPrint;
+
         private Day(DinerLayout layout, DinerConfig config, int seed, IReadOnlyList<Arrival>? arrivals)
         {
             var errors = config.Validate(layout);
@@ -111,6 +116,9 @@ namespace Game.Core
             _config = config.Copy();
             Seed = seed;
             _arrivals = arrivals == null ? ArrivalPlan.Create(_config, seed) : CheckArrivals(arrivals, _config, layout);
+            _rulesPrint = _config.Fingerprint();
+            _layoutPrint = layout.Fingerprint();
+            _arrivalsPrint = ArrivalPlan.Fingerprint(_arrivals);
             _parties = new List<Party>();
             _queue = new List<int>();
             _tables = new TableState[layout.Tables.Count];
@@ -142,6 +150,9 @@ namespace Game.Core
             _config = o._config;
             Seed = o.Seed;
             _arrivals = o._arrivals;
+            _rulesPrint = o._rulesPrint;
+            _layoutPrint = o._layoutPrint;
+            _arrivalsPrint = o._arrivalsPrint;
             _parties = o._parties.ConvertAll(p => p.Copy());
             _queue = new List<int>(o._queue);
             _tables = (TableState[])o._tables.Clone();
@@ -553,6 +564,13 @@ namespace Game.Core
 
                 _path.AddRange(Layout.Route(from, target));
             }
+            else if (target < 0 && _path.Count > 0)
+            {
+                // 作業が無くなった（取り消し・客の退店）：辺の途中なら次の節点で止まり、節点の上ならその場で止まる。
+                var keep = _path[0];
+                _path.Clear();
+                if (WaiterPosition != Layout.Nodes[WaiterNode]) { _path.Add(keep); }
+            }
 
             var budget = _config.WaiterSpeed;
             while (budget > 0 && _path.Count > 0)
@@ -789,7 +807,19 @@ namespace Game.Core
             p.State = state;
             p.WaitedTicks = 0;
             p.TimerTicks = 0;
-            _tasks.RemoveAll(t => t.Party == p.Id);
+            for (var i = 0; i < _tasks.Count;)
+            {
+                var task = _tasks[i];
+                if (task.Party != p.Id)
+                {
+                    i++;
+                    continue;
+                }
+
+                _tasks.RemoveAt(i);
+                _events.Add(new DayEvent(DayEventKind.TaskExpired, task.Party, task.Table, task.Id, refusal: Refusal.PartyLeft));
+            }
+
             _events.Add(new DayEvent(state == PartyState.Angry ? DayEventKind.LeftAngry : DayEventKind.LeftAtClose, p.Id, p.Table));
             Revalidate();
         }
@@ -807,11 +837,13 @@ namespace Game.Core
 
             if (InsideCount > 0) { return; }
             IsClosed = true;
+            foreach (var task in _tasks) { _events.Add(new DayEvent(DayEventKind.TaskExpired, task.Party, task.Table, task.Id, refusal: Refusal.Closed)); }
             _tasks.Clear();
             _path.Clear();
             BusyTicks = 0;
             Hand = HandKind.None;
             HandParty = -1;
+            HandTable = -1;
             _events.Add(new DayEvent(DayEventKind.DayClosed, value: Sales));
         }
 
@@ -822,7 +854,10 @@ namespace Game.Core
             return n;
         }
 
-        /// <summary>以後の動きを決める状態のハッシュ。設定とシードも混ぜる。</summary>
+        /// <summary>
+        /// 以後の動きを決める状態のハッシュ。シードと、規則・店の配置・来店予定の指紋も混ぜる。
+        /// 出来事の列（<see cref="Events"/>：音と表示の元）は以後の動きを決めないので含めない。観測できる出来事の一致は別に確かめる。
+        /// </summary>
         public uint StateHash()
         {
             var h = TileMotion.StateHash.Start();
@@ -831,25 +866,16 @@ namespace Game.Core
             h.Mix(IsClosed);
             h.Mix(Sales);
             h.Mix(NextArrival);
-            h.Mix(_arrivals.Count);
             h.Mix(TurnedAway);
-            h.Mix(_config.OpenTicks);
-            h.Mix(_config.WaiterSpeed);
-            h.Mix(_config.ActionTicks);
-            foreach (var t in _config.Types)
-            {
-                h.Mix(t.GraceTicks);
-                h.Mix(t.DrainIntervalTicks);
-                h.Mix(t.BrowseTicks);
-                h.Mix(t.EatTicks);
-                h.Mix(t.CookTicks);
-                h.Mix(t.Price);
-                h.Mix(t.TipPercent);
-            }
-
+            h.Mix(_rulesPrint);
+            h.Mix(_layoutPrint);
+            h.Mix(_arrivalsPrint);
             h.Mix(_parties.Count);
             foreach (var p in _parties)
             {
+                h.Mix((int)p.Kind);
+                h.Mix(p.Size);
+                h.Mix(p.ArrivedTick);
                 h.Mix((int)p.State);
                 h.Mix(p.Satisfaction);
                 h.Mix(p.WaitedTicks);

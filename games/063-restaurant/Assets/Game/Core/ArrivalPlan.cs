@@ -58,6 +58,21 @@ namespace Game.Core
         }
 
         /// <summary>時刻 t の来店の間隔（ぶれを除く）。真ん中で最も短い。</summary>
+        /// <summary>来店予定の全ての時刻・タイプ・人数の指紋。</summary>
+        public static uint Fingerprint(IReadOnlyList<Arrival> arrivals)
+        {
+            var h = TileMotion.StateHash.Start();
+            h.Mix(arrivals.Count);
+            foreach (var a in arrivals)
+            {
+                h.Mix(a.Tick);
+                h.Mix((int)a.Kind);
+                h.Mix(a.Size);
+            }
+
+            return h.Value;
+        }
+
         public static int IntervalAt(DinerConfig config, int t)
         {
             var open = (long)config.OpenTicks;

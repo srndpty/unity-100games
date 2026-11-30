@@ -256,7 +256,10 @@ namespace Game.Unity.Tests
                 }
             }
 
+            hostess.Verify(Flow);
+            Assert.That(hostess.Pending, Is.False, "最後の予約も確かめた");
             Assert.That(hostess.Failures, Is.Empty, "仮想マウスのクリックが全て期待どおりの予約になる");
+            Assert.That(hostess.Accepted, Is.EqualTo(hostess.Sent));
             Assert.That(clicks, Is.GreaterThan(20));
             Assert.That(escortSeen && handSeen, Is.True, "案内中の組と運ぶ料理を描く");
             Assert.That(day.PaidCount, Is.GreaterThan(0));

@@ -41,6 +41,12 @@ namespace Game.Core
         NotDirty,
         TaskLocked,
         NothingToDo,
+
+        /// <summary>対象の組が帰った（作業の失効の理由）。</summary>
+        PartyLeft,
+
+        /// <summary>クリックした時に見えていた対象が、当てるまでに変わった（別の対象へ読み替えない）。</summary>
+        TargetChanged,
     }
 
     /// <summary>予約の依頼。<see cref="Party"/> と <see cref="Table"/> は種類ごとに使う方だけ意味を持つ（Clear は Party = -1）。</summary>

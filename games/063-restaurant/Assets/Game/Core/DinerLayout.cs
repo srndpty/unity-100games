@@ -126,6 +126,38 @@ namespace Game.Core
 
         public Vec2i Door { get; }
 
+        /// <summary>動きを決める配置（節点・通路・席・行列と料理口の枠の数）の指紋。</summary>
+        public uint Fingerprint()
+        {
+            var h = TileMotion.StateHash.Start();
+            h.Mix(Nodes.Count);
+            foreach (var n in Nodes)
+            {
+                h.Mix(n.X);
+                h.Mix(n.Y);
+            }
+
+            h.Mix(Edges.Count);
+            foreach (var (a, b) in Edges)
+            {
+                h.Mix(a);
+                h.Mix(b);
+            }
+
+            h.Mix(Tables.Count);
+            foreach (var t in Tables)
+            {
+                h.Mix(t.Center.X);
+                h.Mix(t.Center.Y);
+                h.Mix(t.Seats);
+                h.Mix(t.Node);
+            }
+
+            h.Mix(QueueSlots.Count);
+            h.Mix(PassSlots.Count);
+            return h.Value;
+        }
+
         public int MaxSeats
         {
             get

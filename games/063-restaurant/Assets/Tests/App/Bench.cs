@@ -44,6 +44,11 @@ namespace Game.App.Tests
             }
 
             Assert.That(day.IsClosed, Is.True);
+
+            // 最後の Tick に送った予約も照合する。送った数 ＝ 受理 ＋ 拒否 ＋ 取り違え ＋ 届かず（保留は 0）
+            hostess.Verify(flow);
+            Assert.That(hostess.Pending, Is.False, "最後の予約も確かめた");
+            Assert.That(hostess.Accepted + hostess.Rejected + hostess.Mismatched + hostess.Missing, Is.EqualTo(hostess.Sent));
             stats.Sales = day.Sales;
             stats.Paid = day.PaidCount;
             stats.Angry = day.AngryCount;

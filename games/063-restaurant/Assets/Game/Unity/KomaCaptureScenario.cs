@@ -115,6 +115,8 @@ namespace Game.Unity
 
             Run(() => flow.Screen == FlowScreen.Result, false, "結果");
             await Shoot("11_result", "結果（売上・星・内訳）");
+            hostess.Verify(flow);
+            if (hostess.Pending) { throw new InvalidOperationException("操縦役の最後の予約の結果が確かめられません"); }
             if (hostess.Failures.Count > 0) { throw new InvalidOperationException("操縦役の予約が期待どおりになりません：" + hostess.Failures[0]); }
         }
     }

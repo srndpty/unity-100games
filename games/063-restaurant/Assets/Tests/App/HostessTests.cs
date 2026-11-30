@@ -62,7 +62,7 @@ namespace Game.App.Tests
         {
             var s = Bench.Play(new DinerConfig(), 42);
             TestContext.WriteLine($"{s}・ハッシュ 0x{s.Hash:X8}");
-            Assert.That(s.Hash, Is.EqualTo(0x420A6F33u));
+            Assert.That(s.Hash, Is.EqualTo(0xF2ECD532u));
         }
 
         [Test]
@@ -80,11 +80,67 @@ namespace Game.App.Tests
                 flow.StepTicks(1);
             }
 
-            // 予約を送った直後に打ち切る
-            foreach (var x in hostess.Next(flow)) { flow.Enqueue(x); }
+            // 予約を送った直後（結果を確かめる前）に打ち切る
+            while (!hostess.Pending)
+            {
+                foreach (var x in hostess.Next(flow)) { flow.Enqueue(x); }
+                if (!hostess.Pending) { flow.StepTicks(1); }
+            }
+
+            Assert.That(hostess.Accepted, Is.GreaterThan(0));
+
+            // 別の Flow の 1 日も通し番号は 1 なので、1 日の参照で試合の替わりを見分ける。保留と集計は新しい 1 日で初めから
             var again = Bench.Play(new DinerConfig(), 5, hostess);
             Assert.That(again.Hash, Is.EqualTo(fresh));
             Assert.That(hostess.Failures, Is.Empty);
+            Assert.That(hostess.Accepted, Is.EqualTo(hostess.Sent), "集計は新しい 1 日の分だけ");
+        }
+
+        [Test]
+        public void LastReservationOnTheClosingTickIsVerified()
+        {
+            // 予約を送った Tick に閉店する 1 日：照合は営業の画面を抜けた後でも行う
+            var c = new DinerConfig { OpenTicks = 60, OvertimeTicks = 0 };
+            var flow = new DinerFlow(c, 1, new FlowSettings { ClosingTicks = 5 });
+            flow.StartScripted(Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2) }));
+            var hostess = new Hostess();
+            flow.StepTicks(59);
+            foreach (var x in hostess.Next(flow)) { flow.Enqueue(x); }
+            Assert.That(hostess.Pending, Is.True, "閉店の Tick に案内を送った");
+            flow.StepTicks(1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Closing));
+            Assert.That(hostess.Next(flow), Is.Empty);
+            Assert.That(hostess.Pending, Is.False);
+            Assert.That(hostess.Accepted, Is.EqualTo(1));
+            Assert.That(hostess.Sent, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void UndeliveredReservationIsCountedByTicksNotCalls()
+        {
+            var flow = new DinerFlow(new DinerConfig(), 3);
+            flow.StartScripted(Day.Scripted(new DinerConfig(), new[] { new Arrival(0, CustomerKind.Couple, 2) }));
+            flow.StepTicks(1);
+            var hostess = new Hostess();
+            Assert.That(hostess.Next(flow), Is.Not.Empty, "送ったが Flow に渡さない");
+
+            // Tick が進まない間は何度呼んでも待つ
+            for (var i = 0; i < Hostess.PendingLimit * 3; i++) { hostess.Verify(flow); }
+            Assert.That(hostess.Missing, Is.Zero);
+            flow.StepTicks(Hostess.PendingLimit + 1);
+            hostess.Verify(flow);
+            Assert.That(hostess.Missing, Is.EqualTo(1));
+            Assert.That(hostess.Failures, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void LookaheadIsValidated()
+        {
+            var hostess = new Hostess();
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => hostess.Lookahead = 0);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => hostess.Lookahead = Hostess.MaxLookahead + 1);
+            hostess.Lookahead = Hostess.MaxLookahead;
+            Assert.That(hostess.Lookahead, Is.EqualTo(Hostess.MaxLookahead));
         }
 
         [Test]
@@ -111,7 +167,7 @@ namespace Game.App.Tests
             Assert.That(Playability.CheckByHostess(new DinerConfig()), Is.Empty);
             var hard = new DinerConfig { TargetSales = 5000, TwoStarSales = 6000, ThreeStarSales = 7000 };
             var errors = Playability.CheckByHostess(hard);
-            Assert.That(errors.Count(e => e.Contains("目標", System.StringComparison.Ordinal)), Is.EqualTo(Playability.Seeds.Length));
+            Assert.That(errors.Count(e => e.Contains("目標", System.StringComparison.Ordinal)), Is.EqualTo(Playability.Seeds.Count));
             var calm = new DinerConfig { BaseIntervalTicks = 60 * 60, PeakIntervalTicks = 60 * 60, JitterTicks = 0 };
             Assert.That(Playability.CheckByHostess(calm).Any(e => e.Contains("行列", System.StringComparison.Ordinal)), Is.True, "混雑しない設定");
         }

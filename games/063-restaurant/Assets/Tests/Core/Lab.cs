@@ -156,6 +156,14 @@ namespace Game.Core.Tests
             }
 
             if (day.Hand == HandKind.Dish) { Assert.That(Inside(day.HandParty) && day.Parties[day.HandParty].Dish == DishState.Carried); }
+
+            // 手の物と、その組・席の記録の組み合わせ
+            switch (day.Hand)
+            {
+                case HandKind.None: Assert.That((day.HandParty, day.HandTable), Is.EqualTo((-1, -1)), "手が空"); break;
+                case HandKind.Dish: Assert.That(day.HandTable, Is.EqualTo(-1), "料理を持つ"); break;
+                default: Assert.That(day.HandParty == -1 && day.HandTable >= 0, Is.True, "食器を持つ"); break;
+            }
             foreach (var task in day.Tasks)
             {
                 if (task.Kind != TaskKind.Clear) { Assert.That(Inside(task.Party), $"作業 {task.Id} は店にいる組を指す"); }

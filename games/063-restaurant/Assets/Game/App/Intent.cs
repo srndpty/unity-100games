@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core;
 
 namespace Game.App
 {
@@ -32,10 +33,11 @@ namespace Game.App
     /// <summary>
     /// 入力の意図。<see cref="Time"/> は入力が起きた時刻（秒、<see cref="DinerFlow.Advance"/> に渡す時計と同じ）。NaN なら当てはめた時点。
     /// <see cref="Version"/> はメニューの項目を押したときの画面の版（違えば捨てる）。
+    /// 店のクリックは、ためた時点（押した時に描かれていた 1 日）で指していた組と作業を <see cref="Seen"/> に持つ（<see cref="DinerFlow.Enqueue"/> が付ける）。
     /// </summary>
     public readonly struct Intent : IEquatable<Intent>
     {
-        private Intent(IntentKind kind, InputKey key, int x, int y, int value, int version, double time)
+        private Intent(IntentKind kind, InputKey key, int x, int y, int value, int version, double time, bool seen = false, int seenParty = -1, TaskRequest seenRequest = default)
         {
             Kind = kind;
             Key = key;
@@ -44,6 +46,9 @@ namespace Game.App
             Value = value;
             Version = version;
             Time = time;
+            Seen = seen;
+            SeenParty = seenParty;
+            SeenRequest = seenRequest;
         }
 
         public IntentKind Kind { get; }
@@ -61,6 +66,18 @@ namespace Game.App
 
         public double Time { get; }
 
+        /// <summary>押した時に見えていた対象を持つか。</summary>
+        public bool Seen { get; }
+
+        /// <summary>押した時に、行列の枠・料理口の枠・席にいた組（空なら -1）。</summary>
+        public int SeenParty { get; }
+
+        /// <summary>押した時に、料理口・席のクリックで予約する作業。</summary>
+        public TaskRequest SeenRequest { get; }
+
+        /// <summary>押した時に見えていた対象を付けた写し。</summary>
+        public Intent WithSeen(int party, TaskRequest request) => new(Kind, Key, X, Y, Value, Version, Time, true, party, request);
+
         public static Intent Press(InputKey key, double time = double.NaN) => new(IntentKind.Key, key, 0, 0, 0, -1, time);
 
         public static Intent Select(int x, int y, double time = double.NaN) => new(IntentKind.Select, default, x, y, 0, -1, time);
@@ -75,13 +92,14 @@ namespace Game.App
         public bool IsPointer => Kind is IntentKind.Select or IntentKind.Back or IntentKind.CancelTask or IntentKind.MenuPick;
 
         public bool Equals(Intent other) =>
-            Kind == other.Kind && Key == other.Key && X == other.X && Y == other.Y && Value == other.Value && Version == other.Version && Time.Equals(other.Time);
+            Kind == other.Kind && Key == other.Key && X == other.X && Y == other.Y && Value == other.Value && Version == other.Version && Time.Equals(other.Time) &&
+            Seen == other.Seen && SeenParty == other.SeenParty && SeenRequest == other.SeenRequest;
 
         public override bool Equals(object? obj) => obj is Intent other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Kind, Key, X, Y, Value, Version, Time);
+        public override int GetHashCode() => HashCode.Combine(HashCode.Combine(Kind, Key, X, Y, Value, Version, Time), Seen, SeenParty, SeenRequest);
 
-        public override string ToString() => $"{Kind}({Key}, {X}, {Y}, {Value}, 版 {Version}, {Time})";
+        public override string ToString() => Seen ? $"{Kind}({Key}, {X}, {Y}, {Value}, 版 {Version}, {Time}, 組 {SeenParty}, {SeenRequest})" : $"{Kind}({Key}, {X}, {Y}, {Value}, 版 {Version}, {Time})";
 
         public static bool operator ==(Intent left, Intent right) => left.Equals(right);
 
@@ -120,7 +138,7 @@ namespace Game.App
         /// <summary>拒否の理由を出しておく Tick。</summary>
         public int NoticeTicks { get; set; } = 120;
 
-        /// <summary>「本日の営業終了」を出してから結果へ移るまでの Tick。</summary>
+        /// <summary>「本日の営業終了」を出してから結果へ移るまでの Tick。0 なら閉店した Tick に結果へ移る。</summary>
         public int ClosingTicks { get; set; } = 150;
 
         /// <summary>フォーカスが戻った時刻の前後この秒数に起きたクリックは捨てる（ウィンドウを選び直すクリック、010）。</summary>

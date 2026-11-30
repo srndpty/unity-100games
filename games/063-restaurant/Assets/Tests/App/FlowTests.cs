@@ -192,6 +192,177 @@ namespace Game.App.Tests
             Assert.That(flow.Notice, Is.Not.Empty);
         }
 
+        /// <summary>時計で 1 フレーム 1 Tick ずつ、時計の Tick <paramref name="to"/> まで進める。</summary>
+        private static void Frames(DinerFlow flow, int from, int to)
+        {
+            for (var k = from + 1; k <= to; k++) { flow.Advance(k / 60.0); }
+        }
+
+        /// <summary>行列の組 A（会社員 1 人、すぐ怒る）と B（家族 4 人）。A が帰る Tick を返す。</summary>
+        private static DinerFlow QueueOfTwo(out int leaveTick)
+        {
+            var c = new DinerConfig();
+            c.Type(CustomerKind.Worker).GraceTicks = 30;
+            c.Type(CustomerKind.Worker).DrainIntervalTicks = 1;
+            var flow = new DinerFlow(c, 1, new FlowSettings { MaxTicksPerFrame = 60 });
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Worker, 1), new Arrival(0, CustomerKind.Family, 4) });
+            var probe = day.Clone();
+            while (probe.Parties.Count == 0 || probe.Parties[0].State != PartyState.Angry) { probe.Step(); }
+            leaveTick = probe.Tick;
+            flow.StartScripted(day);
+            flow.Advance(0);
+            return flow;
+        }
+
+        [Test]
+        public void QueueClickSelectsThePartyThatWasShownEvenAfterItLeaves()
+        {
+            var flow = QueueOfTwo(out var leave);
+            var day = flow.Day!;
+            var l = day.Layout;
+
+            // 押した時（描いた 1 日）は枠 0 に A。当てる時刻までに A が帰って枠 0 が B になっても、B を選ばない
+            Frames(flow, 0, leave - 3);
+            Assert.That(day.Queue[0], Is.EqualTo(0));
+            flow.Enqueue(At(l.QueueSlots[0], (leave + 1.5) / 60.0));
+            flow.Advance((leave + 2) / 60.0);
+            Assert.That(day.Parties[0].State, Is.EqualTo(PartyState.Angry));
+            Assert.That(day.Queue[0], Is.EqualTo(1), "枠 0 は B");
+            Assert.That(flow.SelectedParty, Is.EqualTo(-1), "別の組へ読み替えない");
+            Assert.That(flow.LastResult, Is.EqualTo(Refusal.TargetChanged));
+            Assert.That(flow.Notice, Is.EqualTo(DinerFlow.RefusalText(Refusal.TargetChanged)));
+
+            // 続く席のクリックも B の案内にならない
+            flow.Enqueue(At(l.Tables[0].Center, (leave + 2.5) / 60.0));
+            flow.Advance((leave + 3) / 60.0);
+            Assert.That(day.Tasks, Is.Empty);
+        }
+
+        [Test]
+        public void QueueClickFollowsThePartyWhenTheQueueMovesUp()
+        {
+            var c = new DinerConfig();
+            var flow = new DinerFlow(c, 1, new FlowSettings { MaxTicksPerFrame = 60 });
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2), new Arrival(0, CustomerKind.Family, 4) });
+            flow.StartScripted(day);
+            flow.Advance(0);
+            flow.Advance(2 / 60.0);
+            var l = day.Layout;
+
+            // 組 0 を席へ案内する予約。給仕は案内の位置にいるので次の Tick に連れ出し、組 1 が枠 0 へ進む
+            flow.Enqueue(At(l.QueueSlots[0]));
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+
+            // 押した時は枠 1 に組 1。当てる前に組 0 が連れ出されて組 1 は枠 0 へ動くが、押した組 1 を選ぶ
+            flow.Enqueue(At(l.QueueSlots[1], 3.5 / 60.0));
+            flow.Advance(4 / 60.0);
+            Assert.That(day.Queue[0], Is.EqualTo(1));
+            Assert.That(flow.SelectedParty, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TableClickIsRefusedWhenItsWorkChangedBeforeItLands()
+        {
+            var c = new DinerConfig();
+            c.Type(CustomerKind.Couple).BrowseTicks = 1;
+            c.Type(CustomerKind.Couple).EatTicks = 1;
+            c.Type(CustomerKind.Couple).CookTicks = 1;
+            var flow = new DinerFlow(c, 1, new FlowSettings { MaxTicksPerFrame = 60 });
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2) });
+            flow.StartScripted(day);
+            var l = day.Layout;
+            flow.StepTicks(1);
+            flow.Enqueue(At(l.QueueSlots[0]));
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+            while (day.Parties[0].State != PartyState.WaitingOrder) { flow.StepTicks(1); }
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+            while (day.Parties[0].Dish != DishState.OnPass) { flow.StepTicks(1); }
+            flow.Enqueue(At(l.PassSlots[day.PassSlotOf(0)]));
+            flow.FlushIntents();
+            while (day.Parties[0].State != PartyState.WaitingCheck || day.BusyTicks > 0) { flow.StepTicks(1); }
+
+            // 会計を待つ組の席を押す（押した時は会計）。当てるまでに待ちきれずに帰ると、席は片付けに変わるが、片付けを予約しない
+            var p = day.Parties[0];
+            p.Satisfaction = 1;
+            p.WaitedTicks = c.Type(CustomerKind.Couple).GraceTicks - 6;
+            var probe = day.Clone();
+            while (probe.Parties[0].State == PartyState.WaitingCheck) { probe.Step(); }
+            var leave = probe.Tick;
+            flow.Advance(0);
+            var origin = day.Tick;
+            Assert.That(day.Parties[0].State, Is.EqualTo(PartyState.WaitingCheck));
+            flow.Enqueue(At(l.Tables[3].Center, (leave - origin + 1.5) / 60.0));
+            flow.Advance((leave - origin + 2) / 60.0);
+            Assert.That(day.Parties[0].State, Is.EqualTo(PartyState.Angry));
+            Assert.That(day.TableStateOf(3), Is.EqualTo(TableState.Dirty));
+            Assert.That(flow.LastResult, Is.EqualTo(Refusal.TargetChanged));
+            Assert.That(flow.LastRequest, Is.EqualTo(new TaskRequest(TaskKind.Checkout, 0, 3)), "押した時の作業");
+            Assert.That(day.Tasks, Is.Empty);
+        }
+
+        [Test]
+        public void TwoClicksOnATableInOneFrameReserveCheckoutThenClear()
+        {
+            var c = new DinerConfig();
+            c.Type(CustomerKind.Couple).BrowseTicks = 1;
+            c.Type(CustomerKind.Couple).EatTicks = 1;
+            c.Type(CustomerKind.Couple).CookTicks = 1;
+            var flow = new DinerFlow(c, 1);
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2) });
+            flow.StartScripted(day);
+            var l = day.Layout;
+            flow.StepTicks(1);
+            flow.Enqueue(At(l.QueueSlots[0]));
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+            while (day.Parties[0].State != PartyState.WaitingOrder) { flow.StepTicks(1); }
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+            while (day.Parties[0].Dish != DishState.OnPass) { flow.StepTicks(1); }
+            flow.Enqueue(At(l.PassSlots[day.PassSlotOf(0)]));
+            flow.FlushIntents();
+            while (day.Parties[0].State != PartyState.WaitingCheck || day.Tasks.Count > 0) { flow.StepTicks(1); }
+
+            // 同じ時点に描いた 1 日で 2 回押す：2 回目は 1 回目の会計の予約の後の作業（片付け）になる
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+            Assert.That(day.Tasks.Select(t => t.Kind), Is.EqualTo(new[] { TaskKind.Checkout, TaskKind.Clear }));
+        }
+
+        [Test]
+        public void CancelRecordsTheCanceledTaskId()
+        {
+            var flow = InService();
+            var day = flow.Day!;
+            var l = day.Layout;
+            flow.Enqueue(At(l.QueueSlots[0]));
+            flow.Enqueue(At(l.Tables[3].Center));
+            flow.FlushIntents();
+            Assert.That(flow.LastCanceledTask, Is.EqualTo(-1));
+            var id = day.Tasks[0].Id;
+            flow.Enqueue(Intent.CancelTask(id));
+            flow.FlushIntents();
+            Assert.That(flow.LastCanceledTask, Is.EqualTo(id));
+            Assert.That(flow.LastResult, Is.EqualTo(Refusal.None));
+        }
+
+        [Test]
+        public void ZeroClosingTicksGoesToTheResultOnTheClosingTick()
+        {
+            var c = new DinerConfig { OpenTicks = 60, OvertimeTicks = 0 };
+            var flow = new DinerFlow(c, 1, new FlowSettings { ClosingTicks = 0 });
+            flow.StartScripted(Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2) }));
+            flow.StepTicks(59);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Service));
+            flow.StepTicks(1);
+            Assert.That(flow.Day!.IsClosed, Is.True);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+        }
+
         [Test]
         public void PassClickReservesServeAndExpiryShowsNotice()
         {
@@ -325,7 +496,8 @@ namespace Game.App.Tests
                     var t = (flow.Day!.Tick + 0.5) / 60.0;
                     foreach (var i in hostess.Next(flow))
                     {
-                        var timed = i.Kind == IntentKind.Select ? Intent.Select(i.X, i.Y, t) : Intent.Back(t);
+                        // 押した時に見えていた対象も記録する（フレームの刻みに依らず同じ組・作業を指す）
+                        var timed = flow.Aimed(i.Kind == IntentKind.Select ? Intent.Select(i.X, i.Y, t) : Intent.Back(t));
                         record.Add(timed);
                         flow.Enqueue(timed);
                     }

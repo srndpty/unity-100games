@@ -9,72 +9,116 @@ namespace Game.App
     /// 操縦役（撮影・テスト・既定値の測定・ビルド前の検証で使う）。人と同じクリックの意図を Flow に送って予約する。
     /// 予約は列に <see cref="Lookahead"/> 件までにとどめ（先の状況の変化に合わせて選び直せるように）、
     /// 会計 → 配膳 → 注文 → 案内 → 片付けの優先度に、客の満足度の低さと給仕からの近さを加えて 1 件を選ぶ。
-    /// 送った予約は Flow の通し番号と結果で受理を確かめてから次を選ぶ（048・061）。届かない・拒否された・取り違えたは <see cref="Failures"/> に残す。
+    /// 送った予約は Flow の通し番号と結果で受理を確かめてから次を選ぶ（048・061）。照合（<see cref="Verify"/>）は選ぶ処理と分け、
+    /// 営業が終わった後にも呼べる。集計は 1 日（試合）ごとで、送った数 ＝ 受理 ＋ 拒否 ＋ 取り違え ＋ 届かず ＋ 保留中。
     /// </summary>
     public sealed class Hostess
     {
-        /// <summary>送った予約が Flow に届くまで待つ上限（Tick）。</summary>
+        /// <summary>送った予約が Flow に届くまで待つ上限（1 日の Tick の差）。</summary>
         public const int PendingLimit = 30;
 
         private readonly List<string> _failures = new();
+        private int _lookahead = 2;
         private TaskRequest _expect;
         private int _expectSubmitted = -1;
-        private int _pendingTicks;
+        private int _sentTick;
+        private Day? _day;
         private int _serial = -1;
 
-        /// <summary>列に積んでおく作業の数の上限。</summary>
-        public int Lookahead { get; set; } = 2;
+        /// <summary>列に積んでおく作業の数の上限（1〜<see cref="MaxLookahead"/>）。</summary>
+        public int Lookahead
+        {
+            get => _lookahead;
+            set
+            {
+                if (value < 1 || value > MaxLookahead) { throw new ArgumentOutOfRangeException(nameof(value), value, $"1〜{MaxLookahead}"); }
+                _lookahead = value;
+            }
+        }
 
-        /// <summary>期待どおりにならなかった予約。</summary>
+        /// <summary>予約の列の上限の最大（<see cref="DinerConfig.TaskCapacity"/> の検証の上限）。</summary>
+        public const int MaxLookahead = 12;
+
+        /// <summary>この 1 日で期待どおりにならなかった予約。</summary>
         public IReadOnlyList<string> Failures => _failures;
 
-        /// <summary>受理された予約の数。</summary>
+        /// <summary>この 1 日で送った予約。</summary>
+        public int Sent { get; private set; }
+
         public int Accepted { get; private set; }
 
-        /// <summary>試合が替わったら判断の状態を捨てる（023）。</summary>
+        public int Rejected { get; private set; }
+
+        /// <summary>別の予約が送られた。</summary>
+        public int Mismatched { get; private set; }
+
+        /// <summary>Flow に届かなかった。</summary>
+        public int Missing { get; private set; }
+
+        /// <summary>送った予約の結果をまだ確かめていない。</summary>
+        public bool Pending => _expectSubmitted >= 0;
+
+        /// <summary>1 日の判断の状態と集計を捨てる（023）。</summary>
         public void Reset()
         {
             _expectSubmitted = -1;
-            _pendingTicks = 0;
+            _sentTick = 0;
+            _day = null;
             _serial = -1;
+            _failures.Clear();
+            Sent = 0;
+            Accepted = 0;
+            Rejected = 0;
+            Mismatched = 0;
+            Missing = 0;
         }
 
-        /// <summary>今の画面で送る意図。営業中でなければ空。</summary>
-        public IReadOnlyList<Intent> Next(DinerFlow flow)
+        /// <summary>
+        /// 送った予約の結果を確かめる。試合（1 日の参照と Flow の通し番号）が替わっていたら、保留を捨てて集計を初めからにする。
+        /// 届いていなければ、営業中は Tick の差が <see cref="PendingLimit"/> を超えるまで待ち、営業が終わっていれば届かずに数える。
+        /// </summary>
+        public void Verify(DinerFlow flow)
         {
-            var list = new List<Intent>();
-            if (flow.Serial != _serial)
+            if (!ReferenceEquals(flow.Day, _day) || flow.Serial != _serial)
             {
                 Reset();
+                _day = flow.Day;
                 _serial = flow.Serial;
             }
 
-            if (flow.Screen != FlowScreen.Service || flow.Day == null) { return list; }
-            var day = flow.Day;
-            if (_expectSubmitted >= 0)
+            if (!Pending || _day == null) { return; }
+            if (flow.Submitted < _expectSubmitted)
             {
-                if (flow.Submitted < _expectSubmitted)
-                {
-                    if (++_pendingTicks <= PendingLimit) { return list; }
-                    _failures.Add($"Tick {day.Tick}：{_expect} が届かない");
-                }
-                else if (flow.Submitted > _expectSubmitted || flow.LastRequest != _expect)
-                {
-                    _failures.Add($"Tick {day.Tick}：{_expect} の代わりに {flow.LastRequest} が送られた");
-                }
-                else if (flow.LastResult != Refusal.None)
-                {
-                    _failures.Add($"Tick {day.Tick}：{_expect} が拒否された（{flow.LastResult}）");
-                }
-                else
-                {
-                    Accepted++;
-                }
-
-                _expectSubmitted = -1;
-                _pendingTicks = 0;
+                var serving = flow.Screen is FlowScreen.Service or FlowScreen.Paused;
+                if (serving && _day.Tick - _sentTick <= PendingLimit) { return; }
+                Missing++;
+                _failures.Add($"Tick {_day.Tick}：{_expect} が届かない");
+            }
+            else if (flow.Submitted > _expectSubmitted || flow.LastRequest != _expect || flow.LastCanceledTask >= 0)
+            {
+                Mismatched++;
+                _failures.Add($"Tick {_day.Tick}：{_expect} の代わりに {flow.LastRequest} が送られた");
+            }
+            else if (flow.LastResult != Refusal.None)
+            {
+                Rejected++;
+                _failures.Add($"Tick {_day.Tick}：{_expect} が拒否された（{flow.LastResult}）");
+            }
+            else
+            {
+                Accepted++;
             }
 
+            _expectSubmitted = -1;
+        }
+
+        /// <summary>今の画面で送る意図。前の予約の結果を確かめてから選ぶ。営業中でなければ空。</summary>
+        public IReadOnlyList<Intent> Next(DinerFlow flow)
+        {
+            var list = new List<Intent>();
+            Verify(flow);
+            if (Pending || flow.Screen != FlowScreen.Service || flow.Day == null) { return list; }
+            var day = flow.Day;
             if (day.IsClosed || day.Tasks.Count >= Math.Min(Lookahead, day.TaskCapacity)) { return list; }
             var choice = Choose(day);
             if (!choice.HasValue) { return list; }
@@ -93,6 +137,8 @@ namespace Game.App
 
             _expect = r;
             _expectSubmitted = flow.Submitted + 1;
+            _sentTick = day.Tick;
+            Sent++;
             return list;
         }
 
@@ -164,7 +210,7 @@ namespace Game.App
         /// <summary>列の作業を全て終えたときに給仕がいる節点。</summary>
         public static int EndNode(Day day)
         {
-            if (day.Tasks.Count == 0) { return day.Path.Count > 0 ? day.Path[0] : day.WaiterNode; }
+            if (day.Tasks.Count == 0) { return day.Path.Count > 0 ? day.Path[day.Path.Count - 1] : day.WaiterNode; }
             var last = day.Tasks[day.Tasks.Count - 1];
             var layout = day.Layout;
             return last.Kind switch

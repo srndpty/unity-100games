@@ -121,6 +121,40 @@ namespace Game.Core
 
         public CustomerTypeConfig Type(CustomerKind kind) => Types[(int)kind];
 
+        /// <summary>規則の全ての値の指紋（検証を通った設定に使う）。</summary>
+        public uint Fingerprint()
+        {
+            var h = TileMotion.StateHash.Start();
+            h.Mix(OpenTicks);
+            h.Mix(OvertimeTicks);
+            h.Mix(WaiterSpeed);
+            h.Mix(ActionTicks);
+            h.Mix(QueueCapacity);
+            h.Mix(TaskCapacity);
+            h.Mix(PassCapacity);
+            h.Mix(BaseIntervalTicks);
+            h.Mix(PeakIntervalTicks);
+            h.Mix(JitterTicks);
+            foreach (var t in Types)
+            {
+                h.Mix(t.MinSize);
+                h.Mix(t.MaxSize);
+                h.Mix(t.Weight);
+                h.Mix(t.GraceTicks);
+                h.Mix(t.DrainIntervalTicks);
+                h.Mix(t.BrowseTicks);
+                h.Mix(t.EatTicks);
+                h.Mix(t.CookTicks);
+                h.Mix(t.Price);
+                h.Mix(t.TipPercent);
+            }
+
+            h.Mix(TargetSales);
+            h.Mix(TwoStarSales);
+            h.Mix(ThreeStarSales);
+            return h.Value;
+        }
+
         /// <summary>範囲の外の値と、値の組み合わせの誤りを全て挙げる（空なら有効）。店の配置と合わせて検証する。</summary>
         public IReadOnlyList<string> Validate(DinerLayout layout)
         {

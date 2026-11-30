@@ -44,6 +44,43 @@ namespace Game.App
     }
 
     /// <summary>
+    /// クリックが指す対象（行列の枠の組・料理口の枠の料理の組・席をクリックして予約する作業）。
+    /// 押した時（ためた時）の対象と当てる時の対象を比べ、時刻まで Tick を進める間に変わったら別の物へ読み替えずに拒否する。
+    /// </summary>
+    internal readonly struct ClickAim
+    {
+        public ClickAim(ClickTarget target, int party, TaskRequest request)
+        {
+            Target = target;
+            Party = party;
+            Request = request;
+        }
+
+        public ClickTarget Target { get; }
+
+        /// <summary>行列の枠・料理口の枠にいた組（空なら -1）。</summary>
+        public int Party { get; }
+
+        /// <summary>席のクリックで予約する作業（組を選んでいないとき）。</summary>
+        public TaskRequest Request { get; }
+
+        public static ClickAim Of(Day day, ClickTarget target)
+        {
+            switch (target.Kind)
+            {
+                case ClickTargetKind.Queue:
+                    return new ClickAim(target, target.Index < day.Queue.Count ? day.Queue[target.Index] : -1, default);
+                case ClickTargetKind.Pass:
+                    return new ClickAim(target, day.PassAt(target.Index), day.ForPass(target.Index));
+                case ClickTargetKind.Table:
+                    return new ClickAim(target, day.PartyAt(target.Index), day.ForTable(target.Index));
+                default:
+                    return new ClickAim(target, -1, default);
+            }
+        }
+    }
+
+    /// <summary>
     /// 画面の流れと、クリックを給仕の作業の予約に変える窓口。
     /// 入力は意図の列にため、起きた時刻を含む Tick に効かせる（022・056）。時刻まで進めて画面が変わったら、その意図と残りを捨てる（060・061）。
     /// 一時停止・フォーカス喪失の間は Tick が止まる（044）。メニューの項目のクリックは押したときの画面の版と照合する（033・044）。
@@ -117,8 +154,11 @@ namespace Game.App
         /// <summary>送った予約・取り消しの数。</summary>
         public int Submitted { get; private set; }
 
-        /// <summary>最後に送った予約の依頼。</summary>
+        /// <summary>最後に送った予約の依頼（取り消しなら既定値）。</summary>
         public TaskRequest LastRequest { get; private set; }
+
+        /// <summary>最後に送った取り消しの作業の番号（予約なら -1）。</summary>
+        public int LastCanceledTask { get; private set; } = -1;
 
         /// <summary>最後に送った予約・取り消しの結果。</summary>
         public Refusal LastResult { get; private set; }
@@ -144,6 +184,8 @@ namespace Game.App
             Refusal.NotDirty => "その席に今やることはありません",
             Refusal.TaskLocked => "始めた作業は取り消せません",
             Refusal.NothingToDo => "ここに今やることはありません",
+            Refusal.PartyLeft => "お客さまが帰りました",
+            Refusal.TargetChanged => "押したときから様子が変わりました",
             _ => r.ToString(),
         };
 
@@ -170,11 +212,22 @@ namespace Game.App
 
         // ---- 入力 ----
 
-        /// <summary>意図をためる。フォーカスを失っている間に届いた意図は捨てる。</summary>
+        /// <summary>
+        /// 意図をためる。フォーカスを失っている間に届いた意図は捨てる。
+        /// 営業中の店のクリックには、今の 1 日（押した時に描かれていた状態）で指す組と作業を付ける（P2-1）。
+        /// </summary>
         public void Enqueue(Intent intent)
         {
             if (!HasFocus) { return; }
-            _intents.Enqueue(intent);
+            _intents.Enqueue(Aimed(intent));
+        }
+
+        /// <summary>店のクリックに、今の 1 日で指す組と作業を付けた写し（付いている・店のクリックでない・営業中でないならそのまま）。</summary>
+        public Intent Aimed(Intent intent)
+        {
+            if (intent.Seen) { return intent; }
+            var aim = AimOf(intent);
+            return aim.HasValue ? intent.WithSeen(aim.Value.Party, aim.Value.Request) : intent;
         }
 
         /// <summary>1 フレームの処理：たまった入力を起きた順に、その時刻までの Tick を進めてから当てはめ、最後に <paramref name="now"/>（秒）までの Tick を進める。</summary>
@@ -285,6 +338,9 @@ namespace Game.App
                 SetSelection(-1);
                 _phaseTicks = 0;
                 SetScreen(FlowScreen.Closing);
+
+                // 0 なら「本日の営業終了」を挟まず、閉店した Tick に結果へ移る
+                if (_settings.ClosingTicks == 0) { ToResult(); }
             }
         }
 
@@ -320,6 +376,13 @@ namespace Game.App
         }
 
         // ---- 内部：入力 ----
+
+        /// <summary>店のクリックが今の 1 日で指す対象（営業中の店のクリックでなければ null）。</summary>
+        private ClickAim? AimOf(Intent intent)
+        {
+            if (intent.Kind != IntentKind.Select || Screen != FlowScreen.Service || Day == null) { return null; }
+            return ClickAim.Of(Day, Resolve(Day.Layout, new Vec2i(intent.X, intent.Y)));
+        }
 
         private void ApplyOne(Intent intent)
         {
@@ -393,25 +456,40 @@ namespace Game.App
                     CancelTask(day, intent.Value);
                     return;
                 case IntentKind.Select:
-                    Select(day, Resolve(day.Layout, new Vec2i(intent.X, intent.Y)));
+                    var now = AimOf(intent)!.Value;
+                    Select(day, intent.Seen ? new ClickAim(now.Target, intent.SeenParty, intent.SeenRequest) : now, now);
                     return;
                 default:
                     return;
             }
         }
 
-        private void Select(Day day, ClickTarget target)
+        /// <summary>
+        /// クリックを当てる。<paramref name="seen"/> は押した時に見えていた対象、<paramref name="now"/> は当てる時の対象。
+        /// 行列は押した時の組を番号で選ぶ（前の組が帰って枠が詰まっても同じ組）。料理口と席は、押した時と同じ組・同じ作業のときだけ予約し、
+        /// 変わっていたら別の物へ読み替えずに拒否する。ただし押した時の作業がその後の自分の予約で済んでいる（予約済み）なら、
+        /// 今の作業を予約する（同じフレームに席を 2 回押して会計 → 片付けと予約できる）。
+        /// </summary>
+        private void Select(Day day, ClickAim seen, ClickAim now)
         {
+            var target = seen.Target;
             switch (target.Kind)
             {
                 case ClickTargetKind.Queue:
-                    if (target.Index >= day.Queue.Count)
+                    var party = seen.Party;
+                    if (party < 0)
                     {
                         SetSelection(-1);
                         return;
                     }
 
-                    var party = day.Queue[target.Index];
+                    if (day.Parties[party].State != PartyState.Queued)
+                    {
+                        SetSelection(-1);
+                        RefuseClick(default, Refusal.TargetChanged);
+                        return;
+                    }
+
                     if (SelectedParty == party)
                     {
                         SetSelection(-1);
@@ -429,15 +507,38 @@ namespace Game.App
                         return;
                     }
 
-                    Submit(day, day.ForTable(target.Index));
+                    SubmitSeen(day, seen, now);
                     return;
                 case ClickTargetKind.Pass:
-                    Submit(day, day.ForPass(target.Index));
+                    SubmitSeen(day, seen, now);
                     return;
                 default:
                     if (SelectedParty >= 0) { SetSelection(-1); }
                     return;
             }
+        }
+
+        private void SubmitSeen(Day day, ClickAim seen, ClickAim now)
+        {
+            if (seen.Party != now.Party || (seen.Request != now.Request && day.Check(seen.Request) != Refusal.AlreadyReserved))
+            {
+                RefuseClick(seen.Request, Refusal.TargetChanged);
+                return;
+            }
+
+            Submit(day, now.Request);
+        }
+
+        /// <summary>予約を送らずに拒否する（押した時から対象が変わった）。送った予約として数える。</summary>
+        private void RefuseClick(TaskRequest request, Refusal refusal)
+        {
+            Submitted++;
+            LastRequest = request;
+            LastCanceledTask = -1;
+            LastResult = refusal;
+            Version++;
+            Cues.Reject++;
+            SetNotice(RefusalText(refusal));
         }
 
         private bool Submit(Day day, TaskRequest request)
@@ -446,6 +547,7 @@ namespace Game.App
             var result = day.Reserve(request);
             Submitted++;
             LastRequest = request;
+            LastCanceledTask = -1;
             LastResult = result.Refusal;
             Collect(day, from);
             Version++;
@@ -466,6 +568,7 @@ namespace Game.App
             var refusal = day.Cancel(taskId);
             Submitted++;
             LastRequest = default;
+            LastCanceledTask = taskId;
             LastResult = refusal;
             Collect(day, from);
             Version++;

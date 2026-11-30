@@ -259,12 +259,164 @@ namespace Game.Core.Tests
         {
             var day = Day.Create(new DinerConfig(), seed);
             var rng = new RandomSeries(seed);
+            var reserved = new System.Collections.Generic.HashSet<int>();
+            var ended = new System.Collections.Generic.Dictionary<int, DayEventKind>();
+            var left = new System.Collections.Generic.HashSet<int>();
+            void Read()
+            {
+                foreach (var e in day.Events)
+                {
+                    if (e.Party >= 0) { Assert.That(left, Has.No.Member(e.Party), $"帰った組 {e.Party} を指す {e}"); }
+                    switch (e.Kind)
+                    {
+                        case DayEventKind.TaskReserved:
+                            Assert.That(reserved.Add(e.Task), Is.True);
+                            break;
+                        case DayEventKind.TaskDone:
+                        case DayEventKind.TaskCanceled:
+                        case DayEventKind.TaskExpired:
+                            Assert.That(reserved, Has.Member(e.Task));
+                            Assert.That(ended.ContainsKey(e.Task), Is.False, $"作業 {e.Task} の終わりは 1 回（{e.Kind}）");
+                            ended[e.Task] = e.Kind;
+                            break;
+                        case DayEventKind.LeftAngry:
+                        case DayEventKind.LeftAtClose:
+                            left.Add(e.Party);
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
+
             while (!day.IsClosed)
             {
                 Lab.Random(day, rng);
+                Read();
                 day.Step();
                 Lab.AssertInvariants(day);
             }
+
+            Read();
+            Assert.That(ended.Keys, Is.EquivalentTo(reserved), "予約した作業は全て、済んだ・取り消した・失効したのどれか 1 つで終わる");
+            Assert.That(ended.Values.Count(k => k == DayEventKind.TaskExpired), Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void TasksOfALeavingPartyExpireBeforeTheLeaveEvent()
+        {
+            // 組 0 は遠い席 2、組 1 は席 3。給仕が席 3 から席 2 へ注文を取りに歩く間に組 0 が帰る
+            var c = Lab.Fast();
+            foreach (var t in c.Types) { t.GraceTicks = 30000; }
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2), new Arrival(0, CustomerKind.Couple, 2) });
+            Lab.Run(day, d => d.Parties.Count == 2);
+            Lab.Must(day, Day.Seat(0, 2));
+            Lab.Must(day, Day.Seat(1, 3));
+            Lab.Run(day, d => d.Parties[0].State == PartyState.WaitingOrder && d.Tasks.Count == 0 && d.BusyTicks == 0);
+            var task = Lab.Must(day, day.ForTable(2)).TaskId;
+            Lab.Provoke(day, 0);
+            day.Step();
+            var events = day.Events.ToList();
+            var expired = events.FindIndex(e => e.Kind == DayEventKind.TaskExpired && e.Task == task);
+            var leftAt = events.FindIndex(e => e.Kind == DayEventKind.LeftAngry);
+            Assert.That(expired, Is.GreaterThanOrEqualTo(0), "帰った組の作業も失効の出来事を出す");
+            Assert.That(events[expired].Refusal, Is.EqualTo(Refusal.PartyLeft));
+            Assert.That(expired, Is.LessThan(leftAt), "帰った出来事より前");
+            Assert.That(day.Tasks, Is.Empty);
+        }
+
+        [Test]
+        public void ClosingWhileCarryingDishesEmptiesTheHand()
+        {
+            // 閉店後に組 0 が払って席 3 が片付け待ち、組 1 は会計待ち。食器を運んでいる間に組 1 が怒って帰り、1 日が終わる
+            var c = Lab.Fast();
+            foreach (var t in c.Types) { t.GraceTicks = 30000; }
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2), new Arrival(0, CustomerKind.Couple, 2) });
+            Lab.SeatAndWaitOrder(day, 3, 0);
+            Lab.SeatAndWaitOrder(day, 4, 1);
+            Lab.Must(day, day.ForTable(3));
+            Lab.Must(day, day.ForTable(4));
+            Lab.Run(day, d => d.Parties[0].Dish == DishState.OnPass && d.Parties[1].Dish == DishState.OnPass);
+            Lab.Must(day, day.ForPass(day.PassSlotOf(0)));
+            Lab.Must(day, day.ForPass(day.PassSlotOf(1)));
+            Lab.Run(day, d => d.Parties[0].State == PartyState.WaitingCheck && d.Parties[1].State == PartyState.WaitingCheck && d.IsAfterHours);
+            Lab.Must(day, day.ForTable(3));
+            Lab.Must(day, day.ForTable(3));
+            Lab.Run(day, d => d.Hand == HandKind.Dishes);
+            Assert.That(day.HandTable, Is.EqualTo(3));
+            Lab.Provoke(day, 1);
+            day.Step();
+            Assert.That(day.IsClosed, Is.True);
+            Assert.That((day.Hand, day.HandParty, day.HandTable), Is.EqualTo((HandKind.None, -1, -1)));
+            Assert.That(day.Events.Any(e => e.Kind == DayEventKind.TaskExpired && e.Refusal == Refusal.Closed), Is.True, "運んでいた片付けは閉店で失効");
+            Lab.AssertInvariants(day);
+        }
+
+        [Test]
+        public void CancelingTheLastTaskStopsTheWaiterAtTheNextNode([Values(false, true)] bool onNode, [Values(false, true)] bool byLeaving)
+        {
+            // 組 0 は席 2（節点 6）、組 1 は席 3（節点 2）。給仕は節点 2 から節点 6 へ注文を取りに歩く（2 → 3 → 4 → 5 → 6）
+            var c = Lab.Fast();
+            c.WaiterSpeed = 16;
+            foreach (var t in c.Types) { t.GraceTicks = 30000; }
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2), new Arrival(0, CustomerKind.Couple, 2) });
+            Lab.Run(day, d => d.Parties.Count == 2);
+            Lab.Must(day, Day.Seat(0, 2));
+            Lab.Must(day, Day.Seat(1, 3));
+            Lab.Run(day, d => d.Parties[0].State == PartyState.WaitingOrder && d.Tasks.Count == 0 && d.BusyTicks == 0);
+            Assert.That(day.WaiterNode, Is.EqualTo(2));
+            var task = Lab.Must(day, day.ForTable(2)).TaskId;
+
+            // 節点 3 を過ぎて 4 へ向かう辺の途中（または節点 3 に着いた Tick）で、最後の作業が無くなる
+            var node3 = day.Layout.Nodes[3];
+            if (onNode) { Lab.Run(day, d => d.WaiterPosition == node3); }
+            else { Lab.Run(day, d => d.WaiterNode == 3 && d.WaiterPosition != node3); }
+            Assert.That(day.Path[0], Is.EqualTo(4));
+            var at = day.WaiterPosition;
+            if (byLeaving)
+            {
+                Lab.Provoke(day, 0);
+                day.Step();
+                Assert.That(day.Parties[0].State, Is.EqualTo(PartyState.Angry));
+            }
+            else
+            {
+                Assert.That(day.Cancel(task), Is.EqualTo(Refusal.None));
+            }
+
+            Assert.That(day.Tasks, Is.Empty);
+
+            // 怒って帰る Tick は、給仕が動いた後に作業が消える（その Tick の移動は作業があったときのまま）
+            var stop = byLeaving ? (day.WaiterPosition == day.Layout.Nodes[day.WaiterNode] ? day.WaiterNode : day.Path[0]) : onNode ? 3 : 4;
+            if (byLeaving) { Assert.That(stop, Is.EqualTo(4)); }
+            Lab.Run(day, d => d.Path.Count == 0);
+            for (var i = 0; i < 100; i++) { day.Step(); }
+            Assert.That(day.WaiterNode, Is.EqualTo(stop), "向かっていた次の節点（節点の上ならその場）で止まる");
+            Assert.That(day.WaiterPosition, Is.EqualTo(day.Layout.Nodes[stop]));
+            Assert.That(DinerLayout.Manhattan(at, day.WaiterPosition), Is.LessThanOrEqualTo(DinerLayout.Manhattan(node3, day.Layout.Nodes[4])), "取り消した後に歩くのは 1 辺まで");
+        }
+
+        [Test]
+        public void ANewTaskAfterCancelingRoutesFromTheNextNode()
+        {
+            var c = Lab.Fast();
+            c.WaiterSpeed = 16;
+            foreach (var t in c.Types) { t.GraceTicks = 30000; }
+            var day = Day.Scripted(c, new[] { new Arrival(0, CustomerKind.Couple, 2), new Arrival(0, CustomerKind.Couple, 2) });
+            Lab.Run(day, d => d.Parties.Count == 2);
+            Lab.Must(day, Day.Seat(0, 2));
+            Lab.Must(day, Day.Seat(1, 3));
+            Lab.Run(day, d => d.Parties[0].State == PartyState.WaitingOrder && d.Parties[1].State == PartyState.WaitingOrder && d.Tasks.Count == 0 && d.BusyTicks == 0);
+            var task = Lab.Must(day, day.ForTable(2)).TaskId;
+            var node3 = day.Layout.Nodes[3];
+            Lab.Run(day, d => d.WaiterNode == 3 && d.WaiterPosition != node3);
+            Assert.That(day.Cancel(task), Is.EqualTo(Refusal.None));
+
+            // 戻って席 3（節点 2）の注文を取る：向かっていた節点 4 を経てから引き返す
+            Lab.Must(day, day.ForTable(3));
+            day.Step();
+            Assert.That(day.Path.First(), Is.EqualTo(4));
+            Assert.That(day.Path.Last(), Is.EqualTo(2));
         }
 
         [Test]
@@ -318,7 +470,7 @@ namespace Game.Core.Tests
             }
 
             TestContext.WriteLine($"売上 {day.Sales}・払った {day.PaidCount}・怒った {day.AngryCount}・入れなかった {day.TurnedAway}・Tick {day.Tick}・ハッシュ 0x{day.StateHash():X8}");
-            Assert.That(day.StateHash(), Is.EqualTo(0x1099B34Au));
+            Assert.That(day.StateHash(), Is.EqualTo(0xA9563593u));
         }
 
         [Test]
@@ -332,6 +484,40 @@ namespace Game.Core.Tests
             var c = a.Clone();
             Lab.Must(c, Day.Seat(0, 4));
             Assert.That(c.StateHash(), Is.Not.EqualTo(b.StateHash()), "予約した席");
+        }
+
+        [Test]
+        public void HashDistinguishesArrivalsKindsSizesAndRules()
+        {
+            uint Hash(DinerConfig config, params Arrival[] arrivals)
+            {
+                var day = Day.Scripted(config, arrivals);
+                var before = day.StateHash();
+                day.Step();
+                return before ^ (day.StateHash() * 31);
+            }
+
+            var c = Lab.Fast();
+            var basis = Hash(c, new Arrival(0, CustomerKind.Student, 1), new Arrival(100, CustomerKind.Couple, 2));
+            Assert.That(Hash(c, new Arrival(0, CustomerKind.Worker, 1), new Arrival(100, CustomerKind.Couple, 2)), Is.Not.EqualTo(basis), "客のタイプだけが違う");
+            Assert.That(Hash(c, new Arrival(0, CustomerKind.Student, 2), new Arrival(100, CustomerKind.Couple, 2)), Is.Not.EqualTo(basis), "人数だけが違う");
+            Assert.That(Hash(c, new Arrival(0, CustomerKind.Student, 1), new Arrival(200, CustomerKind.Couple, 2)), Is.Not.EqualTo(basis), "まだ来ていない組の時刻だけが違う");
+            Assert.That(Hash(c, new Arrival(0, CustomerKind.Student, 1), new Arrival(100, CustomerKind.Family, 4)), Is.Not.EqualTo(basis), "まだ来ていない組のタイプと人数だけが違う");
+
+            void Rule(string name, System.Action<DinerConfig> change)
+            {
+                var d = Lab.Fast();
+                change(d);
+                Assert.That(Hash(d, new Arrival(0, CustomerKind.Student, 1), new Arrival(100, CustomerKind.Couple, 2)), Is.Not.EqualTo(basis), name);
+            }
+
+            Rule("閉店の上限", d => d.OvertimeTicks++);
+            Rule("行列の上限", d => d.QueueCapacity--);
+            Rule("予約の列の上限", d => d.TaskCapacity--);
+            Rule("料理口の枠", d => d.PassCapacity--);
+            Rule("目標", d => d.TargetSales++);
+            Rule("星 3", d => d.ThreeStarSales++);
+            Rule("人数の上限", d => d.Type(CustomerKind.Family).MaxSize--);
         }
     }
 }

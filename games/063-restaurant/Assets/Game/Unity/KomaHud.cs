@@ -402,7 +402,8 @@ namespace Game.Unity
             _stars.text = new string('★', day.Stars) + new string('☆', 3 - day.Stars);
             _detail.text = $"売上 {FormatYen(day.Sales)}（目標 {FormatYen(day.TargetSales)}）\n" +
                 $"お会計 {day.PaidCount} 組 ／ 怒って帰った {day.AngryCount} 組 ／ 入れなかった {day.TurnedAway} 組 ／ 閉店で帰った {day.ClosedOutCount} 組 ／ 平均の満足度 {day.AverageSatisfaction}";
-            var b = new StringBuilder();
+            // 種類ごとの「お会計の組 / 入店した組」（行列が満杯で入れなかった組は入店に含めない）
+            var b = new StringBuilder("お客さまの種類ごと（お会計 / 入店した組）\n");
             for (var k = 0; k < DinerConfig.TypeCount; k++)
             {
                 var kind = (CustomerKind)k;
