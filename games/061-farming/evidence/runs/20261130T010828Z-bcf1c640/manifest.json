@@ -1,0 +1,65 @@
+{
+    "Product": "HidamariFarm",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "13690ac9c8b248a69df4a38f6761a1dd",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-30T01:08:27.2607561Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人物は操縦役（朝に段取りを決め、キーの押下・解放で歩いて道具を使う）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "0c72ad644ef24a7375215ed1803db6d0beb5d1d4643197a99ca06336ffa8c291",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "f1b7acc5b4529f7e6e57335ddc2e29b163e2a819c52d78df6333755599ca30c4",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_day1.jpg",
+            "Sha256": "b17eda8d744c529f7f22554311ad9bb4ce01589d4d3431ac9a989213a3917cb5",
+            "Note": "1 日目（手順の案内・上下の帯） (day=1, tick=40, money=200, hash=0x7FEFC881)"
+        },
+        {
+            "File": "04_shop.jpg",
+            "Sha256": "d9474de5883a723873c414470993743b9f14b9a9ab96c313eaf8235e5e529616",
+            "Note": "種屋（モーダル、Tick は止まる） (day=1, tick=135, money=200, hash=0xBF0B6E85)"
+        },
+        {
+            "File": "05_planted.jpg",
+            "Sha256": "4ebdabfd835d78a0ace1fd536d24cac8efba70ebdda798e8233e9ffea4955272",
+            "Note": "耕して種をまき、水をやった畑（濡れた土） (day=1, tick=531, money=0, hash=0xFF0D0B84)"
+        },
+        {
+            "File": "06_night.jpg",
+            "Sha256": "885030d198be202243b31d7bb7ce0e7b46c9c4c0ba0d3535544521dd64e3f24d",
+            "Note": "1 日目の夜の報告（朝にセーブ） (day=2, tick=866, money=0, hash=0xAA27AAE2)"
+        },
+        {
+            "File": "07_mature.jpg",
+            "Sha256": "ff6a5d5bfe81e5d7eb3874d9ccebc9d938263e0631e7db15a5590abe09e29e6c",
+            "Note": "3 日目の朝（水が入った夜が 2 回で実ったハツカダイコン） (day=3, tick=1501, money=0, hash=0xB5FFA0E8)"
+        },
+        {
+            "File": "08_pause.jpg",
+            "Sha256": "3f43fc77c025081c42a3d051b64b17ad337c88369404fa74af87fb771b04191b",
+            "Note": "一時停止（セーブしてタイトルへ戻れる） (day=3, tick=1501, money=0, hash=0xB5FFA0E8)"
+        },
+        {
+            "File": "09_result.jpg",
+            "Sha256": "d2e8310511b7947d529f40e259e3b077416743dc12a5c5beddaa7df5e0debb29",
+            "Note": "結果（所持金と目標、日ごとの売上と種代） (day=7, tick=6175, money=920, hash=0x5A04E2FE)"
+        }
+    ]
+}

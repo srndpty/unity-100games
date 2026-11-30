@@ -41,6 +41,7 @@ namespace Game.App
         }
 
         private readonly Queue<Job> _jobs = new();
+        private Action<Intent> _send = _ => { };
         private InputButton? _held;
         private int _plannedSerial = -1;
         private int _plannedDay;
@@ -55,9 +56,11 @@ namespace Game.App
         /// <summary>送った意図の数（テストの確認用）。</summary>
         public int Sent { get; private set; }
 
-        public void Drive(FarmFlow flow)
+        /// <summary>画面を見て意図を送る。<paramref name="send"/> を省くと Flow に直接積む（PlayMode は仮想キーボードのキーに変える）。</summary>
+        public void Drive(FarmFlow flow, Action<Intent>? send = null)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            _send = send ?? flow.Enqueue;
             switch (flow.Screen)
             {
                 case FlowScreen.Title:
@@ -195,8 +198,8 @@ namespace Game.App
 
         private void Tap(FarmFlow flow, InputButton button)
         {
-            flow.Press(button);
-            flow.Release(button);
+            _send(Intent.Press(button));
+            _send(Intent.Release(button));
             Sent += 2;
         }
 
@@ -204,7 +207,7 @@ namespace Game.App
         {
             if (_held == button) { return; }
             Release(flow);
-            flow.Press(button);
+            _send(Intent.Press(button));
             _held = button;
             Sent++;
         }
@@ -212,7 +215,7 @@ namespace Game.App
         private void Release(FarmFlow flow)
         {
             if (_held == null) { return; }
-            flow.Release(_held.Value);
+            _send(Intent.Release(_held.Value));
             _held = null;
             Sent++;
         }

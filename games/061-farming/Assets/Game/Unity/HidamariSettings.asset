@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 499fc6fdc2bcaeb47a34f4642219efe7, type: 3}
+  m_Name: HidamariSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.HidamariSettings
+  Crops:
+  - Name: "\u30CF\u30C4\u30AB\u30C0\u30A4\u30B3\u30F3"
+    SeedPrice: 10
+    GrowDays: 2
+    RegrowDays: 0
+    SellPrice: 22
+  - Name: "\u30AB\u30D6"
+    SeedPrice: 20
+    GrowDays: 3
+    RegrowDays: 0
+    SellPrice: 50
+  - Name: "\u30B8\u30E3\u30AC\u30A4\u30E2"
+    SeedPrice: 40
+    GrowDays: 4
+    RegrowDays: 0
+    SellPrice: 110
+  - Name: "\u30C8\u30DE\u30C8"
+    SeedPrice: 60
+    GrowDays: 3
+    RegrowDays: 1
+    SellPrice: 35
+  - Name: "\u30E1\u30ED\u30F3"
+    SeedPrice: 100
+    GrowDays: 5
+    RegrowDays: 0
+    SellPrice: 330
+  Days: 7
+  StartMoney: 200
+  GoalMoney: 800
+  MaxEnergy: 100
+  TillCost: 2
+  WaterCost: 1
+  PlantCost: 1
+  RainPercent: 25
+  StepTicks: 8
+  TurnTicks: 4
+  NoticeTicks: 150
+  Volume: 0.05
