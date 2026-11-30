@@ -32,10 +32,10 @@ namespace Game.Core
         public int FishPoints = 40;
 
         /// <summary>注文が出る間隔。</summary>
-        public int OrderIntervalTicks = 20 * TickRate;
+        public int OrderIntervalTicks = 12 * TickRate;
 
         /// <summary>注文の待ち時間。出てからこの Tick 数で期限切れ。</summary>
-        public int OrderLifetimeTicks = 75 * TickRate;
+        public int OrderLifetimeTicks = 60 * TickRate;
 
         /// <summary>同時に並ぶ注文の数の上限。</summary>
         public int MaxOrders = 4;
@@ -47,11 +47,11 @@ namespace Game.Core
         public int ExpirePenalty = 10;
 
         /// <summary>この得点以上で成功。</summary>
-        public int TargetScore = 120;
+        public int TargetScore = 200;
 
         /// <summary>星 2・星 3 の得点（星 1 は <see cref="TargetScore"/>）。</summary>
-        public int TwoStarScore = 200;
-        public int ThreeStarScore = 280;
+        public int TwoStarScore = 300;
+        public int ThreeStarScore = 400;
 
         public ShiftConfig Copy() => (ShiftConfig)MemberwiseClone();
 

@@ -84,7 +84,7 @@ namespace Game.Core.Tests
             var s = Lab.Create(2026);
             var r = new RandomSeries(2026);
             while (!s.IsOver) { s.Step(Lab.RandomInput(r), Lab.RandomInput(r)); }
-            Assert.That(s.StateHash(), Is.EqualTo(3092512458u));
+            Assert.That(s.StateHash(), Is.EqualTo(2167101289u));
         }
 
         [Test]
