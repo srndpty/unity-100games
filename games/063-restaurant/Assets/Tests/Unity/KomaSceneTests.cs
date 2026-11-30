@@ -265,7 +265,7 @@ namespace Game.Unity.Tests
             yield return Ticks(_settings.ClosingTicks);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
             yield return Frames(2);
-            Assert.That(Hud.ResultText, Does.Contain($"売上 ¥{day.Sales}"));
+            Assert.That(Hud.ResultText, Does.Contain($"売上 ¥{day.Sales * 100:N0}（目標 ¥{day.TargetSales * 100:N0}）"));
             Assert.That(Hud.ResultText, Does.Contain($"お会計 {day.PaidCount} 組"));
             Assert.That(Hud.ResultText, Does.Contain($"怒って帰った {day.AngryCount} 組"));
             var paidByType = Enumerable.Range(0, DinerConfig.TypeCount).Sum(k => day.Parties.Where(p => (int)p.Kind == k && p.State == PartyState.Paid).Sum(p => p.Payment));

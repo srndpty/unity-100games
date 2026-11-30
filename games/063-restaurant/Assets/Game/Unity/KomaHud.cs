@@ -22,6 +22,8 @@ namespace Game.Unity
         /// <summary>予約の札の数（予約の列の上限はこれ以下に検証する）。</summary>
         public const int TaskCards = 6;
 
+        private static string FormatYen(long amount) => $"¥{amount * 100:N0}";
+
         private static readonly Color WindowBg = new(0.12f, 0.09f, 0.08f, 0.94f);
         private static readonly Color Border = new(0.96f, 0.76f, 0.40f, 1f);
         private static readonly Color Light = new(0.98f, 0.96f, 0.92f, 1f);
@@ -351,7 +353,7 @@ namespace Game.Unity
 
             if (!inGame) { return; }
             RenderBands(flow, day!);
-            if (screen == FlowScreen.Closing) { _closingSales.text = $"売上 ¥{day!.Sales}（目標 ¥{day.TargetSales}）"; }
+            if (screen == FlowScreen.Closing) { _closingSales.text = $"売上 {FormatYen(day!.Sales)}（目標 {FormatYen(day.TargetSales)}）"; }
             if (screen == FlowScreen.Result) { RenderResult(flow, day!); }
         }
 
@@ -369,7 +371,7 @@ namespace Game.Unity
                 _clock.style.color = Accent;
             }
 
-            _sales.text = $"売上 ¥{day.Sales}\n目標 ¥{day.TargetSales}";
+            _sales.text = $"売上 {FormatYen(day.Sales)}\n目標 {FormatYen(day.TargetSales)}";
             _sales.style.color = day.Succeeded ? Good : Light;
             for (var i = 0; i < _cards.Length; i++)
             {
@@ -398,7 +400,7 @@ namespace Game.Unity
             _outcome.text = day.Succeeded ? "目標達成！" : "目標に届かず";
             _outcome.style.color = day.Succeeded ? Good : Alert;
             _stars.text = new string('★', day.Stars) + new string('☆', 3 - day.Stars);
-            _detail.text = $"売上 ¥{day.Sales}（目標 ¥{day.TargetSales}）\n" +
+            _detail.text = $"売上 {FormatYen(day.Sales)}（目標 {FormatYen(day.TargetSales)}）\n" +
                 $"お会計 {day.PaidCount} 組 ／ 怒って帰った {day.AngryCount} 組 ／ 入れなかった {day.TurnedAway} 組 ／ 閉店で帰った {day.ClosedOutCount} 組 ／ 平均の満足度 {day.AverageSatisfaction}";
             var b = new StringBuilder();
             for (var k = 0; k < DinerConfig.TypeCount; k++)
@@ -417,8 +419,9 @@ namespace Game.Unity
                     }
                 }
 
-                if (b.Length > 0) { b.Append(" ／ "); }
-                b.Append($"{KindName(kind)} {paid}/{came} 組 ¥{sales}");
+                if (k == 3) { b.Append('\n'); }
+                else if (k > 0) { b.Append(" ／ "); }
+                b.Append($"{KindName(kind)} {paid}/{came} 組 {FormatYen(sales)}");
             }
 
             _breakdown.text = b.ToString();
