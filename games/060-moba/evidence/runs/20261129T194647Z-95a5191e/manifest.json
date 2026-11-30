@@ -1,0 +1,70 @@
+{
+    "Product": "TwinSpireLane",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "c8af4d93fce748c28411804096151c5c",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-11-29T19:46:45.8172899Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人間の英雄（術士）は操縦役（CPU と同じ判断を右クリック・キー・強化の画面のボタンの意図に変える）。2400 Tick の後に一度だけ台本が敵の塔へ突っ込ませる"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "9303393822ad3142829467676bbfe57dcb4fb5c4443ab55220b478d1d3e9f6cc",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "2378585c114a3800fb138b000c0771e2e873a568a5ff4e1d69278255ee138bc7",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_select.jpg",
+            "Sha256": "608d9095f95cf7fff0ec6705b5eb39869997f6067b7e967ddd8c5ae24a045abd",
+            "Note": "英雄選び（CPU はもう一方）"
+        },
+        {
+            "File": "04_start.jpg",
+            "Sha256": "ab9e0f0183340ea57fb2b8b8c677ef2abc29b712febd4cb36208444e2d247115",
+            "Note": "開始（泉の英雄と両陣営の塔・基地） (tick=1, hash=0x6F5DC694)"
+        },
+        {
+            "File": "05_lane.jpg",
+            "Sha256": "e823518566c78a4020ec1e0b366e95f9491cb1214fa0c343ba580183af131ccf",
+            "Note": "レーンの交戦（ミニオンの波がぶつかる。英雄は後ろでとどめを狙う） (tick=427, hash=0xB297D663)"
+        },
+        {
+            "File": "07_tower.jpg",
+            "Sha256": "4d0cc6c228f9519c24edd2bd901f05f4454892d3fe407a42452d50c4d56d399c",
+            "Note": "塔の攻撃（ミニオンを先に撃つ） (tick=667, hash=0x65992260)"
+        },
+        {
+            "File": "06_skill.jpg",
+            "Sha256": "0eb8f21bc1b6350abd49353694534620d797026b367da637113874acae90a066",
+            "Note": "スキル（光弾・凍土。Q/W/E の枠に待ち時間） (tick=695, hash=0xE9029854)"
+        },
+        {
+            "File": "09_dead.jpg",
+            "Sha256": "614dedfbaceb96063461d7bccabe220c44ffed01134bc7c93482a7fd9b378ec8",
+            "Note": "倒された（泉での復活を待つ。賞金と経験値は 1 回だけ） (tick=2497, hash=0x3ABA0DFC)"
+        },
+        {
+            "File": "08_shop.jpg",
+            "Sha256": "e40bb7e1c96bf807fcb39fab95ff7278d5451535246ed9dfc0b7b659e5aebdcf",
+            "Note": "強化の画面（泉でだけ開く。開いている間も試合は進む） (tick=2757, hash=0x84F79E30)"
+        },
+        {
+            "File": "10_result.jpg",
+            "Sha256": "4186325af971a5861599594f8e71b9faccc18f5a7a2fd76e03e6d4de5fa08bec",
+            "Note": "結果 (tick=18000, hash=0x99DCB274)"
+        }
+    ]
+}
