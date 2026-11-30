@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/063-restaurant.md](../../plan/games/063-restaurant.md)／実装計画：[plan/games/063-restaurant-implementation.md](../../plan/games/063-restaurant-implementation.md)
 
-状態：制作中（セッション 3：Playable）。
+状態：検証待ち（2026-12-01）。[検証記録](evidence/README.md)。
 
 作品名は『こまねずみ食堂』（KOMANEZUMI DINER）。給仕 1 人をマウスで動かす店の経営。客・席・料理口をクリックすると給仕の作業が予約の列に積まれ、給仕が順に歩いて片付けていく。料理人は自動。営業 1 日の売上が目標に届けば成功。参考作品からはメカニクスだけを採用し、名前・見た目・音は独自に作る。
 
@@ -110,7 +110,13 @@ dev capture 063  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 ## テスト
 
-（セッション 4 で表にする）
+| 種類 | 場所 | 実行 | 件数 | 内容 |
+|---|---|---|---|---|
+| Core | `Assets/Tests/Core/` | `dev test 063`（.NET）／`dev test 063 -Unity`（Mono） | 102 | 題材固有（未精算の消去 8 場面・二重配膳・満足度の猶予の境界）、予約の受付と列の整合（席の先の予約・取り消しの連鎖・始めた作業の取り消し）、給仕の経路と速さ、閉店と売上の確定、混雑（20 シード）、乱択の通しの毎 Tick の不変条件、再現性と複製、配置と来店予定、設定の検証 |
+| App | `Assets/Tests/App/` | 同上 | 42（＋手で流す測定 1） | 画面の流れ、クリック → 対象 → 予約、選択と右クリック、札の取り消し、メニューの版、一時停止とフォーカス（復帰のクリックの前後の両方）、閉店をまたぐ入力、30〜240fps で同じ 1 日、操縦役の通し（10 シード）、ビルド前の検証 |
+| PlayMode | `Assets/Tests/Unity/` | `dev test 063 -Unity -Mode PlayMode` | 8（＋共通 16） | 実シーンを仮想マウスと仮想キーボードで操作（上の検証記録の「実シーン」） |
+
+既定値の測定（手で流す）：`dotnet test games/063-restaurant/dotnet/App.Tests --filter "FullyQualifiedName~Probes"`（操縦役の 20 シードの売上）。
 
 ## 未実装範囲
 
