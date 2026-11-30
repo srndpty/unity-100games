@@ -572,6 +572,8 @@ namespace Game.App
 
         private void Pause()
         {
+            // 一時停止（フォーカス喪失を含む）の前に押した「使う」の先行入力も忘れる。再開しても、追加の操作なしに体力・種を使ったり寝たりしない
+            State?.CancelQueuedUse();
             ReleaseAll();
             MenuCursor = PauseResume;
             SetScreen(FlowScreen.Paused);

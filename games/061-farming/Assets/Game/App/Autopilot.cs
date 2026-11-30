@@ -134,14 +134,30 @@ namespace Game.App
             }
         }
 
+        // 集計済みの夜・結果の印。Flow ごとに通し番号は 1 から始まるので、Flow 自体も比べる（実験は試合ごとに Flow を作る）
+        private FarmFlow? _countedFlow;
         private int _countedNight = -1;
         private int _countedResult = -1;
         private int _lastEnergy;
+
+        /// <summary>画面を見て集計だけを進める（意図は送らない）。結果の画面で呼ぶと、畑に残った作物を数える。</summary>
+        public void Observe(FarmFlow flow)
+        {
+            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            Count(flow);
+        }
 
         private void Count(FarmFlow flow)
         {
             var s = flow.State;
             if (s == null) { return; }
+            if (!ReferenceEquals(_countedFlow, flow))
+            {
+                _countedFlow = flow;
+                _countedNight = -1;
+                _countedResult = -1;
+            }
+
             if (flow.Screen == FlowScreen.Farm)
             {
                 _lastEnergy = s.Energy;

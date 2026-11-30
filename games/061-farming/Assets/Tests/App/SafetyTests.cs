@@ -192,6 +192,46 @@ namespace Game.App.Tests
     public sealed class FocusTests
     {
         [Test]
+        public void FocusLoss_CancelsTheQueuedUse_ResumingDoesNotRunIt()
+        {
+            var flow = AppLab.NewFlow(3, new FarmConfig { RainPercent = 0 });
+            AppLab.StartFarm(flow);
+            AppLab.GoFace(flow, 9, 8, Dir.Up);
+            flow.Press(InputButton.Up);
+            flow.StepTicks(1); // (9, 7) へ歩き始める
+            AppLab.Tap(flow, InputButton.Use);
+            Assert.That(flow.State!.Farmer.UseQueued, Is.True);
+            var energy = flow.State.Energy;
+
+            flow.OnFocusChanged(false);
+            Assert.That(flow.State.Farmer.UseQueued, Is.False, "未実行の先行入力も消す");
+            flow.OnFocusChanged(true);
+            AppLab.Tap(flow, InputButton.Cancel); // 手で再開
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Farm));
+            flow.StepTicks(30);
+            Assert.That(flow.State.PlotAt(9, 6).Tilled, Is.False, "再開しても前の「使う」を実行しない");
+            Assert.That(flow.State.Energy, Is.EqualTo(energy));
+        }
+
+        [Test]
+        public void PausingWithEsc_AlsoCancelsTheQueuedUse()
+        {
+            var flow = AppLab.NewFlow(3);
+            AppLab.StartFarm(flow);
+            AppLab.GoFace(flow, DayScheduler.Wake.X, DayScheduler.Wake.Y + 1, Dir.Up);
+            flow.Press(InputButton.Up);
+            flow.StepTicks(1); // 寝床の前へ歩き始める
+            flow.Release(InputButton.Up);
+            AppLab.Tap(flow, InputButton.Use);
+            Assert.That(flow.State!.Farmer.UseQueued, Is.True);
+            AppLab.Tap(flow, InputButton.Cancel);
+            AppLab.Tap(flow, InputButton.Cancel);
+            flow.StepTicks(30);
+            Assert.That(flow.State!.Day, Is.EqualTo(1), "戸口の前に着いても寝ない");
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Farm));
+        }
+
+        [Test]
         public void InputQueuedWhileUnfocused_IsDropped_EvenIfFocusReturnsBeforeItIsApplied()
         {
             var flow = AppLab.NewFlow();
@@ -333,6 +373,25 @@ namespace Game.App.Tests
             var errors = Playability.Check(c);
             Assert.That(errors, Is.Not.Empty);
             Assert.That(errors.Any(e => e.Contains(because, StringComparison.Ordinal)), Is.True, string.Join(" / ", errors));
+        }
+
+        [Test]
+        public void Play_CountsTheCropsLeftOnTheField()
+        {
+            // トマトは収穫しても畑に残る。結果の画面の集計を経てから結果を返す
+            var r = Playability.Play(new FarmConfig(), 1, new Autopilot { FixedCrop = 3 });
+            Assert.That(r.Finished, Is.True);
+            Assert.That(r.Failures, Is.Empty);
+            Assert.That(r.Wasted, Is.GreaterThan(0));
+
+            var radish = Playability.Play(new FarmConfig(), 1, new Autopilot());
+            Assert.That(radish.Wasted, Is.Zero, "ハツカダイコンは最後の日に全て収穫する");
+
+            // 同じ操縦役で試合ごとに Flow を作って続けても、毎試合の結果を数える（通し番号はどの Flow も 1）
+            var pilot = new Autopilot { FixedCrop = 3 };
+            var first = Playability.Play(new FarmConfig(), 1, pilot).Wasted;
+            var both = Playability.Play(new FarmConfig(), 1, pilot).Wasted;
+            Assert.That(both, Is.EqualTo(first * 2));
         }
 
         [Test]

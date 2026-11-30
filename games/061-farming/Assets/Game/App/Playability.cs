@@ -62,6 +62,8 @@ namespace Game.App
                 flow.StepTicks(1);
             }
 
+            // 結果の画面に移った直後に抜けるので、終局の集計（畑に残った作物）をここで行う
+            pilot.Observe(flow);
             var s = flow.State;
             return new PlayResult(s != null && s.Finished, s != null && s.Succeeded, s?.Money ?? 0, pilot);
         }

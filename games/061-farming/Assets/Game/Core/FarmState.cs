@@ -354,6 +354,17 @@ namespace Game.Core
             return h.Value;
         }
 
+        /// <summary>
+        /// 歩いている途中に受け付けた「使う」の先行入力を取り消す（一時停止・フォーカス喪失で、押した人がもう見ていない操作を後で実行しない）。
+        /// 取り消すものがあれば true。
+        /// </summary>
+        public bool CancelQueuedUse()
+        {
+            if (!Farmer.UseQueued) { return false; }
+            Farmer.UseQueued = false;
+            return true;
+        }
+
         // ---- 夜の処理（DayScheduler）とセーブ（FarmSaveCodec）から使う ----
 
         internal Plot GetPlot(int index) => _plots[index];
