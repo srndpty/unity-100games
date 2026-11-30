@@ -359,9 +359,17 @@
     <Project Path="games/060-moba/dotnet/Core.Tests/G060.Core.Tests.csproj" />
     <Project Path="games/060-moba/dotnet/Core/G060.Core.csproj" />
   </Folder>
+  <Folder Name="/061-farming/">
+    <Project Path="games/061-farming/dotnet/App.Tests/G061.App.Tests.csproj" />
+    <Project Path="games/061-farming/dotnet/App/G061.App.csproj" />
+    <Project Path="games/061-farming/dotnet/Core.Tests/G061.Core.Tests.csproj" />
+    <Project Path="games/061-farming/dotnet/Core/G061.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
+    <Project Path="packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj" />
+    <Project Path="packages/com.games100.save-text/dotnet~/SaveText/SaveText.csproj" />
     <Project Path="packages/com.games100.tile-motion/dotnet~/TileMotion.Tests/TileMotion.Tests.csproj" />
     <Project Path="packages/com.games100.tile-motion/dotnet~/TileMotion/TileMotion.csproj" />
   </Folder>

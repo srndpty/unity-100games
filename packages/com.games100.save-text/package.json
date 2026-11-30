@@ -1,0 +1,7 @@
+{
+  "name": "com.games100.save-text",
+  "version": "0.1.0",
+  "displayName": "Save Text",
+  "description": "行指向テキストのセーブ（key=value の行と末尾のチェックサム、版と指紋の照合、理由付きの拒否）と保存領域（I/O の失敗を結果で返す、一時ファイルからの原子的な置換、テスト用のメモリ上の領域）。Unity API に依存しない。",
+  "unity": "6000.6"
+}

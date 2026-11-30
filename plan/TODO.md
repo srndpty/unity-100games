@@ -22,11 +22,11 @@
 - **状況：** 027 は 026 から写して使っている（2 作品目）。026 の `Sweep.First` は座標が大きいと 2 次式が long を超えうる（026 の座標の範囲では超えない）。
 - **対応：** 3 作品目で円どうしの掃引を使うときに、`VeilRun.Touches` の厳密な判定を含めて `packages/` へ抽出し、026・027 をパッケージの参照に置き換える。完走ハッシュなどの固定値が変わらないことを .NET と Mono の両方で確かめる。
 
-### 041・045・046・050：セーブの行指向テキスト（SaveText・FileSaveStore）を共通パッケージへ抽出する候補
+### 041・045・046・050：セーブを共通パッケージ save-text に置き換える
 
-- **対象：** `games/046-visual-novel` と `games/050-dating-sim` の `Assets/Game/Core/Save/SaveText.cs`・`Assets/Game/Unity/FileSaveStore.cs`・`Assets/Game/App/ISaveStore.cs`（041・045 にも同じ方式の複製がある）
-- **状況：** 050 は 046 から写した（チェックサムの種と案内の文だけ違う。050 の `ISaveStore` には `TryDelete` を足した）。049 が別の worktree で並行していたので、050 では作品の中に写した。
-- **対応：** Core の `SaveText`（key=value・版・指紋・チェックサム）と App の `ISaveStore`・`MemorySaveStore` を `packages/` へ抽出し、Unity の `FileSaveStore` は作品に残すか別のパッケージにする。各作品の全ての切り位置・1 文字の改変のテストが通ることと、既存のセーブの書式（チェックサムの種）が変わらないことを確かめる。
+- **対象：** `games/041-jrpg`・`games/045-monster-collector`・`games/046-visual-novel`・`games/050-dating-sim` の `SaveText`（041 は `SaveCodec` の中）・`ISaveStore`・`MemorySaveStore`・`FileSaveStore`
+- **状況：** 061 の着手時に `packages/com.games100.save-text`（`SaveLines`・`SaveError`・`ISaveStore`・`MemorySaveStore`・`FileSaveStore`）へ抽出した。チェックサムはパッケージの中の FNV-1a で、tile-motion の `StateHash` に依らない（既存の作品とは値が違う）。完了済みの作品は元の複製のまま残している。
+- **対応：** 各作品のコーデックを `SaveLines` に、保存領域を `ISaveStore`・`FileSaveStore` のパッケージ版に置き換え、置き場所の決定（`CreateDefault`）だけを Unity 層に残す。チェックサムが変わるので既存のセーブは読めなくなる（移行はしない方針）。チェックサムの不一致として拒否するのではなく古い版のセーブだと案内できるよう、置き換えのときに各作品のセーブの版を上げる。全ての切り位置・1 文字の改変のテストが .NET と Mono で通ることを確かめる。パッケージ版の `FileSaveStore` は存在の確認をせずに読み・消すので、読めない・消せないの案内が増えることも確かめる。
 
 ### 046・047・050：行指向 DSL の構文解析の土台を共通化する候補
 

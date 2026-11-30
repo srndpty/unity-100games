@@ -1,0 +1,452 @@
+#nullable enable
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Game.App;
+using Game.Core;
+using NUnit.Framework;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace Game.Unity.Tests
+{
+    /// <summary>
+    /// 実シーンの PlayMode テスト。<c>Time.timeScale = 0</c> で実時間を止め、Tick はテストから進める（015）。
+    /// 入力は仮想キーボードから送り、確かめたい処理をテスト側から呼ばない（013）。最初のシードは固定、保存領域はメモリ上。
+    /// </summary>
+    public sealed class HidamariSceneTests
+    {
+        private const string SceneName = "Hidamari";
+
+        private static readonly Dictionary<InputButton, Key> Keys = new()
+        {
+            [InputButton.Up] = Key.UpArrow,
+            [InputButton.Right] = Key.RightArrow,
+            [InputButton.Down] = Key.DownArrow,
+            [InputButton.Left] = Key.LeftArrow,
+            [InputButton.Use] = Key.Space,
+            [InputButton.Confirm] = Key.Enter,
+            [InputButton.Cancel] = Key.Escape,
+            [InputButton.ToolHoe] = Key.Digit1,
+            [InputButton.ToolCan] = Key.Digit2,
+            [InputButton.ToolSeeds] = Key.Digit3,
+            [InputButton.PrevSeed] = Key.Q,
+            [InputButton.NextSeed] = Key.E,
+        };
+
+        private TestKeyboard _keyboard = null!;
+        private HidamariSettings _settings = null!;
+        private MemorySaveStore _store = null!;
+        private HidamariGame _game = null!;
+        private readonly HashSet<Key> _held = new();
+        private int _quits;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _settings = ScriptableObject.CreateInstance<HidamariSettings>();
+            _store = new MemorySaveStore();
+            HidamariGame.SetOverridesForTests(3, _settings, _store);
+            _quits = 0;
+            HidamariGame.QuitHandler = () => _quits++;
+            _keyboard = new TestKeyboard();
+            _held.Clear();
+            yield return LoadScene();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            HidamariGame.SetOverridesForTests(null, null, null);
+            HidamariGame.QuitHandler = Application.Quit;
+            _keyboard.Dispose();
+            Object.Destroy(_settings);
+            yield return null;
+        }
+
+        private IEnumerator LoadScene()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneName);
+            yield return null;
+            _game = Object.FindAnyObjectByType<HidamariGame>();
+            Assert.That(_game, Is.Not.Null);
+            for (var i = 0; i < 60 && _game.Hud == null; i++) { yield return null; }
+            Assert.That(_game.Hud, Is.Not.Null, "HUD が読み込まれる");
+            Time.timeScale = 0f;
+            _game.Render();
+            yield return null;
+        }
+
+        private FarmFlow Flow => _game.Flow;
+
+        private VisualElement Hud => _game.Hud!.Root;
+
+        private bool Visible(string name) => Hud.Q(name).resolvedStyle.display == DisplayStyle.Flex;
+
+        private string Text(string name) => Hud.Q<Label>(name).text;
+
+        /// <summary>体力のゲージの長さ（%）。</summary>
+        private float EnergyFill() => Hud.Q("energy-fill").style.width.value.value;
+
+        /// <summary>キーを 1 回押して離し、1 Tick 進める。</summary>
+        private IEnumerator Press(Key key)
+        {
+            yield return _keyboard.Tap(key);
+            Flow.StepTicks(1);
+            _game.Render();
+            yield return null;
+        }
+
+        /// <summary>今のキーの状態のまま、1 フレームごとに 1 Tick ずつ進める。</summary>
+        private IEnumerator Ticks(int ticks)
+        {
+            for (var i = 0; i < ticks; i++)
+            {
+                yield return null;
+                Flow.StepTicks(1);
+            }
+
+            _game.Render();
+            yield return null;
+        }
+
+        /// <summary>意図を仮想キーボードのキーの状態に変える（押下・解放を順に積む。同じフレームに押して離すと両方届く）。</summary>
+        private void SendAsKeys(Intent intent)
+        {
+            var key = Keys[intent.Button];
+            if (intent.Pressed) { _held.Add(key); }
+            else { _held.Remove(key); }
+            _keyboard.Hold(new List<Key>(_held).ToArray());
+        }
+
+        /// <summary>操縦役の意図を仮想キーボードで送りながら、条件が成り立つまで 1 フレーム 1 Tick で進める。</summary>
+        private IEnumerator RunPilot(Autopilot pilot, Func<bool> done, int maxTicks = 60_000)
+        {
+            for (var i = 0; i < maxTicks; i++)
+            {
+                if (done()) { break; }
+                pilot.Drive(Flow, SendAsKeys);
+                yield return null;
+                Flow.StepTicks(1);
+            }
+
+            Assert.That(done(), Is.True, $"条件に届かない（{Flow.Screen}、{Flow.State?.Day} 日目）");
+            _held.Clear();
+            _keyboard.Hold();
+            yield return null;
+            _game.Render();
+            yield return null;
+        }
+
+        /// <summary>矢印キーで (x, y) まで歩き、dir を向く。</summary>
+        private IEnumerator GoFace(int x, int y, Dir dir)
+        {
+            for (var guard = 0; guard < 3000; guard++)
+            {
+                var f = Flow.State!.Farmer;
+                if (f.StepLeft == 0 && f.X == x && f.Y == y)
+                {
+                    if (_held.Count > 0) { Hold(null); }
+                    else if (f.Facing == dir) { break; }
+                    else { Hold(dir); }
+                }
+                else if (f.StepLeft <= 1)
+                {
+                    Hold(f.X == x && f.Y == y ? null : Next(f.X, f.Y, x, y));
+                }
+
+                yield return null;
+                Flow.StepTicks(1);
+            }
+
+            Hold(null);
+            yield return null;
+            _game.Render();
+            Assert.That((Flow.State!.Farmer.X, Flow.State.Farmer.Y, Flow.State.Farmer.Facing), Is.EqualTo((x, y, dir)));
+        }
+
+        private void Hold(Dir? dir)
+        {
+            _held.Clear();
+            if (dir != null) { _held.Add(Keys[(InputButton)(int)dir.Value]); }
+            _keyboard.Hold(new List<Key>(_held).ToArray());
+        }
+
+        private static Dir Next(int fx, int fy, int tx, int ty)
+        {
+            var dist = new int[FarmMap.Width * FarmMap.Height];
+            for (var i = 0; i < dist.Length; i++) { dist[i] = -1; }
+            var q = new Queue<(int x, int y)>();
+            dist[FarmMap.Index(tx, ty)] = 0;
+            q.Enqueue((tx, ty));
+            while (q.Count > 0)
+            {
+                var (x, y) = q.Dequeue();
+                for (var d = 0; d < 4; d++)
+                {
+                    int nx = x + FarmMap.Dx((Dir)d), ny = y + FarmMap.Dy((Dir)d);
+                    if (!FarmMap.Walkable(nx, ny) || dist[FarmMap.Index(nx, ny)] >= 0) { continue; }
+                    dist[FarmMap.Index(nx, ny)] = dist[FarmMap.Index(x, y)] + 1;
+                    q.Enqueue((nx, ny));
+                }
+            }
+
+            var here = dist[FarmMap.Index(fx, fy)];
+            for (var d = 0; d < 4; d++)
+            {
+                int nx = fx + FarmMap.Dx((Dir)d), ny = fy + FarmMap.Dy((Dir)d);
+                if (FarmMap.Walkable(nx, ny) && dist[FarmMap.Index(nx, ny)] == here - 1) { return (Dir)d; }
+            }
+
+            throw new InvalidOperationException("道がない");
+        }
+
+        private int Slot(int x, int y)
+        {
+            var list = HidamariStage.FieldIndices;
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] == FarmMap.Index(x, y)) { return i; }
+            }
+
+            throw new InvalidOperationException($"({x}, {y}) は畑ではない");
+        }
+
+        private IEnumerator StartFarm()
+        {
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Farm));
+        }
+
+        [UnityTest]
+        public IEnumerator Stageは生成と同じ配置でタイトルは何も植えていない畑を描く()
+        {
+            Assert.That(_game.Stage.Mismatch(), Is.Null);
+            Assert.That(Visible("title"), Is.True);
+            Assert.That(Visible("top"), Is.False);
+            Assert.That(Visible("bottom"), Is.False);
+            foreach (var soil in _game.Stage.Soils) { Assert.That(soil.enabled, Is.False); }
+            foreach (var crop in _game.Stage.Crops) { Assert.That(crop.enabled, Is.False); }
+            Assert.That(_game.Stage.FarmerRenderer.transform.localPosition, Is.EqualTo(StageLayout.World(FarmMap.StartX, FarmMap.StartY)));
+            Assert.That(_game.Stage.Cursor.enabled, Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator 短く押すと向くだけで押し続けると歩き離すと止まる()
+        {
+            yield return StartFarm();
+            var f = Flow.State!.Farmer;
+            var x = f.X;
+            _keyboard.Hold(Key.D);
+            yield return Ticks(2);
+            _keyboard.Hold();
+            yield return Ticks(20);
+            Assert.That(f.Facing, Is.EqualTo(Dir.Right), "短く押すと向く");
+            Assert.That(f.X, Is.EqualTo(x), "向くだけで歩かない");
+            Assert.That(_game.Stage.FarmerRenderer.sprite, Is.EqualTo(_game.Stage.FarmerSprite(Dir.Right)));
+
+            _keyboard.Hold(Key.D);
+            yield return Ticks(30);
+            Assert.That(f.X, Is.GreaterThan(x + 1), "押し続けると歩く");
+            _keyboard.Hold();
+            yield return Ticks(20);
+            var stopped = f.X;
+            yield return Ticks(20);
+            Assert.That(f.X, Is.EqualTo(stopped), "離すと止まる");
+            Assert.That(_game.Stage.FarmerRenderer.transform.localPosition, Is.EqualTo(StageLayout.World(f.X, f.Y)));
+        }
+
+        [UnityTest]
+        public IEnumerator 種を買って耕し種をまき水をやり寝ると翌朝に育った姿になる()
+        {
+            yield return StartFarm();
+            yield return GoFace(16, 3, Dir.Right);
+            yield return Press(Key.Space);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Shop));
+            Assert.That(Visible("shop"), Is.True);
+            var tick = Flow.State!.Tick;
+            yield return Press(Key.Space);
+            Assert.That(Flow.State.SeedCount(0), Is.EqualTo(1));
+            Assert.That(Flow.State.Tick, Is.EqualTo(tick), "店の間は Tick が止まる");
+            yield return Press(Key.Escape);
+            Assert.That(Visible("shop"), Is.False);
+
+            yield return GoFace(8, 3, Dir.Up);
+            var slot = Slot(8, 2);
+            yield return Press(Key.Digit1);
+            yield return Press(Key.Space);
+            Assert.That(_game.Stage.Soils[slot].enabled, Is.True, "耕すと土が出る");
+            Assert.That(_game.Stage.Soils[slot].sprite, Is.EqualTo(_game.Stage.TilledSprite));
+            yield return Press(Key.Digit3);
+            yield return Press(Key.Space);
+            Assert.That(_game.Stage.Crops[slot].enabled, Is.True);
+            Assert.That(_game.Stage.Crops[slot].sprite, Is.EqualTo(_game.Stage.CropSprite(0, 0)));
+            yield return Press(Key.Digit2);
+            yield return Press(Key.Space);
+            Assert.That(_game.Stage.Soils[slot].sprite, Is.EqualTo(_game.Stage.WetSprite));
+            StringAssert.Contains("水あり", Text("target"));
+
+            yield return GoFace(DayScheduler.Wake.X, DayScheduler.Wake.Y, Dir.Up);
+            yield return Press(Key.Space);
+            Assert.That(Visible("night"), Is.True);
+            StringAssert.Contains("1 日目の夜", Text("night-title"));
+            StringAssert.Contains("1 マス", Text("night-body"));
+            Assert.That(_store.Content, Is.Not.Null, "朝にセーブする");
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Farm));
+            Assert.That(Visible("night"), Is.False);
+            Assert.That(_game.Stage.Crops[slot].sprite, Is.EqualTo(_game.Stage.CropSprite(0, HidamariStage.StageOf(Flow.State.PlotAt(8, 2), Flow.Rules))));
+            Assert.That(Flow.State.PlotAt(8, 2).Growth, Is.EqualTo(1));
+            StringAssert.Contains("2 日目", Text("day"));
+        }
+
+        [UnityTest]
+        public IEnumerator 操縦役が仮想キーボードで7日を終えて結果からもう一度遊べる()
+        {
+            yield return RunPilot(new Autopilot(), () => Flow.Screen == FlowScreen.Result);
+            Assert.That(Visible("result"), Is.True);
+            var s = Flow.State!;
+            Assert.That(s.Finished, Is.True);
+            StringAssert.Contains(s.Succeeded ? "目標達成" : "届かず", Text("outcome"));
+            StringAssert.Contains(HidamariHud.Gold(s.Money), Text("detail"));
+            Assert.That(_store.Content, Is.Null, "終わったらセーブを消す");
+            var seed = s.Seed;
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Farm));
+            Assert.That(Flow.State!.Seed, Is.Not.EqualTo(seed));
+            Assert.That(Visible("guide"), Is.True, "1 日目の手順");
+            foreach (var soil in _game.Stage.Soils) { Assert.That(soil.enabled, Is.False); }
+        }
+
+        [UnityTest]
+        public IEnumerator セーブしてタイトルへ戻り続きから読むと畑とHUDが同じになる()
+        {
+            yield return RunPilot(new Autopilot(), () => Flow.Screen == FlowScreen.Farm && Flow.State!.Day >= 2 && Flow.State.Farmer.StepLeft == 0 && Flow.State.Energy < Flow.Rules.MaxEnergy - 5);
+            var soils = new List<(bool, Sprite)>();
+            var crops = new List<(bool, Sprite)>();
+            foreach (var r in _game.Stage.Soils) { soils.Add((r.enabled, r.sprite)); }
+            foreach (var r in _game.Stage.Crops) { crops.Add((r.enabled, r.sprite)); }
+            var day = Text("day");
+            var money = Text("money");
+            var energy = Text("energy");
+            var fill = EnergyFill();
+            Assert.That(fill, Is.EqualTo(HidamariHud.EnergyPercent(Flow.State!.Energy, Flow.Rules.MaxEnergy)).Within(0.001f));
+            Assert.That(fill, Is.LessThan(100f), "使った体力の分だけゲージが短い");
+            var hash = Flow.State!.Hash();
+
+            yield return Press(Key.Escape);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            foreach (var soil in _game.Stage.Soils) { Assert.That(soil.enabled, Is.False, "タイトルは何も植えていない畑"); }
+            Assert.That(Text("title-row-1-label"), Is.EqualTo("続きから"));
+
+            yield return Press(Key.DownArrow);
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Flow.FlushIntents(); // Tick を進めずに比べる
+            _keyboard.Hold();
+            _game.Render();
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Farm));
+            Assert.That(Flow.State!.Hash(), Is.EqualTo(hash));
+            for (var i = 0; i < soils.Count; i++)
+            {
+                Assert.That((_game.Stage.Soils[i].enabled, _game.Stage.Soils[i].sprite), Is.EqualTo(soils[i]), $"土 {i}");
+                Assert.That((_game.Stage.Crops[i].enabled, _game.Stage.Crops[i].sprite), Is.EqualTo(crops[i]), $"作物 {i}");
+            }
+
+            Assert.That(Text("day"), Is.EqualTo(day));
+            Assert.That(Text("money"), Is.EqualTo(money));
+            Assert.That(Text("energy"), Is.EqualTo(energy));
+            Assert.That(EnergyFill(), Is.EqualTo(fill).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator 歩いている途中に使うを押すと着いたマスで使いゲージが減る()
+        {
+            yield return StartFarm();
+            Assert.That(EnergyFill(), Is.EqualTo(100f).Within(0.001f));
+            yield return GoFace(6, 5, Dir.Right);
+            Assert.That(Flow.State!.Tool, Is.EqualTo(Tool.Hoe));
+            Hold(Dir.Right);
+            yield return Ticks(1);
+            Hold(null);
+            var f = Flow.State!.Farmer;
+            Assert.That((f.X, f.StepLeft > 1), Is.EqualTo((7, true)), "(7, 5) へ歩いている途中");
+            yield return Press(Key.Space);
+            Assert.That(Flow.State!.Farmer.UseQueued, Is.True, "途中の「使う」は先行入力になる");
+            Assert.That(Flow.State.PlotAt(8, 5).Tilled, Is.False);
+            var soil = SoilAt(8, 5);
+            Assert.That(soil.enabled, Is.False);
+
+            yield return Ticks(Flow.Rules.StepTicks);
+            Assert.That(Flow.State!.Farmer.StepLeft, Is.Zero);
+            Assert.That(Flow.State.PlotAt(8, 5).Tilled, Is.True, "着いたら向いている畑を耕す");
+            Assert.That(soil.enabled, Is.True);
+            Assert.That(Flow.State.Energy, Is.EqualTo(Flow.Rules.MaxEnergy - Flow.Rules.TillCost));
+            Assert.That(EnergyFill(), Is.EqualTo(HidamariHud.EnergyPercent(Flow.State.Energy, Flow.Rules.MaxEnergy)).Within(0.001f));
+            Assert.That(Text("energy"), Is.EqualTo(Flow.State.Energy.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        private SpriteRenderer SoilAt(int x, int y)
+        {
+            var index = FarmMap.Index(x, y);
+            for (var i = 0; i < HidamariStage.FieldIndices.Count; i++)
+            {
+                if (HidamariStage.FieldIndices[i] == index) { return _game.Stage.Soils[i]; }
+            }
+
+            throw new InvalidOperationException($"({x}, {y}) は畑ではありません");
+        }
+
+        [UnityTest]
+        public IEnumerator フォーカスを失うと一時停止し戻っても手で再開する()
+        {
+            yield return StartFarm();
+            _keyboard.Hold(Key.DownArrow);
+            yield return Ticks(3);
+            _game.SendMessage("OnApplicationFocus", false);
+            _game.Render();
+            yield return null;
+            Assert.That(Visible("pause"), Is.True);
+            var tick = Flow.State!.Tick;
+            yield return Ticks(20);
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return Ticks(5);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(Flow.State.Tick, Is.EqualTo(tick), "止まっている");
+            _keyboard.Hold();
+            yield return Press(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Farm));
+            Assert.That(Flow.HeldDir, Is.EqualTo(Farmer.NoDir), "押していたキーは押し直す");
+        }
+
+        [UnityTest]
+        public IEnumerator 拒否した操作は理由を下の帯に出す()
+        {
+            yield return StartFarm();
+            yield return GoFace(8, 3, Dir.Up);
+            yield return Press(Key.Digit2);
+            yield return Press(Key.Space);
+            Assert.That(Text("notice"), Is.EqualTo(FarmFlow.RejectText(Reject.NotTilled)));
+            Assert.That(Flow.State!.PlotAt(8, 2).Watered, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator タイトルの終了で終了の処理を呼ぶ()
+        {
+            for (var i = 0; i < FarmFlow.TitleQuit; i++) { yield return Press(Key.DownArrow); }
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(_quits, Is.EqualTo(1));
+        }
+    }
+}
