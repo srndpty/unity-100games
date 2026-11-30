@@ -104,6 +104,16 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PlayabilityAcceptsDefaultsAndRejectsUnreachableSettings()
+        {
+            Assert.That(Playability.CheckByBots(new ShiftConfig()), Is.Empty);
+            var far = new ShiftConfig { TargetScore = 5000, TwoStarScore = 6000, ThreeStarScore = 7000 };
+            Assert.That(Playability.CheckByBots(far), Has.Some.Contains("届かない"));
+            var broken = new ShiftConfig { MaxOrders = 0 };
+            Assert.That(Playability.CheckByBots(broken), Has.Some.Contains(nameof(ShiftConfig.MaxOrders)));
+        }
+
+        [Test]
         [Explicit("数値の調整用")]
         public void Probe()
         {
