@@ -4,6 +4,8 @@
   "references": [
     "Game.Core",
     "Game.App",
+    "IntGeometry",
+    "TileMotion",
     "Game.Unity",
     "Unity.InputSystem",
     "UnityEngine.TestRunner",
