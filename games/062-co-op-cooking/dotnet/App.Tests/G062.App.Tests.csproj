@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GameLayer>App</GameLayer>
+  </PropertyGroup>
+  <Import Project="../../../../build/Game.Tests.props" />
+  <ItemGroup>
+    <ProjectReference Include="../App/G062.App.csproj" />
+    <ProjectReference Include="../Core/G062.Core.csproj" />
+  </ItemGroup>
+</Project>
