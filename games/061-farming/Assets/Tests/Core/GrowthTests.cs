@@ -91,7 +91,9 @@ namespace Game.Core.Tests
         [Test]
         public void UnwateredNights_DoNotCount()
         {
-            var s = Lab.New(3, Lab.Dry());
+            var c = Lab.Dry();
+            c.Crops[0].GrowDays = 3;
+            var s = Lab.New(3, c);
             Lab.Sow(s, X, Y, 0);
             Lab.Must(Lab.Sleep(s)); // 1 夜目（水あり）
             Lab.Must(Lab.Sleep(s)); // 2 夜目（水なし）
@@ -106,7 +108,9 @@ namespace Game.Core.Tests
         [Test]
         public void Regrow_CountsWateredNightsAfterHarvest()
         {
-            var s = Lab.New(3, new FarmConfig { RainPercent = 0, Days = 10 });
+            var config = new FarmConfig { RainPercent = 0, Days = 10 };
+            config.Crops[3].RegrowDays = 2;
+            var s = Lab.New(3, config);
             const int tomato = 3;
             var rule = s.Rules.Crop(tomato);
             Lab.Sow(s, X, Y, tomato);
@@ -184,7 +188,9 @@ namespace Game.Core.Tests
         [Test]
         public void ShippingSettles_OncePerNight()
         {
-            var s = Lab.New(3, Lab.Dry());
+            var config = Lab.Dry();
+            config.Crops[0].GrowDays = 3;
+            var s = Lab.New(3, config);
             Lab.Sow(s, X, Y, 0);
             for (int n = 0; n < 3; n++)
             {

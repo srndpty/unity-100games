@@ -88,8 +88,8 @@ namespace Game.Core.Tests
             var rules = FarmRules.Create(c);
             c.Crops[0].SellPrice = 1;
             c.GoalMoney = 999;
-            Assert.That(rules.Crop(0).SellPrice, Is.EqualTo(25), "作った後の書き換えは効かない");
-            Assert.That(rules.GoalMoney, Is.EqualTo(1500));
+            Assert.That(rules.Crop(0).SellPrice, Is.EqualTo(new FarmConfig().Crops[0].SellPrice), "作った後の書き換えは効かない");
+            Assert.That(rules.GoalMoney, Is.EqualTo(new FarmConfig().GoalMoney));
             Assert.That(rules.Fingerprint, Is.EqualTo(FarmRules.Default.Fingerprint));
             Assert.That(FarmRules.Create(rules.ToConfig()).Fingerprint, Is.EqualTo(rules.Fingerprint));
 
@@ -275,7 +275,7 @@ namespace Game.Core.Tests
         [Test]
         public void Energy_RunsOut_ButHarvestShipAndSleepStillWork()
         {
-            var c = new FarmConfig { MaxEnergy = 10, RainPercent = 0 };
+            var c = new FarmConfig { MaxEnergy = 10, RainPercent = 0, TillCost = 4, WaterCost = 2, PlantCost = 1 };
             var s = Lab.New(1, c);
             Lab.Must(s.Buy(0, 2));
             Lab.Must(Lab.Do(s, 8, 2, Tool.Hoe));
@@ -305,10 +305,12 @@ namespace Game.Core.Tests
             No(5, 1, Reject.BadArgument);
             No(0, 0, Reject.BadArgument);
             No(0, FarmConfig.MaxStack + 1, Reject.BadArgument);
-            No(4, 3, Reject.NoMoney); // 240 > 200
-            Lab.Must(s.Buy(4, 2));
-            Assert.That(s.Money, Is.EqualTo(40));
-            Lab.Must(s.Buy(0, 4));
+            int melon = s.Rules.Crop(4).SeedPrice, radish = s.Rules.Crop(0).SeedPrice;
+            No(4, (int)(s.Money / melon) + 1, Reject.NoMoney);
+            Lab.Must(s.Buy(4, 1));
+            Assert.That(s.Money, Is.EqualTo(s.Rules.StartMoney - melon));
+            Assert.That(s.Money % radish, Is.Zero, "残りでちょうどハツカダイコンが買える既定値");
+            Lab.Must(s.Buy(0, (int)(s.Money / radish)));
             Assert.That(s.Money, Is.Zero);
             No(0, 1, Reject.NoMoney);
 
@@ -373,6 +375,8 @@ namespace Game.Core.Tests
                 crop.RegrowDays = Math.Min(crop.RegrowDays, 3);
             }
 
+            c.Crops[0].GrowDays = 3;
+
             var s = Lab.New(1, c);
             Lab.Sow(s, 8, 2, 0);
             for (int n = 0; n < 3; n++)
@@ -385,9 +389,9 @@ namespace Game.Core.Tests
             Lab.Must(Lab.Ship(s));
             Lab.Must(Lab.Sleep(s));
             Assert.That(s.Finished, Is.True);
-            Assert.That(s.Money, Is.EqualTo(200 - 10 + 25));
+            Assert.That(s.Money, Is.EqualTo(200 - s.Rules.Crop(0).SeedPrice + s.Rules.Crop(0).SellPrice));
             Assert.That(s.Succeeded, Is.True);
-            Assert.That(s.SalesOn(4), Is.EqualTo(25));
+            Assert.That(s.SalesOn(4), Is.EqualTo(s.Rules.Crop(0).SellPrice));
         }
     }
 }

@@ -35,24 +35,24 @@ namespace Game.Core
 
         public CropConfig[] Crops =
         {
-            new() { Name = "ハツカダイコン", SeedPrice = 10, GrowDays = 3, RegrowDays = 0, SellPrice = 25 },
-            new() { Name = "カブ", SeedPrice = 20, GrowDays = 4, RegrowDays = 0, SellPrice = 45 },
-            new() { Name = "ジャガイモ", SeedPrice = 30, GrowDays = 5, RegrowDays = 0, SellPrice = 80 },
-            new() { Name = "トマト", SeedPrice = 50, GrowDays = 5, RegrowDays = 2, SellPrice = 30 },
-            new() { Name = "メロン", SeedPrice = 80, GrowDays = 6, RegrowDays = 0, SellPrice = 220 },
+            new() { Name = "ハツカダイコン", SeedPrice = 10, GrowDays = 2, RegrowDays = 0, SellPrice = 22 },
+            new() { Name = "カブ", SeedPrice = 20, GrowDays = 3, RegrowDays = 0, SellPrice = 50 },
+            new() { Name = "ジャガイモ", SeedPrice = 40, GrowDays = 4, RegrowDays = 0, SellPrice = 110 },
+            new() { Name = "トマト", SeedPrice = 60, GrowDays = 3, RegrowDays = 1, SellPrice = 35 },
+            new() { Name = "メロン", SeedPrice = 100, GrowDays = 5, RegrowDays = 0, SellPrice = 330 },
         };
 
         /// <summary>遊ぶ日数。最後の日の夜の精算の後に結果を出す。</summary>
         public int Days = 7;
 
         public int StartMoney = 200;
-        public int GoalMoney = 1500;
+        public int GoalMoney = 800;
 
         /// <summary>1 日の始めの体力。</summary>
         public int MaxEnergy = 100;
 
-        public int TillCost = 4;
-        public int WaterCost = 2;
+        public int TillCost = 2;
+        public int WaterCost = 1;
         public int PlantCost = 1;
 
         /// <summary>2 日目以降の朝に雨になる確率（%）。雨の日は耕した全てのマスに水が入る。</summary>
