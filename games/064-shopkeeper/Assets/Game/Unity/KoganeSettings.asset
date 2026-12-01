@@ -1,0 +1,125 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4913949a2b883a49ae3a5618bdafe41, type: 3}
+  m_Name: KoganeSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.KoganeSettings
+  Days: 7
+  StartFunds: 1500
+  GoalProfit: 3000
+  TwoStarProfit: 4500
+  ThreeStarProfit: 6000
+  ShelfPerItem: 6
+  WarehouseCapacity: 60
+  DefaultTag: 100
+  WholesaleMin: 50
+  WholesaleMax: 70
+  CustomersMin: 8
+  CustomersMax: 12
+  HotPermille: 1500
+  ColdPermille: 700
+  BrowseWeight: 300
+  Items:
+  - Name: "\u85AC\u8349"
+    Category: 1
+    BasePrice: 40
+    Supply: 8
+  - Name: "\u56DE\u5FA9\u85AC"
+    Category: 1
+    BasePrice: 120
+    Supply: 6
+  - Name: "\u30D1\u30F3"
+    Category: 2
+    BasePrice: 30
+    Supply: 8
+  - Name: "\u30C1\u30FC\u30BA"
+    Category: 2
+    BasePrice: 90
+    Supply: 6
+  - Name: "\u30ED\u30FC\u30D7"
+    Category: 0
+    BasePrice: 80
+    Supply: 6
+  - Name: "\u30CA\u30A4\u30D5"
+    Category: 0
+    BasePrice: 150
+    Supply: 5
+  - Name: "\u30E9\u30F3\u30BF\u30F3"
+    Category: 0
+    BasePrice: 260
+    Supply: 4
+  - Name: "\u30D6\u30ED\u30FC\u30C1"
+    Category: 3
+    BasePrice: 350
+    Supply: 3
+  - Name: "\u9999\u6C34"
+    Category: 3
+    BasePrice: 450
+    Supply: 3
+  - Name: "\u6307\u8F2A"
+    Category: 3
+    BasePrice: 600
+    Supply: 2
+  Types:
+  - Name: "\u5B50\u3069\u3082"
+    Budget: 150
+    Likes: 2003000084030000140500004c040000i
+    ExpectMin: 70
+    ExpectMax: 85
+    ToleranceMin: 100
+    ToleranceMax: 115
+    Haggle: 30
+    Patience: 2
+    Weight: 20
+  - Name: "\u5192\u967A\u8005"
+    Budget: 600
+    Likes: 1405000014050000e8030000bc020000i
+    ExpectMin: 75
+    ExpectMax: 90
+    ToleranceMin: 105
+    ToleranceMax: 125
+    Haggle: 50
+    Patience: 2
+    Weight: 30
+  - Name: "\u8CB4\u5A66\u4EBA"
+    Budget: 3000
+    Likes: 2003000084030000e803000078050000i
+    ExpectMin: 85
+    ExpectMax: 95
+    ToleranceMin: 115
+    ToleranceMax: 150
+    Haggle: 20
+    Patience: 3
+    Weight: 15
+  - Name: "\u5546\u4EBA"
+    Budget: 2000
+    Likes: e8030000e8030000e8030000e8030000i
+    ExpectMin: 70
+    ExpectMax: 80
+    ToleranceMin: 100
+    ToleranceMax: 110
+    Haggle: 70
+    Patience: 3
+    Weight: 15
+  - Name: "\u304A\u5E74\u5BC4\u308A"
+    Budget: 800
+    Likes: 8403000014050000b004000084030000i
+    ExpectMin: 80
+    ExpectMax: 90
+    ToleranceMin: 105
+    ToleranceMax: 125
+    Haggle: 40
+    Patience: 3
+    Weight: 20
+  EnterTicks: 50
+  LeaveTicks: 45
+  NoticeTicks: 150
+  Volume: 0.05
