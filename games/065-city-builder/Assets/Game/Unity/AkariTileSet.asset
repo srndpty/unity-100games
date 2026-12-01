@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39c50dda89d54564eb49e70feec2efca, type: 3}
+  m_Name: AkariTileSet
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.AkariTileSet
+  Land:
+  - {fileID: 11400000, guid: 6004fa932b7b3f544b5591a19c8bef39, type: 2}
+  - {fileID: 11400000, guid: 5fbd38070d85590469af313d65e385cc, type: 2}
+  - {fileID: 11400000, guid: 65a3d4ad1d9bee940a98548e28722d3c, type: 2}
+  - {fileID: 11400000, guid: 4f7b1369c6021b54eae82688787c8526, type: 2}
+  Road:
+  - {fileID: 11400000, guid: cb5260f654ac3324f80cd4ff35cb4a40, type: 2}
+  - {fileID: 11400000, guid: e5be7d0477f3a9c49a51a94d9195cf82, type: 2}
+  - {fileID: 11400000, guid: e1cfe51f4eea1914886f5a9b18a69222, type: 2}
+  - {fileID: 11400000, guid: e135dfda2aa2ef54db70816e13090b1e, type: 2}
+  - {fileID: 11400000, guid: 14ad082eb1dcd4445a4944ca8929008d, type: 2}
+  - {fileID: 11400000, guid: 47dfc0a92dea01c40a06269d2a8461e9, type: 2}
+  - {fileID: 11400000, guid: 63c5da2cbe5675f42a8cbf8a7f9b2691, type: 2}
+  - {fileID: 11400000, guid: 0e3440241f3ec7e42a28bb0ab3b51102, type: 2}
+  - {fileID: 11400000, guid: 0fee8cbd8c3e78843aba56cb050d9a24, type: 2}
+  - {fileID: 11400000, guid: aa9dc06d9b025194fab17563621871af, type: 2}
+  - {fileID: 11400000, guid: eb1902170ed65c543850901c5579ee57, type: 2}
+  - {fileID: 11400000, guid: 4d851a885c145064ebe31f5e5d0e1284, type: 2}
+  - {fileID: 11400000, guid: 35be9d940dc581d4e8c01a1258b25b2a, type: 2}
+  - {fileID: 11400000, guid: 5ef04b4d0f8f2ac4f894f3d845545876, type: 2}
+  - {fileID: 11400000, guid: af0476afe7af4074f8705e9d0adfe723, type: 2}
+  - {fileID: 11400000, guid: 1140e1d422826594fbf89cd273070a27, type: 2}
+  Line:
+  - {fileID: 11400000, guid: fdc95a0ab07d2f549b3e3a131ba5334c, type: 2}
+  - {fileID: 11400000, guid: 8fd426c3f51d86841b9eb8f76f5d4cac, type: 2}
+  - {fileID: 11400000, guid: 220fc4951685d4f419d8dc1d758dbe41, type: 2}
+  - {fileID: 11400000, guid: d75073e6da6154c4ea6b71011d159615, type: 2}
+  - {fileID: 11400000, guid: c12cbc7a8860e294b8d0c6a65deffb8d, type: 2}
+  - {fileID: 11400000, guid: c8d4be42ddd5698489f30c00b8f713e5, type: 2}
+  - {fileID: 11400000, guid: 31471c2346b3db24f842d7289400286a, type: 2}
+  - {fileID: 11400000, guid: 639166842b4827946849b2f472442822, type: 2}
+  - {fileID: 11400000, guid: fa4f7ba96e948ab499bc7f11ee1dc3c0, type: 2}
+  - {fileID: 11400000, guid: 78dd79765bd9394489edc70dee182898, type: 2}
+  - {fileID: 11400000, guid: 88c4ade373374a14e94bd5864f2c6b9e, type: 2}
+  - {fileID: 11400000, guid: 65b725779c27f474f82681b205cdf813, type: 2}
+  - {fileID: 11400000, guid: e4b5d2844111e384aa73e55c193edb12, type: 2}
+  - {fileID: 11400000, guid: bb0bce4945c8e794282259c84fe0e797, type: 2}
+  - {fileID: 11400000, guid: b9cb7a5a115f1a14999ab1905c35d4a4, type: 2}
+  - {fileID: 11400000, guid: bffe1b75c3a5b53429c182ba517a693d, type: 2}
+  Lot:
+  - {fileID: 11400000, guid: 143def28210b867498cc778d87a109e9, type: 2}
+  - {fileID: 11400000, guid: 4744955f875384d4abbc272a094f8207, type: 2}
+  - {fileID: 11400000, guid: 8d4239b0694f39f48ba05c7cba3a6fb2, type: 2}
+  Building:
+  - {fileID: 11400000, guid: 9cb482916aa7ce244b76de13d02db781, type: 2}
+  - {fileID: 11400000, guid: a86ef443516bd63478edde52b3502281, type: 2}
+  - {fileID: 11400000, guid: 5edf0749caecafe4eb1f66ed176c539d, type: 2}
+  - {fileID: 11400000, guid: 4e1d04a71015dab42abda7b401a78e12, type: 2}
+  - {fileID: 11400000, guid: eeaa76bec3ed86a42af879c643cf2933, type: 2}
+  - {fileID: 11400000, guid: 0361b4d89a482024fa90b22e25683c62, type: 2}
+  - {fileID: 11400000, guid: 599fe754b8a4bfa4aaf8d652bc7e8986, type: 2}
+  - {fileID: 11400000, guid: a1508a0b6a6afa549b0c6dff3e90d7be, type: 2}
+  - {fileID: 11400000, guid: 5b0dae48a47cb714ea24c4807404cde5, type: 2}
+  - {fileID: 11400000, guid: 3b526bd0139acb04a878cb65cd6a7ef2, type: 2}
+  - {fileID: 11400000, guid: 13973372ee559354fa78b1ed7d0d75d4, type: 2}
+  - {fileID: 11400000, guid: e055b8fa73ed3cc479a5def34cf184cc, type: 2}
+  - {fileID: 11400000, guid: da1a676f6b933f344ab3c5bd55489428, type: 2}
+  - {fileID: 11400000, guid: 9ed4c032be24acc43878bbf45e776c0c, type: 2}
+  - {fileID: 11400000, guid: 2f28af0d4b104274bb8ed67b75cc56ff, type: 2}
+  - {fileID: 11400000, guid: 59f24a12f70396d41aeb550a64c7ea00, type: 2}
+  - {fileID: 11400000, guid: aeef837bc53434648b45f0f96d28693e, type: 2}
+  - {fileID: 11400000, guid: 0fcd8cbf4d455e8418f6b4506bbceafd, type: 2}
+  Plant: {fileID: 11400000, guid: 6244d6b64a0fc844bb6b27e6bf1602d7, type: 2}
+  NoPower: {fileID: 11400000, guid: 4eb90704a86611f46ba3748417917b89, type: 2}
+  NoRoad: {fileID: 11400000, guid: 7c1e4795ed7d01144a3f0a71370f20f2, type: 2}
+  NoCommute: {fileID: 11400000, guid: 56b079aa9cb61d346824747d1f662f1b, type: 2}
+  Square: {fileID: 11400000, guid: 33991958a8e7dd0469b159fb51ffc625, type: 2}
+  Frame: {fileID: 11400000, guid: 1495411345a3fb34eb5120a6cb312d76, type: 2}

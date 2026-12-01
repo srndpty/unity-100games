@@ -383,6 +383,12 @@
     <Project Path="games/064-shopkeeper/dotnet/Core.Tests/G064.Core.Tests.csproj" />
     <Project Path="games/064-shopkeeper/dotnet/Core/G064.Core.csproj" />
   </Folder>
+  <Folder Name="/065-city-builder/">
+    <Project Path="games/065-city-builder/dotnet/App.Tests/G065.App.Tests.csproj" />
+    <Project Path="games/065-city-builder/dotnet/App/G065.App.csproj" />
+    <Project Path="games/065-city-builder/dotnet/Core.Tests/G065.Core.Tests.csproj" />
+    <Project Path="games/065-city-builder/dotnet/Core/G065.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
