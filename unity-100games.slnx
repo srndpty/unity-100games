@@ -371,6 +371,12 @@
     <Project Path="games/062-co-op-cooking/dotnet/Core.Tests/G062.Core.Tests.csproj" />
     <Project Path="games/062-co-op-cooking/dotnet/Core/G062.Core.csproj" />
   </Folder>
+  <Folder Name="/063-restaurant/">
+    <Project Path="games/063-restaurant/dotnet/App.Tests/G063.App.Tests.csproj" />
+    <Project Path="games/063-restaurant/dotnet/App/G063.App.csproj" />
+    <Project Path="games/063-restaurant/dotnet/Core.Tests/G063.Core.Tests.csproj" />
+    <Project Path="games/063-restaurant/dotnet/Core/G063.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />

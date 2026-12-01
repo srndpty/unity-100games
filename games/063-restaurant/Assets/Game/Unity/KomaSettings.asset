@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aacb3b29bb0ea9e42a63de257d583257, type: 3}
+  m_Name: KomaSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.KomaSettings
+  OpenTicks: 14400
+  OvertimeTicks: 7200
+  WaiterSpeed: 24
+  ActionTicks: 15
+  BaseIntervalTicks: 960
+  PeakIntervalTicks: 420
+  JitterTicks: 120
+  Types:
+  - MinSize: 1
+    MaxSize: 2
+    Weight: 25
+    GraceTicks: 720
+    DrainIntervalTicks: 16
+    BrowseTicks: 240
+    EatTicks: 480
+    CookTicks: 360
+    Price: 8
+    TipPercent: 5
+  - MinSize: 1
+    MaxSize: 1
+    Weight: 20
+    GraceTicks: 480
+    DrainIntervalTicks: 10
+    BrowseTicks: 180
+    EatTicks: 360
+    CookTicks: 300
+    Price: 12
+    TipPercent: 20
+  - MinSize: 2
+    MaxSize: 2
+    Weight: 25
+    GraceTicks: 720
+    DrainIntervalTicks: 16
+    BrowseTicks: 360
+    EatTicks: 600
+    CookTicks: 480
+    Price: 12
+    TipPercent: 10
+  - MinSize: 3
+    MaxSize: 4
+    Weight: 15
+    GraceTicks: 960
+    DrainIntervalTicks: 24
+    BrowseTicks: 480
+    EatTicks: 840
+    CookTicks: 600
+    Price: 12
+    TipPercent: 10
+  - MinSize: 1
+    MaxSize: 2
+    Weight: 15
+    GraceTicks: 960
+    DrainIntervalTicks: 24
+    BrowseTicks: 480
+    EatTicks: 840
+    CookTicks: 420
+    Price: 10
+    TipPercent: 15
+  TargetSales: 350
+  TwoStarSales: 450
+  ThreeStarSales: 520
+  ClosingTicks: 150
+  NoticeTicks: 120
+  Volume: 0.05
