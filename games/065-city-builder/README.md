@@ -2,6 +2,8 @@
 
 仕様書：[plan/games/065-city-builder.md](../../plan/games/065-city-builder.md)
 
+状態：完了（2026-12-02 動作承認）。[検証記録](evidence/README.md)。
+
 ## 環境
 
 - Unity：6000.6.9f1
