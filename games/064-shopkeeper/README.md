@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/064-shopkeeper.md](../../plan/games/064-shopkeeper.md)／実装計画：[plan/games/064-shopkeeper-implementation.md](../../plan/games/064-shopkeeper-implementation.md)
 
-状態：検証待ち（2026-12-01、コードレビュー対応済み）。[検証記録](evidence/README.md)。
+状態：完了（2026-12-01 動作承認）。[検証記録](evidence/README.md)。
 
 作品名は『こがね商店』（KOGANE SHOP）。道具屋の 7 日間の経営。朝に問屋で仕入れて棚に並べ、値札を付け、営業では客が 1 人ずつ品を持ってくるので値段を出して交渉する。7 日後の利益が目標に届けば成功。参考作品からはメカニクスだけを採用し、名前・見た目・音は独自に作る。
 
