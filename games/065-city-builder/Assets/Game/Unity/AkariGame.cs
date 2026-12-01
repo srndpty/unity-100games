@@ -143,7 +143,7 @@ namespace Game.Unity
 
         private void Update()
         {
-            if (!EvidenceCapture.IsRunning && Mouse.current is { } mouse) { MoveTo(mouse.position.ReadValue()); }
+            if (!EvidenceCapture.IsRunning && Mouse.current is { added: true } mouse) { MoveTo(mouse.position.ReadValue()); }
 
             // 撮影中とテストで実時間を止めた間（timeScale 0）は時計で進めない（台本とテストが Tick を進める）
             if (!EvidenceCapture.IsRunning && Time.timeScale > 0f) { Flow.Advance(Now); }
@@ -300,12 +300,20 @@ namespace Game.Unity
             var left = new InputAction("Mouse_left", InputActionType.Button, "<Mouse>/leftButton");
             left.performed += context =>
             {
-                if (Flow == null || EvidenceCapture.IsRunning || context.control.device is not Mouse mouse) { return; }
+                if (Flow == null || EvidenceCapture.IsRunning || context.control.device is not Mouse { added: true } mouse) { return; }
                 PressAt(mouse.position.ReadValue(), EventTime(context));
             };
             left.canceled += context =>
             {
                 if (Flow == null || EvidenceCapture.IsRunning || context.control.device is not Mouse mouse) { return; }
+
+                // 押したままマウスが外れた（取り外し・テストの片付け）なら、離したのではなく取り消す
+                if (!mouse.added)
+                {
+                    CancelDrag();
+                    return;
+                }
+
                 ReleaseAt(mouse.position.ReadValue(), EventTime(context));
             };
             _actions.Add(left);
