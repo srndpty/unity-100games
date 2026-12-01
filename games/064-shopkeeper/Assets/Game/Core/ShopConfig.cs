@@ -99,9 +99,9 @@ namespace Game.Core
         public int StartFunds = 1500;
 
         /// <summary>7 日後の利益（最終資金 − 初期資金）の目標と、星 2・3 の閾値。</summary>
-        public int GoalProfit = 2500;
-        public int TwoStarProfit = 3500;
-        public int ThreeStarProfit = 4500;
+        public int GoalProfit = 3000;
+        public int TwoStarProfit = 4500;
+        public int ThreeStarProfit = 6000;
 
         /// <summary>棚に置ける 1 種あたりの数。</summary>
         public int ShelfPerItem = 6;

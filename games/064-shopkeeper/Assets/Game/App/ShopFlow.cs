@@ -1,0 +1,861 @@
+using System;
+using System.Collections.Generic;
+using Game.Core;
+using SaveText;
+
+namespace Game.App
+{
+    public enum FlowScreen
+    {
+        Title,
+        HowTo,
+
+        /// <summary>朝：仕入れ・陳列・値札。</summary>
+        Morning,
+
+        /// <summary>営業：客が来て交渉する。</summary>
+        Business,
+
+        /// <summary>夜の報告。</summary>
+        Night,
+
+        Paused,
+        Result,
+    }
+
+    /// <summary>営業の画面の段。客が入ってくる → カウンターで交渉 → 帰る → 次の客。</summary>
+    public enum Visit
+    {
+        /// <summary>客がいない（営業の始め・最後の客が帰った後）。</summary>
+        None,
+
+        /// <summary>客が入ってきて棚を見ている（手に取る品は決まっている）。</summary>
+        Entering,
+
+        /// <summary>カウンターで交渉中（値段を出せる）。</summary>
+        Haggling,
+
+        /// <summary>客が帰っていく（売れた・決まらなかった・見るだけ）。</summary>
+        Leaving,
+    }
+
+    /// <summary>Flow が Core へ送った命令の種類（操縦役とテストが実行を照合する）。</summary>
+    public enum CommandKind
+    {
+        None,
+        Buy,
+        Shelve,
+        Unshelve,
+        SetTag,
+        Open,
+        NextCustomer,
+        Offer,
+        Accept,
+        Decline,
+        NextDay,
+    }
+
+    /// <summary>Flow が Core へ送った命令の記録（<see cref="Index"/> は 1 から数えた通し番号）。</summary>
+    public readonly struct CommandRecord
+    {
+        public CommandRecord(int index, CommandKind kind, int item, Outcome outcome)
+        {
+            Index = index;
+            Kind = kind;
+            Item = item;
+            Outcome = outcome;
+        }
+
+        public int Index { get; }
+        public CommandKind Kind { get; }
+        public int Item { get; }
+        public Outcome Outcome { get; }
+
+        public override string ToString() => $"#{Index} {Kind}（品 {Item}）{Outcome}";
+    }
+
+    /// <summary>
+    /// 画面の流れと、プレイヤーの操作を Core へ渡す窓口。
+    /// 入力は意図の列にため、起きた時刻を含む Tick に効かせる（022・056）。その時刻までの Tick で画面・試合・クリックの版が変わったら、その入力と残りを捨てる（060・061）。
+    /// Tick が進むのは朝・営業・夜の画面だけ（客の出入りの演出と案内の時計）。一時停止・フォーカス喪失の間は止まる（044）。
+    /// セーブは毎朝の始めに書き、試合が終わったら消す。
+    /// </summary>
+    public sealed class ShopFlow
+    {
+        public const int TitleStart = 0;
+        public const int TitleContinue = 1;
+        public const int TitleHowTo = 2;
+        public const int TitleQuit = 3;
+        public const int TitleCount = 4;
+
+        public const int PauseResume = 0;
+        public const int PauseTitle = 1;
+        public const int PauseCount = 2;
+
+        public const int ResultAgain = 0;
+        public const int ResultTitle = 1;
+        public const int ResultCount = 2;
+
+        private readonly ShopRules _rules;
+        private readonly ISaveStore _store;
+        private readonly FlowSettings _settings;
+        private const int LogSize = 16;
+
+        private readonly Queue<Intent> _intents = new();
+        private readonly List<CommandRecord> _log = new();
+        private ShopRun? _saved;
+        private bool _staleSave;
+        private int _nextSeed;
+        private double _now = double.NaN;
+        private double _origin;
+        private long _ticksDone;
+        private int _frameBudget;
+        private double _focusRegainedAt = double.NaN;
+        private FlowScreen _pausedFrom;
+
+        public ShopFlow(ShopConfig config, ISaveStore store, int firstSeed, FlowSettings? settings = null)
+        {
+            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+            settings ??= new FlowSettings();
+            var errors = new List<string>();
+            errors.AddRange(config.Validate());
+            errors.AddRange(settings.Validate());
+            if (errors.Count > 0) { throw new ArgumentException("設定が範囲外です: " + string.Join(" / ", errors)); }
+            _rules = ShopRules.Create(config);
+            _store = store ?? throw new ArgumentNullException(nameof(store));
+            _settings = settings.Copy();
+            _nextSeed = firstSeed;
+            ReadSave();
+        }
+
+        public ShopRules Rules => _rules;
+
+        public FlowScreen Screen { get; private set; } = FlowScreen.Title;
+
+        /// <summary>表示の版。画面の切り替え・選択・値・案内の変化で進む（HUD の書き換えの要否）。</summary>
+        public int Version { get; private set; }
+
+        /// <summary>
+        /// クリックの照合に使う版。画面・営業の段・交渉の 1 手ごとに進む（1 回目と 2 回目で意味が変わる操作の二重押しを捨てる、046）。
+        /// 朝の品の行のボタンは品の番号を持つので、仕入れ・陳列では進めない（同じフレームの 2 回押しは 2 個になる）。
+        /// </summary>
+        public int PickVersion { get; private set; }
+
+        public AudioCues Cues { get; } = new();
+
+        public bool QuitRequested { get; private set; }
+
+        public bool HasFocus { get; private set; } = true;
+
+        public int MenuCursor { get; private set; }
+
+        /// <summary>遊んでいる試合（タイトル・遊び方では null）。</summary>
+        public ShopRun? Run { get; private set; }
+
+        /// <summary>試合の通し番号（表示の更新で試合の切り替えを見分ける、052）。読み込みでも進む。</summary>
+        public int Serial { get; private set; }
+
+        public bool CanContinue => _saved != null;
+
+        /// <summary>画面に出す案内（拒否の理由・交渉の結果・セーブの失敗など）。空なら出さない。</summary>
+        public string Notice { get; private set; } = "";
+
+        /// <summary>案内が拒否・失敗か（赤で出す）。</summary>
+        public bool NoticeIsWarning { get; private set; }
+
+        public int NoticeTicks { get; private set; }
+
+        /// <summary>朝に選んでいる品の行。</summary>
+        public int Row { get; private set; }
+
+        public Visit Visit { get; private set; }
+
+        /// <summary>今の段の残り Tick（入ってくる・帰っていく）。</summary>
+        public int VisitTicks { get; private set; }
+
+        /// <summary>段の始めの Tick 数（演出の進み具合）。</summary>
+        public int VisitLength { get; private set; }
+
+        /// <summary>今の（直前の）客。営業の始めは null。</summary>
+        public Visitor? Visitor { get; private set; }
+
+        /// <summary>今の客が手に取った品（見るだけなら -1）。</summary>
+        public int VisitItem { get; private set; } = -1;
+
+        /// <summary>交渉で次に出す値段。</summary>
+        public int OfferPrice { get; private set; }
+
+        /// <summary>Core へ送った命令の数・最後の命令と結果（操縦役とテストの照合）。</summary>
+        public int Executed { get; private set; }
+
+        public CommandKind LastCommand { get; private set; }
+
+        public int LastItem { get; private set; } = -1;
+
+        public Outcome LastOutcome { get; private set; }
+
+        /// <summary>最近送った命令（古い順に最大 16 件）。</summary>
+        public IReadOnlyList<CommandRecord> Log => _log;
+
+        /// <summary>通し番号 <paramref name="index"/> の命令の記録（もう残っていない・まだなら null）。</summary>
+        public CommandRecord? Find(int index)
+        {
+            foreach (var r in _log)
+            {
+                if (r.Index == index) { return r; }
+            }
+
+            return null;
+        }
+
+        public static string RejectText(Reject reason) => reason switch
+        {
+            Reject.WrongPhase => "いまはできません",
+            Reject.BadItem => "その品はありません",
+            Reject.BadQuantity => "数が正しくありません",
+            Reject.NoSupply => "問屋にもう在庫がありません",
+            Reject.NoFunds => "お金が足りません",
+            Reject.WarehouseFull => "倉庫がいっぱいです",
+            Reject.NotInWarehouse => "倉庫にありません（先に仕入れます）",
+            Reject.ShelfFull => $"棚に並べられるのは {ShopConfig.ShelfKinds} 種までです",
+            Reject.ShelfItemFull => "この品の棚がいっぱいです",
+            Reject.NotOnShelf => "棚にありません",
+            Reject.BadTag => $"値札は {ShopConfig.MinTag}〜{ShopConfig.MaxTag}% です",
+            Reject.DealActive => "お客さまと交渉中です",
+            Reject.NoDeal => "交渉中のお客さまがいません",
+            Reject.BadPrice => "その値段は出せません",
+            Reject.NoOffersLeft => $"値段を出せるのは {ShopConfig.MaxOffers} 回までです（受け入れるか断る）",
+            Reject.NoCounter => "お客さまはまだ値段を言っていません",
+            _ => reason.ToString(),
+        };
+
+        /// <summary>交渉で値段を上げ下げする刻み（基準価格の 5%、1 以上）。</summary>
+        public int OfferStep(int item) => Math.Max(1, _rules.Item(item).BasePrice * ShopConfig.TagStep / 100);
+
+        // ---- 入力 ----
+
+        /// <summary>意図をためる。フォーカスを失っている間に届いた意図は捨てる。</summary>
+        public void Enqueue(Intent intent)
+        {
+            if (!HasFocus) { return; }
+            _intents.Enqueue(intent);
+        }
+
+        /// <summary>1 フレームの処理：たまった入力を起きた順に、その時刻までの Tick を進めてから当てはめ、最後に <paramref name="now"/>（秒）までの Tick を進める。</summary>
+        public void Advance(double now)
+        {
+            if (!double.IsFinite(now)) { return; }
+            if (double.IsNaN(_now)) { _now = now; }
+            _frameBudget = _settings.MaxTicksPerFrame;
+            while (_intents.Count > 0)
+            {
+                var intent = _intents.Dequeue();
+                var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _now;
+                var screen = Screen;
+                var serial = Serial;
+                var pick = PickVersion;
+                AdvanceTo(time);
+                if (time > _now) { _now = time; }
+
+                // その時刻までの Tick で画面・段が変わった（客が来た・帰った）なら、この入力は前の画面で押したもの。残りも捨てる
+                if (Screen != screen || Serial != serial || PickVersion != pick)
+                {
+                    _intents.Clear();
+                    break;
+                }
+
+                ApplyOne(intent);
+            }
+
+            AdvanceTo(now);
+            if (now > _now) { _now = now; }
+        }
+
+        /// <summary>時計を使わずに、たまった入力を当ててから Tick を進める（テスト・撮影・操縦役）。</summary>
+        public void StepTicks(int ticks)
+        {
+            FlushIntents();
+            for (var i = 0; i < ticks; i++) { TickOnce(); }
+        }
+
+        public void FlushIntents()
+        {
+            while (_intents.Count > 0) { ApplyOne(_intents.Dequeue()); }
+        }
+
+        /// <summary>
+        /// フォーカスを失ったら保留の入力を捨て、試合中なら一時停止にする（戻っても手で再開する）。
+        /// 戻ったときは時刻を覚え、その前後に起きたクリック（ウィンドウを選び直すクリック）を捨てる（010）。
+        /// </summary>
+        public void OnFocusChanged(bool hasFocus, double time = double.NaN)
+        {
+            HasFocus = hasFocus;
+            if (hasFocus)
+            {
+                _focusRegainedAt = time;
+                return;
+            }
+
+            _intents.Clear();
+            if (IsTicking) { Pause(); }
+        }
+
+        /// <summary>撮影とテスト：新しい試合をはじめる（タイトルの「はじめから」と同じ）。</summary>
+        public void StartNew()
+        {
+            var seed = _nextSeed;
+
+            // 再プレイは新しいシード（時刻を読み直さず、起動時の値から試合ごとに進める、010）
+            _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
+            Begin(new ShopRun(_rules, seed));
+        }
+
+        // ---- 内部：時計 ----
+
+        private bool IsTicking => Run != null && Screen is FlowScreen.Morning or FlowScreen.Business or FlowScreen.Night;
+
+        private void AdvanceTo(double time)
+        {
+            if (!IsTicking || !HasFocus) { return; }
+            var elapsed = Math.Floor((time - _origin) * FlowSettings.TickRate);
+            if (elapsed <= _ticksDone) { return; }
+            var target = elapsed > long.MaxValue / 2 ? long.MaxValue / 2 : (long)elapsed;
+            if (target - _ticksDone > _frameBudget) { _ticksDone = target - _frameBudget; }
+            while (_ticksDone < target && IsTicking && _frameBudget > 0)
+            {
+                _ticksDone++;
+                _frameBudget--;
+                TickOnce();
+            }
+        }
+
+        private void RestartClock()
+        {
+            _origin = double.IsNaN(_now) ? 0 : _now;
+            _ticksDone = 0;
+        }
+
+        private void TickOnce()
+        {
+            if (!IsTicking || !HasFocus) { return; }
+            if (NoticeTicks > 0 && --NoticeTicks == 0)
+            {
+                Notice = "";
+                Version++;
+            }
+
+            if (Screen != FlowScreen.Business || VisitTicks <= 0) { return; }
+            VisitTicks--;
+            Version++;
+            if (VisitTicks > 0) { return; }
+            if (Visit == Visit.Entering)
+            {
+                if (Run!.Deal != null) { BeginHaggle(); }
+                else { SetVisit(Visit.Leaving, _settings.LeaveTicks); }
+            }
+            else if (Visit == Visit.Leaving)
+            {
+                NextCustomer();
+            }
+        }
+
+        // ---- 内部：入力 ----
+
+        private void ApplyOne(Intent intent)
+        {
+            var screen = Screen;
+            var pick = PickVersion;
+            Apply(intent);
+            if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
+        }
+
+        private void Apply(Intent intent)
+        {
+            if (!HasFocus) { return; }
+            if (intent.IsPointer)
+            {
+                if (double.IsFinite(_focusRegainedAt) && double.IsFinite(intent.Time) && Math.Abs(intent.Time - _focusRegainedAt) <= _settings.FocusGuardSeconds) { return; }
+                if (intent.Version != PickVersion) { return; }
+            }
+
+            switch (Screen)
+            {
+                case FlowScreen.Title:
+                    Menu(intent, TitleCount, ConfirmTitle);
+                    break;
+                case FlowScreen.HowTo:
+                    if (intent.IsPointer || intent.Key is InputKey.Confirm or InputKey.Cancel) { ToTitle(); }
+                    break;
+                case FlowScreen.Morning:
+                    ApplyMorning(intent);
+                    break;
+                case FlowScreen.Business:
+                    ApplyBusiness(intent);
+                    break;
+                case FlowScreen.Night:
+                    if (IsKey(intent, InputKey.Cancel)) { Pause(); }
+                    else if (IsKey(intent, InputKey.Confirm) || IsPick(intent, PickTarget.Next)) { EndNight(); }
+                    break;
+                case FlowScreen.Paused:
+                    if (IsKey(intent, InputKey.Cancel)) { Resume(); }
+                    else { Menu(intent, PauseCount, ConfirmPause); }
+                    break;
+                case FlowScreen.Result:
+                    Menu(intent, ResultCount, ConfirmResult);
+                    break;
+                default:
+                    throw new InvalidOperationException($"未知の画面 {Screen}");
+            }
+        }
+
+        private static bool IsKey(Intent i, InputKey key) => i.Kind == IntentKind.Key && i.Key == key;
+
+        private static bool IsPick(Intent i, PickTarget target) => i.Kind == IntentKind.Pick && i.Target == target;
+
+        private void ApplyMorning(Intent intent)
+        {
+            var run = Run!;
+            if (intent.Kind == IntentKind.Key)
+            {
+                switch (intent.Key)
+                {
+                    case InputKey.Up: SelectRow((Row + ShopConfig.ItemCount - 1) % ShopConfig.ItemCount); break;
+                    case InputKey.Down: SelectRow((Row + 1) % ShopConfig.ItemCount); break;
+                    case InputKey.Left: Tag(Row, -ShopConfig.TagStep); break;
+                    case InputKey.Right: Tag(Row, ShopConfig.TagStep); break;
+                    case InputKey.Buy: Command(CommandKind.Buy, Row, () => run.Buy(Row, 1)); break;
+                    case InputKey.Shelve: Command(CommandKind.Shelve, Row, () => run.Shelve(Row, 1)); break;
+                    case InputKey.Unshelve: Command(CommandKind.Unshelve, Row, () => run.Unshelve(Row, 1)); break;
+                    case InputKey.Confirm: OpenShop(); break;
+                    case InputKey.Cancel: Pause(); break;
+                    default: break;
+                }
+
+                return;
+            }
+
+            var item = intent.Value;
+            if (intent.Target is not (PickTarget.Open) && (item < 0 || item >= ShopConfig.ItemCount)) { return; }
+            switch (intent.Target)
+            {
+                case PickTarget.Row: SelectRow(item); break;
+                case PickTarget.Buy: SelectRow(item); Command(CommandKind.Buy, item, () => run.Buy(item, 1)); break;
+                case PickTarget.Shelve: SelectRow(item); Command(CommandKind.Shelve, item, () => run.Shelve(item, 1)); break;
+                case PickTarget.Unshelve: SelectRow(item); Command(CommandKind.Unshelve, item, () => run.Unshelve(item, 1)); break;
+                case PickTarget.TagDown: SelectRow(item); Tag(item, -ShopConfig.TagStep); break;
+                case PickTarget.TagUp: SelectRow(item); Tag(item, ShopConfig.TagStep); break;
+                case PickTarget.Open: OpenShop(); break;
+                default: break;
+            }
+        }
+
+        private void ApplyBusiness(Intent intent)
+        {
+            if (IsKey(intent, InputKey.Cancel))
+            {
+                Pause();
+                return;
+            }
+
+            if (Visit != Visit.Haggling || Run!.Deal == null) { return; }
+            var run = Run;
+            var deal = run.Deal!;
+            var step = OfferStep(deal.Item);
+            var target = intent.Kind == IntentKind.Pick ? intent.Target : intent.Key switch
+            {
+                InputKey.Up or InputKey.Right => PickTarget.OfferUp,
+                InputKey.Down or InputKey.Left => PickTarget.OfferDown,
+                InputKey.Confirm => PickTarget.Offer,
+                InputKey.Accept => PickTarget.Accept,
+                InputKey.Decline => PickTarget.Decline,
+                _ => PickTarget.Menu,
+            };
+
+            switch (target)
+            {
+                case PickTarget.OfferUp: SetOffer(OfferPrice + step); break;
+                case PickTarget.OfferDown: SetOffer(OfferPrice - step); break;
+                case PickTarget.Offer:
+                    Cues.Offer++;
+                    Command(CommandKind.Offer, deal.Item, () => run.Offer(OfferPrice));
+                    AfterDealStep(deal);
+                    break;
+                case PickTarget.Accept:
+                    Command(CommandKind.Accept, deal.Item, run.Accept);
+                    AfterDealStep(deal);
+                    break;
+                case PickTarget.Decline:
+                    Command(CommandKind.Decline, deal.Item, run.Decline);
+                    AfterDealStep(deal);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        private void SelectRow(int row)
+        {
+            if (Row == row) { return; }
+            Row = row;
+            Cues.Cursor++;
+            Version++;
+        }
+
+        private void Tag(int item, int delta)
+        {
+            var run = Run!;
+            var next = run.Tags[item] + delta;
+            if (next < ShopConfig.MinTag || next > ShopConfig.MaxTag)
+            {
+                Cues.Reject++;
+                SetNotice(RejectText(Reject.BadTag), true);
+                return;
+            }
+
+            Command(CommandKind.SetTag, item, () => run.SetTag(item, next));
+        }
+
+        private void SetOffer(int price)
+        {
+            var deal = Run!.Deal!;
+            var clamped = Math.Max(1, Math.Min(_rules.Item(deal.Item).MaxOffer, price));
+            if (clamped == OfferPrice) { return; }
+            OfferPrice = clamped;
+            Cues.Cursor++;
+            Version++;
+        }
+
+        /// <summary>Core の命令を 1 つ送り、結果を記録して音と案内にする。</summary>
+        private Outcome Command(CommandKind kind, int item, Func<Outcome> send)
+        {
+            var o = send();
+            Executed++;
+            LastCommand = kind;
+            LastItem = item;
+            LastOutcome = o;
+            _log.Add(new CommandRecord(Executed, kind, item, o));
+            if (_log.Count > LogSize) { _log.RemoveAt(0); }
+            Version++;
+            if (!o.Accepted)
+            {
+                Cues.Reject++;
+                SetNotice(RejectText(o.Reason), true);
+                return o;
+            }
+
+            var run = Run!;
+            foreach (var e in run.Events)
+            {
+                switch (e.Kind)
+                {
+                    case EventKind.Bought:
+                        Cues.Buy++;
+                        SetNotice($"{_rules.Item(e.Item).Name}を {e.Quantity} 個仕入れました（{e.Amount} G）", false);
+                        break;
+                    case EventKind.Shelved:
+                    case EventKind.Unshelved:
+                        Cues.Shelve++;
+                        break;
+                    case EventKind.TagChanged:
+                        Cues.Tag++;
+                        break;
+                    case EventKind.Countered:
+                        Cues.Counter++;
+                        break;
+                    case EventKind.MoodDown:
+                        Cues.MoodDown++;
+                        break;
+                    case EventKind.Sold:
+                        Cues.Sold++;
+                        SetNotice($"{_rules.Item(e.Item).Name}が {e.Amount} G で売れました", false);
+                        break;
+                    case EventKind.Walked:
+                        Cues.Walked++;
+                        SetNotice("お客さまは買わずに帰りました（品は棚へ戻ります）", true);
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            return o;
+        }
+
+        private void AfterDealStep(Deal deal)
+        {
+            PickVersion++;
+            if (deal.IsActive) { return; }
+            SetVisit(Visit.Leaving, _settings.LeaveTicks);
+        }
+
+        private void Menu(Intent intent, int count, Action confirm)
+        {
+            if (intent.Kind == IntentKind.Pick)
+            {
+                if (intent.Target != PickTarget.Menu || intent.Value < 0 || intent.Value >= count) { return; }
+                MenuCursor = intent.Value;
+                Version++;
+                confirm();
+                return;
+            }
+
+            switch (intent.Key)
+            {
+                case InputKey.Up:
+                    MenuCursor = (MenuCursor + count - 1) % count;
+                    Cues.Cursor++;
+                    Version++;
+                    break;
+                case InputKey.Down:
+                    MenuCursor = (MenuCursor + 1) % count;
+                    Cues.Cursor++;
+                    Version++;
+                    break;
+                case InputKey.Confirm:
+                    confirm();
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        private void ConfirmTitle()
+        {
+            switch (MenuCursor)
+            {
+                case TitleStart:
+                    Cues.Choose++;
+                    StartNew();
+                    break;
+                case TitleContinue:
+                    if (_saved == null)
+                    {
+                        Cues.Reject++;
+                        if (Notice.Length == 0) { SetNotice("続きのセーブがありません", true); }
+                        break;
+                    }
+
+                    Cues.Choose++;
+                    Begin(_saved.Clone());
+                    break;
+                case TitleHowTo:
+                    Cues.Choose++;
+                    SetScreen(FlowScreen.HowTo);
+                    break;
+                case TitleQuit:
+                    QuitRequested = true;
+                    break;
+                default:
+                    throw new InvalidOperationException($"未知の項目 {MenuCursor}");
+            }
+        }
+
+        private void ConfirmPause()
+        {
+            Cues.Choose++;
+            if (MenuCursor == PauseResume) { Resume(); }
+            else { ToTitle(); }
+        }
+
+        private void ConfirmResult()
+        {
+            Cues.Choose++;
+            if (MenuCursor == ResultAgain) { StartNew(); }
+            else { ToTitle(); }
+        }
+
+        private void Begin(ShopRun run)
+        {
+            Run = run;
+            Serial++;
+            Row = 0;
+            ClearVisit();
+            Notice = "";
+            NoticeTicks = 0;
+            EnterMorning();
+        }
+
+        /// <summary>朝に入る：セーブを書く（書けなくても今の店は捨てず、案内だけ出す）。</summary>
+        private void EnterMorning()
+        {
+            SetScreen(FlowScreen.Morning);
+            WriteSave(Run!);
+        }
+
+        private void OpenShop()
+        {
+            var run = Run!;
+            var o = Command(CommandKind.Open, -1, run.Open);
+            if (!o.Accepted) { return; }
+            Cues.Choose++;
+            SetScreen(FlowScreen.Business);
+            NextCustomer();
+        }
+
+        /// <summary>次の客を迎える。その日の客が全て来た後なら店を閉めて夜にする。</summary>
+        private void NextCustomer()
+        {
+            var run = Run!;
+            var o = Command(CommandKind.NextCustomer, -1, run.NextCustomer);
+            if (!o.Accepted) { throw new InvalidOperationException($"次の客を迎えられません：{o.Reason}"); }
+            if (run.Phase == Phase.Night)
+            {
+                ClearVisit();
+                Cues.Night++;
+                SetScreen(FlowScreen.Night);
+                return;
+            }
+
+            var index = run.NextVisitor - 1;
+            Visitor = run.Plan.Visitors[index];
+            VisitItem = run.Deal?.Item ?? -1;
+            Cues.Door++;
+            SetVisit(Visit.Entering, _settings.EnterTicks);
+        }
+
+        private void BeginHaggle()
+        {
+            var deal = Run!.Deal!;
+            OfferPrice = deal.TagPrice;
+            SetVisit(Visit.Haggling, 0);
+        }
+
+        private void SetVisit(Visit visit, int ticks)
+        {
+            Visit = visit;
+            VisitTicks = ticks;
+            VisitLength = ticks;
+            PickVersion++;
+            Version++;
+        }
+
+        private void ClearVisit()
+        {
+            Visit = Visit.None;
+            VisitTicks = 0;
+            VisitLength = 0;
+            Visitor = null;
+            VisitItem = -1;
+            OfferPrice = 0;
+        }
+
+        private void EndNight()
+        {
+            var run = Run!;
+            var o = Command(CommandKind.NextDay, -1, run.NextDay);
+            if (!o.Accepted) { return; }
+            Cues.Choose++;
+            if (run.Finished)
+            {
+                DeleteSave();
+                if (run.Succeeded) { Cues.Success++; }
+                else { Cues.Failure++; }
+                MenuCursor = ResultAgain;
+                SetScreen(FlowScreen.Result);
+                return;
+            }
+
+            Row = 0;
+            EnterMorning();
+        }
+
+        private void Pause()
+        {
+            _pausedFrom = Screen;
+            MenuCursor = PauseResume;
+            SetScreen(FlowScreen.Paused);
+        }
+
+        private void Resume()
+        {
+            Cues.Choose++;
+            SetScreen(_pausedFrom);
+        }
+
+        private void ToTitle()
+        {
+            Run = null;
+            ClearVisit();
+            MenuCursor = TitleStart;
+            var notice = Notice;
+            var warning = NoticeIsWarning;
+            Notice = "";
+            ReadSave();
+            if (notice.Length > 0 && Notice.Length == 0 && warning) { Notice = notice; NoticeIsWarning = true; }
+            SetScreen(FlowScreen.Title);
+        }
+
+        private void SetScreen(FlowScreen screen)
+        {
+            // 一時停止からの再開では時計を初期化しない（止めていた間の時間は数えない：再開した時刻から数え直す）
+            Screen = screen;
+            RestartClock();
+            PickVersion++;
+            Version++;
+        }
+
+        private void SetNotice(string text, bool warning)
+        {
+            Notice = text;
+            NoticeIsWarning = warning;
+            NoticeTicks = _settings.NoticeTicks;
+            Version++;
+        }
+
+        // ---- 内部：セーブ ----
+
+        private void ReadSave()
+        {
+            _saved = null;
+            if (_staleSave)
+            {
+                // 終わった試合のセーブを消せていない。消し直せるまで「続きから」に出さない（061）
+                if (!_store.TryDelete(out var deleteFailure))
+                {
+                    SetNotice($"終わった試合のセーブを消せません：{deleteFailure}", true);
+                    return;
+                }
+
+                _staleSave = false;
+            }
+
+            switch (_store.TryRead(out var text, out var failure))
+            {
+                case SaveReadStatus.Missing:
+                    return;
+                case SaveReadStatus.Failed:
+                    SetNotice($"セーブを読めません：{failure}", true);
+                    return;
+                default:
+                    if (ShopSaveCodec.TryDecode(_rules, text, out var s, out var error))
+                    {
+                        _saved = s;
+                        return;
+                    }
+
+                    SetNotice($"セーブを読めません：{error}", true);
+                    return;
+            }
+        }
+
+        private void WriteSave(ShopRun s)
+        {
+            if (_store.TryWrite(ShopSaveCodec.Encode(s), out var failure))
+            {
+                _saved = s.Clone();
+                _staleSave = false;
+                return;
+            }
+
+            SetNotice($"朝のセーブに失敗しました：{failure}（このまま遊べます）", true);
+        }
+
+        private void DeleteSave()
+        {
+            _saved = null;
+            if (_store.TryDelete(out var failure)) { return; }
+            _staleSave = true;
+            SetNotice($"セーブを消せませんでした：{failure}", true);
+        }
+    }
+}

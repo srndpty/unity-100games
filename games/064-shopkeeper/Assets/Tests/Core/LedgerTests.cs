@@ -58,6 +58,6 @@ namespace Game.Core.Tests
     /// <summary>固定値（規則の既定値を変えたら測り直す）。</summary>
     internal static class Expected
     {
-        public const uint RandomRunHash = 0xF799C8E2;
+        public const uint RandomRunHash = 0x030705A2;
     }
 }
