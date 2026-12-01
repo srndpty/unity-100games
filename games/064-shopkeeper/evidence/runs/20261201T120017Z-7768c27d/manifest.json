@@ -1,0 +1,75 @@
+{
+    "Product": "KoganeShop",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "d69a793b9b224d90b6faf2284aa76919",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-01T12:00:15.8731877Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "朝の支度と 2 人目以降の交渉は操縦役（相場の方針）が人と同じボタンのクリックで行う。最初の客とだけ台本が交渉する"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "a679624c2dcb7f52f685721a24814ce5374339ba3deaab7d6f1ff4f78a7a920f",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "2bc6606d11c8d02a0bd555f9421583070bbb2093490f29bcdf646e16b73a8712",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_morning.jpg",
+            "Sha256": "460677129d598ef8108200dfab0182478294db4573be8e1e93a191e843dd434d",
+            "Note": "1 日目の朝（流行・不人気・卸値・問屋の数。まだ何も仕入れていない） (day=1, funds=1500, hash=0xBC67D110)"
+        },
+        {
+            "File": "04_stocked.jpg",
+            "Sha256": "4666d8f1d5c318ee4f371409555d4a8e41e464ca42070742ab4b5a070a6e6df3",
+            "Note": "支度の済んだ朝（仕入れて棚に並べ、流行の品は高め、不人気の品は安めの値札） (day=1, funds=45, hash=0x355D9A59)"
+        },
+        {
+            "File": "05_picked.jpg",
+            "Sha256": "57e5aff68fea71a216766285d8eea424d9234796ae9e73df252285e382d7ba72",
+            "Note": "お客さまが棚の品を手に取ってカウンターへ来る (day=1, funds=45, hash=0x02A2CCF4)"
+        },
+        {
+            "File": "06_haggle.jpg",
+            "Sha256": "e6f51d89a6a6158f9dfa9b46d91262cf1cd92d84eed69cb658735df5824c6401",
+            "Note": "交渉の始め（値札の額から値段を決める） (day=1, funds=45, hash=0x02A2CCF4)"
+        },
+        {
+            "File": "07_counter.jpg",
+            "Sha256": "a46dde70c3adabb3c89639cefda233fb780e9c1093c6f23efc30a48b5c1416d8",
+            "Note": "高めに出して言い返された（機嫌と残りの回数） (day=1, funds=45, hash=0xEA282E92)"
+        },
+        {
+            "File": "08_sold.jpg",
+            "Sha256": "174b0db7f906274fa78a302a67cff096865638f298e272358c18d58a5108a4f7",
+            "Note": "言い返しの額で売れて、お客さまが帰っていく (day=1, funds=485, hash=0x6B959BE7)"
+        },
+        {
+            "File": "09_pause.jpg",
+            "Sha256": "d0cb76e56d9a14ea48ded5d890b5430b2573c4519a804ac9cc87b6a80899b1e9",
+            "Note": "一時停止 (day=1, funds=485, hash=0x6B959BE7)"
+        },
+        {
+            "File": "10_night.jpg",
+            "Sha256": "d55b87bfcca49ab9fe70c326d2fbcf4545b13dd51c0faeea7ace274e1797d97d",
+            "Note": "1 日目の夜の報告（売上・仕入れ値・粗利・お客さまの内訳） (day=1, funds=2481, hash=0xB464F375)"
+        },
+        {
+            "File": "11_result.jpg",
+            "Sha256": "037d221599cad217c38d25a53b1d0945086a2b5f1db65c1f1e5710898125d948",
+            "Note": "7 日後の結果（利益・星・日ごとの内訳） (day=7, funds=7184, hash=0xDE72E922)"
+        }
+    ]
+}

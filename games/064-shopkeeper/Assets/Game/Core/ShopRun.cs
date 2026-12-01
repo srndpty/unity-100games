@@ -33,6 +33,9 @@ namespace Game.Core
         BadPrice,
         NoOffersLeft,
         NoCounter,
+
+        /// <summary>今朝の取引が上限（<see cref="ShopConfig.MaxMorningEntries"/>）に達した。</summary>
+        TooManyEntries,
     }
 
     public readonly struct Outcome : IEquatable<Outcome>
@@ -241,6 +244,7 @@ namespace Game.Core
         private readonly List<ShopEvent> _events = new();
         private readonly List<DayStats> _stats = new();
         private Ledger _ledger = new();
+        private int _morningEntries;
 
         public ShopRun(ShopRules rules, int seed)
         {
@@ -337,6 +341,25 @@ namespace Game.Core
 
         public int TagPrice(int item) => Rules.Item(item).PriceAt(_tags[item]);
 
+        /// <summary>今朝台帳へ書いた取引の数。</summary>
+        public int MorningEntries => _morningEntries;
+
+        /// <summary>
+        /// 客が品に払う額の範囲：期待 E（この額以下なら買う）と上限 L（ここまでは言い返して粘る）。
+        /// どちらも評価額の割合から決め、客のタイプの予算で切り詰める（交渉で予算を超えて売れない）。セーブの再生でも同じ関数で売値を確かめる。
+        /// </summary>
+        public static (int Expect, int Limit) PriceBounds(ShopRules rules, DayPlan plan, Visitor v, int item)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            if (plan == null) { throw new ArgumentNullException(nameof(plan)); }
+            if (v == null) { throw new ArgumentNullException(nameof(v)); }
+            var budget = rules.Type(v.Type).Budget;
+            var value = plan.Value(rules, item, v.Type);
+            var expect = (int)Math.Min(budget, Math.Max(1, value * v.ExpectPercent / 100));
+            var limit = (int)Math.Min(budget, Math.Max(expect, value * v.TolerancePercent / 100));
+            return (expect, limit);
+        }
+
         public ShopRun Clone()
         {
             var c = new ShopRun(Rules, Seed)
@@ -348,6 +371,7 @@ namespace Game.Core
                 NextVisitor = NextVisitor,
                 Deal = Deal?.Clone(),
                 _ledger = _ledger.Clone(),
+                _morningEntries = _morningEntries,
             };
             c.LastDeal = LastDeal == null ? null : ReferenceEquals(LastDeal, Deal) ? c.Deal : LastDeal.Clone();
             Array.Copy(_warehouse, c._warehouse, _warehouse.Length);
@@ -374,6 +398,7 @@ namespace Game.Core
             _warehouse[item] += quantity;
             Today.Purchases += (long)price * quantity;
             _ledger.Append(EntryKind.Buy, Day, item, quantity, price, -1);
+            _morningEntries++;
             _events.Add(new ShopEvent(EventKind.Bought, item, quantity, (long)price * quantity));
             return Outcome.Ok;
         }
@@ -384,6 +409,7 @@ namespace Game.Core
             if (!IsItem(item)) { return Reject.BadItem; }
             if (quantity < 1) { return Reject.BadQuantity; }
             if (quantity > _supply[item]) { return Reject.NoSupply; }
+            if (_morningEntries >= ShopConfig.MaxMorningEntries) { return Reject.TooManyEntries; }
             if ((long)WarehouseTotal + quantity > Rules.WarehouseCapacity) { return Reject.WarehouseFull; }
             if ((long)Plan.Wholesale(item) * quantity > Funds) { return Reject.NoFunds; }
             return Reject.None;
@@ -398,6 +424,7 @@ namespace Game.Core
             _warehouse[item] -= quantity;
             _shelf[item] += quantity;
             _ledger.Append(EntryKind.Shelve, Day, item, quantity, 0, -1);
+            _morningEntries++;
             _events.Add(new ShopEvent(EventKind.Shelved, item, quantity));
             return Outcome.Ok;
         }
@@ -408,6 +435,7 @@ namespace Game.Core
             if (!IsItem(item)) { return Reject.BadItem; }
             if (quantity < 1) { return Reject.BadQuantity; }
             if (quantity > _warehouse[item]) { return Reject.NotInWarehouse; }
+            if (_morningEntries >= ShopConfig.MaxMorningEntries) { return Reject.TooManyEntries; }
             if (_shelf[item] == 0 && ShelfKinds >= ShopConfig.ShelfKinds) { return Reject.ShelfFull; }
             if ((long)_shelf[item] + quantity > Rules.ShelfPerItem) { return Reject.ShelfItemFull; }
             return Reject.None;
@@ -422,6 +450,7 @@ namespace Game.Core
             _shelf[item] -= quantity;
             _warehouse[item] += quantity;
             _ledger.Append(EntryKind.Unshelve, Day, item, quantity, 0, -1);
+            _morningEntries++;
             _events.Add(new ShopEvent(EventKind.Unshelved, item, quantity));
             return Outcome.Ok;
         }
@@ -432,6 +461,7 @@ namespace Game.Core
             if (!IsItem(item)) { return Reject.BadItem; }
             if (quantity < 1) { return Reject.BadQuantity; }
             if (quantity > _shelf[item]) { return Reject.NotOnShelf; }
+            if (_morningEntries >= ShopConfig.MaxMorningEntries) { return Reject.TooManyEntries; }
 
             // 棚から下げた分は倉庫へ戻る（倉庫の容量は仕入れのときだけ見る。下げても総数は増えない）
             return Reject.None;
@@ -497,8 +527,7 @@ namespace Game.Core
             }
 
             var value = Plan.Value(Rules, item, v.Type);
-            var expect = (int)Math.Min(ShopConfig.MaxPrice, Math.Max(1, value * v.ExpectPercent / 100));
-            var limit = (int)Math.Min(ShopConfig.MaxPrice, Math.Max(expect, value * v.TolerancePercent / 100));
+            var (expect, limit) = PriceBounds(Rules, Plan, v, item);
             _shelf[item]--;
             Deal = new Deal(v, item, TagPrice(item), value, expect, limit, Rules.Type(v.Type).Patience);
             LastDeal = Deal;
@@ -508,7 +537,8 @@ namespace Game.Core
 
         /// <summary>
         /// 値段を出す（最大 <see cref="ShopConfig.MaxOffers"/> 回）。期待以下なら買う。上限を超えるか、前より高い値段なら機嫌が下がり、0 で帰る。
-        /// それ以外は言い返す（言い返す額 = 提示 − (提示 − 期待) × 強さ ÷ 100、期待〜上限に収める）。
+        /// それ以外は言い返す：上限以内の値段なら 言い返す額 = 提示 − (提示 − 期待) × 強さ ÷ 100（期待〜上限に収める）、
+        /// 上限を超える値段には期待の額しか言わない（高値を出してから言い返しを受け入れる抜け道を塞ぐ、P2-2）。
         /// </summary>
         public Outcome Offer(int price)
         {
@@ -537,12 +567,20 @@ namespace Game.Core
                 }
             }
 
-            var haggle = Rules.Type(d.Type).Haggle;
-            var counter = price - ((long)(price - d.Expect) * haggle / 100);
-            d.Counter = (int)Math.Min(d.Limit, Math.Max(d.Expect, counter));
+            d.Counter = CounterFor(d, price);
             d.State = DealState.Countered;
             _events.Add(new ShopEvent(EventKind.Countered, d.Item, 0, d.Counter, d.Visitor));
             return Outcome.Ok;
+        }
+
+        /// <summary>提示 <paramref name="price"/>（期待を超える額）への言い返しの額。</summary>
+        public int CounterFor(Deal d, int price)
+        {
+            if (d == null) { throw new ArgumentNullException(nameof(d)); }
+            if (price > d.Limit) { return d.Expect; }
+            var haggle = Rules.Type(d.Type).Haggle;
+            var counter = price - ((long)(price - d.Expect) * haggle / 100);
+            return (int)Math.Min(d.Limit, Math.Max(d.Expect, counter));
         }
 
         public Reject CheckOffer(int price)
@@ -614,6 +652,7 @@ namespace Game.Core
             }
 
             h.Mix(NextVisitor);
+            h.Mix(_morningEntries);
             h.Mix(Deal != null);
             if (Deal != null)
             {
@@ -688,6 +727,7 @@ namespace Game.Core
 
         private void Sell(Deal d, int price)
         {
+            if (price > d.Limit) { throw new InvalidOperationException($"上限 {d.Limit} を超える売値 {price}（予算で切り詰めた上限を超えて売らない）"); }
             d.State = DealState.Sold;
             d.Price = price;
             Funds += price;
@@ -716,6 +756,7 @@ namespace Game.Core
             Plan = DayPlan.Create(Rules, Seed, day);
             NextVisitor = 0;
             LastDeal = null;
+            _morningEntries = 0;
             ResetSupply();
             _stats.Add(new DayStats(day));
         }
@@ -752,6 +793,7 @@ namespace Game.Core
                 switch (e.Kind)
                 {
                     case EntryKind.Buy:
+                        if (e.Visitor != -1) { return Fail($"{i} 行目の仕入れに客があります", out error); }
                         if (e.UnitPrice != s.Plan.Wholesale(e.Item)) { return Fail($"{i} 行目の卸値 {e.UnitPrice} がその日の卸値 {s.Plan.Wholesale(e.Item)} と違います", out error); }
                         r = s.Buy(e.Item, e.Quantity).Reason;
                         break;
@@ -767,7 +809,10 @@ namespace Game.Core
                         if (s.Phase == Phase.Morning) { s.Open(); }
                         if (e.Quantity != 1) { return Fail($"{i} 行目の販売の数 {e.Quantity} は 1 個だけです", out error); }
                         if (e.Visitor <= lastSaleVisitor || e.Visitor >= s.Plan.Visitors.Count) { return Fail($"{i} 行目の客 {e.Visitor} が順になっていないか、その日の客ではありません", out error); }
-                        if (e.UnitPrice < 1 || e.UnitPrice > rules.Item(e.Item).MaxOffer) { return Fail($"{i} 行目の売値 {e.UnitPrice} が範囲の外です", out error); }
+                        if (e.UnitPrice < 1 || e.UnitPrice > PriceBounds(rules, s.Plan, s.Plan.Visitors[e.Visitor], e.Item).Limit)
+                        {
+                            return Fail($"{i} 行目の売値 {e.UnitPrice} がその客の上限（予算と評価額から決まる額）を超えるか 1 未満です", out error);
+                        }
                         if (s._shelf[e.Item] < 1) { return Fail($"{i} 行目の品 {e.Item} が棚にありません", out error); }
                         lastSaleVisitor = e.Visitor;
                         s._shelf[e.Item]--;

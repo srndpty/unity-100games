@@ -92,6 +92,6 @@ namespace Game.App.Tests
     /// <summary>固定値（規則の既定値・操縦役を変えたら測り直す）。</summary>
     internal static class ExpectedApp
     {
-        public const uint MerchantHash = 0x397A60B6;
+        public const uint MerchantHash = 0xD8B8F576;
     }
 }

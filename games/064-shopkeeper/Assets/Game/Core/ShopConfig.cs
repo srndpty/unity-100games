@@ -89,6 +89,18 @@ namespace Game.Core
         public const int MaxTag = 200;
         public const int TagStep = 5;
 
+        /// <summary>
+        /// 1 日の朝に台帳へ書ける取引（仕入れ・陳列・下げる）の数。棚と倉庫の往復で台帳を際限なく伸ばせないようにし、
+        /// セーブの行数の上限（<see cref="MaxLedgerEntries"/>）を超えないことを保証する。
+        /// </summary>
+        public const int MaxMorningEntries = 1000;
+
+        /// <summary>1 日の客の数の上限（設定の検証と同じ値）。</summary>
+        public const int MaxCustomers = 30;
+
+        /// <summary>台帳の行数の上限：全ての日に朝の取引を上限まで書き、全ての客に売っても収まる。セーブの読み書きで同じ値を使う。</summary>
+        public const int MaxLedgerEntries = MaxDays * (MaxMorningEntries + MaxCustomers);
+
         /// <summary>提示できる額の上限（基準価格の %）。</summary>
         public const int MaxOfferPercent = 300;
 
@@ -182,8 +194,8 @@ namespace Game.Core
             Range(nameof(WholesaleMin), WholesaleMin, 1, 100);
             Range(nameof(WholesaleMax), WholesaleMax, 1, 100);
             if (WholesaleMin > WholesaleMax) { e.Add($"{nameof(WholesaleMin)}（{WholesaleMin}）は {nameof(WholesaleMax)}（{WholesaleMax}）以下"); }
-            Range(nameof(CustomersMin), CustomersMin, 1, 30);
-            Range(nameof(CustomersMax), CustomersMax, 1, 30);
+            Range(nameof(CustomersMin), CustomersMin, 1, MaxCustomers);
+            Range(nameof(CustomersMax), CustomersMax, 1, MaxCustomers);
             if (CustomersMin > CustomersMax) { e.Add($"{nameof(CustomersMin)}（{CustomersMin}）は {nameof(CustomersMax)}（{CustomersMax}）以下"); }
             Range(nameof(HotPermille), HotPermille, 1000, 3000);
             Range(nameof(ColdPermille), ColdPermille, 100, 1000);

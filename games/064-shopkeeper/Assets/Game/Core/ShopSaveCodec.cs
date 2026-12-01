@@ -16,8 +16,8 @@ namespace Game.Core
         public const string Kind = "shop-064";
         public const int Version = 1;
 
-        /// <summary>台帳の行数の上限（7 日 × (仕入れ・移動 + 客) を大きく上回る。読み込みで資源を使い切らないため）。</summary>
-        public const int MaxEntries = 20_000;
+        /// <summary>台帳の行数の上限（読み込みで資源を使い切らないため）。Core が 1 朝の取引数を制限して保証する値と同じ（書いたセーブは必ず読める）。</summary>
+        public const int MaxEntries = ShopConfig.MaxLedgerEntries;
 
         public static string Encode(ShopRun s)
         {
@@ -27,6 +27,8 @@ namespace Game.Core
             {
                 if (e.Day >= s.Day) { throw new InvalidOperationException("今日の取引がある朝はセーブしません（朝の始めにだけ書く）"); }
             }
+
+            if (s.Ledger.Count > MaxEntries) { throw new InvalidOperationException($"台帳の行数 {s.Ledger.Count} が読み込める上限 {MaxEntries} を超えます"); }
 
             var b = new StringBuilder();
             b.Append(SaveLines.Header(Kind, Version, s.Rules.Fingerprint));

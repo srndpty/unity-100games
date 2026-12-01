@@ -55,23 +55,38 @@ namespace Game.App
         NextDay,
     }
 
-    /// <summary>Flow が Core へ送った命令の記録（<see cref="Index"/> は 1 から数えた通し番号）。</summary>
+    /// <summary>
+    /// Flow が Core へ送った命令の記録（<see cref="Index"/> は 1 から数えた通し番号）。操縦役とテストが、命令の種類・品だけでなく
+    /// 数・値札・値段・交渉の相手・日・試合まで照合する（P2-9）。値札は変えた後の %、値段は提示・受け入れの額、それ以外は 0。
+    /// </summary>
     public readonly struct CommandRecord
     {
-        public CommandRecord(int index, CommandKind kind, int item, Outcome outcome)
+        public CommandRecord(int index, int serial, int day, CommandKind kind, int item, int quantity, int percent, int price, int visitor, Outcome outcome)
         {
             Index = index;
+            Serial = serial;
+            Day = day;
             Kind = kind;
             Item = item;
+            Quantity = quantity;
+            Percent = percent;
+            Price = price;
+            Visitor = visitor;
             Outcome = outcome;
         }
 
         public int Index { get; }
+        public int Serial { get; }
+        public int Day { get; }
         public CommandKind Kind { get; }
         public int Item { get; }
+        public int Quantity { get; }
+        public int Percent { get; }
+        public int Price { get; }
+        public int Visitor { get; }
         public Outcome Outcome { get; }
 
-        public override string ToString() => $"#{Index} {Kind}（品 {Item}）{Outcome}";
+        public override string ToString() => $"#{Index}（試合 {Serial}・{Day} 日目）{Kind}（品 {Item}・数 {Quantity}・{Percent}%・{Price} G・客 {Visitor}）{Outcome}";
     }
 
     /// <summary>
@@ -156,6 +171,15 @@ namespace Game.App
         public int Serial { get; private set; }
 
         public bool CanContinue => _saved != null;
+
+        /// <summary>保存領域にある（続きから戻れる）朝の日。セーブがなければ 0。</summary>
+        public int SavedDay => _saved?.Day ?? 0;
+
+        /// <summary>今朝のセーブに失敗した（一時停止の画面に残す。案内のように時間で消さない）。</summary>
+        public bool SaveFailed { get; private set; }
+
+        /// <summary>遊んでいる日より前の朝のセーブしかない（タイトルへ戻ると今日の進みを失う）。</summary>
+        public bool SaveBehind => Run != null && SavedDay < Run.Day;
 
         /// <summary>画面に出す案内（拒否の理由・交渉の結果・セーブの失敗など）。空なら出さない。</summary>
         public string Notice { get; private set; } = "";
@@ -321,11 +345,23 @@ namespace Game.App
             if (elapsed <= _ticksDone) { return; }
             var target = elapsed > long.MaxValue / 2 ? long.MaxValue / 2 : (long)elapsed;
             if (target - _ticksDone > _frameBudget) { _ticksDone = target - _frameBudget; }
+            var screen = Screen;
             while (_ticksDone < target && IsTicking && _frameBudget > 0)
             {
                 _ticksDone++;
                 _frameBudget--;
+                var origin = _origin;
+                var done = _ticksDone;
                 TickOnce();
+
+                // Tick の中で画面が替わった（最後の客が帰って夜になった）ら、時計は初期化せず同じ原点と数えた Tick を引き継ぎ、
+                // 残りの Tick は次の呼び出しで新しい画面に回す（時間を二重にも数えず、捨てもしない。秒の足し引きで丸めがずれない、062）
+                if (Screen != screen)
+                {
+                    _origin = origin;
+                    _ticksDone = done;
+                    break;
+                }
             }
         }
 
@@ -423,9 +459,9 @@ namespace Game.App
                     case InputKey.Down: SelectRow((Row + 1) % ShopConfig.ItemCount); break;
                     case InputKey.Left: Tag(Row, -ShopConfig.TagStep); break;
                     case InputKey.Right: Tag(Row, ShopConfig.TagStep); break;
-                    case InputKey.Buy: Command(CommandKind.Buy, Row, () => run.Buy(Row, 1)); break;
-                    case InputKey.Shelve: Command(CommandKind.Shelve, Row, () => run.Shelve(Row, 1)); break;
-                    case InputKey.Unshelve: Command(CommandKind.Unshelve, Row, () => run.Unshelve(Row, 1)); break;
+                    case InputKey.Buy: Command(CommandKind.Buy, Row, () => run.Buy(Row, 1), quantity: 1); break;
+                    case InputKey.Shelve: Command(CommandKind.Shelve, Row, () => run.Shelve(Row, 1), quantity: 1); break;
+                    case InputKey.Unshelve: Command(CommandKind.Unshelve, Row, () => run.Unshelve(Row, 1), quantity: 1); break;
                     case InputKey.Confirm: OpenShop(); break;
                     case InputKey.Cancel: Pause(); break;
                     default: break;
@@ -439,9 +475,9 @@ namespace Game.App
             switch (intent.Target)
             {
                 case PickTarget.Row: SelectRow(item); break;
-                case PickTarget.Buy: SelectRow(item); Command(CommandKind.Buy, item, () => run.Buy(item, 1)); break;
-                case PickTarget.Shelve: SelectRow(item); Command(CommandKind.Shelve, item, () => run.Shelve(item, 1)); break;
-                case PickTarget.Unshelve: SelectRow(item); Command(CommandKind.Unshelve, item, () => run.Unshelve(item, 1)); break;
+                case PickTarget.Buy: SelectRow(item); Command(CommandKind.Buy, item, () => run.Buy(item, 1), quantity: 1); break;
+                case PickTarget.Shelve: SelectRow(item); Command(CommandKind.Shelve, item, () => run.Shelve(item, 1), quantity: 1); break;
+                case PickTarget.Unshelve: SelectRow(item); Command(CommandKind.Unshelve, item, () => run.Unshelve(item, 1), quantity: 1); break;
                 case PickTarget.TagDown: SelectRow(item); Tag(item, -ShopConfig.TagStep); break;
                 case PickTarget.TagUp: SelectRow(item); Tag(item, ShopConfig.TagStep); break;
                 case PickTarget.Open: OpenShop(); break;
@@ -477,15 +513,15 @@ namespace Game.App
                 case PickTarget.OfferDown: SetOffer(OfferPrice - step); break;
                 case PickTarget.Offer:
                     Cues.Offer++;
-                    Command(CommandKind.Offer, deal.Item, () => run.Offer(OfferPrice));
+                    Command(CommandKind.Offer, deal.Item, () => run.Offer(OfferPrice), price: OfferPrice, visitor: deal.Visitor);
                     AfterDealStep(deal);
                     break;
                 case PickTarget.Accept:
-                    Command(CommandKind.Accept, deal.Item, run.Accept);
+                    Command(CommandKind.Accept, deal.Item, run.Accept, price: deal.Counter, visitor: deal.Visitor);
                     AfterDealStep(deal);
                     break;
                 case PickTarget.Decline:
-                    Command(CommandKind.Decline, deal.Item, run.Decline);
+                    Command(CommandKind.Decline, deal.Item, run.Decline, visitor: deal.Visitor);
                     AfterDealStep(deal);
                     break;
                 default:
@@ -512,7 +548,7 @@ namespace Game.App
                 return;
             }
 
-            Command(CommandKind.SetTag, item, () => run.SetTag(item, next));
+            Command(CommandKind.SetTag, item, () => run.SetTag(item, next), percent: next);
         }
 
         private void SetOffer(int price)
@@ -526,14 +562,15 @@ namespace Game.App
         }
 
         /// <summary>Core の命令を 1 つ送り、結果を記録して音と案内にする。</summary>
-        private Outcome Command(CommandKind kind, int item, Func<Outcome> send)
+        private Outcome Command(CommandKind kind, int item, Func<Outcome> send, int quantity = 0, int percent = 0, int price = 0, int visitor = -1)
         {
+            var day = Run!.Day;
             var o = send();
             Executed++;
             LastCommand = kind;
             LastItem = item;
             LastOutcome = o;
-            _log.Add(new CommandRecord(Executed, kind, item, o));
+            _log.Add(new CommandRecord(Executed, Serial, day, kind, item, quantity, percent, price, visitor, o));
             if (_log.Count > LogSize) { _log.RemoveAt(0); }
             Version++;
             if (!o.Accepted)
@@ -789,7 +826,7 @@ namespace Game.App
 
         private void SetScreen(FlowScreen screen)
         {
-            // 一時停止からの再開では時計を初期化しない（止めていた間の時間は数えない：再開した時刻から数え直す）
+            // 画面が替わるたびに時計を初期化する（一時停止の間の時間は数えず、再開した時刻から数え直す）
             Screen = screen;
             RestartClock();
             PickVersion++;
@@ -854,9 +891,12 @@ namespace Game.App
             {
                 _saved = s.Clone();
                 _staleSave = false;
+                SaveFailed = false;
                 return;
             }
 
+            SaveFailed = true;
+            Version++;
             SetNotice($"朝のセーブに失敗しました：{failure}（このまま遊べます）", true);
         }
 

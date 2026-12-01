@@ -31,15 +31,30 @@ namespace Game.App
             foreach (var seed in Seeds)
             {
                 var fair = Play(config, seed, Strategy.Fair());
-                if (fair.Failures.Count > 0) { e.Add($"シード {seed}：操縦役のクリックが期待どおりにならない（{fair.Failures[0]} ほか {fair.Failures.Count - 1} 件）"); }
+                e.AddRange(Executed(fair, seed));
                 if (!fair.Run.Succeeded) { e.Add($"シード {seed}：相場の操縦役が目標 {fair.Run.Rules.GoalProfit} に届かない（利益 {fair.Run.Profit}）"); }
                 foreach (var other in new[] { Strategy.Greedy(), Strategy.Cheap() })
                 {
+                    // 比べる方針も意図どおりに実行されたことが前提（操縦の失敗で弱く見えるのを除く、P2-8）
                     var r = Play(config, seed, other);
+                    e.AddRange(Executed(r, seed));
                     if (r.Run.Succeeded) { e.Add($"シード {seed}：{other.Name}の操縦役でも目標に届く（利益 {r.Run.Profit}）。値付けと交渉に意味がない"); }
                 }
             }
 
+            return e;
+        }
+
+        /// <summary>操縦役の通しが意図どおりに実行されたか（全ての方針に共通の受け入れ条件）。問題がなければ空。</summary>
+        public static IReadOnlyList<string> Executed(PlayResult r, int seed)
+        {
+            if (r == null) { throw new ArgumentNullException(nameof(r)); }
+            var e = new List<string>();
+            var name = r.Merchant.Strategy.Name;
+            if (r.Failures.Count > 0) { e.Add($"シード {seed}：{name}の操縦役のクリックが期待どおりにならない（{r.Failures[0]} ほか {r.Failures.Count - 1} 件）"); }
+            if (r.Merchant.Pending) { e.Add($"シード {seed}：{name}の操縦役の最後のクリックが確かめられない"); }
+            if (r.Merchant.Sent != r.Merchant.Verified) { e.Add($"シード {seed}：{name}の操縦役が送った {r.Merchant.Sent} 件のうち {r.Merchant.Verified} 件しか確かめられない"); }
+            if (!r.Run.Finished) { e.Add($"シード {seed}：{name}の操縦役の試合が終わらない"); }
             return e;
         }
 

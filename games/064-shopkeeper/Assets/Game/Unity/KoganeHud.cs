@@ -277,7 +277,7 @@ namespace Game.Unity
                 "・朝に今日の「流行」（よく売れて高く買ってもらえる）と「不人気」の品が分かる。卸値は日ごとに変わる\n" +
                 "・営業：お客さまが棚を見て品を手に取り、カウンターへ来る。値札が高すぎる品は手に取られにくい\n" +
                 "・交渉：値段を ↑↓ で決めて Enter で出す（3 回まで）。高すぎると言い返され、出しすぎると機嫌（♥）が減って帰ってしまう\n" +
-                "・言い返されたら Y で受け入れる、もう一度出す、N で断る。決まらなければ品は棚へ戻る\n" +
+                "・言い返されたら Y で受け入れる、もう一度出す、N で断る。決まらなければ品は棚へ戻る。高すぎる値段には、はじめに考えていた額しか言わない\n" +
                 "・夜：売上と、仕入れ値（先に仕入れた物から）を引いた粗利が分かる。毎朝、自動でセーブする\n" +
                 "・7 日後の利益（資金 − 1,500 G）が目標に届けば成功。売れ残った在庫は利益に数えない\n" +
                 "・お客さまは 5 種類：子ども（予算が少ない）・冒険者（道具と薬）・貴婦人（装飾）・商人（値切りが強い）・お年寄り（薬と食品）\n\n" +
@@ -288,7 +288,7 @@ namespace Game.Unity
             _pause = Overlay("pause");
             root.Add(_pause);
             var pauseBox = Window("pause-menu");
-            pauseBox.style.width = 620;
+            pauseBox.style.width = 1100;
             _pause.Add(pauseBox);
             var pauseTitle = Text("pause-title", 40, Accent);
             pauseTitle.text = "一時停止";
@@ -345,6 +345,15 @@ namespace Game.Unity
 
         /// <summary>品の行の文（テストで Core と照合する）。</summary>
         public string RowText(int item) => _rows[item].Text;
+
+        /// <summary>一時停止の「タイトルへ」の行：どの朝から続けられるか。今朝のセーブに失敗していれば、失う進みを書く（P2-5）。</summary>
+        public static string PauseTitleText(ShopFlow flow)
+        {
+            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            if (flow.SavedDay == 0) { return "タイトルへ（セーブがないので、はじめからになります）"; }
+            if (flow.SaveBehind) { return $"タイトルへ（セーブは {flow.SavedDay} 日目の朝。今朝のセーブに失敗したので、{flow.SavedDay} 日目からの進みを失います）"; }
+            return $"タイトルへ（{flow.SavedDay} 日目の朝のセーブから続けられます）";
+        }
 
         public static string Money(long amount) => amount.ToString("N0", CultureInfo.InvariantCulture) + " G";
 
@@ -453,7 +462,7 @@ namespace Game.Unity
             if (screen == FlowScreen.Paused)
             {
                 _pauseRows[ShopFlow.PauseResume].Set("再開", flow.MenuCursor == ShopFlow.PauseResume);
-                _pauseRows[ShopFlow.PauseTitle].Set("タイトルへ（今朝のセーブから続けられます）", flow.MenuCursor == ShopFlow.PauseTitle);
+                _pauseRows[ShopFlow.PauseTitle].Set(PauseTitleText(flow), flow.MenuCursor == ShopFlow.PauseTitle);
             }
 
             if (!inGame) { return; }
