@@ -51,16 +51,16 @@ namespace Game.Core
         /// <summary>期限（月）。</summary>
         public int Months = 120;
 
-        public int StartFunds = 20000;
+        public int StartFunds = 10000;
 
         /// <summary>勝利の人口。</summary>
         public int GoalPopulation = 2000;
 
         /// <summary>この月までに勝てば星 2（1 から数えた月）。</summary>
-        public int TwoStarMonth = 96;
+        public int TwoStarMonth = 72;
 
         /// <summary>この月までに勝てば星 3。</summary>
-        public int ThreeStarMonth = 72;
+        public int ThreeStarMonth = 48;
 
         /// <summary>資金が負のままこの月数続くと破産。</summary>
         public int BankruptMonths = 12;
@@ -97,7 +97,7 @@ namespace Game.Core
         public int BaseResidents = 80;
 
         /// <summary>仕事 1 つが呼ぶ住人（千分率）。</summary>
-        public int ResidentsPerJob = 1250;
+        public int ResidentsPerJob = 1400;
 
         /// <summary>住人 1 人が求める商業の仕事（千分率）。</summary>
         public int CommercePerResident = 300;
@@ -116,6 +116,9 @@ namespace Game.Core
 
         /// <summary>外の景気の上下限（千分率）。</summary>
         public int EconomyMax = 300;
+
+        /// <summary>外の景気が毎月 0 へ戻る割合（%）。不況・好況は続くが、いつかは戻る。</summary>
+        public int EconomyRevert = 15;
 
         /// <summary>外の景気が住宅の需要に効く割合（千分率）。</summary>
         public int EconomyToResidential = 500;
@@ -180,6 +183,7 @@ namespace Game.Core
             Range(nameof(DemandScale), DemandScale, 1, 1_000_000);
             Range(nameof(EconomyMax), EconomyMax, 0, MaxDemand);
             Range(nameof(EconomyStep), EconomyStep, 0, MaxDemand);
+            Range(nameof(EconomyRevert), EconomyRevert, 0, 100);
             Range(nameof(EconomyToResidential), EconomyToResidential, 0, 1000);
             Range(nameof(DemandPerGrowth), DemandPerGrowth, 1, 2 * MaxDemand);
             Range(nameof(GrowthPercent), GrowthPercent, 0, 100);
@@ -287,6 +291,7 @@ namespace Game.Core
             DemandScale = c.DemandScale;
             EconomyStep = c.EconomyStep;
             EconomyMax = c.EconomyMax;
+            EconomyRevert = c.EconomyRevert;
             EconomyToResidential = c.EconomyToResidential;
             DemandPerGrowth = c.DemandPerGrowth;
             GrowthPercent = c.GrowthPercent;
@@ -339,6 +344,7 @@ namespace Game.Core
         public int DemandScale { get; }
         public int EconomyStep { get; }
         public int EconomyMax { get; }
+        public int EconomyRevert { get; }
         public int EconomyToResidential { get; }
         public int DemandPerGrowth { get; }
         public int GrowthPercent { get; }
@@ -410,6 +416,7 @@ namespace Game.Core
             h.Mix(DemandScale);
             h.Mix(EconomyStep);
             h.Mix(EconomyMax);
+            h.Mix(EconomyRevert);
             h.Mix(EconomyToResidential);
             h.Mix(DemandPerGrowth);
             h.Mix(GrowthPercent);

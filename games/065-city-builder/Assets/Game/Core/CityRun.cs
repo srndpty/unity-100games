@@ -254,7 +254,7 @@ namespace Game.Core
 
         public long Funds { get; private set; }
 
-        /// <summary>外の景気（千分率、月ごとのランダムウォーク）。</summary>
+        /// <summary>外の景気（千分率、月ごとのランダムウォークで、0 へ少し戻る）。</summary>
         public int Economy { get; private set; }
 
         /// <summary>資金が負のまま続いた月数。</summary>
@@ -525,7 +525,8 @@ namespace Game.Core
         private void EndMonth()
         {
             var economy = RandomSeries.Derive(Seed, Month, PurposeEconomy);
-            Economy = Math.Max(-Rules.EconomyMax, Math.Min(Rules.EconomyMax, Economy + economy.Range(-Rules.EconomyStep, Rules.EconomyStep)));
+            var revert = Economy * Rules.EconomyRevert / 100;
+            Economy = Math.Max(-Rules.EconomyMax, Math.Min(Rules.EconomyMax, Economy - revert + economy.Range(-Rules.EconomyStep, Rules.EconomyStep)));
             ComputeDemand(_demand);
             Array.Copy(_demand, _budget, Zones.Count);
             Grow(RandomSeries.Derive(Seed, Month, PurposeGrowth));
