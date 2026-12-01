@@ -688,6 +688,7 @@ namespace Game.App
             var o = Command(CommandKind.Open, -1, run.Open);
             if (!o.Accepted) { return; }
             Cues.Choose++;
+            ClearNotice();
             SetScreen(FlowScreen.Business);
             NextCustomer();
         }
@@ -756,6 +757,7 @@ namespace Game.App
             }
 
             Row = 0;
+            ClearNotice();
             EnterMorning();
         }
 
@@ -791,6 +793,14 @@ namespace Game.App
             Screen = screen;
             RestartClock();
             PickVersion++;
+            Version++;
+        }
+
+        /// <summary>段が替わったら前の段の案内（仕入れた・売れた）を消す。</summary>
+        private void ClearNotice()
+        {
+            Notice = "";
+            NoticeTicks = 0;
             Version++;
         }
 

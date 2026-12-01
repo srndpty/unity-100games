@@ -190,44 +190,57 @@ namespace Game.App
             return items;
         }
 
-        private Intent? Morning(ShopFlow flow, ShopRun run)
+        /// <summary>
+        /// 朝の次の手（今の状態だけから決める）：並べない品を棚から下げる → 値札をそろえる → 在庫の目標まで仕入れる → 陳列 → 開店。
+        /// 開店（<see cref="PickTarget.Open"/>）なら支度が済んでいる。
+        /// </summary>
+        public PickTarget PlanMorning(ShopRun run, out int item)
         {
-            if (Pending) { return null; }
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
             var rules = run.Rules;
             var plan = run.Plan;
             var wanted = Wanted(rules, plan);
-
-            // 1. 並べない品を棚から下げる
             for (int i = 0; i < ShopConfig.ItemCount; i++)
             {
-                if (!wanted.Contains(i) && run.Shelf[i] > 0) { return Click(flow, PickTarget.Unshelve, i, CommandKind.Unshelve, i); }
+                item = i;
+                if (!wanted.Contains(i) && run.Shelf[i] > 0) { return PickTarget.Unshelve; }
             }
 
-            // 2. 値札をそろえる
             foreach (var i in wanted)
             {
+                item = i;
                 var target = TargetTag(plan, i);
-                if (run.Tags[i] < target) { return Click(flow, PickTarget.TagUp, i, CommandKind.SetTag, i); }
-                if (run.Tags[i] > target) { return Click(flow, PickTarget.TagDown, i, CommandKind.SetTag, i); }
+                if (run.Tags[i] < target) { return PickTarget.TagUp; }
+                if (run.Tags[i] > target) { return PickTarget.TagDown; }
             }
 
-            // 3. 仕入れ（見込みの大きい順に、在庫の目標まで）
             foreach (var i in wanted)
             {
-                if (run.Shelf[i] + run.Warehouse[i] < StockTarget(run, i) && run.CheckBuy(i, 1) == Reject.None)
-                {
-                    return Click(flow, PickTarget.Buy, i, CommandKind.Buy, i);
-                }
+                item = i;
+                if (run.Shelf[i] + run.Warehouse[i] < StockTarget(run, i) && run.CheckBuy(i, 1) == Reject.None) { return PickTarget.Buy; }
             }
 
-            // 4. 陳列
             foreach (var i in wanted)
             {
-                if (run.Warehouse[i] > 0 && run.CheckShelve(i, 1) == Reject.None) { return Click(flow, PickTarget.Shelve, i, CommandKind.Shelve, i); }
+                item = i;
+                if (run.Warehouse[i] > 0 && run.CheckShelve(i, 1) == Reject.None) { return PickTarget.Shelve; }
             }
 
-            // 5. 開店
-            return Click(flow, PickTarget.Open, 0, CommandKind.Open, -1);
+            item = 0;
+            return PickTarget.Open;
+        }
+
+        private Intent? Morning(ShopFlow flow, ShopRun run)
+        {
+            var target = PlanMorning(run, out var item);
+            return target switch
+            {
+                PickTarget.Unshelve => Click(flow, target, item, CommandKind.Unshelve, item),
+                PickTarget.TagUp or PickTarget.TagDown => Click(flow, target, item, CommandKind.SetTag, item),
+                PickTarget.Buy => Click(flow, target, item, CommandKind.Buy, item),
+                PickTarget.Shelve => Click(flow, target, item, CommandKind.Shelve, item),
+                _ => Click(flow, PickTarget.Open, 0, CommandKind.Open, -1),
+            };
         }
 
         private Intent? Haggle(ShopFlow flow, ShopRun run)
