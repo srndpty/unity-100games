@@ -93,8 +93,8 @@ namespace Game.Core
             c.Capacity = Capacity;
         }
 
-        /// <summary>地図から全体を作り直す。</summary>
-        public void Compute(CityTile[] tiles, CityRules rules)
+        /// <summary>地図から全体を作り直す（Core の建設・撤去だけが呼ぶ。外から別の地図の結果に差し替えられないよう internal）。</summary>
+        internal void Compute(CityTile[] tiles, CityRules rules)
         {
             if (tiles == null) { throw new ArgumentNullException(nameof(tiles)); }
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }

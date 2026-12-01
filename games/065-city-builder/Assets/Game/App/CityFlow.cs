@@ -19,8 +19,10 @@ namespace Game.App
     /// </summary>
     public readonly struct CommandRecord
     {
-        public CommandRecord(int index, int serial, int month, BuildTool tool, Vec2i from, Vec2i to, long cost, Outcome outcome)
+        public CommandRecord(int index, int serial, int month, long ticks, BuildTool tool, Vec2i from, Vec2i to, long cost, IReadOnlyList<int> tiles, Outcome outcome)
         {
+            Ticks = ticks;
+            Tiles = tiles;
             Index = index;
             Serial = serial;
             Month = month;
@@ -42,6 +44,12 @@ namespace Game.App
 
         /// <summary>見積もりの費用（拒否でも記録する）。</summary>
         public long Cost { get; }
+
+        /// <summary>送った時点の Tick（はじめから）。</summary>
+        public long Ticks { get; }
+
+        /// <summary>実際に置いた・壊したマス（拒否なら空）。</summary>
+        public IReadOnlyList<int> Tiles { get; }
         public Outcome Outcome { get; }
 
         public override string ToString() => $"#{Index}（試合 {Serial}・{Month} か月）{Tool} {From} → {To}（{Cost} 円）{Outcome}";
@@ -81,6 +89,8 @@ namespace Game.App
         private int _subTicks;
         private double _focusRegainedAt = double.NaN;
         private GameSpeed _resumeSpeed = GameSpeed.Normal;
+        private BuildTool? _dragTool;
+        private int _dragVersion;
         private int _seenMonths;
         private int _seenGrowths;
 
@@ -123,6 +133,9 @@ namespace Game.App
 
         /// <summary>選んでいる道具。</summary>
         public BuildTool Tool { get; private set; } = BuildTool.Road;
+
+        /// <summary>ドラッグを始めた（押した）時点の道具。ドラッグ中でなければ null。</summary>
+        public BuildTool? DragTool => _dragTool;
 
         public GameSpeed Speed { get; private set; } = GameSpeed.Normal;
 
@@ -360,7 +373,7 @@ namespace Game.App
             if (!HasFocus) { return; }
             if (intent.IsPointer)
             {
-                if (!AcceptsPointerAt(intent.Time) || intent.Version != PickVersion) { return; }
+                if ((intent.IsPress && !AcceptsPointerAt(intent.Time)) || intent.Version != PickVersion) { return; }
             }
 
             switch (Screen)
@@ -392,6 +405,21 @@ namespace Game.App
             {
                 case IntentKind.Drag:
                     Build(intent.Tool, intent.From, intent.To);
+                    return;
+                case IntentKind.DragBegin:
+                    _dragTool = Tool;
+                    _dragVersion = intent.Version;
+                    Version++;
+                    return;
+                case IntentKind.DragEnd:
+                    if (_dragTool is not { } tool || _dragVersion != intent.Version) { return; }
+                    _dragTool = null;
+                    Build(tool, intent.From, intent.To);
+                    return;
+                case IntentKind.DragCancel:
+                    if (_dragTool == null) { return; }
+                    _dragTool = null;
+                    Version++;
                     return;
                 case IntentKind.Pick:
                     switch (intent.Target)
@@ -461,10 +489,11 @@ namespace Game.App
         {
             var run = Run!;
             var plan = run.Plan(tool, from, to);
+            var ticks = run.Ticks;
             var o = run.Build(tool, from, to);
             Executed++;
             LastOutcome = o;
-            _log.Add(new CommandRecord(Executed, Serial, run.Month, tool, from, to, plan.Cost, o));
+            _log.Add(new CommandRecord(Executed, Serial, run.Month, ticks, tool, from, to, plan.Cost, o.Accepted ? run.LastBuilt!.Tiles : Array.Empty<int>(), o));
             if (_log.Count > LogSize) { _log.RemoveAt(0); }
             Version++;
             if (!o.Accepted)
@@ -579,8 +608,9 @@ namespace Game.App
 
         private void SetScreen(FlowScreen screen)
         {
-            // 画面が替わるたびに時計を初期化する（一時停止の間の時間は数えず、再開した時刻から数え直す）
+            // 画面が替わるたびに時計を初期化する（一時停止の間の時間は数えず、再開した時刻から数え直す）。ドラッグは捨てる
             Screen = screen;
+            _dragTool = null;
             RestartClock();
             PickVersion++;
             Version++;

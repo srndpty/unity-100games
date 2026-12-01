@@ -17,7 +17,7 @@ namespace Game.Core
         public const int MaxDemand = 1000;
 
         /// <summary>固定マップ（上の行から。'.' 陸、'~' 水、'E' 外部の道路の入口）。地形編集はしない。</summary>
-        public static readonly string[] DefaultLayout =
+        public static readonly IReadOnlyList<string> DefaultLayout = Array.AsReadOnly(new[]
         {
             "...................~~...........",
             "...................~~...........",
@@ -43,7 +43,7 @@ namespace Game.Core
             "..................~~............",
             ".................~~.............",
             ".................~~.............",
-        };
+        });
 
         /// <summary>1 か月の Tick 数（1 倍で 10 Tick/秒）。</summary>
         public int TicksPerMonth = 30;
@@ -136,7 +136,7 @@ namespace Game.Core
         public int DeclinePercent = 10;
 
         /// <summary>上の行から書いたマップ。</summary>
-        public string[] Layout = (string[])DefaultLayout.Clone();
+        public string[] Layout = new List<string>(DefaultLayout).ToArray();
 
         public CityConfig Copy()
         {

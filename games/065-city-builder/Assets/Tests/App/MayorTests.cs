@@ -102,7 +102,7 @@ namespace Game.App.Tests
 
         private static class Expected
         {
-            public const uint FinalHash = 0xCA36DBA6u;
+            public const uint FinalHash = 0x83BE9270u;
         }
     }
 }

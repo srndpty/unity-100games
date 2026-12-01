@@ -13,8 +13,9 @@ namespace Game.Unity
 {
     /// <summary>
     /// シーンの進行役。設定から <see cref="CityFlow"/> を作り、キーの押下とマウスを、起きた時刻つきの <see cref="Intent"/> にして渡す（022）。
-    /// 左ボタンを押した所が HUD ならボタン・メニューの照合（パネルの座標、046）、マップならドラッグを始め、離したときに
-    /// 押したときの道具と画面の版を持つドラッグの意図を 1 つ送る。ドラッグ中は Core の見積もりをプレビューに描く。右クリックと Esc はドラッグの取り消し。
+    /// 左ボタンを押した所が HUD ならボタン・メニューの照合（パネルの座標、046）。マップなら押す・離す・取り消しを、道具の選択のキーと同じ
+    /// 時刻付きの意図の列で Flow へ送る（押した時点の道具は Flow が覚えるので、同じフレームで先に押した道具のキーも効く）。
+    /// ドラッグ中は Core の見積もりをプレビューに描く。右クリック・Esc・マップの外や HUD の上で離すのは取り消し。
     /// 毎フレーム、今の時刻で <see cref="CityFlow.Advance"/> を呼ぶ。撮影中は実時間でも入力でも進めず、台本が Tick を進める。
     /// </summary>
     public sealed class AkariGame : MonoBehaviour
@@ -180,11 +181,13 @@ namespace Game.Unity
                 return null;
             }
 
-            var key = (d.Tool, d.From, d.To, Flow.Executed, Flow.Serial);
+            // 押した時点の道具は Flow が覚える（押す意図を当てる前のフレームでは今の道具で見せる）
+            var tool = Flow.DragTool ?? Flow.Tool;
+            var key = (tool, d.From, d.To, Flow.Executed, Flow.Serial);
             if (_plan == null || key != _planKey)
             {
                 _planKey = key;
-                _plan = Flow.Preview(d.Tool, d.From, d.To);
+                _plan = Flow.Preview(tool, d.From, d.To);
             }
 
             return _plan;
@@ -243,6 +246,7 @@ namespace Game.Unity
             // フォーカスが戻った前後のクリック（ウィンドウを選び直すクリック）ではドラッグを始めない（010）
             if (Flow.Screen != FlowScreen.Playing || !Flow.AcceptsPointerAt(time) || CellAtScreen(screen) is not { } cell) { return; }
             _drag = new DragState(Flow.Tool, cell, cell, Flow.PickVersion);
+            Flow.Enqueue(Intent.DragBegin(cell, Flow.PickVersion, time));
         }
 
         /// <summary>マウスが動いた：マスの案内とドラッグの終点を更新する。</summary>
@@ -254,17 +258,32 @@ namespace Game.Unity
             if (_drag is { } d && cell is { } c) { _drag = d.WithEnd(c); }
         }
 
-        /// <summary>左ボタンを離した：ドラッグを 1 回の建設の意図にする。</summary>
+        /// <summary>左ボタンを離した：マップの上なら 1 回の建設の意図、マップの外・HUD の上なら取り消し。</summary>
         public void ReleaseAt(Vector2 screen, double time)
         {
             MoveTo(screen);
             if (_drag is not { } d) { return; }
             _drag = null;
             _plan = null;
-            Flow.Enqueue(Intent.Drag(d.Tool, d.From, d.To, d.Version, time));
+            if (CellAtScreen(screen) is { } cell)
+            {
+                Flow.Enqueue(Intent.DragEnd(d.From, cell, d.Version, time));
+            }
+            else
+            {
+                Flow.Enqueue(Intent.DragCancel(time));
+            }
         }
 
-        /// <summary>ドラッグを取り消す（右クリック・Esc・フォーカス喪失・画面の切り替え）。</summary>
+        /// <summary>ドラッグを取り消す（右クリック・Esc）。Flow にも時刻付きで取り消しを送る。</summary>
+        public void CancelDrag(double time)
+        {
+            if (_drag == null) { return; }
+            CancelDrag();
+            Flow.Enqueue(Intent.DragCancel(time));
+        }
+
+        /// <summary>見せているドラッグを消す（画面の切り替え・フォーカス喪失。Flow 側は画面の切り替えで捨てる）。</summary>
         public void CancelDrag()
         {
             _drag = null;
@@ -285,7 +304,7 @@ namespace Game.Unity
                     if (Flow == null || EvidenceCapture.IsRunning) { return; }
                     if (key == InputKey.Cancel && _drag != null)
                     {
-                        CancelDrag();
+                        CancelDrag(EventTime(context));
                         return;
                     }
 
@@ -310,7 +329,7 @@ namespace Game.Unity
                 // 押したままマウスが外れた（取り外し・テストの片付け）なら、離したのではなく取り消す
                 if (!mouse.added)
                 {
-                    CancelDrag();
+                    CancelDrag(EventTime(context));
                     return;
                 }
 
@@ -318,16 +337,16 @@ namespace Game.Unity
             };
             _actions.Add(left);
             var right = new InputAction("Mouse_right", InputActionType.Button, "<Mouse>/rightButton");
-            right.performed += _ =>
+            right.performed += context =>
             {
                 if (Flow == null || EvidenceCapture.IsRunning) { return; }
-                CancelDrag();
+                CancelDrag(EventTime(context));
             };
             _actions.Add(right);
         }
     }
 
-    /// <summary>ドラッグ中の状態（押したときの道具・始点・今の終点・押したときの画面の版）。</summary>
+    /// <summary>見せているドラッグ（押したときの道具・始点・今の終点・押したときの画面の版）。建てる道具は Flow が押す意図を当てた時点で決める。</summary>
     public readonly struct DragState
     {
         public DragState(BuildTool tool, Vec2i from, Vec2i to, int version)

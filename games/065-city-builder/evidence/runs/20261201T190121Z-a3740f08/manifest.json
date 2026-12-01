@@ -2,9 +2,9 @@
     "Product": "AkariTown",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "a551de41a7764d94a0360d787e8ebec0",
+    "BuildGuid": "6a3b40ff4ecd417298a4795261181fa2",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-01T15:56:11.6546281Z",
+    "CapturedAtUtc": "2026-12-01T19:01:20.3590442Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -43,18 +43,18 @@
         },
         {
             "File": "06_town.jpg",
-            "Sha256": "2c4858f86a0a855c0af4122ae75727975693541de6e3e017975812adf616cea5",
-            "Note": "30 か月目の町（灯った窓・需要の棒・人口と税収と需要の推移） (month=30, population=1224, funds=24452, hash=0x6935040A)"
+            "Sha256": "9297c294408d9a0a5cc1cc72fc8ca92564ddbf47ad3000b9c2366876cc3e24c8",
+            "Note": "30 か月目の町（灯った窓・需要の棒・人口と税収と需要の推移） (month=30, population=1140, funds=20328, hash=0x9BBBE3BD)"
         },
         {
             "File": "07_pause.jpg",
-            "Sha256": "5ab8bc1c7caa3c3ab86f9ec2721601139258b3932861c2c7f993c48c699cebf6",
-            "Note": "一時停止 (month=30, population=1224, funds=24452, hash=0x6935040A)"
+            "Sha256": "396166455037de2cb8c51297980d6ff5eceedbe95933ea94dd3eeb42ac290cf4",
+            "Note": "一時停止 (month=30, population=1140, funds=20328, hash=0x9BBBE3BD)"
         },
         {
             "File": "08_result.jpg",
-            "Sha256": "50288afd1e3a1cba792dc5179f69f510cc0ade7f5cdf8ff5b876128bf4f773a6",
-            "Note": "結果（達成した月・星・人口の推移） (month=52, population=2024, funds=80199, hash=0x3BFB6D3C)"
+            "Sha256": "24f1a207aac2265ce2f88e1dda73e4e2ec1c29d208c9face112798b52655fbc9",
+            "Note": "結果（達成した月・星・人口の推移） (month=49, population=2012, funds=67841, hash=0xF419FA58)"
         }
     ]
 }

@@ -6,7 +6,8 @@ namespace Game.App
 {
     /// <summary>
     /// 製品の設定として遊べるか（ビルド前の検証、061）。Core の検証は負例のテストのために届かない設定も通すので、ここで確かめる：
-    /// 素直な操縦役が人と同じドラッグの意図で全てのシードの期限内に勝ち、送った建設が全て狙いどおりに受理される。
+    /// 素直な操縦役が人と同じドラッグの意図で全てのシードの期限内に勝ち、送った建設が全て狙いどおりに受理される
+    /// （拒否・取り違え・状態の変化・届かず・行方不明・保留が 0。届かずを許すのは一時停止を混ぜるテストだけ）。
     /// 発電所を建てない・住宅だけを塗る方針では勝てない（電力と働き口が意味を持つ）。
     /// </summary>
     public static class Playability
@@ -24,6 +25,10 @@ namespace Game.App
                 var (run, mayor) = PlayFlow(config, seed, MayorStrategy.Balanced);
                 if (run.Result != CityOutcome.Won) { errors.Add($"シード {seed}：素直な操縦役が勝てません（{run.Result}、{run.Month} か月、人口 {run.Population}）"); }
                 if (mayor.Failures.Count > 0) { errors.Add($"シード {seed}：操縦役の建設が期待どおりになりません（{mayor.Failures[0]}）"); }
+                if (mayor.Pending || mayor.Sent != mayor.Accepted)
+                {
+                    errors.Add($"シード {seed}：送った建設 {mayor.Sent} のうち狙いどおりに受理されたのは {mayor.Accepted}（拒否 {mayor.Rejected}・取り違え {mayor.Mismatched}・状態の変化 {mayor.Changed}・届かず {mayor.Dropped}・行方不明 {mayor.Missing}・保留 {(mayor.Pending ? 1 : 0)}）");
+                }
             }
 
             foreach (var strategy in new[] { MayorStrategy.NoPlant, MayorStrategy.ResidentialOnly })

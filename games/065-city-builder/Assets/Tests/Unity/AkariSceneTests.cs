@@ -370,6 +370,75 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator ToolKeyAndPressInSameFrameKeepEventOrder()
+        {
+            yield return Start();
+
+            // 同じフレーム：住宅のキー → マップで押す → 住宅で建つ
+            _keyboard.Hold(Key.Digit3);
+            _mouse.QueueDown(_game.ScreenOfCell(2, 3));
+            yield return null;
+            _keyboard.Hold();
+            yield return _mouse.Move(_game.ScreenOfCell(4, 3));
+            yield return _mouse.Up(_game.ScreenOfCell(4, 3));
+            Flow.FlushIntents();
+            yield return Frames(1);
+            Assert.That(Flow.Run!.Tile(3, 3).Facility, Is.EqualTo(Facility.Residential), "押す前に選んだ道具");
+
+            // 同じフレーム：マップで押す → 工業のキー → 押した時点の住宅で建つ
+            _mouse.QueueDown(_game.ScreenOfCell(2, 5));
+            _keyboard.Hold(Key.Digit5);
+            yield return null;
+            _keyboard.Hold();
+            yield return _mouse.Move(_game.ScreenOfCell(4, 5));
+            yield return _mouse.Up(_game.ScreenOfCell(4, 5));
+            Flow.FlushIntents();
+            yield return Frames(1);
+            Assert.That(Flow.Run.Tile(3, 5).Facility, Is.EqualTo(Facility.Residential), "押した後に選んだ道具は効かない");
+            Assert.That(Flow.Tool, Is.EqualTo(BuildTool.Industrial));
+        }
+
+        [UnityTest]
+        public IEnumerator ReleasingOverHudCancelsBulldoze()
+        {
+            yield return Start();
+            yield return Press(Key.Digit1);
+            yield return DragCells(P(1, Y), P(10, Y));
+            yield return Press(Key.Digit0);
+            yield return DragCells(P(2, Y), P(8, Y), release: false);
+            Assert.That(Stage.PreviewCells.Count, Is.EqualTo(7));
+            var hud = Hud.ButtonBounds(PickTarget.Speed, (int)GameSpeed.Fast);
+            var over = _game.ScreenOfPanel(hud.center)!.Value;
+            yield return _mouse.Up(over);
+            Flow.FlushIntents();
+            yield return Frames(2);
+            Assert.That(Flow.Run!.Tile(5, Y).Facility, Is.EqualTo(Facility.Road), "HUD の上で離した撤去は取り消し");
+            Assert.That(Flow.Executed, Is.EqualTo(1));
+            Assert.That(Flow.DragTool, Is.Null);
+            Assert.That(Flow.Speed, Is.EqualTo(GameSpeed.Normal), "離した所のボタンも押さない");
+        }
+
+        [UnityTest]
+        public IEnumerator RoadAndLineCrossTheFordToTheEast()
+        {
+            yield return Start();
+            yield return Press(Key.Digit1);
+            yield return DragCells(P(1, Y), P(1, 17));
+            yield return DragCells(P(1, 17), P(30, 17));
+            yield return Press(Key.Digit2);
+            yield return DragCells(P(1, 17), P(30, 17));
+            yield return Press(Key.Digit3);
+            yield return DragCells(P(26, 18), P(28, 18));
+            yield return Press(Key.Digit6);
+            yield return DragCells(P(26, 19), P(26, 19));
+            var east = CityRules.Index(27, 18);
+            Assert.That(Flow.Run!.Connectivity.RoadLinked(CityRules.Index(28, 17)), Is.True, "浅瀬を渡った道路は入口とつながる");
+            Assert.That(Flow.Run.Connectivity.RoadAccess(east), Is.True);
+            Assert.That(Flow.Run.Connectivity.Powered(east), Is.True);
+            Assert.That(Stage.RoadMap.GetTile(new Vector3Int(22, 17, 0)), Is.Not.Null, "浅瀬の上の道路が描かれる");
+        }
+
+        [UnityTest]
         public IEnumerator QuitFromTitle()
         {
             yield return Press(Key.UpArrow);

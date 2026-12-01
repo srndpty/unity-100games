@@ -48,7 +48,7 @@ namespace Game.Unity
 
         private static bool SameLayout(string[] layout)
         {
-            if (layout.Length != CityConfig.DefaultLayout.Length) { return false; }
+            if (layout.Length != CityConfig.DefaultLayout.Count) { return false; }
             for (var i = 0; i < layout.Length; i++)
             {
                 if (!string.Equals(layout[i], CityConfig.DefaultLayout[i], StringComparison.Ordinal)) { return false; }

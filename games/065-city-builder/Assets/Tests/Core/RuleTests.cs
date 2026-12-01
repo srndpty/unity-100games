@@ -143,7 +143,7 @@ namespace Game.Core.Tests
             Months(run, 6);
             Assert.That(run.Population, Is.GreaterThan(0));
 
-            // 仕事を全て壊すと住宅の需要は負になり、衰える
+            // 働き口を減らすと住宅の需要は負になり、衰える（働き口は残すので、住宅は育つ条件を欠かない）
             var declines = Rules(c =>
             {
                 c.GrowthPercent = 100;
@@ -161,7 +161,7 @@ namespace Game.Core.Tests
             Months(city, 8);
             var before = city.Population;
             Assert.That(before, Is.GreaterThan(0));
-            Ok(city.Build(BuildTool.Bulldoze, P(7, EntranceY + 1), P(8, EntranceY + 1)));
+            Ok(city.Build(BuildTool.Bulldoze, P(8, EntranceY + 1), P(8, EntranceY + 1)));
             Months(city, 2);
             Assert.That(city.Demand(Zones.Residential), Is.LessThan(0));
             Assert.That(city.Population, Is.LessThan(before));
@@ -327,7 +327,7 @@ namespace Game.Core.Tests
             var hash = run.StateHash();
             Assert.That(run.Tick(), Is.EqualTo(Outcome.Fail(Reject.Finished)));
             Assert.That(run.Build(BuildTool.Road, P(1, EntranceY), P(5, EntranceY)), Is.EqualTo(Outcome.Fail(Reject.Finished)));
-            Assert.That(run.Check(run.Plan(BuildTool.Road, P(1, EntranceY), P(5, EntranceY))), Is.EqualTo(Outcome.Fail(Reject.Finished)));
+            Assert.That(run.CanBuild(BuildTool.Road, P(1, EntranceY), P(5, EntranceY)), Is.EqualTo(Outcome.Fail(Reject.Finished)));
             Assert.That(run.StateHash(), Is.EqualTo(hash));
         }
 

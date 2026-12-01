@@ -189,7 +189,8 @@ namespace Game.Core
         private readonly CityTile[] _tiles = new CityTile[N];
         private readonly int[] _tax = new int[N];
         private readonly int[] _demand = new int[Zones.Count];
-        private readonly int[] _budget = new int[Zones.Count];
+        private readonly int[] _growthBudget = new int[Zones.Count];
+        private readonly int[] _declineBudget = new int[Zones.Count];
         private readonly int[] _order = new int[N];
         private readonly List<MonthReport> _history = new();
         private readonly Connectivity _connectivity = new();
@@ -231,6 +232,7 @@ namespace Game.Core
             Result = other.Result;
             WinMonth = other.WinMonth;
             Counters = other.Counters.Clone();
+            LastBuilt = other.LastBuilt;
             _fundsStart = other._fundsStart;
             _populationStart = other._populationStart;
             _construction = other._construction;
@@ -269,7 +271,11 @@ namespace Game.Core
 
         public CityCounters Counters { get; private set; } = new();
 
+        /// <summary>接続（読むだけ。作り直しは建設・撤去のときに Core だけが行う）。</summary>
         public Connectivity Connectivity => _connectivity;
+
+        /// <summary>最後に受け付けた建設の見積もり（実際に置いた・壊したマスと費用。操縦役とテストの照合）。</summary>
+        public BuildPlan? LastBuilt { get; private set; }
 
         public IReadOnlyList<MonthReport> History { get; }
 
@@ -289,7 +295,10 @@ namespace Game.Core
 
         public CityTile Tile(int x, int y) => _tiles[CityRules.Index(x, y)];
 
-        /// <summary>最後の月に区画が納めた税（住人の税・埋まった仕事の税）。</summary>
+        /// <summary>
+        /// 今ある区画が最後の月の境目で納めた税（住人の税・埋まった仕事の税）。撤去した区画は 0 になるので、
+        /// 全てのマスの和が月報の税収と一致するのは月の境目の直後（その月にまだ撤去していない間）だけ。
+        /// </summary>
         public int TaxOf(int index) => _tax[index];
 
         /// <summary>今の需要（千分率、最後の月の境目で決めた値）。</summary>
@@ -347,6 +356,14 @@ namespace Game.Core
         }
 
         public CityRun Clone() => new(this);
+
+        /// <summary>テスト用：区画の段階を直接決める（成長と衰退の規則を場面から確かめる）。</summary>
+        internal void SetLevel(int index, int level)
+        {
+            var t = _tiles[index];
+            if (!t.IsZone || level < 0 || level >= CityConfig.Levels) { throw new ArgumentOutOfRangeException(nameof(level)); }
+            _tiles[index] = new CityTile(t.Facility, level, -1);
+        }
 
         // ---- 建設 ----
 
@@ -413,8 +430,11 @@ namespace Game.Core
             return new BuildPlan(tool, from, to, Reject.None, tiles.ToArray(), cost);
         }
 
-        /// <summary>建設の受付だけを確かめる（状態を変えない）。</summary>
-        public Outcome Check(BuildPlan plan)
+        /// <summary>今の地図で建てられるかを確かめる（状態を変えない）。見積もりは毎回作り直すので、古い見積もりを受け付けることはない。</summary>
+        public Outcome CanBuild(BuildTool tool, Vec2i from, Vec2i to) => Check(Plan(tool, from, to));
+
+        /// <summary>建設の受付（いま作った見積もりだけを渡す）。</summary>
+        private Outcome Check(BuildPlan plan)
         {
             if (plan == null) { throw new ArgumentNullException(nameof(plan)); }
             if (Finished) { return Outcome.Fail(Reject.Finished); }
@@ -429,6 +449,7 @@ namespace Game.Core
             var plan = Plan(tool, from, to);
             var check = Check(plan);
             if (!check.Accepted) { return check; }
+            LastBuilt = plan;
             if (tool == BuildTool.Bulldoze)
             {
                 foreach (var i in plan.Tiles)
@@ -474,8 +495,20 @@ namespace Game.Core
             _ => new CityTile(Zones.FacilityOf(tool), 0, -1),
         };
 
-        /// <summary>L 字の線（横 → 縦）。始点の行を横に進み、終点の列を縦に進む。</summary>
+        /// <summary>L 字の線（横 → 縦）。始点の行を横に進み、終点の列を縦に進む。2 点ともマップの中であること。</summary>
         public static IEnumerable<int> LinePath(Vec2i from, Vec2i to)
+        {
+            RequireInside(from);
+            RequireInside(to);
+            return LinePathInside(from, to);
+        }
+
+        private static void RequireInside(Vec2i p)
+        {
+            if (!CityRules.Inside(p.X, p.Y)) { throw new ArgumentOutOfRangeException(nameof(p), $"マップの外 {p}"); }
+        }
+
+        private static IEnumerable<int> LinePathInside(Vec2i from, Vec2i to)
         {
             var dx = Math.Sign(to.X - from.X);
             for (var x = from.X; ; x += dx)
@@ -492,7 +525,15 @@ namespace Game.Core
             }
         }
 
+        /// <summary>2 点を角とする四角のマス（2 点ともマップの中であること）。</summary>
         public static IEnumerable<int> RectTiles(Vec2i a, Vec2i b)
+        {
+            RequireInside(a);
+            RequireInside(b);
+            return RectTilesInside(a, b);
+        }
+
+        private static IEnumerable<int> RectTilesInside(Vec2i a, Vec2i b)
         {
             int x0 = Math.Min(a.X, b.X), x1 = Math.Max(a.X, b.X), y0 = Math.Min(a.Y, b.Y), y1 = Math.Max(a.Y, b.Y);
             for (var y = y0; y <= y1; y++)
@@ -528,8 +569,7 @@ namespace Game.Core
             var revert = Economy * Rules.EconomyRevert / 100;
             Economy = Math.Max(-Rules.EconomyMax, Math.Min(Rules.EconomyMax, Economy - revert + economy.Range(-Rules.EconomyStep, Rules.EconomyStep)));
             ComputeDemand(_demand);
-            Array.Copy(_demand, _budget, Zones.Count);
-            Grow(RandomSeries.Derive(Seed, Month, PurposeGrowth));
+            Grow(_demand, RandomSeries.Derive(Seed, Month, PurposeGrowth));
 
             var population = Population;
             var remaining = population;
@@ -590,12 +630,24 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 区画を月の乱数で並べた順に見て育てる・衰えさせる。育つのは通電 ＆ 道路接続 ＆ 通勤の条件 ＆ 自分の種類の需要が正の区画だけ
-        /// （停電の区画は決して育たない）。1 段階育つごとに需要を使い、同じ月に需要を超えて育たない。
-        /// 条件を欠く区画は <see cref="CityRules.DecayPercent"/> で、需要が負の区画は <see cref="CityRules.DeclinePercent"/> で 1 段階衰える（需要を戻す）。
+        /// 区画を月の乱数で並べた順に見て育てる・衰えさせる。月初の需要から、成長の予算（需要が正の分）と衰退の予算（需要が負の分）を別に作る。
+        /// <list type="bullet">
+        /// <item>育つ条件（通電 ＆ 道路接続 ＆ 通勤）を欠く区画は、需要に関係なく <see cref="CityRules.DecayPercent"/> で 1 段階衰える（需要の予算は使わない）。
+        /// 停電の区画は決して育たない。</item>
+        /// <item>条件を満たす区画は、成長の予算が残っていれば <see cref="CityRules.GrowthPercent"/> で 1 段階育ち、予算を <see cref="CityRules.DemandPerGrowth"/> 使う。
+        /// 衰退の予算が残っていれば <see cref="CityRules.DeclinePercent"/> で 1 段階衰え、予算を同じだけ使う。</item>
+        /// </list>
+        /// 2 つの予算は互いに増やし合わない（育った分で衰退が起きず、衰えた分で成長が起きない）。予算が 1 以上残っていれば 1 回は使えるので、
+        /// 月に育つ回数は ⌈正の需要 ÷ DemandPerGrowth⌉、衰える回数は ⌈負の需要の大きさ ÷ DemandPerGrowth⌉ まで。
         /// </summary>
-        private void Grow(RandomSeries rng)
+        internal void Grow(int[] demand, RandomSeries rng)
         {
+            for (var k = 0; k < Zones.Count; k++)
+            {
+                _growthBudget[k] = Math.Max(0, demand[k]);
+                _declineBudget[k] = Math.Max(0, -demand[k]);
+            }
+
             var count = 0;
             for (var i = 0; i < N; i++)
             {
@@ -615,26 +667,22 @@ namespace Game.Core
                 var kind = Zones.KindOf(t.Facility);
                 var level = t.Level;
                 var next = level;
-                if (_connectivity.CanGrow(i) && _budget[kind] > 0)
+                if (!_connectivity.CanGrow(i))
+                {
+                    if (level > 0 && rng.Chance(Rules.DecayPercent)) { next = level - 1; }
+                }
+                else if (_growthBudget[kind] > 0)
                 {
                     if (level < CityConfig.Levels - 1 && rng.Chance(Rules.GrowthPercent))
                     {
                         next = level + 1;
-                        _budget[kind] -= Rules.DemandPerGrowth;
+                        _growthBudget[kind] -= Rules.DemandPerGrowth;
                     }
                 }
-                else if (level > 0)
+                else if (_declineBudget[kind] > 0 && level > 0 && rng.Chance(Rules.DeclinePercent))
                 {
-                    // 停電・道路なし・通勤できない区画は衰えうる。そうでなくても需要が負なら衰えうる（需要を戻す）
-                    if (!_connectivity.CanGrow(i) && rng.Chance(Rules.DecayPercent))
-                    {
-                        next = level - 1;
-                    }
-                    else if (_budget[kind] < 0 && rng.Chance(Rules.DeclinePercent))
-                    {
-                        next = level - 1;
-                        _budget[kind] += Rules.DemandPerGrowth;
-                    }
+                    next = level - 1;
+                    _declineBudget[kind] -= Rules.DemandPerGrowth;
                 }
 
                 if (next == level) { continue; }
@@ -671,7 +719,10 @@ namespace Game.Core
 
         // ---- 再現性 ----
 
-        /// <summary>以後の動きを決める状態を全て混ぜたハッシュ（022）。規則の指紋も混ぜる（040）。</summary>
+        /// <summary>
+        /// 以後の動きを決める状態を全て混ぜたハッシュ（022）。規則の指紋も混ぜる（040）。接続（<see cref="Connectivity"/>）は地図と規則から一意に決まる派生の状態で、
+        /// 外から書き換えられないので混ぜない。月報の一部と出来事の累計（<see cref="Counters"/>）は以後の動きを決めない観測の記録なので混ぜない。
+        /// </summary>
         public uint StateHash()
         {
             var h = TileMotion.StateHash.Start();

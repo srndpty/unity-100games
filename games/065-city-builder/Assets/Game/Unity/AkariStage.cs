@@ -270,7 +270,8 @@ namespace Game.Unity
             foreach (var i in _previewCells) { _preview!.SetTile(new Vector3Int(i % CityConfig.Width, i / CityConfig.Width, 0), null); }
             _previewCells.Clear();
             if (plan == null || run == null) { return; }
-            var color = plan.Tool == BuildTool.Bulldoze ? PreviewRemove : plan.Cost <= run.Funds ? PreviewOk : PreviewPoor;
+            // お金が足りなければ撤去も赤（建てられない・壊せないことを先に見せる）
+            var color = plan.Cost > run.Funds ? PreviewPoor : plan.Tool == BuildTool.Bulldoze ? PreviewRemove : PreviewOk;
             foreach (var i in plan.Tiles)
             {
                 var cell = new Vector3Int(i % CityConfig.Width, i / CityConfig.Width, 0);

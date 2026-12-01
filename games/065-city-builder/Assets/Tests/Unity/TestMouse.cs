@@ -35,6 +35,13 @@ namespace Game.Unity.Tests
             yield return null;
         }
 
+        /// <summary>左ボタンを押す状態イベントを積むだけ（フレームを進めない。同じフレームに別の入力を重ねる）。</summary>
+        public void QueueDown(Vector2 screen)
+        {
+            _left = true;
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen }.WithButton(MouseButton.Left, true));
+        }
+
         public IEnumerator Up(Vector2 screen)
         {
             _left = false;
