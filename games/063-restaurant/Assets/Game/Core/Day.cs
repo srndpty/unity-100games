@@ -550,10 +550,10 @@ namespace Game.Core
             var target = -1;
             if (_tasks.Count > 0) { target = StepNode(_tasks[0]); }
 
-            // 目的地へ向かう経路にする。辺の途中なら次の節点までは今の向きのまま進む。
+            // 目的地へ向かう経路にする。辺の途中なら次の節点までは今の向きのまま進み、節点の上なら今の節点から引き直す。
             if (target >= 0 && (_path.Count == 0 ? WaiterNode != target : _path[_path.Count - 1] != target))
             {
-                var keep = _path.Count > 0 ? _path[0] : -1;
+                var keep = _path.Count > 0 && WaiterPosition != Layout.Nodes[WaiterNode] ? _path[0] : -1;
                 _path.Clear();
                 var from = WaiterNode;
                 if (keep >= 0)

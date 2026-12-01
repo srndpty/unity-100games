@@ -8,8 +8,8 @@
 |---|---|
 | dev lint | 成功 |
 | dev check | 成功（警告 0） |
-| dev test | 成功。Core 110/110、App 51/51（.NET 9、手で流す測定 1 件を除く） |
-| Unity EditMode | 231/231（手で流す測定 1 件を除く。Core 110・App 51、パッケージ int-geometry 60・tile-motion 10。Mono） |
+| dev test | 成功。Core 111/111、App 51/51（.NET 9、手で流す測定 1 件を除く） |
+| Unity EditMode | 232/232（手で流す測定 1 件を除く。Core 111・App 51、パッケージ int-geometry 60・tile-motion 10。Mono） |
 | Unity PlayMode | 24/24（実シーン 8、共通の証跡公開 16） |
 | Windows ビルド | 成功、StandaloneWindows64。ビルドの前の検証フック（`KomaBuildCheck`）が設定アセットを試合と同じ規則で検証し、操縦役に 3 シードの 1 日を通させて通過（目標に届く・予約が全て期待どおりに受理される・行列が 2 組以上になる） |
 | 壊した設定のビルド | 設定アセットの目標を 5000（星 2・3 を 6000・7000）にすると、`dev build 063` が `設定では遊べません（Assets/Game/Unity/KomaSettings.asset）` `シード 1：操縦役が目標 5000 に届かない（458）` …で止まる（確かめてから戻した） |

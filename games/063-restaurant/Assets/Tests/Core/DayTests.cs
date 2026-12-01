@@ -396,8 +396,9 @@ namespace Game.Core.Tests
             Assert.That(DinerLayout.Manhattan(at, day.WaiterPosition), Is.LessThanOrEqualTo(DinerLayout.Manhattan(node3, day.Layout.Nodes[4])), "取り消した後に歩くのは 1 辺まで");
         }
 
-        [Test]
-        public void ANewTaskAfterCancelingRoutesFromTheNextNode()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ANewTaskAfterCancelingRoutesFromTheNextNode(bool onNode)
         {
             var c = Lab.Fast();
             c.WaiterSpeed = 16;
@@ -409,13 +410,22 @@ namespace Game.Core.Tests
             Lab.Run(day, d => d.Parties[0].State == PartyState.WaitingOrder && d.Parties[1].State == PartyState.WaitingOrder && d.Tasks.Count == 0 && d.BusyTicks == 0);
             var task = Lab.Must(day, day.ForTable(2)).TaskId;
             var node3 = day.Layout.Nodes[3];
-            Lab.Run(day, d => d.WaiterNode == 3 && d.WaiterPosition != node3);
+            Lab.Run(day, d => d.WaiterNode == 3 && (d.WaiterPosition == node3) == onNode);
             Assert.That(day.Cancel(task), Is.EqualTo(Refusal.None));
 
-            // 戻って席 3（節点 2）の注文を取る：向かっていた節点 4 を経てから引き返す
+            // 戻って席 3（節点 2）の注文を取る：辺の途中なら向かっていた節点 4 を経てから引き返し、節点 3 の上なら節点 3 から引き直す
             Lab.Must(day, day.ForTable(3));
             day.Step();
-            Assert.That(day.Path.First(), Is.EqualTo(4));
+            if (onNode)
+            {
+                Assert.That(day.Path, Has.No.Member(4), "節点 4 を経ない");
+                Assert.That(day.Path.Count, Is.EqualTo(day.Layout.Route(3, 2).Count) | Is.EqualTo(day.Layout.Route(3, 2).Count - 1), "節点 3 からの最短経路");
+            }
+            else
+            {
+                Assert.That(day.Path.First(), Is.EqualTo(4));
+            }
+
             Assert.That(day.Path.Last(), Is.EqualTo(2));
         }
 
