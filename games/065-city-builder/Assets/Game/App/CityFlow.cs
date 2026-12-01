@@ -181,6 +181,10 @@ namespace Game.App
 
         // ---- 入力 ----
 
+        /// <summary>この時刻に押したクリックを受け付けるか（フォーカスが戻った前後のクリックは捨てる、010）。ドラッグは押した時刻で確かめる。</summary>
+        public bool AcceptsPointerAt(double time) =>
+            HasFocus && !(double.IsFinite(_focusRegainedAt) && double.IsFinite(time) && Math.Abs(time - _focusRegainedAt) <= _settings.FocusGuardSeconds);
+
         /// <summary>意図をためる。フォーカスを失っている間に届いた意図は捨てる。</summary>
         public void Enqueue(Intent intent)
         {
@@ -356,8 +360,7 @@ namespace Game.App
             if (!HasFocus) { return; }
             if (intent.IsPointer)
             {
-                if (double.IsFinite(_focusRegainedAt) && double.IsFinite(intent.Time) && Math.Abs(intent.Time - _focusRegainedAt) <= _settings.FocusGuardSeconds) { return; }
-                if (intent.Version != PickVersion) { return; }
+                if (!AcceptsPointerAt(intent.Time) || intent.Version != PickVersion) { return; }
             }
 
             switch (Screen)

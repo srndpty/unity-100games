@@ -1,0 +1,60 @@
+{
+    "Product": "AkariTown",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "d5ea6aae268541849e7d6f1befa2a044",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-01T15:50:44.0436636Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "最初の道路・区画・発電所は台本がドラッグで置き、その後は操縦役（素直な方針）が人と同じドラッグの意図で町を広げる"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "d22afe6975278620cdd7f078ac8ba0151de6c11a1ff341e5d3210d2d071a3cec",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "b6ff026356677c490eb48a1e8688d4ad5dfcf6469bc4a6f908f0e3d46f8e5644",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_no_power.jpg",
+            "Sha256": "49f53a0c3d2ef2dac039d4f87a4aa0f058020376d7a01ef0aa7f264921a72c28",
+            "Note": "道路と区画を置いた（発電所がなく、区画に停電の印。マスの情報に育たない理由） (month=1, population=0, funds=9540, hash=0x861E4361)"
+        },
+        {
+            "File": "04_plant_preview.jpg",
+            "Sha256": "987eb95dd23e7b276e98d396bd22b2875065a0717e29b2a84d790b5d17dce9ca",
+            "Note": "発電所を置く前のプレビュー（置けるマスと費用） (month=1, population=0, funds=9540, hash=0x861E4361)"
+        },
+        {
+            "File": "05_power_overlay.jpg",
+            "Sha256": "a7bb0e358d0d7e32785741719c9901e24d2dd1efd55ffe68087f7695aca92652",
+            "Note": "電力の重ね表示（黄：通電、灰：届かない、電線と発電所） (month=4, population=32, funds=5493, hash=0x6B157FB3)"
+        },
+        {
+            "File": "06_town.jpg",
+            "Sha256": "2c4858f86a0a855c0af4122ae75727975693541de6e3e017975812adf616cea5",
+            "Note": "30 か月目の町（灯った窓・需要の棒・人口と税収と需要の推移） (month=30, population=1224, funds=24452, hash=0x6935040A)"
+        },
+        {
+            "File": "07_pause.jpg",
+            "Sha256": "5ab8bc1c7caa3c3ab86f9ec2721601139258b3932861c2c7f993c48c699cebf6",
+            "Note": "一時停止 (month=30, population=1224, funds=24452, hash=0x6935040A)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "50288afd1e3a1cba792dc5179f69f510cc0ade7f5cdf8ff5b876128bf4f773a6",
+            "Note": "結果（達成した月・星・人口の推移） (month=52, population=2024, funds=80199, hash=0x3BFB6D3C)"
+        }
+    ]
+}
