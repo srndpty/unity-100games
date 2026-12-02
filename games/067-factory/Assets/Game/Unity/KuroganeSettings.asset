@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b75ab73cfb0cb344083d7223d0184b8d, type: 3}
+  m_Name: KuroganeSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.KuroganeSettings
+  Factory:
+    MapRows:
+    - ........................
+    - .iiii...................
+    - .iiii..............##...
+    - ...................##...
+    - ...................##...
+    - ........................
+    - ............D...........
+    - ....##......D...........
+    - ....##..................
+    - ........................
+    - .ccc...............##...
+    - .ccc...............##...
+    - ........................
+    - ........................
+    MineTicks: 90
+    SmeltTicks: 60
+    AssembleTicks: 120
+    IronPerProduct: 2
+    CopperPerProduct: 1
+    BeltSpeed: 16
+    InputCap: 4
+    OutputCap: 2
+    MaxMiners: 5
+    MaxSmelters: 3
+    MaxAssemblers: 2
+    Target: 10
+    TimeLimit: 3000
+    TwoStarTicks: 1900
+    ThreeStarTicks: 1300
+    MeterWindow: 360
+  NoticeSteps: 150
+  Volume: 0.05

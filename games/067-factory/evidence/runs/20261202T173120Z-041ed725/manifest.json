@@ -1,0 +1,60 @@
+{
+    "Product": "KuroganeWorks",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "14b741aa178145fe9fbf64bd6ec87657",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-02T17:31:18.9881851Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "建物は全て台本が人と同じキーとドラッグで置く（組立機 1 台の配置で動かしてから、2 台目を足して比を合わせる）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "03e72a1db72832cf8db484399f2a84c139bf4abf47143f70d8f53e78c7f23883",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "a46b0cbf1b41882edbab9e20089c7291b2963db846ce3c663e044f23b88a1036",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "ffe7ebf79162f6ac8003334ab719cf23c8d9ac62d7630c05a41c12fe1ce4ab8e",
+            "Note": "はじめ（止まった状態。鉄鉱石の鉱床・銅鉱石の鉱床・中央の納品口。右の表の計測は動かすと始まる） (ticks=0, delivered=0, hash=0xE354A75D)"
+        },
+        {
+            "File": "04_drag_preview.jpg",
+            "Sha256": "60561fade7ea7f528fefc06ca0032fd5393080d9ebf41e5814ba88a25377f801",
+            "Note": "コンベヤを L 字に引く途中（離すと緑のマスに並ぶ） (ticks=0, delivered=0, hash=0x06E422DB)"
+        },
+        {
+            "File": "05_bottleneck.jpg",
+            "Sha256": "fce7db797f27843647c8505a8b8286a75f52079b8d55485a217e76a6d59e0b08",
+            "Note": "組立機 1 台：組立がボトルネック（橙の枠と ◀）。Tab の重ね表示で、上流のコンベヤの滞留が赤く出る。右下はマウスの下の組立機の中身 (ticks=774, delivered=2, hash=0x801E197A)"
+        },
+        {
+            "File": "06_balanced.jpg",
+            "Sha256": "69b198968371bd618a49e7e1be4e72c1c42d3fbe04325dde03fabfcad9874f3b",
+            "Note": "2 台目の組立機を足した後（組立の能力が 2 倍になり、工程の能力がそろう） (ticks=1104, delivered=7, hash=0xD7CDA82C)"
+        },
+        {
+            "File": "07_pause.jpg",
+            "Sha256": "33465600469b748793de65b417e7a6487dc3ef59021327907ccf9c6c0371d904",
+            "Note": "一時停止 (ticks=1104, delivered=7, hash=0xD7CDA82C)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "de79058bebf00b053be4f47f67f839ef0b150d28e7b36a0cee0d681e15b4d651",
+            "Note": "結果（納品までの時間と星） (ticks=1275, delivered=10, hash=0xBDD33B98)"
+        }
+    ]
+}
