@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/067-factory.md](../../plan/games/067-factory.md)　実装計画：[plan/games/067-factory-implementation.md](../../plan/games/067-factory-implementation.md)
 
-状態：検証待ち（セッション 4 まで完了。検証の記録は [evidence/README.md](evidence/README.md)）。作品名「くろがね工房」。
+状態：完了（2026-12-03 動作承認。コードレビュー対応の後）。振り返り：[retrospective.md](retrospective.md)。証跡：[evidence/README.md](evidence/README.md)。作品名「くろがね工房」。
 
 ## 環境
 
