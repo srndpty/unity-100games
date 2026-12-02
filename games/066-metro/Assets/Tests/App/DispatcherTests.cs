@@ -89,6 +89,18 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void RecordsAreNotWritableByCasting()
+        {
+            // 操縦役の照合に使う命令の記録と失敗の一覧は、キャストしても書き換えられない
+            var (_, pilot) = Playability.PlayFlow(new MetroConfig(), 1, DispatchStrategy.Network);
+            var flow = new MetroFlow(new MetroConfig(), 1);
+            Assert.That(flow.Log, Is.Not.InstanceOf<System.Collections.Generic.List<CommandRecord>>());
+            Assert.That(pilot.Failures, Is.Not.InstanceOf<System.Collections.Generic.List<string>>());
+            Assert.That(((System.Collections.Generic.IList<CommandRecord>)flow.Log).IsReadOnly, Is.True);
+            Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<string>)pilot.Failures).Add("x"));
+        }
+
+        [Test]
         public void PlayCoreStopsExactlyAtTickLimit()
         {
             var idle = Dispatcher.PlayCore(MetroRules.Default, 3, DispatchStrategy.Idle);

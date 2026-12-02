@@ -70,6 +70,7 @@ namespace Game.App
         private readonly FlowSettings _settings;
         private readonly Queue<Intent> _intents = new();
         private readonly List<CommandRecord> _log = new();
+        private readonly System.Collections.ObjectModel.ReadOnlyCollection<CommandRecord> _logView;
         private int _nextSeed;
         private double _now = double.NaN;
         private double _origin;
@@ -88,6 +89,7 @@ namespace Game.App
         public MetroFlow(MetroConfig config, int firstSeed, FlowSettings? settings = null)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
+            _logView = _log.AsReadOnly();
             settings ??= new FlowSettings();
             var errors = new List<string>();
             errors.AddRange(config.Validate());
@@ -142,7 +144,8 @@ namespace Game.App
         public Outcome LastOutcome { get; private set; }
 
         /// <summary>最近送った編集（古い順に最大 32 件）。</summary>
-        public IReadOnlyList<CommandRecord> Log => _log;
+        /// <summary>命令の記録（操縦役の照合に使うので、書き換えられない窓口で公開する）。</summary>
+        public IReadOnlyList<CommandRecord> Log => _logView;
 
         public FlowSettings Settings => _settings.Copy();
 

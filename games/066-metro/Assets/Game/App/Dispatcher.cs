@@ -49,6 +49,7 @@ namespace Game.App
         public const int MaxWait = 30;
 
         private readonly List<string> _failures = new();
+        private readonly System.Collections.ObjectModel.ReadOnlyCollection<string> _failuresView;
         private readonly List<(int Day, MetroCommand Command)> _steps;
         private int _cursor;
         private int _pending = -1;
@@ -65,6 +66,7 @@ namespace Game.App
         {
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
             _fingerprint = rules.Fingerprint;
+            _failuresView = _failures.AsReadOnly();
             Strategy = strategy;
             Plan = PlanFor(rules, strategy);
             _steps = Commands(Plan);
@@ -75,7 +77,7 @@ namespace Game.App
         public IReadOnlyList<LinePlan> Plan { get; }
 
         /// <summary>送った編集が狙いどおりに受理されなかった記録（空であるべき）。</summary>
-        public IReadOnlyList<string> Failures => _failures;
+        public IReadOnlyList<string> Failures => _failuresView;
 
         /// <summary>送った編集の数。<c>Sent = Accepted + Rejected + Mismatched + Dropped + Missing + (Pending ? 1 : 0)</c>。</summary>
         public int Sent { get; private set; }

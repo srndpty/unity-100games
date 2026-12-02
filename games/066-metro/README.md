@@ -115,8 +115,8 @@ dev capture 066  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 件数 |
 |---|---|---|
 | Core（.NET） | `dotnet/Core.Tests`（`Assets/Tests/Core` を参照） | 254 |
-| App（.NET） | `dotnet/App.Tests`（`Assets/Tests/App` を参照） | 30 |
-| EditMode（Mono、パッケージとビルド前の検証を含む） | `dev test 066 -Unity` | 368（測定 2 件は手動実行） |
+| App（.NET） | `dotnet/App.Tests`（`Assets/Tests/App` を参照） | 31 |
+| EditMode（Mono、パッケージとビルド前の検証を含む） | `dev test 066 -Unity` | 369（測定 2 件は手動実行） |
 | PlayMode（実シーン 13・証跡の公開 16） | `dev test 066 -Unity -Mode PlayMode` | 29 |
 
 - 題材固有：乱数の編集の列で経路表を Floyd–Warshall の参照実装と照合し、更新の直後の乗客の計画を試合の複製で確かめる（`SubjectTests`）。

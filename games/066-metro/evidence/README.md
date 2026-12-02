@@ -8,8 +8,8 @@
 |---|---|
 | dev lint | `.meta` の過不足なし、証跡のリンクは公開中の世代だけ、空白の整形に差分なし |
 | dev check | Core・App とテストのビルドが警告 0（警告はエラー扱い、コードスタイルとアナライザーを含む） |
-| dev test | Core 254/254、App 30/30（.NET 9、明示実行の測定 2 件を除く） |
-| Unity EditMode | 368/368（明示実行の測定 2 件を除く。Core・App・ビルド前の検証 6・路線の描画位置の性質 8・パッケージ int-geometry と tile-motion。Mono） |
+| dev test | Core 254/254、App 31/31（.NET 9、明示実行の測定 2 件を除く） |
+| Unity EditMode | 369/369（明示実行の測定 2 件を除く。Core・App・ビルド前の検証 6・路線の描画位置の性質 8・パッケージ int-geometry と tile-motion。Mono） |
 | Unity PlayMode | 29/29（実シーン 13、共通の証跡公開 16） |
 | Windows ビルド | 成功、StandaloneWindows64。ビルドの前の検証フック（`MusubiBuildCheck`）が設定アセットを試合と同じ規則で検証し、操縦役に 5 シードの試合を Flow のクリックとドラッグの意図で通させて通過（3 本の操縦役が 17 日目まで続き、送った編集が全て狙いどおりに受理される（拒否・取り違え・届かず・行方不明・保留が 0）・1 本より多く運び長く続く・何もしないと 1 本より早く終わる） |
 | 壊した設定のビルド | 設定アセットの定員を 1 にすると、`unity build` が `設定では遊べません（Assets/Game/Unity/MusubiSettings.asset）` `シード 1：3 本の操縦役が 17 日目まで続きません（11 日目、52 人）` …で止まる（確かめてから戻した） |
