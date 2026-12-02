@@ -310,7 +310,7 @@ namespace Game.Core
             {
                 var st = (Stage)i;
                 list[i] = new StageReport(st, machines[i], samples[i], status[i * 3], status[(i * 3) + 1], status[(i * 3) + 2],
-                    Meter.MadeInWindow(st), Meter.Elapsed, NeedOf(st));
+                    Meter.MadeInWindow(st), Meter.Elapsed, NeedOf(st), DurationOf(st));
             }
 
             var view = Array.AsReadOnly(list);
@@ -321,6 +321,14 @@ namespace Game.Core
         /// <summary>製品 1 個に要る工程の物の数。</summary>
         public int NeedOf(Stage s) => s == Stage.MineIron || s == Stage.SmeltIron ? Rules.IronPerProduct
             : s == Stage.Assemble ? 1 : Rules.CopperPerProduct;
+
+        /// <summary>工程の機械が 1 つ作る Tick。</summary>
+        public int DurationOf(Stage s) => s switch
+        {
+            Stage.MineIron or Stage.MineCopper => Rules.MineTicks,
+            Stage.SmeltIron or Stage.SmeltCopper => Rules.SmeltTicks,
+            _ => Rules.AssembleTicks,
+        };
 
         /// <summary>機械の工程（精錬炉はまだ作り始めていなければ null）。</summary>
         public Stage? StageOf(Building b) => b.Kind switch

@@ -91,32 +91,36 @@ namespace Game.Core
         public const int MaxWidth = 40;
         public const int MaxHeight = 24;
 
+        /// <summary>
+        /// 既定の地図（24 × 14）。納品口は中央 (12,7)(12,6)、鉄鉱石は左上、銅鉱石は左下。コンベヤは交差できないので、
+        /// 鉄は上から・銅は下から組立機へ入れ、製品は左右から納品口へ入れると流れが交わらない。
+        /// </summary>
         public string[] MapRows =
         {
             "........................",
             ".iiii...................",
-            ".iiii.......##..........",
-            ".iii........##..........",
-            "............##..........",
-            "............##.........D",
-            ".......................D",
-            "..........##............",
-            "..........##............",
-            ".cc.......##............",
-            ".ccc....................",
-            ".ccc....................",
+            ".iiii..............##...",
+            "...................##...",
+            "...................##...",
+            "........................",
+            "............D...........",
+            "....##......D...........",
+            "....##..................",
+            "........................",
+            ".ccc...............##...",
+            ".ccc...............##...",
             "........................",
             "........................",
         };
 
         /// <summary>採掘機が鉱石を 1 つ掘る Tick。</summary>
-        public int MineTicks = 45;
+        public int MineTicks = 90;
 
         /// <summary>精錬炉が鉱石 1 を板 1 にする Tick。</summary>
         public int SmeltTicks = 60;
 
         /// <summary>組立機が製品 1 を作る Tick。</summary>
-        public int AssembleTicks = 150;
+        public int AssembleTicks = 120;
 
         /// <summary>製品 1 に要る鉄板。</summary>
         public int IronPerProduct = 2;
@@ -125,7 +129,7 @@ namespace Game.Core
         public int CopperPerProduct = 1;
 
         /// <summary>コンベヤの速さ（単位/Tick）。</summary>
-        public int BeltSpeed = 8;
+        public int BeltSpeed = 16;
 
         /// <summary>機械の入力の置き場の上限（材料ごと）。</summary>
         public int InputCap = 4;
@@ -133,24 +137,24 @@ namespace Game.Core
         /// <summary>機械の出力の置き場の上限。</summary>
         public int OutputCap = 2;
 
-        public int MaxMiners = 6;
-        public int MaxSmelters = 6;
-        public int MaxAssemblers = 3;
+        public int MaxMiners = 5;
+        public int MaxSmelters = 3;
+        public int MaxAssemblers = 2;
 
         /// <summary>勝利に要る納品の数。</summary>
         public int Target = 10;
 
         /// <summary>制限時間（Tick）。この Tick に達しても目標に届いていなければ敗北。</summary>
-        public int TimeLimit = 9000;
+        public int TimeLimit = 3000;
 
         /// <summary>星 2 の時間（Tick、この Tick 以内に勝つ）。</summary>
-        public int TwoStarTicks = 6000;
+        public int TwoStarTicks = 1900;
 
         /// <summary>星 3 の時間（Tick）。</summary>
-        public int ThreeStarTicks = 4000;
+        public int ThreeStarTicks = 1300;
 
         /// <summary>計測の窓（Tick）。稼働率・処理量はこの長さの直近で数える。</summary>
-        public int MeterWindow = 900;
+        public int MeterWindow = 300;
 
         public FactoryConfig Copy()
         {

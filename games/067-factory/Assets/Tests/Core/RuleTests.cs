@@ -172,8 +172,8 @@ namespace Game.Core.Tests
             Assert.That(lab.Run.StateHash(), Is.EqualTo(ChainHash), $"0x{lab.Run.StateHash():X8}");
         }
 
-        private const long ChainWonAt = 1953;
-        private const uint ChainHash = 0x338FBBD2;
+        private const long ChainWonAt = 1554;
+        private const uint ChainHash = 0xB957AC00;
 
         [Test]
         public void CloneIsIndependent()

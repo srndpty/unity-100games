@@ -22,7 +22,7 @@ namespace Game.Core
         /// <summary>その工程の機械が 1 台もない。</summary>
         Missing,
 
-        /// <summary>その工程の機械の稼働率が一番高い（他の工程は待っている時間がある）。</summary>
+        /// <summary>ほぼ休まず動いている工程のうち、能力が一番低い。</summary>
         Busiest,
     }
 
@@ -138,8 +138,9 @@ namespace Game.Core
     /// <summary>1 つの工程の計測の結果。</summary>
     public readonly struct StageReport : IEquatable<StageReport>
     {
-        public StageReport(Stage stage, int machines, long samples, long working, long starved, long blocked, int made, int window, int need)
+        public StageReport(Stage stage, int machines, long samples, long working, long starved, long blocked, int made, int window, int need, int duration)
         {
+            Duration = duration;
             Stage = stage;
             Machines = machines;
             Samples = samples;
@@ -171,6 +172,12 @@ namespace Game.Core
         /// <summary>製品 1 個に要るこの工程の物の数。</summary>
         public int Need { get; }
 
+        /// <summary>この工程の機械が 1 つ作る Tick。</summary>
+        public int Duration { get; }
+
+        /// <summary>製品換算の能力（全ての機械が休まず動いたときの個/分 × 10、切り捨て）。</summary>
+        public long CapacityPerMinuteX10 => (long)Machines * FactoryConfig.TicksPerSecond * 60 * 10 / ((long)Duration * Need);
+
         /// <summary>製品換算の処理量（個/分 × 10、切り捨て）。</summary>
         public long PerMinuteX10 => Window == 0 ? 0 : (long)Made * FactoryConfig.TicksPerSecond * 60 * 10 / ((long)Window * Need);
 
@@ -179,7 +186,7 @@ namespace Game.Core
 
         public bool Equals(StageReport other) => Stage == other.Stage && Machines == other.Machines && Samples == other.Samples
             && Working == other.Working && Starved == other.Starved && Blocked == other.Blocked && Made == other.Made
-            && Window == other.Window && Need == other.Need;
+            && Window == other.Window && Need == other.Need && Duration == other.Duration;
 
         public override bool Equals(object? obj) => obj is StageReport other && Equals(other);
 
@@ -207,10 +214,15 @@ namespace Game.Core
 
         public BottleneckReason Reason { get; }
 
+        /// <summary>稼働率が一番高い工程からこの点（%）以内を「ほぼ休まず動いている」とみなす。</summary>
+        public const int BusyMargin = 10;
+
         /// <summary>
         /// ボトルネックの規則：機械のない工程があれば工程の順で最初のその工程（<see cref="BottleneckReason.Missing"/>）。
-        /// なければ稼働率（稼働 ÷ 窓の Tick）が一番高い工程（同じなら工程の順で先）。上流が詰まり・下流が原料待ちになるので、
-        /// 処理量は定常ではどの工程もほぼ同じになり、差が出るのは稼働率の方（<see cref="BottleneckReason.Busiest"/>）。
+        /// なければ、稼働率（稼働 ÷ 窓の Tick、% 切り捨て）が一番高い工程から <see cref="BusyMargin"/> 点以内の工程のうち、
+        /// 製品換算の能力（台数 ÷ (所要 × 要る数)）が一番低い工程（同じなら工程の順で先、<see cref="BottleneckReason.Busiest"/>）。
+        /// 上流が詰まり下流が原料待ちになるので、定常では処理量はどの工程もほぼ同じになり、差は稼働率に出る。
+        /// 試合の始めはコンベヤに物がたまる間どの工程も休まず動くので、稼働率だけでは決まらず能力で選ぶ。
         /// </summary>
         internal static (Stage, BottleneckReason) Judge(IReadOnlyList<StageReport> stages, int elapsed)
         {
@@ -220,14 +232,22 @@ namespace Game.Core
                 if (s.Machines == 0) { return (s.Stage, BottleneckReason.Missing); }
             }
 
-            var best = 0;
-            for (var i = 1; i < stages.Count; i++)
+            var max = 0;
+            foreach (var s in stages)
+            {
+                if (s.Percent(s.Working) > max) { max = s.Percent(s.Working); }
+            }
+
+            var best = -1;
+            for (var i = 0; i < stages.Count; i++)
             {
                 var a = stages[i];
+                if (a.Percent(a.Working) < max - BusyMargin) { continue; }
+                if (best < 0) { best = i; continue; }
                 var b = stages[best];
 
-                // a.Working / a.Samples > b.Working / b.Samples を交差乗算で（窓の Tick が 0 の工程は稼働率 0 とみなす）
-                if (b.Samples == 0 ? a.Working > 0 : a.Samples > 0 && a.Working * b.Samples > b.Working * a.Samples) { best = i; }
+                // a.Machines / (a.Duration × a.Need) < b.Machines / (b.Duration × b.Need) を交差乗算で
+                if ((long)a.Machines * b.Duration * b.Need < (long)b.Machines * a.Duration * a.Need) { best = i; }
             }
 
             return (stages[best].Stage, BottleneckReason.Busiest);

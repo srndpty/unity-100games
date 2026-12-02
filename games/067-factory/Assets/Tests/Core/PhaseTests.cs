@@ -210,8 +210,8 @@ namespace Game.Core.Tests
         [Test]
         public void BottleneckFollowsTheBusiestStage()
         {
-            // 既定の全工程は組立が詰まる：銅の採掘機 1 台・鉄 2 台・組立機 1 台
-            var lab = Lab.Chain();
+            // 組立を遅くした全工程は組立が詰まる：銅の採掘機 1 台・鉄 2 台・組立機 1 台
+            var lab = Lab.Chain(c => c.AssembleTicks = 300);
             lab.Steps(3000);
             var r = lab.Run.Report();
             Assert.That(r.Reason, Is.EqualTo(BottleneckReason.Busiest));
