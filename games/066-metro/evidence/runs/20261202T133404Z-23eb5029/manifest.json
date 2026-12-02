@@ -1,0 +1,60 @@
+{
+    "Product": "MusubiLine",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "40d00fd48fbe4d7a86c844a8fee70841",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-02T13:34:03.6918192Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "路線は全て台本が駅から駅へのドラッグで引く（操縦役の「はじめから 3 本」の計画。赤線を 1 日走らせてから青線と黄線を足す）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "31a8acd0ff1506c971b0cb80ea846ea27bd2f660b37fd2302f110d03c6a93f22",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "7454b57f7d5885db99b5196971e10e98f5e0cffcaa0af0275428a1617babc5bd",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_drag_preview.jpg",
+            "Sha256": "8e0926001d3d4c6373927c730fe838b73c354dae214ef1a1059595d5fc1fec33",
+            "Note": "駅から駅へ引く途中（離すと赤線ができる） (day=1, ticks=562, delivered=0, hash=0xA718B956)"
+        },
+        {
+            "File": "04_red_only.jpg",
+            "Sha256": "4b158e2582836a569c1c0d792a64d2a5bd9ba14a523e9f262b3ae41e0ae5eb2c",
+            "Note": "赤線だけ（列車が往復して運ぶ。今の路線で届かない乗客は薄い） (day=2, ticks=1162, delivered=3, hash=0x873987D1)"
+        },
+        {
+            "File": "05_network.jpg",
+            "Sha256": "7525267071fbd2095b128c37938fb945398b4e329fdb8bdf8aa0b74b2c5fd211",
+            "Note": "3 本の路線（乗り換えで全ての形へ届く） (day=6, ticks=3000, delivered=22, hash=0xDE76EF49)"
+        },
+        {
+            "File": "06_crowd.jpg",
+            "Sha256": "d6d984a9569bb67fd2b9f5f521d30a5cdafd8e1ca9e96f30232548898896608d",
+            "Note": "混雑の円弧（駅で閾値を超えて待つ間に伸び、1 周であふれる） (day=20, ticks=11413, delivered=216, hash=0x27F5FCEB)"
+        },
+        {
+            "File": "07_pause.jpg",
+            "Sha256": "9ed30e10a73a660c0dc56a7b393ed0754061487a2d3525ceb26825b725133589",
+            "Note": "一時停止 (day=20, ticks=11413, delivered=216, hash=0x27F5FCEB)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "c0662604694bd18dae058d94b98ff97e71068ce2051f068ff97f93222e6c8ab2",
+            "Note": "結果（あふれた駅・運んだ人数・日数・星） (day=20, ticks=11863, delivered=237, hash=0x4214FD70)"
+        }
+    ]
+}

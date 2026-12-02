@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 091e31b52cb50194c8f6ceaed25929dd, type: 3}
+  m_Name: MusubiSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.MusubiSettings
+  Metro:
+    TicksPerDay: 600
+    StationX: c409000064190000ec2c0000bc340000401f0000b80b0000i
+    StationY: 70170000201c0000901a0000f00a0000280a000098080000i
+    StationShapes: 000000000100000000000000020000000100000000000000i
+    MinSpacing: 2000
+    TrainSpeed: 60
+    TrainCapacity: 6
+    ArrivalDwell: 6
+    BoardTicks: 6
+    CrowdThreshold: 6
+    CrowdLimit: 900
+    FirstSpawn: 60
+    SpawnInterval: 150
+    SpawnDecayPercent: 10
+    SpawnIntervalMin: 3
+    TwoStarDelivered: 150
+    ThreeStarDelivered: 300
+  NoticeSteps: 150
+  Volume: 0.05
