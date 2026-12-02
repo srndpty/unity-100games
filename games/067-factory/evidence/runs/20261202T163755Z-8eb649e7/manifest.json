@@ -2,9 +2,9 @@
     "Product": "KuroganeWorks",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "fb7c105340e1485fa26d0412341207c3",
+    "BuildGuid": "8deb612894714141856e95348ef3a06e",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-02T16:24:27.6796866Z",
+    "CapturedAtUtc": "2026-12-02T16:37:54.0945345Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -28,12 +28,12 @@
         },
         {
             "File": "03_start.jpg",
-            "Sha256": "1c36aeb562df81264d7caa9bc813dbf47d18eb014a29fe4d5f47502dbc6bdd47",
-            "Note": "はじめ（止まった状態。鉄鉱石の鉱床・銅鉱石の鉱床・中央の納品口。右の表は機械のない工程をボトルネックとして示す） (ticks=0, delivered=0, hash=0xE354A75D)"
+            "Sha256": "ffe7ebf79162f6ac8003334ab719cf23c8d9ac62d7630c05a41c12fe1ce4ab8e",
+            "Note": "はじめ（止まった状態。鉄鉱石の鉱床・銅鉱石の鉱床・中央の納品口。右の表の計測は動かすと始まる） (ticks=0, delivered=0, hash=0xE354A75D)"
         },
         {
             "File": "04_drag_preview.jpg",
-            "Sha256": "d28da1058548608bd46183c1ad9b6283707f90e03967b6137aa0e31c6d870b77",
+            "Sha256": "60561fade7ea7f528fefc06ca0032fd5393080d9ebf41e5814ba88a25377f801",
             "Note": "コンベヤを L 字に引く途中（離すと緑のマスに並ぶ） (ticks=0, delivered=0, hash=0x06E422DB)"
         },
         {

@@ -14,6 +14,7 @@ namespace Game.Unity.Tests
     {
         private readonly Mouse _mouse;
         private bool _left;
+        private bool _right;
 
         public TestMouse()
         {
@@ -62,6 +63,36 @@ namespace Game.Unity.Tests
             InputSystem.QueueStateEvent(_mouse, up);
             yield return null;
         }
+
+        /// <summary>ボタン <paramref name="button"/> を押す（離すまで押したまま。右ボタンのドラッグ用、067）。</summary>
+        public IEnumerator Down(Vector2 screen, MouseButton button)
+        {
+            Set(button, true);
+            InputSystem.QueueStateEvent(_mouse, State(screen));
+            yield return null;
+        }
+
+        public IEnumerator Up(Vector2 screen, MouseButton button)
+        {
+            Set(button, false);
+            InputSystem.QueueStateEvent(_mouse, State(screen));
+            yield return null;
+        }
+
+        /// <summary>今のボタンの状態のまま位置だけを動かす（右ボタンのドラッグ中も保つ）。</summary>
+        public IEnumerator MoveKeeping(Vector2 screen)
+        {
+            InputSystem.QueueStateEvent(_mouse, State(screen));
+            yield return null;
+        }
+
+        private void Set(MouseButton button, bool down)
+        {
+            if (button == MouseButton.Right) { _right = down; }
+            else { _left = down; }
+        }
+
+        private MouseState State(Vector2 screen) => new MouseState { position = screen }.WithButton(MouseButton.Left, _left).WithButton(MouseButton.Right, _right);
 
         public void Dispose() => InputSystem.RemoveDevice(_mouse);
     }

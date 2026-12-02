@@ -99,7 +99,7 @@ namespace Game.Unity
             if (flow.Screen != FlowScreen.Playing || flow.Speed != GameSpeed.Stopped) { throw new InvalidOperationException("止まった状態ではじまりません"); }
             var run = flow.Run!;
             game.MoveTo(game.ScreenOfCell(map.CellOf(2, 12)));
-            await Shoot("03_start", "はじめ（止まった状態。鉄鉱石の鉱床・銅鉱石の鉱床・中央の納品口。右の表は機械のない工程をボトルネックとして示す）");
+            await Shoot("03_start", "はじめ（止まった状態。鉄鉱石の鉱床・銅鉱石の鉱床・中央の納品口。右の表の計測は動かすと始まる）");
 
             // 鉄の採掘機を 3 台置いてから、その下にコンベヤを引く途中（プレビュー）
             var line = first.First(c => c.Kind == CommandKind.PlaceBelts && c.A != c.B);

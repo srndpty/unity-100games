@@ -498,7 +498,7 @@ namespace Game.Unity
             {
                 BottleneckReason.Missing => $"ボトルネック：{name}（機械がありません）",
                 BottleneckReason.Busiest => $"ボトルネック：{name}（忙しい工程のうち能力が一番小さい。台数を足すと処理が増えます）",
-                _ => "",
+                _ => "ボトルネック：動かすと計測が始まります（Space）",
             };
         }
 
