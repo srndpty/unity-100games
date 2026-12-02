@@ -79,6 +79,13 @@ namespace Game.Unity.Tests
             yield return null;
         }
 
+        /// <summary>ボタンを押す・離すを、フレームを進めずに積む（同じフレームに届く押下と解放の順序のテスト用）。</summary>
+        public void Queue(Vector2 screen, MouseButton button, bool down)
+        {
+            Set(button, down);
+            InputSystem.QueueStateEvent(_mouse, State(screen));
+        }
+
         /// <summary>今のボタンの状態のまま位置だけを動かす（右ボタンのドラッグ中も保つ）。</summary>
         public IEnumerator MoveKeeping(Vector2 screen)
         {

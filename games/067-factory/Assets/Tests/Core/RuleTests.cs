@@ -173,7 +173,7 @@ namespace Game.Core.Tests
         }
 
         private const long ChainWonAt = 1554;
-        private const uint ChainHash = 0x2FC8F899;
+        private const uint ChainHash = 0x4C94F0CF;
 
         [Test]
         public void CloneIsIndependent()

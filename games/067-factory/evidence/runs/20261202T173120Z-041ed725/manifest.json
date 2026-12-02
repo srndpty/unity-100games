@@ -2,9 +2,9 @@
     "Product": "KuroganeWorks",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "8deb612894714141856e95348ef3a06e",
+    "BuildGuid": "14b741aa178145fe9fbf64bd6ec87657",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-02T16:37:54.0945345Z",
+    "CapturedAtUtc": "2026-12-02T17:31:18.9881851Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -38,23 +38,23 @@
         },
         {
             "File": "05_bottleneck.jpg",
-            "Sha256": "644b4053eda49482dc3029aa809ece673231110c14a6eafd018cc0e86295abed",
-            "Note": "組立機 1 台：組立がボトルネック（橙の枠と ◀）。Tab の重ね表示で、上流のコンベヤの滞留が赤く出る。右下はマウスの下の組立機の中身 (ticks=774, delivered=2, hash=0x86C8B2EB)"
+            "Sha256": "fce7db797f27843647c8505a8b8286a75f52079b8d55485a217e76a6d59e0b08",
+            "Note": "組立機 1 台：組立がボトルネック（橙の枠と ◀）。Tab の重ね表示で、上流のコンベヤの滞留が赤く出る。右下はマウスの下の組立機の中身 (ticks=774, delivered=2, hash=0x801E197A)"
         },
         {
             "File": "06_balanced.jpg",
-            "Sha256": "1c7c56271bfe5880019a14b2f45923c42174da01205da18151a9d840f1a5bffb",
-            "Note": "2 台目の組立機を足した後（組立の能力が 2 倍になり、工程の能力がそろう） (ticks=1104, delivered=7, hash=0x6DCF961A)"
+            "Sha256": "69b198968371bd618a49e7e1be4e72c1c42d3fbe04325dde03fabfcad9874f3b",
+            "Note": "2 台目の組立機を足した後（組立の能力が 2 倍になり、工程の能力がそろう） (ticks=1104, delivered=7, hash=0xD7CDA82C)"
         },
         {
             "File": "07_pause.jpg",
-            "Sha256": "4cb09d0dd7ce33f47585b6bb3d27a7126266ed4ee0f2dce8a845e09e7a87bfe9",
-            "Note": "一時停止 (ticks=1104, delivered=7, hash=0x6DCF961A)"
+            "Sha256": "33465600469b748793de65b417e7a6487dc3ef59021327907ccf9c6c0371d904",
+            "Note": "一時停止 (ticks=1104, delivered=7, hash=0xD7CDA82C)"
         },
         {
             "File": "08_result.jpg",
-            "Sha256": "1030874f34c50727b5997a4ad9f582b0b3b146e7098d6e02d0806c5a3b7fe01d",
-            "Note": "結果（納品までの時間と星） (ticks=1275, delivered=10, hash=0x3AC0A0AC)"
+            "Sha256": "de79058bebf00b053be4f47f67f839ef0b150d28e7b36a0cee0d681e15b4d651",
+            "Note": "結果（納品までの時間と星） (ticks=1275, delivered=10, hash=0xBDD33B98)"
         }
     ]
 }

@@ -437,7 +437,8 @@ namespace Game.App
             switch (intent.Kind)
             {
                 case IntentKind.DragBegin:
-                    if (!Rules.Map.IsCell(intent.Cell)) { return; }
+                    // ドラッグは最初に押したボタンが持つ。離すか取り消すまで、別のボタンの押下で上書きしない
+                    if (DragCell >= 0 || !Rules.Map.IsCell(intent.Cell)) { return; }
                     DragCell = intent.Cell;
                     DragButton = intent.Button;
                     _dragVersion = intent.Version;

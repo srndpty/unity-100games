@@ -15,7 +15,9 @@ namespace Game.Core
             {
                 var b = grid[cell];
                 if (b == null || !b.IsMachine) { continue; }
-                b.Record(Step(run, b, tick), tick);
+                // 工程は作り始めた後の状態で決める（鉱石を替えた精錬炉は、替えた Tick から新しい工程に数える）
+                var status = Step(run, b, tick);
+                b.Record(status, run.StageOf(b), tick);
             }
         }
 
@@ -270,7 +272,7 @@ namespace Game.Core
                 // 止まっていたと数えるのは、受け渡しの後もまだ終わりにいる（渡せなかった）先頭
                 var stuck = b.BeltList.Count > 0 && b.BeltList[0].Position == FactoryConfig.CellLength - 1;
                 Advance(b.BeltList, speed);
-                b.Stall += ((stuck ? Building.StallScale : 0) - b.Stall) >> 5;
+                b.Stall = Building.StallToward(b.Stall, stuck);
             }
         }
 

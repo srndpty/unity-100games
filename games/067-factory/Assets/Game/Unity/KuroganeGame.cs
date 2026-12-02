@@ -220,10 +220,13 @@ namespace Game.Unity
             return KuroganeLayout.CellAt(Flow.Rules.Map, _camera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, 10f)));
         }
 
-        /// <summary>ボタンを押した：左で HUD ならボタン・メニュー、地図の上ならドラッグを始める。</summary>
+        /// <summary>
+        /// ボタンを押した：左で HUD ならボタン・メニュー、地図の上ならドラッグを始める。ドラッグ中（押したボタンを離すまで）は、
+        /// 別のボタンの押下を HUD も含めて無視する（ドラッグは最初に押したボタンが持つ。Flow も同じ規則で守る）。
+        /// </summary>
         public void PressAt(Vector2 screen, PointerButton button, double time)
         {
-            if (Flow == null || _hud == null || PanelPoint(screen) is not { } p) { return; }
+            if (Flow == null || _hud == null || _dragVersion >= 0 || PanelPoint(screen) is not { } p) { return; }
             if (button == PointerButton.Left && _hud.HitTest(p, Flow) is { } intent)
             {
                 Flow.Enqueue(intent.WithTime(time));

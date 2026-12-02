@@ -16,14 +16,22 @@ namespace Game.Core
     /// <summary>ボトルネックと判定した理由。</summary>
     public enum BottleneckReason
     {
-        /// <summary>まだ計測していない（試合の最初の Tick の前）。</summary>
+        /// <summary>まだ計測していない（試合の最初の Tick の前）。工程は名指ししない。</summary>
         None,
 
         /// <summary>その工程の機械が 1 台もない。</summary>
         Missing,
 
-        /// <summary>ほぼ休まず動いている工程のうち、能力が一番低い。</summary>
-        Busiest,
+        /// <summary>
+        /// よく動いている工程のうち、能力が一番低い。台数が足りない可能性があるが、前後のつながりで止まっている場合もあるので断定はしない。
+        /// </summary>
+        CapacityLimited,
+
+        /// <summary>
+        /// どの工程も半分以上は動いていない（<see cref="FactoryReport.FlowPercent"/> 未満）。能力ではなく、コンベヤのつなぎ方・向き・出口の詰まりで
+        /// 止まっている。工程は名指ししない。
+        /// </summary>
+        FlowLimited,
     }
 
     /// <summary>品目ごとの累計。保存則：作った数 ＝ 消費した数 ＋ 存在する数 ＋ 納品した数 ＋ 撤去で回収した数。</summary>
@@ -200,7 +208,7 @@ namespace Game.Core
     /// <summary>工場全体の計測の結果とボトルネック。</summary>
     public sealed class FactoryReport
     {
-        internal FactoryReport(IReadOnlyList<StageReport> stages, Stage bottleneck, BottleneckReason reason)
+        internal FactoryReport(IReadOnlyList<StageReport> stages, Stage? bottleneck, BottleneckReason reason)
         {
             Stages = stages;
             Bottleneck = bottleneck;
@@ -210,23 +218,29 @@ namespace Game.Core
         /// <summary>工程の順（<see cref="Stage"/>）に 5 つ。</summary>
         public IReadOnlyList<StageReport> Stages { get; }
 
-        public Stage Bottleneck { get; }
+        /// <summary>ボトルネックの工程（<see cref="BottleneckReason.Missing"/> と <see cref="BottleneckReason.CapacityLimited"/> のときだけ。他は null）。</summary>
+        public Stage? Bottleneck { get; }
 
         public BottleneckReason Reason { get; }
 
         /// <summary>稼働率が一番高い工程からこの点（%）以内を「ほぼ休まず動いている」とみなす。</summary>
         public const int BusyMargin = 10;
 
+        /// <summary>一番よく動いている工程の稼働率がこれ（%）未満なら、能力ではなく搬送で止まっているとみなす（<see cref="BottleneckReason.FlowLimited"/>）。</summary>
+        public const int FlowPercent = 50;
+
         /// <summary>
         /// ボトルネックの規則：機械のない工程があれば工程の順で最初のその工程（<see cref="BottleneckReason.Missing"/>）。
-        /// なければ、稼働率（稼働 ÷ 窓の Tick、% 切り捨て）が一番高い工程から <see cref="BusyMargin"/> 点以内の工程のうち、
-        /// 製品換算の能力（台数 ÷ (所要 × 要る数)）が一番低い工程（同じなら工程の順で先、<see cref="BottleneckReason.Busiest"/>）。
+        /// なければ、稼働率（稼働 ÷ 窓の Tick、% 切り捨て）が一番高い工程でも <see cref="FlowPercent"/> 未満なら、どの工程も能力の前に
+        /// 搬送で止まっている（<see cref="BottleneckReason.FlowLimited"/>、工程は名指ししない。全ての工程が 0% の詰まりもここ）。
+        /// そうでなければ、稼働率が一番高い工程から <see cref="BusyMargin"/> 点以内の工程のうち、
+        /// 製品換算の能力（台数 ÷ (所要 × 要る数)）が一番低い工程（同じなら工程の順で先、<see cref="BottleneckReason.CapacityLimited"/>）。
         /// 上流が詰まり下流が原料待ちになるので、定常では処理量はどの工程もほぼ同じになり、差は稼働率に出る。
         /// 試合の始めはコンベヤに物がたまる間どの工程も休まず動くので、稼働率だけでは決まらず能力で選ぶ。
         /// </summary>
-        internal static (Stage, BottleneckReason) Judge(IReadOnlyList<StageReport> stages, int elapsed)
+        internal static (Stage?, BottleneckReason) Judge(IReadOnlyList<StageReport> stages, int elapsed)
         {
-            if (elapsed == 0) { return (Stage.MineIron, BottleneckReason.None); }
+            if (elapsed == 0) { return (null, BottleneckReason.None); }
             foreach (var s in stages)
             {
                 if (s.Machines == 0) { return (s.Stage, BottleneckReason.Missing); }
@@ -237,6 +251,8 @@ namespace Game.Core
             {
                 if (s.Percent(s.Working) > max) { max = s.Percent(s.Working); }
             }
+
+            if (max < FlowPercent) { return (null, BottleneckReason.FlowLimited); }
 
             var best = -1;
             for (var i = 0; i < stages.Count; i++)
@@ -250,7 +266,7 @@ namespace Game.Core
                 if ((long)a.Machines * b.Duration * b.Need < (long)b.Machines * a.Duration * a.Need) { best = i; }
             }
 
-            return (stages[best].Stage, BottleneckReason.Busiest);
+            return (stages[best].Stage, BottleneckReason.CapacityLimited);
         }
     }
 }

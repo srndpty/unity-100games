@@ -113,7 +113,7 @@ namespace Game.Unity
             // 動かして、組立機 1 台で詰まる様子と重ね表示
             Key(InputKey.Stop);
             // 2 台目のない側（分岐の右）のコンベヤが満ちて詰まりが上流へ伝わると、組立がボトルネックになる
-            Run(() => run.Ticks >= 720 && run.Report() is { Reason: BottleneckReason.Busiest, Bottleneck: Stage.Assemble }, "組立がボトルネック");
+            Run(() => run.Ticks >= 720 && run.Report() is { Reason: BottleneckReason.CapacityLimited, Bottleneck: Stage.Assemble }, "組立がボトルネック");
             Key(InputKey.Overlay);
             var assembler = first.First(c => c.Building == BuildingKind.Assembler).A;
             game.MoveTo(game.ScreenOfCell(assembler));

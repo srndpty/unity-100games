@@ -97,7 +97,7 @@ namespace Game.Unity
             if (run != null)
             {
                 var map = run.Rules.Map;
-                Stage? bottleneck = report != null && report.Reason != BottleneckReason.None ? report.Bottleneck : null;
+                var bottleneck = report?.Bottleneck;
                 for (var cell = 0; cell < map.CellCount; cell++)
                 {
                     var b = run.BuildingAt(cell);

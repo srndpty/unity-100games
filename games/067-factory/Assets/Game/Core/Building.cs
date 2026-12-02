@@ -90,6 +90,9 @@ namespace Game.Core
         private readonly byte[] _ring;
         private readonly int[] _statusCounts = new int[3];
 
+        // 窓の各 Tick の（工程, 状態）の組の数。番号は（工程 + 1）× 3 ＋ 状態で、工程のない Tick（まだ作っていない精錬炉）は 0〜2
+        private readonly int[] _stageCounts = new int[(Meter.Stages + 1) * 3];
+
         internal Building(BuildingKind kind, int cell, Dir dir, int window, int serial)
         {
             Kind = kind;
@@ -118,7 +121,7 @@ namespace Game.Core
         /// <summary>コンベヤの物（先頭 ＝ 一番進んだ物から順）。</summary>
         public IReadOnlyList<BeltItem> BeltItems => _beltView;
 
-        /// <summary>コンベヤの先頭が止まっていた割合の指数移動平均（0〜<see cref="StallScale"/>）。滞留の表示に使う。</summary>
+        /// <summary>コンベヤの先頭が止まっていた割合の指数移動平均（0〜<see cref="StallScale"/>、<see cref="StallToward"/>）。滞留の表示に使う。</summary>
         public int Stall { get; internal set; }
 
         /// <summary>分岐が持っている物。</summary>
@@ -153,7 +156,29 @@ namespace Game.Core
         /// <summary>計測の窓の中で数えた Tick の数（置いてからの Tick と窓の短い方）。</summary>
         public int Samples { get; private set; }
 
+        /// <summary>窓の中でその状態だった Tick の数（工程を問わない）。</summary>
         public int CountOf(MachineStatus status) => _statusCounts[(int)status];
+
+        /// <summary>
+        /// 窓の中で、その工程としてその状態だった Tick の数。精錬炉は鉱石の種類を替えると工程が替わるが、替える前の Tick は前の工程のまま数え、
+        /// 窓から出るときも記録した工程から引く。
+        /// </summary>
+        public int CountOf(Stage stage, MachineStatus status) => _stageCounts[Code(stage, status)];
+
+        /// <summary>窓の中で、その工程だった Tick の数。</summary>
+        public int SamplesOf(Stage stage) => CountOf(stage, MachineStatus.Working) + CountOf(stage, MachineStatus.Starved) + CountOf(stage, MachineStatus.Blocked);
+
+        /// <summary>
+        /// 滞留の指数移動平均を 1 Tick 進める（重み 1/32）。差を 32 で割った量を、増えるときは切り上げ・減るときは切り捨て（負の向きへ）で足すので、
+        /// どちらの向きにも毎 Tick 少なくとも 1 近づき、目標を越えない。止まり続ければ <see cref="StallScale"/> に、流れ続ければ 0 に届く。
+        /// </summary>
+        public static int StallToward(int stall, bool stuck)
+        {
+            var d = (stuck ? StallScale : 0) - stall;
+            return stall + (d > 0 ? (d + 31) >> 5 : d >> 5);
+        }
+
+        private static int Code(Stage? stage, MachineStatus status) => ((stage.HasValue ? (int)stage.Value + 1 : 0) * 3) + (int)status;
 
         internal List<BeltItem> BeltList => _belt;
 
@@ -163,15 +188,22 @@ namespace Game.Core
 
         internal List<Item> Out => _out;
 
-        /// <summary>この Tick の状態を計測の窓に記録する（窓の位置は試合の Tick から）。</summary>
-        internal void Record(MachineStatus status, long tick)
+        /// <summary>この Tick の状態とその時点の工程を計測の窓に記録する（窓の位置は試合の Tick から）。</summary>
+        internal void Record(MachineStatus status, Stage? stage, long tick)
         {
             Status = status;
             var slot = (int)(tick % _ring.Length);
-            if (Samples == _ring.Length) { _statusCounts[_ring[slot]]--; }
+            if (Samples == _ring.Length)
+            {
+                var old = _ring[slot];
+                _stageCounts[old]--;
+                _statusCounts[old % 3]--;
+            }
             else { Samples++; }
 
-            _ring[slot] = (byte)status;
+            var code = Code(stage, status);
+            _ring[slot] = (byte)code;
+            _stageCounts[code]++;
             _statusCounts[(int)status]++;
         }
 
@@ -222,6 +254,7 @@ namespace Game.Core
             c._out.AddRange(_out);
             Array.Copy(_ring, c._ring, _ring.Length);
             Array.Copy(_statusCounts, c._statusCounts, _statusCounts.Length);
+            Array.Copy(_stageCounts, c._stageCounts, _stageCounts.Length);
             return c;
         }
 

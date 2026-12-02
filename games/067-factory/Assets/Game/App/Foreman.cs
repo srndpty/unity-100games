@@ -9,6 +9,9 @@ namespace Game.App
     /// 操縦役（工場長）：配置の命令の列を、人と同じ入力（道具のキー・R・マウスのドラッグ）に直して Flow へ送り、
     /// 実行された命令を Flow の記録（<see cref="FactoryFlow.Log"/>）で 1 つずつ照合する（048・059・060）。
     /// 受理・拒否・取り違え・届かずを数え分け、届かなかった命令は送り直す（上限あり）。時間を止めて組み、組み終えたら動かす。
+    /// 動かす操作も、送っただけでなく時間が動いたことを確かめる（届かなければ送り直し、上限を超えたら失敗に数える）。
+    /// 数は全て試合ごと（新しい試合を見つけたら 0 から数え直す）。「処理し終えた（<see cref="Finished"/>）」と「全て狙いどおりだった
+    /// （<see cref="Succeeded"/>）」は別に持つ。
     /// </summary>
     public sealed class Foreman
     {
@@ -21,6 +24,8 @@ namespace Game.App
         private int _retries;
         private int _serial = -1;
         private bool _resumed;
+        private bool _resumeSettled;
+        private int _resumeTries;
 
         public Foreman(IReadOnlyList<FactoryCommand> plan, bool buildStopped = true)
         {
@@ -32,15 +37,26 @@ namespace Game.App
         /// <summary>組む間は時間を止める（人が Space で止めて組むのと同じ）。</summary>
         public bool BuildStopped { get; }
 
-        /// <summary>受理を確かめた命令の数。</summary>
-        public int Done { get; private set; }
+        /// <summary>処理し終えた命令の数（受理・拒否・取り違え・送り直しの上限で諦めた、のどれでも 1 つ進む）。</summary>
+        public int Processed { get; private set; }
+
+        /// <summary>狙いどおりの命令が実行されて受理されたと確かめた数。</summary>
+        public int Accepted { get; private set; }
 
         public int Rejected { get; private set; }
         public int Mismatched { get; private set; }
+
+        /// <summary>記録に届かなかった回数（送り直した回数を含む）。</summary>
         public int Lost { get; private set; }
 
-        /// <summary>全ての命令を送り終えて、時間を動かした。</summary>
-        public bool Finished => Done == _plan.Count && _pending < 0 && (!BuildStopped || _resumed);
+        /// <summary>時間が動いたことを確かめた（組む間に止めないなら常に true）。</summary>
+        public bool Resumed => !BuildStopped || _resumed;
+
+        /// <summary>全ての命令を処理し、時間を動かす操作も済んだ（動いたか、送り直しの上限で諦めた）。成否は問わない。</summary>
+        public bool Finished => Processed == _plan.Count && _pending < 0 && (!BuildStopped || _resumeSettled);
+
+        /// <summary>処理し終えて、全ての命令が狙いどおりに受理され、時間も動いた。</summary>
+        public bool Succeeded => Finished && Accepted == _plan.Count && _failures.Count == 0 && Resumed;
 
         /// <summary>照合に失敗した命令の理由（書き換えられない窓口、066）。</summary>
         public IReadOnlyList<string> Failures => _failureView;
@@ -60,46 +76,71 @@ namespace Game.App
                 _pending = -1;
                 _retries = 0;
                 _resumed = false;
-                Done = 0;
+                _resumeSettled = false;
+                _resumeTries = 0;
+                Processed = 0;
+                Accepted = 0;
+                Rejected = 0;
+                Mismatched = 0;
+                Lost = 0;
+                _failures.Clear();
             }
 
-            if (_pending >= 0 && !Verify(flow)) { return; }
-            if (Done == _plan.Count)
+            if (_pending >= 0) { Verify(flow); }
+            if (Processed == _plan.Count)
             {
-                if (BuildStopped && !_resumed)
-                {
-                    if (flow.Speed == GameSpeed.Stopped) { flow.Enqueue(Intent.Press(InputKey.Stop, time)); }
-                    _resumed = true;
-                }
-
+                if (BuildStopped && !_resumeSettled) { Resume(flow, time); }
                 return;
             }
 
-            if (BuildStopped && flow.Speed != GameSpeed.Stopped && Done == 0 && _retries == 0) { flow.Enqueue(Intent.Press(InputKey.Stop, time)); }
-            Send(flow, _plan[Done], time);
+            if (BuildStopped && flow.Speed != GameSpeed.Stopped && Processed == 0 && _retries == 0) { flow.Enqueue(Intent.Press(InputKey.Stop, time)); }
+            Send(flow, _plan[Processed], time);
+        }
+
+        /// <summary>
+        /// 時間を動かす：前の判断で送った Space が当たって動いていれば済み。止まったままなら送り直す（上限を超えたら失敗に数えて諦める）。
+        /// </summary>
+        private void Resume(FactoryFlow flow, double time)
+        {
+            if (flow.Speed != GameSpeed.Stopped)
+            {
+                _resumed = true;
+                _resumeSettled = true;
+                return;
+            }
+
+            if (_resumeTries > MaxRetries)
+            {
+                _failures.Add("再開できない：Space を送っても時間が動かない");
+                _resumeSettled = true;
+                return;
+            }
+
+            _resumeTries++;
+            flow.Enqueue(Intent.Press(InputKey.Stop, time));
         }
 
         /// <summary>送った命令が記録にあれば照合して進める。なければ送り直す（上限を超えたら諦めて次へ）。</summary>
-        private bool Verify(FactoryFlow flow)
+        private void Verify(FactoryFlow flow)
         {
-            var expected = _plan[Done];
+            var expected = _plan[Processed];
             if (flow.Find(_pending) is not { } record || record.Serial != flow.Serial)
             {
                 Lost++;
                 if (++_retries > MaxRetries)
                 {
                     _failures.Add($"届かず：{expected}");
-                    Done++;
+                    Processed++;
                     _retries = 0;
                 }
 
                 _pending = -1;
-                return true;
+                return;
             }
 
             _pending = -1;
             _retries = 0;
-            Done++;
+            Processed++;
             if (record.Command != expected)
             {
                 Mismatched++;
@@ -110,8 +151,10 @@ namespace Game.App
                 Rejected++;
                 _failures.Add($"拒否：{expected} {record.Outcome}");
             }
-
-            return true;
+            else
+            {
+                Accepted++;
+            }
         }
 
         private void Send(FactoryFlow flow, FactoryCommand c, double time)

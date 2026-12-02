@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -308,6 +309,49 @@ namespace Game.Unity.Tests
         // ---- 描画と計測 ----
 
         [UnityTest]
+        public IEnumerator FirstMouseButtonOwnsTheDrag()
+        {
+            yield return Start();
+            yield return Drag(C(6, 6), C(6, 6));
+            Assert.That(Flow.Run!.BuildingAt(C(6, 6)), Is.Not.Null);
+            var before = Flow.Executed;
+
+            // 別のフレーム：左で引き始め、押したまま右を押して離しても、左のコンベヤだけが置かれ、右の撤去にならない
+            yield return _mouse.MoveKeeping(_game.ScreenOfCell(C(6, 4)));
+            yield return _mouse.Down(_game.ScreenOfCell(C(6, 4)), MouseButton.Left);
+            yield return _mouse.MoveKeeping(_game.ScreenOfCell(C(6, 6)));
+            yield return _mouse.Down(_game.ScreenOfCell(C(6, 6)), MouseButton.Right);
+            Flow.FlushIntents();
+            Assert.That((Flow.DragCell, Flow.DragButton), Is.EqualTo((C(6, 4), PointerButton.Left)), "右の押下で上書きしない");
+            yield return _mouse.MoveKeeping(_game.ScreenOfCell(C(9, 4)));
+            yield return _mouse.Up(_game.ScreenOfCell(C(9, 4)), MouseButton.Left);
+            yield return _mouse.MoveKeeping(_game.ScreenOfCell(C(6, 6)));
+            yield return _mouse.Up(_game.ScreenOfCell(C(6, 6)), MouseButton.Right);
+            Flow.FlushIntents();
+            yield return Frames(1);
+            Assert.That(Flow.Executed, Is.EqualTo(before + 1));
+            Assert.That(Flow.Log[Flow.Log.Count - 1].Command.Kind, Is.EqualTo(CommandKind.PlaceBelts));
+            Assert.That(Flow.Run.CountOf(BuildingKind.Belt), Is.EqualTo(5));
+            Assert.That(Flow.Run.BuildingAt(C(6, 6)), Is.Not.Null, "右を離しても撤去しない");
+
+            // 同じフレーム：右で撤去を始めて左を押し、左・右の順に離しても、右の撤去だけ
+            _mouse.Queue(_game.ScreenOfCell(C(6, 4)), MouseButton.Right, true);
+            _mouse.Queue(_game.ScreenOfCell(C(2, 8)), MouseButton.Left, true);
+            yield return null;
+            _mouse.Queue(_game.ScreenOfCell(C(2, 8)), MouseButton.Left, false);
+            _mouse.Queue(_game.ScreenOfCell(C(9, 4)), MouseButton.Right, false);
+            yield return null;
+            Flow.FlushIntents();
+            yield return Frames(1);
+            Assert.That(Flow.Executed, Is.EqualTo(before + 2));
+            Assert.That(Flow.Log[Flow.Log.Count - 1].Command.Kind, Is.EqualTo(CommandKind.Remove));
+            Assert.That(Flow.Run.BuildingAt(C(2, 8)), Is.Null, "左を離しても置かない");
+            Assert.That(Flow.Run.CountOf(BuildingKind.Belt), Is.EqualTo(1), "(6,4)〜(9,4) だけを撤去した");
+            Assert.That(Flow.DragCell, Is.EqualTo(-1));
+            AssertStageMatches();
+        }
+
+        [UnityTest]
         public IEnumerator BottleneckAndItemsAreDrawnFromCore()
         {
             yield return Start();
@@ -315,10 +359,16 @@ namespace Game.Unity.Tests
             yield return Press(Key.Space);
             yield return Press(Key.Tab);
             var run = Flow.Run!;
-            for (var i = 0; i < 3000 && !(run.Ticks >= 720 && run.Report() is { Reason: BottleneckReason.Busiest, Bottleneck: Stage.Assemble }); i++) { Flow.StepTicks(1); }
+            for (var i = 0; i < 3000 && !(run.Ticks >= 720 && run.Report() is { Reason: BottleneckReason.CapacityLimited, Bottleneck: Stage.Assemble }); i++) { Flow.StepTicks(1); }
             yield return Frames(2);
             Assert.That(_game.Report!.Bottleneck, Is.EqualTo(Stage.Assemble));
             Assert.That(Hud.BottleneckText, Does.StartWith("ボトルネック：組立"));
+            Assert.That(Hud.BottleneckText.Contains("可能性", StringComparison.Ordinal), Is.True, "能力の不足は断定しない");
+
+            // どの工程もあまり動いていないときは工程を名指しせず、つなぎ方を確かめるよう案内する（台数を足すとは言わない）
+            var idle = KuroganeHud.DescribeBottleneck(new FactoryReport(_game.Report.Stages, null, BottleneckReason.FlowLimited));
+            Assert.That(idle.Contains("つなぎ方", StringComparison.Ordinal), Is.True, idle);
+            Assert.That(idle.Contains("台数", StringComparison.Ordinal), Is.False, idle);
             Assert.That(Hud.StageText(Stage.Assemble), Does.StartWith("◀ 組立\t1\t"));
             Assert.That(Hud.StageText(Stage.MineIron), Does.StartWith("採掘（鉄）\t3\t"));
             AssertStageMatches();

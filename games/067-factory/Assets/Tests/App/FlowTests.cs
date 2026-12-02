@@ -210,6 +210,47 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void TheFirstButtonOwnsTheDragUntilReleased([Values] bool sameFrame)
+        {
+            // 左で引き始め、押したまま右を押して離しても、右の撤去にならず左のコンベヤだけが置かれる
+            var flow = Playing();
+            Drag(flow, C(flow, 6, 6), C(flow, 6, 6));
+            Assert.That(flow.Run!.BuildingAt(C(flow, 6, 6)), Is.Not.Null);
+            var before = flow.Executed;
+            void Send(Intent i)
+            {
+                flow.Enqueue(i);
+                if (!sameFrame) { flow.FlushIntents(); }
+            }
+
+            var v = flow.PickVersion;
+            Send(Intent.DragBegin(C(flow, 6, 4), PointerButton.Left, v));
+            Send(Intent.DragBegin(C(flow, 6, 6), PointerButton.Right, v));
+            if (!sameFrame) { Assert.That((flow.DragCell, flow.DragButton), Is.EqualTo((C(flow, 6, 4), PointerButton.Left)), "右の押下で上書きしない"); }
+            Send(Intent.DragEnd(C(flow, 9, 4), PointerButton.Left, v));
+            Send(Intent.DragEnd(C(flow, 6, 6), PointerButton.Right, v));
+            flow.FlushIntents();
+            Assert.That(flow.Executed, Is.EqualTo(before + 1), "命令は左の 1 つだけ");
+            Assert.That(LastCommand(flow).Kind, Is.EqualTo(CommandKind.PlaceBelts));
+            Assert.That(flow.Run.CountOf(BuildingKind.Belt), Is.EqualTo(5));
+            Assert.That(flow.Run.BuildingAt(C(flow, 6, 6)), Is.Not.Null, "右を離しても撤去しない");
+
+            // 逆の順：右で撤去を始め、押したまま左を押して離しても置かない。右を離すと撤去だけ
+            v = flow.PickVersion;
+            Send(Intent.DragBegin(C(flow, 6, 4), PointerButton.Right, v));
+            Send(Intent.DragBegin(C(flow, 2, 8), PointerButton.Left, v));
+            if (!sameFrame) { Assert.That((flow.DragCell, flow.DragButton), Is.EqualTo((C(flow, 6, 4), PointerButton.Right)), "左の押下で上書きしない"); }
+            Send(Intent.DragEnd(C(flow, 2, 8), PointerButton.Left, v));
+            Send(Intent.DragEnd(C(flow, 9, 4), PointerButton.Right, v));
+            flow.FlushIntents();
+            Assert.That(flow.Executed, Is.EqualTo(before + 2));
+            Assert.That(LastCommand(flow).Kind, Is.EqualTo(CommandKind.Remove));
+            Assert.That(flow.Run.BuildingAt(C(flow, 2, 8)), Is.Null, "左を離しても置かない");
+            Assert.That(flow.Run.CountOf(BuildingKind.Belt), Is.EqualTo(1), "(6,4)〜(9,4) だけを撤去した");
+            Assert.That(flow.DragCell, Is.EqualTo(-1));
+        }
+
+        [Test]
         public void PreviewMatchesWhatTheReleaseDoesAndChangesNothing()
         {
             var flow = Playing();

@@ -288,7 +288,10 @@ namespace Game.Core
             return counts;
         }
 
-        /// <summary>工程ごとの計測とボトルネック。</summary>
+        /// <summary>
+        /// 工程ごとの計測とボトルネック。台数（能力）は今の工程で数え、稼働・原料待ち・出力詰まりは窓の各 Tick をその時点の工程に数える
+        /// （鉱石を替えた精錬炉の、替える前の実績を新しい工程に移さない）。
+        /// </summary>
         public FactoryReport Report()
         {
             var machines = new int[Meter.Stages];
@@ -297,12 +300,12 @@ namespace Game.Core
             foreach (var b in _grid)
             {
                 if (b == null || !b.IsMachine) { continue; }
-                var s = StageOf(b);
-                if (s == null) { continue; }
-                var i = (int)s.Value;
-                machines[i]++;
-                samples[i] += b.Samples;
-                for (var k = 0; k < 3; k++) { status[(i * 3) + k] += b.CountOf((MachineStatus)k); }
+                if (StageOf(b) is { } now) { machines[(int)now]++; }
+                for (var i = 0; i < Meter.Stages; i++)
+                {
+                    samples[i] += b.SamplesOf((Stage)i);
+                    for (var k = 0; k < 3; k++) { status[(i * 3) + k] += b.CountOf((Stage)i, (MachineStatus)k); }
+                }
             }
 
             var list = new StageReport[Meter.Stages];

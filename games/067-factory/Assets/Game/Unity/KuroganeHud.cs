@@ -473,7 +473,7 @@ namespace Game.Unity
                 for (var i = 0; i < _rows.Length; i++)
                 {
                     var s = report.Stages[i];
-                    var isBottleneck = report.Reason != BottleneckReason.None && report.Bottleneck == s.Stage;
+                    var isBottleneck = report.Bottleneck == s.Stage;
                     _rows[i].Set(
                         (isBottleneck ? "◀ " : "") + FactoryFlow.StageName(s.Stage),
                         s.Machines.ToString(CultureInfo.InvariantCulture),
@@ -489,15 +489,19 @@ namespace Game.Unity
             _detail.text = DetailOf(run, hover);
         }
 
-        /// <summary>ボトルネックの説明。</summary>
+        /// <summary>
+        /// ボトルネックの説明。能力の不足は「可能性」として出し、台数を足せば直るとは断定しない。どの工程もあまり動いていないときは
+        /// 工程を名指しせず、つなぎ方を確かめるよう案内する。
+        /// </summary>
         public static string DescribeBottleneck(FactoryReport report)
         {
             if (report == null) { throw new ArgumentNullException(nameof(report)); }
-            var name = FactoryFlow.StageName(report.Bottleneck);
             return report.Reason switch
             {
-                BottleneckReason.Missing => $"ボトルネック：{name}（機械がありません）",
-                BottleneckReason.Busiest => $"ボトルネック：{name}（忙しい工程のうち能力が一番小さい。台数を足すと処理が増えます）",
+                BottleneckReason.Missing when report.Bottleneck is { } s => $"ボトルネック：{FactoryFlow.StageName(s)}（機械がありません）",
+                BottleneckReason.CapacityLimited when report.Bottleneck is { } s
+                    => $"ボトルネック：{FactoryFlow.StageName(s)}（よく動く工程のうち能力が一番小さい。台数が足りない可能性があります）",
+                BottleneckReason.FlowLimited => "ボトルネック：特定できません（どの工程も半分以上止まっています。コンベヤのつなぎ方・向き・出口を確かめてください）",
                 _ => "ボトルネック：動かすと計測が始まります（Space）",
             };
         }
