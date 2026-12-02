@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/068-colony.md](../../plan/games/068-colony.md)　実装計画：[plan/games/068-colony-implementation.md](../../plan/games/068-colony-implementation.md)
 
-状態：着手（セッション 3：Playable と撮影まで）。
+状態：検証待ち（セッション 4：検証まで。人間の試遊を待つ）。検証の記録は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
@@ -185,8 +185,12 @@ dev capture 068  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|---|
 | Core（.NET・Mono） | `Assets/Tests/Core/` | 33 |
 | App（.NET・Mono） | `Assets/Tests/App/` | 28（測定 1 件は `Explicit`） |
+| ビルド前の検証（Editor・Mono） | `Assets/Tests/Editor/` | 6 |
+| 実シーン（PlayMode） | `Assets/Tests/Unity/` | 13（共通の証跡公開 16 は別） |
 
 App のテストは、画面の流れ・速さと時計・時刻付きの入力（1 フレームでも細かいフレームでも同じ Tick）・一時停止とフォーカス・ドラッグ（矩形・右で取消・最初のボタンが持つ・途中の道具の替え・Esc）・優先度のクリック（描いていた値との照合）・結果からの再戦（新しいシード）・操縦役（入力の経路を通した試合が Core に直接出した試合と同じハッシュ・届かなかった入力の送り直し・拒否の数え分け）・遊べるかの検証（既定値・負例）を確かめる。最終ハッシュは .NET と Mono で同じ固定値と照合する。
+
+実シーンのテストは、仮想キーボードと仮想マウス（`TestMouse`）で実際の入力の経路を通し、ドラッグのプレビュー・拒否と理由・取り消し・優先度表・住民の札が Core と一致すること、操縦役が仮想マウスだけで勝つこと（最終ハッシュが Core に直接出した試合と一致）、タイトルへ戻った表示が起動直後と同じこと、フォーカス喪失で止まり手で再開することを確かめる。
 
 ## 未実装範囲
 
