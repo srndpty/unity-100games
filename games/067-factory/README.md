@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/067-factory.md](../../plan/games/067-factory.md)　実装計画：[plan/games/067-factory-implementation.md](../../plan/games/067-factory-implementation.md)
 
-状態：作業中（セッション 2：App とテスト）。
+状態：作業中（セッション 3：Playable）。作品名「くろがね工房」。
 
 ## 環境
 
@@ -55,7 +55,7 @@
 
 ### 計測（処理量・滞留）とボトルネック
 
-- 機械ごとに、直近の窓（300 Tick ＝ 10 秒）の **稼働・原料待ち・出力詰まり** の Tick 数を輪のバッファで数える。和は窓の長さ（置いてからの Tick が短ければその Tick）に一致する。
+- 機械ごとに、直近の窓（360 Tick ＝ 12 秒。採掘・精錬・組立の所要の公倍数なので、定常の処理量が窓の境目で揺れない）の **稼働・原料待ち・出力詰まり** の Tick 数を輪のバッファで数える。和は窓の長さ（置いてからの Tick が短ければその Tick）に一致する。
 - 工程（鉄の採掘・銅の採掘・鉄の精錬・銅の精錬・組立）ごとに窓の中で作った数を数え、**製品換算の処理量**（個/分 ＝ 作った数 ÷ 製品 1 個に要る数）を出す。精錬炉の工程は最後に作り始めた鉱石で決める。
 - コンベヤの**滞留**：受け渡しの後もまだ終わりにいる（渡せなかった）先頭を 1、それ以外を 0 とした指数移動平均（1/32 ずつ寄せる）。
 - **ボトルネック**：機械のない工程があれば、工程の順で最初のその工程（「ない」）。なければ、稼働率（稼働 ÷ 窓の Tick）が最大から 10 ポイント以内の工程のうち、**製品換算の能力**（台数 ÷（所要 Tick × 製品 1 個に要る数））が一番小さい工程（同じなら工程の順で先）。上流が詰まり下流が原料待ちになるので、定常では処理量はどの工程もほぼ同じになり、差は稼働率に出る。稼働率だけで選ぶと、全工程が 100% 近いときに工程の順で上流を選んでしまうので能力で絞る。
@@ -86,6 +86,7 @@
 |---|---|
 | Core | `FactoryConfig`・`FactoryRules`・`FactoryMap`（検証つきの設定と地図）、`Building`（建物と置き場）、`MachineStep`・`Handoff`・`BeltStep`（Tick の 3 段）、`Ledger`・`Meter`・`FactoryReport`（累計・計測・ボトルネック）、`FactoryRun`（命令・Tick・勝敗・出来事・`Clone`・`StateHash`）、`BeltPath`（L 字の経路） |
 | App | `FactoryFlow`（画面・速さ・道具と向き・ドラッグの解決とプレビュー・時刻付きの意図・フォーカス・命令の記録・音の合図）、`Intent`・`FlowSettings`、`Blueprints`（既定の地図の配置の命令列）、`Foreman`（操縦役：命令を人と同じキーとドラッグに直して送り、記録で照合）、`Playability`（製品の設定で遊べるかの検証） |
+| Unity | `KuroganeGame`（入力を時刻付きの意図にして Flow へ・描画の反映）、`KuroganeStage`（地面の 1 枚絵と、建物・物・印の 3 つの四角形の層 `QuadLayer`。タイル帳 `KuroganeAtlas`）、`KuroganeHud`（上下の帯・右の工程の表・メニュー）、`KuroganeAudio`、`KuroganeSettings`（設定アセット）、`KuroganeCaptureScenario`（撮影台本）、Editor の `KuroganeArtGenerator`・`KuroganeSceneBuilder`・`KuroganeBuildCheck`（ビルド前に `Playability` で検証） |
 
 - 共通パッケージ：tile-motion の `StateHash`、int-geometry（テストの `SeededRandom`）。
 

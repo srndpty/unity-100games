@@ -71,7 +71,7 @@ namespace Game.App.Tests
             Assert.That(hashes[0], Is.EqualTo(BalancedHash), $"0x{hashes[0]:X8}（.NET と Mono で同じ固定値）");
         }
 
-        private const uint BalancedHash = 0x2A7F5EAE;
+        private const uint BalancedHash = 0xC803119F;
 
         [Test]
         public void ForemanRestartsInANewGame()

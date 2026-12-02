@@ -153,8 +153,11 @@ namespace Game.Core
         /// <summary>星 3 の時間（Tick）。</summary>
         public int ThreeStarTicks = 1300;
 
-        /// <summary>計測の窓（Tick）。稼働率・処理量はこの長さの直近で数える。</summary>
-        public int MeterWindow = 300;
+        /// <summary>
+        /// 計測の窓（Tick）。稼働率・処理量はこの長さの直近で数える。既定値は採掘・精錬・組立の所要（90・60・120）の公倍数にして、
+        /// 定常の処理量が窓の境目で揺れない（窓に入る完成の数が一定になる）ようにする。
+        /// </summary>
+        public int MeterWindow = 360;
 
         public FactoryConfig Copy()
         {
