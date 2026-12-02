@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/066-metro.md](../../plan/games/066-metro.md)　実装計画：[plan/games/066-metro-implementation.md](../../plan/games/066-metro-implementation.md)
 
-状態：検証待ち（自動検証・ビルド・撮影まで済み。人間の試遊と承認の前）。証跡：[evidence/README.md](evidence/README.md)
+状態：完了（2026-12-02 動作承認。承認後にコードレビューへ対応）。振り返り：[retrospective.md](retrospective.md)。証跡：[evidence/README.md](evidence/README.md)
 
 ## 環境
 
