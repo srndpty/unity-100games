@@ -63,6 +63,15 @@ namespace Game.App
             _ => "その操作はできません",
         };
 
+        /// <summary>行動の名詞（「〜を終えた」「〜を中断」に使う）。</summary>
+        public static string ActionNoun(ActionKind action) => action switch
+        {
+            ActionKind.Eat => "食事",
+            ActionKind.Sleep => "睡眠",
+            ActionKind.Idle => "待機",
+            _ => ActionName(action),
+        };
+
         /// <summary>行動を選んだ理由の文（例「飢餓（空腹 80）のため食べに行く」）。</summary>
         public static string StartText(LogEntry e) => e.Reason switch
         {
@@ -78,12 +87,12 @@ namespace Game.App
         /// <summary>行動を終えた理由の文（例「飢餓のため建設を中断」）。</summary>
         public static string EndText(LogEntry e) => e.Reason switch
         {
-            ReasonKind.Completed => $"{ActionName(e.Action)}を終えた",
-            ReasonKind.CancelledByPlayer => $"取り消されたので{ActionName(e.Action)}をやめた",
-            ReasonKind.TargetGone => $"対象がなくなったので{ActionName(e.Action)}をやめた",
-            ReasonKind.NoPath => $"たどり着けないので{ActionName(e.Action)}をやめた",
-            ReasonKind.StarvingInterrupt => $"飢餓（空腹 {Percent(e.Hunger)}）のため{ActionName(e.Action)}を中断",
-            ReasonKind.ExhaustedInterrupt => $"休息が尽きたので{ActionName(e.Action)}を中断",
+            ReasonKind.Completed => $"{ActionNoun(e.Action)}を終えた",
+            ReasonKind.CancelledByPlayer => $"取り消されたので{ActionNoun(e.Action)}をやめた",
+            ReasonKind.TargetGone => $"対象がなくなったので{ActionNoun(e.Action)}をやめた",
+            ReasonKind.NoPath => $"たどり着けないので{ActionNoun(e.Action)}をやめた",
+            ReasonKind.StarvingInterrupt => $"飢餓（空腹 {Percent(e.Hunger)}）のため{ActionNoun(e.Action)}を中断",
+            ReasonKind.ExhaustedInterrupt => $"休息が尽きたので{ActionNoun(e.Action)}を中断",
             ReasonKind.Collapsed => "倒れた",
             _ => ActionName(e.Action),
         };
