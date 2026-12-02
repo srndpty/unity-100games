@@ -128,7 +128,9 @@ namespace Game.Unity
                         _marks!.Add(c, Vector2.one, KuroganeAtlas.Solid, Dir.Up, new Color32(Blocked.r, Blocked.g, Blocked.b, a));
                     }
 
-                    foreach (var item in b.BeltItems) { AddItem(c + (forward * BeltOffset(item.Position)), item.Item.Kind); }
+                    // 毎フレームの描画なので、読み取り専用のリストを foreach で回さない（列挙子が箱に入って割り当てが起きる、027）
+                    var items = b.BeltItems;
+                    for (var i = 0; i < items.Count; i++) { AddItem(c + (forward * BeltOffset(items[i].Position)), items[i].Item.Kind); }
                     return;
                 case BuildingKind.Splitter:
                     if (b.Held is { } held) { AddItem(c, held.Kind); }
@@ -187,8 +189,12 @@ namespace Game.Unity
                     }
 
                 case CommandKind.PlaceBelts:
-                    foreach (var (cell, dir) in BeltPath.Cells(map, cmd.A, cmd.B, cmd.HorizontalFirst, cmd.Dir)) { Ghost(map, cell, BuildingKind.Belt, dir, fill); }
-                    return;
+                    {
+                        var path = BeltPath.Cells(map, cmd.A, cmd.B, cmd.HorizontalFirst, cmd.Dir);
+                        for (var i = 0; i < path.Count; i++) { Ghost(map, path[i].Cell, BuildingKind.Belt, path[i].Dir, fill); }
+                        return;
+                    }
+
                 default:
                     Ghost(map, cmd.A, cmd.Building, cmd.Dir, fill);
                     return;
