@@ -6,6 +6,7 @@
     "Game.App",
     "Game.Unity",
     "Game.Unity.Editor",
+    "IntGeometry",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

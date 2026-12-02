@@ -145,6 +145,13 @@ namespace Game.Unity.Tests
         private static bool Near(Color a, Color b, bool alpha) =>
             Mathf.Abs(a.r - b.r) < 0.006f && Mathf.Abs(a.g - b.g) < 0.006f && Mathf.Abs(a.b - b.b) < 0.006f && (!alpha || Mathf.Abs(a.a - b.a) < 0.006f);
 
+        private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            var t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+            return (p - (a + (ab * t))).magnitude;
+        }
+
         private IReadOnlyList<int> Stops(int slot) => Flow.Run!.Lines[slot]!.Stops;
 
         /// <summary>描画が Core と一致するか（路線の点・列車・待つ乗客・乗る乗客・混雑の円弧）。</summary>
@@ -158,15 +165,24 @@ namespace Game.Unity.Tests
                 Assert.That(lr.enabled, Is.EqualTo(line != null), $"路線 {k} の線");
                 Assert.That(Stage.Trains[k].enabled, Is.EqualTo(line != null), $"列車 {k}");
                 if (line == null) { continue; }
-                Assert.That(lr.positionCount, Is.EqualTo(line.Stops.Count));
-                for (var i = 0; i < line.Stops.Count; i++)
+                var points = new Vector3[2 * MetroConfig.MaxStations];
+                var count = MusubiStage.LinePoints(run.Rules, line, points);
+                Assert.That(lr.positionCount, Is.EqualTo(count));
+                for (var i = 0; i < count; i++)
                 {
-                    Assert.That((lr.GetPosition(i) - MusubiStage.OffsetPoint(run.Rules, line, i)).magnitude, Is.LessThan(1e-4f));
+                    Assert.That((lr.GetPosition(i) - points[i]).magnitude, Is.LessThan(1e-4f));
                 }
 
                 Assert.That(Stage.ShownRiders(k), Is.EqualTo(line.Train.Riders.Count), $"列車 {k} の乗客");
                 var center = MusubiLayout.ToWorld(run.TrainPosition(k));
                 Assert.That(((Vector2)(Stage.Trains[k].transform.position - center)).magnitude, Is.LessThan((2 * MusubiStage.LineGap) + 0.01f), $"列車 {k} の位置");
+
+                // 列車は描いた路線の上にいる。駅の近くの折れ角の内側では、区間のずれた線が折れ線の頂点より先へ伸びるので
+                // 角の半分の正接の分だけ離れうる（既定の地図で 0.08 未満）。隣の色の線（LineGap 離れる）とは区別できる幅で比べる
+                var train = (Vector2)Stage.Trains[k].transform.position;
+                var nearest = float.MaxValue;
+                for (var i = 0; i + 1 < lr.positionCount; i++) { nearest = Mathf.Min(nearest, DistanceToSegment(train, lr.GetPosition(i), lr.GetPosition(i + 1))); }
+                Assert.That(nearest, Is.LessThan(0.6f * MusubiStage.LineGap), $"列車 {k} が描いた路線の上にいない");
             }
 
             for (var s = 0; s < run.Rules.StationCount; s++)
@@ -210,6 +226,8 @@ namespace Game.Unity.Tests
             Assert.That(Stage.Preview.enabled, Is.True);
             Assert.That(Near(Stage.Preview.startColor, MusubiStage.LineColors[0], alpha: false), Is.True, "赤線を引くプレビュー");
             Assert.That(Flow.Run!.Lines[0], Is.Null, "離すまで引かない");
+            yield return Frames(1);
+            Assert.That(Hud.HintText, Is.EqualTo("離すと赤線を開く"), "引いている間は何をするかを案内する");
             yield return _mouse.Up(_game.ScreenOfStation(T1));
             Flow.FlushIntents();
             yield return Frames(2);
@@ -240,16 +258,18 @@ namespace Game.Unity.Tests
             yield return Drag(C5, T4);
             var hash = Flow.Run!.StateHash();
 
-            // 3 本とも使っているので、どの路線の端でもない駅（T1 は赤線の途中）から引く新設は拒否
+            // 黄線を選んでいるので、黄線の端でない駅（T1 は赤線の途中）から引くと拒否（赤線を代わりに編集しない）
             yield return Drag(T1, S3, release: false);
             Assert.That(Near(Stage.Preview.startColor, MusubiStage.PreviewNg, alpha: true), Is.True, "拒否される編集は赤");
+            yield return Frames(1);
+            Assert.That(Hud.HintText, Does.StartWith("黄線を延ばすことはできません"));
             yield return _mouse.Up(_game.ScreenOfStation(S3));
             Flow.FlushIntents();
             yield return Frames(2);
             Assert.That(Flow.LastOutcome.Accepted, Is.False);
-            Assert.That(Flow.LastOutcome.Reason, Is.EqualTo(Reject.NoFreeLine));
+            Assert.That(Flow.LastOutcome.Reason, Is.EqualTo(Reject.NotEnd));
             Assert.That(Flow.Run.StateHash(), Is.EqualTo(hash));
-            Assert.That(Hud.NoticeText, Is.EqualTo(MetroFlow.RejectText(Reject.NoFreeLine)));
+            Assert.That(Hud.NoticeText, Does.StartWith("黄線の端の駅から"));
             AssertDrawingMatchesCore();
         }
 
@@ -291,7 +311,8 @@ namespace Game.Unity.Tests
             yield return Frames(1);
             Assert.That(Stops(1), Is.EqualTo(new[] { C0, T1 }), "押す前に選んだ青線");
 
-            // 同じフレーム：駅で押す → 3 のキー → 押した時点の選択（青線、端でない駅）で解決し、空いている最小の赤線で新設
+            // 同じフレーム：赤線を選ぶ → 駅で押す → 3 のキー → 押した時点の選択（空いている赤線）で新設
+            yield return SelectLine(0);
             _mouse.QueueDown(_game.ScreenOfStation(C5));
             _keyboard.Hold(Key.Digit3);
             yield return null;
@@ -526,13 +547,20 @@ namespace Game.Unity.Tests
                 tick.Add(sw.Elapsed.TotalMilliseconds);
             }
 
+            // 編集は受理される（経路表を作り直す）ものだけを測る：列車が触れていない方の端を外す
+            var trim = MetroCommand.Trim(0, Stops(0)[Stops(0).Count - 1]);
+            if (!run.Check(trim).Accepted) { trim = MetroCommand.Trim(0, Stops(0)[0]); }
+            Assert.That(run.Check(trim).Accepted, Is.True, $"測る編集 {trim} が受理されない");
             var edit = new List<double>();
             for (var i = 0; i < 100; i++)
             {
                 var c = run.Clone();
+                var before = c.EditVersion;
                 sw.Restart();
-                c.Apply(MetroCommand.Trim(0, Stops(0)[Stops(0).Count - 1]));
+                var outcome = c.Apply(trim);
                 sw.Stop();
+                Assert.That(outcome.Accepted, Is.True);
+                Assert.That(c.EditVersion, Is.GreaterThan(before), "経路表を作り直した");
                 edit.Add(sw.Elapsed.TotalMilliseconds);
             }
 

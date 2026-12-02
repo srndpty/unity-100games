@@ -45,7 +45,7 @@ namespace Game.App
     /// </summary>
     public sealed class Dispatcher
     {
-        /// <summary>送った編集が実行されないまま、この回数だけ <see cref="Next"/> を呼んだら行方不明とする。</summary>
+        /// <summary>送った編集が実行されないまま、この回数だけ <see cref="Next"/>・<see cref="Verify"/> を呼んだら（MaxWait 回目で）行方不明とする。</summary>
         public const int MaxWait = 30;
 
         private readonly List<string> _failures = new();
@@ -58,10 +58,13 @@ namespace Game.App
         private MetroCommand _pendingCommand;
         private MetroFlow? _flow;
         private int _serial = -1;
+        private readonly uint _fingerprint;
 
+        /// <summary>この規則（地図）専用の操縦役。計画は駅の番号で持つので、別の規則の Flow には使えない。</summary>
         public Dispatcher(MetroRules rules, DispatchStrategy strategy)
         {
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            _fingerprint = rules.Fingerprint;
             Strategy = strategy;
             Plan = PlanFor(rules, strategy);
             _steps = Commands(Plan);
@@ -176,7 +179,7 @@ namespace Game.App
 
         // ---- Core を直接動かす（測定） ----
 
-        /// <summary>Core だけで 1 試合を最後まで進める（測定・テスト）。命令は計画の日の始めに当てる。</summary>
+        /// <summary>Core だけで 1 試合を最後まで進める（測定・テスト）。命令は計画の日の始めに当てる。<paramref name="maxTicks"/> Tick で終わらなければ例外。</summary>
         public static MetroRun PlayCore(MetroRules rules, int seed, DispatchStrategy strategy, long maxTicks = 1_000_000)
         {
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
@@ -193,7 +196,7 @@ namespace Game.App
                 }
 
                 run.Tick();
-                if (run.Ticks > maxTicks) { throw new InvalidOperationException($"{maxTicks} Tick で終わりません"); }
+                if (run.Ticks >= maxTicks && !run.Finished) { throw new InvalidOperationException($"{maxTicks} Tick で終わりません"); }
             }
 
             return run;
@@ -208,6 +211,7 @@ namespace Game.App
         public IReadOnlyList<Intent> Next(MetroFlow flow)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            if (flow.Rules.Fingerprint != _fingerprint) { throw new ArgumentException("操縦役を作った規則と Flow の規則が違います（計画は駅の番号で持つ）", nameof(flow)); }
             if (!ReferenceEquals(_flow, flow))
             {
                 // 別の Flow に使い回したら、前の Flow の保留を捨てる（同じ試合番号でも別の試合）
@@ -273,7 +277,7 @@ namespace Game.App
                     Dropped++;
                     _cursor--;
                 }
-                else if (++_pendingCalls > MaxWait)
+                else if (++_pendingCalls >= MaxWait)
                 {
                     _pending = -1;
                     Missing++;

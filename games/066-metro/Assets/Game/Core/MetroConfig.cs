@@ -69,9 +69,10 @@ namespace Game.Core
         public int SpawnDecayPercent = 10;
 
         /// <summary>
-        /// 発生の間隔の下限（Tick）。必ず混雑に至るよう、列車が運べる量より速くする：乗客 1 人は乗ると降りるで列車の時間を
-        /// 2 × <see cref="BoardTicks"/> 使い、列車は最大 <see cref="MaxLines"/> 本なので、運べるのは 1 Tick に MaxLines ÷ (2 × BoardTicks) 人まで。
-        /// 下限の間隔 × MaxLines ＜ 2 × BoardTicks なら、下限に達した後は出る人数が運べる人数を上回り続け、どこかの駅の待ちが閾値を超えたままになる。
+        /// 発生の間隔の下限（Tick）。混雑に至るよう、列車が運べる量より速くする目安：乗客 1 人は乗ると降りるで列車の時間を
+        /// 2 × <see cref="BoardTicks"/> 使い、列車は最大 <see cref="MaxLines"/> 本なので、乗り降りだけから見て運べるのは 1 Tick に MaxLines ÷ (2 × BoardTicks) 人まで。
+        /// 下限の間隔 × MaxLines ＜ 2 × BoardTicks を検証する。間隔は乱数で揺れ、混雑の計時が上限に届くかは別の条件なので、全てのシード・操作で終わる証明ではない
+        /// （終わることは検証したシードの通しで確かめる、README）。
         /// </summary>
         public int SpawnIntervalMin = 3;
 
@@ -131,7 +132,7 @@ namespace Game.Core
             }
 
             var n = StationX.Length;
-            if (n < 2 || n > MaxStations) { e.Add($"駅は 2〜{MaxStations}（{n}）"); }
+            if (n < Shapes || n > MaxStations) { e.Add($"駅は {Shapes}〜{MaxStations}（{n}。3 つの形を 1 つ以上ずつ置く）"); }
             if (StationY.Length != n || StationShapes.Length != n)
             {
                 e.Add($"駅の x・y・形の数が違います（{n}・{StationY.Length}・{StationShapes.Length}）");
@@ -139,12 +140,11 @@ namespace Game.Core
             }
 
             var seen = new bool[Shapes];
+            var inside = new bool[n];
             for (var i = 0; i < n; i++)
             {
-                if (StationX[i] < 500 || StationX[i] > FieldWidth - 500 || StationY[i] < 500 || StationY[i] > FieldHeight - 500)
-                {
-                    e.Add($"駅 {i} は画面の内側 500 単位より内に置く（{StationX[i]}, {StationY[i]}）");
-                }
+                inside[i] = StationX[i] >= 500 && StationX[i] <= FieldWidth - 500 && StationY[i] >= 500 && StationY[i] <= FieldHeight - 500;
+                if (!inside[i]) { e.Add($"駅 {i} は画面の内側 500 単位より内に置く（{StationX[i]}, {StationY[i]}）"); }
 
                 if (StationShapes[i] < 0 || StationShapes[i] >= Shapes)
                 {
@@ -155,6 +155,8 @@ namespace Game.Core
                 seen[StationShapes[i]] = true;
                 for (var j = 0; j < i; j++)
                 {
+                    // 間隔は画面の中の駅どうしだけ比べる（範囲外の極端な座標で差の 2 乗が long を超えない）
+                    if (!inside[i] || !inside[j]) { continue; }
                     var dx = (long)StationX[i] - StationX[j];
                     var dy = (long)StationY[i] - StationY[j];
                     if ((dx * dx) + (dy * dy) < (long)MinSpacing * MinSpacing) { e.Add($"駅 {j} と駅 {i} が近すぎます（最小 {MinSpacing}）"); }

@@ -160,7 +160,7 @@ namespace Game.Unity
             // 画面が替わった・試合が替わったドラッグは捨てる（離しても Flow が版の違いで捨てるが、プレビューも消す）
             if (Dragging && (Flow.Screen != FlowScreen.Playing || Flow.PickVersion != _dragVersion)) { _dragVersion = -1; }
             _stage.Show(Flow, Dragging ? Pointer : null);
-            _hud?.Render(Flow);
+            _hud?.Render(Flow, Dragging ? Pointer : null);
             _audio?.PlayNew(Flow.Cues, Settings.Volume);
         }
 
@@ -171,7 +171,7 @@ namespace Game.Unity
             _hud = new MusubiHud(root, _font);
 
             // 作った直後に一度描き、UXML の初期状態を見せない
-            _hud.Render(Flow);
+            _hud.Render(Flow, Dragging ? Pointer : null);
         }
 
         /// <summary>画面の点をパネルの座標にする（y を反転、046）。</summary>

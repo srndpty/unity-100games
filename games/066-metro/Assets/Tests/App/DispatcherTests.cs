@@ -78,6 +78,25 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PilotRefusesFlowWithAnotherMap()
+        {
+            var pilot = new Dispatcher(MetroRules.Default, DispatchStrategy.Network);
+            var other = new MetroConfig();
+            other.StationX[5] += 500;
+            var flow = new MetroFlow(other, 1);
+            Assert.Throws<ArgumentException>(() => pilot.Next(flow));
+            Assert.That(pilot.Next(new MetroFlow(new MetroConfig(), 1)), Is.Not.Empty, "同じ地図の Flow には使える");
+        }
+
+        [Test]
+        public void PlayCoreStopsExactlyAtTickLimit()
+        {
+            var idle = Dispatcher.PlayCore(MetroRules.Default, 3, DispatchStrategy.Idle);
+            Assert.That(Dispatcher.PlayCore(MetroRules.Default, 3, DispatchStrategy.Idle, idle.Ticks).Ticks, Is.EqualTo(idle.Ticks), "ちょうど上限で終わる");
+            Assert.Throws<InvalidOperationException>(() => Dispatcher.PlayCore(MetroRules.Default, 3, DispatchStrategy.Idle, idle.Ticks - 1));
+        }
+
+        [Test]
         public void NetworkBeatsSingleAndIdleOnEverySeed()
         {
             var rules = MetroRules.Default;

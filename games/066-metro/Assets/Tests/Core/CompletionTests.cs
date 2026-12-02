@@ -60,7 +60,7 @@ namespace Game.Core.Tests
         [Test]
         public void EveryPolicyEndsInOvercrowdingWithoutViolations([Values(0, 1, 3)] int policy)
         {
-            // 何もしない・1 本・3 本のどれも、上限の Tick 内に必ず混雑で終わる（発生が日ごとに速くなる）。終わるまで不変条件を検査する
+            // 何もしない・1 本・3 本のどれも、このシードで上限の Tick 内に混雑で終わる（発生が日ごとに速くなる）。終わるまで不変条件を検査する
             var plans = new[] { Array.Empty<int[]>(), OneLine, Array.Empty<int[]>(), ThreeLines };
             foreach (var seed in new[] { 2, 7 })
             {

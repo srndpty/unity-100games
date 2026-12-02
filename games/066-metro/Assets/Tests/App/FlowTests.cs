@@ -165,15 +165,83 @@ namespace Game.App.Tests
         }
 
         [Test]
-        public void DragFromMiddleStationOpensNewLine()
+        public void CrowdCueSoundsForEachStationThatStartsCrowding()
+        {
+            // 路線を引かずに待つと、駅が順に混雑し始める。ある駅の混雑が続いている間に別の駅が混雑し始めても鳴る
+            var flow = Playing();
+            var run = flow.Run!;
+            var before = new bool[run.Rules.StationCount];
+            var starts = 0;
+            var overlapped = false;
+            while (flow.Screen == FlowScreen.Playing)
+            {
+                flow.StepTicks(1);
+                var any = false;
+                for (var s = 0; s < before.Length; s++)
+                {
+                    var now = run.Crowd(s) > 0;
+                    if (now && !before[s])
+                    {
+                        if (before.Any(b => b)) { overlapped = true; }
+                        any = true;
+                    }
+
+                    before[s] = now;
+                }
+
+                if (any) { starts++; }
+            }
+
+            Assert.That(overlapped, Is.True, "別の駅の混雑中に混雑し始める場面を通る");
+            Assert.That(flow.Cues.Crowd, Is.EqualTo(starts));
+        }
+
+        [Test]
+        public void OnlySelectedLineIsEdited()
         {
             var flow = Playing();
             Drag(flow, C0, T1);
             Drag(flow, T1, C2);
+
+            // 選んでいる赤線の途中の駅からは新設せず、端でないと理由付きで拒否する
             Drag(flow, T1, T4);
-            Assert.That(LastCommand(flow), Is.EqualTo(MetroCommand.Open(T1, T4)));
-            Assert.That(flow.Run!.Lines[1]!.Stops, Is.EqualTo(new[] { T1, T4 }));
-            Assert.That(flow.SelectedLine, Is.EqualTo(1));
+            Assert.That(LastCommand(flow), Is.EqualTo(MetroCommand.Extend(0, T1, T4)));
+            Assert.That(flow.LastOutcome.Reason, Is.EqualTo(Reject.NotEnd));
+            Assert.That(flow.Notice, Does.StartWith("赤線の端の駅から"));
+            Assert.That(flow.Run!.Lines[1], Is.Null);
+
+            // 青線を開いて選んでいる間は、赤線の端から引いても赤線を延ばさず・外さない
+            flow.Enqueue(Intent.Press(InputKey.Line2));
+            flow.FlushIntents();
+            Drag(flow, T4, C5);
+            Assert.That(LastCommand(flow), Is.EqualTo(MetroCommand.Open(T4, C5, 1)));
+            var hash = flow.Run.StateHash();
+            Drag(flow, C2, S3);
+            Assert.That(LastCommand(flow), Is.EqualTo(MetroCommand.Extend(1, C2, S3)));
+            Assert.That(flow.LastOutcome.Reason, Is.EqualTo(Reject.NotEnd));
+            Drag(flow, C2, T1);
+            Assert.That(LastCommand(flow), Is.EqualTo(MetroCommand.Extend(1, C2, T1)), "赤線の端の区間を外さない");
+            Assert.That(flow.Run.StateHash(), Is.EqualTo(hash));
+            Assert.That(flow.Run.Lines[0]!.Stops, Is.EqualTo(new[] { C0, T1, C2 }));
+            Assert.That(MetroFlow.Describe(MetroCommand.Trim(0, C2)), Is.EqualTo("赤線の端を外す"));
+        }
+
+        [Test]
+        public void RetiringLineIsNotEditedNorReplaced()
+        {
+            var flow = Playing();
+            Drag(flow, C0, T1);
+            Drag(flow, T1, C2);
+            flow.StepTicks(5);
+            flow.Enqueue(Intent.Press(InputKey.Delete));
+            flow.FlushIntents();
+            Assume.That(flow.Run!.Lines[0]!.Retiring, Is.True);
+
+            // 廃止中の赤線を選んだまま引いても、別の色で新設しない
+            Drag(flow, C2, S3);
+            Assert.That(flow.LastOutcome.Reason, Is.EqualTo(Reject.Retiring));
+            Assert.That(flow.Run.Lines[1], Is.Null);
+            Assert.That(flow.Run.Lines[2], Is.Null);
         }
 
         [Test]

@@ -82,7 +82,8 @@ namespace Game.App
         private int _dragEdit;
         private int _dragSelected;
         private int _seenDelivered;
-        private bool _crowded;
+        /// <summary>混雑の計時が動いている駅（ビット）。駅ごとに混雑し始めたら音を鳴らす。</summary>
+        private int _crowded;
 
         public MetroFlow(MetroConfig config, int firstSeed, FlowSettings? settings = null)
         {
@@ -186,7 +187,10 @@ namespace Game.App
             _ => $"路線 {slot + 1}",
         };
 
-        /// <summary>地図の位置にある駅（駅を指す距離の内で最も近い駅、なければ −1。同じ距離なら番号の小さい駅）。</summary>
+        /// <summary>
+        /// 地図の位置にある駅（駅を指す距離の内で最も近い駅、なければ −1。同じ距離なら番号の小さい駅）。
+        /// <paramref name="at"/> は地図の座標（画面の外を指しても地図の数倍の範囲）を渡す。int の端に近い座標は距離の 2 乗が桁あふれするので渡さない。
+        /// </summary>
         public int StationAt(Vec2i at)
         {
             var best = -1;
@@ -204,30 +208,27 @@ namespace Game.App
 
         /// <summary>
         /// ドラッグ（駅 <paramref name="from"/> → 駅 <paramref name="to"/>）を 1 つの編集にする（プレビューと受付で同じものを使う）。
-        /// 選んでいる路線が空いている色なら、その色で新設。選んでいる路線の端から引いたら、隣の駅へなら端を外し、それ以外は延長。
-        /// それ以外で、他の路線（番号順）の端から引いたら同じく端を外すか延長。どの路線の端でもなければ空いている色で新設。
+        /// 編集するのは選んでいる路線だけ：空いている色ならその色で新設、使っている路線ならその端から隣の駅へは端を外し、それ以外は延長。
+        /// 端でない駅・廃止中の路線からの編集は Core が理由付きで拒否する（他の路線を探して編集しない。選んでいる路線と編集の対象を一致させる）。
         /// </summary>
         public static MetroCommand Resolve(MetroRun run, int from, int to, int selected)
         {
             if (run == null) { throw new ArgumentNullException(nameof(run)); }
-            var lines = run.Lines;
-            if (selected >= 0 && selected < lines.Count && lines[selected] == null) { return MetroCommand.Open(from, to, selected); }
-            if (selected >= 0 && selected < lines.Count && EditFrom(lines[selected]!, from, to) is { } own) { return own; }
-            foreach (var line in lines)
-            {
-                if (line != null && line.Slot != selected && EditFrom(line, from, to) is { } other) { return other; }
-            }
-
-            return MetroCommand.Open(from, to);
-        }
-
-        private static MetroCommand? EditFrom(MetroLine line, int from, int to)
-        {
-            if (!line.IsActive || !line.IsEnd(from)) { return null; }
+            if (selected < 0 || selected >= run.Lines.Count) { throw new ArgumentOutOfRangeException(nameof(selected)); }
+            if (run.Lines[selected] is not { } line) { return MetroCommand.Open(from, to, selected); }
             var stops = line.Stops;
-            var neighbor = from == line.First ? stops[1] : stops[stops.Count - 2];
-            return to == neighbor ? MetroCommand.Trim(line.Slot, from) : MetroCommand.Extend(line.Slot, from, to);
+            var neighbor = from == line.First ? stops[1] : from == line.Last ? stops[stops.Count - 2] : -1;
+            return to == neighbor ? MetroCommand.Trim(selected, from) : MetroCommand.Extend(selected, from, to);
         }
+
+        /// <summary>編集が何をするかの短い説明（ドラッグ中の案内）。</summary>
+        public static string Describe(MetroCommand command) => command.Kind switch
+        {
+            CommandKind.Open => $"{LineName(command.Line)}を開く",
+            CommandKind.Extend => $"{LineName(command.Line)}を延ばす",
+            CommandKind.Trim => $"{LineName(command.Line)}の端を外す",
+            _ => $"{LineName(command.Line)}を廃止する",
+        };
 
         /// <summary>ドラッグ中に、地図の位置で離したらどうなるか（プレビュー。状態を変えない）。駅の上でなければ null。</summary>
         public (MetroCommand Command, Outcome Outcome)? Preview(Vec2i at)
@@ -332,7 +333,7 @@ namespace Game.App
             _resumeSpeed = GameSpeed.Normal;
             _subTicks = 0;
             _seenDelivered = 0;
-            _crowded = false;
+            _crowded = 0;
             Notice = "";
             NoticeSteps = 0;
             SetScreen(FlowScreen.Playing);
@@ -393,13 +394,14 @@ namespace Game.App
                 Cues.Deliver++;
             }
 
-            var crowded = false;
+            var crowded = 0;
             for (var s = 0; s < Rules.StationCount; s++)
             {
-                if (run.Crowd(s) > 0) { crowded = true; }
+                if (run.Crowd(s) > 0) { crowded |= 1 << s; }
             }
 
-            if (crowded && !_crowded) { Cues.Crowd++; }
+            // 他の駅が混雑している間でも、新しく混雑し始めた駅があれば鳴らす
+            if ((crowded & ~_crowded) != 0) { Cues.Crowd++; }
             _crowded = crowded;
             if (!run.Finished) { return; }
             Cues.Failure++;
@@ -556,7 +558,6 @@ namespace Game.App
         {
             var run = Run!;
             var ticks = run.Ticks;
-            var openSlot = command.Line >= 0 ? command.Line : run.FreeSlot();
             var o = run.Apply(command);
             Executed++;
             LastOutcome = o;
@@ -566,7 +567,7 @@ namespace Game.App
             if (!o.Accepted)
             {
                 Cues.Reject++;
-                SetNotice(RejectText(o.Reason), true);
+                SetNotice(o.Reason == Reject.NotEnd ? $"{LineName(command.Line)}の端の駅から引いてください（路線は 1〜3 で選びます）" : RejectText(o.Reason), true);
                 return;
             }
 
@@ -575,8 +576,8 @@ namespace Game.App
                 case CommandKind.Open:
                     {
                         Cues.Build++;
-                        SelectedLine = openSlot;
-                        SetNotice($"{LineName(openSlot)}を開きました", false);
+                        SelectedLine = command.Line;
+                        SetNotice($"{LineName(command.Line)}を開きました", false);
                         break;
                     }
 

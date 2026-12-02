@@ -60,7 +60,7 @@ namespace Game.Unity
         [SerializeField] private SpriteRenderer[] _trainRiders = Array.Empty<SpriteRenderer>();
         [SerializeField] private LineRenderer? _preview;
 
-        private readonly Vector3[] _points = new Vector3[MetroConfig.MaxStations];
+        private readonly Vector3[] _points = new Vector3[2 * MetroConfig.MaxStations];
 
         private void Awake()
         {
@@ -188,8 +188,7 @@ namespace Game.Unity
                     continue;
                 }
 
-                var count = line.Stops.Count;
-                for (var i = 0; i < count; i++) { _points[i] = OffsetPoint(run!.Rules, line, i); }
+                var count = LinePoints(run!.Rules, line, _points);
                 lr.positionCount = count;
                 for (var i = 0; i < count; i++) { lr.SetPosition(i, _points[i]); }
                 var width = k == selected ? SelectedWidth : LineWidth;
@@ -203,32 +202,90 @@ namespace Game.Unity
             }
         }
 
-        /// <summary>路線の i 番目の駅を、色ごとのずれ（両側の区間の法線の平均）だけ動かした点。</summary>
+        /// <summary>
+        /// 路線の i 番目の駅を、色ごとのずれだけ動かした点。区間ごとのずれは区間の向きに依らない法線（<see cref="Normal"/>）に沿うので、
+        /// 同じ区間を通る路線は駅の並びの向きに依らず色ごとに別の位置になる。駅では両側の区間をずらした線の交点にする
+        /// （ほぼまっすぐな所は両側のずれの平均、交点が遠すぎる所はずれの 2 倍で切る。ずれの側が入れ替わる駅は入る区間の側、<see cref="LinePoints"/>）。
+        /// </summary>
         public static Vector3 OffsetPoint(MetroRules rules, MetroLine line, int i)
         {
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
             if (line == null) { throw new ArgumentNullException(nameof(line)); }
             var stops = line.Stops;
             var p = MusubiLayout.ToWorld(rules.Position(stops[i]));
-            var shift = (line.Slot - 1) * LineGap;
+            var shift = Shift(line.Slot);
             if (shift == 0f) { return p; }
-            var n = Vector2.zero;
-            if (i > 0) { n += Normal(rules, stops[i - 1], stops[i]); }
-            if (i < stops.Count - 1) { n += Normal(rules, stops[i], stops[i + 1]); }
-            if (n.sqrMagnitude < 1e-6f) { return p; }
-            n.Normalize();
+            var n1 = i > 0 ? Normal(rules, stops[i - 1], stops[i]) : Normal(rules, stops[i], stops[i + 1]);
+            if (SidesFlip(rules, line, i)) { return new Vector3(p.x + (n1.x * shift), p.y + (n1.y * shift), 0f); }
+            var n2 = i < stops.Count - 1 ? Normal(rules, stops[i], stops[i + 1]) : n1;
+            Vector2 d;
+            var det = (n1.x * n2.y) - (n1.y * n2.x);
+            if (Mathf.Abs(det) < 0.2f)
+            {
+                d = (n1 + n2) * (shift / 2f);
+            }
+            else
+            {
+                // d・n1 = shift かつ d・n2 = shift
+                d = new Vector2(shift * (n2.y - n1.y), shift * (n1.x - n2.x)) / det;
+                var max = 2f * Mathf.Abs(shift);
+                if (d.magnitude > max) { d = d.normalized * max; }
+            }
 
-            // 折れ角で幅が細らないよう、区間の法線との角の分だけ伸ばす（伸ばしすぎない）
-            var first = i > 0 ? Normal(rules, stops[i - 1], stops[i]) : Normal(rules, stops[i], stops[i + 1]);
-            var cos = Mathf.Max(0.5f, Vector2.Dot(n, first));
-            var d = n * (shift / cos);
             return new Vector3(p.x + d.x, p.y + d.y, 0f);
         }
 
-        private static Vector2 Normal(MetroRules rules, int a, int b)
+        /// <summary>
+        /// 路線の折れ線の点を <paramref name="points"/> に書き、点の数を返す（駅の数〜その 2 倍）。駅ごとに <see cref="OffsetPoint"/>。
+        /// ただし駅の番号の並びが折り返す駅（5 → 4 → 0 のように、両側の区間でずれの側が入れ替わる）では、
+        /// 入る区間と出る区間のずれた線の上に 1 点ずつ置き、駅のところで隣の側へ渡る。
+        /// </summary>
+        public static int LinePoints(MetroRules rules, MetroLine line, Vector3[] points)
         {
-            var pa = rules.Position(a);
-            var pb = rules.Position(b);
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            if (line == null) { throw new ArgumentNullException(nameof(line)); }
+            if (points == null) { throw new ArgumentNullException(nameof(points)); }
+            var stops = line.Stops;
+            var n = 0;
+            for (var i = 0; i < stops.Count; i++)
+            {
+                if (SidesFlip(rules, line, i))
+                {
+                    var p = MusubiLayout.ToWorld(rules.Position(stops[i]));
+                    var shift = Shift(line.Slot);
+                    var a = Normal(rules, stops[i - 1], stops[i]) * shift;
+                    var b = Normal(rules, stops[i], stops[i + 1]) * shift;
+                    points[n++] = new Vector3(p.x + a.x, p.y + a.y, 0f);
+                    points[n++] = new Vector3(p.x + b.x, p.y + b.y, 0f);
+                }
+                else
+                {
+                    points[n++] = OffsetPoint(rules, line, i);
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>途中の駅 i で、入る区間と出る区間のずれの側（進む向きの左右）が入れ替わるか。</summary>
+        private static bool SidesFlip(MetroRules rules, MetroLine line, int i)
+        {
+            var stops = line.Stops;
+            if (i <= 0 || i >= stops.Count - 1 || Shift(line.Slot) == 0f) { return false; }
+            var inward = stops[i - 1] < stops[i];
+            var outward = stops[i] < stops[i + 1];
+            return inward != outward;
+        }
+
+        /// <summary>色ごとのずれの量（赤 −、青 0、黄 ＋）。</summary>
+        public static float Shift(int slot) => (slot - 1) * LineGap;
+
+        /// <summary>区間の法線。駅の番号の小さい方から大きい方への向きで決め、引数の順に依らない。</summary>
+        public static Vector2 Normal(MetroRules rules, int a, int b)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            var pa = rules.Position(Math.Min(a, b));
+            var pb = rules.Position(Math.Max(a, b));
             var v = new Vector2(pb.X - pa.X, pb.Y - pa.Y).normalized;
             return new Vector2(-v.y, v.x);
         }
@@ -301,12 +358,12 @@ namespace Game.Unity
                 var dir = new Vector2(to.X - from.X, to.Y - from.Y);
                 var angle = dir.sqrMagnitude > 0f ? Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg : 0f;
 
-                // 停車中は駅の点、走っている間は区間（路線の順の向き）の法線へ路線と同じだけずらす
+                // 停車中は駅の点、走っている間は区間の法線へ路線と同じだけずらす
                 Vector3 p;
                 if (t.Moving)
                 {
                     var lo = Mathf.Min(t.StopIndex, t.StopIndex + t.Direction);
-                    var n = Normal(rules, line.Stops[lo], line.Stops[lo + 1]) * ((k - 1) * LineGap);
+                    var n = Normal(rules, line.Stops[lo], line.Stops[lo + 1]) * Shift(k);
                     p = MusubiLayout.ToWorld(run.TrainPosition(k)) + new Vector3(n.x, n.y, 0f);
                 }
                 else
@@ -354,14 +411,13 @@ namespace Game.Unity
             if (flow.Preview(at) is { } preview)
             {
                 // 受け付ける編集は使う色で、拒否される編集は赤で引く
-                var slot = preview.Command.Line >= 0 ? preview.Command.Line : run.FreeSlot();
                 if (!preview.Outcome.Accepted)
                 {
                     color = PreviewNg;
                 }
-                else if (slot >= 0)
+                else
                 {
-                    color = LineColors[slot];
+                    color = LineColors[preview.Command.Line];
                     color.a = 0.6f;
                 }
             }

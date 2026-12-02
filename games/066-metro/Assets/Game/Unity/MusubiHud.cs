@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Game.App;
 using Game.Core;
+using IntGeometry;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Rect = UnityEngine.Rect;
@@ -60,6 +61,7 @@ namespace Game.Unity
         private int _renderedVersion = -1;
         private int _renderedSerial = -1;
         private int _renderedScreen = -1;
+        private int _renderedHover = -2;
 
         public MusubiHud(VisualElement root, Font? font)
         {
@@ -333,10 +335,13 @@ namespace Game.Unity
         }
 
         /// <summary>今の Flow を描く。版・試合・画面が前回と同じなら書き換えない。</summary>
-        public void Render(MetroFlow flow)
+        public void Render(MetroFlow flow, Vec2i? pointer = null)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
-            if (flow.Version == _renderedVersion && flow.Serial == _renderedSerial && (int)flow.Screen == _renderedScreen) { return; }
+            // ドラッグ中は指している駅が変わったら案内を書き換える
+            var hover = pointer is { } at ? flow.StationAt(at) : -2;
+            if (flow.Version == _renderedVersion && flow.Serial == _renderedSerial && (int)flow.Screen == _renderedScreen && hover == _renderedHover) { return; }
+            _renderedHover = hover;
             _renderedVersion = flow.Version;
             _renderedSerial = flow.Serial;
             _renderedScreen = (int)flow.Screen;
@@ -375,7 +380,7 @@ namespace Game.Unity
                 return;
             }
 
-            RenderBottom(flow, run!);
+            RenderBottom(flow, run!, pointer);
         }
 
         private void RenderTop(MetroFlow flow, MetroRun run)
@@ -400,7 +405,7 @@ namespace Game.Unity
             _speed.style.color = flow.Speed == GameSpeed.Stopped ? Light : Accent;
         }
 
-        private void RenderBottom(MetroFlow flow, MetroRun run)
+        private void RenderBottom(MetroFlow flow, MetroRun run, Vec2i? pointer)
         {
             for (var k = 0; k < _lines.Length; k++)
             {
@@ -421,9 +426,9 @@ namespace Game.Unity
             }
 
             var selected = run.Lines[flow.SelectedLine];
-            _hint.text = selected == null
+            _hint.text = DragHint(flow, pointer) ?? (selected == null
                 ? $"駅から駅へ左ドラッグで{MetroFlow.LineName(flow.SelectedLine)}を引く ／ 1〜3 路線を選ぶ ／ 右クリック 取り消し ／ Space 止める ／ Esc 一時停止"
-                : $"{MetroFlow.LineName(flow.SelectedLine)}の端（{StationName(run.Rules, selected.First)}・{StationName(run.Rules, selected.Last)}）から延ばす・隣へ戻すと外す ／ 他の駅から引くと空いている色で新設 ／ Delete 削除";
+                : $"{MetroFlow.LineName(flow.SelectedLine)}の端（{StationName(run.Rules, selected.First)}・{StationName(run.Rules, selected.Last)}）から延ばす・隣へ戻すと外す ／ 新しい路線は空いている色を 1〜3 で選ぶ ／ Delete 削除");
             _notice.text = flow.Notice;
             _notice.style.color = flow.NoticeIsWarning ? Alert : Good;
         }
@@ -462,6 +467,13 @@ namespace Game.Unity
             e.style.right = 0;
             e.style.top = 0;
             e.style.bottom = 0;
+        }
+
+        /// <summary>ドラッグ中に駅の上にいれば、離したときの編集（「赤線を延ばす」など。拒否されるなら理由）。</summary>
+        private static string? DragHint(MetroFlow flow, Vec2i? pointer)
+        {
+            if (pointer is not { } at || flow.Preview(at) is not { } preview) { return null; }
+            return preview.Outcome.Accepted ? $"離すと{MetroFlow.Describe(preview.Command)}" : $"{MetroFlow.Describe(preview.Command)}ことはできません：{MetroFlow.RejectText(preview.Outcome.Reason)}";
         }
 
         private static void Show(VisualElement? e, bool visible)
