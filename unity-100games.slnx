@@ -419,6 +419,12 @@
     <Project Path="games/070-house-building/dotnet/Core.Tests/G070.Core.Tests.csproj" />
     <Project Path="games/070-house-building/dotnet/Core/G070.Core.csproj" />
   </Folder>
+  <Folder Name="/071-ecosystem/">
+    <Project Path="games/071-ecosystem/dotnet/App.Tests/G071.App.Tests.csproj" />
+    <Project Path="games/071-ecosystem/dotnet/App/G071.App.csproj" />
+    <Project Path="games/071-ecosystem/dotnet/Core.Tests/G071.Core.Tests.csproj" />
+    <Project Path="games/071-ecosystem/dotnet/Core/G071.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
