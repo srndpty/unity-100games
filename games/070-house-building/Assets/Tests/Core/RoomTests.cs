@@ -146,5 +146,33 @@ namespace Game.Core.Tests
             Assert.That(b.Undo(), Is.True);
             Assert.That(b.Evaluate().Passed, Is.True);
         }
+
+        /// <summary>
+        /// 部屋の成立条件の表（判定と要件の説明が共用する）を、役割の有無の全ての組み合わせ（2^9）で素朴な論理式と照合する。
+        /// 寝室＝ベッド、台所＝コンロ∧流し台∧冷蔵庫、浴室＝トイレ∧（浴槽∨洗面台）、居間＝ソファ∧テレビ台。
+        /// </summary>
+        [Test]
+        public void RoomDefinitionMatchesTheWrittenRules()
+        {
+            var tags = new[] { FurnitureTag.Bed, FurnitureTag.Stove, FurnitureTag.Sink, FurnitureTag.Fridge, FurnitureTag.Toilet, FurnitureTag.Bath, FurnitureTag.Washbasin, FurnitureTag.Sofa, FurnitureTag.Television };
+            for (var mask = 0; mask < 1 << tags.Length; mask++)
+            {
+                bool Has(FurnitureTag t) => (mask & (1 << System.Array.IndexOf(tags, t))) != 0;
+                var expected = new System.Collections.Generic.Dictionary<RoomKind, bool>
+                {
+                    [RoomKind.Bedroom] = Has(FurnitureTag.Bed),
+                    [RoomKind.Kitchen] = Has(FurnitureTag.Stove) && Has(FurnitureTag.Sink) && Has(FurnitureTag.Fridge),
+                    [RoomKind.Bathroom] = Has(FurnitureTag.Toilet) && (Has(FurnitureTag.Bath) || Has(FurnitureTag.Washbasin)),
+                    [RoomKind.Living] = Has(FurnitureTag.Sofa) && Has(FurnitureTag.Television),
+                };
+                Assert.That(RoomDefinition.Kinds.Count, Is.EqualTo(expected.Count));
+                foreach (var kind in RoomDefinition.Kinds)
+                {
+                    Assert.That(RoomDefinition.Satisfied(kind, Has), Is.EqualTo(expected[kind]), $"{kind} 組み合わせ {mask}");
+                }
+
+                Assert.That(RoomDefinition.Satisfied(RoomKind.Bedroom, _ => false), Is.False);
+            }
+        }
     }
 }

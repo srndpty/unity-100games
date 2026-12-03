@@ -369,6 +369,86 @@ namespace Game.App.Tests
             Assert.That(b.UndoCount, Is.Zero);
         }
 
+        /// <summary>ドラッグの途中の Undo/Redo は家を変えるので、押した時点の家を前提にしたドラッグを取り消す。離しても命令は出ない。</summary>
+        [Test]
+        public void UndoOrRedoDuringDragCancelsIt()
+        {
+            var flow = Editing(0);
+            Gesture(flow, Command.PaintFloor(V(2, 2), V(6, 6), FloorKind.Wood));
+            Gesture(flow, Command.PlaceFurniture(Plant, V(3, 3), 0));
+            var b = flow.Builder!;
+            var plant = b.House.OccupantAt(V(3, 3));
+            Assert.That(plant, Is.Not.Zero);
+            var at = LotPoint.CellCenter(V(3, 3));
+            var far = LotPoint.CellCenter(V(5, 5));
+            foreach (var (key, undo) in new[] { (InputKey.ToolFurniture, true), (InputKey.ToolFurniture, false), (InputKey.ToolRemove, true), (InputKey.ToolFloor, true), (InputKey.ToolWall, false) })
+            {
+                // Redo を試すときは先に 1 つ戻しておき、やり直せる状態にする
+                if (!undo) { Send(flow, Intent.KeyPress(InputKey.Undo)); }
+                Send(flow, Intent.KeyPress(key), Intent.Press(at, flow.PickVersion));
+                Assert.That(flow.Dragging, Is.True, $"{key}");
+                if (key == InputKey.ToolFurniture && undo) { Assert.That(flow.CarryId, Is.EqualTo(plant)); }
+                var executed = flow.Executed;
+                Send(flow, Intent.KeyPress(undo ? InputKey.Undo : InputKey.Redo));
+                Assert.That(flow.Dragging, Is.False, $"{key} {(undo ? "Undo" : "Redo")} で取り消す");
+                Assert.That(flow.CarryId, Is.Zero);
+                var hash = b.StateHash();
+                Send(flow, Intent.Release(far, flow.PickVersion));
+                Assert.That(flow.Executed, Is.EqualTo(executed), $"{key}：離しても命令を出さない");
+                Assert.That(b.StateHash(), Is.EqualTo(hash));
+                if (undo) { Send(flow, Intent.KeyPress(InputKey.Redo)); }
+            }
+        }
+
+        /// <summary>動かしている家具を回すと、掴んだマスも一緒に回り、回転後の家具の中に留まる。4 回で元の置き場所に戻る。</summary>
+        [Test]
+        public void RotatingACarriedPieceKeepsTheGrabbedCellInside()
+        {
+            var flow = Editing(0);
+            Gesture(flow, Command.PaintFloor(V(1, 1), V(9, 9), FloorKind.Wood));
+            const int Sofa = 5;
+            Gesture(flow, Command.PlaceFurniture(Sofa, V(3, 4), 0));
+            var b = flow.Builder!;
+            var id = b.House.OccupantAt(V(5, 4));
+            var type = flow.Rules.Furniture[Sofa];
+            var cells = new System.Collections.Generic.List<Vec2i>();
+            for (var grab = 0; grab < 3; grab++)
+            {
+                var point = LotPoint.CellCenter(V(3 + grab, 4));
+                Send(flow, Intent.KeyPress(InputKey.ToolFurniture), Intent.Press(point, flow.PickVersion));
+                Assert.That(flow.CarryId, Is.EqualTo(id));
+                for (var turn = 1; turn <= 4; turn++)
+                {
+                    Send(flow, Intent.KeyPress(InputKey.Rotate));
+                    var c = flow.CommandFor(flow.DragTool, flow.DragStart, point, flow.CarryId);
+                    Assert.That(c.Rotation, Is.EqualTo(turn % 4));
+                    Footprint.Cells(type, c.From, c.Rotation, cells);
+                    Assert.That(cells, Has.Member(LotPoint.Cell(point)), $"掴んだ {grab} マス目・{turn} 回");
+                    if (turn == 4) { Assert.That(c.From, Is.EqualTo(V(3, 4)), "4 回で元に戻る"); }
+                }
+
+                Send(flow, Intent.CancelDrag());
+            }
+        }
+
+        /// <summary>操縦役が受理を確かめる記録は、キャストしても書き換えられない。設計図も渡した後の書き換えが効かない。</summary>
+        [Test]
+        public void LogsAreReadOnly()
+        {
+            var flow = Editing(0);
+            Gesture(flow, Command.PaintFloor(V(2, 2), V(4, 4), FloorKind.Wood));
+            Assert.That(flow.Log.Count, Is.EqualTo(1));
+            Assert.That(flow.Log, Is.Not.InstanceOf<System.Collections.Generic.List<CommandRecord>>());
+            Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<CommandRecord>)flow.Log).Clear());
+
+            var plan = new System.Collections.Generic.List<Command>(Blueprints.For(flow.Rules, 0));
+            var pilot = new Architect(plan);
+            plan.Clear();
+            Assert.That(pilot.Total, Is.EqualTo(Blueprints.For(flow.Rules, 0).Count), "渡した後に書き換えても変わらない");
+            Assert.That(pilot.Failures, Is.Not.InstanceOf<System.Collections.Generic.List<string>>());
+            Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<string>)pilot.Failures).Add("x"));
+        }
+
         internal static BuildFlow NewFlow() => new(new HouseConfig(), new MemorySaveStore());
 
         internal static BuildFlow Editing(int brief)

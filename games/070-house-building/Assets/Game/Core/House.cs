@@ -136,7 +136,10 @@ namespace Game.Core
             NextId = other.NextId;
         }
 
-        /// <summary>次に置く家具の番号。</summary>
+        /// <summary>家具の番号の上限。番号は 1〜これで、使い切ったら置く命令を拒否する（セーブの値も同じ範囲に限る。番号の加算は桁あふれしない）。</summary>
+        public const int MaxPieceId = 1_000_000;
+
+        /// <summary>次に置く家具の番号（1〜<see cref="MaxPieceId"/> + 1。上限 + 1 なら使い切り）。</summary>
         public int NextId { get; internal set; }
 
         /// <summary>置いた家具（番号の昇順）。</summary>

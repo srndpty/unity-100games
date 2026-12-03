@@ -25,7 +25,7 @@ namespace Game.App
     /// <summary>
     /// 遊べるかの検証（ビルド前の検証とテストで使う）。依頼ごとに、操縦役が設計図を人と同じ入力で建て、
     /// 全ての命令が記録で受理され、予算内に収まり、最後の命令の前は合格せず、申告で合格する。
-    /// 申告の前に一時停止から「保存してタイトルへ」→「続きから」で同じ家に戻り、全てを Undo すると空の家に戻る。
+    /// 申告の前に一時停止から「保存してタイトルへ」→「続きから」で同じ家に戻り、残っている履歴を全て Undo するとその分だけ前の家に戻る。
     /// </summary>
     public static class Playability
     {
@@ -37,12 +37,14 @@ namespace Game.App
             var failures = new List<string>();
             flow.StartBrief(brief);
             var b = flow.Builder!;
-            var empty = b.HouseHash();
+            // 命令ごとの家（0 は空の家）。Undo の検査は、残っている履歴の数だけ戻した家と照らす
+            var houses = new List<(uint Hash, long Spent)> { (b.HouseHash(), b.Spent) };
             var pilot = new Architect(plan);
             while (!pilot.Done)
             {
                 if (pilot.Next == plan.Count - 1 && b.Evaluate().Passed) { failures.Add("最後の命令の前に合格しています"); }
                 pilot.Step(flow);
+                houses.Add((b.HouseHash(), b.Spent));
             }
 
             failures.AddRange(pilot.Failures);
@@ -73,10 +75,16 @@ namespace Game.App
 
             if (flow.Builder.HouseHash() != built) { failures.Add("読み込んだ家が保存した家と違います"); }
 
-            // 全てを Undo すると空の家（読み込んだ家は履歴がないので、元の Builder で確かめる）
+            // 残っている履歴を全て Undo すると、その分だけ前の家に戻る（履歴の上限で古い分は捨てるのが仕様。
+            // 上限が設計図の命令数以上の既定の設定では空の家まで戻ることを、テストで別に確かめる）。読み込んだ家は履歴がないので、元の Builder で確かめる
             var undo = b.Clone();
-            while (undo.Undo()) { }
-            if (undo.HouseHash() != empty || undo.Spent != 0) { failures.Add($"全て取り消しても空の家に戻りません（費用 {undo.Spent}）"); }
+            var undone = 0;
+            while (undo.Undo()) { undone++; }
+            var expected = houses[houses.Count - 1 - undone];
+            if (undone != Math.Min(houses.Count - 1, flow.Rules.HistoryLimit) || undo.HouseHash() != expected.Hash || undo.Spent != expected.Spent)
+            {
+                failures.Add($"取り消せる {undone} 件を戻しても、その前の家に戻りません（費用 {undo.Spent} / {expected.Spent}）");
+            }
 
             // 申告
             Send(flow, Intent.KeyPress(InputKey.Confirm));

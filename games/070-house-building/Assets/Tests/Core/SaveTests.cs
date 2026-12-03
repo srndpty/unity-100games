@@ -107,6 +107,36 @@ namespace Game.Core.Tests
             AssertRefused(Resign(nine, "", ""), SaveErrorKind.Invalid, "floor");
         }
 
+        [Test]
+        public void PieceIdsStopAtTheLimitWithoutOverflow()
+        {
+            var good = HouseSaveCodec.Encode(Saved());
+            var max = House.MaxPieceId;
+
+            // 使い切ったセーブ（次の番号が上限 + 1）は読めるが、置く命令は家・費用・履歴・ハッシュを変えずに拒否する
+            Assert.That(HouseSaveCodec.TryDecode(HouseRules.Default, Resign(good, "next=9", $"next={max + 1}"), out var full, out var error), Is.True, error?.Message);
+            Assert.That(full!.House.NextId, Is.EqualTo(max + 1));
+            AssertRejectedUnchanged(full, Command.PlaceFurniture(Kind("観葉植物"), V(7, 3), 0), Refusal.NoMoreIds);
+
+            // 保存と読み込みの往復でも同じ
+            Assert.That(HouseSaveCodec.TryDecode(HouseRules.Default, HouseSaveCodec.Encode(full), out var again, out error), Is.True, error?.Message);
+            Assert.That((again!.House.NextId, again.HouseHash()), Is.EqualTo((max + 1, full.HouseHash())));
+
+            // 上限ちょうどなら 1 つ置けて（番号は上限）、次は拒否。番号は重ならない
+            Assert.That(HouseSaveCodec.TryDecode(HouseRules.Default, Resign(good, "next=9", $"next={max}"), out var last, out error), Is.True, error?.Message);
+            Ok(last!, Command.PlaceFurniture(Kind("観葉植物"), V(7, 3), 0));
+            Assert.That(last!.House.OccupantAt(V(7, 3)), Is.EqualTo(max));
+            Assert.That(last.House.NextId, Is.EqualTo(max + 1));
+            AssertRejectedUnchanged(last, Command.PlaceFurniture(Kind("照明スタンド"), V(9, 2), 0), Refusal.NoMoreIds);
+            Assert.That(last.Undo(), Is.True);
+            Assert.That(last.House.NextId, Is.EqualTo(max), "取り消すと番号も戻る");
+
+            // 範囲の外の番号は読まない（桁あふれする int.MaxValue も）
+            AssertRefused(Resign(good, "next=9", $"next={max + 2}"), SaveErrorKind.Invalid, "next");
+            AssertRefused(Resign(good, "next=9", $"next={int.MaxValue}"), SaveErrorKind.Invalid, "next");
+            AssertRefused(Resign(good, "piece.0=1,", $"piece.0={max + 1},"), SaveErrorKind.Invalid, "家具 1");
+        }
+
         private static void AssertRefused(string text, SaveErrorKind kind, string mentions)
         {
             Assert.That(HouseSaveCodec.TryDecode(HouseRules.Default, text, out var b, out var error), Is.False, mentions);

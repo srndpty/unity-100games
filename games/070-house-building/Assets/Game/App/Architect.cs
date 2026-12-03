@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Game.Core;
 using IntGeometry;
 
@@ -12,27 +13,31 @@ namespace Game.App
     /// </summary>
     public sealed class Architect
     {
-        private readonly IReadOnlyList<Command> _plan;
+        private readonly Command[] _plan;
         private readonly List<string> _failures = new();
+        private readonly ReadOnlyCollection<string> _failuresView;
 
         public Architect(IReadOnlyList<Command> plan)
         {
-            _plan = plan ?? throw new ArgumentNullException(nameof(plan));
+            // 渡されたリストを後から書き換えられても、建てる命令は変わらない（012）
+            _plan = new List<Command>(plan ?? throw new ArgumentNullException(nameof(plan))).ToArray();
+            _failuresView = _failures.AsReadOnly();
         }
 
         /// <summary>次に建てる設計図の命令の番号。</summary>
         public int Next { get; private set; }
 
-        public bool Done => Next >= _plan.Count;
+        public bool Done => Next >= _plan.Length;
 
-        public int Total => _plan.Count;
+        public int Total => _plan.Length;
 
         /// <summary>送った命令・記録で受理を確かめた命令の数。</summary>
         public int Sent { get; private set; }
 
         public int Confirmed { get; private set; }
 
-        public IReadOnlyList<string> Failures => _failures;
+        /// <summary>確かめられなかった命令（読み取り専用の窓口。キャストしても書き換えられない、012）。</summary>
+        public IReadOnlyList<string> Failures => _failuresView;
 
         /// <summary>全ての命令を建てる（編集中の Flow で）。</summary>
         public void BuildAll(BuildFlow flow)
@@ -48,7 +53,7 @@ namespace Game.App
             if (flow.Screen != FlowScreen.Editing || flow.Builder == null)
             {
                 _failures.Add($"{Next + 1} 手目：編集中ではありません（{flow.Screen}）");
-                Next = _plan.Count;
+                Next = _plan.Length;
                 return false;
             }
 

@@ -49,7 +49,7 @@ namespace Game.Core
             if (!SaveLines.TryOpen(text, Kind, Version, rules.Fingerprint, out var map, out error)) { return false; }
             if (!SaveLines.TryInt(map, "brief", 0, rules.Briefs.Count - 1, out var brief, out error)) { return false; }
             if (!SaveLines.TryLong(map, "spent", out var spent, out error)) { return false; }
-            if (!SaveLines.TryInt(map, "next", 1, int.MaxValue, out var next, out error)) { return false; }
+            if (!SaveLines.TryInt(map, "next", 1, House.MaxPieceId + 1, out var next, out error)) { return false; }
             if (!SaveLines.TryInt(map, "pieces", 0, Lot.CellCount, out var count, out error)) { return false; }
             if (!Digits(map, "floor", Lot.CellCount, (int)FloorKind.Tatami, out var floor, out error)) { return false; }
             if (!Digits(map, "edges", Lot.EdgeCount, (int)EdgeFill.Window, out var edges, out error)) { return false; }
@@ -71,7 +71,7 @@ namespace Game.Core
                     }
                 }
 
-                if (v[0] < 1) { return SaveLines.Fail(SaveErrorKind.Invalid, $"家具 {i + 1} の番号 {v[0]} は 1 以上", out error); }
+                if (v[0] < 1 || v[0] > House.MaxPieceId) { return SaveLines.Fail(SaveErrorKind.Invalid, $"家具 {i + 1} の番号 {v[0]} は 1〜{House.MaxPieceId}", out error); }
                 pieces.Add(new Piece(v[0], v[1], new Vec2i(v[2], v[3]), v[4]));
             }
 

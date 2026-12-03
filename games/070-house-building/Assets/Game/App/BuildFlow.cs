@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Game.Core;
 using IntGeometry;
 using SaveText;
@@ -120,6 +121,7 @@ namespace Game.App
         private readonly ISaveStore _store;
         private readonly Queue<Intent> _intents = new();
         private readonly List<CommandRecord> _log = new();
+        private readonly ReadOnlyCollection<CommandRecord> _logView;
         private double _focusRegainedAt = double.NaN;
         private int _dragVersion;
         private Vec2i _carryOffset;
@@ -129,6 +131,7 @@ namespace Game.App
 
         public BuildFlow(HouseConfig config, ISaveStore store, FlowSettings? settings = null)
         {
+            _logView = _log.AsReadOnly();
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
             settings ??= new FlowSettings();
             var errors = new List<string>();
@@ -203,7 +206,8 @@ namespace Game.App
 
         public Refusal LastRefusal { get; private set; }
 
-        public IReadOnlyList<CommandRecord> Log => _log;
+        /// <summary>実行した命令の記録（読み取り専用の窓口。操縦役が受理を確かめる証拠なので、キャストしても書き換えられない、012）。</summary>
+        public IReadOnlyList<CommandRecord> Log => _logView;
 
         public CommandRecord? Find(int index)
         {
@@ -479,6 +483,14 @@ namespace Game.App
 
         private void Rotate()
         {
+            // 動かしている家具は、掴んだマスも家具と一緒に時計回りに回す：回転前の幅 w で (x, y) → (y, w − 1 − x)。
+            // 掴んだマスが回転後の家具の中に留まり、4 回で元に戻る。
+            if (Dragging && CarryId != 0 && Builder != null && Builder.House.TryGetPiece(CarryId, out var carried))
+            {
+                var w = Footprint.Size(Rules.Furniture[carried.Kind], Rotation).X;
+                _carryOffset = new Vec2i(_carryOffset.Y, w - 1 - _carryOffset.X);
+            }
+
             Rotation = (Rotation + 1) % 4;
             Cues.Cursor++;
             Version++;
@@ -519,6 +531,8 @@ namespace Game.App
 
         private void Undo()
         {
+            // 家が変わるので、押した時点の家を前提にしたドラッグ（動かす家具・撤去の対象・線の始点）は取り消す
+            EndDrag();
             var b = Builder!;
             if (!b.Undo())
             {
@@ -533,6 +547,7 @@ namespace Game.App
 
         private void Redo()
         {
+            EndDrag();
             var b = Builder!;
             if (!b.Redo())
             {

@@ -404,8 +404,13 @@ namespace Game.Core
                         if (c.PieceId != 0)
                         {
                             // 読み込みで番号を決めて置く。
-                            if (c.PieceId < 1 || _house.TryGetPiece(c.PieceId, out _)) { return Refusal.Unknown; }
+                            if (c.PieceId < 1 || c.PieceId > House.MaxPieceId || _house.TryGetPiece(c.PieceId, out _)) { return Refusal.Unknown; }
                             id = c.PieceId;
+                        }
+                        else if (id > House.MaxPieceId)
+                        {
+                            // 番号を使い切った：状態を変える前に拒否する（id + 1 が桁あふれして番号が重なるのを防ぐ）
+                            return Refusal.NoMoreIds;
                         }
 
                         added = new Piece(id, c.Furniture, c.From, c.Rotation);

@@ -31,6 +31,34 @@ namespace Game.App.Tests
             Assert.That(r.Budget * 10, Is.InRange(r.Spent * 12, r.Spent * 15), $"費用 {r.Spent} に予算 {r.Budget}");
         }
 
+        /// <summary>
+        /// 遊べるかの検証は「残っている履歴を正しく戻せる」だけを見る：取り消しの上限が設計図より少ない設定（古い履歴を捨てるのは仕様）でも通る。
+        /// </summary>
+        [Test]
+        public void SmallHistoryLimitIsStillPlayable()
+        {
+            var errors = Playability.Check(new HouseConfig { HistoryLimit = 5 });
+            Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors));
+        }
+
+        /// <summary>既定の上限（200）は設計図の命令数より多いので、設計図を全て取り消すと空の家に戻る（既定設定の回帰）。</summary>
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void DefaultHistoryUndoesEveryBlueprintToEmpty(int brief)
+        {
+            var rules = HouseRules.Default;
+            var plan = Blueprints.For(rules, brief);
+            Assert.That(rules.HistoryLimit, Is.GreaterThanOrEqualTo(plan.Count));
+            var b = new Builder(rules, brief);
+            var empty = b.HouseHash();
+            foreach (var c in plan) { Assert.That(b.Apply(c), Is.EqualTo(Refusal.None)); }
+            var undone = 0;
+            while (b.Undo()) { undone++; }
+            Assert.That(undone, Is.EqualTo(plan.Count));
+            Assert.That((b.HouseHash(), b.Spent), Is.EqualTo((empty, 0L)));
+        }
+
         [Test]
         public void FinalHousesAreFixed()
         {

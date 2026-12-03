@@ -166,19 +166,71 @@ namespace Game.Core
             return new RoomMap(roomOf, rooms, entrances);
         }
 
-        /// <summary>
-        /// 種類：寝室＝ベッド、台所＝コンロ・流し台・冷蔵庫、浴室＝トイレと（浴槽か洗面台）、居間＝ソファとテレビ台。1 つの部屋が複数を兼ねうる。
-        /// </summary>
+        /// <summary>種類は <see cref="RoomDefinition"/> の条件で決める。1 つの部屋が複数を兼ねうる。</summary>
         private static RoomKind KindsOf(Room r)
         {
-            bool Has(FurnitureTag t) => (r.Tags & (1 << (int)t)) != 0;
             var k = RoomKind.None;
-            if (r.Sleeps > 0) { k |= RoomKind.Bedroom; }
-            if (Has(FurnitureTag.Stove) && Has(FurnitureTag.Sink) && Has(FurnitureTag.Fridge)) { k |= RoomKind.Kitchen; }
-            if (Has(FurnitureTag.Toilet) && (Has(FurnitureTag.Bath) || Has(FurnitureTag.Washbasin))) { k |= RoomKind.Bathroom; }
-            if (Has(FurnitureTag.Sofa) && Has(FurnitureTag.Television)) { k |= RoomKind.Living; }
+            foreach (var kind in RoomDefinition.Kinds)
+            {
+                if (RoomDefinition.Satisfied(kind, r.Has)) { k |= kind; }
+            }
+
             return k;
         }
+    }
+
+    /// <summary>
+    /// 部屋の種類の成立条件（判定と、要件の説明で足りない家具を挙げるのが同じ表を使う）。種類ごとに「要るもの」の並びで、
+    /// 要るもの 1 つは役割の候補のどれか 1 つがあればよい：寝室＝ベッド、台所＝コンロ∧流し台∧冷蔵庫、浴室＝トイレ∧（浴槽∨洗面台）、居間＝ソファ∧テレビ台。
+    /// ベッドの役割は寝られる人数 1 以上と設定の検証で結びついている。
+    /// </summary>
+    public static class RoomDefinition
+    {
+        private static readonly IReadOnlyList<IReadOnlyList<FurnitureTag>> _bedroom = Parts(new[] { FurnitureTag.Bed });
+        private static readonly IReadOnlyList<IReadOnlyList<FurnitureTag>> _kitchen = Parts(new[] { FurnitureTag.Stove }, new[] { FurnitureTag.Sink }, new[] { FurnitureTag.Fridge });
+        private static readonly IReadOnlyList<IReadOnlyList<FurnitureTag>> _bathroom = Parts(new[] { FurnitureTag.Toilet }, new[] { FurnitureTag.Bath, FurnitureTag.Washbasin });
+        private static readonly IReadOnlyList<IReadOnlyList<FurnitureTag>> _living = Parts(new[] { FurnitureTag.Sofa }, new[] { FurnitureTag.Television });
+
+        /// <summary>種類の並び（表示の順）。</summary>
+        public static IReadOnlyList<RoomKind> Kinds { get; } = Array.AsReadOnly(new[] { RoomKind.Bedroom, RoomKind.Kitchen, RoomKind.Bathroom, RoomKind.Living });
+
+        /// <summary>種類 <paramref name="kind"/> に要るもの。内側の並びは候補（どれか 1 つでよい）。</summary>
+        public static IReadOnlyList<IReadOnlyList<FurnitureTag>> PartsOf(RoomKind kind) => kind switch
+        {
+            RoomKind.Bedroom => _bedroom,
+            RoomKind.Kitchen => _kitchen,
+            RoomKind.Bathroom => _bathroom,
+            RoomKind.Living => _living,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+        /// <summary>役割の有無 <paramref name="has"/> で、要るものが全て揃うか。</summary>
+        public static bool Satisfied(RoomKind kind, Func<FurnitureTag, bool> has)
+        {
+            if (has == null) { throw new ArgumentNullException(nameof(has)); }
+            foreach (var part in PartsOf(kind))
+            {
+                if (!Present(part, has)) { return false; }
+            }
+
+            return true;
+        }
+
+        /// <summary>要るもの 1 つ（候補のどれか）があるか。</summary>
+        public static bool Present(IReadOnlyList<FurnitureTag> part, Func<FurnitureTag, bool> has)
+        {
+            if (part == null) { throw new ArgumentNullException(nameof(part)); }
+            if (has == null) { throw new ArgumentNullException(nameof(has)); }
+            foreach (var t in part)
+            {
+                if (has(t)) { return true; }
+            }
+
+            return false;
+        }
+
+        private static ReadOnlyCollection<IReadOnlyList<FurnitureTag>> Parts(params FurnitureTag[][] parts) =>
+            Array.AsReadOnly(Array.ConvertAll(parts, p => (IReadOnlyList<FurnitureTag>)Array.AsReadOnly(p)));
     }
 
     /// <summary>要件 1 つの合否。<see cref="Actual"/> は要件ごとの実際の数（部屋の数・人数・満たさない部屋の数）。</summary>

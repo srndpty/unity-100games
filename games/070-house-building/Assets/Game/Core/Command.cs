@@ -84,6 +84,9 @@ namespace Game.Core
         /// <summary>扉の前のマスに家具がある。</summary>
         BlocksDoor,
 
+        /// <summary>家具の番号を使い切った（<see cref="House.MaxPieceId"/> まで）。</summary>
+        NoMoreIds,
+
         /// <summary>予算を超える。</summary>
         OverBudget,
     }
