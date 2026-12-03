@@ -9,7 +9,8 @@ namespace Game.Unity
     /// タイル帳（<see cref="HidamariAtlas"/>）の四角形を 1 つの Mesh でまとめて描く層。容量ぶんの頂点を最初に用意し、使わない四角形は大きさ 0 にする
     /// （<c>SetVertices</c> に配列をそのまま渡す、027）。bounds は地図の全体に 1 度だけ置く（040）。毎フレーム割り当てない。
     /// Sprites/Default のマテリアルを MeshRenderer で使うので、<c>_RendererColor</c> と <c>_Flip</c> を明示的に渡す（030）。
-    /// 作った Mesh は <see cref="OnDestroy"/> で破棄する。
+    /// 作った Mesh は <see cref="OnDestroy"/> で破棄する。編集時の初期表示は <see cref="BakeInto"/> で保存用の Mesh に写し、
+    /// MeshFilter はその Mesh を指して保存される（実行時は <see cref="Awake"/> で自分の Mesh に差し替える）。
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class QuadLayer : MonoBehaviour
@@ -35,13 +36,40 @@ namespace Game.Unity
 
         private void Awake() => Allocate();
 
-        private void OnDestroy()
+        private void OnDestroy() => ReleaseMesh();
+
+        private void ReleaseMesh()
         {
-            if (_mesh != null)
-            {
-                Destroy(_mesh);
-                _mesh = null;
-            }
+            if (_mesh == null) { return; }
+            if (Application.isPlaying) { Destroy(_mesh); }
+            else { DestroyImmediate(_mesh); }
+            _mesh = null;
+        }
+
+        /// <summary>
+        /// 今描いた四角形だけを <paramref name="target"/> に写し、MeshFilter をそれに向けて自分の Mesh を破棄する（編集時の初期表示を焼く）。
+        /// </summary>
+        public void BakeInto(Mesh target)
+        {
+            if (target == null) { throw new ArgumentNullException(nameof(target)); }
+            if (_mesh == null) { throw new InvalidOperationException($"{name} はまだ描いていません"); }
+            var n = _used * 4;
+            var vertices = new Vector3[n];
+            var uvs = new Vector2[n];
+            var colors = new Color32[n];
+            Array.Copy(_vertices, vertices, n);
+            Array.Copy(_uvs, uvs, n);
+            Array.Copy(_colors, colors, n);
+            var triangles = new int[_used * 6];
+            Array.Copy(_mesh.triangles, triangles, triangles.Length);
+            target.Clear();
+            target.SetVertices(vertices);
+            target.SetUVs(0, uvs);
+            target.SetColors(colors);
+            target.SetTriangles(triangles, 0, false);
+            target.bounds = _mesh.bounds;
+            GetComponent<MeshFilter>().sharedMesh = target;
+            ReleaseMesh();
         }
 
         private void Allocate()

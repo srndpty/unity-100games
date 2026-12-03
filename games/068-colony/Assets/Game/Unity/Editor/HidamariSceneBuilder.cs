@@ -18,7 +18,13 @@ namespace Game.Unity.Editor
     {
         public const string ScenePath = "Assets/Scenes/Hidamari.unity";
         private const string UnityRoot = "Assets/Game/Unity/";
-        private const string PrefabPath = UnityRoot + "Prefabs/HidamariStage.prefab";
+        public const string PrefabPath = UnityRoot + "Prefabs/HidamariStage.prefab";
+
+        /// <summary>
+        /// Stage の 4 層の初期表示の Mesh（試合の始めの状態を焼いたもの）。1 つのアセットに 4 つ持つ。
+        /// メインのアセットは Unity がファイル名に改名するので最初の層（設備）とし、残りは層の名前の副アセットで探す。
+        /// </summary>
+        public const string PreviewPath = UnityRoot + "Prefabs/HidamariStagePreview.asset";
         private const string MaterialPath = HidamariArtGenerator.ArtDir + "Atlas.mat";
         private const string Prefix = "Hidamari";
 
@@ -47,6 +53,7 @@ namespace Game.Unity.Editor
             material.mainTexture = HidamariArtGenerator.LoadAtlas();
             EditorUtility.SetDirty(material);
             BuildStagePrefab();
+            BakeStartPreview(Required<HidamariSettings>(HidamariBuildCheck.SettingsPath));
             LoadOrCreate(UnityRoot + "UI/HidamariPanelSettings.asset", () =>
             {
                 var ps = ScriptableObject.CreateInstance<PanelSettings>();
@@ -178,6 +185,53 @@ namespace Game.Unity.Editor
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// 試合の始めの状態（設定アセットの規則、シード 0。木・初期の山・住民の位置はシードに依らない）を Stage の 4 層に描き、
+        /// 描いた四角形だけを <see cref="PreviewPath"/> の Mesh に写して Prefab の MeshFilter から指す。プレイ前の Scene ビューで配置が見える。
+        /// 生成物なので毎回焼き直す（Mesh は名前で探して中身を入れ替え、参照の GUID を保つ）。
+        /// </summary>
+        public static void BakeStartPreview(HidamariSettings settings)
+        {
+            var run = new Game.Core.ColonyRun(Game.Core.ColonyRules.Create(settings.ToConfig()), 0);
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                var stage = root.GetComponent<HidamariStage>();
+                stage.ShowStart(run);
+                var layers = new[] { stage.Structures, stage.Things, stage.Night, stage.Marks };
+                for (var i = 0; i < layers.Length; i++) { layers[i].BakeInto(PreviewMesh(layers[i].name, i == 0)); }
+
+                AssetDatabase.SaveAssets();
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static Mesh PreviewMesh(string layer, bool main)
+        {
+            var existing = AssetDatabase.LoadMainAssetAtPath(PreviewPath);
+            if (main)
+            {
+                if (existing is Mesh first) { return first; }
+                if (existing != null) { throw new InvalidOperationException($"{PreviewPath} のメインのアセットが Mesh ではありません"); }
+                var created = new Mesh { name = layer };
+                AssetDatabase.CreateAsset(created, PreviewPath);
+                return created;
+            }
+
+            foreach (var o in AssetDatabase.LoadAllAssetRepresentationsAtPath(PreviewPath))
+            {
+                if (o is Mesh m && m.name == layer) { return m; }
+            }
+
+            var mesh = new Mesh { name = layer };
+            AssetDatabase.AddObjectToAsset(mesh, PreviewPath);
+            return mesh;
         }
 
         private static T LoadOrCreate<T>(string path, Func<T> factory)

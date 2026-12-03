@@ -11,6 +11,8 @@ namespace Game.Unity
     /// 毎フレーム Core の状態をそのまま描く（補間しない）。部品の数はマス数から決めた容量で足り、実行時に GameObject を作らない。
     /// 設備の層には区画・完成した設備・設計図（青く透ける）、物の層には木・作物・物の山・住民（運んでいる物・眠り・飢えの印・選んだ印）、
     /// 夜の層には明かりの届かないマスの暗がり、印の層には伐採の印・建設と作業の進みの棒・置く／取消のプレビュー・マウスの下の枠を描く。
+    /// プレイ前の Scene ビューでも配置が見えるよう、シーン生成が試合の始めの状態（<see cref="ShowStart"/>）を 4 層の Mesh に焼いて Prefab に保存する。
+    /// 実行時は各層が自分の Mesh に差し替えて描く。
     /// </summary>
     public sealed class HidamariStage : MonoBehaviour
     {
@@ -108,6 +110,14 @@ namespace Game.Unity
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var run = flow.Screen == FlowScreen.Title || flow.Screen == FlowScreen.HowTo ? null : flow.Run;
+            Draw(run, flow, flow.Selected, hover);
+        }
+
+        /// <summary>試合の始めの状態を、選択・プレビュー・マウスの枠なしで描く（シーン生成が Prefab に焼く初期表示）。</summary>
+        public void ShowStart(ColonyRun run) => Draw(run ?? throw new ArgumentNullException(nameof(run)), null, -1, -1);
+
+        private void Draw(ColonyRun? run, ColonyFlow? flow, int selected, int hover)
+        {
             _structures!.Begin();
             _things!.Begin();
             _night!.Begin();
@@ -121,8 +131,8 @@ namespace Game.Unity
                     if (run.IsNight && !run.LitByTorch(cell)) { _night.Add(Center(map, cell), Vector2.one, HidamariAtlas.Solid, NightShade); }
                 }
 
-                for (var i = 0; i < run.ColonistCount; i++) { ShowColonist(run, run.ColonistAt(i), i == flow.Selected); }
-                ShowPreview(flow, run, hover);
+                for (var i = 0; i < run.ColonistCount; i++) { ShowColonist(run, run.ColonistAt(i), i == selected); }
+                if (flow != null) { ShowPreview(flow, run, hover); }
                 if (map.IsCell(hover)) { _marks.Add(Center(map, hover), Vector2.one, HidamariAtlas.Frame, HoverFrame); }
             }
 

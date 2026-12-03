@@ -2,7 +2,7 @@
 
 仕様書：[plan/games/068-colony.md](../../plan/games/068-colony.md)　実装計画：[plan/games/068-colony-implementation.md](../../plan/games/068-colony-implementation.md)
 
-状態：検証待ち（セッション 4：検証まで。人間の試遊を待つ）。検証の記録は [evidence/README.md](evidence/README.md)。
+状態：完了（2026-12-03 動作承認。コードレビュー対応の後）。振り返り：[retrospective.md](retrospective.md)。検証の記録は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
@@ -153,7 +153,7 @@ dev capture 068  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 | App | `ColonyFlow`（画面の流れ・時刻付きの意図の列・速さ（停止・1 倍・3 倍）・ドラッグ・優先度表のクリック・命令の記録）、`Intent`（入力の意図）、`Texts`（名前と行動理由の文）、`Plans`（既定の地図に対する指示の計画）、`Playability`（ビルド前の遊べるかの検証）、`Overseer`（操縦役：計画を人と同じ入力で送り、命令の記録で照合する） |
 
-| Unity | `HidamariGame`（入力を時刻付きの意図に・Flow を毎フレーム進める・描画の反映）、`HidamariStage`（Prefab：地面の 1 枚絵と、設備・物・夜・印の 4 つの四角形の層）、`QuadLayer`・`HidamariAtlas`（タイル帳の四角形を 1 つの Mesh で描く）、`HidamariHud`（UI Toolkit の HUD・右の住民の札と優先度表・メニュー）、`HidamariAudio`（出来事の数の差から短い効果音）、`HidamariSettings`（設定アセット）、`HidamariCaptureScenario`（撮影台本）、Editor の `HidamariArtGenerator`（絵の生成）・`HidamariSceneBuilder`（Prefab・シーンの生成）・`HidamariBuildCheck`（ビルド前の検証） |
+| Unity | `HidamariGame`（入力を時刻付きの意図に・Flow を毎フレーム進める・描画の反映）、`HidamariStage`（Prefab：地面の 1 枚絵と、設備・物・夜・印の 4 つの四角形の層。プレイ前の Scene ビューでも配置が見えるよう、試合の始めの状態を焼いた Mesh（`Prefabs/HidamariStagePreview.asset`）を指して保存し、実行時は各層が自分の Mesh に差し替える）、`QuadLayer`・`HidamariAtlas`（タイル帳の四角形を 1 つの Mesh で描く）、`HidamariHud`（UI Toolkit の HUD・右の住民の札と優先度表・メニュー）、`HidamariAudio`（出来事の数の差から短い効果音）、`HidamariSettings`（設定アセット）、`HidamariCaptureScenario`（撮影台本）、Editor の `HidamariArtGenerator`（絵の生成）・`HidamariSceneBuilder`（Prefab・シーンの生成）・`HidamariBuildCheck`（ビルド前の検証） |
 
 ### 描画（Unity）
 
