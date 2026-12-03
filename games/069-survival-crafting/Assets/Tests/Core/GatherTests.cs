@@ -221,6 +221,67 @@ namespace Game.Core.Tests
             Assert.That(run.Violations(), Is.Empty);
         }
 
+        /// <summary>くべる先は手の届く火のうち燃料が上限でない一番近い火。上限の火が一番近くても、届く別の火にくべられる（レビュー P2-4）。</summary>
+        [Test]
+        public void FeedingSkipsAFullFireForAnotherWithinReach()
+        {
+            var run = Lab.Run();
+            run.Stand(5, 4, Facing.Down);
+            var near = Lab.Cell(run, 5, 3);
+            var other = Lab.Cell(run, 7, 4);
+            var far = Lab.Cell(run, 5, 1);
+            var max = run.Rules.FireMaxFuel(FireKind.Campfire);
+            run.SetFire(near, FireKind.Campfire, max);
+            run.SetFire(far, FireKind.Campfire, 0);
+            run.Give(ItemKind.Twig, 5);
+            Lab.AssertRejectedUnchanged(run, SurvivalCommand.Use(0, ItemKind.Twig), Reject.FireFull);
+
+            run.SetFire(other, FireKind.Campfire, 10);
+            Assert.That(run.FeedTarget(), Is.EqualTo(other));
+            Assert.That(run.Apply(SurvivalCommand.Use(0, ItemKind.Twig)), Is.EqualTo(Outcome.Ok));
+            Assert.That(run.FuelAt(other), Is.EqualTo(10 + run.Rules.FuelValue(ItemKind.Twig)));
+            Assert.That(run.FuelAt(near), Is.EqualTo(max));
+            Assert.That(run.FuelAt(far), Is.Zero, "手の届かない火にはくべない");
+
+            run.SetFire(near, FireKind.Campfire, max - 1);
+            Assert.That(run.FeedTarget(), Is.EqualTo(near), "上限でなくなれば一番近い火");
+            Assert.That(run.Violations(), Is.Empty);
+        }
+
+        /// <summary>明かりを変える命令（火を置く・くべる・たいまつを灯す）は Tick を進めずに明かりの版を進め、他の命令と拒否は進めない（レビュー P1-1）。</summary>
+        [Test]
+        public void LightingVersionMovesWithCommandsThatChangeTheLight()
+        {
+            var run = Lab.Run();
+            run.Stand(5, 4, Facing.Down);
+            run.Give(ItemKind.Log, 4);
+            run.Give(ItemKind.Twig, 9);
+            run.Give(ItemKind.Grass, 4);
+            run.Give(ItemKind.Berry, 2);
+            run.SetBody(run.Health, 100);
+            var tick = run.Tick;
+            var v = run.LightingVersion;
+
+            Assert.That(run.Apply(SurvivalCommand.Craft(4)), Is.EqualTo(Outcome.Ok), "焚火");
+            Assert.That(run.LightingVersion, Is.EqualTo(++v));
+            Assert.That(run.IsLit(run.PlayerCenter), Is.True);
+
+            Assert.That(run.Apply(SurvivalCommand.Use(Lab.SlotOf(run, ItemKind.Twig), ItemKind.Twig)), Is.EqualTo(Outcome.Ok), "くべる");
+            Assert.That(run.LightingVersion, Is.EqualTo(++v));
+
+            Assert.That(run.Apply(SurvivalCommand.Craft(3)), Is.EqualTo(Outcome.Ok), "たいまつを作るだけでは明かりは変わらない");
+            Assert.That(run.LightingVersion, Is.EqualTo(v));
+            Assert.That(run.Apply(SurvivalCommand.Use(Lab.SlotOf(run, ItemKind.Torch), ItemKind.Torch)), Is.EqualTo(Outcome.Ok), "灯す");
+            Assert.That(run.LightingVersion, Is.EqualTo(++v));
+
+            Assert.That(run.Apply(SurvivalCommand.Use(Lab.SlotOf(run, ItemKind.Berry), ItemKind.Berry)), Is.EqualTo(Outcome.Ok), "食べる");
+            Assert.That(run.LightingVersion, Is.EqualTo(v));
+            Lab.AssertRejectedUnchanged(run, SurvivalCommand.Craft(4), Reject.FrontBlocked);
+            Assert.That(run.LightingVersion, Is.EqualTo(v));
+            Assert.That(run.Clone().LightingVersion, Is.EqualTo(v));
+            Assert.That(run.Tick, Is.EqualTo(tick), "どれも Tick を進めない");
+        }
+
         [Test]
         public void NearestFireIsChosenAndTiesGoToFirstPlaced()
         {

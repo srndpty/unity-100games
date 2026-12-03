@@ -10,7 +10,7 @@ namespace Game.Unity
     /// <summary>
     /// 闇のオーバーレイ。地図を 1 マス <see cref="Sub"/> × <see cref="Sub"/> に分けた小さなテクスチャの各画素の中心を Core の
     /// <see cref="SurvivalRun.IsLit"/> で判定し、<see cref="Alpha"/> の濃さで塗る（規則と描画で同じ関数、068）。双線形の補間で縁がなめらかになる。
-    /// テクスチャと Mesh は実行時に作り、<see cref="OnDestroy"/> で破棄する。Tick と試合が変わったときだけ塗り直す。
+    /// テクスチャと Mesh は実行時に作り、<see cref="OnDestroy"/> で破棄する。試合・Tick・命令による明かりの変化（Tick を進めない）のどれかが変わったときだけ塗り直す。
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class DarknessLayer : MonoBehaviour
@@ -26,6 +26,7 @@ namespace Game.Unity
         private SurvivalRun? _paintedRun;
         private long _paintedTick = -1;
         private int _paintedSerial = -1;
+        private int _paintedLighting = -1;
 
         public MeshRenderer Renderer => GetComponent<MeshRenderer>();
 
@@ -91,15 +92,17 @@ namespace Game.Unity
             Renderer.SetPropertyBlock(block);
         }
 
-        /// <summary>試合 <paramref name="run"/>（null なら闇なし）を塗る。同じ試合の同じ Tick なら塗り直さない。</summary>
+        /// <summary>試合 <paramref name="run"/>（null なら闇なし）を塗る。同じ試合・同じ Tick・同じ明かりの版（<see cref="SurvivalRun.LightingVersion"/>）なら塗り直さない。</summary>
         public void Paint(SurvivalRun? run, int serial)
         {
             Allocate();
             var tick = run?.Tick ?? -1;
-            if (ReferenceEquals(run, _paintedRun) && tick == _paintedTick && serial == _paintedSerial) { return; }
+            var lighting = run?.LightingVersion ?? -1;
+            if (ReferenceEquals(run, _paintedRun) && tick == _paintedTick && serial == _paintedSerial && lighting == _paintedLighting) { return; }
             _paintedRun = run;
             _paintedTick = tick;
             _paintedSerial = serial;
+            _paintedLighting = lighting;
             Paints++;
             var phase = run?.Phase ?? DayPhase.Day;
             if (run == null || phase == DayPhase.Day)

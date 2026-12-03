@@ -22,13 +22,21 @@ namespace Game.App
     /// <summary>
     /// 操縦役。人と同じ意図（移動キーの押下と解放・E・数字キー・枠のクリック）だけを Flow に送る。
     /// 毎 Tick <see cref="Drive"/> を呼んでから Flow の Tick を 1 つ進める。
-    /// 命令は「Flow が受理した」と「期待した事後条件（採れた・作れた・食べた・くべた）が起きた」を分けて確かめ、外れたら理由を <see cref="Failures"/> に残す（061・067）。
+    /// 命令は Flow の記録（<see cref="SurvivalFlow.Log"/>）で「送った命令そのものが、この試合で、狙ったマスに受理された」を確かめ、
+    /// 次に「期待した事後条件（採れた・作れた・食べた・くべた）が起きた」を確かめる。外れたら理由を <see cref="Failures"/> に残す（061・067）。
+    /// 試合が終わって確かめられなかった事後条件は失敗と分けて <see cref="Unresolved"/> に数える。数と記録は試合ごとに 0 から。
     /// 移動はマスの中心を結ぶ経路（4 近傍の幅優先探索）を、ずれの小さい軸から合わせて 1 軸ずつ進む（056）。
     /// </summary>
     public sealed class Wayfarer
     {
         /// <summary>夜の前に野営地へ戻り始める余裕（Tick）。</summary>
         public const int PrepTicks = 700;
+
+        /// <summary>行けなかった（目当て, 立つマス）の組を避ける Tick。</summary>
+        public const int AvoidTicks = 600;
+
+        /// <summary>動けないとみなすまでの、位置が変わらない判断の回数。</summary>
+        public const int StuckLimit = 45;
 
         /// <summary>操縦役のキーの番号（人のキーと区別する）。</summary>
         public const int PilotKey = 9;
@@ -41,15 +49,17 @@ namespace Game.App
 
         private readonly List<string> _failures = new();
         private readonly bool[] _pressed = new bool[4];
-        private readonly Dictionary<int, long> _avoidUntil = new();
+        private readonly Dictionary<(int Node, int Stand), long> _avoidUntil = new();
         private int[] _parent = Array.Empty<int>();
         private int _serial = -1;
         private int _camp = -1;
         private int _campFire = -1;
         private Facing _campFacing;
         private (string Label, Func<SurvivalRun, bool> Done, long Deadline)? _expect;
-        private int _acceptedBefore = -1;
-        private int _sentBefore;
+        private bool _awaiting;
+        private int _sentAfter;
+        private SurvivalCommand _command;
+        private int _commandCell = -1;
         private Vec2i _lastCenter;
         private int _stuckTicks;
 
@@ -64,9 +74,15 @@ namespace Game.App
         /// <summary>受理されなかった命令・事後条件が起きなかった命令・動けなくなった、の記録。</summary>
         public ReadOnlyCollection<string> Failures { get; }
 
-        /// <summary>送った命令の数と、事後条件まで確かめられた数。</summary>
+        /// <summary>今の試合で送った命令の数と、事後条件まで確かめられた数。</summary>
         public int Commands { get; private set; }
         public int Confirmed { get; private set; }
+
+        /// <summary>受理されたが、事後条件が起きる前に試合が終わった命令の数（失敗とは分ける）。</summary>
+        public int Unresolved { get; private set; }
+
+        /// <summary>今向かっている採集の（採集物のマス, 立つマス）。向かっていなければ (-1, -1)。</summary>
+        public (int Node, int Stand) GatherGoal { get; private set; } = (-1, -1);
 
         /// <summary>今の試合の野営地（立つマス）と焚火のマス（決めていなければ -1）。</summary>
         public int Camp => _camp;
@@ -79,6 +95,7 @@ namespace Game.App
             var run = flow.Run;
             if (flow.Screen != FlowScreen.Playing || run == null || run.Finished)
             {
+                if (run != null && run.Finished && flow.Serial == _serial) { Settle(flow, run); }
                 SetMove(flow, 0, 0);
                 return;
             }
@@ -100,7 +117,12 @@ namespace Game.App
         {
             _serial = flow.Serial;
             _expect = null;
-            _acceptedBefore = -1;
+            _awaiting = false;
+            _failures.Clear();
+            Commands = 0;
+            Confirmed = 0;
+            Unresolved = 0;
+            GatherGoal = (-1, -1);
             _avoidUntil.Clear();
             _stuckTicks = 0;
             _lastCenter = run.PlayerCenter;
@@ -142,22 +164,7 @@ namespace Game.App
         /// <summary>前の命令が受理されたか・事後条件が起きたかを確かめる。待っている間は false（何もしない）。</summary>
         private bool Verify(SurvivalFlow flow, SurvivalRun run)
         {
-            if (_acceptedBefore >= 0)
-            {
-                if (flow.CommandsSent != _sentBefore + 1)
-                {
-                    _failures.Add($"Tick {run.Tick}：命令が Flow に届かなかった（{_expect?.Label}）");
-                    _expect = null;
-                }
-                else if (flow.CommandsAccepted != _acceptedBefore + 1)
-                {
-                    _failures.Add($"Tick {run.Tick}：{_expect?.Label} が拒否された（{flow.LastRefusal}）");
-                    _expect = null;
-                }
-
-                _acceptedBefore = -1;
-            }
-
+            if (_awaiting) { CheckRecord(flow, run); }
             if (_expect is { } e)
             {
                 if (e.Done(run))
@@ -180,12 +187,52 @@ namespace Game.App
             return true;
         }
 
-        private void Send(SurvivalFlow flow, Intent intent, string label, Func<SurvivalRun, bool> done, long deadline)
+        /// <summary>
+        /// 送った命令を Flow の記録から探す：この試合で送った後の記録のうち、同じ命令（種類・番号・枠の品目）の最初の 1 件。
+        /// 無ければ届かなかった、拒否なら拒否、狙ったマスと違えば別のマスに当たった。数が合うだけ（別の命令が代わりに当たった）では通さない（レビュー P2-2）。
+        /// </summary>
+        private void CheckRecord(SurvivalFlow flow, SurvivalRun run)
+        {
+            _awaiting = false;
+            CommandRecord? found = null;
+            foreach (var r in flow.Log)
+            {
+                if (r.Serial == _serial && r.Index > _sentAfter && r.Command.Equals(_command))
+                {
+                    found = r;
+                    break;
+                }
+            }
+
+            string? failure = null;
+            if (found is not { } record) { failure = "命令が Core に届かなかった"; }
+            else if (!record.Outcome.Accepted) { failure = $"拒否された（{record.Outcome.Reason}）"; }
+            else if (_commandCell >= 0 && record.Cell != _commandCell) { failure = $"マス {_commandCell} ではなくマス {record.Cell} に当たった"; }
+            if (failure == null) { return; }
+            _failures.Add($"Tick {run.Tick}：{_expect?.Label}（{_command}）が{failure}");
+            _expect = null;
+        }
+
+        /// <summary>試合が終わったときの照合：送った命令の記録を確かめ、事後条件が起きていなければ未確認に数える（レビュー P2-1）。</summary>
+        private void Settle(SurvivalFlow flow, SurvivalRun run)
+        {
+            if (_awaiting) { CheckRecord(flow, run); }
+            if (_expect is { } e)
+            {
+                if (e.Done(run)) { Confirmed++; }
+                else { Unresolved++; }
+                _expect = null;
+            }
+        }
+
+        private void Send(SurvivalFlow flow, Intent intent, SurvivalCommand command, int cell, string label, Func<SurvivalRun, bool> done, long deadline)
         {
             SetMove(flow, 0, 0);
             Commands++;
-            _sentBefore = flow.CommandsSent;
-            _acceptedBefore = flow.CommandsAccepted;
+            _awaiting = true;
+            _sentAfter = flow.CommandsSent;
+            _command = command;
+            _commandCell = cell;
             _expect = (label, done, deadline);
             flow.Enqueue(intent);
         }
@@ -200,6 +247,7 @@ namespace Game.App
             var night = run.Phase == DayPhase.Night || untilNight <= PrepTicks;
             var wantFire = Policy == WayfarerPolicy.Straight && _campFire >= 0;
             var firePlaced = _campFire >= 0 && run.FireAt(_campFire) != FireKind.None;
+            GatherGoal = (-1, -1);
 
             if (TryEat(flow, run)) { return; }
 
@@ -209,7 +257,7 @@ namespace Game.App
                 {
                     if (inv.Total(ItemKind.Log) >= 2 && inv.Total(ItemKind.Twig) >= 3)
                     {
-                        if (StandAndFace(flow, run, _camp, _campFacing, _campFire)) { Craft(flow, run, 4); }
+                        if (StandAndFace(flow, run, _camp, _campFacing, _campFire)) { Craft(flow, run, 4, _campFire); }
                         return;
                     }
                 }
@@ -278,7 +326,8 @@ namespace Game.App
             if (choice == null && run.Hunger < 1200 && inv.Total(ItemKind.Berry) > 0) { choice = ItemKind.Berry; }
             if (choice is not { } item) { return false; }
             var meals = run.Ledger.Meals;
-            Send(flow, Intent.Slot(SlotOf(inv, item), item, false), $"{Texts.Item(item)} を食べる", r => r.Ledger.Meals > meals, run.Tick + 2);
+            var slot = SlotOf(inv, item);
+            Send(flow, Intent.Slot(slot, item, false), SurvivalCommand.Use(slot, item), -1, $"{Texts.Item(item)} を食べる", r => r.Ledger.Meals > meals, run.Tick + 2);
             return true;
         }
 
@@ -316,7 +365,8 @@ namespace Game.App
 
             if (pick == ItemKind.None) { return false; }
             var feeds = run.Ledger.Feeds;
-            Send(flow, Intent.Slot(SlotOf(inv, pick), pick, false), $"{Texts.Item(pick)} をくべる", r => r.Ledger.Feeds > feeds, run.Tick + 2);
+            var slot = SlotOf(inv, pick);
+            Send(flow, Intent.Slot(slot, pick, false), SurvivalCommand.Use(slot, pick), _campFire, $"{Texts.Item(pick)} をくべる", r => r.Ledger.Feeds > feeds, run.Tick + 2);
             return true;
         }
 
@@ -340,10 +390,10 @@ namespace Game.App
             return false;
         }
 
-        private void Craft(SurvivalFlow flow, SurvivalRun run, int recipe)
+        private void Craft(SurvivalFlow flow, SurvivalRun run, int recipe, int cell = -1)
         {
             var before = run.Ledger.Crafted(recipe);
-            Send(flow, Intent.Craft(recipe), $"レシピ {recipe + 1}（{run.Rules.Recipes[recipe].Name}）", r => r.Ledger.Crafted(recipe) > before, run.Tick + 2);
+            Send(flow, Intent.Craft(recipe), SurvivalCommand.Craft(recipe), cell, $"レシピ {recipe + 1}（{run.Rules.Recipes[recipe].Name}）", r => r.Ledger.Crafted(recipe) > before, run.Tick + 2);
         }
 
         private static int SlotOf(Inventory inv, ItemKind item)
@@ -372,12 +422,13 @@ namespace Game.App
                     if (!map.InMap(x, y)) { continue; }
                     var n = map.Cell(x, y);
                     if (!run.NodeReady(n) || !wanted.Contains(run.NodeAt(n))) { continue; }
-                    if (_avoidUntil.TryGetValue(n, out var until) && run.Tick < until) { continue; }
+                    if (_avoidUntil.TryGetValue((n, cell), out var until) && run.Tick < until) { continue; }
+                    GatherGoal = (n, cell);
                     if (StandAndFace(flow, run, cell, _neighborFacing[d], n))
                     {
                         var gathers = run.Ledger.Gathers;
-                        Send(flow, Intent.Press(InputButton.Gather, PilotKey), $"{Texts.Node(run.NodeAt(n))} を採る",
-                            r => r.Ledger.Gathers > gathers, run.Tick + run.Rules.GatherTicks(run.NodeAt(n)) + 3);
+                        Send(flow, Intent.Press(InputButton.Gather, PilotKey), SurvivalCommand.Gather(), n, $"{Texts.Node(run.NodeAt(n))} を採る",
+                            r => r.Ledger.Gathers > gathers && !r.NodeReady(n), run.Tick + run.Rules.GatherTicks(run.NodeAt(n)) + 3);
                         flow.Enqueue(Intent.Release(InputButton.Gather, PilotKey));
                     }
 
@@ -440,7 +491,7 @@ namespace Game.App
                 return false;
             }
 
-            WalkTo(flow, run, cell);
+            WalkTo(flow, run, cell, front);
             return false;
         }
 
@@ -454,15 +505,18 @@ namespace Game.App
 
         private static int Threshold(SurvivalRun run) => Math.Max(1, run.Rules.PlayerSpeed / 2);
 
-        /// <summary>経路の次のマスの中心へ、ずれの小さい軸から合わせて 1 軸ずつ進む。着かない・動けないときは記録して避ける。</summary>
-        private void WalkTo(SurvivalFlow flow, SurvivalRun run, int goal)
+        /// <summary>
+        /// 経路の次のマスの中心へ、ずれの小さい軸から合わせて 1 軸ずつ進む。着かない・動けないときは記録し、（目当て <paramref name="aim"/>, 立つマス <paramref name="goal"/>）の組をしばらく避ける。
+        /// 採集の選び方（<see cref="GoGather"/>）も同じ組で避けるので、別の採集物か同じ物の別の側を選ぶ（レビュー P2-3）。
+        /// </summary>
+        private void WalkTo(SurvivalFlow flow, SurvivalRun run, int goal, int aim = -1)
         {
             var own = run.OwnCell;
             Bfs(run, own);
             if (goal < 0 || _parent[goal] == -2)
             {
                 _failures.Add($"Tick {run.Tick}：マス {goal} へ行く道がない");
-                _avoidUntil[goal] = run.Tick + 600;
+                _avoidUntil[(aim, goal)] = run.Tick + AvoidTicks;
                 SetMove(flow, 0, 0);
                 return;
             }
@@ -495,10 +549,10 @@ namespace Game.App
 
             if (p == _lastCenter && (dx != 0 || dy != 0))
             {
-                if (++_stuckTicks > 45)
+                if (++_stuckTicks > StuckLimit)
                 {
-                    _failures.Add($"Tick {run.Tick}：マス {own} で動けなくなった");
-                    _avoidUntil[goal] = run.Tick + 600;
+                    _failures.Add($"Tick {run.Tick}：マス {own} で動けなくなった（マス {goal} へ）");
+                    _avoidUntil[(aim, goal)] = run.Tick + AvoidTicks;
                     _stuckTicks = 0;
                 }
             }

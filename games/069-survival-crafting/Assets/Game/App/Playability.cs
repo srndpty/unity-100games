@@ -21,6 +21,14 @@ namespace Game.App
         public int FiresPlaced { get; internal set; }
         public int CommandsSent { get; internal set; }
         public int CommandsAccepted { get; internal set; }
+
+        /// <summary>操縦役が送った命令・事後条件まで確かめた命令・試合が終わって確かめられなかった命令の数。</summary>
+        public int PilotCommands { get; internal set; }
+        public int CommandsConfirmed { get; internal set; }
+        public int CommandsUnresolved { get; internal set; }
+
+        /// <summary>火で調理した回数（火の近くで作る食べ物のレシピ）。</summary>
+        public int Cooked { get; internal set; }
         public uint Hash { get; internal set; }
         public IReadOnlyList<string> Failures { get; internal set; } = Array.Empty<string>();
 
@@ -28,11 +36,12 @@ namespace Game.App
         public IReadOnlyList<string> Days { get; internal set; } = Array.Empty<string>();
 
         public override string ToString() =>
-            $"seed {Seed} {Policy}: {Result}（{Cause}）Tick {Ticks} 体力 {Health} 星 {Stars} 闇 {DarkDamage} 採集 {Gathers} 食事 {Meals} くべ {Feeds} 火 {FiresPlaced} 命令 {CommandsAccepted}/{CommandsSent} 失敗 {Failures.Count}";
+            $"seed {Seed} {Policy}: {Result}（{Cause}）Tick {Ticks} 体力 {Health} 星 {Stars} 闇 {DarkDamage} 採集 {Gathers} 食事 {Meals} くべ {Feeds} 火 {FiresPlaced} 焼く {Cooked} 命令 {CommandsAccepted}/{CommandsSent} 確認 {CommandsConfirmed}/{PilotCommands} 未確認 {CommandsUnresolved} 失敗 {Failures.Count}";
     }
 
     /// <summary>
-    /// 遊べるかの検証（ビルド前の検証とテストで使う）：素直な操縦役が全てのシードで生き延び、焚火を作らない・何もしないと倒れる。
+    /// 遊べるかの検証（ビルド前の検証とテストで使う）：素直な操縦役が全てのシードで、全ての命令を確かめながら、焚火を置いてくべて食べて生き延び、焚火を作らない・何もしないと倒れる。
+    /// 星・闇の被害 0・調理は既定の設定の回帰テスト（WayfarerTests）で確かめ、ここでは難しさを変えた設定も通す（レビュー P2-5）。
     /// 操縦役は Flow に人と同じ意図を送り、Flow の Tick（<see cref="SurvivalFlow.StepTicks"/>）で進める。
     /// </summary>
     public static class Playability
@@ -53,6 +62,8 @@ namespace Game.App
                 flow.StepTicks(1);
             }
 
+            // 最後の Tick に送った命令も、試合が終わった後に照合する
+            pilot.Drive(flow);
             days.Add(Snapshot(run));
             return new PlayReport
             {
@@ -70,10 +81,25 @@ namespace Game.App
                 FiresPlaced = run.Ledger.FiresPlaced,
                 CommandsSent = flow.CommandsSent,
                 CommandsAccepted = flow.CommandsAccepted,
+                PilotCommands = pilot.Commands,
+                CommandsConfirmed = pilot.Confirmed,
+                CommandsUnresolved = pilot.Unresolved,
+                Cooked = Cooked(run),
                 Hash = run.StateHash(),
                 Failures = new List<string>(pilot.Failures).AsReadOnly(),
                 Days = days.AsReadOnly(),
             };
+        }
+
+        private static int Cooked(SurvivalRun run)
+        {
+            var n = 0;
+            foreach (var r in run.Rules.Recipes)
+            {
+                if (r.NeedsFire && r.Output == RecipeOutput.Item) { n += run.Ledger.Crafted(r.Index); }
+            }
+
+            return n;
         }
 
         private static string Snapshot(SurvivalRun run) =>
@@ -90,7 +116,11 @@ namespace Game.App
                 var straight = Play(config, seed, WayfarerPolicy.Straight);
                 if (straight.Result != RunResult.Won) { errors.Add($"素直な操縦役が負けた：{straight}"); }
                 if (straight.Failures.Count > 0) { errors.Add($"素直な操縦役の操作が通らなかった：seed {seed} {straight.Failures[0]}"); }
-                if (straight.FiresPlaced < 1 || straight.Meals < 1) { errors.Add($"焚火と食事が起きていない：{straight}"); }
+                if (straight.FiresPlaced < 1 || straight.Feeds < 1 || straight.Meals < 1) { errors.Add($"焚火・くべる・食事が起きていない：{straight}"); }
+                if (straight.CommandsConfirmed != straight.PilotCommands || straight.CommandsUnresolved > 0 || straight.CommandsSent != straight.PilotCommands)
+                {
+                    errors.Add($"素直な操縦役の命令が全て確かめられていない：{straight}");
+                }
             }
 
             // 負例：狙いどおりの理由で負ける

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Game.Core;
 
 namespace Game.App
@@ -11,6 +12,35 @@ namespace Game.App
         Playing,
         Paused,
         Result,
+    }
+
+    /// <summary>
+    /// Flow が Core へ渡した命令の記録（<see cref="Index"/> はその試合で 1 から数えた通し番号）。操縦役とテストが、命令・試合・結果・当たったマスまで照合する（067・068）。
+    /// </summary>
+    public readonly struct CommandRecord
+    {
+        public CommandRecord(int index, int serial, long tick, SurvivalCommand command, Outcome outcome, int cell)
+        {
+            Index = index;
+            Serial = serial;
+            Tick = tick;
+            Command = command;
+            Outcome = outcome;
+            Cell = cell;
+        }
+
+        public int Index { get; }
+        public int Serial { get; }
+
+        /// <summary>当てた時点の Tick。</summary>
+        public long Tick { get; }
+        public SurvivalCommand Command { get; }
+        public Outcome Outcome { get; }
+
+        /// <summary>命令が当たったマス：採り始めた採集物・置いた火・くべた火（それ以外と拒否は -1）。</summary>
+        public int Cell { get; }
+
+        public override string ToString() => $"#{Index}（試合 {Serial}・Tick {Tick}）{Command} {Outcome} マス {Cell}";
     }
 
     /// <summary>
@@ -34,6 +64,9 @@ namespace Game.App
         public const int ResultTitle = 1;
         public const int ResultCount = 2;
 
+        /// <summary>命令の記録を残す数（古いものから捨てる）。</summary>
+        public const int LogSize = 64;
+
         private readonly SurvivalRules _rules;
         private readonly FlowSettings _settings;
         private readonly Queue<Intent> _intents = new();
@@ -45,6 +78,8 @@ namespace Game.App
         private int _frameBudget;
         private int _noticeTicks;
         private double _focusRegainedAt = double.NaN;
+        private readonly List<CommandRecord> _log = new();
+        private readonly ReadOnlyCollection<CommandRecord> _logView;
 
         public SurvivalFlow(SurvivalConfig config, int firstSeed, FlowSettings? settings = null)
         {
@@ -54,6 +89,7 @@ namespace Game.App
             _rules = SurvivalRules.Create(config);
             _settings = settings.Copy();
             _nextSeed = firstSeed;
+            _logView = _log.AsReadOnly();
         }
 
         public SurvivalRules Rules => _rules;
@@ -80,9 +116,12 @@ namespace Game.App
         /// <summary>最後に拒否された理由（テスト・操縦役の確認用）。</summary>
         public Reject LastRefusal { get; private set; }
 
-        /// <summary>Core に渡した命令の数と、受理された数（操縦役の照合用、067）。</summary>
+        /// <summary>今の試合で Core に渡した命令の数と、受理された数（試合ごとに 0 から）。</summary>
         public int CommandsSent { get; private set; }
         public int CommandsAccepted { get; private set; }
+
+        /// <summary>今の試合の最近の命令の記録（<see cref="LogSize"/> 件まで、古い順）。</summary>
+        public IReadOnlyList<CommandRecord> Log => _logView;
 
         // ---- 入力 ----
 
@@ -347,7 +386,10 @@ namespace Game.App
         {
             var before = run.Events.Count;
             CommandsSent++;
+            var tick = run.Tick;
             var outcome = run.Apply(command);
+            _log.Add(new CommandRecord(CommandsSent, Serial, tick, command, outcome, outcome.Accepted ? CellOf(run, before) : -1));
+            if (_log.Count > LogSize) { _log.RemoveAt(0); }
             if (outcome.Accepted)
             {
                 CommandsAccepted++;
@@ -360,6 +402,19 @@ namespace Game.App
             Notice = Texts.Refusal(outcome.Reason);
             _noticeTicks = _settings.NoticeTicks;
             Version++;
+        }
+
+        /// <summary>命令が足した出来事から、当たったマス（採り始めた・置いた・くべた）を探す。</summary>
+        private static int CellOf(SurvivalRun run, int from)
+        {
+            var events = run.Events;
+            for (var i = from; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.Kind is SurvivalEventKind.GatherStarted or SurvivalEventKind.FirePlaced or SurvivalEventKind.Fed) { return e.Cell; }
+            }
+
+            return -1;
         }
 
         private void Menu(InputButton button)
@@ -422,6 +477,9 @@ namespace Game.App
         {
             Run = new SurvivalRun(_rules, seed);
             Serial++;
+            CommandsSent = 0;
+            CommandsAccepted = 0;
+            _log.Clear();
             _held.Clear();
             ClearNotice();
             LastRefusal = Reject.None;

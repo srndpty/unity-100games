@@ -101,6 +101,7 @@ namespace Game.Core
             Hunger = o.Hunger;
             DarkTicks = o.DarkTicks;
             TorchFuel = o.TorchFuel;
+            LightingVersion = o.LightingVersion;
             HasBackpack = o.HasBackpack;
             Ledger = o.Ledger.Clone();
         }
@@ -137,6 +138,12 @@ namespace Game.Core
 
         /// <summary>手に持ったたいまつの残りの Tick（持っていなければ 0）。</summary>
         public int TorchFuel { get; private set; }
+
+        /// <summary>
+        /// 命令で明かりが変わった回数（火を置く・くべる・たいまつを灯す）。Tick の間に明かりを変える命令があるので、闇の描画は Tick とこの版の両方で塗り直しを決める。
+        /// Tick の中の変化（燃料が減る・尽きる・プレイヤーが動く）は Tick で分かるので数えない。以後の動きを決めないのでハッシュには混ぜない。
+        /// </summary>
+        public int LightingVersion { get; private set; }
 
         public bool HasBackpack { get; private set; }
         public Ledger Ledger { get; }
@@ -257,6 +264,27 @@ namespace Game.Core
             foreach (var c in _fireCells)
             {
                 if (burningOnly && _fuel[c] <= 0) { continue; }
+                var d = Vec2i.DistanceSquared(center, CellCenter(Rules.Map, c));
+                if (d <= reach * reach && d < bestD)
+                {
+                    best = c;
+                    bestD = d;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>くべる先：手の届く火のうち燃料が上限でない一番近いもの（消えた火を含む。同じ距離なら置いた順）。なければ -1。</summary>
+        public int FeedTarget()
+        {
+            var best = -1;
+            var bestD = long.MaxValue;
+            var reach = (long)Rules.FireReach;
+            var center = PlayerCenter;
+            foreach (var c in _fireCells)
+            {
+                if (_fuel[c] >= Rules.FireMaxFuel(_fire[c])) { continue; }
                 var d = Vec2i.DistanceSquared(center, CellCenter(Rules.Map, c));
                 if (d <= reach * reach && d < bestD)
                 {
@@ -487,6 +515,7 @@ namespace Game.Core
                         _fire[c] = recipe.Fire;
                         _fuel[c] = Rules.FireStartFuel(recipe.Fire);
                         _fireCells.Add(c);
+                        LightingVersion++;
                         Ledger.FiresPlaced++;
                         Emit(SurvivalEventKind.FirePlaced, c, ItemKind.None, (int)recipe.Fire);
                         break;
@@ -508,7 +537,7 @@ namespace Game.Core
             return command.Item != ItemKind.None && command.Item != item ? Reject.SlotChanged : Reject.None;
         }
 
-        /// <summary>使う：食べ物なら食べる → たいまつなら灯す → 燃料ならくべる → それ以外は使えない。</summary>
+        /// <summary>使う：食べ物なら食べる → たいまつなら灯す → 燃料なら手の届く上限でない一番近い火にくべる（上限の火しかなければ FireFull）→ それ以外は使えない。</summary>
         private Outcome CheckUse(SurvivalCommand command, out int fire)
         {
             fire = -1;
@@ -519,9 +548,9 @@ namespace Game.Core
             if (item == ItemKind.Torch) { return TorchFuel > 0 ? Outcome.Fail(Reject.TorchLit) : Outcome.Ok; }
             if (Rules.FuelValue(item) > 0)
             {
-                fire = NearestFire(false);
-                if (fire < 0) { return Outcome.Fail(Reject.NoFireNearby); }
-                return _fuel[fire] >= Rules.FireMaxFuel(_fire[fire]) ? Outcome.Fail(Reject.FireFull) : Outcome.Ok;
+                fire = FeedTarget();
+                if (fire >= 0) { return Outcome.Ok; }
+                return NearestFire(false) < 0 ? Outcome.Fail(Reject.NoFireNearby) : Outcome.Fail(Reject.FireFull);
             }
 
             return Outcome.Fail(Reject.NotUsable);
@@ -544,12 +573,14 @@ namespace Game.Core
             else if (item == ItemKind.Torch)
             {
                 TorchFuel = Rules.TorchTicks;
+                LightingVersion++;
                 Emit(SurvivalEventKind.TorchLit, -1, item, TorchFuel);
             }
             else
             {
                 var max = Rules.FireMaxFuel(_fire[fire]);
                 _fuel[fire] = (int)Math.Min(max, (long)_fuel[fire] + Rules.FuelValue(item));
+                LightingVersion++;
                 Ledger.Feeds++;
                 Emit(SurvivalEventKind.Fed, fire, item, _fuel[fire]);
             }

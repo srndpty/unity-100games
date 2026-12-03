@@ -310,6 +310,77 @@ namespace Game.Unity.Tests
             AssertDarknessMatches();
         }
 
+        /// <summary>
+        /// Tick を進めない命令で明かりが変わったら（焚火を置く・消えた火にくべる・たいまつを灯す）、同じ Tick のまま闇を塗り直す（レビュー P1-1）。
+        /// 一時停止の直前や Tick を止めた撮影で、Core の <c>IsLit</c> と画面が食い違わない。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LightChangedByACommandIsPaintedWithoutATick()
+        {
+            yield return Start();
+            var map = Run.Rules.Map;
+            Run.SetTick(Flow.Rules.NightStart);
+            Run.SetBody(Flow.Rules.HealthMax, Flow.Rules.HungerMax);
+            Run.Stand(16, 8, Facing.Left);
+            Run.Give(ItemKind.Log, 2);
+            Run.Give(ItemKind.Twig, 4);
+            yield return Frames(1);
+            var tick = Run.Tick;
+            Assert.That(PlayerAlpha(), Is.GreaterThan(0.5f), "明かりがなく暗い");
+
+            // 数字キーで焚火を置く
+            var paints = View.Darkness.Paints;
+            yield return Press(Key.Digit5);
+            var fire = map.Cell(15, 8);
+            Assert.That(Run.FireAt(fire), Is.EqualTo(FireKind.Campfire));
+            Assert.That(Run.Tick, Is.EqualTo(tick), "Tick は進んでいない");
+            Assert.That(View.Darkness.Paints, Is.GreaterThan(paints));
+            Assert.That(PlayerAlpha(), Is.Zero, "置いた火の明かりが同じ Tick で描かれる");
+            AssertDarknessMatches();
+
+            // 消えた火に枝をくべて灯し直す
+            Run.SetFire(fire, FireKind.Campfire, 0);
+            yield return Frames(1);
+            Assert.That(PlayerAlpha(), Is.GreaterThan(0.5f), "火が消えると暗い");
+            paints = View.Darkness.Paints;
+            yield return ClickPanel(() => Hud.SlotBounds(SlotOf(ItemKind.Twig)));
+            Assert.That(Run.FuelAt(fire), Is.GreaterThan(0));
+            Assert.That(Run.Tick, Is.EqualTo(tick));
+            Assert.That(View.Darkness.Paints, Is.GreaterThan(paints));
+            Assert.That(PlayerAlpha(), Is.Zero, "くべた火の明かりが同じ Tick で描かれる");
+            AssertDarknessMatches();
+
+            // 火から離れてたいまつを灯す
+            Run.Stand(3, 8, Facing.Down);
+            Run.Give(ItemKind.Torch, 1);
+            yield return Frames(1);
+            Assert.That(PlayerAlpha(), Is.GreaterThan(0.5f));
+            yield return ClickPanel(() => Hud.SlotBounds(SlotOf(ItemKind.Torch)));
+            Assert.That(Run.TorchFuel, Is.GreaterThan(0));
+            Assert.That(Run.Tick, Is.EqualTo(tick));
+            Assert.That(PlayerAlpha(), Is.Zero, "灯したたいまつの明かりが同じ Tick で描かれる");
+            AssertDarknessMatches();
+        }
+
+        /// <summary>プレイヤーの中心の画素の闇の濃さ。</summary>
+        private float PlayerAlpha()
+        {
+            var p = Run.PlayerCenter;
+            const int step = TileMotion.Units.Tile / DarknessLayer.Sub;
+            return View.Darkness.AlphaAt(p.X / step, p.Y / step);
+        }
+
+        private int SlotOf(ItemKind item)
+        {
+            for (var i = 0; i < Run.Inventory.SlotCount; i++)
+            {
+                if (Run.Inventory.ItemAt(i) == item) { return i; }
+            }
+
+            Assert.Fail($"{item} を持っていない");
+            return -1;
+        }
+
         /// <summary>素直な操縦役が人と同じ意図だけで 3 日を生き延び、最終ハッシュが App のテストと一致する。もう一度は新しい試合。</summary>
         [UnityTest]
         public IEnumerator StraightPilotWinsAndAgainStartsFresh()

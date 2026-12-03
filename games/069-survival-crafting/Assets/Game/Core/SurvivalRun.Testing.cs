@@ -42,8 +42,13 @@ namespace Game.Core
             if (_fire[cell] == FireKind.None) { _fireCells.Add(cell); }
             _fire[cell] = kind;
             _fuel[cell] = fuel;
+            LightingVersion++;
         }
 
-        internal void SetTorch(int fuel) => TorchFuel = fuel;
+        internal void SetTorch(int fuel)
+        {
+            TorchFuel = fuel;
+            LightingVersion++;
+        }
     }
 }

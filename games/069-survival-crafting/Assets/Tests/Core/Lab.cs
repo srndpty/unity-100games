@@ -43,6 +43,17 @@ namespace Game.Core.Tests
             return list;
         }
 
+        /// <summary>品目が入っている最初の枠（なければ -1）。</summary>
+        public static int SlotOf(SurvivalRun run, ItemKind item)
+        {
+            for (var i = 0; i < run.Inventory.SlotCount; i++)
+            {
+                if (run.Inventory.ItemAt(i) == item) { return i; }
+            }
+
+            return -1;
+        }
+
         /// <summary>拒否が状態を変えないこと：所持品・ハッシュ・保存則が前と同じ。</summary>
         public static void AssertRejectedUnchanged(SurvivalRun run, SurvivalCommand command, Reject reason)
         {

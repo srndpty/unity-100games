@@ -530,7 +530,9 @@ namespace Game.Unity
                 what = "E：近くに採れる物がない";
             }
 
-            var fire = run.NearestFire(false);
+            // くべる先の火（上限の火しかなければ一番近い火）を出す。くべる命令と同じ選び方
+            var fire = run.FeedTarget();
+            if (fire < 0) { fire = run.NearestFire(false); }
             if (fire < 0) { return what; }
             var fuel = run.FuelAt(fire);
             return what + $"　手の届く火：{Texts.Fire(run.FireAt(fire))}（{(fuel > 0 ? $"残り {Seconds(fuel)} 秒" : "消えている")}）";
