@@ -72,8 +72,11 @@ namespace Game.Core
         /// <summary>家具の正面が空いた床でない・間に壁がある。</summary>
         FrontBlocked,
 
-        /// <summary>壁付けの家具の背面に壁がない。</summary>
+        /// <summary>正面のある壁付けの家具の背面に壁がない。</summary>
         NeedsWallBehind,
+
+        /// <summary>正面のない壁付けの家具の、どの辺も壁に付いていない（1 辺の全てが壁か窓であればよい）。</summary>
+        NeedsWallSide,
 
         /// <summary>扉の両側とも床がない（扉は少なくとも片側に床が要る）。</summary>
         DoorNeedsFloor,

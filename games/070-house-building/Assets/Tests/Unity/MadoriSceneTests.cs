@@ -31,7 +31,7 @@ namespace Game.Unity.Tests
         private const int Desk = 3;
 
         /// <summary>3 依頼の設計図の最終の家のハッシュ（App の PlayabilityTests と同じ値）。</summary>
-        private static readonly uint[] BlueprintHashes = { 0x413F47EDu, 0x13F2B897u, 0x575BE805u };
+        private static readonly uint[] BlueprintHashes = { 0x6A741FACu, 0x08F36D36u, 0xDA85AE9Cu };
 
         private TestKeyboard _keyboard = null!;
         private TestMouse _mouse = null!;
@@ -407,6 +407,42 @@ namespace Game.Unity.Tests
             // Ctrl なしの Z は何もしない
             yield return Press(Key.Z);
             Assert.That((B.HouseHash(), B.Spent), Is.EqualTo(placed));
+        }
+
+        [UnityTest]
+        public IEnumerator HoverAndClickRequirementShowHelp()
+        {
+            yield return StartBrief(0);
+            var pilot = new Architect(Blueprints.For(Flow.Rules, 0));
+            for (var i = 0; i < pilot.Total - 3; i++) { pilot.Step(Flow); }
+            Assert.That(pilot.Failures, Is.Empty);
+            yield return Frames(2);
+            var results = B.Evaluate().Results;
+            var unmet = 0;
+            while (unmet < results.Count && results[unmet].Passed) { unmet++; }
+            Assert.That(unmet, Is.LessThan(results.Count), "満たしていない要件がある");
+
+            // 仮想マウスで行を指すと、行が強調されて 2 行目に詳しい条件が出る
+            var row = _game.ScreenOfPanel(Hud.RequirementBounds(unmet).center)!.Value;
+            yield return _mouse.Move(row);
+            yield return Frames(1);
+            Assert.That(Hud.HoveredRequirement, Is.EqualTo(unmet));
+            Assert.That(Hud.HintText, Is.EqualTo(Texts.Help(B, results[unmet])));
+            Assert.That(Hud.HintText, Does.Contain("→ "));
+
+            // クリックすると案内に残り、家は変わらない
+            var hash = B.StateHash();
+            yield return _mouse.Click(row);
+            Flow.FlushIntents();
+            yield return Frames(1);
+            Assert.That(Hud.NoticeText, Is.EqualTo(Texts.Help(B, results[unmet])));
+            Assert.That(B.StateHash(), Is.EqualTo(hash));
+
+            // 敷地へ離れると 2 行目は通常に戻る
+            yield return _mouse.Move(Screen(LotPoint.CellCenter(new Vec2i(0, 0))));
+            yield return Frames(1);
+            Assert.That(Hud.HoveredRequirement, Is.EqualTo(-1));
+            Assert.That(Hud.HintText, Does.Not.Contain("→ "));
         }
 
         [UnityTest]

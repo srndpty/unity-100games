@@ -22,7 +22,7 @@ MonoBehaviour:
     - Name: "\u30B7\u30F3\u30B0\u30EB\u30D9\u30C3\u30C9"
       Width: 1
       Depth: 2
-      HasFront: 1
+      HasFront: 0
       WallBacked: 0
       Price: 300
       Tag: 1
@@ -30,7 +30,7 @@ MonoBehaviour:
     - Name: "\u30C0\u30D6\u30EB\u30D9\u30C3\u30C9"
       Width: 2
       Depth: 2
-      HasFront: 1
+      HasFront: 0
       WallBacked: 0
       Price: 500
       Tag: 1
@@ -150,7 +150,7 @@ MonoBehaviour:
     - Name: "\u6D74\u69FD"
       Width: 2
       Depth: 1
-      HasFront: 1
+      HasFront: 0
       WallBacked: 1
       Price: 450
       Tag: 6

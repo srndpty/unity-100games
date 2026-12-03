@@ -85,6 +85,9 @@ namespace Game.App
 
         /// <summary>遊び方を閉じる。</summary>
         Next,
+
+        /// <summary>依頼の要件の行（<see cref="Intent.Value"/> は行）。条件と足りないものを案内に出す。</summary>
+        Requirement,
     }
 
     /// <summary>

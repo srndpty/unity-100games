@@ -65,6 +65,9 @@ namespace Game.Unity
         /// <summary>マウスの代わりに使う敷地の点（撮影とテスト）。null ならマウスの位置。</summary>
         public Vec2i? HoverOverride { get; set; }
 
+        /// <summary>マウスの代わりに使うパネルの点（撮影とテストで要件の行を指す）。null ならマウスの位置。</summary>
+        public Vector2? PanelHoverOverride { get; set; }
+
         /// <summary>今描いているプレビュー（離したら送る命令と見積もり）。</summary>
         public PreviewInfo? Preview => _preview;
 
@@ -192,7 +195,12 @@ namespace Game.Unity
                 _stage.Show(house, _preview);
             }
 
-            _hud?.Render(Flow, _preview);
+            if (_hud != null)
+            {
+                _hud.Hover = PanelHoverOverride ?? (!EvidenceCapture.IsRunning && Mouse.current is { } m ? PanelPoint(m.position.ReadValue()) : null);
+                _hud.Render(Flow, _preview);
+            }
+
             _audio?.PlayNew(Flow.Cues, Settings.Volume);
         }
 

@@ -157,8 +157,8 @@ namespace Game.Core
 
         public static FurnitureSpec[] DefaultFurniture() => new[]
         {
-            FurnitureSpec.Of("シングルベッド", 1, 2, true, false, 300, FurnitureTag.Bed, 1),
-            FurnitureSpec.Of("ダブルベッド", 2, 2, true, false, 500, FurnitureTag.Bed, 2),
+            FurnitureSpec.Of("シングルベッド", 1, 2, false, false, 300, FurnitureTag.Bed, 1),
+            FurnitureSpec.Of("ダブルベッド", 2, 2, false, false, 500, FurnitureTag.Bed, 2),
             FurnitureSpec.Of("タンス", 2, 1, true, true, 200),
             FurnitureSpec.Of("机", 2, 1, false, false, 150),
             FurnitureSpec.Of("椅子", 1, 1, false, false, 40),
@@ -173,7 +173,7 @@ namespace Game.Core
             FurnitureSpec.Of("流し台", 2, 1, true, true, 300, FurnitureTag.Sink),
             FurnitureSpec.Of("調理台", 1, 1, true, true, 120),
             FurnitureSpec.Of("トイレ", 1, 1, true, true, 250, FurnitureTag.Toilet),
-            FurnitureSpec.Of("浴槽", 2, 1, true, true, 450, FurnitureTag.Bath),
+            FurnitureSpec.Of("浴槽", 2, 1, false, true, 450, FurnitureTag.Bath),
             FurnitureSpec.Of("洗面台", 1, 1, true, true, 200, FurnitureTag.Washbasin),
             FurnitureSpec.Of("観葉植物", 1, 1, false, false, 60),
             FurnitureSpec.Of("照明スタンド", 1, 1, false, false, 80),

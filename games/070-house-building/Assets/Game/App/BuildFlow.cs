@@ -461,6 +461,10 @@ namespace Game.App
                 case PickTarget.Redo: Redo(); break;
                 case PickTarget.Rotate: Rotate(); break;
                 case PickTarget.Submit: Submit(); break;
+                case PickTarget.Requirement when Builder != null && intent.Value >= 0 && intent.Value < Builder.Brief.Requirements.Count:
+                    SetNotice(Texts.Help(Builder, Builder.Evaluate().Results[intent.Value]), false);
+                    Cues.Cursor++;
+                    break;
                 default: break;
             }
         }

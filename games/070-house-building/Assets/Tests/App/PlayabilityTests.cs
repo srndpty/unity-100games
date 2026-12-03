@@ -6,7 +6,7 @@ namespace Game.App.Tests
 {
     public sealed class PlayabilityTests
     {
-        private static readonly uint[] _finalHashes = { 0x413F47EDu, 0x13F2B897u, 0x575BE805u };
+        private static readonly uint[] _finalHashes = { 0x6A741FACu, 0x08F36D36u, 0xDA85AE9Cu };
 
         [Test]
         public void DefaultConfigIsPlayable()

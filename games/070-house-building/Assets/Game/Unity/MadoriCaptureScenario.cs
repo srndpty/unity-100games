@@ -98,6 +98,18 @@ namespace Game.Unity
             if (flow.LastRefusal != Refusal.NoWall || b.StateHash() != hash) { throw new InvalidOperationException($"壁のない辺の扉が拒否されません（{flow.LastRefusal}）"); }
             await Shoot("06_door_refused", "壁のない辺に扉は付かない（赤い幽霊と理由。家も予算も変わらない）");
 
+            // 満たしていない要件の行を指す：詳しい条件と、いちばん揃っている部屋に足りないものが下に出る
+            var results = b.Evaluate().Results;
+            var unmet = 0;
+            while (unmet < results.Count && results[unmet].Passed) { unmet++; }
+            if (unmet == results.Count) { throw new InvalidOperationException("満たしていない要件がありません"); }
+            game.HoverOverride = null;
+            game.PanelHoverOverride = game.Hud!.RequirementBounds(unmet).center;
+            game.Render();
+            if (game.Hud!.HoveredRequirement != unmet || game.Hud!.HintText != Texts.Help(b, results[unmet])) { throw new InvalidOperationException("要件の説明が出ません"); }
+            await Shoot("07_help", "満たしていない要件の行を指す（詳しい条件と、いちばん揃っている部屋に足りないもの）");
+            game.PanelHoverOverride = null;
+
             // テレビ台を R で 2 回回して、北の壁に背を付ける幽霊
             var tv = plan[plan.Count - 2];
             BuildUntil(c => c == tv, "テレビ台");
@@ -105,29 +117,29 @@ namespace Game.Unity
             Key(InputKey.Rotate);
             Key(InputKey.Rotate);
             game.HoverOverride = LotPoint.CellCenter(tv.From);
-            await Shoot("07_rotate", "テレビ台を R で 2 回まわす（正面の矢印が上。背面に壁が要る家具）");
+            await Shoot("08_rotate", "テレビ台を R で 2 回まわす（正面の矢印が上。背面に壁が要る家具）");
 
             game.HoverOverride = null;
             pilot.BuildAll(flow);
             if (pilot.Failures.Count > 0 || pilot.Confirmed != plan.Count) { throw new InvalidOperationException($"設計図を建て切れません：{string.Join(" / ", pilot.Failures)}"); }
             if (!b.Evaluate().Passed) { throw new InvalidOperationException("設計図の家が要件を満たしません"); }
-            await Shoot("08_built", "設計図どおりに建てた（要件が全て ✔、部屋に種類の印、玄関の扉は橙）");
+            await Shoot("09_built", "設計図どおりに建てた（要件が全て ✔、部屋に種類の印、玄関の扉は橙）");
 
             await Click(() => game.Hud!.ButtonBounds(PickTarget.Undo), "「戻す」");
             if (b.Evaluate().Passed) { throw new InvalidOperationException("取り消してもまだ合格しています"); }
-            await Shoot("09_undo", "戻す（最後に置いたソファが消え、居間の要件が ✖ に戻り、額も戻る）");
+            await Shoot("10_undo", "戻す（最後に置いたソファが消え、居間の要件が ✖ に戻り、額も戻る）");
             await Click(() => game.Hud!.ButtonBounds(PickTarget.Redo), "「やり直す」");
             if (!b.Evaluate().Passed) { throw new InvalidOperationException("やり直しても合格しません"); }
 
             Key(InputKey.Back);
             await Click(() => game.Hud!.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave), "「保存する」");
             if (flow.SaveFailed || flow.Cues.Save != 1) { throw new InvalidOperationException("保存できません"); }
-            await Shoot("10_saved", "一時停止から保存（1 枠・家の状態だけ）");
+            await Shoot("11_saved", "一時停止から保存（1 枠・家の状態だけ）");
             Key(InputKey.Back);
 
             await Click(() => game.Hud!.ButtonBounds(PickTarget.Submit), "「完成を申告」");
             if (flow.Screen != FlowScreen.Result || flow.LastEvaluation == null || !flow.LastEvaluation.Passed) { throw new InvalidOperationException("申告で合格しません"); }
-            await Shoot("11_passed", "完成を申告して合格（要件ごとの結果と使った額）");
+            await Shoot("12_passed", "完成を申告して合格（要件ごとの結果と使った額）");
         }
     }
 }

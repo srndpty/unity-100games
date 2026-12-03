@@ -266,16 +266,40 @@ namespace Game.Core
 
             if (type.WallBacked)
             {
-                var back = Lot.Opposite(p.Facing);
-                Footprint.Side(type, p.Origin, p.Rotation, back, cells);
-                foreach (var c in cells)
+                // 正面のある家具は背面を壁に付ける。正面のない家具（浴槽など）は向きを問わず、どれか 1 辺の全てが壁ならよい。
+                if (type.HasFront)
                 {
-                    var fill = house.EdgeAt(Lot.EdgeToward(c, back));
-                    if (fill is not (EdgeFill.Wall or EdgeFill.Window)) { return Refusal.NeedsWallBehind; }
+                    if (!SideAgainstWall(house, type, p, Lot.Opposite(p.Facing), cells)) { return Refusal.NeedsWallBehind; }
+                }
+                else
+                {
+                    var any = false;
+                    foreach (var f in Lot.Directions)
+                    {
+                        if (SideAgainstWall(house, type, p, f, cells))
+                        {
+                            any = true;
+                            break;
+                        }
+                    }
+
+                    if (!any) { return Refusal.NeedsWallSide; }
                 }
             }
 
             return Refusal.None;
+        }
+
+        /// <summary>家具の <paramref name="side"/> の側の辺が全て壁か窓。</summary>
+        private static bool SideAgainstWall(House house, FurnitureType type, Piece p, Facing side, List<Vec2i> cells)
+        {
+            Footprint.Side(type, p.Origin, p.Rotation, side, cells);
+            foreach (var c in cells)
+            {
+                if (house.EdgeAt(Lot.EdgeToward(c, side)) is not (EdgeFill.Wall or EdgeFill.Window)) { return false; }
+            }
+
+            return true;
         }
 
         private void Changed(Edit edit)

@@ -15,7 +15,7 @@ namespace Game.Unity
     {
         public const float ReferenceHeight = 1080f;
         public const float TopBand = 76f;
-        public const float BottomBand = 92f;
+        public const float BottomBand = 112f;
         public const float SidePanel = 640f;
         public const float Margin = 0.4f;
 

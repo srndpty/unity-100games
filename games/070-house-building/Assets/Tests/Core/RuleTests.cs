@@ -76,16 +76,16 @@ namespace Game.Core.Tests
             var b = Rich();
             Ok(b, Command.PaintFloor(V(0, 0), V(5, 5), FloorKind.Wood));
 
-            // シングルベッド（1 × 2、正面は南）。正面が敷地の外・床なし・家具・壁。
-            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("シングルベッド"), V(0, 0), 0), Refusal.FrontBlocked);
-            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("シングルベッド"), V(0, 4), 2), Refusal.FrontBlocked);
+            // ソファ（3 × 1、正面は南）。正面が敷地の外・床なし・家具・壁。
+            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("ソファ"), V(0, 0), 0), Refusal.FrontBlocked);
+            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("ソファ"), V(0, 5), 2), Refusal.FrontBlocked);
             var chair = Place(b, "椅子", 2, 1);
-            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("シングルベッド"), V(2, 2), 0), Refusal.FrontBlocked);
+            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("ソファ"), V(2, 2), 0), Refusal.FrontBlocked);
             Walls(b, V(4, 2), V(5, 2));
-            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("シングルベッド"), V(4, 2), 0), Refusal.FrontBlocked);
+            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("ソファ"), V(3, 2), 0), Refusal.FrontBlocked);
 
-            var bed = Place(b, "シングルベッド", 2, 3, 0);
-            Assert.That(b.House.OccupantAt(V(2, 3)), Is.EqualTo(bed));
+            var sofa = Place(b, "ソファ", 2, 3, 0);
+            Assert.That(b.House.OccupantAt(V(2, 3)), Is.EqualTo(sofa));
 
             // 置いた家具の正面をふさぐ家具・壁・床はがしも拒否。
             AssertRejectedUnchanged(b, Command.MoveFurniture(chair, V(2, 2), 0), Refusal.FrontBlocked);
@@ -114,6 +114,46 @@ namespace Game.Core.Tests
             // 回転 1（正面は西、背面は東）。
             Walls(b, V(5, 0), V(5, 2));
             Ok(b, Command.PlaceFurniture(Kind("本棚"), V(4, 0), 1));
+            AssertInvariants(b);
+        }
+
+        [Test]
+        public void WallBackedWithoutFrontNeedsAnyOneSideAgainstWall()
+        {
+            var b = Rich();
+            Ok(b, Command.PaintFloor(V(0, 0), V(7, 7), FloorKind.Tile));
+
+            // 浴槽（2 × 1、正面なし・壁付け）。どの辺も壁に付いていなければ拒否、1 辺の途中までの壁でも拒否。
+            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("浴槽"), V(3, 3), 0), Refusal.NeedsWallSide);
+            Walls(b, V(3, 3), V(4, 3));
+            AssertRejectedUnchanged(b, Command.PlaceFurniture(Kind("浴槽"), V(3, 3), 0), Refusal.NeedsWallSide);
+
+            // 南の長辺・北の長辺・東の短辺・西の短辺のどれでもよく、向き（回転 0 と 2）も問わない。
+            Walls(b, V(4, 3), V(5, 3));
+            var bath = Place(b, "浴槽", 3, 3, 0);
+            Ok(b, Command.MoveFurniture(bath, V(3, 3), 2));
+            Ok(b, Command.MoveFurniture(bath, V(3, 2), 0));
+            Walls(b, V(6, 5), V(6, 6));
+            Ok(b, Command.MoveFurniture(bath, V(4, 5), 0));
+            Walls(b, V(1, 0), V(1, 2));
+            Ok(b, Command.MoveFurniture(bath, V(1, 0), 1));
+
+            // 最後の 1 辺の壁は壊せない。
+            AssertRejectedUnchanged(b, Command.RemoveWalls(V(1, 0), V(1, 2)), Refusal.NeedsWallSide);
+            AssertInvariants(b);
+        }
+
+        [Test]
+        public void BedsHaveNoFrontSoAnyRotationFitsAgainstWalls()
+        {
+            var b = Rich();
+            Ok(b, Command.PaintFloor(V(0, 0), V(3, 3), FloorKind.Wood));
+
+            // 敷地の隅で、足元が敷地の外に向いていても置ける（回転 0 と 2 は同じ形）。
+            var bed = Place(b, "シングルベッド", 0, 0, 0);
+            Ok(b, Command.MoveFurniture(bed, V(0, 0), 2));
+            Ok(b, Command.MoveFurniture(bed, V(0, 0), 1));
+            Ok(b, Command.MoveFurniture(bed, V(2, 2), 3));
             AssertInvariants(b);
         }
 
@@ -199,7 +239,7 @@ namespace Game.Core.Tests
             var b = new Builder(HouseRules.Default, 0);
             Studio(b);
             Assert.That(b.Spent, Is.EqualTo(3440));
-            Assert.That(b.HouseHash(), Is.EqualTo(0x88F98711u), $"0x{b.HouseHash():X8}");
+            Assert.That(b.HouseHash(), Is.EqualTo(0x501129A0u), $"0x{b.HouseHash():X8}");
         }
     }
 }

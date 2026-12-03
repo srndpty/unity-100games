@@ -40,6 +40,9 @@ namespace Game.Core
         public bool Reachable { get; internal set; }
 
         internal int Tags { get; set; }
+
+        /// <summary>中にその役割（<see cref="FurnitureTag"/>）の家具がある（要件の説明で足りない物を挙げるのに使う）。</summary>
+        public bool Has(FurnitureTag tag) => tag != FurnitureTag.None && (Tags & (1 << (int)tag)) != 0;
     }
 
     /// <summary>

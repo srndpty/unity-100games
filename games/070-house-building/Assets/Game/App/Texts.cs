@@ -22,7 +22,8 @@ namespace Game.App
             Game.Core.Refusal.NoFloor => "床のない所です",
             Game.Core.Refusal.SplitByWall => "家具を壁が割ります",
             Game.Core.Refusal.FrontBlocked => "家具の正面がふさがります",
-            Game.Core.Refusal.NeedsWallBehind => "壁付けの家具の背面に壁が要ります",
+            Game.Core.Refusal.NeedsWallBehind => "この家具は背面（矢印の反対側）を壁に付けます。R で回せます",
+            Game.Core.Refusal.NeedsWallSide => "この家具はどれかの辺を壁に付けます（向きは問いません）",
             Game.Core.Refusal.DoorNeedsFloor => "扉の両側とも床がありません",
             Game.Core.Refusal.BlocksDoor => "扉の前をふさぎます",
             Game.Core.Refusal.OverBudget => "予算が足りません",
@@ -88,6 +89,129 @@ namespace Game.App
             RequirementKind.Rooms or RequirementKind.Sleeps => $"{r.Actual} / {r.Requirement.Count}",
             _ => r.Passed ? "OK" : $"{r.Actual} か所",
         };
+
+        /// <summary>
+        /// 要件の詳しい条件と、満たしていなければ今の家で何が足りないか（要件の行にマウスを重ねる・クリックで出す）。
+        /// 部屋の種類の要件は、まだその種類でない部屋のうち必要な家具がいちばん揃っている部屋を挙げ、足りない家具と囲まれているかを言う。
+        /// </summary>
+        public static string Help(Builder b, RequirementResult r)
+        {
+            if (b == null) { throw new ArgumentNullException(nameof(b)); }
+            var q = r.Requirement;
+            var map = b.Rooms;
+            string rule;
+            string status;
+            switch (q.Kind)
+            {
+                case RequirementKind.Rooms:
+                    rule = RoomRule(q.Room);
+                    status = MissingForRoom(map, q.Room, q.Count - r.Actual);
+                    break;
+                case RequirementKind.Sleeps:
+                    rule = "寝室のベッドで寝られる人数（シングル 1 人・ダブル 2 人。壁で囲まれていない部屋のベッドは数えない）";
+                    status = $"あと {q.Count - r.Actual} 人分のベッドが要ります";
+                    break;
+                case RequirementKind.Connected:
+                    rule = "片側が床なし・敷地の外の扉が玄関。壁で囲まれた全ての部屋に、玄関から扉を通って行ける";
+                    status = map.EntranceCount == 0 ? "玄関がありません（外周の壁に扉を付けます）"
+                        : r.Actual == 0 ? "壁で囲まれた部屋がまだありません"
+                        : $"玄関から行けない部屋が {r.Actual} つあります（青い床。間の壁に扉を付けます）";
+                    break;
+                case RequirementKind.Enclosed:
+                    rule = "床は全て壁で囲む（扉と窓も壁に数える）";
+                    status = $"囲まれていない床のまとまりが {r.Actual} つあります（赤い床。壁の切れ目を探します）";
+                    break;
+                case RequirementKind.BedroomWindows:
+                    rule = "寝室ごとに窓を 1 つ以上付ける";
+                    status = $"窓のない寝室が {r.Actual} つあります";
+                    break;
+                case RequirementKind.SeparateBath:
+                    rule = "浴室の部屋に、ベッドや台所・居間の家具を揃えない";
+                    status = $"他の部屋を兼ねている浴室が {r.Actual} つあります";
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(r));
+            }
+
+            return $"{Requirement(q)}：{rule}。→ {(r.Passed ? "満たしています" : status)}";
+        }
+
+        /// <summary>部屋の種類の決まり（RoomMap の判定と同じ組み合わせ）。</summary>
+        public static string RoomRule(RoomKind kind) => kind switch
+        {
+            RoomKind.Bedroom => "寝室＝ベッドを、壁で囲まれた部屋に置く",
+            RoomKind.Kitchen => "台所＝コンロ・流し台・冷蔵庫を、壁で囲まれた 1 つの部屋に揃える",
+            RoomKind.Bathroom => "浴室＝トイレと、浴槽か洗面台を、壁で囲まれた 1 つの部屋に揃える",
+            RoomKind.Living => "居間＝ソファとテレビ台を、壁で囲まれた 1 つの部屋に揃える",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+        /// <summary>種類ごとに要る家具の役割。内側の配列はどれか 1 つでよい（浴槽か洗面台）。</summary>
+        private static FurnitureTag[][] Parts(RoomKind kind) => kind switch
+        {
+            RoomKind.Bedroom => _bedroomParts,
+            RoomKind.Kitchen => _kitchenParts,
+            RoomKind.Bathroom => _bathroomParts,
+            RoomKind.Living => _livingParts,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+        private static readonly FurnitureTag[][] _bedroomParts = { new[] { FurnitureTag.Bed } };
+        private static readonly FurnitureTag[][] _kitchenParts = { new[] { FurnitureTag.Stove }, new[] { FurnitureTag.Sink }, new[] { FurnitureTag.Fridge } };
+        private static readonly FurnitureTag[][] _bathroomParts = { new[] { FurnitureTag.Toilet }, new[] { FurnitureTag.Bath, FurnitureTag.Washbasin } };
+        private static readonly FurnitureTag[][] _livingParts = { new[] { FurnitureTag.Sofa }, new[] { FurnitureTag.Television } };
+
+        private static string Part(FurnitureTag[] part) => part.Length > 1 ? "浴槽か洗面台" : part[0] switch
+        {
+            FurnitureTag.Bed => "ベッド",
+            FurnitureTag.Stove => "コンロ",
+            FurnitureTag.Sink => "流し台",
+            FurnitureTag.Fridge => "冷蔵庫",
+            FurnitureTag.Toilet => "トイレ",
+            FurnitureTag.Sofa => "ソファ",
+            FurnitureTag.Television => "テレビ台",
+            _ => throw new ArgumentOutOfRangeException(nameof(part)),
+        };
+
+        private static string MissingForRoom(RoomMap map, RoomKind kind, int need)
+        {
+            var parts = Parts(kind);
+            Room? best = null;
+            var bestScore = 0;
+            foreach (var room in map.Rooms)
+            {
+                if ((room.Kinds & kind) != 0) { continue; }
+                var score = 0;
+                foreach (var part in parts)
+                {
+                    if (Array.Exists(part, room.Has)) { score++; }
+                }
+
+                // 同点なら壁で囲まれた部屋を挙げる
+                if (score > bestScore || (score == bestScore && score > 0 && best != null && !best.Closed && room.Closed))
+                {
+                    best = room;
+                    bestScore = score;
+                }
+            }
+
+            var head = $"あと {need} つ。";
+            if (best == null)
+            {
+                var all = "";
+                foreach (var part in parts) { all += (all.Length > 0 ? "・" : "") + Part(part); }
+                return head + $"まだどの部屋にも{all}を置いていません";
+            }
+
+            var missing = "";
+            foreach (var part in parts)
+            {
+                if (!Array.Exists(part, best.Has)) { missing += (missing.Length > 0 ? "・" : "") + Part(part); }
+            }
+
+            if (missing.Length == 0) { return head + "家具は揃っていますが、その部屋が壁で囲まれていません（赤い床）"; }
+            return head + $"いちばん揃っている部屋に足りないもの：{missing}" + (best.Closed ? "" : "（その部屋は壁で囲まれていません）");
+        }
 
         public static string Yen(long amount) => amount.ToString("N0", CultureInfo.InvariantCulture) + " 円";
 

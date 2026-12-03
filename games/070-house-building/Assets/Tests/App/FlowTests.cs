@@ -348,6 +348,27 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentException>(() => new BuildFlow(config, new MemorySaveStore()));
         }
 
+        [Test]
+        public void PickingARequirementShowsItsHelpWithoutChangingTheHouse()
+        {
+            var flow = Editing(0);
+            var b = flow.Builder!;
+            var hash = b.StateHash();
+            var results = b.Evaluate().Results;
+            for (var i = 0; i < results.Count; i++)
+            {
+                Send(flow, Intent.Pick(PickTarget.Requirement, i, flow.PickVersion));
+                Assert.That(flow.Notice, Is.EqualTo(Texts.Help(b, results[i])));
+                Assert.That(flow.NoticeIsWarning, Is.False);
+            }
+
+            var notice = flow.Notice;
+            Send(flow, Intent.Pick(PickTarget.Requirement, results.Count, flow.PickVersion), Intent.Pick(PickTarget.Requirement, -1, flow.PickVersion));
+            Assert.That(flow.Notice, Is.EqualTo(notice), "行のない所は何もしない");
+            Assert.That(b.StateHash(), Is.EqualTo(hash));
+            Assert.That(b.UndoCount, Is.Zero);
+        }
+
         internal static BuildFlow NewFlow() => new(new HouseConfig(), new MemorySaveStore());
 
         internal static BuildFlow Editing(int brief)

@@ -80,6 +80,7 @@ namespace Game.Unity
 
         private (int Version, int Serial, int House, FlowScreen Screen) _rendered = (-1, -1, -1, FlowScreen.Title);
         private (Command Command, Refusal Refusal, bool Shown) _hinted;
+        private (int Row, int House, int Serial) _helped = (-1, -1, -1);
 
         public MadoriHud(VisualElement root, Font? font, MadoriIcons icons, HouseRules rules)
         {
@@ -134,7 +135,7 @@ namespace Game.Unity
             _side.Add(tools);
             for (var i = 0; i < _toolCards.Length; i++)
             {
-                _toolCards[i] = new Card("tool-" + i, 98, 58, 40, true);
+                _toolCards[i] = new Card("tool-" + i, 102, 58, 30, true);
                 _toolCards[i].SetIcon(_icons.Get(ToolTile(_tools[i])));
                 _toolCards[i].Name.text = $"{i + 1} {Texts.Tool(_tools[i])}";
                 tools.Add(_toolCards[i].Root);
@@ -145,7 +146,7 @@ namespace Game.Unity
             _side.Add(floors);
             for (var i = 0; i < _floorCards.Length; i++)
             {
-                _floorCards[i] = new Card("floor-" + i, 198, 52, 40, false);
+                _floorCards[i] = new Card("floor-" + i, 198, 60, 40, false);
                 _floorCards[i].SetIcon(_icons.Get(MadoriAtlas.FloorTile(_floors[i])));
                 _floorCards[i].Name.text = Texts.Floor(_floors[i]);
                 _floorCards[i].Price.text = Texts.Yen(rules.FloorPrice(_floors[i]));
@@ -159,7 +160,7 @@ namespace Game.Unity
             _side.Add(grid);
             for (var i = 0; i < _furnitureCards.Length; i++)
             {
-                _furnitureCards[i] = new Card("furniture-" + i, 150, 56, 44, false);
+                _furnitureCards[i] = new Card("furniture-" + i, 150, 64, 44, false);
                 _furnitureCards[i].SetIcon(_icons.Get(MadoriAtlas.FurnitureTile(i)));
                 var f = rules.Furniture[i];
                 _furnitureCards[i].Name.text = f.Name;
@@ -167,11 +168,16 @@ namespace Game.Unity
                 grid.Add(_furnitureCards[i].Root);
             }
 
-            _side.Add(Head("req-head", "依頼の要件"));
+            _side.Add(Head("req-head", "依頼の要件（行を指すと詳しい条件、クリックで下に残す）"));
             for (var i = 0; i < _requirements.Length; i++)
             {
                 _requirements[i] = Text("req-" + i, 19, Light);
                 _requirements[i].style.height = 25;
+                _requirements[i].style.paddingLeft = 4;
+                _requirements[i].style.borderTopLeftRadius = 4;
+                _requirements[i].style.borderTopRightRadius = 4;
+                _requirements[i].style.borderBottomLeftRadius = 4;
+                _requirements[i].style.borderBottomRightRadius = 4;
                 _side.Add(_requirements[i]);
             }
 
@@ -204,9 +210,15 @@ namespace Game.Unity
             _bottom.style.alignItems = Align.Stretch;
             _bottom.style.justifyContent = Justify.Center;
             root.Add(_bottom);
-            _notice = Text("notice", 24, Good);
+            _bottom.style.paddingLeft = 16;
+            _bottom.style.paddingRight = 16;
+
+            // 要件の説明は長いので、案内と 2 行目は折り返す（帯は 2 行ずつ入る高さ）
+            _notice = Text("notice", 22, Good);
+            _notice.style.whiteSpace = WhiteSpace.Normal;
             _bottom.Add(_notice);
-            _hint = Text("hint", 22, Light);
+            _hint = Text("hint", 20, Light);
+            _hint.style.whiteSpace = WhiteSpace.Normal;
             _bottom.Add(_hint);
 
             // タイトル
@@ -330,6 +342,14 @@ namespace Game.Unity
 
         public string HintText => _hint.text;
 
+        /// <summary>マウスの下のパネルの点（毎フレーム進行役が渡す）。要件の行の上なら行を強調し、2 行目に詳しい条件を出す。</summary>
+        public Vector2? Hover { get; set; }
+
+        /// <summary>強調している要件の行（なければ -1）。</summary>
+        public int HoveredRequirement => _helped.Row;
+
+        public Rect RequirementBounds(int row) => _requirements[row].worldBound;
+
         public string ResultText => _outcome.text + "\n" + _resultDetail.text;
 
         /// <summary>要件の行の文（テストの照合）。</summary>
@@ -346,9 +366,10 @@ namespace Game.Unity
             return "・依頼を選び、敷地に床・壁・扉・窓・家具を置いて家を建てる。完成したら「完成を申告」で要件を確かめる。\n" +
                 "・道具は 1〜6 キーか右の札。床はドラッグした矩形に張り、壁はマスの角から角へまっすぐ引く。扉と窓は壁のある辺にだけ付く。\n" +
                 "・家具は札を選んでクリックで置く。R で回す。置いた家具はドラッグで動かせる。撤去の道具は家具 → 扉・窓 → 壁 → 床の順に指した物を外す（全額戻る）。\n" +
-                "・家具は床の上に、他の家具と重ねず、壁で割らずに置く。正面（矢印）の前の 1 マスは空け、壁付けの家具は背面に壁が要る。扉の前もふさがない。\n" +
+                "・家具は床の上に、他の家具と重ねず、壁で割らずに置く。正面（矢印）の前の 1 マスは空ける。壁付けの家具は、正面があれば背面を、なければ（浴槽）どれか 1 辺を壁に付ける。扉の前もふさがない。\n" +
                 "・壁で閉じた床のまとまりが部屋。ベッドで寝室、コンロ＋流し台＋冷蔵庫で台所、トイレ＋浴槽か洗面台で浴室、ソファ＋テレビ台で居間になる。\n" +
                 "・片側に床のない扉が玄関。全ての部屋に玄関から扉でつながる必要がある。閉じていない床は赤、玄関から行けない部屋は青く見える。\n" +
+                "・右の要件の行を指すと、詳しい条件と今の家に足りないものが下に出る。\n" +
                 $"・置けない所はマウスの下が赤くなり、理由が下に出る。Ctrl+Z で戻す・Ctrl+Y でやり直す（{rules.HistoryLimit} 回まで）。Esc で一時停止・保存。";
         }
 
@@ -432,7 +453,8 @@ namespace Game.Unity
                     if (_undo.Root.worldBound.Contains(p)) { return Intent.Pick(PickTarget.Undo, 0, v); }
                     if (_redo.Root.worldBound.Contains(p)) { return Intent.Pick(PickTarget.Redo, 0, v); }
                     if (_submit.Root.worldBound.Contains(p)) { return Intent.Pick(PickTarget.Submit, 0, v); }
-                    return null;
+                    var row = RequirementAt(p);
+                    return row >= 0 ? Intent.Pick(PickTarget.Requirement, row, v) : null;
                 default:
                     return null;
             }
@@ -560,6 +582,27 @@ namespace Game.Unity
         /// <summary>下の帯の 2 行目：マウスの下で離したら何が起きるか、置けない理由。プレビューが変わったときだけ書き換える。</summary>
         private void RenderHint(BuildFlow flow, PreviewInfo? preview)
         {
+            var b = flow.Builder;
+            var row = flow.Screen == FlowScreen.Editing && b != null && Hover is { } at ? RequirementAt(at) : -1;
+            var helped = (row, b?.Version ?? -1, flow.Serial);
+            if (helped != _helped)
+            {
+                if (_helped.Row >= 0) { _requirements[_helped.Row].style.backgroundColor = Color.clear; }
+                _helped = helped;
+                if (row >= 0)
+                {
+                    _requirements[row].style.backgroundColor = CardOn;
+                    _hint.text = Texts.Help(b!, b!.Evaluate().Results[row]);
+                    _hint.style.color = Light;
+                    _hinted = (default, default, true);
+                    return;
+                }
+
+                // 行から離れたら、下の通常の 2 行目に戻す
+                _hinted = (default, default, true);
+            }
+
+            if (row >= 0) { return; }
             if (flow.Screen != FlowScreen.Editing || preview is not { } p)
             {
                 if (!_hinted.Shown) { return; }
@@ -573,6 +616,17 @@ namespace Game.Unity
             _hinted = (p.Command, p.Plan.Refusal, true);
             _hint.text = HintOf(flow.Rules, p);
             _hint.style.color = p.Plan.Accepted ? Light : Alert;
+        }
+
+        /// <summary>パネルの点にある要件の行（文のある行だけ）。なければ -1。</summary>
+        private int RequirementAt(Vector2 p)
+        {
+            for (var i = 0; i < _requirements.Length; i++)
+            {
+                if (_requirements[i].text.Length > 0 && _requirements[i].worldBound.Contains(p)) { return i; }
+            }
+
+            return -1;
         }
 
         /// <summary>プレビューの文：受け付けるなら「離すと：○○（費用）」、拒否なら「できません：理由」。</summary>
@@ -732,6 +786,7 @@ namespace Game.Unity
                 Root.style.marginRight = 4;
                 Root.style.marginBottom = 4;
                 Root.style.paddingLeft = 4;
+                Root.style.paddingRight = 4;
                 if (centered) { Root.style.justifyContent = Justify.Center; }
                 _icon = new VisualElement { name = name + "-icon", pickingMode = PickingMode.Ignore };
                 _icon.style.width = icon;
@@ -741,15 +796,30 @@ namespace Game.Unity
                 Root.Add(_icon);
                 var lines = new VisualElement { pickingMode = PickingMode.Ignore };
                 lines.style.flexShrink = 1;
+                lines.style.justifyContent = Justify.Center;
                 Root.Add(lines);
-                Name = Text(name + "-name", 17, Light);
+
+                // 名前と価格は縁から離し、2 行の間も少し空ける（ラベルの既定の上下の余白は使わない）
+                Name = Text(name + "-name", 16, Light);
+                Tight(Name);
                 lines.Add(Name);
-                Price = Text(name + "-price", 14, Muted);
+                Price = Text(name + "-price", 13, Muted);
+                Tight(Price);
+                Price.style.marginTop = 4;
                 lines.Add(Price);
+                if (centered) { Price.style.display = DisplayStyle.None; }
                 Selected = false;
             }
 
             public VisualElement Root { get; }
+
+            private static void Tight(Label l)
+            {
+                l.style.marginTop = 0;
+                l.style.marginBottom = 0;
+                l.style.paddingTop = 0;
+                l.style.paddingBottom = 0;
+            }
 
             public Label Name { get; }
 
