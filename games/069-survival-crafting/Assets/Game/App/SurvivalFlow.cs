@@ -44,6 +44,7 @@ namespace Game.App
         private long _ticksDone;
         private int _frameBudget;
         private int _noticeTicks;
+        private double _focusRegainedAt = double.NaN;
 
         public SurvivalFlow(SurvivalConfig config, int firstSeed, FlowSettings? settings = null)
         {
@@ -136,15 +137,27 @@ namespace Game.App
             while (_intents.Count > 0) { ApplyOne(_intents.Dequeue()); }
         }
 
-        /// <summary>フォーカスを失ったら保留の入力と押しているキーを捨て、試合中なら一時停止にする（戻っても手で再開する）。</summary>
-        public void OnFocusChanged(bool hasFocus)
+        /// <summary>
+        /// フォーカスを失ったら保留の入力と押しているキーを捨て、試合中なら一時停止にする（戻っても手で再開する）。
+        /// 戻った時刻 <paramref name="time"/> の前後 <see cref="FlowSettings.FocusGuardSeconds"/> のクリックは、ウィンドウを選び直すクリックとして捨てる（010）。
+        /// </summary>
+        public void OnFocusChanged(bool hasFocus, double time = double.NaN)
         {
             HasFocus = hasFocus;
-            if (hasFocus) { return; }
+            if (hasFocus)
+            {
+                _focusRegainedAt = time;
+                return;
+            }
+
             _intents.Clear();
             _held.Clear();
             if (Screen == FlowScreen.Playing) { Pause(); }
         }
+
+        /// <summary>時刻 <paramref name="time"/> のクリックを受け付けるか（フォーカスがあり、戻った直後でない）。</summary>
+        public bool AcceptsPointerAt(double time) =>
+            HasFocus && !(double.IsFinite(_focusRegainedAt) && double.IsFinite(time) && Math.Abs(time - _focusRegainedAt) <= _settings.FocusGuardSeconds);
 
         /// <summary>押しているキーから決まる歩く向き（反対の 2 つは後に押した方）。</summary>
         public (int Dx, int Dy) HeldMove()
@@ -266,7 +279,7 @@ namespace Game.App
 
             if (intent.Kind == IntentKind.Menu)
             {
-                if (intent.Version != Version) { return; }
+                if (intent.Version != Version || !AcceptsPointerAt(intent.Time)) { return; }
                 var count = Screen switch { FlowScreen.Title => TitleCount, FlowScreen.Paused => PauseCount, FlowScreen.Result => ResultCount, _ => 0 };
                 if (intent.Index < 0 || intent.Index >= count) { return; }
                 MenuCursor = intent.Index;
@@ -322,6 +335,7 @@ namespace Game.App
                     Command(run, SurvivalCommand.Craft(intent.Index));
                     return;
                 case IntentKind.Slot:
+                    if (!AcceptsPointerAt(intent.Time)) { return; }
                     Command(run, intent.Discard ? SurvivalCommand.Discard(intent.Index, intent.Item) : SurvivalCommand.Use(intent.Index, intent.Item));
                     return;
                 default:

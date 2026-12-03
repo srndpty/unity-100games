@@ -1,7 +1,9 @@
-# 069. サバイバルクラフト
+# 069. サバイバルクラフト「灯火の三夜」
 
 仕様書：[plan/games/069-survival-crafting.md](../../plan/games/069-survival-crafting.md)
 実装計画：[plan/games/069-survival-crafting-implementation.md](../../plan/games/069-survival-crafting-implementation.md)
+
+状態：着手（セッション 3 まで）。検証の記録は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
@@ -28,6 +30,10 @@ dev capture 069  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 所持品の枠のクリック | 使う：食べる・たいまつを灯す・近くの火にくべる |
 | 所持品の枠の右クリック | 1 個捨てる |
 | Esc / Space | 一時停止 |
+| ↑↓（W・S）・Enter / クリック | メニューの選択・決定 |
+
+- クリックは押した瞬間に、押した位置の HUD の要素へ効く。所持品の枠のクリックは描いていた品目を持ち、当てるまでに枠の中身が変わっていたら拒否する。
+- ウィンドウのフォーカスを失うと一時停止し、押しているキーを離したことにする。戻った前後 0.25 秒のクリックはウィンドウを選び直すクリックとして捨てる。
 
 ## 採用ルール
 
@@ -118,17 +124,19 @@ dev capture 069  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 層 | 内容 |
 |---|---|
 | Core | `SurvivalConfig`（検証つきの設定・既定の地図とレシピ）、`SurvivalRules`（検証済みの規則・地図・レシピ・区間・指紋）、`Inventory`・`Transaction`（所持品と唯一の取引の口）、`SurvivalRun`（命令の受付 `Check`/`Apply`・Tick の段・明かり・勝敗と星・出来事・保存則 `Ledger`・`Clone`・`StateHash`） |
-| App | `SurvivalFlow`（タイトル・遊び方・試合・一時停止・結果、時刻付きの意図の列、押している移動キー、拒否の案内、音の合図）、`Texts`（文言）、操縦役 `Wayfarer`（人と同じ意図だけで動き、命令ごとに受理と事後条件を確かめる）、`Playability`（通しの記録とビルド前の検証） |
+| App | `SurvivalFlow`（タイトル・遊び方・試合・一時停止・結果、時刻付きの意図の列、押している移動キー、拒否の案内、音の合図、フォーカス復帰直後のクリックを捨てる）、`Texts`（文言）、操縦役 `Wayfarer`（人と同じ意図だけで動き、命令ごとに受理と事後条件を確かめる）、`Playability`（通しの記録とビルド前の検証） |
+| Unity | `TomoshibiGame`（物理キーごとの押下・解放とクリックを時刻付きの意図に・Flow を毎フレーム進める・描画の反映）、`TomoshibiStage`（Prefab：地面の 1 枚絵と、物・闇・印の層。プレイ前の Scene ビューでも配置が見えるよう、試合の始めの状態を焼いた Mesh（`Prefabs/TomoshibiStagePreview.asset`）を指して保存する）、`DarknessLayer`（地図を 1 マス 8 × 8 に分けた画素の中心を Core の `IsLit` で判定して塗る闇のテクスチャ。規則と描画で同じ関数）、`QuadLayer`・`TomoshibiAtlas`（タイル帳の四角形を 1 つの Mesh で描く）、`TomoshibiHud`（UI Toolkit の HUD：ゲージ・所持品の枠・レシピの札（手持ち/必要数と作れない理由）・メニュー）、`TomoshibiIcons`（HUD のアイコン）、`TomoshibiAudio`（出来事の数の差から短い効果音）、`TomoshibiSettings`（設定アセット）、`TomoshibiCaptureScenario`（撮影台本）、Editor の `TomoshibiArtGenerator`（絵の生成）・`TomoshibiSceneBuilder`（Prefab・シーンの生成）・`TomoshibiBuildCheck`（ビルド前の検証） |
 
 - 共通パッケージ：tile-motion の `Box`・`BodyMotion`（マスとの衝突）・`StateHash`、int-geometry の `Vec2i`（距離の 2 乗）・`RandomSeries`。
 - 所持品は変更の口を Core の中（internal）に閉じ、外へは読む口だけを出す。
+- 描画は Core の状態をそのまま描く（補間しない）。プレイヤーと印は闇の上に描き、夜でも自分の位置は見える（闇の危険は規則の側で決まる）。タイトルと遊び方では試合の始めの状態（シード 0）を描く。
 
 ## テスト
 
 | 種類 | 場所 | 件数 |
 |---|---|---|
 | Core（EditMode / dotnet） | `Assets/Tests/Core/` | 59 |
-| App（EditMode / dotnet） | `Assets/Tests/App/` | 21（＋測定 1 は手で流す） |
+| App（EditMode / dotnet） | `Assets/Tests/App/` | 22（＋測定 1 は手で流す） |
 
 ### 測定（セッション 2、既定値）
 

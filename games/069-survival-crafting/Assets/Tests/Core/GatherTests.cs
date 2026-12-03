@@ -1,5 +1,5 @@
-using Game.Core;
 using System.Linq;
+using Game.Core;
 using NUnit.Framework;
 
 namespace Game.Core.Tests

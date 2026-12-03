@@ -106,6 +106,26 @@ namespace Game.App.Tests
             Assert.That(flow.CommandsSent, Is.EqualTo(0));
         }
 
+        /// <summary>ウィンドウを選び直すクリックで一時停止のメニューを押さない。戻る通知とクリックのどちらが先でも（010）。</summary>
+        [Test]
+        public void ClicksAroundFocusReturnAreDropped()
+        {
+            var flow = Playing();
+            flow.OnFocusChanged(false);
+            flow.Enqueue(Intent.Menu(SurvivalFlow.PauseTitle, flow.Version, 9.9));
+            flow.OnFocusChanged(true, 10.0);
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused), "フォーカスがない間に届いたクリック");
+            flow.Enqueue(Intent.Menu(SurvivalFlow.PauseTitle, flow.Version, 9.95));
+            flow.Enqueue(Intent.Menu(SurvivalFlow.PauseTitle, flow.Version, 10.1));
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused), "戻る前後のクリック");
+            Assert.That(flow.AcceptsPointerAt(10.3), Is.True);
+            flow.Enqueue(Intent.Menu(SurvivalFlow.PauseResume, flow.Version, 10.3));
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing), "少し後のクリックは効く");
+        }
+
         [Test]
         public void OppositeKeysLaterPressWinsAndReleaseRestores()
         {

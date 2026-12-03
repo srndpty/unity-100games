@@ -133,6 +133,9 @@ namespace Game.App
         /// <summary>拒否の理由を出しておく Tick。</summary>
         public int NoticeTicks { get; set; } = 75;
 
+        /// <summary>フォーカスが戻った前後のクリックを捨てる秒（010）。</summary>
+        public double FocusGuardSeconds { get; set; } = 0.25;
+
         public FlowSettings Copy() => (FlowSettings)MemberwiseClone();
 
         public IReadOnlyList<string> Validate()
@@ -140,6 +143,7 @@ namespace Game.App
             var e = new List<string>();
             if (MaxTicksPerFrame < 1 || MaxTicksPerFrame > 60) { e.Add($"{nameof(MaxTicksPerFrame)} は 1〜60（{MaxTicksPerFrame}）"); }
             if (NoticeTicks < 1 || NoticeTicks > 600) { e.Add($"{nameof(NoticeTicks)} は 1〜600（{NoticeTicks}）"); }
+            if (!double.IsFinite(FocusGuardSeconds) || FocusGuardSeconds < 0 || FocusGuardSeconds > 2) { e.Add($"{nameof(FocusGuardSeconds)} は 0〜2（{FocusGuardSeconds}）"); }
             return e;
         }
     }

@@ -1,0 +1,152 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2eead42ac2f6524d9d491a09591c93b, type: 3}
+  m_Name: TomoshibiSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.TomoshibiSettings
+  Survival:
+    MapRows:
+    - ~~~~..TT....e.....TTT....e~~~~
+    - ~~~..TTT..b.....g..TT..R...~~~
+    - ~~..TT...g...s....b......R..~~
+    - ~...T..b.....T.......s..g....~
+    - ..e.....s..g.....b.......TT...
+    - .R...g.......b.....g.......T..
+    - ..TT....b..s....s.....b...e...
+    - ...T..g.....g..b...s.......R..
+    - ..........b...@...g...b.......
+    - ..R...s.....s.....b..g....TT..
+    - ...e....g..b...g......s....T..
+    - .TT...b.......s....b......e...
+    - ..T.....R..g.....b.....g...R..
+    - ~....b.....T........s..TT....~
+    - ~~..e..s.....g..R.......T..e~~
+    - ~~~...TT...b......g..b.....~~~
+    - ~~~~..T.......e.......TT..~~~~
+    DayTicks: 5400
+    DuskStart: 2700
+    NightStart: 3600
+    Days: 3
+    PlayerSize: 176
+    PlayerSpeed: 28
+    Reach: 64
+    FireReach: 512
+    HealthMax: 100
+    HungerMax: 6000
+    HungerDecay: 1
+    StarveInterval: 60
+    StarveDamage: 2
+    RegenAbove: 3000
+    RegenInterval: 90
+    DarkGrace: 90
+    DarkInterval: 30
+    DarkDamage: 10
+    StackLimits: 140000001400000014000000140000001400000001000000010000000a000000050000000a0000000a000000i
+    FoodValues: 0000000000000000000000000000000084030000000000000000000000000000000000006009000068100000i
+    FuelValues: 2c01000096000000000000008403000000000000000000000000000000000000000000000000000000000000i
+    Slots: 8
+    BackpackSlots: 4
+    TorchTicks: 900
+    TorchRadius: 640
+    FireMaxFuel: 8c0a000018150000100e0000i
+    FireStartFuel: 08070000100e00008c0a0000i
+    FireRadius: 800300008004000080020000i
+    FireLowRadius: 4002000000030000c0010000i
+    LowFuel: 600
+    GatherTicks: 1e0000001e000000140000005a000000780000001e000000i
+    GatherYields: 020000000200000001000000020000000300000000000000i
+    RegrowTicks: 6009000060090000000000000000000000000000100e0000i
+    BerryMin: 1
+    BerryMax: 2
+    Recipes:
+    - Name: "\u65A7"
+      Output: 0
+      Item: 6
+      Count: 1
+      Fire: 0
+      NeedsFire: 0
+      Inputs: 0100000003000000i
+      InputCounts: 0200000001000000i
+    - Name: "\u3064\u308B\u306F\u3057"
+      Output: 0
+      Item: 7
+      Count: 1
+      Fire: 0
+      NeedsFire: 0
+      Inputs: 0100000003000000i
+      InputCounts: 0200000002000000i
+    - Name: "\u7E04"
+      Output: 0
+      Item: 8
+      Count: 1
+      Fire: 0
+      NeedsFire: 0
+      Inputs: 02000000i
+      InputCounts: 03000000i
+    - Name: "\u305F\u3044\u307E\u3064"
+      Output: 0
+      Item: 9
+      Count: 1
+      Fire: 0
+      NeedsFire: 0
+      Inputs: 0100000002000000i
+      InputCounts: 0200000002000000i
+    - Name: "\u711A\u706B"
+      Output: 1
+      Item: 0
+      Count: 0
+      Fire: 1
+      NeedsFire: 0
+      Inputs: 0400000001000000i
+      InputCounts: 0200000003000000i
+    - Name: "\u77F3\u306E\u304B\u307E\u3069"
+      Output: 1
+      Item: 0
+      Count: 0
+      Fire: 2
+      NeedsFire: 0
+      Inputs: 030000000400000008000000i
+      InputCounts: 040000000200000001000000i
+    - Name: "\u304B\u304C\u308A\u53F0"
+      Output: 1
+      Item: 0
+      Count: 0
+      Fire: 3
+      NeedsFire: 0
+      Inputs: 040000000300000008000000i
+      InputCounts: 010000000100000001000000i
+    - Name: "\u713C\u304D\u5B9F"
+      Output: 0
+      Item: 10
+      Count: 1
+      Fire: 0
+      NeedsFire: 1
+      Inputs: 05000000i
+      InputCounts: 02000000i
+    - Name: "\u5B9F\u306E\u4E32\u713C\u304D"
+      Output: 0
+      Item: 11
+      Count: 1
+      Fire: 0
+      NeedsFire: 1
+      Inputs: 0500000001000000i
+      InputCounts: 0300000001000000i
+    - Name: "\u80CC\u8CA0\u3044\u888B"
+      Output: 2
+      Item: 0
+      Count: 0
+      Fire: 0
+      NeedsFire: 0
+      Inputs: 0800000002000000i
+      InputCounts: 0200000004000000i
+    ThreeStarHealth: 60
+  NoticeTicks: 75
+  Volume: 0.05
