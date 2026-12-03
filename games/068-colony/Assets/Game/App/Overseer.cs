@@ -11,6 +11,7 @@ namespace Game.App
     /// 受理・拒否・取り違え・届かずを数え分け、届かなかった命令は送り直す（上限あり）。最初の指示は時間を止めて出し、出し終えたら動かす。
     /// 優先度の指示は目標の値まで 1 段ずつクリックし、クリックごとに照合する。
     /// 数は全て試合ごと（新しい試合を見つけたら 0 から数え直す、023）。「処理し終えた」と「全て狙いどおりだった」は別に持つ（067）。
+    /// 時間を動かせない・指示を残したまま試合が終わった、のように残りの指示を出せなくなったら、終端の失敗（<see cref="Failed"/>）にして終える。
     /// </summary>
     public sealed class Overseer
     {
@@ -47,11 +48,17 @@ namespace Game.App
         /// <summary>時間が動いたことを確かめた。</summary>
         public bool Resumed { get; private set; }
 
-        /// <summary>全ての指示を処理し、時間を動かす操作も済んだ（成否は問わない）。</summary>
-        public bool Finished => Processed == _plan.Count && _pending < 0 && _resumeSettled;
+        /// <summary>残りの指示を出せなくなって打ち切った（理由は <see cref="Failures"/>）。</summary>
+        public bool Failed { get; private set; }
 
-        /// <summary>処理し終えて、全ての命令が狙いどおりに受理され、時間も動いた。</summary>
-        public bool Succeeded => Finished && Rejected == 0 && Mismatched == 0 && _failures.Count == 0 && Resumed;
+        /// <summary>出せずに打ち切った指示の数。</summary>
+        public int Abandoned { get; private set; }
+
+        /// <summary>全ての指示を処理し時間を動かす操作も済んだ、または打ち切った（成否は問わない）。</summary>
+        public bool Finished => Failed || (Processed == _plan.Count && _pending < 0 && _resumeSettled);
+
+        /// <summary>打ち切らずに処理し終えて、全ての命令が狙いどおりに受理され、時間も動いた。</summary>
+        public bool Succeeded => Finished && !Failed && Rejected == 0 && Mismatched == 0 && _failures.Count == 0 && Resumed;
 
         /// <summary>照合に失敗した命令の理由（書き換えられない窓口、066）。</summary>
         public IReadOnlyList<string> Failures => _failureView;
@@ -63,6 +70,14 @@ namespace Game.App
         public void Act(ColonyFlow flow, double time = double.NaN)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+
+            // 指示を残したまま試合が終わった（結果の画面へ移った後でも気づけるよう、画面より先に見る）
+            if (flow.Run != null && flow.Run.Finished && _serial == flow.Serial && !Finished)
+            {
+                Abandon($"試合が終わった（{flow.Run.Result}、Tick {flow.Run.Tick}）");
+                return;
+            }
+
             if (flow.Screen != FlowScreen.Playing || flow.Run == null) { return; }
             if (_serial != flow.Serial)
             {
@@ -77,9 +92,12 @@ namespace Game.App
                 Rejected = 0;
                 Mismatched = 0;
                 Lost = 0;
+                Failed = false;
+                Abandoned = 0;
                 _failures.Clear();
             }
 
+            if (Failed) { return; }
             if (_pending >= 0) { Verify(flow); }
             if (_pending >= 0) { return; }
 
@@ -106,8 +124,8 @@ namespace Game.App
 
             if (_resumeTries > MaxRetries)
             {
-                _failures.Add("再開できない：Space を送っても時間が動かない");
                 _resumeSettled = true;
+                Abandon("再開できない：Space を送っても時間が動かない");
                 return;
             }
 
@@ -156,6 +174,15 @@ namespace Game.App
             // 優先度は目標の値に届くまで同じ指示を続ける
             if (order.Kind == CommandKind.Priority && flow.Run!.ColonistAt(order.Colonist).PriorityOf(order.Job) != order.Value) { return; }
             Processed++;
+        }
+
+        /// <summary>残りの指示を出さずに打ち切る（終端の失敗）。送って照合を待つ指示も出せなかったものに数える。</summary>
+        private void Abandon(string why)
+        {
+            Failed = true;
+            _pending = -1;
+            Abandoned = _plan.Count - Processed;
+            _failures.Add($"打ち切り：{why}。未実行 {Abandoned} 件");
         }
 
         private void Send(ColonyFlow flow, ColonyCommand c, double time)

@@ -198,11 +198,11 @@ namespace Game.Core.Tests
             Assert.That(start.Reason, Is.EqualTo(ReasonKind.Priority));
             Assert.That(start.Tick, Is.EqualTo(0));
 
-            // 比べた候補：建設（材料がまだ → 対象なし）と運搬（効用 ＝ 優先度 2 の値 − 距離）
+            // 比べた候補：建設（材料がまだ → 対象なし）と運搬（効用 ＝ 優先度 2 の値 − 歩く全ての区間：山 (4,3) まで 2 マス・設計図 (8,3) まで 4 マス）
             var cands = c.LastCandidates;
             Assert.That(cands[0].Action, Is.EqualTo(ActionKind.Haul));
             Assert.That(cands[0].Available, Is.True);
-            Assert.That(cands[0].Utility, Is.EqualTo(run.Rules.WorkUtility(2, 2 * run.Rules.MoveTicks)));
+            Assert.That(cands[0].Utility, Is.EqualTo(run.Rules.WorkUtility(2, 6 * run.Rules.MoveTicks)));
             Assert.That(cands, Has.Some.Matches<Candidate>(x => x.Action == ActionKind.Build && !x.Available));
 
             // 記録は上限で古いものから捨てる

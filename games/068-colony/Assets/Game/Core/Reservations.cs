@@ -154,6 +154,7 @@ namespace Game.Core
                         }
 
                     case ReserveKind.Space:
+                        if (OtherItemIn(wanted, i, w.Cell, w.Item)) { return false; }
                         if (FreeSpaceAt(world, w.Cell, w.Item) - SumIn(wanted, i, ReserveKind.Space, w.Cell) < w.Count) { return false; }
                         break;
 
@@ -290,6 +291,17 @@ namespace Game.Core
             }
 
             return sum;
+        }
+
+        /// <summary>同じ要求の中で、先に同じマスへ違う品目を置く空きの要求がある（空きの品目はそろう）。</summary>
+        private static bool OtherItemIn(IReadOnlyList<Reservation> wanted, int before, int cell, ItemKind item)
+        {
+            for (var i = 0; i < before; i++)
+            {
+                if (wanted[i].Kind == ReserveKind.Space && wanted[i].Cell == cell && wanted[i].Item != item) { return true; }
+            }
+
+            return false;
         }
     }
 }

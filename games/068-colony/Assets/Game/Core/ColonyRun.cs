@@ -278,6 +278,7 @@ namespace Game.Core
         private readonly ReadOnlyCollection<ColonyEvent> _eventView;
         private readonly PathField _field;
         private readonly PathField _field2;
+        private readonly List<HeldPile> _held = new();
 
         public ColonyRun(ColonyRules rules, int seed)
         {
@@ -349,6 +350,7 @@ namespace Game.Core
             _field2 = new PathField(_tree.Length);
             Ledger = o.Ledger.Clone();
             Reservations = o.Reservations.Clone();
+            _held.AddRange(o._held);
             Tick = o.Tick;
             Result = o.Result;
         }
@@ -458,7 +460,7 @@ namespace Game.Core
 
         public int Neighbor(int cell, int d) => Rules.Map.Neighbor(cell, d);
 
-        /// <summary>地面・運搬中・設計図に納入済みの数の合計。</summary>
+        /// <summary>地面・運搬中・設計図に納入済み・置き切れずに持っている数の合計。</summary>
         public long Existing(ItemKind item)
         {
             long n = 0;
@@ -471,6 +473,18 @@ namespace Game.Core
             foreach (var c in _colonists)
             {
                 if (c.CarryItem == item) { n += c.CarryCount; }
+            }
+
+            return n + Held(item);
+        }
+
+        /// <summary>地図のどこにも置き切れずに持っている数（置ける所ができたら次の Tick の始めに置く）。</summary>
+        public long Held(ItemKind item)
+        {
+            long n = 0;
+            foreach (var h in _held)
+            {
+                if (h.Item == item) { n += h.Count; }
             }
 
             return n;
@@ -522,6 +536,12 @@ namespace Game.Core
                 if (!c.Alive && (c.Activity != null || c.CarryCount != 0)) { e.Add($"倒れた住民 {c.Id} が行動・物を持っている"); }
                 if (c.Hunger < 0 || c.Hunger > Rules.NeedMax || c.Rest < 0 || c.Rest > Rules.NeedMax) { e.Add($"住民 {c.Id} の欲求が範囲外"); }
                 if (c.Alive && !Walkable(c.Cell)) { e.Add($"住民 {c.Id} が歩けないマス {c.Cell} にいる"); }
+                if (c.Alive && c.Moving && !Walkable(c.Next)) { e.Add($"住民 {c.Id} が歩けないマス {c.Next} へ歩いている"); }
+            }
+
+            foreach (var h in _held)
+            {
+                if (h.Count <= 0 || h.Item == ItemKind.None) { e.Add($"置き切れない物の記録が不正 {h.Item}×{h.Count}"); }
             }
 
             return e;
@@ -549,6 +569,14 @@ namespace Game.Core
             }
 
             foreach (var c in _colonists) { c.Mix(ref h); }
+            h.Mix(_held.Count);
+            foreach (var held in _held)
+            {
+                h.Mix(held.Cell);
+                h.Mix((int)held.Item);
+                h.Mix(held.Count);
+            }
+
             Reservations.Mix(ref h);
             Ledger.Mix(ref h);
             return h.Value;
@@ -732,38 +760,112 @@ namespace Game.Core
         /// <summary>作物を育ちきる Tick を決めて植える。</summary>
         internal void PlantNow(int cell, long readyAt) => _readyAt[cell] = readyAt;
 
+        /// <summary>設計図に材料を全て納めた状態にする（納めた木材は「生まれた」に数える）。</summary>
+        internal void DeliverNow(int cell)
+        {
+            var need = Rules.CostOf(_structure[cell]) - _delivered[cell];
+            _delivered[cell] += need;
+            Ledger.Produce(ItemKind.Wood, need);
+        }
+
+        /// <summary>設計図に材料を納めて完成させる（建設の最後の作業と同じ処理）。完成できなければ false。</summary>
+        internal bool FinishNow(int cell)
+        {
+            DeliverNow(cell);
+            if (!CanComplete(cell)) { return false; }
+            CompleteStructure(cell);
+            return true;
+        }
+
         // ---- 物の出し入れ ----
 
+        /// <summary>置き切れずに持っている物の山（置こうとしたマスと品目と数）。</summary>
+        private readonly struct HeldPile
+        {
+            public HeldPile(int cell, ItemKind item, int count)
+            {
+                Cell = cell;
+                Item = item;
+                Count = count;
+            }
+
+            public int Cell { get; }
+            public ItemKind Item { get; }
+            public int Count { get; }
+        }
+
         /// <summary>
-        /// 物を cell の近くに置く：cell から歩けるマスを幅優先でたどり、その品目を数ごと置ける最初のマスへ（予約された空きも数える）。
-        /// 置ける所がなければ例外（地図が物で埋まることは想定しない、fail-closed）。
+        /// 物を cell の近くに置く。置く場所と数を全て決めてから置くので、途中で状態を変えない。
+        /// <list type="number">
+        /// <item>cell から歩けるマスを幅優先でたどり、その品目を置ける空き（予約された空きは除く）へ近い順に分けて置く。</item>
+        /// <item>足りなければ、壁や岩の向こうも含めて地図の近い順に置く（歩いて取りに行けない所でも物は消さない）。</item>
+        /// <item>それでも地図に置き切れない分は持っておき（<see cref="Held"/>）、空きができたら次の Tick の始めに置く。</item>
+        /// </list>
+        /// 置けないのは通常の遊びでも起きうる容量の不足なので、例外にしない（不変条件の破れと区別する）。
         /// </summary>
         internal void DropNear(int cell, ItemKind item, int count)
+        {
+            if (count <= 0) { return; }
+            var plan = new List<(int Cell, int Count)>();
+            var left = Allot(cell, item, count, walkingOnly: true, plan);
+            if (left > 0) { left = Allot(cell, item, left, walkingOnly: false, plan); }
+            foreach (var (c, n) in plan)
+            {
+                _pileItem[c] = item;
+                _pileCount[c] += n;
+            }
+
+            if (left > 0) { _held.Add(new HeldPile(cell, item, left)); }
+        }
+
+        /// <summary>cell から幅優先でたどった順に、置ける数を plan に足す（plan に入れた数は空きから引く）。置き切れなかった数を返す。</summary>
+        private int Allot(int cell, ItemKind item, int count, bool walkingOnly, List<(int Cell, int Count)> plan)
         {
             var seen = new bool[_tree.Length];
             var queue = new Queue<int>();
             seen[cell] = true;
             queue.Enqueue(cell);
-            while (queue.Count > 0)
+            while (queue.Count > 0 && count > 0)
             {
                 var c = queue.Dequeue();
-                if (Reservations.FreeSpaceAt(this, c, item) >= count)
+                var free = Reservations.FreeSpaceAt(this, c, item) - Planned(plan, c);
+                if (free > 0)
                 {
-                    _pileItem[c] = item;
-                    _pileCount[c] += count;
-                    return;
+                    var n = Math.Min(free, count);
+                    plan.Add((c, n));
+                    count -= n;
                 }
 
                 for (var d = 0; d < 4; d++)
                 {
                     var n = Rules.Map.Neighbor(c, d);
-                    if (n < 0 || seen[n] || !Walkable(n)) { continue; }
+                    if (n < 0 || seen[n] || (walkingOnly && !Walkable(n))) { continue; }
                     seen[n] = true;
                     queue.Enqueue(n);
                 }
             }
 
-            throw new InvalidOperationException($"{item}×{count} を置ける所がない（マス {cell} の近く）");
+            return count;
+        }
+
+        private static int Planned(List<(int Cell, int Count)> plan, int cell)
+        {
+            var n = 0;
+            foreach (var (c, count) in plan)
+            {
+                if (c == cell) { n += count; }
+            }
+
+            return n;
+        }
+
+        /// <summary>置き切れずに持っている物を、空きができていれば置く（Tick の始め）。</summary>
+        private void PlaceHeld()
+        {
+            if (_held.Count == 0) { return; }
+            var held = _held.ToArray();
+            _held.Clear();
+            foreach (var h in held) { DropNear(h.Cell, h.Item, h.Count); }
         }
 
         /// <summary>山から取る（予約から減らす）。</summary>

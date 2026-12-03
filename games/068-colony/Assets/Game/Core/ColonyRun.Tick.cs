@@ -12,6 +12,7 @@ namespace Game.Core
             if (Finished) { return; }
             if (Tick > 0 && TimeOfDay == 0) { _events.Add(new ColonyEvent(ColonyEventKind.DayBegan, -1, -1, Day)); }
 
+            PlaceHeld();
             NeedsPhase();
             DecidePhase();
             ToilPhase();
@@ -70,8 +71,12 @@ namespace Game.Core
         // ---- 段 2：選び直し ----
 
         /// <summary>
-        /// 中断の判定（飢餓で食べ物がある → 中断して食べる、休息 0 → 中断してその場で眠る）をしてから、
-        /// 行動のない止まっている住民に行動を選ばせる。歩いている途中の住民は次のマスに着いてから選ぶ。
+        /// 中断の判定をしてから、行動のない止まっている住民に行動を選ばせる。歩いている途中の住民は次のマスに着いてから選ぶ。
+        /// <list type="bullet">
+        /// <item>飢餓で、食べに行ける（<see cref="Decide"/> と同じ条件：歩いて届く・予約されていない食べ物がある）→ 中断して食べる。</item>
+        /// <item>休息 0 → 中断してその場で眠る。ただし飢餓で食べに行ける、または飢餓で既に食べに行っている（食べ物を予約・手に持っている）ときは食べるのを先にする。</item>
+        /// </list>
+        /// 判定に食べ物の有無だけを使うと、届かない食べ物のために中断と選び直しを毎 Tick 繰り返し、予約・手に持った食べ物は数えずに食べるのを休息 0 で止める。
         /// </summary>
         internal void DecidePhase()
         {
@@ -80,13 +85,18 @@ namespace Game.Core
                 var c = _colonists[OrderAt(i)];
                 if (!c.Alive) { continue; }
                 var a = c.Activity;
-                if (a != null && a.Kind != ActionKind.Eat && c.Hunger < Rules.StarvingBelow && FoodExists(starving: true))
+                if (a != null)
                 {
-                    EndActivity(c, ReasonKind.StarvingInterrupt);
-                }
-                else if (a != null && a.Kind != ActionKind.Sleep && c.Rest == 0 && !(c.Hunger < Rules.StarvingBelow && FoodExists(true)))
-                {
-                    EndActivity(c, ReasonKind.ExhaustedInterrupt);
+                    var starving = c.Hunger < Rules.StarvingBelow;
+                    var eating = starving && (a.Kind == ActionKind.Eat || CanEatFrom(c.Moving ? c.Next : c.Cell));
+                    if (eating && a.Kind != ActionKind.Eat)
+                    {
+                        EndActivity(c, ReasonKind.StarvingInterrupt);
+                    }
+                    else if (!eating && a.Kind != ActionKind.Sleep && c.Rest == 0)
+                    {
+                        EndActivity(c, ReasonKind.ExhaustedInterrupt);
+                    }
                 }
 
                 if (c.Activity == null && !c.Moving) { Decide(c); }
@@ -296,13 +306,18 @@ namespace Game.Core
                             return;
                         }
 
-                        _work[dest] += rate;
-                        if (_work[dest] >= Rules.WorkOf(kind))
+                        _work[dest] = Math.Min(Rules.WorkOf(kind), _work[dest] + rate);
+                        if (_work[dest] < Rules.WorkOf(kind)) { return; }
+                        if (!CanComplete(dest))
                         {
-                            CompleteStructure(dest);
-                            EndActivity(c, ReasonKind.Completed);
+                            // 壁の上の住民の逃げ場がない：完成を見合わせ（作業の進みは満ちたまま）、逃げ場ができたら建て直す
+                            EndActivity(c, ReasonKind.WouldTrap);
+                            return;
                         }
 
+                        // 行動を先に終えてから完成させる（壁なら建てた住民も他の住民と同じく隣へ退く）
+                        EndActivity(c, ReasonKind.Completed);
+                        CompleteStructure(dest);
                         return;
                     }
 
@@ -421,7 +436,41 @@ namespace Game.Core
 
         private bool IsBuiltKind(int cell, StructureKind kind) => _structure[cell] == kind && _built[cell];
 
-        /// <summary>設計図を完成させる。納めた木材は消費に数える。壁ならそのマスにいる住民を隣の歩けるマスへ移す。</summary>
+        /// <summary>
+        /// 完成させられるか。壁は、そのマスに立つ住民が隣の歩けるマスへ退けるときだけ（壁や岩を越えて逃がさない）。
+        /// 歩いている途中で入ろうとしている住民は今のマスに留まるので数えない。
+        /// </summary>
+        private bool CanComplete(int cell)
+        {
+            if (_structure[cell] != StructureKind.Wall) { return true; }
+            foreach (var c in _colonists)
+            {
+                if (c.Alive && c.Cell == cell) { return EscapeOf(cell) >= 0; }
+            }
+
+            return true;
+        }
+
+        /// <summary>壁のマスから退く先：上・右・下・左の順で最初の歩けるマス（なければ −1）。</summary>
+        private int EscapeOf(int cell)
+        {
+            for (var d = 0; d < 4; d++)
+            {
+                var n = Rules.Map.Neighbor(cell, d);
+                if (n >= 0 && Walkable(n)) { return n; }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// 設計図を完成させる。納めた木材は消費に数える。壁なら、そのマスの住民を退かせる（<see cref="CanComplete"/> で確かめた後に呼ぶ）。
+        /// <list type="bullet">
+        /// <item>壁のマスに立つ住民：出て行く途中なら行き先のマスへ、そうでなければ隣の歩けるマスへ退く。</item>
+        /// <item>壁のマスへ入ろうとしていた住民：今のマスに留まる。</item>
+        /// </list>
+        /// どちらも経路を作り直し、作業の段で対象から離れてしまった住民は行動を中断する（予約を返す）。
+        /// </summary>
         private void CompleteStructure(int cell)
         {
             var kind = _structure[cell];
@@ -435,40 +484,30 @@ namespace Game.Core
             {
                 foreach (var c in _colonists)
                 {
-                    if (!c.Alive || (c.Cell != cell && c.Next != cell)) { continue; }
-                    var to = NearestWalkable(cell);
-                    c.Cell = to;
+                    if (!c.Alive) { continue; }
+                    if (c.Cell == cell)
+                    {
+                        var to = c.Moving && c.Next != cell && Walkable(c.Next) ? c.Next : EscapeOf(cell);
+                        if (to < 0) { throw new InvalidOperationException($"壁 {cell} の上の住民 {c.Id} の逃げ場がない（CanComplete を確かめていない）"); }
+                        c.Cell = to;
+                    }
+                    else if (c.Next != cell)
+                    {
+                        continue;
+                    }
+
                     c.Next = -1;
                     c.MoveDone = 0;
                     c.MoveTotal = 0;
-                    if (c.Activity != null) { c.Activity.Path = null; }
+                    var a = c.Activity;
+                    if (a == null) { continue; }
+                    a.Path = null;
+                    a.PathIndex = 0;
+                    if (a.Current == ToilStep.Work && !AtGoal(c.Cell, a.Dest, a.DestAdjacent)) { EndActivity(c, ReasonKind.Displaced); }
                 }
             }
 
             _events.Add(new ColonyEvent(ColonyEventKind.Built, -1, cell, (int)kind));
-        }
-
-        /// <summary>cell の近くの歩けるマス（壁の外へ出す）。幅優先で、壁や岩も越えて探す。</summary>
-        private int NearestWalkable(int cell)
-        {
-            var seen = new bool[_tree.Length];
-            var queue = new Queue<int>();
-            seen[cell] = true;
-            queue.Enqueue(cell);
-            while (queue.Count > 0)
-            {
-                var c = queue.Dequeue();
-                if (c != cell && Walkable(c)) { return c; }
-                for (var d = 0; d < 4; d++)
-                {
-                    var n = Rules.Map.Neighbor(c, d);
-                    if (n < 0 || seen[n]) { continue; }
-                    seen[n] = true;
-                    queue.Enqueue(n);
-                }
-            }
-
-            throw new InvalidOperationException("歩けるマスがない");
         }
 
         /// <summary>

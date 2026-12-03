@@ -62,6 +62,12 @@ namespace Game.Core
 
         /// <summary>倒れた。</summary>
         Collapsed,
+
+        /// <summary>壁ができて押し出され、作業の場所から離れた。</summary>
+        Displaced,
+
+        /// <summary>壁を完成させると上に立つ住民の逃げ場がないので、建設を見合わせた。</summary>
+        WouldTrap,
     }
 
     public static class Actions

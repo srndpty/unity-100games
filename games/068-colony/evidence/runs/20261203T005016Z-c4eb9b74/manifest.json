@@ -1,0 +1,75 @@
+{
+    "Product": "HidamariColony",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "9ff7de3267204c22a1dd3e3541efaef2",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-03T00:50:14.8816942Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "指示は全て台本が人と同じキー・ドラッグ・クリックで出す（素直な計画を止めたまま出してから動かす）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "8081d9ff1ab6f0788042b66ee100798729b8a0d7e0a51fddba32683d64cbbeff",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "4ca19c0d271440115874fab9f5d7d4c77c6a1733f72a7458c665dea0917ec71e",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "f27a29b9fb98a9c651f20f25bb90a6ecf09735078ead66d4d94f00c0f7643422",
+            "Note": "はじめ（止まった状態。住民 3 人・木材と食事の山・肥沃な土・森・岩・水） (tick=0, day=1, alive=3, hash=0x49CD79E5)"
+        },
+        {
+            "File": "04_drag_field.jpg",
+            "Sha256": "9354cf583cc78a7161c7a4d46270ae705e7eb7496f2296fe054f0a2d45512c20",
+            "Note": "畑を肥沃な土の上にドラッグする途中（離すと緑の範囲が畑になる） (tick=0, day=1, alive=3, hash=0x49CD79E5)"
+        },
+        {
+            "File": "05_orders.jpg",
+            "Sha256": "84f10df1da9ae6f68e7d473e68cd15190d6c709ad30daa07d98797941bfba147",
+            "Note": "指示を出し終えた（設計図は青く透ける。森に伐採の印。まだ止まっている） (tick=0, day=1, alive=3, hash=0xB8ABDA46)"
+        },
+        {
+            "File": "06_working.jpg",
+            "Sha256": "be7c981003af162750187d72892556c0ddc5ea847a294acec84019444ce57e15",
+            "Note": "動かして 30 秒（運搬・建設・伐採を分担。右の札は選んだ住民の行動・理由・候補の効用・記録） (tick=900, day=1, alive=3, hash=0xBED30DA1)"
+        },
+        {
+            "File": "07_night.jpg",
+            "Sha256": "bc2ecf1f3321fb3bebf04db135787379429ebbe56f11c644208cfbf6f0a9630b",
+            "Note": "最初の夜（たいまつの周りだけ明るい。暗い所の作業は半分の速さ） (tick=2550, day=1, alive=3, hash=0x4F73AC3B)"
+        },
+        {
+            "File": "08_priority.jpg",
+            "Sha256": "bcfe625bbb842e15d71026de936845ed4f073479012749a4cd8fe65f3d97d475",
+            "Note": "優先度表のクリック（ミナの運搬を 1 つ下げた。次に仕事を選ぶときから効く） (tick=2550, day=1, alive=3, hash=0x645A04CA)"
+        },
+        {
+            "File": "09_starving.jpg",
+            "Sha256": "7d7c9fd3e7a0e2c4e45b17d87dac2693d201e6c66c199888997f6378ae2e16f2",
+            "Note": "ハルが飢えて仕事を中断し、食べに行く（記録に中断の理由が残る） (tick=4261, day=2, alive=3, hash=0xE90AD5A5)"
+        },
+        {
+            "File": "10_pause.jpg",
+            "Sha256": "b6633a23ac72407278e15896f216fc08f902965c7b08c64f4d996e6cd59a5d03",
+            "Note": "一時停止 (tick=4261, day=2, alive=3, hash=0xE90AD5A5)"
+        },
+        {
+            "File": "11_result.jpg",
+            "Sha256": "9ddb93b23f463aa0201257b1e6016ceefdf172b221872c76aa5c45c8c03daddf",
+            "Note": "結果（7 日を生き延びた。星と記録） (tick=25200, day=7, alive=3, hash=0xBC90187B)"
+        }
+    ]
+}

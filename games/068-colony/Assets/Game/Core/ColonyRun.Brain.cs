@@ -43,17 +43,14 @@ namespace Game.Core
             public int Target => Dest >= 0 ? Dest : Source;
         }
 
-        /// <summary>食べ物の山がどこかにある（予約されていない分）。飢餓なら作物も数える。</summary>
-        internal bool FoodExists(bool starving)
+        /// <summary>
+        /// cell から飢餓の住民が食べに行けるか。<see cref="Decide"/> が食べる計画を作るのと同じ条件（歩いて届く・予約されていない食事か作物）で判定する。
+        /// 中断の判定で、飢餓の住民にだけ使う（距離場を 1 回求める）。
+        /// </summary>
+        internal bool CanEatFrom(int cell)
         {
-            for (var i = 0; i < _pileCount.Length; i++)
-            {
-                if (_pileCount[i] == 0) { continue; }
-                var item = _pileItem[i];
-                if ((item == ItemKind.Meal || (starving && item == ItemKind.Crop)) && Reservations.AvailableAt(this, i) > 0) { return true; }
-            }
-
-            return false;
+            _field.Compute(this, cell);
+            return PlanEat(starving: true).Valid;
         }
 
         /// <summary>
@@ -245,6 +242,9 @@ namespace Game.Core
             for (var i = 0; i < _tree.Length; i++)
             {
                 if (!IsBlueprint(i) || _delivered[i] < Rules.CostOf(_structure[i]) || Reservations.TargetOwner(i) >= 0) { continue; }
+
+                // 壁は建てる住民が上に立つので、隣に退く先のない壁は建てに行かない（完成を見合わせて選び直すのを繰り返さない）
+                if (_structure[i] == StructureKind.Wall && EscapeOf(i) < 0) { continue; }
                 var d = _field.DistanceTo(i);
                 if (d < bestDist) { best = i; bestDist = d; }
             }
@@ -255,6 +255,7 @@ namespace Game.Core
         /// <summary>
         /// 運搬：材料の足りない設計図があれば、一番近い木材の山からその山に一番近い設計図へ（設計図が先）。
         /// なければ、置き場の外の一番近い山から、その山に一番近い空きのある運び先へ。
+        /// 効用の距離は歩く全ての区間（住民 → 山 → 運び先）。組は近い順の貪欲で選び、全ての組は比べない。
         /// </summary>
         private Plan PlanHaul()
         {
@@ -283,7 +284,7 @@ namespace Game.Core
                     {
                         var need = Rules.CostOf(_structure[best]) - _delivered[best];
                         var n = Min(need, Rules.CarryCap, Reservations.AvailableAt(this, source));
-                        return new Plan(ActionKind.Haul, _carrySteps, source, best, ItemKind.Wood, n, false, _field.DistanceTo(source));
+                        return new Plan(ActionKind.Haul, _carrySteps, source, best, ItemKind.Wood, n, false, _field.DistanceTo(source) + bestDist);
                     }
                 }
             }
@@ -319,7 +320,7 @@ namespace Game.Core
 
                 if (dest < 0) { continue; }
                 var count = Min(Reservations.AvailableAt(this, source), Rules.CarryCap, Reservations.FreeSpaceAt(this, dest, item));
-                return new Plan(ActionKind.Haul, _carrySteps, source, dest, item, count, false, sourceDist);
+                return new Plan(ActionKind.Haul, _carrySteps, source, dest, item, count, false, sourceDist + destDist);
             }
         }
 
@@ -353,7 +354,10 @@ namespace Game.Core
             return best < 0 ? default : new Plan(ActionKind.Grow, _workSteps, -1, best, ItemKind.None, 0, false, bestDist);
         }
 
-        /// <summary>調理：食事 1 つ分の作物が予約されずに残る一番近い山と、予約されていない一番近い調理台。</summary>
+        /// <summary>
+        /// 調理：食事 1 つ分の作物が予約されずに残る一番近い山と、予約されていない一番近い調理台。
+        /// 効用の距離は歩く全ての区間（住民 → 山 → 調理台）。
+        /// </summary>
         private Plan PlanCook()
         {
             var stove = -1;
@@ -368,7 +372,10 @@ namespace Game.Core
             if (stove < 0) { return default; }
             var source = NearestPile(ItemKind.Crop, Rules.CropsPerMeal);
             if (source < 0) { return default; }
-            return new Plan(ActionKind.Cook, _cookSteps, source, stove, ItemKind.Crop, Rules.CropsPerMeal, false, _field.DistanceTo(source));
+            _field2.Compute(this, source);
+            if (!_field2.Reaches(stove)) { return default; }
+            var walk = _field.DistanceTo(source) + _field2.DistanceTo(stove);
+            return new Plan(ActionKind.Cook, _cookSteps, source, stove, ItemKind.Crop, Rules.CropsPerMeal, false, walk);
         }
 
         private bool AnyStorageFor(ItemKind item)

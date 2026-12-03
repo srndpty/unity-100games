@@ -119,5 +119,60 @@ namespace Game.App.Tests
             Assert.That(overseer.Lost, Is.EqualTo(0));
             Assert.That(overseer.Processed, Is.EqualTo(0));
         }
+
+        [Test]
+        public void ResumeFailureEndsTheOverseerAsFailed()
+        {
+            var map = ColonyRules.Default.Map;
+            var plan = new List<TimedOrder>
+            {
+                new(0, ColonyCommand.Place(StructureKind.Stockpile, map.CellOf(14, 11), map.CellOf(14, 11))),
+                new(100, ColonyCommand.Place(StructureKind.Stockpile, map.CellOf(15, 11), map.CellOf(15, 11))),
+            };
+            var overseer = new Overseer(plan);
+            var flow = new ColonyFlow(new ColonyConfig(), 7);
+            flow.StartNew(1);
+            for (var i = 0; i < 20 && overseer.Processed == 0; i++)
+            {
+                overseer.Act(flow);
+                if (overseer.Processed == 0) { flow.FlushIntents(); }
+            }
+
+            // Space が当たらない（Flow へ届けない）ので時間が動かない：Tick 100 の指示は永久に出せない
+            for (var i = 0; i < 20 && !overseer.Finished; i++) { overseer.Act(flow); }
+
+            Assert.That(overseer.Finished, Is.True, "再開の上限を超えたら打ち切って終える");
+            Assert.That(overseer.Failed, Is.True);
+            Assert.That(overseer.Succeeded, Is.False);
+            Assert.That(overseer.Abandoned, Is.EqualTo(1));
+            Assert.That(overseer.Failures, Has.Some.Contains("再開できない"));
+        }
+
+        [Test]
+        public void MatchEndingWithOrdersLeftEndsTheOverseerAsFailed()
+        {
+            var map = ColonyRules.Default.Map;
+            var late = ColonyRules.Default.TotalTicks + 10;
+            var plan = new List<TimedOrder>
+            {
+                new(0, ColonyCommand.Place(StructureKind.Stockpile, map.CellOf(14, 11), map.CellOf(14, 11))),
+                new(late, ColonyCommand.Place(StructureKind.Stockpile, map.CellOf(15, 11), map.CellOf(15, 11))),
+            };
+            var overseer = new Overseer(plan);
+            var flow = Drive(overseer, 1);
+            Assert.That(overseer.Finished, Is.False, "結果の画面へ移った直後はまだ気づいていない");
+
+            overseer.Act(flow);
+            Assert.That(overseer.Finished, Is.True);
+            Assert.That(overseer.Failed, Is.True);
+            Assert.That(overseer.Abandoned, Is.EqualTo(1));
+            Assert.That(overseer.Failures, Has.Some.Contains("試合が終わった"));
+
+            // 次の試合では数え直す
+            flow.StartNew(2);
+            overseer.Act(flow);
+            Assert.That(overseer.Failed, Is.False);
+            Assert.That(overseer.Abandoned, Is.EqualTo(0));
+        }
     }
 }

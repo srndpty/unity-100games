@@ -94,6 +94,8 @@ namespace Game.App
             ReasonKind.StarvingInterrupt => $"飢餓（空腹 {Percent(e.Hunger)}）のため{ActionNoun(e.Action)}を中断",
             ReasonKind.ExhaustedInterrupt => $"休息が尽きたので{ActionNoun(e.Action)}を中断",
             ReasonKind.Collapsed => "倒れた",
+            ReasonKind.Displaced => $"壁に押し出されたので{ActionNoun(e.Action)}をやめた",
+            ReasonKind.WouldTrap => "閉じ込めてしまうので壁の完成を見合わせた",
             _ => ActionName(e.Action),
         };
 
