@@ -407,6 +407,12 @@
     <Project Path="games/068-colony/dotnet/Core.Tests/G068.Core.Tests.csproj" />
     <Project Path="games/068-colony/dotnet/Core/G068.Core.csproj" />
   </Folder>
+  <Folder Name="/069-survival-crafting/">
+    <Project Path="games/069-survival-crafting/dotnet/App.Tests/G069.App.Tests.csproj" />
+    <Project Path="games/069-survival-crafting/dotnet/App/G069.App.csproj" />
+    <Project Path="games/069-survival-crafting/dotnet/Core.Tests/G069.Core.Tests.csproj" />
+    <Project Path="games/069-survival-crafting/dotnet/Core/G069.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
