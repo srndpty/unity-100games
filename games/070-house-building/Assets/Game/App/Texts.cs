@@ -91,26 +91,39 @@ namespace Game.App
 
         public static string Yen(long amount) => amount.ToString("N0", CultureInfo.InvariantCulture) + " 円";
 
-        /// <summary>受け付けた命令の案内。</summary>
+        /// <summary>受け付けた命令の案内（「壁を建てました（−80 円）」）。</summary>
         public static string Done(Command c, long cost, HouseRules rules)
         {
-            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
             var money = cost >= 0 ? $"−{Yen(cost)}" : $"＋{Yen(-cost)}";
-            var what = c.Kind switch
+            var what = Phrase(c, rules, true);
+            return cost == 0 ? what : $"{what}（{money}）";
+        }
+
+        /// <summary>離したら送る命令の見積もり（「壁を建てる（80 円かかる）」）。</summary>
+        public static string Will(Command c, long cost, HouseRules rules)
+        {
+            var what = Phrase(c, rules, false);
+            var money = cost > 0 ? $"{Yen(cost)}かかる" : $"{Yen(-cost)}戻る";
+            return cost == 0 ? what : $"{what}（{money}）";
+        }
+
+        private static string Phrase(Command c, HouseRules rules, bool done)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            return c.Kind switch
             {
-                CommandKind.PaintFloor => $"{Floor(c.Floor)}の床を張りました",
-                CommandKind.ClearFloor => "床をはがしました",
-                CommandKind.BuildWalls => "壁を建てました",
-                CommandKind.RemoveWalls => "壁を壊しました",
-                CommandKind.PlaceDoor => "扉を付けました",
-                CommandKind.PlaceWindow => "窓を付けました",
-                CommandKind.RemoveOpening => "扉・窓を外しました",
-                CommandKind.PlaceFurniture => $"{rules.Furniture[c.Furniture].Name}を置きました",
-                CommandKind.MoveFurniture => "家具を動かしました",
-                CommandKind.RemoveFurniture => "家具を撤去しました",
+                CommandKind.PaintFloor => $"{Floor(c.Floor)}の床を" + (done ? "張りました" : "張る"),
+                CommandKind.ClearFloor => done ? "床をはがしました" : "床をはがす",
+                CommandKind.BuildWalls => done ? "壁を建てました" : "壁を建てる",
+                CommandKind.RemoveWalls => done ? "壁を壊しました" : "壁を壊す",
+                CommandKind.PlaceDoor => done ? "扉を付けました" : "扉を付ける",
+                CommandKind.PlaceWindow => done ? "窓を付けました" : "窓を付ける",
+                CommandKind.RemoveOpening => done ? "扉・窓を外しました" : "扉・窓を外す",
+                CommandKind.PlaceFurniture => $"{rules.Furniture[c.Furniture].Name}を" + (done ? "置きました" : "置く"),
+                CommandKind.MoveFurniture => done ? "家具を動かしました" : "家具を動かす",
+                CommandKind.RemoveFurniture => done ? "家具を撤去しました" : "家具を撤去する",
                 _ => throw new ArgumentOutOfRangeException(nameof(c)),
             };
-            return cost == 0 ? what : $"{what}（{money}）";
         }
     }
 }

@@ -1,0 +1,271 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a694524c7ac7f543942daf500c8a793, type: 3}
+  m_Name: MadoriSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.MadoriSettings
+  House:
+    FloorPrices: 0a0000000f0000000c000000i
+    WallPrice: 20
+    DoorPrice: 100
+    WindowPrice: 80
+    HistoryLimit: 200
+    Furniture:
+    - Name: "\u30B7\u30F3\u30B0\u30EB\u30D9\u30C3\u30C9"
+      Width: 1
+      Depth: 2
+      HasFront: 1
+      WallBacked: 0
+      Price: 300
+      Tag: 1
+      Sleeps: 1
+    - Name: "\u30C0\u30D6\u30EB\u30D9\u30C3\u30C9"
+      Width: 2
+      Depth: 2
+      HasFront: 1
+      WallBacked: 0
+      Price: 500
+      Tag: 1
+      Sleeps: 2
+    - Name: "\u30BF\u30F3\u30B9"
+      Width: 2
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 200
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u673A"
+      Width: 2
+      Depth: 1
+      HasFront: 0
+      WallBacked: 0
+      Price: 150
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u6905\u5B50"
+      Width: 1
+      Depth: 1
+      HasFront: 0
+      WallBacked: 0
+      Price: 40
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u30BD\u30D5\u30A1"
+      Width: 3
+      Depth: 1
+      HasFront: 1
+      WallBacked: 0
+      Price: 400
+      Tag: 8
+      Sleeps: 0
+    - Name: "\u30ED\u30FC\u30C6\u30FC\u30D6\u30EB"
+      Width: 2
+      Depth: 1
+      HasFront: 0
+      WallBacked: 0
+      Price: 100
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u98DF\u5353"
+      Width: 2
+      Depth: 2
+      HasFront: 0
+      WallBacked: 0
+      Price: 300
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u98DF\u5353\u306E\u6905\u5B50"
+      Width: 1
+      Depth: 1
+      HasFront: 0
+      WallBacked: 0
+      Price: 50
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u30C6\u30EC\u30D3\u53F0"
+      Width: 2
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 250
+      Tag: 9
+      Sleeps: 0
+    - Name: "\u672C\u68DA"
+      Width: 2
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 180
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u30B3\u30F3\u30ED"
+      Width: 1
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 350
+      Tag: 2
+      Sleeps: 0
+    - Name: "\u51B7\u8535\u5EAB"
+      Width: 1
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 400
+      Tag: 4
+      Sleeps: 0
+    - Name: "\u6D41\u3057\u53F0"
+      Width: 2
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 300
+      Tag: 3
+      Sleeps: 0
+    - Name: "\u8ABF\u7406\u53F0"
+      Width: 1
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 120
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u30C8\u30A4\u30EC"
+      Width: 1
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 250
+      Tag: 5
+      Sleeps: 0
+    - Name: "\u6D74\u69FD"
+      Width: 2
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 450
+      Tag: 6
+      Sleeps: 0
+    - Name: "\u6D17\u9762\u53F0"
+      Width: 1
+      Depth: 1
+      HasFront: 1
+      WallBacked: 1
+      Price: 200
+      Tag: 7
+      Sleeps: 0
+    - Name: "\u89B3\u8449\u690D\u7269"
+      Width: 1
+      Depth: 1
+      HasFront: 0
+      WallBacked: 0
+      Price: 60
+      Tag: 0
+      Sleeps: 0
+    - Name: "\u7167\u660E\u30B9\u30BF\u30F3\u30C9"
+      Width: 1
+      Depth: 1
+      HasFront: 0
+      WallBacked: 0
+      Price: 80
+      Tag: 0
+      Sleeps: 0
+    Briefs:
+    - Name: "\u3072\u3068\u308A\u66AE\u3089\u3057"
+      Summary: "\u5BDD\u5BA4\u30FB\u53F0\u6240\u30FB\u6D74\u5BA4\u306E\u3042\u308B\u5C0F\u3055\u306A\u5BB6"
+      Budget: 4500
+      Requirements:
+      - Kind: 0
+        Room: 1
+        Count: 1
+      - Kind: 0
+        Room: 2
+        Count: 1
+      - Kind: 0
+        Room: 4
+        Count: 1
+      - Kind: 1
+        Room: 0
+        Count: 1
+      - Kind: 5
+        Room: 0
+        Count: 0
+      - Kind: 3
+        Room: 0
+        Count: 0
+      - Kind: 2
+        Room: 0
+        Count: 0
+    - Name: "\u3075\u305F\u308A\u66AE\u3089\u3057"
+      Summary: "\u5C45\u9593\u306E\u3042\u308B\u5BB6\u3002\u5BDD\u5BA4\u306B\u306F\u7A93\u3092"
+      Budget: 6500
+      Requirements:
+      - Kind: 0
+        Room: 1
+        Count: 1
+      - Kind: 0
+        Room: 2
+        Count: 1
+      - Kind: 0
+        Room: 4
+        Count: 1
+      - Kind: 0
+        Room: 8
+        Count: 1
+      - Kind: 1
+        Room: 0
+        Count: 2
+      - Kind: 4
+        Room: 0
+        Count: 0
+      - Kind: 5
+        Room: 0
+        Count: 0
+      - Kind: 3
+        Room: 0
+        Count: 0
+      - Kind: 2
+        Room: 0
+        Count: 0
+    - Name: "4 \u4EBA\u5BB6\u65CF"
+      Summary: "\u5BDD\u5BA4 2 \u3064\u3067 4 \u4EBA\u304C\u7720\u308C\u308B\u5BB6"
+      Budget: 8500
+      Requirements:
+      - Kind: 0
+        Room: 1
+        Count: 2
+      - Kind: 0
+        Room: 2
+        Count: 1
+      - Kind: 0
+        Room: 4
+        Count: 1
+      - Kind: 0
+        Room: 8
+        Count: 1
+      - Kind: 1
+        Room: 0
+        Count: 4
+      - Kind: 4
+        Room: 0
+        Count: 0
+      - Kind: 5
+        Room: 0
+        Count: 0
+      - Kind: 3
+        Room: 0
+        Count: 0
+      - Kind: 2
+        Room: 0
+        Count: 0
+  FocusGuardSeconds: 0.25
+  Volume: 0.05
