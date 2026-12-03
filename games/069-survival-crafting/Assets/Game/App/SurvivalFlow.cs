@@ -374,7 +374,8 @@ namespace Game.App
                     Command(run, SurvivalCommand.Craft(intent.Index));
                     return;
                 case IntentKind.Slot:
-                    if (!AcceptsPointerAt(intent.Time)) { return; }
+                    // 枠の意図は押したときに描かれていた品目を必ず持つ（空の枠を押した意図は作らない）。品目のない意図は照合できないので当てない
+                    if (!AcceptsPointerAt(intent.Time) || intent.Item == ItemKind.None) { return; }
                     Command(run, intent.Discard ? SurvivalCommand.Discard(intent.Index, intent.Item) : SurvivalCommand.Use(intent.Index, intent.Item));
                     return;
                 default:

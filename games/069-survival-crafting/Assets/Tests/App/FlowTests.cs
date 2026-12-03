@@ -190,6 +190,35 @@ namespace Game.App.Tests
             Assert.That(flow.Run.Inventory.Total(ItemKind.Berry), Is.EqualTo(0));
         }
 
+        /// <summary>
+        /// 品目を持たない枠の意図（空として描いた枠のクリック）は当てない。押した時刻まで Tick を進める間に採集品が入っても、
+        /// 見ていない物を捨てない・使わない（PR のレビュー）。
+        /// </summary>
+        [Test]
+        public void SlotIntentWithoutADrawnItemIsDropped()
+        {
+            var flow = Playing();
+            var run = flow.Run!;
+            run.SetBody(run.Rules.HealthMax, 100);
+            run.Stand(11, 8, Facing.Left);
+            flow.Press(InputButton.Gather);
+            flow.Release(InputButton.Gather);
+            flow.FlushIntents();
+            Assert.That(run.GatherCell, Is.GreaterThanOrEqualTo(0));
+            flow.StepTicks(run.GatherTotal - 1);
+            Assert.That(run.Inventory.ItemAt(0), Is.EqualTo(ItemKind.None), "まだ空");
+
+            // 空の枠を右クリック・左クリックしたつもりの意図の前に、採集が終わって枠に入る
+            flow.StepTicks(1);
+            Assert.That(run.Inventory.ItemAt(0), Is.Not.EqualTo(ItemKind.None));
+            var total = run.Inventory.Total(run.Inventory.ItemAt(0));
+            flow.Enqueue(Intent.Slot(0, ItemKind.None, true));
+            flow.Enqueue(Intent.Slot(0, ItemKind.None, false));
+            flow.FlushIntents();
+            Assert.That(flow.CommandsSent, Is.EqualTo(1), "採集の 1 件だけ");
+            Assert.That(run.Inventory.Total(run.Inventory.ItemAt(0)), Is.EqualTo(total));
+        }
+
         [Test]
         public void CommandEventsAreCountedOnce()
         {

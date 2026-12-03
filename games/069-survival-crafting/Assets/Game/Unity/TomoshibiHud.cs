@@ -351,7 +351,10 @@ namespace Game.Unity
             if (flow.Screen != FlowScreen.Playing) { return null; }
             for (var i = 0; i < _slots.Length; i++)
             {
-                if (_slots[i].Visible && _slots[i].Root.worldBound.Contains(p)) { return Intent.Slot(i, _drawn[i], right); }
+                if (!_slots[i].Visible || !_slots[i].Root.worldBound.Contains(p)) { continue; }
+
+                // 空として描いた枠のクリックは何もしない。押した時刻まで Tick を進める間に物が入っても、見ていない物を使う・捨てることはない
+                return _drawn[i] == ItemKind.None ? null : Intent.Slot(i, _drawn[i], right);
             }
 
             if (right) { return null; }

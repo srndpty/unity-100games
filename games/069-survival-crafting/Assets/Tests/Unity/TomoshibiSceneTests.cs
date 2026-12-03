@@ -267,6 +267,14 @@ namespace Game.Unity.Tests
             yield return ClickPanel(() => Hud.SlotBounds(0), right: true);
             Assert.That(Run.Inventory.Total(ItemKind.Berry), Is.EqualTo(1));
             Assert.That(Run.Ledger.Consumed(ItemKind.Berry), Is.EqualTo(2L));
+
+            // 空として描いた枠のクリックは命令にならない（押した時刻までに物が入っても、見ていない物を捨てない）
+            var sent = Flow.CommandsSent;
+            Assert.That(Hud.SlotShown(1), Is.EqualTo((ItemKind.None, 0)));
+            yield return ClickPanel(() => Hud.SlotBounds(1), right: true);
+            yield return ClickPanel(() => Hud.SlotBounds(1));
+            Assert.That(Flow.CommandsSent, Is.EqualTo(sent));
+            Assert.That(Flow.LastRefusal, Is.EqualTo(Reject.None));
             AssertSlotsMatch();
             Assert.That(Run.Violations(), Is.Empty);
         }

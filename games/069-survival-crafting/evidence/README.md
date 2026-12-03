@@ -7,8 +7,8 @@
 | 項目 | 結果 |
 |---|---|
 | dev lint / check | 通過 |
-| dev test | Core 61/61、App 26/26（.NET、明示実行の測定を除く） |
-| Unity EditMode | 164/164（明示実行の測定 1 件を除く。Core・App・Editor・パッケージ int-geometry と tile-motion。Mono） |
+| dev test | Core 61/61、App 27/27（.NET、明示実行の測定を除く） |
+| Unity EditMode | 165/165（明示実行の測定 1 件を除く。Core・App・Editor・パッケージ int-geometry と tile-motion。Mono） |
 | Unity PlayMode | 28/28（実シーン 12・証跡の公開 16） |
 | Windows ビルド | 成功、StandaloneWindows64。ビルドの前の検証フック（`TomoshibiBuildCheck`）が設定アセットを試合と同じ規則と `Playability.Check`（素直な操縦役が 20 シードで生き延びる・焚火なしは闇に倒れる・何もしないと倒れる）で確かめて通過 |
 | 壊した設定でビルドが止まる | 設定アセットの `DayTicks` を 0 にして `dev build 069` を流し、`BuildFailedException: 設定の検証に失敗しました`（`DayTicks は 300〜1000000（0）`）で止まることを確かめて戻した。範囲外・地図の変更・遊べない設定は Editor のテストでも確かめる |
