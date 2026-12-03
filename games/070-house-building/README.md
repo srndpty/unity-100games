@@ -3,7 +3,7 @@
 仕様書：[plan/games/070-house-building.md](../../plan/games/070-house-building.md)
 実装計画：[plan/games/070-house-building-implementation.md](../../plan/games/070-house-building-implementation.md)
 
-状態：セッション 3（Playable）まで。
+状態：検証待ち（セッション 4 まで。人の試遊と承認はまだ）。検証の記録と画面：[evidence/README.md](evidence/README.md)
 
 ## 環境
 
