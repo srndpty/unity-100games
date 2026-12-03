@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 842e8134cec469d479c64a90c436ba93, type: 3}
+  m_Name: HidamariSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.HidamariSettings
+  Colony:
+    MapRows:
+    - ......TTTT.........TTTTT................
+    - .....TTTTTT.......TTTTTTT.....##........
+    - ......TTTT.........TTTTT.....###....TT..
+    - ..............................#....TTTT.
+    - ...##..............................TTTT.
+    - ...###..............................TT..
+    - ....#...................................
+    - ..................~~~~..................
+    - .................~~~~~~.................
+    - ..........w......~~~~~.............TTT..
+    - ........@...m.....~~~.............TTTTT.
+    - .........@.........................TTT..
+    - ........@...w...........................
+    - ........................................
+    - ......,,,,,,,,..........................
+    - ......,,,,,,,,..............##..........
+    - ......,,,,,,,,..............###.........
+    - ......,,,,,,,,...............#....TT....
+    - ...........................TT....TTTT...
+    - ..TT......................TTTT....TT....
+    - .TTTT......................TT...........
+    - ..TT....................................
+    - ..............~~~.......................
+    - .............~~~~~......................
+    Names:
+    - "\u30CF\u30EB"
+    - "\u30DF\u30CA"
+    - "\u30BD\u30A6"
+    DayTicks: 3600
+    NightStart: 2400
+    Days: 7
+    NeedMax: 10000
+    HungerDecay: 3
+    RestDecay: 2
+    BedRestGain: 8
+    GroundRestGain: 4
+    HungryBelow: 4000
+    StarvingBelow: 1500
+    TiredBelow: 3000
+    StarveTicks: 1800
+    MealNutrition: 6000
+    CropNutrition: 2000
+    EatTicks: 90
+    TableEatTicks: 45
+    MoveTicks: 10
+    FloorMoveTicks: 6
+    DoorExtraTicks: 10
+    CarryCap: 10
+    PileCap: 30
+    ShelfCap: 60
+    ChopWork: 400
+    ChopYield: 12
+    PlantWork: 100
+    HarvestWork: 100
+    GrowTicks: 2400
+    GrowJitter: 300
+    CropYield: 4
+    CookWork: 360
+    CropsPerMeal: 2
+    TorchRadius: 3
+    StructureCost: 1e00000028000000140000000000000000000000050000000a000000050000001400000002000000i
+    StructureWork: 5802000020030000900100000000000000000000f000000090010000780000009001000050000000i
+    PriorityUtility: f4010000900100002c010000c8000000i
+    DistanceDivisor: 20
+    EatHungryUtility: 600
+    EatStarvingUtility: 900
+    EatMaxUtility: 1000
+    SleepTiredUtility: 550
+    SleepMaxUtility: 850
+    IdleTicks: 60
+    InitialPriorities: 010000000200000003000000030000000300000003000000020000000100000003000000030000000300000003000000030000000200000001000000i
+    InitialWood: 30
+    InitialMeals: 12
+    InitialNeedJitter: 2000
+    ThreeStarFood: 10
+  NoticeSteps: 180
+  Volume: 0.05

@@ -401,6 +401,12 @@
     <Project Path="games/067-factory/dotnet/Core.Tests/G067.Core.Tests.csproj" />
     <Project Path="games/067-factory/dotnet/Core/G067.Core.csproj" />
   </Folder>
+  <Folder Name="/068-colony/">
+    <Project Path="games/068-colony/dotnet/App.Tests/G068.App.Tests.csproj" />
+    <Project Path="games/068-colony/dotnet/App/G068.App.csproj" />
+    <Project Path="games/068-colony/dotnet/Core.Tests/G068.Core.Tests.csproj" />
+    <Project Path="games/068-colony/dotnet/Core/G068.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
