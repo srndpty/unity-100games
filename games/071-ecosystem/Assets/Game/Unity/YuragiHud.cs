@@ -640,7 +640,8 @@ namespace Game.Unity
         private static int MaxOf(Ecosystem eco, Species species)
         {
             var max = 0;
-            foreach (var s in eco.Log.Samples) { max = Math.Max(max, s.CountOf(species)); }
+            var samples = eco.Log.Samples;
+            for (var i = 0; i < samples.Count; i++) { max = Math.Max(max, samples[i].CountOf(species)); }
             return max;
         }
 

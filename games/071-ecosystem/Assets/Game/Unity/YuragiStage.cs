@@ -170,8 +170,11 @@ namespace Game.Unity
                 }
 
                 SyncMature(eco, flow);
-                foreach (var cr in eco.Creatures)
+                // ReadOnlyCollection の foreach は列挙子を箱に入れて毎フレーム割り当てるので、添字で回す（027）
+                var creatures = eco.Creatures;
+                for (var i = 0; i < creatures.Count; i++)
                 {
+                    var cr = creatures[i];
                     if (cr.Gone) { continue; }
                     var cell = map.IndexOf(cr.Position);
                     if (cr.Animal == Animal.Herbivore)
