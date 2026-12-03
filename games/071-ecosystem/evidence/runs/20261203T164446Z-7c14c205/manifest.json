@@ -1,0 +1,89 @@
+{
+    "Product": "YuragiField",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "f1d382ee1c8e4d27b625cdc4ba17857c",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-03T16:44:45.0015630Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "画面の操作は台本が人と同じキー・クリック・ドラッグで出す。1 試合目の介入は操縦役 Ranger が人と同じ意図（道具の数字キーとドラッグ）で出す"
+        },
+        {
+            "Key": "ranger",
+            "Value": "操縦役の介入 16 回（全て受理）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "9eda7f77cb7d0ba7a16972ef7795a18fb1892af896c50cef2ff43a80cb9ae2b6",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "e9447b99e534d0992183b942fbaaf204c9e3823d7f205912a3aa0c98ac2e2883",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_setup.jpg",
+            "Sha256": "a909af30d384dc77c2a122275e8f73652bae8e635288005747f3cc94a9d98843",
+            "Note": "開始前の設定（シードを 1 と打ち込んだ。左はこの設定で始まる配置）"
+        },
+        {
+            "File": "04_start.jpg",
+            "Sha256": "270bd418dc022f30e10b9546b456871acf74ab91cf28d88132d129e3c97703c5",
+            "Note": "はじめ（止まった状態。草地・岩・水の地図に草食と肉食。右はマウスの下のマスの草と草食） (tick=0, day=1, grass=36056, herbivores=60, carnivores=6, hash=0xB555E003)"
+        },
+        {
+            "File": "05_refused.jpg",
+            "Sha256": "71008a576f40ab077d9f533e31b3776f623c0abe0df11b8d52d5bff64eb4f5b5",
+            "Note": "水の上へ草食を放とうとして断られた（赤いプレビュー・下に理由。状態は変わらない） (tick=0, day=1, grass=36056, herbivores=60, carnivores=6, hash=0xB555E003)"
+        },
+        {
+            "File": "06_drag_cull.jpg",
+            "Sha256": "64f7f05f7a28026abf3e1b23b230c657e6fe1c031924aa9212dd87f31bc6dad9",
+            "Note": "4 日目：時間を止めて草食を間引くドラッグの途中（緑の範囲を離すと間引く。1 辺 7 マスまで） (tick=72, day=4, grass=29508, herbivores=265, carnivores=8, hash=0x183D47D6)"
+        },
+        {
+            "File": "07_boom.jpg",
+            "Sha256": "ffe7e9051e5f29f44b12b02496a11a66bf31b1351fe395ed1ae09143dfdbd8b6",
+            "Note": "8 日目：草食が増えて草を食べ減らし、遅れて肉食が増えはじめた（右のグラフ。操縦役は間引きを使い切った） (tick=168, day=8, grass=3006, herbivores=799, carnivores=31, hash=0x3C6225FD)"
+        },
+        {
+            "File": "08_waves.jpg",
+            "Sha256": "c263280adc4e825b5a730bd4271a122d3902c7e1a05d5714483b4c5d939caeea",
+            "Note": "26 日目：操縦役が間引き・放つで波をならしている（グラフの山と谷、道具の残り回数） (tick=600, day=26, grass=17567, herbivores=491, carnivores=28, hash=0x850E86C5)"
+        },
+        {
+            "File": "09_pause.jpg",
+            "Sha256": "526c6926f89bd6f55975449ea0b8271b84302303886039c35554afa70d43469e",
+            "Note": "一時停止 (tick=600, day=26, grass=17567, herbivores=491, carnivores=28, hash=0x850E86C5)"
+        },
+        {
+            "File": "10_result_won.jpg",
+            "Sha256": "2c743c579257ddc83536c3b2f2833ef6738e6f178dbfed4a65280cc0bee78525",
+            "Note": "結果：期限まで 3 種が共存した（推移のグラフ） (tick=960, day=40, grass=46262, herbivores=69, carnivores=3, hash=0xA1B3D024)"
+        },
+        {
+            "File": "11_planned.jpg",
+            "Sha256": "ca26f366a361bc5db5a4f60e038e8fef1a3741d834efabf2867533b111e77c5d",
+            "Note": "2 試合目（シード 3）：止めたまま植える（左下）と焼く（右上）を予定した（黄色の枠） (tick=0, day=1, grass=35211, herbivores=60, carnivores=6, hash=0xE4FB87DC)"
+        },
+        {
+            "File": "12_applied.jpg",
+            "Sha256": "c33bf535d44d655fb3417474deab225afc9f246cca4eee003af4885616083e0b",
+            "Note": "時間を進めると次の Tick の始めに当たる（植えた草・焼け跡の燃えさし） (tick=1, day=1, grass=36234, herbivores=61, carnivores=6, hash=0xA37E08A4)"
+        },
+        {
+            "File": "13_result_lost.jpg",
+            "Sha256": "c0253888205595cb9bbf5052ce84257c978d9067ab973f7f020a3dc43a1f5023",
+            "Note": "結果：介入しないと草食が増えすぎて草を食べ減らし、肉食に追われて絶えて負ける（赤い縦線が絶滅） (tick=510, day=22, grass=52685, herbivores=0, carnivores=31, hash=0xC2960D80)"
+        }
+    ]
+}

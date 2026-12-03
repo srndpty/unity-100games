@@ -3,7 +3,7 @@
 仕様書：[plan/games/071-ecosystem.md](../../plan/games/071-ecosystem.md)
 実装計画：[plan/games/071-ecosystem-implementation.md](../../plan/games/071-ecosystem-implementation.md)
 
-状態：セッション 3（Playable）まで。検証の記録と画面は [evidence/README.md](evidence/README.md)。
+状態：検証待ち（人の試遊と承認の前）。検証の記録と画面は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
@@ -106,6 +106,7 @@ dev capture 071  # 証跡を evidence/ に撮る（画像は captures/<画像世
   - `YuragiHud`：PanelRenderer。上の帯（日・期限・速度）、下の帯（道具の札と残り回数・速度の札・案内と拒否の理由）、右の欄（3 種の数・推移のグラフ・内訳・指したマス）、重ねる画面（タイトル・開始前の設定・遊び方・一時停止・結果）。グラフは UI Toolkit の `generateVisualContent` で、系列ごとにその最大を上端にし、5 日ごとの縦線と絶滅の赤い縦線を引く。クリックはパネルの座標で要素の `worldBound` と照合する（046）。
   - `YuragiGame`：入力（物理キーごとのアクション、マウスの押下・移動・解放に時刻を付けて Flow の列へ）、時刻まで Tick を進める、描画、効果音（`YuragiAudio`、11 種の矩形波、控えめ）。
   - 絵は `YuragiArtGenerator`（地面・動物と草の房のアトラスを SDF で描く）、シーンと Prefab は `YuragiSceneBuilder` で生成し、Prefab に開始時の盤（シード 1）を焼く（068）。ビルドの前に `YuragiBuildCheck` が設定アセットを検証する。
+- 性能：草食の山（動物 885 頭）で 1 Tick p95 0.86 ms、1 フレームの描画 p95 0.53 ms（開発機・PlayMode のバッチ実行。evidence に記録）。動物の層の容量は全てのマスに 2 頭ずつ（1 マスの定員）で、最初に確保する。
 - 4 近傍の走査は添字で読み（`EcoMap.Dir`）、毎 Tick の走査で列挙子を作らない。
 - 共通パッケージ：int-geometry の `Vec2i`・`RandomSeries`（`Derive`）、tile-motion の `StateHash`。
 
