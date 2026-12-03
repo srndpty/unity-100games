@@ -87,6 +87,9 @@ dev capture 071  # 証跡を evidence/ に撮る（画像は captures/<画像世
 ## 設計上の選択
 
 - **Core**（`Assets/Game/Core`）：`EcoConfig`（検証は long）、`EcoMap`、`Creature`（setter は internal で一覧を見せても書き換えられない）、`Rng`、`Ecosystem`（`Step` の 6 段・`Check`/`Enqueue`・`StateHash`・`SeriesHash`・`Clone`）、`PopulationLog`・`Tally`。
+- **App**（`Assets/Game/App`）：`EcoFlow`（タイトル・開始前の設定・遊び方・試合・一時停止・結果。時刻付きの意図の 1 本の列、1 倍 8 Tick/秒・4 倍・16 倍・停止、停止中も介入を予定できる、ドラッグは最初に押したボタンが持つ、クリックは押した画面の版で照合、フォーカス復帰直後のクリックを捨てる）、`Intent`、`Texts`、操縦役 `Ranger`、`Playability`。
+- 操縦役 `Ranger`（森番）は個体数だけを見て、人と同じ入力（道具の数字キーとドラッグ）で介入する：肉食が獲物の 1/6 より多ければ肉食の多い 7×7 を間引く、草食が 450 を超えれば草食の多い所を間引く、肉食が 8 以下なら草食の多い所へ放つ、草食が 25 以下なら草の多く肉食の遠い所へ放つ。送った介入は Flow の記録で、狙った介入そのものが受理されたかを照合する。既定値で 40 シード中 38 勝（介入なしは 7 勝、`RangerProbe`）。
+- `Playability`（ビルド前とテスト）：8 シードで、介入なしで草食・肉食の増減の波が半数以上で見え、絶滅して負けるシードがあり、操縦役が 6 勝以上して介入が全て受理されること。
 - 4 近傍の走査は添字で読み（`EcoMap.Dir`）、毎 Tick の走査で列挙子を作らない。
 - 共通パッケージ：int-geometry の `Vec2i`・`RandomSeries`（`Derive`）、tile-motion の `StateHash`。
 
