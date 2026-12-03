@@ -146,6 +146,7 @@ namespace Game.Core
         public int Slots => C.Slots;
         public int BackpackSlots => C.BackpackSlots;
         public int PlayerSize => C.PlayerSize;
+        public int PlayerSpeed => C.PlayerSpeed;
         public int FireReach => C.FireReach;
         public int TorchTicks => C.TorchTicks;
         public int TorchRadius => C.TorchRadius;

@@ -115,6 +115,9 @@ namespace Game.Core
         public LossCause Cause { get; private set; }
         public bool Finished => Result != RunResult.Playing;
 
+        /// <summary>星（負け・途中は 0）：勝って 1、闇の被害なしで ＋1、体力が <see cref="SurvivalRules.ThreeStarHealth"/> 以上で ＋1。</summary>
+        public int Stars => Result != RunResult.Won ? 0 : 1 + (Ledger.DarkDamage == 0 ? 1 : 0) + (Health >= Rules.ThreeStarHealth ? 1 : 0);
+
         public DayPhase Phase => Rules.PhaseAt(Math.Min(Tick, Rules.TotalTicks - 1));
         public int Day => Rules.DayAt(Math.Min(Tick, Rules.TotalTicks - 1));
         public int TimeOfDay => Rules.TimeOfDay(Math.Min(Tick, Rules.TotalTicks - 1));

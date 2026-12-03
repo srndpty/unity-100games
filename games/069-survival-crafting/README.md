@@ -108,11 +108,17 @@ dev capture 069  # 証跡を evidence/ に撮る（画像は captures/<画像世
 - 空腹が 3000 以上なら 90 Tick ごとに体力 ＋1（上限まで）。
 - 倒れた原因は最後に体力を 0 にした被害（飢え・闇）。
 
+### 結果と星
+
+- 勝てば星 1、闇の被害が一度もなければ ＋1、体力 60 以上で終われば ＋1（最大 3）。負けは星 0。
+- 結果の画面から「もう一度」で新しいシードの試合、「タイトルへ」。
+
 ## 設計上の選択
 
 | 層 | 内容 |
 |---|---|
-| Core | `SurvivalConfig`（検証つきの設定・既定の地図とレシピ）、`SurvivalRules`（検証済みの規則・地図・レシピ・区間・指紋）、`Inventory`・`Transaction`（所持品と唯一の取引の口）、`SurvivalRun`（命令の受付 `Check`/`Apply`・Tick の段・明かり・勝敗・出来事・保存則 `Ledger`・`Clone`・`StateHash`） |
+| Core | `SurvivalConfig`（検証つきの設定・既定の地図とレシピ）、`SurvivalRules`（検証済みの規則・地図・レシピ・区間・指紋）、`Inventory`・`Transaction`（所持品と唯一の取引の口）、`SurvivalRun`（命令の受付 `Check`/`Apply`・Tick の段・明かり・勝敗と星・出来事・保存則 `Ledger`・`Clone`・`StateHash`） |
+| App | `SurvivalFlow`（タイトル・遊び方・試合・一時停止・結果、時刻付きの意図の列、押している移動キー、拒否の案内、音の合図）、`Texts`（文言）、操縦役 `Wayfarer`（人と同じ意図だけで動き、命令ごとに受理と事後条件を確かめる）、`Playability`（通しの記録とビルド前の検証） |
 
 - 共通パッケージ：tile-motion の `Box`・`BodyMotion`（マスとの衝突）・`StateHash`、int-geometry の `Vec2i`（距離の 2 乗）・`RandomSeries`。
 - 所持品は変更の口を Core の中（internal）に閉じ、外へは読む口だけを出す。
@@ -122,6 +128,20 @@ dev capture 069  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 件数 |
 |---|---|---|
 | Core（EditMode / dotnet） | `Assets/Tests/Core/` | 59 |
+| App（EditMode / dotnet） | `Assets/Tests/App/` | 21（＋測定 1 は手で流す） |
+
+### 測定（セッション 2、既定値）
+
+操縦役の通し（`MeasureProbe`、.NET）：
+
+| 方針 | 結果 |
+|---|---|
+| 素直（斧 → 丸太・枝・木の実 → 夕方に焚火 → 夜は火のそばでくべて焼く） | 20 シード全て勝ち・星 3・闇の被害 0、命令 54〜61 件が全て受理と事後条件まで確認 |
+| 焚火なし | 1 日目の夜、3961 Tick（夜 361 Tick 目）で闇に倒れる |
+| 何もしない | 同じく 3961 Tick で闇に倒れる |
+
+- 素直な操縦役の 1 日目の夜明けは空腹 4101・丸太 3。食事は 3 日で 4 回で足りる。人が初めて遊ぶと、斧と焚火の材料を夕方までに集めきれるかが山になる想定（試遊で確かめる）。
+- 素直な操縦役の最終ハッシュ（シード 1）は `0xDF7B2559` で、.NET と Mono で一致。
 
 ## 未実装範囲
 
