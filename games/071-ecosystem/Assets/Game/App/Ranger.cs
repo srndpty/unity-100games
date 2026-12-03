@@ -8,7 +8,9 @@ namespace Game.App
 {
     /// <summary>
     /// 操縦役（森番）：個体数を見て介入を決め、人と同じ入力（道具の数字キー・マウスのドラッグ）に直して Flow へ送る。
-    /// 送った介入は Flow の記録（<see cref="EcoFlow.Log"/>）で、狙った介入そのものが受理されたかを照合する（048・067・069）。
+    /// 送った介入は Flow の記録（<see cref="EcoFlow.Log"/>）で、狙った介入そのものが予定に積めたかを照合し、
+    /// さらに Core の予定の番号で、次の Tick の始めに実際に当たったか（当てる時点の拒否でないか）を照合する（048・067・069）。
+    /// 照合は試合の画面でなくても行い（最後の Tick の介入は結果の画面に移った後に当たる）、試合を終えたら <see cref="Finish"/> で残りを照合する。
     /// 判断は <see cref="DecisionTicks"/> ごと：肉食が獲物に比べて多すぎれば肉食の多い所を間引き、草食が多すぎれば草食の多い所を間引き、
     /// 肉食が絶えそうなら草食の多い所へ肉食を放ち、草食が絶えそうなら草が多く肉食の遠い所へ草食を放つ。
     /// 数は全て試合ごと（新しい試合を見つけたら 0 から数え直す、023）。
@@ -17,6 +19,7 @@ namespace Game.App
     {
         private readonly List<string> _failures = new();
         private int _pending = -1;
+        private int _ticket;
         private Intervention _expected;
         private int _serial = -1;
         private long _nextDecision;
@@ -54,25 +57,58 @@ namespace Game.App
         /// <summary>記録に届かなかった介入の数。</summary>
         public int Lost { get; private set; }
 
+        /// <summary>予定に積めたが、当てる時点で拒否された介入の数。</summary>
+        public int LateRejected { get; private set; }
+
+        /// <summary><see cref="Finish"/> の時点で、まだ照合できていなかった介入の数。</summary>
+        public int Unresolved { get; private set; }
+
+        /// <summary>送った介入の照合が終わっていない。</summary>
+        public bool Waiting => _pending >= 0 || _ticket > 0;
+
         /// <summary>時間を動かせたか。</summary>
         public bool Resumed { get; private set; }
 
         /// <summary>照合に失敗した介入の理由（書き換えられない窓口、066）。</summary>
         public IReadOnlyList<string> Failures { get; }
 
-        /// <summary>全ての介入が狙いどおりに受理された。</summary>
-        public bool Clean => Rejected == 0 && Mismatched == 0 && Lost == 0 && _failures.Count == 0;
+        /// <summary>全ての介入が狙いどおりに受理されて当たり、照合の残りもない。</summary>
+        public bool Clean => !Waiting && Rejected == 0 && Mismatched == 0 && Lost == 0 && LateRejected == 0 && Unresolved == 0 && _failures.Count == 0;
 
-        /// <summary>1 回の判断：前に送った介入を照合し、次の介入の入力を Flow にためる。試合中でなければ何もしない。</summary>
+        /// <summary>
+        /// 1 回の判断：前に送った介入を照合し（試合の画面でなくても）、試合中なら次の介入の入力を Flow にためる。
+        /// </summary>
         public void Act(EcoFlow flow, double time = double.NaN)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
-            if (flow.Screen != FlowScreen.Playing || flow.Eco == null) { return; }
-            var eco = flow.Eco;
+            if (flow.Eco == null) { return; }
+            Sync(flow);
+            if (Waiting) { Verify(flow); }
+            if (flow.Screen != FlowScreen.Playing) { return; }
+            Decide(flow, time);
+        }
+
+        /// <summary>試合を終えた（または打ち切った）後に呼ぶ：送った介入を照合し、それでも照合できないものは未照合として失敗に数える。</summary>
+        public void Finish(EcoFlow flow)
+        {
+            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            if (flow.Eco == null || _serial != flow.Serial) { return; }
+            if (Waiting) { Verify(flow); }
+            if (!Waiting) { return; }
+            Unresolved++;
+            _failures.Add($"未照合：{_expected}（{(_ticket > 0 ? "まだ当たっていない" : "記録を待っている")}）");
+            _pending = -1;
+            _ticket = 0;
+        }
+
+        /// <summary>新しい試合を見つけたら、数を 0 から数え直す（023）。</summary>
+        private void Sync(EcoFlow flow)
+        {
             if (_serial != flow.Serial)
             {
                 _serial = flow.Serial;
                 _pending = -1;
+                _ticket = 0;
                 _nextDecision = 0;
                 _resumeSent = false;
                 Resumed = false;
@@ -80,11 +116,15 @@ namespace Game.App
                 Rejected = 0;
                 Mismatched = 0;
                 Lost = 0;
+                LateRejected = 0;
+                Unresolved = 0;
                 _failures.Clear();
             }
+        }
 
-            if (_pending >= 0) { Verify(flow); }
-
+        private void Decide(EcoFlow flow, double time)
+        {
+            var eco = flow.Eco!;
             if (!Resumed)
             {
                 if (flow.Speed != GameSpeed.Stopped)
@@ -105,7 +145,7 @@ namespace Game.App
                 }
             }
 
-            if (Passive || _pending >= 0 || eco.Tick < _nextDecision) { return; }
+            if (Passive || Waiting || eco.Tick < _nextDecision) { return; }
             _nextDecision = eco.Tick + DecisionTicks;
             var plan = Decide(eco);
             if (plan is { } p) { Send(flow, p.Tool, p.From, p.To, time); }
@@ -236,6 +276,27 @@ namespace Game.App
             return null;
         }
 
+        /// <summary>テスト用：その種が一番多い正方形の左上と、その数。</summary>
+        internal static int DensestForTests(Ecosystem eco, Animal animal, int side, out Vec2i at)
+        {
+            at = Densest(eco, animal, side);
+            var n = 0;
+            foreach (var cr in eco.Creatures)
+            {
+                var q = cr.Position;
+                if (cr.Animal == animal && !cr.Gone && q.X >= at.X && q.Y >= at.Y && q.X < at.X + side && q.Y < at.Y + side) { n++; }
+            }
+
+            return n;
+        }
+
+        /// <summary>テスト用：決めた介入を人と同じ入力で送る（照合は通常どおり）。</summary>
+        internal void SendForTests(EcoFlow flow, ToolKind tool, Vec2i from, Vec2i to)
+        {
+            Sync(flow);
+            Send(flow, tool, from, to, double.NaN);
+        }
+
         private void Send(EcoFlow flow, ToolKind tool, Vec2i from, Vec2i to, double time)
         {
             var map = flow.Map;
@@ -250,9 +311,25 @@ namespace Game.App
             _pending = flow.Executed + 1;
         }
 
-        /// <summary>送った介入が記録にあれば、狙った介入そのものが受理されたかを照合する。</summary>
+        /// <summary>送った介入が記録にあれば狙った介入そのものが積めたかを、積めていれば Core で当たったかを照合する。当たる前なら待つ。</summary>
         private void Verify(EcoFlow flow)
         {
+            if (_ticket > 0)
+            {
+                var resolution = flow.Eco!.Resolution(_ticket);
+                if (resolution is not { } r) { return; }
+                _ticket = 0;
+                if (r == Refusal.None)
+                {
+                    Accepted++;
+                    return;
+                }
+
+                LateRejected++;
+                _failures.Add($"当てる時点で拒否：{_expected} {r}");
+                return;
+            }
+
             var index = _pending;
             _pending = -1;
             if (flow.Find(index) is not { } record || record.Serial != flow.Serial)
@@ -276,7 +353,9 @@ namespace Game.App
                 return;
             }
 
-            Accepted++;
+            // 積めた。当たったかは次の Tick の始めの後に照合する（もう当たっていれば今）
+            _ticket = record.Ticket;
+            Verify(flow);
         }
     }
 }

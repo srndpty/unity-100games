@@ -162,7 +162,7 @@ namespace Game.Unity
             Key(InputKey.Cancel);
 
             Run(() => flow.Screen == FlowScreen.Result, "結果");
-            ranger.Act(flow);
+            ranger.Finish(flow);
             if (eco.Outcome != Outcome.Won) { throw new InvalidOperationException($"共存できません（{Texts.OutcomeText(eco)}）"); }
             if (!ranger.Clean || ranger.Accepted == 0) { throw new InvalidOperationException("操縦役の介入が狙いどおりに受理されません：" + string.Join(" / ", ranger.Failures)); }
             capture.Record("ranger", $"操縦役の介入 {ranger.Accepted} 回（全て受理）");
@@ -193,7 +193,7 @@ namespace Game.Unity
             var limitB = eco.EndTick + 10;
             for (var i = 0; i < limitB && flow.Screen == FlowScreen.Playing; i++) { flow.StepTicks(1); }
             if (eco.Outcome != Outcome.Lost) { throw new InvalidOperationException($"介入なしで絶滅しません（{Texts.OutcomeText(eco)}）"); }
-            await Shoot("13_result_lost", "結果：介入しないと草食が増えすぎて草を食べ減らし、肉食に追われて絶えて負ける（赤い縦線が絶滅）");
+            await Shoot("13_result_lost", "結果：介入しないと草食が増えて草を食べ減らし、遅れて増えた肉食が草食を食べ減らした後に飢えて絶えて負ける（赤い縦線が絶滅）");
         }
 
         /// <summary>ID の一番小さい、その種の個体の位置。</summary>

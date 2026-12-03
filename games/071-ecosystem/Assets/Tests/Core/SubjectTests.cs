@@ -207,5 +207,24 @@ namespace Game.Core.Tests
                 Assert.That(v, Is.Null, $"Tick {eco.Tick}: {v}");
             }
         }
+
+        /// <summary>獲物へ近づく隣が全て岩などで塞がれていても、空いた隣へ歩いて回り込む（止まり続けない、レビュー P2-1）。</summary>
+        [Test]
+        public void BlockedCarnivoreWalksAroundInsteadOfStanding()
+        {
+            var config = Lab.Quiet(5, 4);
+            config.MapRows = new[] { ".#...", "..#..", ".....", "....." };
+            config.HerbivoreStayGrass = 0;
+            config.FleePermille = 0;
+            for (var seed = 1; seed <= 8; seed++)
+            {
+                var eco = Lab.Empty(config, seed);
+                var carnivore = eco.Put(Animal.Carnivore, new Vec2i(1, 1), 100, 0);
+                eco.Put(Animal.Herbivore, new Vec2i(3, 1), 100, 0);
+                eco.Step();
+                var p = carnivore.Position;
+                Assert.That(p == new Vec2i(0, 1) || p == new Vec2i(1, 2), Is.True, $"シード {seed}：{p}（上と右は岩、左と下は遠ざかるが空いている）");
+            }
+        }
     }
 }

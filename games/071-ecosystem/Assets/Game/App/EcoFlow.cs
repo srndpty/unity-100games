@@ -19,13 +19,14 @@ namespace Game.App
     /// <summary>Flow が Core へ送った介入の記録（<see cref="Index"/> は 1 から数えた通し番号）。操縦役とテストが、介入・試合・結果まで照合する。</summary>
     public readonly struct InterventionRecord
     {
-        public InterventionRecord(int index, int serial, long tick, Intervention intervention, Refusal refusal)
+        public InterventionRecord(int index, int serial, long tick, Intervention intervention, Refusal refusal, int ticket = 0)
         {
             Index = index;
             Serial = serial;
             Tick = tick;
             Intervention = intervention;
             Refusal = refusal;
+            Ticket = ticket;
         }
 
         public int Index { get; }
@@ -39,9 +40,13 @@ namespace Game.App
 
         public Refusal Refusal { get; }
 
+        /// <summary>予定に積めた介入の、Core の予定の番号（<see cref="Ecosystem.Resolution"/> で当てた結果を読む）。積めなければ 0。</summary>
+        public int Ticket { get; }
+
+        /// <summary>予定に積めた（当たったかは <see cref="Ticket"/> で別に読む）。</summary>
         public bool Accepted => Refusal == Refusal.None;
 
-        public override string ToString() => $"#{Index}（試合 {Serial}・Tick {Tick}）{Intervention} {Refusal}";
+        public override string ToString() => $"#{Index}（試合 {Serial}・Tick {Tick}・予定 {Ticket}）{Intervention} {Refusal}";
     }
 
     /// <summary>
@@ -163,6 +168,9 @@ namespace Game.App
 
         /// <summary>Core へ送った介入の数（操縦役とテストの照合）。</summary>
         public int Executed { get; private set; }
+
+        /// <summary>1 フレームの刻みの上限を超えて捨てた刻みの数（起動からの累計。実時間の進みの計測用）。</summary>
+        public long DroppedSteps { get; private set; }
 
         /// <summary>介入の記録（古い順に最大 64 件。書き換えられない窓口で公開する）。</summary>
         public IReadOnlyList<InterventionRecord> Log { get; }
@@ -335,7 +343,12 @@ namespace Game.App
             var elapsed = Math.Floor((time - _origin) * FlowSettings.StepRate);
             if (elapsed <= _stepsDone) { return; }
             var target = elapsed > long.MaxValue / 2 ? long.MaxValue / 2 : (long)elapsed;
-            if (target - _stepsDone > _frameBudget) { _stepsDone = target - _frameBudget; }
+            if (target - _stepsDone > _frameBudget)
+            {
+                // 1 フレームの上限を超えた分は追いつかずに捨てる（処理落ちの連鎖を防ぐ）。捨てた分は数えておく
+                DroppedSteps += target - _frameBudget - _stepsDone;
+                _stepsDone = target - _frameBudget;
+            }
             while (_stepsDone < target && IsTicking && _frameBudget > 0)
             {
                 _stepsDone++;
@@ -638,7 +651,7 @@ namespace Game.App
             var eco = Eco!;
             var r = eco.Enqueue(iv);
             Executed++;
-            _log.Add(new InterventionRecord(Executed, Serial, eco.Tick, iv, r));
+            _log.Add(new InterventionRecord(Executed, Serial, eco.Tick, iv, r, r == Refusal.None ? eco.Queued : 0));
             if (_log.Count > LogSize) { _log.RemoveAt(0); }
             Version++;
             if (r != Refusal.None)

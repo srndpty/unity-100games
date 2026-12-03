@@ -163,7 +163,7 @@ namespace Game.Core.Tests
             var config = new EcoConfig();
             var eco = Ecosystem.Create(config, new EcoSetup(60, 10, 1, 2026, sandbox: true));
             Lab.Run(eco, 400);
-            Assert.That((eco.SeriesHash(), eco.StateHash()), Is.EqualTo((242539011u, 4020744007u)));
+            Assert.That((eco.SeriesHash(), eco.StateHash()), Is.EqualTo((3134040882u, 541114916u)));
         }
 
         [Test]

@@ -50,6 +50,10 @@ namespace Game.Core
         private readonly int[] _usesLeft;
         private readonly List<Intervention> _pending;
         private readonly List<LateRefusal> _lateRefusals = new();
+
+        // 予定の番号（1 から、試合ごと）と、当てた結果（null はまだ当てていない、None は当たった、それ以外は当てる時点の拒否）
+        private readonly List<int> _pendingTickets = new();
+        private readonly List<Refusal?> _resolutions = new();
         private readonly long[] _extinctAt;
         private readonly uint _fingerprint;
 
@@ -173,16 +177,39 @@ namespace Game.Core
         /// <summary>介入を積めるか。予定の介入も数に入れる（同じマスへ 2 回放つ・回数を超えて積むを拒否）。</summary>
         public Refusal Check(Intervention intervention) => CheckCore(intervention, true);
 
-        /// <summary>介入を次の Tick の始めに当てる予定に積む。拒否は状態・乱数・ハッシュを変えない（045）。一時停止中も積める。</summary>
+        /// <summary>
+        /// 介入を次の Tick の始めに当てる予定に積む。拒否は状態・乱数・ハッシュを変えない（045）。一時停止中も積める。
+        /// 積めたら予定の番号は <see cref="Queued"/>（積んだ数）で、当てた結果は <see cref="Resolution"/> で読む。
+        /// </summary>
         public Refusal Enqueue(Intervention intervention)
         {
             var r = CheckCore(intervention, true);
-            if (r == Refusal.None) { _pending.Add(intervention); }
+            if (r != Refusal.None) { return r; }
+            _pending.Add(intervention);
+            _resolutions.Add(null);
+            _pendingTickets.Add(_resolutions.Count);
             return r;
         }
 
-        /// <summary>まだ当てていない予定を全て取り消す。</summary>
-        public void ClearPending() => _pending.Clear();
+        /// <summary>この試合で予定に積めた介入の数（最後に積んだ介入の予定の番号）。</summary>
+        public int Queued => _resolutions.Count;
+
+        /// <summary>
+        /// 予定の番号 <paramref name="ticket"/>（1 から）の介入を当てた結果：まだ当てていなければ null、当たったら <see cref="Refusal.None"/>、
+        /// 当てる時点で拒否されたらその理由。積めた予定と、実際に効いたかを分けて照合する。
+        /// </summary>
+        public Refusal? Resolution(int ticket)
+        {
+            if (ticket < 1 || ticket > _resolutions.Count) { throw new ArgumentOutOfRangeException(nameof(ticket)); }
+            return _resolutions[ticket - 1];
+        }
+
+        /// <summary>まだ当てていない予定を全て取り消す（その番号の結果は null のまま残る）。</summary>
+        public void ClearPending()
+        {
+            _pending.Clear();
+            _pendingTickets.Clear();
+        }
 
         public Ecosystem Clone()
         {
@@ -209,6 +236,8 @@ namespace Game.Core
             }
 
             c._pending.AddRange(_pending);
+            c._pendingTickets.AddRange(_pendingTickets);
+            c._resolutions.AddRange(_resolutions);
             c._lateRefusals.AddRange(_lateRefusals);
             c.Log.CopyFrom(Log);
             c.Tally.CopyFrom(Tally);

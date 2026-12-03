@@ -48,7 +48,7 @@ namespace Game.App
             return e;
         }
 
-        /// <summary>今の試合を操縦役で終わりまで進める（1 Tick ごとに判断し、最後の Tick に送った介入も照合する、069）。</summary>
+        /// <summary>今の試合を操縦役で終わりまで進める（1 Tick ごとに判断し、最後の Tick に送った介入も試合の後に照合する、069）。</summary>
         public static void RunToEnd(EcoFlow flow, Ranger ranger)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
@@ -61,7 +61,7 @@ namespace Game.App
                 flow.StepTicks(1);
             }
 
-            ranger.Act(flow);
+            ranger.Finish(flow);
         }
 
         /// <summary>
@@ -91,6 +91,64 @@ namespace Game.App
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// 日ごとの平均の系列の極大の日（1 日目が 0）：前後 2 日より大きく、前後 6 日の低い方からの振幅が極大の 2 割以上。
+        /// 統計の回帰テストと測定（Probe）が同じ数え方を使う。
+        /// </summary>
+        public static IReadOnlyList<int> PeakDays(Ecosystem eco, Species species)
+        {
+            if (eco == null) { throw new ArgumentNullException(nameof(eco)); }
+            var avg = DailyAverages(eco, species);
+            var peaks = new List<int>();
+            for (var d = 2; d < avg.Length - 2; d++)
+            {
+                var v = avg[d];
+                if (v > avg[d - 1] && v >= avg[d + 1] && v > avg[d - 2] && v >= avg[d + 2])
+                {
+                    var low = Math.Min(Min(avg, d - 6, d), Min(avg, d, d + 6));
+                    if (v - low >= v * 0.2) { peaks.Add(d); }
+                }
+            }
+
+            return peaks.AsReadOnly();
+        }
+
+        /// <summary>草食の最初の極大から、その後の肉食の最初の極大までの日数（どちらかがなければ null）。</summary>
+        public static int? PredatorLag(Ecosystem eco)
+        {
+            var herb = PeakDays(eco, Species.Herbivore);
+            if (herb.Count == 0) { return null; }
+            foreach (var d in PeakDays(eco, Species.Carnivore))
+            {
+                if (d >= herb[0]) { return d - herb[0]; }
+            }
+
+            return null;
+        }
+
+        private static double[] DailyAverages(Ecosystem eco, Species species)
+        {
+            var day = eco.Config.DayTicks;
+            var samples = eco.Log.Samples;
+            var days = (samples.Count - 1) / day;
+            var avg = new double[days];
+            for (var d = 0; d < days; d++)
+            {
+                double sum = 0;
+                for (var i = 1; i <= day; i++) { sum += samples[(d * day) + i].CountOf(species); }
+                avg[d] = sum / day;
+            }
+
+            return avg;
+        }
+
+        private static double Min(double[] a, int from, int to)
+        {
+            var m = double.MaxValue;
+            for (var i = Math.Max(0, from); i <= Math.Min(a.Length - 1, to); i++) { m = Math.Min(m, a[i]); }
+            return m;
         }
     }
 }

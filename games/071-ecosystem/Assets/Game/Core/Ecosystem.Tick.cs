@@ -38,11 +38,15 @@ namespace Game.Core
         {
             if (_pending.Count == 0) { return; }
             var queue = _pending.ToArray();
+            var tickets = _pendingTickets.ToArray();
             _pending.Clear();
-            foreach (var iv in queue)
+            _pendingTickets.Clear();
+            for (var i = 0; i < queue.Length; i++)
             {
                 // 積んだ後に状況が変わったら、当てる時点で拒否する（理由は画面に出す）
+                var iv = queue[i];
                 var r = CheckCore(iv, false);
+                _resolutions[tickets[i] - 1] = r;
                 if (r != Refusal.None)
                 {
                     _lateRefusals.Add(new LateRefusal(iv, r));
@@ -329,6 +333,16 @@ namespace Game.Core
                 if (!Map.IsMeadow(q) || _carnAt[Map.IndexOf(q)] != null) { continue; }
                 if (target is Vec2i goal && Manhattan(q, goal) >= Manhattan(c.Position, goal)) { continue; }
                 _choices.Add(q);
+            }
+
+            // 獲物へ近づく空いた隣がない（岩・水・同じ種に阻まれた）なら、空いた隣へ歩いて回り込む（止まり続けない）
+            if (_choices.Count == 0 && target != null)
+            {
+                for (var k = 0; k < 4; k++)
+                {
+                    var q = c.Position + EcoMap.Dir(k);
+                    if (Map.IsMeadow(q) && _carnAt[Map.IndexOf(q)] == null) { _choices.Add(q); }
+                }
             }
 
             if (_choices.Count == 0) { return; }

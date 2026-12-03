@@ -368,6 +368,9 @@ namespace Game.Unity
         /// <summary>結果のグラフに描いた点の数。</summary>
         public int ResultGraphPoints => _resultGraph.Points;
 
+        /// <summary>結果の大きなグラフが直前の描画で描いた点の数（3 系列の合計、間引いた後）。</summary>
+        public int ResultGraphDrawn => _resultGraph.DrawnPoints;
+
         public static string Count(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
         /// <summary>道具の札の文字：キー・名前・残り回数。</summary>
@@ -819,6 +822,7 @@ namespace Game.Unity
             private long _maxGrass = 1;
             private int _maxHerbivores = 1;
             private int _maxCarnivores = 1;
+            private readonly List<int> _drawn = new();
 
             public PopulationGraph(string name, float height)
             {
@@ -880,9 +884,11 @@ namespace Game.Unity
                     p.Stroke();
                 }
 
-                Line(p, samples, X, Y, GrassLine, s => s.GrassTotal / (float)_maxGrass);
-                Line(p, samples, X, Y, HerbivoreLine, s => s.Herbivores / (float)_maxHerbivores);
-                Line(p, samples, X, Y, CarnivoreLine, s => s.Carnivores / (float)_maxCarnivores);
+                // 描く点は表示の幅に比例する（長い系列でも列ごとに最初・最小・最大・最後の 4 点まで、レビュー P2-4）
+                var columns = Math.Max(1, Mathf.CeilToInt(r.width));
+                Line(p, samples, end, columns, Species.Grass, X, Y, GrassLine, _maxGrass);
+                Line(p, samples, end, columns, Species.Herbivore, X, Y, HerbivoreLine, _maxHerbivores);
+                Line(p, samples, end, columns, Species.Carnivore, X, Y, CarnivoreLine, _maxCarnivores);
 
                 p.strokeColor = Extinct;
                 p.lineWidth = 3f;
@@ -897,13 +903,25 @@ namespace Game.Unity
                 }
             }
 
-            private void Line(Painter2D p, IReadOnlyList<Sample> samples, Func<long, float> x, Func<float, float> y, Color color, Func<Sample, float> value)
+            /// <summary>直前の描画で描いた点の数（3 系列の合計。テスト用）。</summary>
+            public int DrawnPoints { get; private set; }
+
+            private void Line(Painter2D p, IReadOnlyList<Sample> samples, long end, int columns, Species species, Func<long, float> x, Func<float, float> y, Color color, long max)
             {
+                if (species == Species.Grass) { DrawnPoints = 0; }
+                GraphSampling.Select(samples, _points, end, columns, species, _drawn);
+                DrawnPoints += _drawn.Count;
                 p.strokeColor = color;
                 p.lineWidth = 2.5f;
                 p.BeginPath();
-                p.MoveTo(new Vector2(x(samples[0].Tick), y(value(samples[0]))));
-                for (var i = 1; i < _points; i++) { p.LineTo(new Vector2(x(samples[i].Tick), y(value(samples[i])))); }
+                for (var k = 0; k < _drawn.Count; k++)
+                {
+                    var s = samples[_drawn[k]];
+                    var at = new Vector2(x(s.Tick), y(GraphSampling.ValueOf(s, species) / (float)max));
+                    if (k == 0) { p.MoveTo(at); }
+                    else { p.LineTo(at); }
+                }
+
                 p.Stroke();
             }
         }

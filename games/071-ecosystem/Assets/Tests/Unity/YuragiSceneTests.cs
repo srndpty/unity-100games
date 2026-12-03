@@ -488,6 +488,7 @@ namespace Game.Unity.Tests
                 Flow.StepTicks(1);
             }
 
+            ranger.Finish(Flow);
             yield return Frames(2);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(Eco.Outcome, Is.EqualTo(Outcome.Won));
@@ -495,6 +496,7 @@ namespace Game.Unity.Tests
             Assert.That(Visible("result"), Is.True);
             Assert.That(Hud.ResultText, Does.Contain("共存"));
             Assert.That(Hud.ResultGraphPoints, Is.EqualTo(Eco.Log.Samples.Count));
+            Assert.That(Hud.ResultGraphDrawn, Is.EqualTo(3 * Eco.Log.Samples.Count), "既定の長さでは間引かずに全点を描く");
 
             // 同じ設定・シード・操縦役なら、Core と App だけで回した試合と同じ統計の系列（.NET のテストと同じ経路）
             var config = _settings.ToConfig();
@@ -592,6 +594,53 @@ namespace Game.Unity.Tests
 
             // 16 倍・1 フレーム 6 刻みの最悪は 32 Tick。描画と合わせて 1 フレームに収まるかの目安
             Assert.That(tick95 * 32, Is.LessThan(33.0), "16 倍で 1 フレームに進める Tick");
+        }
+
+        /// <summary>
+        /// 16 倍で実時間を動かし、草食の山の間に実際に進んだ Tick と理論値（128 Tick/秒）、フレーム時間、捨てた刻みを計る（レビュー P2-2）。
+        /// 処理が重ければ上限を超えた時間は捨てるので、表示が 16 倍でも進みが遅くなる。その割合を記録する（README）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FastestSpeedKeepsUpInRealTime()
+        {
+            yield return Start(1);
+            yield return Press(Key.Space);
+            var ranger = new Ranger();
+            while (Eco.Tick < 150 && Flow.Screen == FlowScreen.Playing)
+            {
+                ranger.Act(Flow);
+                Flow.StepTicks(1);
+            }
+
+            yield return Press(Key.F3);
+            Assert.That(Flow.Speed, Is.EqualTo(GameSpeed.Fastest));
+            var frames = new List<double>();
+            Time.timeScale = 1f;
+
+            // 止めていた間に溜まった時計の差は、ここで 1 フレームの上限として捨てる（計測に含めない）
+            Flow.Advance(YuragiGame.Now);
+            var tick = Eco.Tick;
+            var dropped = Flow.DroppedSteps;
+            var started = YuragiGame.Now;
+            var last = started;
+            const double Seconds = 5.0;
+            while (YuragiGame.Now - started < Seconds && Flow.Screen == FlowScreen.Playing)
+            {
+                ranger.Act(Flow, YuragiGame.Now);
+                yield return null;
+                var now = YuragiGame.Now;
+                frames.Add((now - last) * 1000.0);
+                last = now;
+            }
+
+            Time.timeScale = 0f;
+            var elapsed = last - started;
+            var ticks = Eco.Tick - tick;
+            var expected = elapsed * FlowSettings.StepRate * (int)GameSpeed.Fastest / FlowSettings.StepsPerTick;
+            frames.Sort();
+            double At(double q) => frames[Mathf.Min(frames.Count - 1, (int)(frames.Count * q))];
+            Debug.Log($"[YuragiSpeed] 16 倍で {elapsed:0.00} 秒：{ticks} Tick（理論 {expected:0}、{ticks / expected:P0}）、捨てた刻み {Flow.DroppedSteps - dropped}、フレーム p50 {At(0.5):0.00} ms・p95 {At(0.95):0.00} ms・p99 {At(0.99):0.00} ms・最大 {frames[frames.Count - 1]:0.00} ms（{frames.Count} フレーム、動物 {Eco.HerbivoreCount + Eco.CarnivoreCount}）");
+            Assert.That(ticks, Is.GreaterThan(expected * 0.8), "16 倍の進みが大きく遅れない");
         }
     }
 }
