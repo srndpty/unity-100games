@@ -1,0 +1,80 @@
+{
+    "Product": "MadoriKobo",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "ce0756d678ce4bdeaeff2c126d590366",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-03T13:48:56.1668156Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "メニュー・札・ボタンは画面の点のクリック、敷地の操作は操縦役 Architect（人と同じ意図だけを送る）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "f83d6e31449482e2ee516f1dc3175d77cf30e61cd7daa2daa4470856c1a2ab45",
+            "Note": "タイトル（後ろはふたり暮らしの設計図の家）"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "0c9629bf8ff4ec76a00b6e78176bac7621e94d6ea7d90b33d07921b786894bd2",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_briefs.jpg",
+            "Sha256": "7ffb1a2b4d0c2f9e98df7c1161a0dd346adbff6b5bce772e2b4acb37af52b7d1",
+            "Note": "依頼選び（3 件の予算と要件）"
+        },
+        {
+            "File": "04_start.jpg",
+            "Sha256": "a08b83cac17398d420ac94471b8d367ca1ec8719d2ca804b081566a96bcafb05",
+            "Note": "空の敷地（右に道具・床・家具 20 種・要件の一覧） (spent=0, undo=0, house=0xAEE1D701)"
+        },
+        {
+            "File": "05_wall_drag.jpg",
+            "Sha256": "1bcf48910c00d5b0fa6d3c26f0afc3b644ec1fc514c6447249ca259201354952",
+            "Note": "壁のドラッグ中（角から角へまっすぐ。離すと置く辺と額が下に出る） (spent=1476, undo=7, house=0x8EE2C79D)"
+        },
+        {
+            "File": "06_door_refused.jpg",
+            "Sha256": "194b7f4c7a744a31595b11f030fcf1fa5f84173f86660237418c31cf094d5a98",
+            "Note": "壁のない辺に扉は付かない（赤い幽霊と理由。家も予算も変わらない） (spent=1736, undo=9, house=0x8C49EC88)"
+        },
+        {
+            "File": "07_help.jpg",
+            "Sha256": "7c42a75d5e612b3ca30e4103f94bfaaa27efd76fff54c83a5d0af0d756846235",
+            "Note": "満たしていない要件の行を指す（詳しい条件と、いちばん揃っている部屋に足りないもの） (spent=1736, undo=9, house=0x8C49EC88)"
+        },
+        {
+            "File": "08_rotate.jpg",
+            "Sha256": "4ac845b46e46e4e886ba38568bda79842b2513842caf5efe4919521d7625bfe0",
+            "Note": "テレビ台を R で 2 回まわす（正面の矢印が上。背面に壁が要る家具） (spent=4446, undo=20, house=0x0BE1C3F8)"
+        },
+        {
+            "File": "09_built.jpg",
+            "Sha256": "fcd9f026cf53737a2f475735fb61783a4a6c8b5314d51e8e3e9530ed7b913f5e",
+            "Note": "設計図どおりに建てた（要件が全て ✔、部屋に種類の印、玄関の扉は橙） (spent=5096, undo=22, house=0x08F36D36)"
+        },
+        {
+            "File": "10_undo.jpg",
+            "Sha256": "8719d2df578164b1c82203028698f38b0e6becf7e1532fe28c3caa4acefb07a8",
+            "Note": "戻す（最後に置いたソファが消え、居間の要件が ✖ に戻り、額も戻る） (spent=4696, undo=21, house=0xE2F2CC76)"
+        },
+        {
+            "File": "11_saved.jpg",
+            "Sha256": "7c4aebeaf8e56c756a80a2bbc52466852296ce42b74c8b4828c6a83af0c1add1",
+            "Note": "一時停止から保存（1 枠・家の状態だけ） (spent=5096, undo=22, house=0x08F36D36)"
+        },
+        {
+            "File": "12_passed.jpg",
+            "Sha256": "c6fff1fee106acc68a28f831b18e909666eeec8a98db4996097288e2861e2a18",
+            "Note": "完成を申告して合格（要件ごとの結果と使った額） (spent=5096, undo=22, house=0x08F36D36)"
+        }
+    ]
+}
