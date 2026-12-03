@@ -3,7 +3,7 @@
 仕様書：[plan/games/069-survival-crafting.md](../../plan/games/069-survival-crafting.md)
 実装計画：[plan/games/069-survival-crafting-implementation.md](../../plan/games/069-survival-crafting-implementation.md)
 
-状態：着手（セッション 3 まで）。検証の記録は [evidence/README.md](evidence/README.md)。
+状態：検証待ち（セッション 4 まで。試遊は `dev run 069`）。検証の記録は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
@@ -125,7 +125,7 @@ dev capture 069  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|
 | Core | `SurvivalConfig`（検証つきの設定・既定の地図とレシピ）、`SurvivalRules`（検証済みの規則・地図・レシピ・区間・指紋）、`Inventory`・`Transaction`（所持品と唯一の取引の口）、`SurvivalRun`（命令の受付 `Check`/`Apply`・Tick の段・明かり・勝敗と星・出来事・保存則 `Ledger`・`Clone`・`StateHash`） |
 | App | `SurvivalFlow`（タイトル・遊び方・試合・一時停止・結果、時刻付きの意図の列、押している移動キー、拒否の案内、音の合図、フォーカス復帰直後のクリックを捨てる）、`Texts`（文言）、操縦役 `Wayfarer`（人と同じ意図だけで動き、命令ごとに受理と事後条件を確かめる）、`Playability`（通しの記録とビルド前の検証） |
-| Unity | `TomoshibiGame`（物理キーごとの押下・解放とクリックを時刻付きの意図に・Flow を毎フレーム進める・描画の反映）、`TomoshibiStage`（Prefab：地面の 1 枚絵と、物・闇・印の層。プレイ前の Scene ビューでも配置が見えるよう、試合の始めの状態を焼いた Mesh（`Prefabs/TomoshibiStagePreview.asset`）を指して保存する）、`DarknessLayer`（地図を 1 マス 8 × 8 に分けた画素の中心を Core の `IsLit` で判定して塗る闇のテクスチャ。規則と描画で同じ関数）、`QuadLayer`・`TomoshibiAtlas`（タイル帳の四角形を 1 つの Mesh で描く）、`TomoshibiHud`（UI Toolkit の HUD：ゲージ・所持品の枠・レシピの札（手持ち/必要数と作れない理由）・メニュー）、`TomoshibiIcons`（HUD のアイコン）、`TomoshibiAudio`（出来事の数の差から短い効果音）、`TomoshibiSettings`（設定アセット）、`TomoshibiCaptureScenario`（撮影台本）、Editor の `TomoshibiArtGenerator`（絵の生成）・`TomoshibiSceneBuilder`（Prefab・シーンの生成）・`TomoshibiBuildCheck`（ビルド前の検証） |
+| Unity | `TomoshibiGame`（物理キーごとの押下・解放とクリックを時刻付きの意図に・Flow を毎フレーム進める・描画の反映）、`TomoshibiStage`（Prefab：地面の 1 枚絵と、物・闇・印の層。プレイ前の Scene ビューでも配置が見えるよう、試合の始めの状態を焼いた Mesh（`Prefabs/TomoshibiStagePreview.asset`）を指して保存する）、`DarknessLayer`（地図を 1 マス 8 × 8 に分けた画素の中心を Core の `IsLit` で判定して塗る闇のテクスチャ。規則と描画で同じ関数。明かりの円の外接矩形の外は判定せず暗く塗る）、`QuadLayer`・`TomoshibiAtlas`（タイル帳の四角形を 1 つの Mesh で描く）、`TomoshibiHud`（UI Toolkit の HUD：ゲージ・所持品の枠・レシピの札（手持ち/必要数と作れない理由）・メニュー）、`TomoshibiIcons`（HUD のアイコン）、`TomoshibiAudio`（出来事の数の差から短い効果音）、`TomoshibiSettings`（設定アセット）、`TomoshibiCaptureScenario`（撮影台本）、Editor の `TomoshibiArtGenerator`（絵の生成）・`TomoshibiSceneBuilder`（Prefab・シーンの生成）・`TomoshibiBuildCheck`（ビルド前の検証） |
 
 - 共通パッケージ：tile-motion の `Box`・`BodyMotion`（マスとの衝突）・`StateHash`、int-geometry の `Vec2i`（距離の 2 乗）・`RandomSeries`。
 - 所持品は変更の口を Core の中（internal）に閉じ、外へは読む口だけを出す。
@@ -137,6 +137,22 @@ dev capture 069  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|---|
 | Core（EditMode / dotnet） | `Assets/Tests/Core/` | 59 |
 | App（EditMode / dotnet） | `Assets/Tests/App/` | 22（＋測定 1 は手で流す） |
+| Editor（EditMode） | `Assets/Tests/Editor/` | 7：ビルド前の検証（既定値・設定アセット・アセットとコードの既定値の一致・範囲外・地図の変更・遊べない設定）、Stage Prefab の初期表示の Mesh が試合の始めと一致 |
+| PlayMode（実シーン） | `Assets/Tests/Unity/` | 11（＋証跡の公開 16）：タイトル → 遊び方 → はじめる（クリックとキー）・タイトルから終了・キーで歩いて採集・数字キーのクラフトと札の拒否（所持品が変わらない）・枠のクリックで食べる／右クリックで捨てる・闇のテクスチャが `IsLit` と一致し明かりの外だけ体力が減る・素直な操縦役で勝って「もう一度」で新しい試合・焚火なしで闇に倒れて結果の文・タイトルへ戻った表示が起動直後と同じ・フォーカス喪失で一時停止して押していたキーを離し手で再開・夜の描画の計測 |
+
+Unity では EditMode 158/158（Core・App・Editor・パッケージ int-geometry と tile-motion。明示実行の測定 1 を除く）、PlayMode 27/27。
+
+### 性能（セッション 4、PlayMode・バッチ実行・開発機）
+
+夜・火 3（焚火・かまど・かがり台を燃料満タン）・たいまつ・採集物 104・印 8・闇のテクスチャ 240 × 136 で 300 フレーム、毎 Tick 闇を塗り直す条件（`RenderCostAtNightWithFires`）：
+
+| 項目 | p95 |
+|---|---|
+| Core の 1 Tick（`StepTicks(1)`） | 0.008 ms |
+| 1 フレームの描画（Stage・闇の塗り直し・HUD） | 3.7 ms |
+
+- 最初は闇の全画素（32,640）で `IsLit` を呼び、描画の p95 が 12.5 ms だった。明かりの円の外接矩形の中だけ判定するように変えた（矩形の外はどの明かりにも入らないので結果は同じ。撮影の 12 枚の画像は変更の前後で一致）。
+- CPU の時間で、GPU の時間や他の PC の FPS を保証するものではない。
 
 ### 測定（セッション 2、既定値）
 

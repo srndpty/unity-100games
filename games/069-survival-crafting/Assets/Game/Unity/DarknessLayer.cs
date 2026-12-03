@@ -110,20 +110,43 @@ namespace Game.Unity
             {
                 var rules = run.Rules;
                 var dusk = (run.TimeOfDay - rules.DuskStart) / (float)Math.Max(1, rules.NightStart - rules.DuskStart);
-                for (var y = 0; y < Height; y++)
+                var dark = Shade;
+                dark.a = (byte)Mathf.RoundToInt(Alpha(phase, dusk, false) * 255f);
+                var lit = Shade;
+                lit.a = (byte)Mathf.RoundToInt(Alpha(phase, dusk, true) * 255f);
+                for (var i = 0; i < _pixels.Length; i++) { _pixels[i] = dark; }
+
+                // 明かりの円の外接矩形の外は、どの明かりにも入らない。矩形の中だけ Core の IsLit で判定する（全画素を判定すると 1 フレームに 10 ms を超えた）
+                var fires = run.FireCells;
+                for (var i = 0; i < fires.Count; i++)
                 {
-                    for (var x = 0; x < Width; x++)
-                    {
-                        var a = Alpha(phase, dusk, run.IsLit(PointOf(x, y)));
-                        var c = Shade;
-                        c.a = (byte)Mathf.RoundToInt(a * 255f);
-                        _pixels[(y * Width) + x] = c;
-                    }
+                    var c = fires[i];
+                    LightBox(run, SurvivalRun.CellCenter(rules.Map, c), rules.FireRadius(run.FireAt(c), run.FuelAt(c)), lit);
                 }
+
+                if (run.TorchFuel > 0) { LightBox(run, run.PlayerCenter, rules.TorchRadius, lit); }
             }
 
             _texture!.SetPixels32(_pixels);
             _texture.Apply(false);
+        }
+
+        /// <summary>中心 <paramref name="center"/>・半径 <paramref name="radius"/> の明かりの外接矩形の画素を、Core の判定で明るければ <paramref name="lit"/> で塗る。</summary>
+        private void LightBox(SurvivalRun run, Vec2i center, int radius, Color32 lit)
+        {
+            if (radius <= 0) { return; }
+            const int step = Units.Tile / Sub;
+            var x0 = Math.Max(0, ((center.X - radius) / step) - 1);
+            var x1 = Math.Min(Width - 1, ((center.X + radius) / step) + 1);
+            var y0 = Math.Max(0, ((center.Y - radius) / step) - 1);
+            var y1 = Math.Min(Height - 1, ((center.Y + radius) / step) + 1);
+            for (var y = y0; y <= y1; y++)
+            {
+                for (var x = x0; x <= x1; x++)
+                {
+                    if (run.IsLit(PointOf(x, y))) { _pixels[(y * Width) + x] = lit; }
+                }
+            }
         }
     }
 }

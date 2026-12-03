@@ -1,0 +1,80 @@
+{
+    "Product": "TomoshibiNights",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "c3915aff64324984baeb19cabbaf3de6",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-03T04:42:33.3813079Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "メニューと札は画面の点のクリック、試合の操作は操縦役 Wayfarer（人と同じ意図だけを送る）"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "20a31d07d345a20e5203143bcafb401a30f31ddaff1599c9c38b97dd557ebcbd",
+            "Note": "タイトル（試合の始めの地図）"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "10985b9813813a96dd20a110b06f9e7bfb9a1f4e2881e09b869c538bbd68bb1d",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "6d50a452085ea955ec1208f81b59c2eddb0b66be36472323992ab174196db172",
+            "Note": "はじめ（1 日目の朝。持ち物は空。右の札は材料の手持ち/必要数） (tick=0, day=1, health=100, hunger=6000, hash=0x7D870E52)"
+        },
+        {
+            "File": "04_refusal.jpg",
+            "Sha256": "0a017e566913e51728fe0db815d9e8bcd65ba8bc8ba4276c243ac5a0940ecea4",
+            "Note": "材料が足りない焚火の札をクリック（理由が出て、持ち物も地図も変わらない） (tick=0, day=1, health=100, hunger=6000, hash=0x7D870E52)"
+        },
+        {
+            "File": "05_gather.jpg",
+            "Sha256": "90d4ea920396dd1ca895a22c912c184e366227b8cba50121deaf1342667ac878",
+            "Note": "昼の採集（前の物に枠、頭の上に採集の進み） (tick=123, day=1, health=100, hunger=5877, hash=0x5DE35BBB)"
+        },
+        {
+            "File": "06_axe.jpg",
+            "Sha256": "ee74ab4b08e2c9a303ec1058c46716b8ef99ea70947bc247cd49e07900126a5e",
+            "Note": "斧を作って木を切る（丸太は斧がないと採れない） (tick=322, day=1, health=100, hunger=5678, hash=0x303862FD)"
+        },
+        {
+            "File": "07_dusk.jpg",
+            "Sha256": "40d5a7f44765e72b53d80710079b73b4efa1a93d17be718aee8538df1e351ffe",
+            "Note": "夕方に焚火を置いた（夕は暗く描くが危険はない。明かりの中は暗くならない） (tick=3300, day=1, health=100, hunger=2700, hash=0x741F7FC7)"
+        },
+        {
+            "File": "08_night.jpg",
+            "Sha256": "21e4e968fef79c3a6bac28e47372f707df00759e41d030e76cef98810c0b456c",
+            "Note": "最初の夜（焚火の明かりの中でくべて、焼き実を作って食べる） (tick=4500, day=1, health=100, hunger=5001, hash=0x471FF714)"
+        },
+        {
+            "File": "09_pause.jpg",
+            "Sha256": "8fbdac3bea2342a997daf14a1a4b93a2630401d1082c89d88ffdd9f5b1b6df1b",
+            "Note": "一時停止 (tick=4500, day=1, health=100, hunger=5001, hash=0x471FF714)"
+        },
+        {
+            "File": "10_won.jpg",
+            "Sha256": "d30478d2d43bf29fd167a274debc3dde2c6c78118b528b49b79634e19f18a9e9",
+            "Note": "3 日を生き延びた（星と記録） (tick=16200, day=3, health=100, hunger=3804, hash=0xDF7B2559)"
+        },
+        {
+            "File": "11_dark.jpg",
+            "Sha256": "6559206d88087be1455c6eb3338602de84d51d8714b78aa5073845ca1cc66e5f",
+            "Note": "焚火を作らずに夜を迎えた（明かりの外に猶予より長くいると体力が減る） (tick=3736, day=1, health=80, hunger=2264, hash=0x4F41EAA5)"
+        },
+        {
+            "File": "12_lost.jpg",
+            "Sha256": "8b15b2f63ca28ecf7a57c7072ab67fcd46aefdcd153de7cef97663ea43fad7de",
+            "Note": "闇にのまれた（星 0） (tick=3961, day=1, health=0, hunger=2039, hash=0x7F56A5D4)"
+        }
+    ]
+}
