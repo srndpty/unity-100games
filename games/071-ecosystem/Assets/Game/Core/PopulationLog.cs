@@ -79,8 +79,10 @@ namespace Game.Core
 
         public int Sprouts { get; internal set; }
 
+        /// <summary>当たった植える介入の回数。</summary>
         public int Planted { get; internal set; }
 
+        /// <summary>当たった焼く介入の回数。</summary>
         public int Burned { get; internal set; }
 
         /// <summary>予定に積んだ後、当てる時点で拒否された介入の数。</summary>
