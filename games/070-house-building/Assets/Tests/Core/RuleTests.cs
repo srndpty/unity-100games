@@ -199,7 +199,7 @@ namespace Game.Core.Tests
             var b = new Builder(HouseRules.Default, 0);
             Studio(b);
             Assert.That(b.Spent, Is.EqualTo(3440));
-            Assert.That(b.HouseHash(), Is.EqualTo(0x3FB8C1B9u), $"0x{b.HouseHash():X8}");
+            Assert.That(b.HouseHash(), Is.EqualTo(0x88F98711u), $"0x{b.HouseHash():X8}");
         }
     }
 }

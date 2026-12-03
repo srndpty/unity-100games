@@ -201,7 +201,7 @@ namespace Game.Core
             {
                 Name = "ふたり暮らし",
                 Summary = "居間のある家。寝室には窓を",
-                Budget = 7000,
+                Budget = 6500,
                 Requirements = new[]
                 {
                     RequirementSpec.Of(RequirementKind.Rooms, 1, RoomKind.Bedroom),
@@ -219,7 +219,7 @@ namespace Game.Core
             {
                 Name = "4 人家族",
                 Summary = "寝室 2 つで 4 人が眠れる家",
-                Budget = 10000,
+                Budget = 8500,
                 Requirements = new[]
                 {
                     RequirementSpec.Of(RequirementKind.Rooms, 2, RoomKind.Bedroom),
