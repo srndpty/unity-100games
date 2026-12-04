@@ -27,9 +27,9 @@ namespace Game.Core.Tests
             }
         }
 
-        /// <summary>次の Step の減りを足して書き、Step の欲求の段の後にちょうど value になるようにする。</summary>
+        /// <summary>次の Step の減り（今の状態で：眠っている間・出勤中）を足して書き、Step の欲求の段の後にちょうど value になるようにする。</summary>
         public static void SetAfterDecay(LifeRun run, int resident, NeedKind need, int value) =>
-            run.ResidentAt(resident).SetNeed(need, Math.Min(run.Rules.NeedMax, value + run.Rules.DecayOf(resident, need)));
+            run.ResidentAt(resident).SetNeed(need, Math.Min(run.Rules.NeedMax, value + run.DecayAmount(run.ResidentAt(resident), need)));
 
         /// <summary>1 Tick 進め、不変条件が破れていないことを確かめる。</summary>
         public static void Step(LifeRun run)

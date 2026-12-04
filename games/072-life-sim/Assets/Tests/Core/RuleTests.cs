@@ -89,6 +89,44 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void SleepMustOutpaceTheEnergyDecay()
+        {
+            // 回復が減り以下だと、眠り込みが睡眠 3000 に・眠るが満タンに届かない
+            var c = new LifeConfig();
+            var maxEnergyDecay = System.Math.Max(c.Decay[(int)NeedKind.Energy], c.Decay[Kinds.NeedCount + (int)NeedKind.Energy]);
+            c.NapGain = maxEnergyDecay;
+            Assert.That(c.Validate(), Is.Not.Empty);
+            c.NapGain = maxEnergyDecay + 1;
+            Assert.That(c.Validate(), Is.Empty);
+            c.Gain = (int[])c.Gain.Clone();
+            c.Gain[(int)FurnitureKind.Bed] = maxEnergyDecay;
+            Assert.That(c.Validate(), Is.Not.Empty);
+            c = new LifeConfig { SleepDecayPercent = 101 };
+            Assert.That(c.Validate(), Is.Not.Empty);
+        }
+
+        [Test]
+        public void SleepSlowsTheOtherNeedsButNotEnergy()
+        {
+            var run = Lab.Quiet();
+            Lab.Fill(run);
+            var r = run.ResidentAt(0);
+            Lab.SetAfterDecay(run, 0, NeedKind.Energy, 1000);
+            Lab.StepUntil(run, () => r.Using && r.Action == ActionKind.Sleep);
+            for (var n = 0; n < Kinds.NeedCount; n++) { r.SetNeed((NeedKind)n, 5000); }
+            Lab.Step(run);
+            var rules = run.Rules;
+            Assert.That(r.Need(NeedKind.Hunger), Is.EqualTo(5000 - (rules.DecayOf(0, NeedKind.Hunger) * rules.SleepDecayPercent / 100)));
+            Assert.That(r.Need(NeedKind.Fun), Is.EqualTo(5000 - (rules.DecayOf(0, NeedKind.Fun) * rules.SleepDecayPercent / 100)));
+            Assert.That(r.Need(NeedKind.Energy), Is.EqualTo(5000 - rules.DecayOf(0, NeedKind.Energy) + rules.GainOf(FurnitureKind.Bed)));
+
+            // 起きている住人はふだんどおり減る
+            var b = run.ResidentAt(1);
+            Assert.That(b.Action, Is.Not.EqualTo(ActionKind.Sleep));
+            Assert.That(run.DecayAmount(b, NeedKind.Hunger), Is.EqualTo(rules.DecayOf(1, NeedKind.Hunger)));
+        }
+
+        [Test]
         public void SumsAndProductsAreCheckedInLong()
         {
             var c = new LifeConfig { StartMinute = 1000, DayTicks = 1000 };

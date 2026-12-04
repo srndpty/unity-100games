@@ -110,7 +110,7 @@ namespace Game.Core
         public int NeedMax = 10000;
 
         /// <summary>欲求の減り（/Tick）。住人 × 4 ＋ 欲求。</summary>
-        public int[] Decay = { 16, 10, 8, 12, 12, 12, 10, 16 };
+        public int[] Decay = { 14, 8, 8, 10, 12, 12, 10, 16 };
 
         /// <summary>開始時の欲求の下限・上限（シードの乱数）。</summary>
         public int InitialNeedMin = 5000;
@@ -150,7 +150,10 @@ namespace Game.Core
         public int TogetherBonus = 40;
 
         /// <summary>睡眠 0 でその場に眠り込んだときの回復（/Tick）。睡眠が <see cref="LowBelow"/> に届いたら起きる。</summary>
-        public int NapGain = 10;
+        public int NapGain = 30;
+
+        /// <summary>眠っている（眠る・眠り込む）間の、睡眠以外の欲求の減りの割合（%）。</summary>
+        public int SleepDecayPercent = 25;
 
         /// <summary>1 Tick に歩くマス。</summary>
         public int WalkPerTick = 2;
@@ -177,7 +180,7 @@ namespace Game.Core
         public int WorkStartMinute = 540;
 
         /// <summary>帰ってくる時刻（分）。</summary>
-        public int WorkEndMinute = 1020;
+        public int WorkEndMinute = 960;
 
         /// <summary>出勤している間の衛生の減り（/Tick、ふだんの減りに足す）。</summary>
         public int WorkHygieneCost = 4;
@@ -194,7 +197,7 @@ namespace Game.Core
         public int QueueCapacity = 3;
 
         /// <summary>住人ごとの目標。</summary>
-        public string[] Goals = { "work cook:1 bed", "cook:2 read:120 bed" };
+        public string[] Goals = { "work cook:1 bed", "cook:2 read:180 bed" };
 
         /// <summary>読む量のぶれ（± Tick、シードの乱数）。</summary>
         public int ReadJitter = 20;
@@ -242,6 +245,7 @@ namespace Game.Core
             Range(nameof(TogetherGain), TogetherGain, 0, NeedMax);
             Range(nameof(TogetherBonus), TogetherBonus, 0, 1_000_000);
             Range(nameof(NapGain), NapGain, 1, NeedMax);
+            Range(nameof(SleepDecayPercent), SleepDecayPercent, 0, 100);
             Range(nameof(WalkPerTick), WalkPerTick, 1, 16);
             Range(nameof(DistanceCost), DistanceCost, 0, 10_000);
             Range(nameof(GoalBonus), GoalBonus, 0, 1_000_000);
@@ -263,6 +267,17 @@ namespace Game.Core
             ArrayErrors(e, nameof(Duration), Duration, Kinds.FurnitureCount, 1, DayTicks);
             ArrayErrors(e, nameof(Gain), Gain, Kinds.FurnitureCount, 1, NeedMax);
             ArrayErrors(e, nameof(Advert), Advert, Kinds.FurnitureCount, 1, 1000);
+            // 眠る・眠り込むの回復が睡眠の減りより大きくないと、起きる条件に届かない
+            if (Decay != null && Decay.Length == HouseMap.ResidentCount * Kinds.NeedCount && Gain != null && Gain.Length == Kinds.FurnitureCount)
+            {
+                for (var r = 0; r < HouseMap.ResidentCount; r++)
+                {
+                    var energy = Decay[(r * Kinds.NeedCount) + (int)NeedKind.Energy];
+                    if (NapGain <= energy) { e.Add($"{nameof(NapGain)}（{NapGain}）は住人 {r} の睡眠の減り（{energy}）より大きく"); }
+                    if (Gain[(int)FurnitureKind.Bed] <= energy) { e.Add($"ベッドの回復（{Gain[(int)FurnitureKind.Bed]}）は住人 {r} の睡眠の減り（{energy}）より大きく"); }
+                }
+            }
+
             if (Names == null || Names.Length != HouseMap.ResidentCount) { e.Add($"{nameof(Names)} は {HouseMap.ResidentCount} 人ぶん"); }
 
             // 効用の大小関係：飢餓 ＞ 出勤 ＞ キュー ＞ ふだんの行動の最大（曲線の最大 × 広告の最大 ＋ 目標 ＋ 2 人で見る）
@@ -438,6 +453,7 @@ namespace Game.Core
             TogetherGain = c.TogetherGain;
             TogetherBonus = c.TogetherBonus;
             NapGain = c.NapGain;
+            SleepDecayPercent = c.SleepDecayPercent;
             WalkPerTick = c.WalkPerTick;
             DistanceCost = c.DistanceCost;
             GoalBonus = c.GoalBonus;
@@ -477,6 +493,7 @@ namespace Game.Core
         public int TogetherGain { get; }
         public int TogetherBonus { get; }
         public int NapGain { get; }
+        public int SleepDecayPercent { get; }
         public int WalkPerTick { get; }
         public int DistanceCost { get; }
         public int GoalBonus { get; }
@@ -542,7 +559,7 @@ namespace Game.Core
             long[] scalars =
             {
                 c.StartMinute, c.DayTicks, c.NeedMax, c.InitialNeedMin, c.InitialNeedMax, c.ContentAbove, c.LowBelow, c.CurveLow, c.CurveMax,
-                c.StarvingBelow, c.CookHygieneCost, c.TogetherGain, c.TogetherBonus, c.NapGain, c.WalkPerTick, c.DistanceCost, c.GoalBonus,
+                c.StarvingBelow, c.CookHygieneCost, c.TogetherGain, c.TogetherBonus, c.NapGain, c.SleepDecayPercent, c.WalkPerTick, c.DistanceCost, c.GoalBonus,
                 c.QueueUtility, c.WorkUtility, c.StarvingUtility, c.WorkCallMinute, c.WorkStartMinute, c.WorkEndMinute, c.WorkHygieneCost,
                 c.BedtimeMinute, c.IdleTicks, c.IdleRadius, c.QueueCapacity, c.ReadJitter, c.ZeroLimit, c.ThreeStarAverage,
             };

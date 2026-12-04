@@ -133,8 +133,8 @@ namespace Game.Core.Tests
         public void FinalHashIsFixedOnMonoAndDotNet()
         {
             // 整数だけの規則なので、Mono（Unity）と .NET で同じ値になる（013）
-            Assert.That(Play(1, withInput: false).StateHash(), Is.EqualTo(655290729u));
-            Assert.That(Play(7, withInput: true).StateHash(), Is.EqualTo(2514547323u));
+            Assert.That(Play(1, withInput: false).StateHash(), Is.EqualTo(1918800700u));
+            Assert.That(Play(7, withInput: true).StateHash(), Is.EqualTo(2576201974u));
         }
 
         [Test]

@@ -413,10 +413,21 @@ namespace Game.Core
             for (var n = 0; n < Kinds.NeedCount; n++)
             {
                 var need = (NeedKind)n;
-                var amount = Rules.DecayOf(r.Id, need);
-                if (need == NeedKind.Hygiene && r.Away) { amount += Rules.WorkHygieneCost; }
-                r.SetNeed(need, Math.Max(0, r.Need(need) - amount));
+                r.SetNeed(need, Math.Max(0, r.Need(need) - DecayAmount(r, need)));
             }
+        }
+
+        /// <summary>
+        /// 今の状態でこの Tick に減る量。出勤中は衛生に足し、眠っている間（眠る・眠り込むを使っている）は睡眠以外を割合で抑える（切り捨て）。
+        /// </summary>
+        internal int DecayAmount(Resident r, NeedKind need)
+        {
+            var amount = Rules.DecayOf(r.Id, need);
+            if (need == NeedKind.Hygiene && r.Away) { amount += Rules.WorkHygieneCost; }
+            var a = r.Activity;
+            var asleep = a != null && a.Stage == Stage.Use && (a.Kind == ActionKind.Sleep || a.Kind == ActionKind.Nap);
+            if (asleep && need != NeedKind.Energy) { amount = amount * Rules.SleepDecayPercent / 100; }
+            return amount;
         }
 
         private void Act(Resident r)
