@@ -3,7 +3,7 @@
 仕様書：[plan/games/072-life-sim.md](../../plan/games/072-life-sim.md)
 実装計画：[plan/games/072-life-sim-implementation.md](../../plan/games/072-life-sim-implementation.md)
 
-状態：着手（セッション 3：画面・入力・音・撮影まで。次はセッション 4 の検証）。
+状態：検証待ち（2026-12-06、セッション 4 の検証まで。人の試遊と承認の前）。検証の記録と画面は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
@@ -181,7 +181,7 @@ dev capture 072  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | Core（NUnit、dotnet と Unity EditMode） | `Assets/Tests/Core` | 67 | 題材固有（`SubjectTests`）・設定と命令（`RuleTests`）・1 日の通しと行動根拠ログと再現性（`DayTests`） |
 | App（NUnit、dotnet と Unity EditMode） | `Assets/Tests/App` | 38 | 画面の流れ・速さ・クリックの照合・フレームレートに依らない入力・ログのスクロール（`FlowTests`）、操縦役の照合（`CaretakerTests`）、遊べるか（`PlayabilityTests`）、文（`TextsTests`） |
 | Editor（Unity EditMode） | `Assets/Tests/Editor` | 8 | ビルド前の検証（既定値は通る・設定アセットとコードの既定値の一致・範囲の外・間取りの変更・指示の欄の数・遊べない設定で止まる）と Stage の初期表示（保存した Mesh が開始時の状態を同じ関数で描いた結果と一致） |
-| 実シーン（Unity PlayMode） | `Assets/Tests/Unity` | 9 | タイトル・遊び方・はじめる、終わる、住人と家具のクリックで積む・× で取り消す、拒否と理由、札・候補・ログが Core と一致、操縦役で結果まで・ログのスクロール・もう一度、タイトルへ戻った表示、フォーカス喪失、描画の負荷（共通の証跡公開 11 件も PlayMode） |
+| 実シーン（Unity PlayMode） | `Assets/Tests/Unity` | 9 | タイトル・遊び方・はじめる、終わる、住人と家具のクリックで積む・× で取り消す、拒否と理由、札・候補・ログが Core と一致、操縦役で結果まで・ログのスクロール・もう一度、タイトルへ戻った表示、フォーカス喪失、描画の負荷（共通の証跡公開 16 件も PlayMode） |
 
 - `dev test 072`（.NET）と `dev test 072 -Unity`（Mono）。最終ハッシュの固定値（シード 1 の入力なし `1918800700`、シード 7 の入力あり `2576201974`）を両方で照合する。
 
