@@ -40,6 +40,12 @@ namespace Game.App
 
         /// <summary>Delete：選んでいる住人のキューの最後の行動を取り消す。</summary>
         DropLast,
+
+        /// <summary>PageUp・ホイール上：行動根拠ログを古い方へ送る。</summary>
+        LogOlder,
+
+        /// <summary>PageDown・ホイール下：行動根拠ログを新しい方へ戻す。</summary>
+        LogNewer,
     }
 
     /// <summary>クリックの対象。</summary>

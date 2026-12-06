@@ -63,6 +63,9 @@ namespace Game.App
         /// <summary>住人を選んでいない。</summary>
         public const int NoResident = -1;
 
+        /// <summary>ログ送り 1 回で動かす行数。</summary>
+        public const int LogStep = 5;
+
         private const int LogSize = 64;
 
         private readonly FlowSettings _settings;
@@ -121,6 +124,9 @@ namespace Game.App
 
         /// <summary>選んでいる住人（<see cref="NoResident"/> なら選んでいない）。結果の画面では、行動根拠ログを出す住人。</summary>
         public int Selected { get; private set; } = NoResident;
+
+        /// <summary>行動根拠ログの表示位置（新しい方から飛ばす件数）。選んだ住人・試合が変わると 0 に戻る。</summary>
+        public int LogScroll { get; private set; }
 
         public GameSpeed Speed { get; private set; } = GameSpeed.Normal;
 
@@ -261,6 +267,7 @@ namespace Game.App
             Seed = seed ?? SeedFor(_baseSeed, Serial);
             Run = new LifeRun(Rules, Seed);
             Selected = 0;
+            LogScroll = 0;
 
             // 1 日は時間を止めた状態で始まる（目標を見て指示を出してから Space で動かす）
             Speed = GameSpeed.Stopped;
@@ -414,6 +421,7 @@ namespace Game.App
                 case InputKey.Fast: SetSpeed(GameSpeed.Fast); break;
                 case InputKey.Faster: SetSpeed(GameSpeed.Faster); break;
                 case InputKey.NextResident: Select((Selected + 1) % HouseMap.ResidentCount); break;
+                case InputKey.LogOlder or InputKey.LogNewer: ScrollLog(intent.Key); break;
                 case InputKey.DropLast:
                     {
                         if (Selected == NoResident) { break; }
@@ -476,6 +484,12 @@ namespace Game.App
                 return;
             }
 
+            if (intent.Kind == IntentKind.Key && intent.Key is InputKey.LogOlder or InputKey.LogNewer)
+            {
+                ScrollLog(intent.Key);
+                return;
+            }
+
             if (intent.Kind == IntentKind.Key && intent.Key == InputKey.NextResident)
             {
                 Select((Math.Max(0, Selected) + 1) % HouseMap.ResidentCount);
@@ -489,7 +503,19 @@ namespace Game.App
         {
             if (Selected == resident) { return; }
             Selected = resident;
+            LogScroll = 0;
             Cues.Cursor++;
+            Version++;
+        }
+
+        /// <summary>選んだ住人のログを <see cref="LogStep"/> 行ずつ送る。一番古い記録より先・一番新しい記録より後には行かない。</summary>
+        private void ScrollLog(InputKey key)
+        {
+            if (Selected == NoResident || Run == null) { return; }
+            var count = Run.ResidentAt(Selected).Log.Count;
+            var next = key == InputKey.LogOlder ? Math.Min(LogScroll + LogStep, Math.Max(0, count - 1)) : Math.Max(0, LogScroll - LogStep);
+            if (next == LogScroll) { return; }
+            LogScroll = next;
             Version++;
         }
 

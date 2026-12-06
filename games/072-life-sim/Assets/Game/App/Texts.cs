@@ -35,6 +35,9 @@ namespace Game.App
             _ => "うろうろする",
         };
 
+        /// <summary>欲求の値の百分率（切り捨て、「63%」）。</summary>
+        public static string Percent(LifeRules rules, int value) => $"{value * 100L / rules.NeedMax}%";
+
         /// <summary>時刻（分）を「7:05」の形に。24:00 も 24:00 と書く。</summary>
         public static string Clock(int minute) => $"{minute / 60}:{minute % 60:00}";
 
@@ -68,7 +71,7 @@ namespace Game.App
             Refusal.Finished => "1 日は終わっています",
             Refusal.NoResident => "住人を選んでください（住人か札をクリック）",
             Refusal.NoFurniture => "家具がありません",
-            Refusal.QueueFull => "指示は 1 人 3 件までです（札の × で取り消し）",
+            Refusal.QueueFull => "指示の欄がいっぱいです（札の × で取り消し）",
             Refusal.NoEntry => "その指示はもうありません",
             _ => "これ以上は指示できません",
         };
@@ -94,7 +97,8 @@ namespace Game.App
             furniture >= 0 ? FurnitureName(rules.Map.Furniture[furniture].Kind) : action == ActionKind.Work ? "玄関" : "";
 
         /// <summary>
-        /// 行動根拠ログの 1 行。選んだ記録は「7:19 テレビを見る ← 欲求：楽しみ 6356」、終えた記録は「8:00 テレビを見る を終えた（出勤の時刻で中断）」。
+        /// 行動根拠ログの 1 行。選んだ記録は「7:19 テレビを見る ← 欲求：楽しみ 63%」（選んだ時点の値。札の棒と同じ百分率）、
+        /// 終えた記録は「8:00 テレビを見るを終えた（出勤の時刻で中断）」。
         /// </summary>
         public static string DecisionLine(LifeRules rules, LogEntry e)
         {
@@ -103,8 +107,8 @@ namespace Game.App
             var why = e.Reason switch
             {
                 ReasonKind.Need or ReasonKind.Goal or ReasonKind.Starving when Actions.UsesFurniture(e.Action) =>
-                    $"{StartReason(e.Reason)}：{NeedName(Kinds.NeedOf(Actions.FurnitureOf(e.Action)))} {e.NeedAt(Kinds.NeedOf(Actions.FurnitureOf(e.Action)))}",
-                ReasonKind.Exhausted => $"{StartReason(e.Reason)}：睡眠 {e.NeedAt(NeedKind.Energy)}",
+                    $"{StartReason(e.Reason)}：{NeedName(Kinds.NeedOf(Actions.FurnitureOf(e.Action)))} {Percent(rules, e.NeedAt(Kinds.NeedOf(Actions.FurnitureOf(e.Action))))}",
+                ReasonKind.Exhausted => $"{StartReason(e.Reason)}：睡眠 {Percent(rules, e.NeedAt(NeedKind.Energy))}",
                 _ => StartReason(e.Reason),
             };
             return $"{clock} {ActionName(e.Action)} ← {why}";

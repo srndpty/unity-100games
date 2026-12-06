@@ -309,6 +309,34 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void TheLogScrollsWithinTheEntriesAndResetsWhenTheResidentChanges()
+        {
+            var flow = Playing();
+            flow.Enqueue(Intent.Press(InputKey.Stop));
+            flow.StepTicks(flow.Rules.DayTicks);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            var count = flow.Run!.ResidentAt(flow.Selected).Log.Count;
+            Assert.That(count, Is.GreaterThan(LifeFlow.LogStep * 2));
+
+            void Key(InputKey k, int times = 1)
+            {
+                for (var i = 0; i < times; i++) { flow.Enqueue(Intent.Press(k)); }
+                flow.FlushIntents();
+            }
+
+            Key(InputKey.LogNewer);
+            Assert.That(flow.LogScroll, Is.Zero);
+            Key(InputKey.LogOlder);
+            Assert.That(flow.LogScroll, Is.EqualTo(LifeFlow.LogStep));
+            Key(InputKey.LogOlder, count);
+            Assert.That(flow.LogScroll, Is.EqualTo(count - 1));
+            Key(InputKey.LogNewer);
+            Assert.That(flow.LogScroll, Is.EqualTo(count - 1 - LifeFlow.LogStep));
+            Key(InputKey.NextResident);
+            Assert.That(flow.LogScroll, Is.Zero);
+        }
+
+        [Test]
         public void PauseMenuLeadsBackToTheTitle()
         {
             var flow = Playing();

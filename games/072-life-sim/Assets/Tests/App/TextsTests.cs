@@ -87,7 +87,7 @@ namespace Game.App.Tests
                 if (e.IsEnd || e.Reason != ReasonKind.Need || !Actions.UsesFurniture(e.Action)) { continue; }
                 var need = Kinds.NeedOf(Actions.FurnitureOf(e.Action));
                 var line = Texts.DecisionLine(run.Rules, e);
-                Assert.That(line.Contains($"{Texts.NeedName(need)} {e.NeedAt(need)}", StringComparison.Ordinal), Is.True, line);
+                Assert.That(line.Contains($"{Texts.NeedName(need)} {e.NeedAt(need) * 100 / run.Rules.NeedMax}%", StringComparison.Ordinal), Is.True, line);
                 return;
             }
 
