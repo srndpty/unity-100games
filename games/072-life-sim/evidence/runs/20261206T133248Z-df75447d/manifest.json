@@ -1,0 +1,80 @@
+{
+    "Product": "HinataHouse",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "d5a9a32c9c71488eb005d2828506b57f",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-06T13:32:47.2285738Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "pilot",
+            "Value": "最初の指示・選択・メニューは人と同じクリックとキー。1 日目の残りは操縦役（Caretaker）が同じ意図で指示する"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "3b6806517f36f28e1dc67eec4678b12a39d75bde3fd8740f142b0ce8fad4445b",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "a278fa232835bb4b1f1450d36fae2be2bd9c132a207414a7f323ed51bb3f7bde",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "7d95bddb84908dcee8bc044f4b7d455d473f46fad3563108a4020f686052712e",
+            "Note": "1 日の始め（止まっている）。ユウを選び、本棚にマウスを重ねた（クリックで何が起きるかを下の帯に出す） (tick=0, 6:00, hash=0xF2DFF759)"
+        },
+        {
+            "File": "04_queued.jpg",
+            "Sha256": "46ad0bf2dc03296950d7e806ade68c37e20e184402398bcefe7f46b88bbb14ba",
+            "Note": "ユウに「本を読む」を指示した（札の指示の欄と、本棚の上のユウの色の点） (tick=0, 6:00, hash=0xB50F67BA)"
+        },
+        {
+            "File": "05_morning.jpg",
+            "Sha256": "4b79161c6516ff341cd9c3278963c34b682baa4939d38a5a79df356be519bf27",
+            "Note": "動かした朝（住人は欲求から行動を選ぶ。右の札に今の行動・根拠・候補の効用の内訳・行動根拠ログ） (tick=80, 7:20, hash=0xC81A7ABF)"
+        },
+        {
+            "File": "06_reserved.jpg",
+            "Sha256": "4c37ddfac0bc9acaab0c188025f83e28f4c5305af267281a1ab8ed123175ef03",
+            "Note": "アオイの候補に「予約済み」（相手が席を予約している家具は選べない。席の輪が予約した住人の色） (tick=81, 7:21, hash=0xD9529EC8)"
+        },
+        {
+            "File": "07_work.jpg",
+            "Sha256": "2efd563e7bd8a0f107ca0964162342681f029cde7530a7ac34f8c4a11017c9b9",
+            "Note": "アオイが出勤した（家の外にいる間は描かない。札は出勤中） (tick=129, 8:09, hash=0x25BF8FFB)"
+        },
+        {
+            "File": "08_evening.jpg",
+            "Sha256": "c0d6b7666c9cc1f3f3716239df6ef092b55b87c1785ec98b6b84c8ba95db8b5b",
+            "Note": "夜（夕暮れの影。眠る前に料理・読書の目標を片付ける） (tick=870, 20:30, hash=0xDCFEA649)"
+        },
+        {
+            "File": "09_pause.jpg",
+            "Sha256": "23408cd3de209b1218bbab650838ee8db0e1cae02d7e81c4f670c64b53bb7d1c",
+            "Note": "一時停止（Esc で選択を外し、もう一度 Esc） (tick=870, 20:30, hash=0xDCFEA649)"
+        },
+        {
+            "File": "10_result_won.jpg",
+            "Sha256": "cde1aff8a509137b1af3331b6bfb62b9cac20881fe425429f54b67ed91c16767",
+            "Note": "1 日目の結果（全ての目標を達成し、欲求 0 の時間が上限以内。右の札でログを読める） (tick=1080, 24:00, hash=0xE80B8B55)"
+        },
+        {
+            "File": "11_starving.jpg",
+            "Sha256": "65f2c43e477ebd70e36e4cf2b015b1b5ae66ca3b7197138b2e9e334fe86dd859",
+            "Note": "2 日目：本を読ませ続けたユウが飢えて読書を中断し、料理しに行く（ログに中断の理由。指示は残る） (tick=387, 12:27, hash=0xD393CBD9)"
+        },
+        {
+            "File": "12_result.jpg",
+            "Sha256": "639b734071955105c4d659f39b4a7a457e41ca0137565d98b6744d991d5a73d2",
+            "Note": "2 日目の結果（目標が残りました。PageUp でログを古い方へ送った） (tick=1080, 24:00, hash=0x83DA1BC1)"
+        }
+    ]
+}

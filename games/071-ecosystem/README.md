@@ -3,7 +3,7 @@
 仕様書：[plan/games/071-ecosystem.md](../../plan/games/071-ecosystem.md)
 実装計画：[plan/games/071-ecosystem-implementation.md](../../plan/games/071-ecosystem-implementation.md)
 
-状態：検証待ち（人の試遊と承認の前）。検証の記録と画面は [evidence/README.md](evidence/README.md)。
+状態：完了（2026-12-04 承認）。検証の記録と画面は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 
