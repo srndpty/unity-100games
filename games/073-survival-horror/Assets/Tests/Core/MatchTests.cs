@@ -1,0 +1,215 @@
+using System;
+using Game.Core;
+using IntGeometry;
+using NUnit.Framework;
+using static Game.Core.Tests.TestKit;
+
+namespace Game.Core.Tests
+{
+    /// <summary>設定の検証・本番の洋館・保存則・再現性。</summary>
+    public sealed class MatchTests
+    {
+        /// <summary>本番の洋館・シード 7 で、決まった乱択の入力を 3000 Tick 与えた最後の状態のハッシュ（.NET と Mono で同じ）。</summary>
+        private const uint FixedHash = 673759481u;
+
+        [Test]
+        public void DefaultConfigIsValidAndManorIsBuilt()
+        {
+            var config = Config();
+            config.Validate();
+            var manor = Mansion.Manor();
+            Assert.That(manor.Map.RoomCount, Is.EqualTo(6));
+            Assert.That(manor.Map.Doors.Count, Is.GreaterThanOrEqualTo(8));
+            Assert.That(manor.Enemies.Count, Is.EqualTo(6));
+            for (var room = 0; room < manor.Map.RoomCount; room++)
+            {
+                Assert.That(manor.DoorsOf(room) >= 2 || manor.HasPillar(room), Is.True, manor.RoomName(room));
+            }
+        }
+
+        [Test]
+        public void ManorAmmoCannotKillEveryWanderer()
+        {
+            var config = Config();
+            var manor = Mansion.Manor();
+            Assert.That(manor.AmmoProblem(config), Is.Null);
+            Assert.That(manor.TotalAmmo(config), Is.EqualTo(14));
+
+            // 境界：全部を倒せる数ちょうどになったら拒否する。
+            var needed = 0;
+            foreach (var enemy in manor.Enemies)
+            {
+                if (enemy.Kind == EnemyKind.Wanderer) { needed += config.Wanderer.Health; }
+            }
+
+            config.StartReserve = needed - (int)manor.TotalAmmo(Config());
+            Assert.That(manor.TotalAmmo(config), Is.EqualTo(needed));
+            Assert.That(manor.AmmoProblem(config), Is.Not.Null);
+        }
+
+        [Test]
+        public void BrokenEnemyRulesAreRejected()
+        {
+            AssertRejected(c => c.Wanderer.ChaseSpeed = c.WalkSpeed);
+            AssertRejected(c => c.Stalker.ChaseSpeed = c.WalkSpeed);
+            AssertRejected(c => c.Stalker.ChaseSpeed = c.RunSpeed);
+            AssertRejected(c => c.Wanderer.Health = 0);
+            AssertRejected(c => c.Stalker.Health = 1);
+            AssertRejected(c => c.Stalker.OpenDoorTicks = 0);
+            AssertRejected(c => c.Wanderer.Damage = c.MaxHealth + 1);
+            AssertRejected(c => c.RunSpeed = c.WalkSpeed);
+            AssertRejected(c => c.StartMagazine = c.MagazineSize + 1);
+            AssertRejected(c => c.StartReserve = c.ReserveCap + 1);
+            AssertRejected(c => c.LightRange = c.AmbientSight - 1);
+            AssertRejected(c => c.TimeLimitTicks = 0);
+            AssertRejected(c => c.Stalker = null!);
+
+            // 境界の内側は通る。
+            AssertAccepted(c => c.Wanderer.ChaseSpeed = c.WalkSpeed - 1);
+            AssertAccepted(c => c.Stalker.ChaseSpeed = c.RunSpeed - 1);
+            AssertAccepted(c => c.Stalker.ChaseSpeed = c.WalkSpeed + 1);
+        }
+
+        [Test]
+        public void RunKeepsItsOwnConfig()
+        {
+            var config = Config();
+            var run = new MansionRun(config, Mansion.Manor(), 1);
+            config.MaxHealth = 1;
+            config.Stalker.Damage = 4;
+            run.Config.WalkSpeed = 1;
+            Assert.That(run.View.MaxHealth, Is.EqualTo(Config().MaxHealth));
+            Assert.That(run.Config.WalkSpeed, Is.EqualTo(Config().WalkSpeed));
+            Assert.That(run.Config.Stalker.Damage, Is.EqualTo(Config().Stalker.Damage));
+        }
+
+        [Test]
+        public void ResourcesAreConservedInRandomPlay([Values(1, 2, 3)] int seed)
+        {
+            var config = Config();
+            config.StartReserve = 6;
+            config.StartHerbs = 1;
+            var run = new MansionRun(config, Mansion.Manor(), seed);
+            var random = new RandomSeries(seed);
+            for (var i = 0; i < 3000 && !run.IsOver; i++)
+            {
+                run.Tick(RandomInput(random));
+                Assert.That(Conserved(run, config), Is.True, $"{run.Ticks} Tick");
+                Assert.That(run.View.Magazine, Is.InRange(0, config.MagazineSize));
+                Assert.That(run.View.Reserve, Is.InRange(0, config.ReserveCap));
+                Assert.That(run.View.Herbs, Is.InRange(0, config.HerbCap));
+                Assert.That(run.View.Health, Is.InRange(0, config.MaxHealth));
+                var ledger = run.View.Ledger;
+                Assert.That(ledger.Hits, Is.LessThanOrEqualTo(ledger.ShotsFired));
+                Assert.That(ledger.Kills + ledger.StalkerStuns, Is.LessThanOrEqualTo(ledger.Hits));
+                Assert.That(ledger.DamageTaken - ledger.HealthRestored, Is.EqualTo(config.MaxHealth - run.View.Health));
+                Assert.That(ledger.KeysUsed, Is.LessThanOrEqualTo(ledger.KeysPicked));
+            }
+        }
+
+        [Test]
+        public void SameSeedAndInputGiveSameHash()
+        {
+            Assert.That(Play(7, 3000).Hash(), Is.EqualTo(Play(7, 3000).Hash()));
+            Assert.That(Play(8, 3000).Hash(), Is.Not.EqualTo(Play(7, 3000).Hash()));
+        }
+
+        [Test]
+        public void FixedHashOnBothRuntimes()
+        {
+            Assert.That(Play(7, 3000).Hash(), Is.EqualTo(FixedHash));
+        }
+
+        [Test]
+        public void CloneContinuesIdenticallyAndIndependently()
+        {
+            var config = Config();
+            config.StartReserve = 6;
+            var run = new MansionRun(config, Mansion.Manor(), 5);
+            var random = new RandomSeries(5);
+            for (var i = 0; i < 1500; i++) { run.Tick(RandomInput(random)); }
+            var copy = run.Clone();
+            Assert.That(copy.Hash(), Is.EqualTo(run.Hash()));
+            Assert.That(copy.View.Digest(), Is.EqualTo(run.View.Digest()));
+
+            var inputs = new RandomSeries(55);
+            var original = run.Hash();
+            copy.Tick(new PlayerInput(1, 0, run: true));
+            Assert.That(run.Hash(), Is.EqualTo(original), "複製を進めても元は変わらない");
+            copy = run.Clone();
+            for (var i = 0; i < 1500; i++)
+            {
+                var input = RandomInput(inputs);
+                run.Tick(input);
+                copy.Tick(input);
+            }
+
+            Assert.That(copy.Hash(), Is.EqualTo(run.Hash()));
+            Assert.That(copy.View.Digest(), Is.EqualTo(run.View.Digest()));
+        }
+
+        [Test]
+        public void HashSeesFutureDeterminingState()
+        {
+            // 位置が同じでも、構えの残り・無敵・装填の途中・敵の扉を開ける途中が違えば以後が分かれるので、ハッシュも違う。
+            var baseline = new MansionRun(Config(), Mansion.Manor(), 1);
+            var hash = baseline.Hash();
+            Assert.That(Changed(r => r.Player.AimTicks = 3), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Player.Invulnerable = 3), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Player.ReloadLeft = 3), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Player.FireCooldown = 3), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Enemies[0].Brain.Stun(new Cell(1, 1))), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Doors.Open(0)), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Enemies[1].Health--), Is.Not.EqualTo(hash));
+            Assert.That(Changed(_ => { }), Is.EqualTo(hash));
+        }
+
+        private static uint Changed(Action<MansionRun> change)
+        {
+            var run = new MansionRun(Config(), Mansion.Manor(), 1);
+            change(run);
+            return run.Hash();
+        }
+
+        private static MansionRun Play(int seed, int ticks)
+        {
+            var config = Config();
+            config.StartReserve = 6;
+            config.StartHerbs = 1;
+            var run = new MansionRun(config, Mansion.Manor(), seed);
+            var random = new RandomSeries(1000 + seed);
+            for (var i = 0; i < ticks; i++) { run.Tick(RandomInput(random)); }
+            return run;
+        }
+
+        /// <summary>乱択の入力。構えたまましばらく撃ち、歩いて扉を操作する。</summary>
+        private static PlayerInput RandomInput(RandomSeries random)
+        {
+            var aim = random.Chance(25);
+            return new PlayerInput(
+                random.Range(-1, 1),
+                random.Range(-1, 1),
+                run: random.Chance(20),
+                aim: aim,
+                fire: aim && random.Chance(50),
+                interact: random.Chance(8),
+                reload: random.Chance(5),
+                heal: random.Chance(5));
+        }
+
+        private static void AssertRejected(Action<HorrorConfig> change)
+        {
+            var config = Config();
+            change(config);
+            Assert.Catch<ArgumentException>(config.Validate);
+            Assert.Catch<ArgumentException>(() => new MansionRun(config, Mansion.Manor(), 1));
+        }
+
+        private static void AssertAccepted(Action<HorrorConfig> change)
+        {
+            var config = Config();
+            change(config);
+            Assert.DoesNotThrow(config.Validate);
+        }
+    }
+}
