@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b684785ad25ca6e45b816c5563ff28fd, type: 3}
+  m_Name: YoiyamiSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.YoiyamiSettings
+  Rules:
+    BodySize: 176
+    WalkSpeed: 16
+    RunSpeed: 28
+    StepTicks: 15
+    WalkNoise: 3
+    RunNoise: 7
+    GunNoise: 14
+    DoorNoise: 4
+    DoorMuffle: 3
+    AimTurnSpeed: 768
+    AimReadyTicks: 12
+    FireIntervalTicks: 30
+    ReloadTicks: 90
+    MagazineSize: 6
+    StartMagazine: 6
+    StartReserve: 0
+    ReserveCap: 24
+    ShotRange: 2560
+    MaxHealth: 4
+    InvulnerableTicks: 90
+    HerbHeal: 2
+    HerbCap: 3
+    StartHerbs: 0
+    AmbientSight: 640
+    LightRange: 1792
+    LightHalfAngle: 5461
+    TimeLimitTicks: 54000
+    SearchRadius: 5
+    EnemyTurnSpeed: 1024
+    LookSweep: 9102
+    LookPeriodTicks: 160
+    InvestigateLookTicks: 120
+    SearchLookTicks: 40
+    Wanderer:
+      Health: 3
+      Damage: 1
+      BodySize: 176
+      RoamSpeed: 6
+      InvestigateSpeed: 8
+      ChaseSpeed: 10
+      SearchSpeed: 8
+      SightRange: 768
+      SightHalfAngle: 10923
+      HearsSteps: 1
+      HearsDoors: 1
+      StunTicks: 40
+      RecoverTicks: 60
+      OpenDoorTicks: 0
+      SearchTicks: 300
+      StepNoise: 3
+    Stalker:
+      Health: 0
+      Damage: 2
+      BodySize: 176
+      RoamSpeed: 12
+      InvestigateSpeed: 16
+      ChaseSpeed: 22
+      SearchSpeed: 14
+      SightRange: 2048
+      SightHalfAngle: 8192
+      HearsSteps: 0
+      HearsDoors: 0
+      StunTicks: 150
+      RecoverTicks: 90
+      OpenDoorTicks: 60
+      SearchTicks: 600
+      StepNoise: 6
+  Volume: 0.5
+  LightRays: 64
+  AmbientRays: 48
+  HeardShowTicks: 45
+  ShotShowTicks: 6
+  ToastTicks: 120
+  CameraHeight: 15
+  CameraBack: 5.5
+  FieldOfView: 50

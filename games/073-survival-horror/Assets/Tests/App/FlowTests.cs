@@ -8,6 +8,9 @@ namespace Game.App.Tests
     /// <summary>画面遷移・時刻と Tick・キーの押下と解放・フォーカス。</summary>
     public sealed class FlowTests
     {
+        /// <summary>試合の始め（時刻 0）の直後に押した時刻（始めと同じ押下は数えないので、少し後にする）。</summary>
+        private const double Pressed = 1e-3;
+
         [Test]
         public void TitleBriefingPlayResultAndReplay()
         {
@@ -26,7 +29,7 @@ namespace Game.App.Tests
             Assert.That(flow.MatchNumber, Is.EqualTo(1));
 
             // 右へ歩いて通用口に入ると結果。決定で新しいシードの試合。
-            flow.Apply(Intent.Down(Control.Right, 0, 0));
+            flow.Apply(Intent.Down(Control.Right, 0, Pressed));
             AppKit.Frames(flow, 0, 200);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
             Assert.That(flow.View!.Status, Is.EqualTo(MatchStatus.Escaped));
@@ -64,7 +67,7 @@ namespace Game.App.Tests
         public void PauseStopsTimeAndClearsHeldKeys()
         {
             var flow = AppKit.Playing(AppKit.Corridor);
-            flow.Apply(Intent.Down(Control.Right, 0, 0));
+            flow.Apply(Intent.Down(Control.Right, 0, Pressed));
             AppKit.Frames(flow, 0, 3);
             flow.Apply(Intent.Of(IntentKind.TogglePause, 3.5 / Units.TickRate));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
@@ -84,7 +87,7 @@ namespace Game.App.Tests
         public void FocusLossPausesAndDropsKeys()
         {
             var flow = AppKit.Playing(AppKit.Corridor);
-            flow.Apply(Intent.Down(Control.Right, 0, 0));
+            flow.Apply(Intent.Down(Control.Right, 0, Pressed));
             flow.SetFocus(false);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, 1));
@@ -101,8 +104,8 @@ namespace Game.App.Tests
         public void EachPhysicalKeyIsHeldSeparately()
         {
             var flow = AppKit.Playing(AppKit.Corridor);
-            flow.Apply(Intent.Down(Control.Right, 1, 0));
-            flow.Apply(Intent.Down(Control.Right, 2, 0));
+            flow.Apply(Intent.Down(Control.Right, 1, Pressed));
+            flow.Apply(Intent.Down(Control.Right, 2, Pressed));
             flow.Apply(Intent.Up(Control.Right, 1, 0));
             var start = flow.View!.Center;
             AppKit.Frames(flow, 0, 2);
@@ -125,7 +128,7 @@ namespace Game.App.Tests
         {
             var config = new HorrorConfig();
             var flow = AppKit.Playing(AppKit.Corridor);
-            flow.Apply(Intent.Down(Control.Aim, 0, 0));
+            flow.Apply(Intent.Down(Control.Aim, 0, Pressed));
             AppKit.Frames(flow, 0, config.AimReadyTicks + 2);
             var t = (config.AimReadyTicks + 2.2) / Units.TickRate;
             flow.Apply(Intent.Down(Control.Fire, 1, t));
@@ -147,7 +150,7 @@ namespace Game.App.Tests
         {
             // 時刻まで進めた Tick で試合が終わったら、前の画面で押した決定は結果の画面に当てない。
             var flow = AppKit.Playing(AppKit.Corridor);
-            flow.Apply(Intent.Down(Control.Right, 0, 0));
+            flow.Apply(Intent.Down(Control.Right, 0, Pressed));
             AppKit.Frames(flow, 0, 54);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
             flow.Apply(Intent.Of(IntentKind.Submit, 58.5 / Units.TickRate));
@@ -167,6 +170,25 @@ namespace Game.App.Tests
             var center = flow.View!.Center;
             AppKit.Frames(flow, 0, 5);
             Assert.That(flow.View!.Center, Is.EqualTo(center));
+        }
+
+        [Test]
+        public void PressThatRestartsDoesNotCarryIntoNewMatch()
+        {
+            // R は結果では「もう一度」、試合中は「装填」。同じ押下が 2 つの意図になっても、新しい試合の装填にはしない。
+            var flow = AppKit.Playing(AppKit.Corridor);
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 0.5));
+            flow.Apply(Intent.Of(IntentKind.Restart, 1.0));
+            flow.Apply(Intent.Down(Control.Right, 0, 1.0));
+            var center = flow.View!.Center;
+            AppKit.Frames(flow, 1.0, 5);
+            Assert.That(flow.View!.Center, Is.EqualTo(center), "やり直しと同じ時刻の押下は数えない");
+
+            // 後から押し直せば効く。
+            flow.Apply(Intent.Up(Control.Right, 0, 1.0 + (5.6 / Units.TickRate)));
+            flow.Apply(Intent.Down(Control.Right, 0, 1.0 + (5.7 / Units.TickRate)));
+            AppKit.Frames(flow, 1.0, 10);
+            Assert.That(flow.View!.Center.X, Is.GreaterThan(center.X));
         }
 
         [Test]
@@ -190,7 +212,7 @@ namespace Game.App.Tests
         {
             var flow = AppKit.Playing(AppKit.Corridor);
             Assert.That(flow.TakeEvents() & FlowEvents.Started, Is.EqualTo(FlowEvents.Started));
-            flow.Apply(Intent.Down(Control.Right, 0, 0));
+            flow.Apply(Intent.Down(Control.Right, 0, Pressed));
             AppKit.Frames(flow, 0, 200);
             var events = flow.TakeEvents();
             Assert.That(events & FlowEvents.Escaped, Is.EqualTo(FlowEvents.Escaped));

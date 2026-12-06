@@ -67,6 +67,22 @@ namespace Game.App
             _ => string.Empty,
         };
 
+        /// <summary>
+        /// 1 Tick の出来事から、画面の下に短く出す知らせ（なければ空）。拒否は理由を出す。
+        /// 同じ Tick に複数あれば、操作の結果が分かるもの（拒否・鍵）を先にする。
+        /// </summary>
+        public static string Toast(HorrorEvents events, Notice notice)
+        {
+            if ((events & HorrorEvents.Refused) != 0) { return Notice(notice); }
+            if ((events & HorrorEvents.DoorUnlocked) != 0) { return "鍵で扉を開けた"; }
+            if ((events & HorrorEvents.KeyPicked) != 0) { return "鍵を拾った"; }
+            if ((events & HorrorEvents.Kill) != 0) { return "徘徊者が倒れた"; }
+            if ((events & HorrorEvents.Healed) != 0) { return "回復の品を使った"; }
+            if ((events & HorrorEvents.Reloaded) != 0) { return "装填した"; }
+            if ((events & HorrorEvents.Empty) != 0) { return Notice(Game.Core.Notice.Empty); }
+            return (events & HorrorEvents.Picked) != 0 ? "拾った" : string.Empty;
+        }
+
         public static string ResultHeadline(MatchStatus status) => status switch
         {
             MatchStatus.Escaped => "脱出した",

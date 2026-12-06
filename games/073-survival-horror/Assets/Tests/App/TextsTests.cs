@@ -34,6 +34,18 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void ToastPrefersRefusalThenKeys()
+        {
+            Assert.That(Texts.Toast(HorrorEvents.None, Notice.None), Is.EqualTo(string.Empty));
+            Assert.That(Texts.Toast(HorrorEvents.Step | HorrorEvents.Gunshot, Notice.None), Is.EqualTo(string.Empty));
+            Assert.That(Texts.Toast(HorrorEvents.Refused | HorrorEvents.Picked, Notice.Locked), Is.EqualTo(Texts.Notice(Notice.Locked)));
+            Assert.That(Texts.Toast(HorrorEvents.DoorUnlocked | HorrorEvents.KeyPicked, Notice.None), Does.StartWith("鍵で扉"));
+            Assert.That(Texts.Toast(HorrorEvents.KeyPicked | HorrorEvents.Picked, Notice.None), Is.EqualTo("鍵を拾った"));
+            Assert.That(Texts.Toast(HorrorEvents.Empty, Notice.None), Is.EqualTo(Texts.Notice(Notice.Empty)));
+            Assert.That(Texts.Toast(HorrorEvents.Picked, Notice.None), Is.EqualTo("拾った"));
+        }
+
+        [Test]
         public void BriefingMatchesRules()
         {
             // 案内の数値は設定と同じ（3 発で倒れる・15 分）。

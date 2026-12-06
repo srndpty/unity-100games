@@ -48,6 +48,7 @@ namespace Game.App
         private bool _hasFocus = true;
         private int _nextSeed;
         private double _origin;
+        private double _resumedAt = double.NegativeInfinity;
         private long _ticksDone;
         private long _playedBase;
         private int _frameBudget = MaxTicksPerFrame;
@@ -116,7 +117,8 @@ namespace Game.App
                     break;
                 case IntentKind.ControlDown:
                     // 押しっぱなしのキーを一時停止・結果の後へ持ち越さないよう、プレイ中に押したものだけを数える。
-                    if (Screen == AppScreen.Playing) { _held.Press(intent.Control, intent.Key); }
+                    // 再開・開始と同じ押下（R の「やり直す」と「装填」など、1 つのキーが 2 つの意図になったもの）も数えない。
+                    if (Screen == AppScreen.Playing && intent.Time > _resumedAt) { _held.Press(intent.Control, intent.Key); }
                     break;
                 case IntentKind.ControlUp:
                     _held.Release(intent.Control, intent.Key);
@@ -203,6 +205,7 @@ namespace Game.App
             SwitchTo(AppScreen.Playing);
             _playedBase += _ticksDone;
             _origin = time;
+            _resumedAt = time;
             _ticksDone = 0;
         }
 
