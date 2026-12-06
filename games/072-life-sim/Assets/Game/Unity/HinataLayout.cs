@@ -68,17 +68,31 @@ namespace Game.Unity
             return Rect.MinMaxRect(x0, y0, x1 + 1, y1 + 1);
         }
 
-        /// <summary>そのマスに描かれている住人（家の外にいる住人は描かないので除く）。いなければ −1。番号の小さい方。</summary>
+        /// <summary>
+        /// そのマスに描かれている住人（家の外にいる住人は描かないので除く）。いなければ −1。番号の小さい方。
+        /// 描く位置（<see cref="ResidentPosition"/>）と同じ規則で、ベッドで眠っている住人はベッドのマスで当たる。
+        /// </summary>
         public static int ResidentAt(LifeRun run, int cell)
         {
+            var map = run.Rules.Map;
             for (var i = 0; i < run.ResidentCount; i++)
             {
                 var r = run.ResidentAt(i);
-                if (!r.Away && r.Cell == cell) { return i; }
+                if (r.Away) { continue; }
+                if (InBed(r))
+                {
+                    foreach (var c in map.Furniture[r.ActionFurniture].Cells)
+                    {
+                        if (c == cell) { return i; }
+                    }
+                }
+                else if (r.Cell == cell) { return i; }
             }
 
             return -1;
         }
+
+        static bool InBed(Resident r) => r.Using && r.Action == ActionKind.Sleep && r.ActionFurniture >= 0;
 
         /// <summary>
         /// 住人を描く位置：ベッドで眠っている間はベッドの上、それ以外は今のマスの中心（Core の状態そのもの。Tick の間を補間しない）。

@@ -376,6 +376,32 @@ namespace Game.Unity.Tests
             AssertCardsMatch();
         }
 
+        /// <summary>ベッドで眠っている住人はベッドの上に描くので、クリックもそこで当たる。選んでいた住人にベッドを指示しない。</summary>
+        [UnityTest]
+        public IEnumerator ClickingASleeperOnTheBedSelectsThemInsteadOfQueuingTheBed()
+        {
+            yield return Start();
+            var run = Flow.Run!;
+            var bed = CarePlan.First(run, FurnitureKind.Bed);
+            yield return ClickResident(0);
+            yield return ClickScreen(_game.ScreenOfFurniture(bed));
+            Assert.That(Flow.Log[Flow.Log.Count - 1].Command, Is.EqualTo(LifeCommand.Queue(0, bed)));
+            var sleeper = run.ResidentAt(0);
+            for (var i = 0; i < 300 && !(sleeper.Using && sleeper.Action == ActionKind.Sleep && sleeper.ActionFurniture == bed); i++) { Flow.StepTicks(1); }
+            Assert.That(sleeper.Using && sleeper.Action == ActionKind.Sleep && sleeper.ActionFurniture == bed, Is.True, "指示したベッドで眠る");
+            yield return Frames(1);
+            Assert.That(_game.CellAt(_game.ScreenOfFurniture(bed)), Is.Not.EqualTo(sleeper.Cell), "描く位置はいるマス（席）と違う");
+
+            yield return ClickPanel(Hud.ButtonBounds(PickTarget.Resident, 1));
+            Assert.That(Flow.Selected, Is.EqualTo(1));
+            var executed = Flow.Executed;
+            var queued = run.ResidentAt(1).Queue.Count;
+            yield return ClickScreen(_game.ScreenOfFurniture(bed));
+            Assert.That(Flow.Selected, Is.EqualTo(0), "描かれている眠った住人を選ぶ");
+            Assert.That(Flow.Executed, Is.EqualTo(executed), "ベッドへの指示にしない");
+            Assert.That(run.ResidentAt(1).Queue.Count, Is.EqualTo(queued));
+        }
+
         [UnityTest]
         public IEnumerator BackToTitleLooksLikeStartup()
         {
