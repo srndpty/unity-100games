@@ -132,7 +132,7 @@ namespace Game.Unity
                     {
                         foreach (var c in run.ResidentAt(i).LastCandidates)
                         {
-                            if (c.Status == CandidateStatus.Reserved) { contested = i; }
+                            if (c.Status == CandidateStatus.ReservedByOther) { contested = i; }
                         }
                     }
 

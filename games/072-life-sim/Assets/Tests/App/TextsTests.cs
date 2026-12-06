@@ -56,6 +56,28 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void TheBedtimeGoalIsJudgedAtTheEndAndNotShownAsDoneDuringTheDay()
+        {
+            var bed = new GoalSpec(GoalKind.Bedtime, 1);
+            Assert.That(bed.IsFinalState, Is.True);
+            Assert.That(new GoalSpec(GoalKind.Cook, 1).IsFinalState, Is.False);
+            var run = new LifeRun(LifeRules.Default, 2);
+            var r = run.ResidentAt(1);
+            var slept = false;
+            while (run.Step())
+            {
+                var met = r.IsGoalMet(bed);
+                var text = Texts.GoalProgress(r, bed, run.Finished);
+                if (run.Finished) { break; }
+                Assert.That(text, Is.EqualTo(met ? "眠っている（24:00 に判定）" : "24:00 に判定"));
+                slept |= met;
+            }
+
+            Assert.That(slept, Is.True, "日中に眠る場面を通った");
+            Assert.That(Texts.GoalProgress(r, bed, true), Is.EqualTo(r.IsGoalMet(bed) ? "済" : "まだ"));
+        }
+
+        [Test]
         public void EveryLogEntryOfADayBecomesALine()
         {
             var run = new LifeRun(LifeRules.Default, 2);
@@ -71,7 +93,8 @@ namespace Game.App.Tests
                     {
                         var text = Texts.CandidateLine(c);
                         Assert.That(text.Contains(c.Utility.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), Is.True, text);
-                        Assert.That(text.EndsWith("（予約済み）", StringComparison.Ordinal), Is.EqualTo(c.Status == CandidateStatus.Reserved));
+                        Assert.That(text.EndsWith("（予約済み）", StringComparison.Ordinal), Is.EqualTo(c.Status == CandidateStatus.ReservedByOther));
+                        Assert.That(text[0] == '［', Is.EqualTo(c.Priority != PriorityClass.Normal));
                     }
                 }
             }

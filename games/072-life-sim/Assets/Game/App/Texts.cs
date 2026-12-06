@@ -84,11 +84,15 @@ namespace Game.App
             _ => "24:00 にベッドで眠っている",
         };
 
-        /// <summary>目標の進み（「料理 1/2」など）。</summary>
-        public static string GoalProgress(Resident r, GoalSpec goal) => goal.Kind switch
+        /// <summary>
+        /// 目標の進み（「料理 1/2」など）。就寝は 1 日の終わりの状態で決まるので、日中は「24:00 に判定」（眠っていれば「眠っている」も）と出し、
+        /// 一度達成すれば戻らない目標の「済」と区別する。
+        /// </summary>
+        public static string GoalProgress(Resident r, GoalSpec goal, bool dayOver) => goal.Kind switch
         {
             GoalKind.Cook => $"{System.Math.Min(r.CooksDone, goal.Amount)}/{goal.Amount}",
             GoalKind.Read => $"{System.Math.Min(r.ReadTicks, goal.Amount)}/{goal.Amount}",
+            GoalKind.Bedtime when !dayOver => r.IsGoalMet(goal) ? "眠っている（24:00 に判定）" : "24:00 に判定",
             _ => r.IsGoalMet(goal) ? "済" : "まだ",
         };
 
@@ -114,20 +118,36 @@ namespace Game.App
             return $"{clock} {ActionName(e.Action)} ← {why}";
         }
 
-        /// <summary>候補 1 つ（効用と内訳）。「テレビを見る 85 = 欲求 100 − 距離 15」。予約済みは末尾に（予約済み）。</summary>
+        /// <summary>
+        /// 候補 1 つ（優先の段・効用と内訳）。「テレビを見る 85 = 欲求 100 − 距離 15」。ふだんより上の段は頭に［飢餓］［出勤］［指示］、
+        /// 他の住人に席を予約されて始められない候補は末尾に（予約済み）。
+        /// </summary>
         public static string CandidateLine(Candidate c)
         {
             var p = c.Parts;
             var sb = new StringBuilder();
+            sb.Append(PriorityLabel(c.Priority));
             sb.Append(ActionName(c.Action)).Append(' ').Append(c.Utility).Append(" = ");
             sb.Append(c.Action == ActionKind.Work ? "出勤 " : "欲求 ").Append(p.Need);
             if (p.Distance != 0) { sb.Append(" − 距離 ").Append(-p.Distance); }
             if (p.Goal != 0) { sb.Append(" ＋ 目標 ").Append(p.Goal); }
             if (p.Queue != 0) { sb.Append(" ＋ 指示 ").Append(p.Queue); }
             if (p.Bonus != 0) { sb.Append(" ＋ 2 人で ").Append(p.Bonus); }
-            if (c.Status == CandidateStatus.Reserved) { sb.Append("（予約済み）"); }
+            sb.Append(StatusSuffix(c.Status));
             return sb.ToString();
         }
+
+        /// <summary>優先の段の頭書き（ふだんは空）。</summary>
+        public static string PriorityLabel(PriorityClass priority) => priority switch
+        {
+            PriorityClass.Emergency => "［飢餓］",
+            PriorityClass.Work => "［出勤］",
+            PriorityClass.Queued => "［指示］",
+            _ => "",
+        };
+
+        /// <summary>始められない理由の末尾（始められるなら空）。</summary>
+        public static string StatusSuffix(CandidateStatus status) => status == CandidateStatus.ReservedByOther ? "（予約済み）" : "";
 
         /// <summary>住人の今の行動（札の 1 行目）。</summary>
         public static string DoingText(LifeRules rules, Resident r)

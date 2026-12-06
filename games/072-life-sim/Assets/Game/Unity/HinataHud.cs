@@ -470,7 +470,7 @@ namespace Game.Unity
             var r = run.ResidentAt(flow.Selected);
             var cands = r.LastCandidates;
             var at = LastDecisionTick(r);
-            _candHead.text = $"{r.Name}の判断の候補（{(at < 0 ? "まだ判断していません" : Texts.Clock(rules.StartMinute + (int)at) + " の選び直し")}・効用の高い順）";
+            _candHead.text = $"{r.Name}の判断の候補（{(at < 0 ? "まだ判断していません" : Texts.Clock(rules.StartMinute + (int)at) + " の選び直し")}・優先の段と効用の高い順）";
             for (var i = 0; i < _candidates.Length; i++)
             {
                 if (i >= cands.Count)
@@ -842,9 +842,9 @@ namespace Game.Unity
                     }
 
                     var goal = r.Goals[g];
-                    var met = r.IsGoalMet(goal);
-                    Goals[g].text = GoalShort(goal) + " " + Texts.GoalProgress(r, goal);
-                    Goals[g].style.color = met ? Good : Light;
+                    var settled = r.IsGoalMet(goal) && (!goal.IsFinalState || run.Finished);
+                    Goals[g].text = GoalShort(goal) + " " + Texts.GoalProgress(r, goal, run.Finished);
+                    Goals[g].style.color = settled ? Good : Light;
                 }
 
                 var queue = r.Queue;

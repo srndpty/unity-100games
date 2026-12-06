@@ -78,8 +78,27 @@ namespace Game.Core
         /// <summary>始められる。</summary>
         Available = 0,
 
-        /// <summary>席が全て他の住人に予約されている。</summary>
-        Reserved = 1,
+        /// <summary>席が全て他の住人に予約されている（自分の予約は使える席に数える。届かない席は間取りの検証で起きない）。</summary>
+        ReservedByOther = 1,
+    }
+
+    /// <summary>
+    /// 候補の優先の段。選ぶときは段の高い順に比べ、同じ段の中で効用を比べる。段を効用の大きさで表さないので、
+    /// 距離の費用がどれだけ大きくても段の順は崩れない。ふだんより上の段は効用が 0 以下でも選ぶ。
+    /// </summary>
+    public enum PriorityClass
+    {
+        /// <summary>欲求と目標で選ぶふだんの行動。</summary>
+        Normal = 0,
+
+        /// <summary>行動キューの先頭（プレイヤーの指示）。</summary>
+        Queued = 1,
+
+        /// <summary>出勤の呼び出しの間の出勤。</summary>
+        Work = 2,
+
+        /// <summary>飢餓の料理。</summary>
+        Emergency = 3,
     }
 
     public static class Actions
@@ -145,14 +164,15 @@ namespace Game.Core
         public static bool operator !=(UtilityParts left, UtilityParts right) => !left.Equals(right);
     }
 
-    /// <summary>選び直しで比べた候補 1 つ。席が全て予約されていた候補は <see cref="Status"/> が Reserved で <see cref="Seat"/> は −1。</summary>
+    /// <summary>選び直しで比べた候補 1 つ。始められない候補は <see cref="Seat"/> が −1 で、<see cref="Status"/> にその理由。</summary>
     public readonly struct Candidate : IEquatable<Candidate>
     {
-        public Candidate(ActionKind action, int furniture, int seat, UtilityParts parts, CandidateStatus status)
+        public Candidate(ActionKind action, int furniture, int seat, PriorityClass priority, UtilityParts parts, CandidateStatus status)
         {
             Action = action;
             Furniture = furniture;
             Seat = seat;
+            Priority = priority;
             Parts = parts;
             Status = status;
         }
@@ -163,17 +183,21 @@ namespace Game.Core
         public int Furniture { get; }
 
         public int Seat { get; }
+        public PriorityClass Priority { get; }
         public UtilityParts Parts { get; }
         public int Utility => Parts.Total;
         public CandidateStatus Status { get; }
 
-        public bool Equals(Candidate other) => Action == other.Action && Furniture == other.Furniture && Seat == other.Seat && Parts == other.Parts && Status == other.Status;
+        /// <summary>選べる：始められて、ふだんより上の段か効用が正。</summary>
+        public bool Selectable => Status == CandidateStatus.Available && (Priority > PriorityClass.Normal || Utility > 0);
+
+        public bool Equals(Candidate other) => Action == other.Action && Furniture == other.Furniture && Seat == other.Seat && Priority == other.Priority && Parts == other.Parts && Status == other.Status;
 
         public override bool Equals(object? obj) => obj is Candidate other && Equals(other);
 
-        public override int GetHashCode() => unchecked(((int)Action * 100_000) + Parts.GetHashCode() + (Furniture * 7) + (Seat * 13) + (int)Status);
+        public override int GetHashCode() => unchecked(((int)Action * 100_000) + Parts.GetHashCode() + (Furniture * 7) + (Seat * 13) + ((int)Priority * 17) + (int)Status);
 
-        public override string ToString() => $"{Action} 家具{Furniture} 席{Seat} {Parts}{(Status == CandidateStatus.Reserved ? "（予約済み）" : "")}";
+        public override string ToString() => $"{Action} 家具{Furniture} 席{Seat} {Priority} {Parts} {Status}";
 
         public static bool operator ==(Candidate left, Candidate right) => left.Equals(right);
 
@@ -210,7 +234,7 @@ namespace Game.Core
 
         public int NeedAt(NeedKind need) => _needs[(int)need];
 
-        /// <summary>比べた候補（効用の高い順、同点は行動の種類・家具の番号の順）。終えた記録では空。</summary>
+        /// <summary>比べた候補（優先の段の高い順、同じ段は効用の高い順、同点は行動の種類・家具の番号の順）。終えた記録では空。</summary>
         public IReadOnlyList<Candidate> Candidates => Array.AsReadOnly(_candidates);
 
         public override string ToString() => $"{Tick} {(IsEnd ? "終" : "始")} {Action} 家具{Furniture} 席{Seat} {Reason}";
@@ -230,6 +254,7 @@ namespace Game.Core
                 h.Mix((int)c.Action);
                 h.Mix(c.Furniture);
                 h.Mix(c.Seat);
+                h.Mix((int)c.Priority);
                 h.Mix(c.Parts.Need);
                 h.Mix(c.Parts.Distance);
                 h.Mix(c.Parts.Goal);
@@ -308,10 +333,16 @@ namespace Game.Core
 
         public int PathIndex { get; set; }
 
+        /// <summary>
+        /// 飢えている間に続けた料理（始めた理由に依らない）。飢えが解けても食べ終えるまで睡眠 0・出勤で中断しない。
+        /// </summary>
+        public bool Rescue { get; set; }
+
         public Activity Clone() => new(Kind, Furniture, Seat, Dest, Reason, QueueEntry)
         {
             Stage = Stage,
             Progress = Progress,
+            Rescue = Rescue,
             Path = Path == null ? null : new List<int>(Path),
             PathIndex = PathIndex,
         };
@@ -326,6 +357,7 @@ namespace Game.Core
             h.Mix(QueueEntry);
             h.Mix((int)Stage);
             h.Mix(Progress);
+            h.Mix(Rescue ? 1 : 0);
             h.Mix(Path == null ? -1 : Path.Count);
             if (Path != null)
             {
@@ -413,7 +445,9 @@ namespace Game.Core
         /// <summary>最後の選び直しで比べた候補（効用の高い順）。</summary>
         public IReadOnlyList<Candidate> LastCandidates => Array.AsReadOnly(_candidates);
 
-        /// <summary>目標を達成しているか（就寝は今ベッドで眠っているか）。</summary>
+        /// <summary>
+        /// 目標を達成しているか。就寝（<see cref="GoalSpec.IsFinalState"/>）は今ベッドで眠っているかで、勝敗は 24:00 のこの値で決まる。
+        /// </summary>
         public bool IsGoalMet(GoalSpec goal) => goal.Kind switch
         {
             GoalKind.Cook => CooksDone >= goal.Amount,

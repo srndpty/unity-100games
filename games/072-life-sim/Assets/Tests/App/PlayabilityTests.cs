@@ -24,12 +24,15 @@ namespace Game.App.Tests
                 var plain = Playability.Simulate(rules, seed, careful: false, out var stalled);
                 Assert.That(stalled, Is.False, plain.ToString());
                 Assert.That(plain.Commands, Is.Zero);
-                var care = Playability.Simulate(rules, seed, careful: true, out _);
-                Assert.That(care.Commands, Is.GreaterThan(0), "操縦役が何もしていない");
-                Assert.That(care.Outcome, Is.EqualTo(DayOutcome.Won), care.ToString());
+                var care = new Caretaker();
+                var run = Playability.PlayWithCaretaker(new LifeConfig(), seed, care).Run!;
+                Assert.That(care.Accepted, Is.GreaterThan(0), "操縦役が何もしていない");
+                Assert.That(care.Clean, Is.True, string.Join(" / ", care.Failures));
+                Assert.That(run.Outcome, Is.EqualTo(DayOutcome.Won), $"シード {seed}");
+                Assert.That(Playability.Churning(run), Is.False);
                 if (plain.Outcome == DayOutcome.Won) { plainWins++; }
                 plainStars += plain.Stars;
-                careStars += care.Stars;
+                careStars += run.Stars;
             }
 
             Assert.That(plainWins, Is.LessThan(Playability.CheckSeeds.Length));

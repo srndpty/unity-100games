@@ -41,11 +41,13 @@ namespace Game.App
     }
 
     /// <summary>
-    /// 製品の設定が遊べるかの検証（ビルド前、061）。Core の検証は負例のテストのために勝てない設定も通すので、ここで確かめる。
+    /// 製品の設定が遊べるかの検証（ビルド前、061）。Core の検証は負例のテストのために勝てない設定も通すので、ここで確かめる。2 層で確かめる：
     /// <list type="bullet">
-    /// <item>介入なし：どのシードでも 1 日が決着まで進み、住人が止まらない（行動のない Tick が続かない）。</item>
-    /// <item>操縦役の方針で介入：命令が全て受理され、どのシードでも勝つ。</item>
-    /// <item>介入の効き目：介入なしでは負けるシードがある（介入しなくても勝てるなら、遊ぶ理由がない）。</item>
+    /// <item>Core に直接（<see cref="Simulate"/>）：介入なしでどのシードでも 1 日が決着まで進み、住人が止まらず（行動のない Tick が続かない）
+    /// 空回りもしない（<see cref="LogStats.Churning"/>）。介入なしでは負けるシードがある（介入しなくても勝てるなら、遊ぶ理由がない）。
+    /// 介入ありの <see cref="Simulate"/> は、方針の命令を 1 Tick に住人の数まで Core に出す速い近似で、多数のシードの釣り合いの測定に使う。</item>
+    /// <item>Flow を通して（<see cref="PlayWithCaretaker"/>）：実際の操縦役が人と同じ入力（1 回の判断で 1 つの命令、住人の選択、画面で捨てる入力）で
+    /// どのシードでも勝ち、送った命令が全て記録で照合できて（<see cref="Caretaker.Clean"/>）、空回りしない。</item>
     /// </list>
     /// </summary>
     public static class Playability
@@ -56,7 +58,10 @@ namespace Game.App
         /// <summary>行動のない Tick がこれを超えて続いたら止まったとみなす。</summary>
         public const int MaxIdleGap = 1;
 
-        /// <summary>1 日を進める。careful なら毎 Tick の始めに操縦役の方針で積む。止まった（行動のない Tick が続いた）ら stalled を立てる。</summary>
+        /// <summary>
+        /// 1 日を Core に直接出して進める。careful なら毎 Tick の始めに操縦役の方針で積む（住人ごとに 1 つまで）。
+        /// 止まった（行動のない Tick が続いた）か空回りした（<see cref="LogStats.Churning"/>）ら stalled を立てる。
+        /// </summary>
         public static DayResult Simulate(LifeRules rules, int seed, bool careful, out bool stalled)
         {
             if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
@@ -85,7 +90,40 @@ namespace Game.App
                 }
             }
 
+            stalled |= Churning(run);
             return new DayResult(seed, careful, run.Outcome, run.Stars, run.ZeroTicksTotal, run.NeedAverage, run.AllGoalsMet, commands, rejected, run.StateHash());
+        }
+
+        /// <summary>誰かの行動根拠ログが空回りを示す。</summary>
+        public static bool Churning(LifeRun run)
+        {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            for (var r = 0; r < run.ResidentCount; r++)
+            {
+                if (LogStats.Of(run.ResidentAt(r).Log).Churning) { return true; }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Flow を通して 1 日を通す：毎 Tick 操縦役が判断してから 1 Tick 進め、結果の画面に移ったら最後の命令まで照合する（071）。
+        /// 撮影・テストと同じ経路。
+        /// </summary>
+        public static LifeFlow PlayWithCaretaker(LifeConfig config, int seed, Caretaker care)
+        {
+            if (care == null) { throw new ArgumentNullException(nameof(care)); }
+            var flow = new LifeFlow(config, seed);
+            flow.StartNew(seed);
+            while (flow.Screen == FlowScreen.Playing)
+            {
+                care.Act(flow);
+                flow.StepTicks(1);
+            }
+
+            care.Act(flow);
+            care.Finish(flow);
+            return flow;
         }
 
         public static IReadOnlyList<string> Check(LifeConfig config)
@@ -100,10 +138,12 @@ namespace Game.App
                 var plain = Simulate(rules, seed, careful: false, out var stalled);
                 if (stalled) { e.Add($"介入なしで住人が止まる（{plain}）"); }
                 if (plain.Outcome != DayOutcome.Won) { lostWithout++; }
-                var care = Simulate(rules, seed, careful: true, out var careStalled);
-                if (careStalled) { e.Add($"介入ありで住人が止まる（{care}）"); }
-                if (care.Rejected > 0) { e.Add($"操縦役の命令が拒否される（{care}）"); }
-                if (care.Outcome != DayOutcome.Won) { e.Add($"操縦役が勝てない（{care}）"); }
+                var care = new Caretaker();
+                var run = PlayWithCaretaker(config, seed, care).Run!;
+                var summary = $"シード {seed} 操縦役：{run.Outcome} 星 {run.Stars} 欲求 0 {run.ZeroTicksTotal} Tick 目標 {(run.AllGoalsMet ? "達成" : "未達")} 受理 {care.Accepted}";
+                if (!care.Clean) { e.Add($"操縦役の命令が照合できない（{summary}：{string.Join(" / ", care.Failures)}{(care.Waiting ? " 照合待ちが残る" : "")}）"); }
+                if (Churning(run)) { e.Add($"操縦役の日に住人が空回りする（{summary}）"); }
+                if (run.Outcome != DayOutcome.Won) { e.Add($"操縦役が勝てない（{summary}）"); }
             }
 
             if (lostWithout == 0) { e.Add("介入しなくても全てのシードで勝てる（介入の効き目がない）"); }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 namespace Game.Core.Tests
@@ -47,20 +48,16 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void UtilityOrderIsEnforced()
+        public void UtilitiesArePositiveAndHungerThresholdsOrdered()
         {
-            var c = new LifeConfig();
-            var normalMax = (c.CurveMax * 100 / 100) + c.GoalBonus + c.TogetherBonus;
-            c.QueueUtility = normalMax;
-            Assert.That(c.Validate(), Is.Not.Empty, "キューはふだんの行動の最大より大きい");
-            c.QueueUtility = normalMax + 1;
-            Assert.That(c.Validate(), Is.Empty);
+            foreach (var bad in new[] { new LifeConfig { QueueUtility = 0 }, new LifeConfig { WorkUtility = 0 }, new LifeConfig { StarvingUtility = 0 } })
+            {
+                Assert.That(bad.Validate(), Is.Not.Empty);
+            }
 
-            c = new LifeConfig { WorkUtility = new LifeConfig().QueueUtility };
-            Assert.That(c.Validate(), Is.Not.Empty, "出勤はキューより大きい");
-            c = new LifeConfig { StarvingUtility = new LifeConfig().WorkUtility };
-            Assert.That(c.Validate(), Is.Not.Empty, "飢餓は出勤より大きい");
-            c = new LifeConfig { StarvingBelow = new LifeConfig().LowBelow };
+            // 段の順は効用の大きさに依らないので、キューの効用が出勤より大きくても受け付ける
+            Assert.That(new LifeConfig { QueueUtility = 5000 }.Validate(), Is.Empty);
+            var c = new LifeConfig { StarvingBelow = new LifeConfig().LowBelow };
             Assert.That(c.Validate(), Is.Not.Empty, "飢餓は空腹より下");
         }
 
@@ -132,8 +129,6 @@ namespace Game.Core.Tests
             var c = new LifeConfig { StartMinute = 1000, DayTicks = 1000 };
             Assert.That(c.Validate(), Is.Not.Empty, "1 日の終わりが 24 時を超える");
             c = new LifeConfig { ZeroLimit = int.MaxValue };
-            Assert.That(c.Validate(), Is.Not.Empty);
-            c = new LifeConfig { CurveMax = 1_000_000, QueueUtility = 10_000_000, WorkUtility = 10_000_000, StarvingUtility = 10_000_000 };
             Assert.That(c.Validate(), Is.Not.Empty);
         }
 
@@ -221,6 +216,35 @@ namespace Game.Core.Tests
             Lab.StepUntil(run, () => r.Action != ActionKind.Watch);
             Assert.That(Lab.LastEnd(r).Reason, Is.EqualTo(ReasonKind.Completed));
             Assert.That(r.Queue, Is.Empty);
+        }
+
+        // 自分が予約している席は「予約済み」ではなく使える席に数える（レビュー P2-5）。自分で読んでいる本棚を指示に積むと、
+        // その場で指示の行動に切り替わる（以前は予約済みとみなして切り替えず、読み終えた後にもう一度読んでいた）
+        [Test]
+        public void QueuingTheFurnitureInUseSwitchesInPlace()
+        {
+            var c = Lab.QuietConfig();
+            c.Goals = new[] { "read:100 bed", "bed" };
+            var run = Lab.Create(c);
+            Lab.Fill(run);
+            var r = run.ResidentAt(0);
+            var shelf = Lab.FirstFurniture(run, FurnitureKind.Bookshelf);
+            Lab.StepUntil(run, () => r.Action == ActionKind.Read && r.Using);
+            Assert.That(r.ActionReason, Is.EqualTo(ReasonKind.Goal));
+            var seat = r.ActionSeat;
+            var read = r.ReadTicks;
+            run.Apply(LifeCommand.Queue(0, shelf));
+            Lab.Step(run);
+            Assert.That(Lab.LastEnd(r).Reason, Is.EqualTo(ReasonKind.Superseded));
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Read));
+            Assert.That(r.ActionReason, Is.EqualTo(ReasonKind.Queued));
+            Assert.That(r.ActionSeat, Is.EqualTo(seat));
+            Assert.That(r.ReadTicks, Is.GreaterThanOrEqualTo(read), "読んだ量は残る");
+            var candidate = Lab.LastStart(r).Candidates.First(x => x.Furniture == shelf);
+            Assert.That(candidate.Status, Is.EqualTo(CandidateStatus.Available));
+            Assert.That(candidate.Priority, Is.EqualTo(PriorityClass.Queued));
+            Lab.StepUntil(run, () => r.Action != ActionKind.Read);
+            Assert.That(r.Queue, Is.Empty, "指示は 1 回の読書で済む");
         }
 
         [Test]

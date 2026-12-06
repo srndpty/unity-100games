@@ -186,7 +186,7 @@ namespace Game.Unity.Tests
                     Assert.That(Hud.NeedFill(id, need), Is.EqualTo(r.Need(need) * 100f / rules.NeedMax).Within(1e-3f));
                 }
 
-                for (var g = 0; g < r.Goals.Count; g++) { Assert.That(Hud.GoalText(id, g), Does.EndWith(Texts.GoalProgress(r, r.Goals[g]))); }
+                for (var g = 0; g < r.Goals.Count; g++) { Assert.That(Hud.GoalText(id, g), Does.EndWith(Texts.GoalProgress(r, r.Goals[g], run.Finished))); }
                 Assert.That(Hud.DoingText(id), Is.EqualTo(Texts.DoingText(rules, r)));
                 var start = r.Log.LastOrDefault(e => !e.IsEnd);
                 if (start != null) { Assert.That(Hud.WhyText(id), Is.EqualTo("根拠：" + Texts.DecisionLine(rules, start))); }

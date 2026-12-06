@@ -34,6 +34,24 @@ namespace Game.App.Tests
             }
 
             sb.AppendLine($"検証のシード：介入なし {checkPlain}/{Playability.CheckSeeds.Length} 勝・介入 {checkCare}/{Playability.CheckSeeds.Length} 勝");
+
+            // 実際の操縦役（Flow を通して人と同じ入力）
+            int flowWon = 0, flowClean = 0, flowStars = 0, checkFlow = 0;
+            for (var seed = 1; seed <= 40; seed++)
+            {
+                var care = new Caretaker();
+                var run = Playability.PlayWithCaretaker(new LifeConfig(), seed, care).Run!;
+                if (run.Outcome == DayOutcome.Won) { flowWon++; }
+                if (care.Clean) { flowClean++; }
+                flowStars += run.Stars;
+            }
+
+            foreach (var seed in Playability.CheckSeeds)
+            {
+                if (Playability.PlayWithCaretaker(new LifeConfig(), seed, new Caretaker()).Run!.Outcome == DayOutcome.Won) { checkFlow++; }
+            }
+
+            sb.AppendLine($"操縦役（Flow）：調整のシード {flowWon}/40 勝（星の計 {flowStars}・照合が全て通った日 {flowClean}/40）・検証のシード {checkFlow}/{Playability.CheckSeeds.Length} 勝");
             TestContext.WriteLine(sb.ToString());
         }
         [Test]

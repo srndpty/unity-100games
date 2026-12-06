@@ -146,6 +146,9 @@ namespace Game.Core
         private readonly MapGrid _grid;
         private readonly Reservations _reservations;
 
+        /// <summary>行動の段の始めに各住人が席で使っていた家具（使っていなければ −1）。2 人で見る回復をこの写しで決める（Tick の中の作業域）。</summary>
+        private readonly int[] _usingAtAct = new int[HouseMap.ResidentCount];
+
         public LifeRun(LifeRules rules, int seed)
         {
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -325,7 +328,8 @@ namespace Game.Core
             var first = (int)(Tick % 2);
             for (var i = 0; i < _residents.Length; i++) { Think(_residents[(first + i) % _residents.Length]); }
 
-            // 3. 行動
+            // 3. 行動。2 人で見る回復は、住人の処理の順に依らないよう、段の始めの利用者の写しで決める
+            foreach (var r in _residents) { _usingAtAct[r.Id] = r.Activity is { Stage: Stage.Use } a ? a.Furniture : -1; }
             for (var i = 0; i < _residents.Length; i++) { Act(_residents[(first + i) % _residents.Length]); }
 
             // 4. 集計
@@ -525,7 +529,7 @@ namespace Game.Core
                     break;
 
                 case ActionKind.Watch:
-                    Add(r, NeedKind.Fun, Rules.GainOf(FurnitureKind.Tv) + (OtherUsing(r, a.Furniture) ? Rules.TogetherGain : 0));
+                    Add(r, NeedKind.Fun, Rules.GainOf(FurnitureKind.Tv) + (OtherUsedAtAct(r, a.Furniture) ? Rules.TogetherGain : 0));
                     if (a.Progress >= Rules.DurationOf(FurnitureKind.Tv)) { EndActivity(r, ReasonKind.Completed); }
                     break;
 
@@ -569,12 +573,15 @@ namespace Game.Core
             }
         }
 
-        /// <summary>他の住人が同じ家具を使っている（席で使っている途中）。</summary>
-        internal bool OtherUsing(Resident r, int furniture)
+        /// <summary>
+        /// 行動の段の始めに、他の住人が同じ家具を席で使っていた。同じ Tick に先に処理した住人が見終えても・着いても変わらないので、
+        /// 2 人とも使っていた Tick は 2 人とも加点を受ける。
+        /// </summary>
+        private bool OtherUsedAtAct(Resident r, int furniture)
         {
-            foreach (var o in _residents)
+            for (var o = 0; o < _usingAtAct.Length; o++)
             {
-                if (o.Id != r.Id && o.Activity != null && o.Activity.Furniture == furniture && o.Activity.Stage == Stage.Use) { return true; }
+                if (o != r.Id && _usingAtAct[o] == furniture) { return true; }
             }
 
             return false;

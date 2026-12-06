@@ -1,3 +1,4 @@
+using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 
@@ -6,24 +7,12 @@ namespace Game.App.Tests
     /// <summary>操縦役：人と同じ入力で方針の命令を送り、Flow の記録で照合する。</summary>
     public sealed class CaretakerTests
     {
-        /// <summary>Flow で 1 日を通す（毎 Tick 判断してから 1 Tick 進め、終わったら残りを照合する）。</summary>
-        private static LifeFlow Day(Caretaker care, int seed)
-        {
-            var flow = new LifeFlow(new LifeConfig(), 7);
-            flow.StartNew(seed);
-            while (flow.Screen == FlowScreen.Playing)
-            {
-                care.Act(flow);
-                flow.StepTicks(1);
-            }
+        private static LifeFlow Day(Caretaker care, int seed) => Playability.PlayWithCaretaker(new LifeConfig(), seed, care);
 
-            care.Act(flow);
-            care.Finish(flow);
-            return flow;
-        }
+        private static int[] CheckSeeds => Playability.CheckSeeds;
 
-        [Test]
-        public void TheCaretakerWinsThroughTheSameInputsAsAPlayer([Values(101, 104, 107)] int seed)
+        [TestCaseSource(nameof(CheckSeeds))]
+        public void TheCaretakerWinsThroughTheSameInputsAsAPlayer(int seed)
         {
             var care = new Caretaker();
             var flow = Day(care, seed);
@@ -33,6 +22,71 @@ namespace Game.App.Tests
             Assert.That(care.Accepted, Is.GreaterThan(0));
             Assert.That(flow.Run!.Outcome, Is.EqualTo(DayOutcome.Won));
             Assert.That(flow.Executed, Is.EqualTo(care.Accepted), "送った命令は全て記録され、全て受理された");
+        }
+
+        // 速さを指定したら、その速さになったことを確かめる（レビュー P2-3：止まっていないだけで成功にしていた）
+        [Test]
+        public void TheCaretakerRunsAtTheRequestedSpeed()
+        {
+            var care = new Caretaker { RunSpeed = GameSpeed.Faster };
+            var flow = new LifeFlow(new LifeConfig(), 7);
+            flow.StartNew(101);
+            care.Act(flow);
+            flow.StepTicks(1);
+            care.Act(flow);
+            Assert.That(flow.Speed, Is.EqualTo(GameSpeed.Faster));
+            Assert.That(care.Resumed, Is.True);
+            Assert.That(care.Failures, Is.Empty);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => care.RunSpeed = GameSpeed.Stopped);
+        }
+
+        [Test]
+        public void ADroppedResumeIsRecordedOnceAndNotRetried()
+        {
+            var care = new Caretaker { RunSpeed = GameSpeed.Fast };
+            var flow = new LifeFlow(new LifeConfig(), 7);
+            flow.StartNew(101);
+            care.Act(flow);
+
+            // 当てる前にフォーカスを失うと、Space と速さのキーは捨てられる（一時停止になるので Esc で手で戻す）
+            flow.OnFocusChanged(false);
+            flow.OnFocusChanged(true);
+            flow.Enqueue(Intent.Press(InputKey.Cancel, double.NaN));
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            for (var i = 0; i < 5; i++)
+            {
+                care.Act(flow);
+                flow.StepTicks(1);
+            }
+
+            Assert.That(care.Resumed, Is.False);
+            Assert.That(flow.Speed, Is.EqualTo(GameSpeed.Stopped), "送り直さない");
+            Assert.That(care.Failures.Count(f => f.StartsWith("再開できない", System.StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(care.Clean, Is.False);
+        }
+
+        [Test]
+        public void AStopByThePlayerIsRecordedAndNotUndone()
+        {
+            var care = new Caretaker();
+            var flow = new LifeFlow(new LifeConfig(), 7);
+            flow.StartNew(101);
+            care.Act(flow);
+            flow.StepTicks(1);
+            care.Act(flow);
+            Assert.That(care.Resumed, Is.True);
+            flow.Enqueue(Intent.Press(InputKey.Stop, double.NaN));
+            flow.FlushIntents();
+            Assert.That(flow.Speed, Is.EqualTo(GameSpeed.Stopped));
+            for (var i = 0; i < 5; i++)
+            {
+                care.Act(flow);
+                flow.StepTicks(1);
+            }
+
+            Assert.That(flow.Speed, Is.EqualTo(GameSpeed.Stopped), "操縦役は勝手に動かし直さない");
+            Assert.That(care.Failures.Count(f => f.StartsWith("速さが変わった", System.StringComparison.Ordinal)), Is.EqualTo(1));
         }
 
         [Test]

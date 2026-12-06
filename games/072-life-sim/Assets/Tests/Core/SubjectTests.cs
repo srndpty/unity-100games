@@ -38,7 +38,7 @@ namespace Game.Core.Tests
             var found = false;
             foreach (var c in Lab.LastStart(loser).Candidates)
             {
-                if (c.Furniture == shower) { found = c.Status == CandidateStatus.Reserved && c.Seat == -1; }
+                if (c.Furniture == shower) { found = c.Status == CandidateStatus.ReservedByOther && c.Seat == -1; }
             }
 
             Assert.That(found, Is.True, "シャワーが予約済みの候補として記録されていない");
@@ -203,6 +203,188 @@ namespace Game.Core.Tests
 
             Lab.StepUntil(run, () => reader.Action == ActionKind.Cook, 2);
             Assert.That(Lab.LastEnd(reader).Reason, Is.EqualTo(ReasonKind.StarvingInterrupt));
+        }
+
+        // 自分が予約したコンロで料理している住人が飢えて睡眠 0 になっても、料理を続ける（予約も進みも失わない）。
+        // 始めた理由（指示・目標）と、歩く途中・使う途中に依らない（レビュー P1-1：自分の予約を「空いていない」と数えて中断していた）
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        public void ACookAtTheirOwnStoveContinuesWhenStarvingAndExhausted(bool queued, bool usingStove)
+        {
+            var c = Lab.QuietConfig();
+            if (!queued) { c.Goals = new[] { "cook:1 bed", "bed" }; }
+            var run = Lab.Create(c);
+            Lab.Fill(run);
+            var stove = Lab.FirstFurniture(run, FurnitureKind.Stove);
+            var r = run.ResidentAt(0);
+            if (queued) { run.Apply(LifeCommand.Queue(0, stove)); }
+            Lab.StepUntil(run, () => r.Action == ActionKind.Cook && r.Using == usingStove);
+            Assert.That(r.ActionReason, Is.EqualTo(queued ? ReasonKind.Queued : ReasonKind.Goal));
+            var seat = r.ActionSeat;
+            var progress = r.Progress;
+            var ends = Ends(r);
+
+            Lab.SetAfterDecay(run, 0, NeedKind.Hunger, run.Rules.StarvingBelow - 1);
+            Lab.SetAfterDecay(run, 0, NeedKind.Energy, 0);
+            Lab.Step(run);
+            Assert.That(Ends(r), Is.EqualTo(ends), "中断していない");
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Cook));
+            Assert.That(r.ActionReason, Is.EqualTo(queued ? ReasonKind.Queued : ReasonKind.Goal), "始めた理由は記録のまま");
+            Assert.That(run.Reservations.OwnerOf(seat), Is.EqualTo(0));
+            if (usingStove) { Assert.That(r.Progress, Is.EqualTo(progress + 1)); }
+
+            // 飢えが解けても（睡眠 0 のまま）、食べ終えるまで続けて料理の数に入る
+            Lab.StepUntil(run, () => r.Action != ActionKind.Cook || !r.HasActivity);
+            Assert.That(Lab.LastEnd(r).Action, Is.EqualTo(ActionKind.Cook));
+            Assert.That(Lab.LastEnd(r).Reason, Is.EqualTo(ReasonKind.Completed));
+            Assert.That(r.CooksDone, Is.EqualTo(1));
+        }
+
+        // 飢えていない料理は、睡眠 0 でふだんどおり中断する（料理を特別扱いするのは飢えている間に続けた料理だけ）
+        [Test]
+        public void ACookThatNeverStarvedStopsWhenExhausted()
+        {
+            var run = Lab.Quiet();
+            Lab.Fill(run);
+            var stove = Lab.FirstFurniture(run, FurnitureKind.Stove);
+            var r = run.ResidentAt(0);
+            run.Apply(LifeCommand.Queue(0, stove));
+            Lab.StepUntil(run, () => r.Action == ActionKind.Cook && r.Using);
+            var seat = r.ActionSeat;
+            Lab.SetAfterDecay(run, 0, NeedKind.Energy, 0);
+            Lab.Step(run);
+            Assert.That(Lab.LastEnd(r).Reason, Is.EqualTo(ReasonKind.ExhaustedInterrupt));
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Nap));
+            Assert.That(run.Reservations.IsFree(seat), Is.True);
+        }
+
+        // 飢えて始めた料理は、飢えが解けた後に出勤の呼び出しが来ても食べ終えてから出勤する
+        [Test]
+        public void AStarvingCookFinishesBeforeTheWorkCall()
+        {
+            var c = Lab.QuietConfig();
+            c.Goals = new[] { "work bed", "bed" };
+            var run = Lab.Create(c);
+            Lab.Fill(run);
+            var r = run.ResidentAt(0);
+            Lab.StepUntil(run, () => run.Minute == run.Rules.WorkCallMinute - 5, 1000);
+            Lab.SetAfterDecay(run, 0, NeedKind.Hunger, run.Rules.StarvingBelow - 1);
+            Lab.Step(run);
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Cook));
+            Assert.That(r.ActionReason, Is.EqualTo(ReasonKind.Starving));
+            while (run.Minute <= run.Rules.WorkCallMinute || run.Starving(r))
+            {
+                Assert.That(r.Action, Is.EqualTo(ActionKind.Cook), "呼び出しの間も料理を続ける");
+                Lab.Step(run);
+            }
+
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Cook), "飢えが解けて呼び出しの間でも料理を続ける");
+            Lab.StepUntil(run, () => r.Action != ActionKind.Cook);
+            Assert.That(Lab.LastEnd(r).Reason, Is.EqualTo(ReasonKind.Completed));
+            Lab.StepUntil(run, () => r.HasActivity);
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Work));
+        }
+
+        // 優先の段は距離の費用に依らない：費用を検証の上限にして効用が負になっても、飢えた住人は料理を、指示はふだんの行動より先に選ぶ。
+        // 割り込みの後の選択が割り込みの理由と一致し、次の Tick にまた中断しない（レビュー P1-2）
+        [Test]
+        public void PriorityClassesHoldWhateverTheDistanceCost()
+        {
+            var c = Lab.QuietConfig();
+            c.DistanceCost = 10_000;
+            Assert.That(c.Validate(), Is.Empty);
+            var run = Lab.Create(c);
+            Lab.Fill(run);
+            var r = run.ResidentAt(0);
+            var shelf = Lab.FirstFurniture(run, FurnitureKind.Bookshelf);
+            run.Apply(LifeCommand.Queue(0, shelf));
+            Lab.Step(run);
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Read));
+            Assert.That(Lab.LastStart(r).Candidates[0].Utility, Is.LessThan(0), "指示の効用は距離で負");
+            Lab.StepUntil(run, () => r.Using);
+
+            Lab.SetAfterDecay(run, 0, NeedKind.Hunger, run.Rules.StarvingBelow - 1);
+            Lab.Step(run);
+            Assert.That(Lab.LastEnd(r).Reason, Is.EqualTo(ReasonKind.StarvingInterrupt));
+            Assert.That(r.Action, Is.EqualTo(ActionKind.Cook));
+            var cook = Lab.LastStart(r).Candidates[0];
+            Assert.That(cook.Priority, Is.EqualTo(PriorityClass.Emergency));
+            Assert.That(cook.Utility, Is.LessThan(0), "飢餓の料理の効用は距離で負");
+            var ends = Ends(r);
+            Lab.StepUntil(run, () => r.Using);
+            Assert.That(Ends(r), Is.EqualTo(ends), "コンロへ歩く間に中断し直さない");
+        }
+
+        // 2 人で見る加点は、行動の段の始めに 2 人ともそのテレビを使っていた Tick に 2 人とも受ける。
+        // 同じ Tick に見終える・先に処理した住人が着く、の場面でも住人の処理の順に依らない（レビュー P2-1）
+        [TestCase(0)]
+        [TestCase(1)]
+        public void BothViewersGetTheTogetherGainInTheSameTicks(int parity)
+        {
+            var run = Lab.Quiet();
+            Lab.Fill(run);
+            var tv = Lab.FirstFurniture(run, FurnitureKind.Tv);
+            var a = run.ResidentAt(0);
+            var b = run.ResidentAt(1);
+            run.Apply(LifeCommand.Queue(0, tv));
+            run.Apply(LifeCommand.Queue(1, tv));
+            var together = 0;
+            while (!(a.Using && b.Using) || run.Tick % 2 != parity)
+            {
+                together += CheckTvGain(run, tv);
+            }
+
+            // 2 人を同じ Tick に見終えさせる
+            var duration = run.Rules.DurationOf(FurnitureKind.Tv);
+            a.Activity!.Progress = duration - 1;
+            b.Activity!.Progress = duration - 1;
+            together += CheckTvGain(run, tv);
+            Assert.That(a.Action == ActionKind.Watch || b.Action == ActionKind.Watch, Is.False, "2 人とも見終えた");
+            Assert.That(Lab.LastEnd(a).Reason, Is.EqualTo(ReasonKind.Completed));
+            Assert.That(Lab.LastEnd(b).Reason, Is.EqualTo(ReasonKind.Completed));
+            Assert.That(together, Is.GreaterThan(0));
+        }
+
+        /// <summary>1 Tick 進め、テレビを使った住人の楽しみの増え方が「基本 ＋（段の始めにもう 1 人も使っていたら）加点」か確かめる。加点を受けた人数を返す。</summary>
+        private static int CheckTvGain(LifeRun run, int tv)
+        {
+            var before = new int[run.ResidentCount];
+            var using0 = new bool[run.ResidentCount];
+            var decay = new int[run.ResidentCount];
+            for (var i = 0; i < run.ResidentCount; i++)
+            {
+                var r = run.ResidentAt(i);
+                r.SetNeed(NeedKind.Fun, 1000);
+                before[i] = 1000;
+                using0[i] = r.Using && r.ActionFurniture == tv;
+                decay[i] = run.DecayAmount(r, NeedKind.Fun);
+            }
+
+            Lab.Step(run);
+            var got = 0;
+            for (var i = 0; i < run.ResidentCount; i++)
+            {
+                if (!using0[i]) { continue; }
+                var other = using0[1 - i];
+                var gain = run.ResidentAt(i).Need(NeedKind.Fun) - before[i] + decay[i];
+                Assert.That(gain, Is.EqualTo(run.Rules.GainOf(FurnitureKind.Tv) + (other ? run.Rules.TogetherGain : 0)), $"Tick {run.Tick} 住人 {i}");
+                if (other) { got++; }
+            }
+
+            return got;
+        }
+
+        private static int Ends(Resident r)
+        {
+            var n = 0;
+            foreach (var e in r.Log)
+            {
+                if (e.IsEnd) { n++; }
+            }
+
+            return n;
         }
 
         // ---- 行動中断で予約解放 ----

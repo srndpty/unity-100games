@@ -41,6 +41,12 @@ namespace Game.Core
         public GoalKind Kind { get; }
         public int Amount { get; }
 
+        /// <summary>
+        /// 1 日の終わりの状態で決まる目標（就寝：24:00 にベッドで眠っている）。日中の達成は眠っている間だけで、起きると戻る。
+        /// 他の目標（料理・読書・出勤）は一度達成すれば戻らない。
+        /// </summary>
+        public bool IsFinalState => Kind == GoalKind.Bedtime;
+
         public bool Equals(GoalSpec other) => Kind == other.Kind && Amount == other.Amount;
 
         public override bool Equals(object? obj) => obj is GoalSpec other && Equals(other);
@@ -164,7 +170,7 @@ namespace Game.Core
         /// <summary>まだ達成していない目標に向く行動の加点。</summary>
         public int GoalBonus = 80;
 
-        /// <summary>行動キューの先頭の効用。</summary>
+        /// <summary>行動キューの先頭の効用（キューの段の中で比べる加点）。</summary>
         public int QueueUtility = 700;
 
         /// <summary>出勤の呼び出しの間の出勤の効用。</summary>
@@ -280,17 +286,11 @@ namespace Game.Core
 
             if (Names == null || Names.Length != HouseMap.ResidentCount) { e.Add($"{nameof(Names)} は {HouseMap.ResidentCount} 人ぶん"); }
 
-            // 効用の大小関係：飢餓 ＞ 出勤 ＞ キュー ＞ ふだんの行動の最大（曲線の最大 × 広告の最大 ＋ 目標 ＋ 2 人で見る）
-            if (Advert != null && Advert.Length == Kinds.FurnitureCount)
-            {
-                var maxAdvert = 0;
-                foreach (var a in Advert) { maxAdvert = Math.Max(maxAdvert, a); }
-                var normalMax = ((long)CurveMax * maxAdvert / 100) + GoalBonus + TogetherBonus;
-                Range(nameof(QueueUtility), QueueUtility, normalMax + 1, 10_000_000);
-            }
-
-            Range(nameof(WorkUtility), WorkUtility, (long)QueueUtility + 1, 10_000_000);
-            Range(nameof(StarvingUtility), StarvingUtility, (long)WorkUtility + 1, 10_000_000);
+            // 段の順（飢餓の料理 ＞ 出勤 ＞ キュー ＞ ふだん）は候補の優先の段で決まり、効用の大きさに依らない。
+            // 各段の効用は同じ段の中の比較と記録に使う
+            Range(nameof(QueueUtility), QueueUtility, 1, 10_000_000);
+            Range(nameof(WorkUtility), WorkUtility, 1, 10_000_000);
+            Range(nameof(StarvingUtility), StarvingUtility, 1, 10_000_000);
 
             var mapErrors = HouseMap.Errors(MapRows);
             e.AddRange(mapErrors);

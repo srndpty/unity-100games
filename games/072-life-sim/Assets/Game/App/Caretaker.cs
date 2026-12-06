@@ -18,14 +18,23 @@ namespace Game.App
         private LifeCommand _expected;
         private int _serial = -1;
         private bool _resumeSent;
+        private bool _speedReported;
+        private GameSpeed _runSpeed = GameSpeed.Normal;
 
         public Caretaker()
         {
             Failures = new ReadOnlyCollection<string>(_failures);
         }
 
-        /// <summary>時間を動かすときの速さ（Space の後に押すキー。1 倍なら押さない）。</summary>
-        public GameSpeed RunSpeed { get; set; } = GameSpeed.Normal;
+        /// <summary>
+        /// 試合の始めに時間を動かす速さ（止まっていれば Space、1 倍でなければ速さのキーも押す）。動かした後に人が止めたり速さを変えたりしても
+        /// 操縦役は勝手に戻さず、失敗として 1 回記録する（撮影・テスト用の操縦役なので、速さの食い違いを見逃さない）。
+        /// </summary>
+        public GameSpeed RunSpeed
+        {
+            get => _runSpeed;
+            set => _runSpeed = value == GameSpeed.Stopped ? throw new ArgumentOutOfRangeException(nameof(value), "止めた速さでは動かせません") : value;
+        }
 
         public int Accepted { get; private set; }
 
@@ -39,7 +48,7 @@ namespace Game.App
         /// <summary>送った命令の照合が終わっていない。</summary>
         public bool Waiting => _pending >= 0;
 
-        /// <summary>時間を動かせたか。</summary>
+        /// <summary>時間を <see cref="RunSpeed"/> で動かせたか。</summary>
         public bool Resumed { get; private set; }
 
         /// <summary>照合に失敗した命令の理由（書き換えられない窓口、066）。</summary>
@@ -75,6 +84,7 @@ namespace Game.App
             _serial = flow.Serial;
             _pending = -1;
             _resumeSent = false;
+            _speedReported = false;
             Resumed = false;
             Accepted = 0;
             Rejected = 0;
@@ -86,26 +96,24 @@ namespace Game.App
         private void Decide(LifeFlow flow, double time)
         {
             var run = flow.Run!;
-            if (!Resumed)
+            if (!Resumed && flow.Speed == RunSpeed)
             {
-                if (flow.Speed != GameSpeed.Stopped)
-                {
-                    Resumed = true;
-                }
-                else if (!_resumeSent)
-                {
-                    _resumeSent = true;
-                    flow.Enqueue(Intent.Press(InputKey.Stop, time));
-                    if (RunSpeed == GameSpeed.Fast) { flow.Enqueue(Intent.Press(InputKey.Fast, time)); }
-                    if (RunSpeed == GameSpeed.Faster) { flow.Enqueue(Intent.Press(InputKey.Faster, time)); }
-                    return;
-                }
-                else
-                {
-                    _failures.Add("再開できない：Space を送っても時間が動かない");
-                    _resumeSent = false;
-                    return;
-                }
+                Resumed = true;
+            }
+            else if (!Resumed && !_resumeSent)
+            {
+                // 試合の始めに 1 回だけ送る。次の判断で RunSpeed になっていなければ失敗として記録し、送り直さない
+                _resumeSent = true;
+                if (flow.Speed == GameSpeed.Stopped) { flow.Enqueue(Intent.Press(InputKey.Stop, time)); }
+                flow.Enqueue(Intent.Press(SpeedKey(RunSpeed), time));
+                return;
+            }
+            else if (flow.Speed != RunSpeed && !_speedReported)
+            {
+                _speedReported = true;
+                _failures.Add(Resumed
+                    ? $"速さが変わった：{RunSpeed} で動かした後に {flow.Speed}（操縦役は戻さない）"
+                    : $"再開できない：{RunSpeed} のキーを送っても {flow.Speed}");
             }
 
             for (var r = 0; r < run.ResidentCount; r++)
@@ -115,6 +123,14 @@ namespace Game.App
                 return;
             }
         }
+
+        private static InputKey SpeedKey(GameSpeed speed) => speed switch
+        {
+            GameSpeed.Fast => InputKey.Fast,
+            GameSpeed.Faster => InputKey.Faster,
+            GameSpeed.Normal => InputKey.Normal,
+            _ => throw new InvalidOperationException($"動かす速さではありません：{speed}"),
+        };
 
         /// <summary>命令を人と同じ入力にする：住人が選ばれていなければ住人をクリックし、家具（積む）かキューの行の ×（取り消す）をクリックする。</summary>
         private void Send(LifeFlow flow, LifeCommand command, double time)
