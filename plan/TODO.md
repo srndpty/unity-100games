@@ -4,6 +4,12 @@
 
 ## 未対応
 
+### 048：発光する素材の `_EMISSION` が保存されていない
+
+- **対象：** `games/048-escape-room/Assets/Game/Unity/Art/*.mat`（`EscapeArtGenerator` が作る Lit の素材）
+- **状況：** 073 で同じ作り方（`material.EnableKeyword("_EMISSION")` の後に `AssetDatabase.CreateAsset`）をバッチ実行で使ったところ、全ての素材の `m_ValidKeywords` が空で、`_EmissionColor` が効かずに暗く写った。048 の素材も `_EMISSION` を持たない（宝石・光る物の発光が効いていない可能性）。URP が取り込みのときに Lit の素材のキーワードを作り直すためと見られる。073 は素材の YAML に `_EMISSION` を足し、生成は保存した後に有効にし直す（`YoiyamiSceneBuilder.SaveMaterial`、Editor のテストで確かめた）。
+- **対応：** 048 の素材に `_EMISSION` を足して撮影し直し、発光を前提にした見た目（宝石・灯り）が意図どおりかを確かめる。生成の側も保存した後に有効にし直し、保存した素材のキーワードを確かめるテストを置く。
+
 ### 060：CPU どうしで赤の陣営が多く勝つ偏り
 
 - **対象：** `games/060-moba` の `CpuHero`（乱数の系列は陣営ごとに派生）と `Match`（英雄の座席）

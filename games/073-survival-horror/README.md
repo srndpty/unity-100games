@@ -3,7 +3,7 @@
 仕様書：[plan/games/073-survival-horror.md](../../plan/games/073-survival-horror.md)
 実装計画：[plan/games/073-survival-horror-implementation.md](../../plan/games/073-survival-horror-implementation.md)
 
-状態：作業中（セッション 3：Playable・ビルド・最初の撮影まで）。
+状態：検証待ち（自動検証まで済み。人の試遊と承認の前）。検証記録：[evidence/README.md](evidence/README.md)
 
 ## 環境
 
@@ -138,6 +138,8 @@ dev capture 073  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|---|---|
 | Core（題材固有 3 件を含む） | `Assets/Tests/Core/` | `dev test 073`（.NET）・`dev test 073 -Unity`（Mono） | 63 |
 | App（画面遷移・時刻と Tick・キー・操縦役・遊べるかの検証・文言） | `Assets/Tests/App/` | 同上 | 27（ほかに測定 `SurvivorProbe` 2 件は `[Explicit]`） |
+| Editor（ビルド前の検証・発光する素材） | `Assets/Tests/Editor/` | `dev test 073 -Unity` | 5 |
+| PlayMode（実シーン：Prefab の照合・キーで歩く／構えて撃つ・操縦役の通しで敵・品・扉・明かり・HUD が窓口と一致・タイトルへ戻った表示・性能） | `Assets/Tests/Unity/` | `dev test 073 -Unity -Mode PlayMode` | 6（ほかに証跡の公開 16） |
 
 題材固有テスト：
 
@@ -147,6 +149,9 @@ dev capture 073  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 ## 未実装範囲
 
-（仕様書の Out of scope と、削った機能）
+- 仕様書の Out of scope：大規模なホラー演出（カメラ演出・ジャンプスケア・音楽）、オンライン、素材の量産・追加ステージ・実績など。
+- 決めて削ったもの：セーブ（15 分の 1 回遊び）、近接攻撃と拳銃以外の武器、マウスでの照準（キーボードの構えと左右の回転だけ）、館の地図の画面（暗い館を探すこと自体を遊びにする）。
+- 描画の簡略化：人物・敵・品は基本形の組み合わせ。影を落とす光源は使わず、明るさは視界と同じ判定で作る床の半透明の Mesh だけで表す（壁の側面は照らさない）。
+- 試遊で確かめる点：制限時間 15 分の長さ（操縦役は鍵の置き場を知っていて 1 分かからない）、暗さとカメラの距離、追跡者の速さと扉で稼げる時間、弾と回復の品の数。
 
 証跡画像はJPEG（`.jpg`）、品質85を標準とし、保存したJPEGのSHA-256をマニフェストに記録する。

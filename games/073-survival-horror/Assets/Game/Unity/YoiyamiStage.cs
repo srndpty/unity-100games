@@ -56,21 +56,24 @@ namespace Game.Unity
 
         public IReadOnlyList<Renderer> DoorPanels => _doorPanels;
 
-        public Mesh LightMesh => _lightMesh;
+        public Mesh LightMesh => EnsureMeshes()._lightMesh;
 
-        public Mesh AmbientMesh => _ambientMesh;
+        public Mesh AmbientMesh => EnsureMeshes()._ambientMesh;
 
         public IReadOnlyList<Renderer> Markers => _markers;
 
         public LineRenderer Shot => _shot;
 
-        private void Awake()
+        // 光の Mesh は毎フレーム頂点を書き換える。範囲は洋館の全体で 1 回だけ置く（040：作ったときの bounds のままだと消える）。
+        // ゲームの Awake から先に描かれることがある（Awake の順は決まらない）ので、最初に要るときに作る。
+        private YoiyamiStage EnsureMeshes()
         {
-            // 光の Mesh は毎フレーム頂点を書き換える。範囲は洋館の全体で 1 回だけ置く（040：作ったときの bounds のままだと消える）。
+            if (_lightMesh != null) { return this; }
             _lightMesh = NewDynamicMesh("YoiyamiLight");
             _ambientMesh = NewDynamicMesh("YoiyamiAmbient");
             _light.sharedMesh = _lightMesh;
             _ambient.sharedMesh = _ambientMesh;
+            return this;
         }
 
         private void OnDestroy()
@@ -83,6 +86,7 @@ namespace Game.Unity
         public void Render(PlayerView view, object owner, int lightRays, int ambientRays, int heardShowTicks, int shotShowTicks)
         {
             if (view == null) { throw new ArgumentNullException(nameof(view)); }
+            EnsureMeshes();
             RenderPlayer(view);
             RenderDoors(view);
             RenderItems(view);

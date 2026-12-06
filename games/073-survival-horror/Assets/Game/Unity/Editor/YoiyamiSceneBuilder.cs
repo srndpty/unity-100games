@@ -192,38 +192,64 @@ namespace Game.Unity.Editor
             {
                 var path = ArtRoot + name + ".mat";
                 if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) { continue; }
-                var material = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit"));
-                material.SetColor("_BaseColor", new Color(color.r, color.g, color.b, alpha));
-                if (!unlit)
-                {
-                    material.SetFloat("_Smoothness", 0.15f);
-                    material.SetFloat("_Metallic", 0f);
-                }
-
-                if (emission != Color.black)
-                {
-                    material.EnableKeyword(new LocalKeyword(material.shader, "_EMISSION"));
-                    material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-                    material.SetColor("_EmissionColor", emission);
-                }
-
-                if (alpha < 1f)
-                {
-                    material.SetFloat("_Surface", 1);
-                    material.SetFloat("_Blend", 0);
-                    material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                    material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                    material.SetFloat("_ZWrite", 0);
-                    material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                    material.SetOverrideTag("RenderType", "Transparent");
-                    material.renderQueue = (int)RenderQueue.Transparent;
-                    material.SetShaderPassEnabled("ShadowCaster", false);
-                }
-
-                AssetDatabase.CreateAsset(material, path);
+                SaveMaterial(NewMaterial(color, emission, unlit, alpha), path);
             }
 
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>素材を 1 つ作る（保存はしない）。発光する Lit の素材は <c>_EMISSION</c> を有効にする。</summary>
+        public static Material NewMaterial(Color color, Color emission, bool unlit, float alpha)
+        {
+            var material = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit"));
+            material.SetColor("_BaseColor", new Color(color.r, color.g, color.b, alpha));
+            if (!unlit)
+            {
+                material.SetFloat("_Smoothness", 0.15f);
+                material.SetFloat("_Metallic", 0f);
+            }
+
+            if (emission != Color.black)
+            {
+                material.EnableKeyword(new LocalKeyword(material.shader, "_EMISSION"));
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                material.SetColor("_EmissionColor", emission);
+            }
+
+            if (alpha < 1f)
+            {
+                material.SetFloat("_Surface", 1);
+                material.SetFloat("_Blend", 0);
+                material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_ZWrite", 0);
+                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.renderQueue = (int)RenderQueue.Transparent;
+                material.SetShaderPassEnabled("ShadowCaster", false);
+            }
+
+            return material;
+        }
+
+        /// <summary>
+        /// 素材をアセットに保存する。URP は取り込みのときに Lit の素材のキーワードを作り直し、作る前に有効にした <c>_EMISSION</c> が残らない
+        /// （073 で全ての発光が効かなかった）。保存した後にもう一度有効にして保存し直す。
+        /// </summary>
+        public static Material SaveMaterial(Material material, string path)
+        {
+            if (material == null) { throw new ArgumentNullException(nameof(material)); }
+            var emissive = material.IsKeywordEnabled("_EMISSION");
+            AssetDatabase.CreateAsset(material, path);
+            var saved = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (emissive && !saved.IsKeywordEnabled("_EMISSION"))
+            {
+                saved.EnableKeyword(new LocalKeyword(saved.shader, "_EMISSION"));
+                EditorUtility.SetDirty(saved);
+                AssetDatabase.SaveAssetIfDirty(saved);
+            }
+
+            return saved;
         }
 
         private static Material Art(string name) => Required<Material>(ArtRoot + name + ".mat");
