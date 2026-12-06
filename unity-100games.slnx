@@ -431,6 +431,12 @@
     <Project Path="games/072-life-sim/dotnet/Core.Tests/G072.Core.Tests.csproj" />
     <Project Path="games/072-life-sim/dotnet/Core/G072.Core.csproj" />
   </Folder>
+  <Folder Name="/073-survival-horror/">
+    <Project Path="games/073-survival-horror/dotnet/App.Tests/G073.App.Tests.csproj" />
+    <Project Path="games/073-survival-horror/dotnet/App/G073.App.csproj" />
+    <Project Path="games/073-survival-horror/dotnet/Core.Tests/G073.Core.Tests.csproj" />
+    <Project Path="games/073-survival-horror/dotnet/Core/G073.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
