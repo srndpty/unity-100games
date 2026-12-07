@@ -8,15 +8,15 @@ using Object = UnityEngine.Object;
 namespace Game.Unity.Editor
 {
     /// <summary>
-    /// たんせん指令の絵を PNG で作ってスプライト（双線形補間）として取り込む：信号の灯（白い丸に濃い縁、描画で色を付ける）、
-    /// 選択の輪（白い輪）、矢印（東向きの白い三角。単線の向きと列車の先頭に使い、西向きは flipX）。形は符号付き距離で縁を滑らかにする。既にある PNG は上書きしない。
+    /// たんせん指令の絵を PNG で作ってスプライト（双線形補間）として取り込む：矢印（東向きの白い三角。単線の向き・列車の先頭・信号の灯に使い、西向きは flipX）、
+    /// 信号の台座（濃い角丸の板に明るい縁）、行き先の印（白い◆に濃い縁、描画で色を付ける）。形は符号付き距離で縁を滑らかにする。既にある PNG は上書きしない。
     /// </summary>
     public static class TansenArtGenerator
     {
         public const string ArtDir = "Assets/Game/Unity/Art/";
-        public const string LampFile = "Lamp.png";
-        public const string RingFile = "Ring.png";
         public const string ArrowFile = "Arrow.png";
+        public const string PlateFile = "Plate.png";
+        public const string MarkerFile = "Marker.png";
         public const int Ppu = 400;
 
         private static readonly Color Rim = new(0.10f, 0.11f, 0.14f, 1f);
@@ -37,11 +37,11 @@ namespace Game.Unity.Editor
         public static void GenerateIfMissing()
         {
             Directory.CreateDirectory(ArtDir);
-            Write(LampFile, 64, 64, PaintLamp);
-            Write(RingFile, 112, 112, PaintRing);
             Write(ArrowFile, 64, 56, PaintArrow);
+            Write(PlateFile, 96, 72, PaintPlate);
+            Write(MarkerFile, 112, 112, PaintMarker);
             AssetDatabase.Refresh();
-            foreach (var f in new[] { LampFile, RingFile, ArrowFile }) { Configure(ArtDir + f); }
+            foreach (var f in new[] { ArrowFile, PlateFile, MarkerFile }) { Configure(ArtDir + f); }
         }
 
         public static Sprite Load(string file)
@@ -89,35 +89,35 @@ namespace Game.Unity.Editor
 
         // ---- 描く ----
 
-        /// <summary>白い丸に濃い縁（色は SpriteRenderer で掛ける。縁は掛けても濃いまま）。</summary>
-        private static void PaintLamp(Texture2D t)
+        /// <summary>信号の台座：濃い角丸の板に明るい縁（色は掛けない）。</summary>
+        private static void PaintPlate(Texture2D t)
         {
-            var half = t.width / 2f;
+            var half = new Vector2(t.width / 2f, t.height / 2f);
+            const float radius = 14f;
             for (var y = 0; y < t.height; y++)
             {
                 for (var x = 0; x < t.width; x++)
                 {
-                    var r = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude;
-                    var outer = r - (half - 1f);
-                    var inner = r - (half - 7f);
-                    var c = Color.Lerp(Rim, Color.white, Mathf.Clamp01(0.5f - inner));
-                    c.a = Mathf.Clamp01(0.5f - outer);
+                    var q = new Vector2(Mathf.Abs(x + 0.5f - half.x), Mathf.Abs(y + 0.5f - half.y)) - (half - new Vector2(radius + 2f, radius + 2f));
+                    var d = new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
+                    var c = Color.Lerp(new Color(0.55f, 0.60f, 0.68f, 1f), new Color(0.06f, 0.07f, 0.09f, 1f), Mathf.Clamp01(0.5f - (d + 4f)));
+                    c.a = Mathf.Clamp01(0.5f - d);
                     t.SetPixel(x, y, c);
                 }
             }
         }
 
-        /// <summary>白い輪（幅 8 px）。</summary>
-        private static void PaintRing(Texture2D t)
+        /// <summary>行き先の印：白い◆に濃い縁。</summary>
+        private static void PaintMarker(Texture2D t)
         {
             var half = t.width / 2f;
             for (var y = 0; y < t.height; y++)
             {
                 for (var x = 0; x < t.width; x++)
                 {
-                    var r = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude;
-                    var d = Mathf.Abs(r - (half - 6f)) - 4f;
-                    var c = Color.white;
+                    // ◆ の符号付き距離（L1 ノルムを辺の法線の長さで割る）
+                    var d = ((Mathf.Abs(x + 0.5f - half) + Mathf.Abs(y + 0.5f - half)) - (half - 3f)) / Mathf.Sqrt(2f);
+                    var c = Color.Lerp(Rim, Color.white, Mathf.Clamp01(0.5f - (d + 6f)));
                     c.a = Mathf.Clamp01(0.5f - d);
                     t.SetPixel(x, y, c);
                 }

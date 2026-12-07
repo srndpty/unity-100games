@@ -196,38 +196,56 @@ namespace Game.Unity.Editor
                     arrows[g].transform.localScale = new Vector3(2.2f, 2.2f, 1f);
                 }
 
-                var lampSprite = TansenArtGenerator.Load(TansenArtGenerator.LampFile);
-                var ringSprite = TansenArtGenerator.Load(TansenArtGenerator.RingFile);
+                var plateSprite = TansenArtGenerator.Load(TansenArtGenerator.PlateFile);
                 var signalGroup = Group("Signals");
+                var plates = new SpriteRenderer[layout.SignalCount];
                 var lamps = new SpriteRenderer[layout.SignalCount];
-                var rings = new SpriteRenderer[layout.SignalCount];
                 for (var s = 0; s < lamps.Length; s++)
                 {
                     var at = TansenStage.SignalWorld(layout, s);
-                    var exit = layout.RoutesFrom(s).Count == 0;
+                    var shown = TansenStage.ShowsSignal(layout, s);
                     var name = layout.SignalAt(s).Name;
-                    lamps[s] = Sprite(signalGroup, "Lamp_" + name, lampSprite, TansenStage.LampOrder, at, exit ? TansenStage.ExitLamp : TansenStage.StopLamp);
-                    rings[s] = Sprite(signalGroup, "Ring_" + name, ringSprite, TansenStage.RingOrder, at, TansenStage.SelectedRing, enabled: false);
+                    plates[s] = Sprite(signalGroup, "Plate_" + name, plateSprite, TansenStage.PlateOrder, at, Color.white, shown);
+                    plates[s].transform.localScale = new Vector3(1.2f, 1.2f, 1f);
+                    lamps[s] = Sprite(signalGroup, "Lamp_" + name, arrowSprite, TansenStage.LampOrder, at, TansenStage.StopLamp, shown);
+                    lamps[s].flipX = layout.SignalAt(s).Heading == Heading.West;
+                    lamps[s].transform.localScale = new Vector3(1.05f, 1.05f, 1f);
                 }
 
                 var trainGroup = Group("Trains");
+                var glows = new LineRenderer[RailConfig.MaxTrains];
                 var trains = new LineRenderer[RailConfig.MaxTrains];
                 var heads = new SpriteRenderer[RailConfig.MaxTrains];
                 for (var t = 0; t < trains.Length; t++)
                 {
+                    glows[t] = Line(trainGroup, "Glow" + t, TansenStage.GlowOrder, TansenStage.GlowWidth, TansenStage.SelectedGlow);
+                    glows[t].enabled = false;
                     trains[t] = Line(trainGroup, "Train" + t, TansenStage.TrainOrder, TansenStage.TrainWidth, TansenStage.TrainColors[t]);
                     trains[t].enabled = false;
                     heads[t] = Sprite(trainGroup, "Head" + t, arrowSprite, TansenStage.HeadOrder, Vector3.zero, TansenStage.TrainColors[t], enabled: false);
                     heads[t].transform.localScale = new Vector3(1.4f, 1.4f, 1f);
                 }
 
+                var markerSprite = TansenArtGenerator.Load(TansenArtGenerator.MarkerFile);
+                var markerGroup = Group("Markers");
+                var markerSections = TansenStage.MarkerSections(layout);
+                var markers = new SpriteRenderer[markerSections.Length];
+                for (var m = 0; m < markers.Length; m++)
+                {
+                    var section = markerSections[m];
+                    markers[m] = Sprite(markerGroup, "Marker_" + layout.SectionAt(section).Name, markerSprite, TansenStage.MarkerOrder, TansenStage.MarkerWorld(layout, section), TansenStage.MarkerClear, enabled: false);
+                    markers[m].transform.localScale = new Vector3(1.3f, 1.3f, 1f);
+                }
+
                 var so = new SerializedObject(stage);
                 SetArray(so, "_sections", sections);
                 SetArray(so, "_arrows", arrows);
+                SetArray(so, "_plates", plates);
                 SetArray(so, "_lamps", lamps);
-                SetArray(so, "_rings", rings);
+                SetArray(so, "_glows", glows);
                 SetArray(so, "_trains", trains);
                 SetArray(so, "_heads", heads);
+                SetArray(so, "_markers", markers);
                 so.ApplyModifiedPropertiesWithoutUndo();
 
                 var mismatch = stage.Mismatch();

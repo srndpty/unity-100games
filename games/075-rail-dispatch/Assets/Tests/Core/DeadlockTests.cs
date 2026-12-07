@@ -108,7 +108,7 @@ namespace Game.Core.Tests
             Assert.That(run.Events.Any(e => e.Kind == RailEventKind.Deadlock), Is.True);
             Assert.That(TestKit.SignalOf(run, 0), Is.EqualTo(TestKit.Signal("L2E")), "列車 1 は単線の中間の信号で止まった Tick に検出される");
             Assert.That(run.SetRoute(TestKit.Route("C1W-L2W")).Result, Is.EqualTo(RouteResult.NotRunning), "終わった後の命令は拒否");
-            Assert.That(run.Cancel(TestKit.Signal("L2E")), Is.EqualTo(CancelResult.NotRunning));
+            Assert.That(run.Cancel(0), Is.EqualTo(CancelResult.NotRunning));
             var tick = run.Tick;
             run.Step();
             Assert.That(run.Tick, Is.EqualTo(tick));

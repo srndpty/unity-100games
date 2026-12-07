@@ -25,7 +25,7 @@ namespace Game.Unity
         /// <summary>路線を収める範囲（駅名の札と信号の分の余白を含む）。</summary>
         public const float FieldLeft = -0.4f;
         public const float FieldRight = (58 * CellX) + 0.4f;
-        public const float FieldBottom = -1.7f;
+        public const float FieldBottom = -2.4f;
         public const float FieldTop = 0.8f;
 
         public static float FieldWidth => FieldRight - FieldLeft;

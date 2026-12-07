@@ -15,7 +15,7 @@ namespace Game.Unity
 
         private static readonly FlowEvents[] _kinds =
         {
-            FlowEvents.Selected, FlowEvents.RouteSet, FlowEvents.Queued, FlowEvents.Refused, FlowEvents.Cancelled,
+            FlowEvents.Selected, FlowEvents.RouteSet, FlowEvents.Booked, FlowEvents.Refused, FlowEvents.Cancelled,
             FlowEvents.Arrived, FlowEvents.Departed, FlowEvents.Won, FlowEvents.Lost,
         };
 
@@ -32,7 +32,7 @@ namespace Game.Unity
             {
                 Tone("Select", 880f, 880f, 0.025f),
                 Arpeggio("RouteSet", new[] { 659f, 988f }, 0.035f),
-                Arpeggio("Queued", new[] { 523f, 523f }, 0.04f),
+                Arpeggio("Booked", new[] { 523f, 523f }, 0.04f),
                 Tone("Refused", 196f, 146f, 0.08f),
                 Tone("Cancelled", 440f, 330f, 0.05f),
                 Tone("Arrived", 1046f, 1046f, 0.02f),

@@ -10,15 +10,21 @@ using Rect = UnityEngine.Rect;
 namespace Game.Unity
 {
     /// <summary>
-    /// UI Toolkit（<see cref="PanelRenderer"/>）の HUD：上の帯（時刻・速さ・時計の停止・遅れの合計）、路線の下の列車の表（状態・今の遅れ・停車の列）、
-    /// 下の帯（知らせと操作の案内）、駅名と列車の札、タイトル・遊び方・一時停止・結果の窓。要素は作るときに 1 度だけ組み、
+    /// UI Toolkit（<see cref="PanelRenderer"/>）の HUD：上の帯（時刻・速さ・時計の停止・遅れの合計）、路線の下の列車の表（状態・指示・今の遅れ・停車の列）、
+    /// 下の帯（知らせと操作の案内）、駅名・列車の札・行き先の印の札、タイトル・遊び方・一時停止・結果の窓。列車の札と表の行はクリックで列車を選ぶ（右クリックで取り消し）。要素は作るときに 1 度だけ組み、
     /// 描くときの鍵（画面・試合・Tick・版・選択・速さ・知らせ・画面の大きさ）が前回と同じなら書き換えない。
     /// クリックは UI Toolkit のイベントではなく、押した位置をパネルの座標で要素の <c>worldBound</c> と照合して読む（046）。
     /// </summary>
     public sealed class TansenHud
     {
         public const string Title = "たんせん指令";
-        public const string Subtitle = "TANSEN DISPATCH ― 単線の進路を開いて、3 本の列車をダイヤどおりに走らせる";
+        public const string Subtitle = "TANSEN DISPATCH ― 列車に行き先の番線を指示して、単線の駅で行き違わせる";
+
+        /// <summary>列車の札の、体の中央からの距離（ワールド）。本線の列車は上、副線の列車は下に出し、信号の台座と他の線路を避ける。</summary>
+        public const float TagRise = 0.54f;
+
+        /// <summary>行き先の印の札の、印の中心から右への距離（パネルの画素）。</summary>
+        public const float MarkerTagGap = 18f;
 
         private static readonly Color WindowBg = new(0.08f, 0.10f, 0.14f, 0.96f);
         private static readonly Color BandBg = new(0.10f, 0.12f, 0.16f, 0.96f);
@@ -30,6 +36,8 @@ namespace Game.Unity
         private static readonly Color Alert = new(1f, 0.50f, 0.44f, 1f);
         private static readonly Color ButtonBg = new(0.18f, 0.21f, 0.27f, 1f);
         private static readonly Color ButtonOn = new(0.44f, 0.34f, 0.12f, 1f);
+        private static readonly Color RowSelected = new(0.36f, 0.30f, 0.12f, 1f);
+        private static readonly Color TagBg = new(0.06f, 0.07f, 0.10f, 0.88f);
 
         private readonly List<Btn> _buttons = new();
         private readonly VisualElement _top;
@@ -41,6 +49,7 @@ namespace Game.Unity
         private readonly VisualElement _table;
         private readonly VisualElement[] _rows = new VisualElement[RailConfig.MaxTrains];
         private readonly Label[] _states = new Label[RailConfig.MaxTrains];
+        private readonly Label[] _orders = new Label[RailConfig.MaxTrains];
         private readonly Label[] _stops = new Label[RailConfig.MaxTrains];
 
         private readonly VisualElement _bottom;
@@ -50,6 +59,8 @@ namespace Game.Unity
         private readonly VisualElement _labels;
         private readonly Label[] _stationLabels;
         private readonly Label[] _trainTags = new Label[RailConfig.MaxTrains];
+        private readonly int[] _markerSections;
+        private readonly Label[] _markerTags;
 
         private readonly VisualElement _title;
         private readonly Row[] _titleRows = new Row[DispatchFlow.TitleItems];
@@ -62,7 +73,7 @@ namespace Game.Unity
         private readonly Label _outcomeDetail;
         private readonly Row[] _resultRows = new Row[DispatchFlow.ResultItems];
 
-        private (int Screen, int Match, int Tick, int Version, int Pick, int Selected, int Speed, bool Halted, int Menu, string Notice, int Layout) _rendered = (-1, -1, -1, -1, -1, -1, -1, false, -1, "", -1);
+        private (int Screen, int Match, int Tick, int Version, int Pick, int Selected, int Speed, bool Halted, int Menu, string Notice, int Layout) _rendered = (-1, -1, -1, -1, -1, -2, -1, false, -1, "", -1);
 
         public TansenHud(VisualElement root, Font? font, TrackLayout layout)
         {
@@ -93,13 +104,35 @@ namespace Game.Unity
                 _labels.Add(l);
             }
 
+            _markerSections = TansenStage.MarkerSections(layout);
+            _markerTags = new Label[_markerSections.Length];
+            for (var m = 0; m < _markerTags.Length; m++)
+            {
+                var l = Text("marker-tag-" + m, 20, Light);
+                l.style.position = Position.Absolute;
+                l.style.height = 28;
+                l.style.paddingLeft = 8;
+                l.style.paddingRight = 8;
+                l.style.unityTextAlign = TextAnchor.MiddleCenter;
+                l.style.unityFontStyleAndWeight = FontStyle.Bold;
+                l.style.backgroundColor = TagBg;
+                l.style.translate = new Translate(0, Length.Percent(-50));
+                _markerTags[m] = l;
+                _labels.Add(l);
+            }
+
             for (var t = 0; t < _trainTags.Length; t++)
             {
                 var l = Text("train-tag-" + t, 20, TansenStage.TrainColors[t]);
                 l.style.position = Position.Absolute;
-                l.style.width = 120;
-                l.style.unityTextAlign = TextAnchor.LowerCenter;
+                l.style.height = 32;
+                l.style.paddingLeft = 10;
+                l.style.paddingRight = 10;
+                l.style.unityTextAlign = TextAnchor.MiddleCenter;
                 l.style.unityFontStyleAndWeight = FontStyle.Bold;
+                l.style.backgroundColor = TagBg;
+                l.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+                Frame(l, TansenStage.TrainColors[t], 2, 6);
                 _trainTags[t] = l;
                 _labels.Add(l);
             }
@@ -143,7 +176,7 @@ namespace Game.Unity
             _table.style.paddingTop = 10;
             root.Add(_table);
             var heading = Text("table-heading", 20, Accent);
-            heading.text = "列車　　　今の状態・今の遅れ　　　　　　　　　停車駅と発の予定（▶ 次の停車、発った駅は実際の遅れ）";
+            heading.text = "列車（クリックで選ぶ・右クリックで予約の取り消し）　指示　　　　　　　停車駅と発の予定（▶ 次の停車、発った駅は実際の遅れ）";
             heading.style.marginBottom = 6;
             _table.Add(heading);
             for (var t = 0; t < _rows.Length; t++)
@@ -152,6 +185,11 @@ namespace Game.Unity
                 row.style.flexDirection = FlexDirection.Row;
                 row.style.alignItems = Align.Center;
                 row.style.height = 58;
+                row.style.paddingLeft = 6;
+                row.style.borderTopLeftRadius = 6;
+                row.style.borderTopRightRadius = 6;
+                row.style.borderBottomLeftRadius = 6;
+                row.style.borderBottomRightRadius = 6;
                 row.style.flexShrink = 0;
                 var swatch = new VisualElement { name = "train-color-" + t, pickingMode = PickingMode.Ignore };
                 swatch.style.width = 14;
@@ -161,9 +199,14 @@ namespace Game.Unity
                 swatch.style.backgroundColor = TansenStage.TrainColors[t];
                 row.Add(swatch);
                 _states[t] = Text("train-state-" + t, 22, Light);
-                _states[t].style.width = 560;
+                _states[t].style.width = 420;
                 _states[t].style.flexShrink = 0;
                 row.Add(_states[t]);
+                _orders[t] = Text("train-order-" + t, 21, Accent);
+                _orders[t].style.width = 380;
+                _orders[t].style.flexShrink = 0;
+                _orders[t].style.whiteSpace = WhiteSpace.Normal;
+                row.Add(_orders[t]);
                 _stops[t] = Text("train-stops-" + t, 21, Light);
                 _stops[t].style.flexGrow = 1;
                 _stops[t].style.flexShrink = 1;
@@ -293,28 +336,24 @@ namespace Game.Unity
 
         public string StateText(int train) => _states[train].text;
 
+        public string OrderText(int train) => _orders[train].text;
+
+        public Label TrainTag(int train) => _trainTags[train];
+
+        /// <summary>行き先の印の札（<see cref="TansenStage.MarkerSections"/> の順）。</summary>
+        public Label MarkerTag(int index) => _markerTags[index];
+
+        /// <summary>列車の表の行の画面上の範囲（パネルの座標）。</summary>
+        public Rect RowBounds(int train) => _rows[train].worldBound;
+
+        /// <summary>選んだ列車の行は明るい背景。</summary>
+        public bool RowHighlighted(int train) => _rows[train].resolvedStyle.backgroundColor.a > 0f;
+
         public string StopsText(int train) => _stops[train].text;
 
         public Label StateLabel(int train) => _states[train];
 
         public Label StationLabel(int station) => _stationLabels[station];
-
-        public static string HowToText(DispatchFlow flow)
-        {
-            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
-            var config = flow.Config;
-            var clock = flow.Settings;
-            var speeds = new string[clock.Speeds.Length];
-            for (var i = 0; i < speeds.Length; i++) { speeds[i] = $"{i + 1} {Texts.Speed(clock.Speeds[i])}"; }
-            return
-                "・単線に駅が 4 つ。駅には 2 本の番線があり、ここでだけ列車どうしが行き違えます。列車は時刻表どおりに自動で走り、あなたは信号から信号への「進路」を開きます\n" +
-                "・信号をクリックして始点に選び、行き先の信号（水色の輪）か線路をクリックすると、その間の閉塞を予約して信号が緑になります。進路のない信号の先へ列車は進めません\n" +
-                "・他の列車がいる・予約している閉塞や、反対向きに使われている単線へは開けません（理由が下に出ます）。Shift＋クリックで「待ち」に積むと、空いたときに自動で開きます。右クリックで取り消し\n" +
-                "・線路の色：赤＝列車がいる、緑＝予約済み、橙＝待ちの進路、灰＝空き。単線の上の矢印は今の向きです\n" +
-                "・列車どうしが互いの行く手をふさいで動けなくなると「立ち往生」で事故（敗北）。単線の途中の信号まで入れても、先の駅が埋まっていれば進めません\n" +
-                $"・全ての列車が出口へ抜けたら完走。遅れの合計で星が決まります：{Texts.StarGuide(config)}。打ち切り {Texts.Clock(config.Deadline)} を過ぎると敗北\n" +
-                $"・速さ {string.Join(" / ", speeds)}、Space で時計を止める（止めている間も進路は開ける）、Esc で一時停止";
-        }
 
         /// <summary>ボタンの画面上の範囲（テストと撮影でクリックする位置を探す）。見えていなければ空。</summary>
         public Rect ButtonBounds(PickTarget target, int value)
@@ -366,7 +405,33 @@ namespace Game.Unity
                 if (b.Visible && b.Root.worldBound.Contains(p)) { return Intent.Pick(b.Target, b.Value, flow.PickVersion, time); }
             }
 
-            return null;
+            var train = flow.Screen == FlowScreen.Running ? TrainAt(p, flow) : -1;
+            return train >= 0 ? Intent.Pick(PickTarget.Train, train, flow.PickVersion, time) : null;
+        }
+
+        /// <summary>右クリック：列車の札・表の行なら、その列車の予約・進路の取り消し。何もなければ null。</summary>
+        public Intent? CancelHit(Vector2 p, DispatchFlow flow, double time)
+        {
+            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            var train = flow.Screen == FlowScreen.Running ? TrainAt(p, flow) : -1;
+            return train >= 0 ? Intent.Pick(PickTarget.Cancel, train, flow.PickVersion, time) : null;
+        }
+
+        /// <summary>パネルの点が指す列車（見えている札か表の行。なければ -1）。</summary>
+        private int TrainAt(Vector2 p, DispatchFlow flow)
+        {
+            var count = flow.Run?.TrainCount ?? 0;
+            for (var t = 0; t < count; t++)
+            {
+                if (_trainTags[t].resolvedStyle.display == DisplayStyle.Flex && _trainTags[t].worldBound.Contains(p)) { return t; }
+            }
+
+            for (var t = 0; t < count; t++)
+            {
+                if (_rows[t].worldBound.Contains(p)) { return t; }
+            }
+
+            return -1;
         }
 
         private static Intent? MenuHit(Row[] rows, Vector2 p, DispatchFlow flow, double time)
@@ -381,15 +446,14 @@ namespace Game.Unity
 
         /// <summary>
         /// 今の Flow を描く。<paramref name="notice"/> は下の帯に出す知らせ（<paramref name="noticeGood"/> なら緑、そうでなければ赤）、<paramref name="toPanel"/> はワールドの点のパネルの座標、
-        /// <paramref name="trainHead"/> は列車の先頭のワールドの点（線路の上にいなければ null）、<paramref name="layout"/> は画面の大きさが変わったら変わる値。
+        /// <paramref name="layout"/> は画面の大きさが変わったら変わる値。
         /// </summary>
-        public void Render(DispatchFlow flow, string notice, bool noticeGood, Func<Vector3, Vector2?> toPanel, Func<int, Vector3?> trainHead, int layout)
+        public void Render(DispatchFlow flow, string notice, bool noticeGood, Func<Vector3, Vector2?> toPanel, int layout)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             if (toPanel == null) { throw new ArgumentNullException(nameof(toPanel)); }
-            if (trainHead == null) { throw new ArgumentNullException(nameof(trainHead)); }
             var run = flow.Run;
-            var key = ((int)flow.Screen, flow.Match, run?.Tick ?? -1, run?.Version ?? -1, flow.PickVersion, flow.SelectedSignal, flow.SpeedIndex, flow.Halted, flow.MenuIndex, (notice ?? "") + (noticeGood ? "+" : "-"), layout);
+            var key = ((int)flow.Screen, flow.Match, run?.Tick ?? -1, run?.Version ?? -1, flow.PickVersion, flow.SelectedTrain, flow.SpeedIndex, flow.Halted, flow.MenuIndex, (notice ?? "") + (noticeGood ? "+" : "-"), layout);
             if (key == _rendered) { return; }
             _rendered = key;
 
@@ -411,34 +475,78 @@ namespace Game.Unity
                 for (var i = 0; i < _titleRows.Length; i++) { _titleRows[i].Set(Texts.Title(i), flow.MenuIndex == i); }
             }
 
-            if (screen == FlowScreen.HowTo) { _howToText.text = HowToText(flow); }
+            if (screen == FlowScreen.HowTo) { _howToText.text = Texts.HowTo(flow.Config, flow.Settings, flow.Layout); }
             if (screen == FlowScreen.Paused)
             {
                 for (var i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(Texts.Pause(i), flow.MenuIndex == i); }
             }
 
-            for (var t = 0; t < _trainTags.Length; t++)
-            {
-                var tag = _trainTags[t];
-                if (!inGame || t >= run!.TrainCount || trainHead(t) is not { } head || toPanel(head) is not { } p)
-                {
-                    Show(tag, false);
-                    continue;
-                }
-
-                tag.text = Texts.Train(run, t);
-                tag.style.left = p.x - 60f;
-                tag.style.top = p.y - 52f;
-                Show(tag, true);
-            }
+            RenderTrainTags(flow, inGame ? run : null, toPanel);
+            RenderMarkerTags(flow, inGame ? run : null, toPanel);
 
             _notice.text = notice ?? "";
             _notice.style.color = noticeGood ? Good : Alert;
             if (!inGame) { return; }
             RenderTop(flow, run!);
-            RenderTable(run!);
+            RenderTable(flow, run!);
             _hint.text = Hint(flow);
             if (screen == FlowScreen.Result) { RenderResult(flow, run!); }
+        }
+
+        /// <summary>列車の札：本線の列車は体の中央の上、副線（本線より下）の列車は下。指示待ち・予約中を書き添える。</summary>
+        private void RenderTrainTags(DispatchFlow flow, RailRun? run, Func<Vector3, Vector2?> toPanel)
+        {
+            for (var t = 0; t < _trainTags.Length; t++)
+            {
+                var tag = _trainTags[t];
+                if (run == null || t >= run.TrainCount || TansenStage.TrainMiddle(run, t) is not { } middle || toPanel(TagWorld(middle)) is not { } p)
+                {
+                    Show(tag, false);
+                    continue;
+                }
+
+                tag.text = TagText(run, t);
+                tag.style.left = p.x;
+                tag.style.top = p.y;
+                tag.style.backgroundColor = t == flow.SelectedTrain ? RowSelected : TagBg;
+                Show(tag, true);
+            }
+        }
+
+        /// <summary>列車の札の中心（ワールド）：本線の列車は上、副線の列車は下。</summary>
+        public static Vector3 TagWorld(Vector3 middle) =>
+            middle + new Vector3(0f, middle.y < -TansenLayout.CellY / 2f ? -TagRise : TagRise, 0f);
+
+        /// <summary>列車の札の文：「列車1」「列車1 指示待ち」「列車1 予約中」。</summary>
+        public static string TagText(RailRun run, int train)
+        {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            var name = Texts.Train(run, train);
+            if (run.Status != RunStatus.Running) { return name; }
+            if (Orders.NeedsOrder(run, train)) { return name + "　指示待ち"; }
+            return run.BookingOf(train) >= 0 ? name + "　予約中" : name;
+        }
+
+        /// <summary>選んだ列車の行き先の印の札（「2番線」「出口」）。印の右に置く（本線と副線の札が重ならない）。</summary>
+        private void RenderMarkerTags(DispatchFlow flow, RailRun? run, Func<Vector3, Vector2?> toPanel)
+        {
+            foreach (var tag in _markerTags) { Show(tag, false); }
+            if (run == null || flow.Screen != FlowScreen.Running || flow.SelectedTrain < 0) { return; }
+            var layout = flow.Layout;
+            foreach (var itinerary in Orders.Destinations(run, flow.SelectedTrain))
+            {
+                var end = layout.ItineraryAt(itinerary).End;
+                var index = Array.IndexOf(_markerSections, end);
+                if (index < 0) { continue; }
+                if (toPanel(TansenStage.MarkerWorld(layout, end)) is not { } p) { continue; }
+                var tag = _markerTags[index];
+                var clear = run.CheckItinerary(flow.SelectedTrain, itinerary).Result == RouteResult.Set;
+                tag.text = Texts.DestinationTag(layout, itinerary) + (clear ? "" : "（予約）");
+                tag.style.color = clear ? TansenStage.MarkerClear : TansenStage.MarkerBook;
+                tag.style.left = p.x + MarkerTagGap;
+                tag.style.top = p.y;
+                Show(tag, true);
+            }
         }
 
         private void RenderStations(TrackLayout layout, Func<Vector3, Vector2?> toPanel)
@@ -482,7 +590,8 @@ namespace Game.Unity
                 }
             }
 
-            return new Vector3((min + max) / 2f, low - TansenStage.SignalSide - 0.1f, 0f);
+            // 副線の列車の札（副線の下）のさらに下
+            return new Vector3((min + max) / 2f, low - TagRise - 0.36f, 0f);
         }
 
         private void RenderTop(DispatchFlow flow, RailRun run)
@@ -510,7 +619,7 @@ namespace Game.Unity
             _delay.style.color = lost ? Alert : stars >= 3 ? Good : stars >= 1 ? Light : Alert;
         }
 
-        private void RenderTable(RailRun run)
+        private void RenderTable(DispatchFlow flow, RailRun run)
         {
             for (var t = 0; t < _rows.Length; t++)
             {
@@ -520,7 +629,9 @@ namespace Game.Unity
                 var late = run.CurrentLateness(t);
                 _states[t].text = $"{Texts.Train(run, t)}　{Texts.TrainState(run, t)}　{(late > 0 ? "遅れ " + Texts.Delay(late) : "")}";
                 _states[t].style.color = late > 0 ? Alert : Light;
+                _orders[t].text = Texts.OrderState(run, t);
                 _stops[t].text = Texts.Stops(run, t);
+                _rows[t].style.backgroundColor = flow.Screen == FlowScreen.Running && t == flow.SelectedTrain ? RowSelected : Color.clear;
             }
         }
 
@@ -528,12 +639,7 @@ namespace Game.Unity
         {
             if (flow.Screen == FlowScreen.Result) { return "Enter 新しい運行 ／ R 同じ運行をやり直す ／ T タイトル"; }
             if (flow.Screen == FlowScreen.Paused) { return "↑↓ Enter で選ぶ ／ Esc 続ける"; }
-            if (flow.SelectedSignal >= 0)
-            {
-                return $"始点 {flow.Layout.SignalAt(flow.SelectedSignal).Name}：行き先の信号（水色の輪）か線路をクリック ／ Shift＋クリックで待ちに積む ／ 同じ信号か Esc で選択を外す";
-            }
-
-            return "信号をクリックして始点を選ぶ ／ 右クリックで進路・待ちを取り消す ／ 1〜3 速さ ／ Space 時計を止める ／ Esc 一時停止";
+            return Texts.Hint(flow);
         }
 
         private void RenderResult(DispatchFlow flow, RailRun run)

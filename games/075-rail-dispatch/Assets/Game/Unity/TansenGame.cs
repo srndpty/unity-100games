@@ -17,7 +17,7 @@ namespace Game.Unity
     /// </summary>
     public sealed class TansenGame : MonoBehaviour
     {
-        private const FlowEvents GoodNotice = FlowEvents.RouteSet | FlowEvents.Queued | FlowEvents.Cancelled | FlowEvents.Won;
+        private const FlowEvents GoodNotice = FlowEvents.Selected | FlowEvents.RouteSet | FlowEvents.Booked | FlowEvents.Cancelled | FlowEvents.Won;
 
         private static int? _seedOverride;
         private static TansenSettings? _settingsOverride;
@@ -167,7 +167,7 @@ namespace Game.Unity
             _camera.orthographicSize = TansenLayout.CameraSizeFor(aspect);
             _camera.transform.position = TansenLayout.CameraPositionFor(aspect);
             _stage.Show(Flow);
-            _hud?.Render(Flow, Notice, NoticeGood, PanelOfWorld, _stage.HeadWorld, LayoutKey());
+            _hud?.Render(Flow, Notice, NoticeGood, PanelOfWorld, LayoutKey());
         }
 
         private static int LayoutKey() => (Screen.width * 8192) + Screen.height;
@@ -179,7 +179,7 @@ namespace Game.Unity
             _hud = new TansenHud(root, _font, Flow.Layout);
 
             // 作った直後に一度描き、UXML の初期状態を見せない
-            _hud.Render(Flow, Notice, NoticeGood, PanelOfWorld, Stage.HeadWorld, LayoutKey());
+            _hud.Render(Flow, Notice, NoticeGood, PanelOfWorld, LayoutKey());
         }
 
         /// <summary>画面の点をパネルの座標にする（y を反転、046）。</summary>
@@ -220,13 +220,34 @@ namespace Game.Unity
             return r.width <= 0f ? null : ScreenOfPanel(r.center);
         }
 
-        /// <summary>信号の灯の画面の点。</summary>
-        public Vector2 ScreenOfSignal(int signal) => _camera!.WorldToScreenPoint(TansenStage.SignalWorld(Flow.Layout, signal));
+        /// <summary>列車の体の中央の画面の点（線路の上にいなければ null）。</summary>
+        public Vector2? ScreenOfTrain(int train) =>
+            Flow.Run is { } run && TansenStage.TrainMiddle(run, train) is { } middle ? _camera!.WorldToScreenPoint(middle) : null;
 
-        /// <summary>セクションの中央の画面の点。</summary>
-        public Vector2 ScreenOfSection(int section) => _camera!.WorldToScreenPoint(TansenStage.SectionMiddle(Flow.Layout, section));
+        /// <summary>行程の行き先の印の画面の点。</summary>
+        public Vector2 ScreenOfMarker(int itinerary) =>
+            _camera!.WorldToScreenPoint(TansenStage.MarkerWorld(Flow.Layout, Flow.Layout.ItineraryAt(itinerary).End));
 
-        /// <summary>左クリック：HUD のボタン・メニューの行なら意図に、HUD の上でなければ路線の信号・セクションのクリックにする。</summary>
+        /// <summary>列車の札の中心の画面の点（見えていなければ null）。</summary>
+        public Vector2? ScreenOfTag(int train)
+        {
+            if (_hud == null) { return null; }
+            var tag = _hud.TrainTag(train);
+            return tag.resolvedStyle.display != DisplayStyle.Flex || tag.worldBound.width <= 0f ? null : ScreenOfPanel(tag.worldBound.center);
+        }
+
+        /// <summary>列車の表の行の画面の点（行の左寄り）。</summary>
+        public Vector2? ScreenOfRow(int train)
+        {
+            if (_hud == null) { return null; }
+            var r = _hud.RowBounds(train);
+            return r.width <= 0f ? null : ScreenOfPanel(new Vector2(r.xMin + 80f, r.center.y));
+        }
+
+        /// <summary>
+        /// 左クリック：HUD（ボタン・メニューの行・列車の札・表の行）→ 選んだ列車の行き先の印 → 列車の体の順に当てる。
+        /// Shift を押していれば、行き先は急ぎ（空いている所まで進めて残りを予約）。
+        /// </summary>
         public void ClickAt(Vector2 screen, double time, bool shift)
         {
             if (Flow == null || _hud == null || PanelPoint(screen) is not { } p) { return; }
@@ -236,25 +257,35 @@ namespace Game.Unity
                 return;
             }
 
-            if (Flow.Screen != FlowScreen.Running || _hud.Covers(p, Flow.Screen)) { return; }
+            if (Flow.Screen != FlowScreen.Running || Flow.Run is not { } run || _hud.Covers(p, Flow.Screen)) { return; }
             var world = (Vector2)_camera!.ScreenToWorldPoint(screen);
-            var signal = TansenStage.HitSignal(Flow.Layout, world);
-            if (signal >= 0)
+            if (Flow.SelectedTrain >= 0)
             {
-                Flow.Enqueue(Intent.Pick(PickTarget.Signal, signal, Flow.PickVersion, time, shift));
+                var itinerary = TansenStage.HitMarker(Flow.Layout, world, Orders.Destinations(run, Flow.SelectedTrain));
+                if (itinerary >= 0)
+                {
+                    Flow.Enqueue(Intent.Pick(PickTarget.Destination, itinerary, Flow.PickVersion, time, shift));
+                    return;
+                }
+            }
+
+            var train = TansenStage.HitTrain(run, world);
+            if (train >= 0) { Flow.Enqueue(Intent.Pick(PickTarget.Train, train, Flow.PickVersion, time)); }
+        }
+
+        /// <summary>右クリック：列車の札・表の行・列車の体なら、その列車の予約・まだ入っていない進路を取り消す。</summary>
+        public void RightClickAt(Vector2 screen, double time)
+        {
+            if (Flow == null || _hud == null || Flow.Screen != FlowScreen.Running || Flow.Run is not { } run || PanelPoint(screen) is not { } p) { return; }
+            if (_hud.CancelHit(p, Flow, time) is { } intent)
+            {
+                Flow.Enqueue(intent);
                 return;
             }
 
-            var section = TansenStage.HitSection(Flow.Layout, world);
-            if (section >= 0) { Flow.Enqueue(Intent.Pick(PickTarget.Section, section, Flow.PickVersion, time, shift)); }
-        }
-
-        /// <summary>右クリック：信号の上なら、その信号の待ち・進路を取り消す。</summary>
-        public void RightClickAt(Vector2 screen, double time)
-        {
-            if (Flow == null || _hud == null || Flow.Screen != FlowScreen.Running || PanelPoint(screen) is not { } p || _hud.Covers(p, Flow.Screen)) { return; }
-            var signal = TansenStage.HitSignal(Flow.Layout, _camera!.ScreenToWorldPoint(screen));
-            if (signal >= 0) { Flow.Enqueue(Intent.Pick(PickTarget.Cancel, signal, Flow.PickVersion, time)); }
+            if (_hud.Covers(p, Flow.Screen)) { return; }
+            var train = TansenStage.HitTrain(run, _camera!.ScreenToWorldPoint(screen));
+            if (train >= 0) { Flow.Enqueue(Intent.Pick(PickTarget.Cancel, train, Flow.PickVersion, time)); }
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>

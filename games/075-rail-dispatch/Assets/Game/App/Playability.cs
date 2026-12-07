@@ -7,14 +7,14 @@ namespace Game.App
     /// <summary>操縦役に 1 試合を遊ばせた結果。</summary>
     public readonly struct PlayResult
     {
-        public PlayResult(int seed, FlowScreen screen, Grade grade, int frames, int sent, int routesSet, bool clean, IReadOnlyList<string> failures)
+        public PlayResult(int seed, FlowScreen screen, Grade grade, int frames, int sent, int dispatched, bool clean, IReadOnlyList<string> failures)
         {
             Seed = seed;
             Screen = screen;
             Grade = grade;
             Frames = frames;
             Sent = sent;
-            RoutesSet = routesSet;
+            Dispatched = dispatched;
             Clean = clean;
             Failures = failures;
         }
@@ -30,14 +30,14 @@ namespace Game.App
 
         public int Sent { get; }
 
-        public int RoutesSet { get; }
+        public int Dispatched { get; }
 
         public bool Clean { get; }
 
         public IReadOnlyList<string> Failures { get; }
 
         public override string ToString() =>
-            $"シード {Seed}：{Screen} {Grade.Status} 遅れ {Grade.TotalDelay} 星 {Grade.Stars} フレーム {Frames} クリック {Sent} 開通 {RoutesSet}{(Clean ? "" : " 照合：" + string.Join(" / ", Failures))}";
+            $"シード {Seed}：{Screen} {Grade.Status} 遅れ {Grade.TotalDelay} 星 {Grade.Stars} フレーム {Frames} クリック {Sent} 指示 {Dispatched}{(Clean ? "" : " 照合：" + string.Join(" / ", Failures))}";
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ namespace Game.App
 
             pilot.Finish();
             var grade = flow.Run != null ? Grade.Of(flow.Run) : default;
-            return new PlayResult(seed, flow.Screen, grade, frame, pilot.Sent, pilot.RoutesSet, pilot.Clean, pilot.Failures);
+            return new PlayResult(seed, flow.Screen, grade, frame, pilot.Sent, pilot.Dispatched, pilot.Clean, pilot.Failures);
         }
     }
 }

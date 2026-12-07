@@ -4,53 +4,78 @@ using Game.Core;
 
 namespace Game.App
 {
+    /// <summary>列車への 1 つの指示（列車と行程）。</summary>
+    public readonly struct Order : IEquatable<Order>
+    {
+        public Order(int train, int itinerary)
+        {
+            Train = train;
+            Itinerary = itinerary;
+        }
+
+        public int Train { get; }
+
+        public int Itinerary { get; }
+
+        public bool Equals(Order other) => Train == other.Train && Itinerary == other.Itinerary;
+
+        public override bool Equals(object? obj) => obj is Order other && Equals(other);
+
+        public override int GetHashCode() => unchecked((Train * 397) ^ Itinerary);
+
+        public override string ToString() => $"列車 {Train} → 行程 {Itinerary}";
+
+        public static bool operator ==(Order left, Order right) => left.Equals(right);
+
+        public static bool operator !=(Order left, Order right) => !left.Equals(right);
+    }
+
     /// <summary>
-    /// 操縦役の運転の方針（画面の入力に直す前の、どの進路をいつ設定するか）。
+    /// 操縦役の運転の方針（画面の入力に直す前の、どの列車にどの行き先をいつ指示するか）。
     /// <list type="bullet">
-    /// <item>駅の番線にいる列車は、その駅に止まるなら発の予定の 1 Tick 前まで待つ（早く単線を予約して対向列車を待たせない）。</item>
-    /// <item>番線を発つときは「番線 → 単線の中間の信号 → 次の駅の番線」を一度に予約する。最後の停車駅へ入るなら境界の出口まで予約する。
-    /// 全部を今設定できるときだけ設定するので、単線の中や終端の駅で立ち往生しない。</item>
-    /// <item>境界から入る列車・単線の中間で待つ列車は、空いている番線への進路を設定する（行き先が最後の停車駅なら出口も同じ扱い）。</item>
-    /// <item>列車は次の予定の早い順に見る（遅れている列車から）。番線は番号の若い空きから。</item>
+    /// <item>番線に止まる列車は、発の予定の 1 Tick 前まで指示しない（早く単線を取って対向列車を待たせない）。着く前にも指示しない。</item>
+    /// <item>行き先は画面の印（<see cref="Orders.Destinations"/>）の順に、今すぐ全てを開通できる最初のもの。予約・急ぎは使わない。</item>
+    /// <item>行き先が最後の停車駅（その先は退場だけ）なら、その番線から出口までも空いているときだけ選び、続けて出口を指示する
+    /// （終端の駅で出口をふさがれて立ち往生しない）。</item>
+    /// <item>列車は次の予定の早い順に見る（遅れている列車から）。1 回に 1 列車だけ決める（後の列車は前の指示の結果を見てから）。</item>
     /// </list>
     /// </summary>
     public static class DispatchPolicy
     {
-        /// <summary>今設定する進路の列（設定する順。後の進路は前の進路の終わりから始まる）。</summary>
-        public static IReadOnlyList<int> Decide(RailRun run) => Decide(run, null);
+        /// <summary>今出す指示の列（出す順。同じ列車の行き先と、続けて出口）。</summary>
+        public static IReadOnlyList<Order> Decide(RailRun run) => Decide(run, null);
 
         /// <summary>
         /// <paramref name="allow"/> が true を返す列車だけを見て決める（null なら全ての列車）。
         /// 撮影の負けの場面とテストで「ある列車を発たせ忘れる」人を作る。
         /// </summary>
-        public static IReadOnlyList<int> Decide(RailRun run, Func<RailRun, int, bool>? allow)
+        public static IReadOnlyList<Order> Decide(RailRun run, Func<RailRun, int, bool>? allow)
         {
-            var decided = new List<int>();
-            if (run.Status != RunStatus.Running) { return decided; }
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            var decided = new List<Order>();
+            if (run.Status != RunStatus.Running) { return decided.AsReadOnly(); }
             foreach (var train in ByUrgency(run))
             {
                 if (allow != null && !allow(run, train)) { continue; }
-                var chain = ChainFor(run, train);
-                if (chain == null) { continue; }
-                decided.AddRange(chain);
-
-                // 同じ時点の後の列車の判断は、この列車の予約を見てから行う（設定は呼び出し側）。1 時点に 1 本ずつ決める。
-                break;
+                if (OrdersFor(run, train, decided)) { break; }
             }
 
             return decided.AsReadOnly();
         }
 
         /// <summary>方針を Core に直接当てて 1 Tick 進める（測定とテスト）。</summary>
-        public static void StepWith(RailRun run, Func<RailRun, IReadOnlyList<int>> decide)
+        public static void StepWith(RailRun run, Func<RailRun, IReadOnlyList<Order>> decide)
         {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            if (decide == null) { throw new ArgumentNullException(nameof(decide)); }
             for (var guard = 0; guard < run.TrainCount; guard++)
             {
-                var routes = decide(run);
-                if (routes.Count == 0) { break; }
-                foreach (var route in routes)
+                var orders = decide(run);
+                if (orders.Count == 0) { break; }
+                foreach (var order in orders)
                 {
-                    if (run.SetRoute(route).Result != RouteResult.Set) { throw new InvalidOperationException($"方針の進路 {run.Layout.RouteAt(route).Name} が拒否された"); }
+                    var answer = run.Dispatch(order.Train, order.Itinerary);
+                    if (answer.Result != RouteResult.Set) { throw new InvalidOperationException($"方針の指示 {order} が開通しなかった（{answer.Result}）"); }
                 }
             }
 
@@ -60,6 +85,7 @@ namespace Game.App
         /// <summary>列車を次の予定の早い順（同じなら番号順）に並べる。</summary>
         public static IReadOnlyList<int> ByUrgency(RailRun run)
         {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
             var trains = new List<int>();
             for (var t = 0; t < run.TrainCount; t++) { trains.Add(t); }
             trains.Sort((a, b) =>
@@ -67,7 +93,7 @@ namespace Game.App
                 var order = NextDue(run, a).CompareTo(NextDue(run, b));
                 return order != 0 ? order : a.CompareTo(b);
             });
-            return trains;
+            return trains.AsReadOnly();
         }
 
         private static int NextDue(RailRun run, int train)
@@ -79,60 +105,64 @@ namespace Game.App
             return view.AtStop ? stop.Depart : stop.Arrive;
         }
 
-        /// <summary>この列車に今設定する進路の列。設定しないなら null。</summary>
-        private static List<int>? ChainFor(RailRun run, int train)
+        /// <summary>この列車に今出す指示を足す。足したら true。</summary>
+        private static bool OrdersFor(RailRun run, int train, List<Order> orders)
         {
-            var signal = run.SignalAhead(train);
-            if (signal < 0) { return null; }
+            if (!Orders.NeedsOrder(run, train)) { return false; }
             var layout = run.Layout;
-            var at = layout.SignalAt(signal);
-            if (at.IsBoundary || run.RouteSetAt(signal) >= 0) { return null; }
             var view = run.TrainAt(train);
             var schedule = run.Schedule(train);
-            var section = layout.SectionAt(at.Section);
-
-            if (section.Kind == SectionKind.Platform)
+            var section = layout.SectionAt(view.HeadSection);
+            if (section.Kind == SectionKind.Platform && view.NextStop < schedule.Stops.Length && schedule.Stops[view.NextStop].Station == section.Station)
             {
-                // 予約しただけの番線の先はつながない（着いてから決める。先の単線を早く取って対向列車を待たせない）。
-                if (view.HeadSection != at.Section) { return null; }
-                var stopsHere = view.NextStop < schedule.Stops.Length && schedule.Stops[view.NextStop].Station == section.Station;
-                if (stopsHere)
-                {
-                    // 止まる駅：着いて、発の予定の 1 Tick 前になってから。
-                    if (!view.AtStop || run.Tick + 1 < schedule.Stops[view.NextStop].Depart) { return null; }
-                }
+                // 止まる駅：着いて、発の予定の 1 Tick 前になってから。
+                if (!view.AtStop || run.Tick + 1 < schedule.Stops[view.NextStop].Depart) { return false; }
             }
 
-            var chain = new List<int>();
-            return Extend(run, train, signal, LastStopAhead(run, train), false, chain) ? chain : null;
-        }
-
-        /// <summary>
-        /// 信号から次の番線（か境界）まで、空いている進路をつないで chain に足す。全部つなげたら true。
-        /// 単線の中間の信号で終わる進路の先もつなぐ。最後の停車駅（<paramref name="lastStation"/>）の番線に着くなら、その先の境界の出口までつなぐ（<paramref name="mustExit"/>）。
-        /// </summary>
-        private static bool Extend(RailRun run, int train, int signal, int lastStation, bool mustExit, List<int> chain)
-        {
-            var layout = run.Layout;
-            foreach (var route in layout.RoutesFrom(signal))
+            var lastStation = LastStopAhead(run, train);
+            foreach (var itinerary in Orders.Destinations(run, train))
             {
-                if (run.ConflictFor(route, train).Result != RouteResult.Set || Overlaps(layout, route, chain)) { continue; }
-                chain.Add(route);
-                var end = layout.SignalAt(layout.RouteAt(route).To);
-                var endSection = layout.SectionAt(end.Section);
-                bool reached;
-                if (end.IsBoundary) { reached = true; }
-                else if (endSection.Kind == SectionKind.Platform && !mustExit && endSection.Station != lastStation) { reached = true; }
-                else { reached = Extend(run, train, end.Id, lastStation, mustExit || (endSection.Kind == SectionKind.Platform && endSection.Station == lastStation), chain); }
+                if (run.CheckItinerary(train, itinerary).Result != RouteResult.Set) { continue; }
+                var at = layout.ItineraryAt(itinerary);
+                if (!at.IsExit && at.Station == lastStation)
+                {
+                    var exit = ExitFrom(run, train, at);
+                    if (exit < 0) { continue; }
+                    orders.Add(new Order(train, itinerary));
+                    orders.Add(new Order(train, exit));
+                    return true;
+                }
 
-                if (reached) { return true; }
-                chain.RemoveAt(chain.Count - 1);
+                orders.Add(new Order(train, itinerary));
+                return true;
             }
 
             return false;
         }
 
-        /// <summary>次の停車駅が最後の停車駅で、折り返さない（その先は退場だけ）なら、その駅。そうでなければ -1。</summary>
+        /// <summary>行程の行き先の番線から出口への行程が、その列車にとって今空いていれば、その行程。なければ -1。</summary>
+        private static int ExitFrom(RailRun run, int train, Itinerary into)
+        {
+            var layout = run.Layout;
+            var signal = layout.SignalAt(into.End, into.Heading);
+            if (signal < 0) { return -1; }
+            foreach (var id in layout.ItinerariesFrom(signal))
+            {
+                var exit = layout.ItineraryAt(id);
+                if (!exit.IsExit) { continue; }
+                var free = true;
+                foreach (var route in exit.Routes)
+                {
+                    if (run.ConflictFor(route, train).Result != RouteResult.Set) { free = false; }
+                }
+
+                if (free) { return id; }
+            }
+
+            return -1;
+        }
+
+        /// <summary>次の停車駅（今止まっていればその次）が最後の停車駅で、折り返さない（その先は退場だけ）なら、その駅。そうでなければ -1。</summary>
         private static int LastStopAhead(RailRun run, int train)
         {
             var view = run.TrainAt(train);
@@ -140,19 +170,6 @@ namespace Game.App
             var next = view.AtStop ? view.NextStop + 1 : view.NextStop;
             if (next != schedule.Stops.Length - 1 || schedule.Stops[next].Reverse) { return -1; }
             return schedule.Stops[next].Station;
-        }
-
-        private static bool Overlaps(TrackLayout layout, int route, List<int> chain)
-        {
-            foreach (var other in chain)
-            {
-                foreach (var section in layout.RouteAt(other).Sections)
-                {
-                    if (layout.RouteAt(route).Sections.Contains(section)) { return true; }
-                }
-            }
-
-            return false;
         }
     }
 }

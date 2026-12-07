@@ -7,8 +7,8 @@ namespace Game.Core
 {
     /// <summary>
     /// 1 試合（1 つの時刻表を 1 つのシードで走らせる）。1 Tick ＝ ゲームの 1 秒。
-    /// <see cref="Step"/> の順序：入線 → 列車ごと（番号の順）に発車・移動・区分解放・到着 → 列車が入った進路を信号から外す → 待ちの進路の再評価（信号の番号順）
-    /// → 立ち往生の検出 → 終わりの判定。解放された Tick に待ちの進路が設定され、その Tick の終わりには信号が進行になる。
+    /// <see cref="Step"/> の順序：入線 → 列車ごと（番号の順）に発車・移動・区分解放・到着 → 列車が入った進路を信号から外す → 予約の再評価（列車の番号順）
+    /// → 立ち往生の検出 → 終わりの判定。解放された Tick に予約の行程が開通し、その Tick の終わりには信号が進行になる。
     /// 進路の設定・取り消しは Tick の間に受け付ける（連動の規則は <see cref="RailRun"/> の Interlocking.cs）。
     /// </summary>
     public sealed partial class RailRun
@@ -20,7 +20,7 @@ namespace Game.Core
         private readonly RailConfig _config;
         private readonly Train[] _trains;
         private readonly int[] _owner;
-        private readonly int[] _pending;
+        private readonly int[] _booked;
         private readonly List<ActiveRoute> _active = new();
         private readonly List<RailEvent> _events = new();
         private readonly int[] _portals = new int[2];
@@ -37,10 +37,10 @@ namespace Game.Core
 
             _owner = new int[layout.SectionCount];
             for (var i = 0; i < _owner.Length; i++) { _owner[i] = -1; }
-            _pending = new int[layout.SignalCount];
-            for (var i = 0; i < _pending.Length; i++) { _pending[i] = -1; }
 
             _trains = new Train[_config.Schedules.Length];
+            _booked = new int[_trains.Length];
+            for (var i = 0; i < _booked.Length; i++) { _booked[i] = -1; }
             for (var t = 0; t < _trains.Length; t++)
             {
                 var schedule = _config.Schedules[t];
@@ -115,9 +115,6 @@ namespace Game.Core
 
         /// <summary>信号の現示：進路が設定されていて、その最初のセクションに列車がまだ入っていなければ進行。</summary>
         public Aspect AspectOf(int signal) => ActiveFrom(signal) >= 0 ? Aspect.Proceed : Aspect.Stop;
-
-        /// <summary>信号の待ちの進路。なければ -1。</summary>
-        public int PendingAt(int signal) => _pending[signal];
 
         /// <summary>信号から設定済みで、列車がまだ入っていない進路。なければ -1。</summary>
         public int RouteSetAt(int signal)
@@ -204,7 +201,7 @@ namespace Game.Core
             foreach (var train in _trains) { TryEnter(train); }
             foreach (var train in _trains) { Advance(train); }
             DropEnteredRoutes();
-            ReevaluatePending();
+            ReevaluateBookings();
             DetectDeadlock();
             if (Status != RunStatus.Running) { return; }
 
@@ -230,7 +227,7 @@ namespace Game.Core
             hash.Mix(Tick);
             hash.Mix((int)Status);
             foreach (var owner in _owner) { hash.Mix(owner); }
-            foreach (var pending in _pending) { hash.Mix(pending); }
+            foreach (var booked in _booked) { hash.Mix(booked); }
             hash.Mix(_active.Count);
             foreach (var active in _active)
             {

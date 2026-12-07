@@ -124,6 +124,44 @@ namespace Game.Core
         public ReadOnlyCollection<int> Sections { get; }
     }
 
+    /// <summary>
+    /// 行程：信号 <see cref="From"/> から、次の駅の番線か境界の出口まで続く進路の列（単線の中間の信号は通り抜ける）。
+    /// プレイヤーは列車ごとに行き先の番線（か出口）を選び、行程の全ての進路を一度に開く・予約する。
+    /// </summary>
+    public sealed class Itinerary
+    {
+        internal Itinerary(int id, int from, int to, int end, int station, bool isExit, Heading heading, int[] routes)
+        {
+            Id = id;
+            From = from;
+            To = to;
+            End = end;
+            Station = station;
+            IsExit = isExit;
+            Heading = heading;
+            Routes = Array.AsReadOnly(routes);
+        }
+
+        public int Id { get; }
+
+        public int From { get; }
+
+        /// <summary>行程の終わりの信号（番線の出口側の信号か、境界の出口）。</summary>
+        public int To { get; }
+
+        /// <summary>行き先のセクション（番線か、境界の引き上げ線）。</summary>
+        public int End { get; }
+
+        /// <summary>行き先の番線の駅。出口なら -1。</summary>
+        public int Station { get; }
+
+        public bool IsExit { get; }
+
+        public Heading Heading { get; }
+
+        public ReadOnlyCollection<int> Routes { get; }
+    }
+
     /// <summary>セクションの定義（路線を作る入力）。</summary>
     public readonly struct SectionSpec
     {
@@ -168,6 +206,8 @@ namespace Game.Core
         private readonly Route[] _routes;
         private readonly string[] _stations;
         private readonly int[][] _routesFrom;
+        private readonly Itinerary[] _itineraries;
+        private readonly int[][] _itinerariesFrom;
         private readonly int[] _signalAt;
         private readonly Dictionary<string, int> _routeByName = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _signalByName = new(StringComparer.Ordinal);
@@ -279,6 +319,17 @@ namespace Game.Core
             for (var s = 0; s < _signals.Length; s++) { _routesFrom[s] = from[s].ToArray(); }
             foreach (var route in _routes) { _routeByName.Add(route.Name, route.Id); }
 
+            var itineraries = new List<Itinerary>();
+            _itinerariesFrom = new int[_signals.Length][];
+            for (var s = 0; s < _signals.Length; s++)
+            {
+                var list = new List<int>();
+                if (!_signals[s].IsBoundary) { Chain(s, s, new List<int>(), itineraries, list); }
+                _itinerariesFrom[s] = list.ToArray();
+            }
+
+            _itineraries = itineraries.ToArray();
+
             Fingerprint = ComputeFingerprint();
         }
 
@@ -287,6 +338,8 @@ namespace Game.Core
         public int SignalCount => _signals.Length;
 
         public int RouteCount => _routes.Length;
+
+        public int ItineraryCount => _itineraries.Length;
 
         public int StationCount => _stations.Length;
 
@@ -303,6 +356,22 @@ namespace Game.Core
 
         /// <summary>信号から出る進路の番号。</summary>
         public IReadOnlyList<int> RoutesFrom(int signal) => Array.AsReadOnly(_routesFrom[signal]);
+
+        public Itinerary ItineraryAt(int id) => _itineraries[id];
+
+        /// <summary>信号から出る行程（次の駅の番線・境界の出口まで）の番号。</summary>
+        public IReadOnlyList<int> ItinerariesFrom(int signal) => Array.AsReadOnly(_itinerariesFrom[signal]);
+
+        /// <summary>信号から行き先のセクションまでの行程。なければ -1。</summary>
+        public int ItineraryTo(int signal, int end)
+        {
+            foreach (var id in _itinerariesFrom[signal])
+            {
+                if (_itineraries[id].End == end) { return id; }
+            }
+
+            return -1;
+        }
 
         /// <summary>セクションを向きで出る所の信号。なければ -1。</summary>
         public int SignalAt(int section, Heading heading) => _signalAt[(section * 2) + (int)heading];
@@ -322,6 +391,29 @@ namespace Game.Core
             }
 
             return -1;
+        }
+
+        /// <summary>信号 <paramref name="at"/> から、番線か境界に着くまで進路をつなぐ（単線の中間の信号は通り抜ける）。</summary>
+        private void Chain(int start, int at, List<int> chain, List<Itinerary> itineraries, List<int> from)
+        {
+            foreach (var route in _routesFrom[at])
+            {
+                chain.Add(route);
+                var to = _signals[_routes[route].To];
+                var section = _sections[to.Section];
+                if (to.IsBoundary || section.Kind == SectionKind.Platform)
+                {
+                    var id = itineraries.Count;
+                    itineraries.Add(new Itinerary(id, start, to.Id, to.Section, to.IsBoundary ? -1 : section.Station, to.IsBoundary, _routes[route].Heading, chain.ToArray()));
+                    from.Add(id);
+                }
+                else if (chain.Count < MaxRouteLength)
+                {
+                    Chain(start, to.Id, chain, itineraries, from);
+                }
+
+                chain.RemoveAt(chain.Count - 1);
+            }
         }
 
         private void Enumerate(Signal start, int at, List<int> trail, List<Route> routes, List<int> from)

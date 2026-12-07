@@ -23,33 +23,34 @@ namespace Game.App
 
     public enum CommandKind
     {
-        /// <summary>始点の信号を選んだ（選び直しも含む）。</summary>
+        /// <summary>列車を選んだ（選び直しも含む）。</summary>
         Select,
 
-        /// <summary>始点の選択を外した。</summary>
+        /// <summary>列車の選択を外した。</summary>
         Deselect,
 
-        /// <summary>進路の設定（<see cref="CommandRecord.Answer"/> が答え）。</summary>
-        SetRoute,
+        /// <summary>行き先の指示（<see cref="CommandRecord.Answer"/> が答え）。</summary>
+        Dispatch,
 
-        /// <summary>進路・待ちの取り消し（<see cref="CommandRecord.Cancel"/> が答え）。</summary>
+        /// <summary>予約・進路の取り消し（<see cref="CommandRecord.Cancel"/> が答え）。</summary>
         Cancel,
     }
 
     /// <summary>
     /// Flow が当てたクリックの記録（操縦役の照合用、059・069）。<see cref="Index"/> は 1 から数える通し番号。
-    /// <see cref="Value"/> は Select・Deselect・Cancel では信号、SetRoute では進路（行き先に合う進路がなければ -1）。
+    /// <see cref="Train"/> は対象の列車、<see cref="Value"/> は Dispatch では行程（それ以外は -1）。
     /// </summary>
     public readonly struct CommandRecord
     {
-        public CommandRecord(int index, int match, int tick, CommandKind kind, int value, bool queue, RouteAnswer answer, CancelResult cancel)
+        public CommandRecord(int index, int match, int tick, CommandKind kind, int train, int value, bool rush, RouteAnswer answer, CancelResult cancel)
         {
             Index = index;
             Match = match;
             Tick = tick;
             Kind = kind;
+            Train = train;
             Value = value;
-            Queue = queue;
+            Rush = rush;
             Answer = answer;
             Cancel = cancel;
         }
@@ -58,20 +59,22 @@ namespace Game.App
         public int Match { get; }
         public int Tick { get; }
         public CommandKind Kind { get; }
+        public int Train { get; }
         public int Value { get; }
-        public bool Queue { get; }
+        public bool Rush { get; }
         public RouteAnswer Answer { get; }
         public CancelResult Cancel { get; }
 
-        /// <summary>命令が効いた（選択は常に、進路は設定か待ち、取り消しは取り消せた）。</summary>
+        /// <summary>命令が効いた（選択は常に、指示は開通・予約・急ぎ、取り消しは取り消せた）。</summary>
         public bool Accepted => Kind switch
         {
-            CommandKind.SetRoute => Answer.Accepted,
-            CommandKind.Cancel => Cancel == CancelResult.Queue || Cancel == CancelResult.Route,
+            CommandKind.Dispatch => Answer.Accepted,
+            CommandKind.Cancel => Cancel == CancelResult.Booking || Cancel == CancelResult.Route,
             _ => true,
         };
 
-        public override string ToString() => $"#{Index} 試合 {Match} Tick {Tick} {Kind} {Value}{(Queue ? "（Shift）" : "")} {(Kind == CommandKind.Cancel ? Cancel.ToString() : Answer.Result.ToString())}";
+        public override string ToString() =>
+            $"#{Index} 試合 {Match} Tick {Tick} {Kind} 列車 {Train} {Value}{(Rush ? "（Shift）" : "")} {(Kind == CommandKind.Cancel ? Cancel.ToString() : Answer.Result.ToString())}";
     }
 
     /// <summary>画面に反映する出来事（効果音など）。<see cref="DispatchFlow.TakeEvents"/> で取り出す。</summary>
@@ -83,7 +86,7 @@ namespace Game.App
         ScreenChanged = 1 << 1,
         Selected = 1 << 2,
         RouteSet = 1 << 3,
-        Queued = 1 << 4,
+        Booked = 1 << 4,
         Refused = 1 << 5,
         Cancelled = 1 << 6,
         Entered = 1 << 7,
@@ -103,7 +106,7 @@ namespace Game.App
     /// </para>
     /// <para>
     /// 意図は <see cref="Enqueue"/> でためて <see cref="Advance"/> が順に当てる。Tick を進めて画面が変わった（試合が終わった）フレームは、
-    /// その意図と残りの意図を捨てる（060・073）。クリックは押したときの <see cref="PickVersion"/> と違えば捨てる。版は画面・試合・始点の選択が
+    /// その意図と残りの意図を捨てる（060・073）。クリックは押したときの <see cref="PickVersion"/> と違えば捨てる。版は画面・試合・列車の選択が
     /// 変わるたびに進める（074）。フォーカスを失うと運行中は一時停止にして列を空にし、戻った直後の最初のクリックを捨てる（010）。
     /// </para>
     /// <para>シード：新しい運行は <c>firstSeed</c> から 1 ずつ進めた値、やり直しは同じシード。</para>
@@ -143,6 +146,9 @@ namespace Game.App
         private string _toast = string.Empty;
         private FlowEvents _events;
 
+        /// <summary>Tick の前の各列車の予約（予約から開通したかを知らせるため。試合ごとに作り直す）。</summary>
+        private int[] _bookedBefore = Array.Empty<int>();
+
         public DispatchFlow(RailConfig config, ClockConfig settings, int firstSeed, TrackLayout? layout = null)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
@@ -154,7 +160,7 @@ namespace Game.App
             _settings = settings.Copy();
             _nextSeed = firstSeed;
             _frameBudget = _settings.MaxTicksPerFrame;
-            SelectedSignal = -1;
+            SelectedTrain = -1;
         }
 
         public FlowScreen Screen { get; private set; }
@@ -173,8 +179,8 @@ namespace Game.App
         /// <summary>クリックの受付の版。</summary>
         public int PickVersion { get; private set; }
 
-        /// <summary>選んでいる始点の信号（なければ -1）。</summary>
-        public int SelectedSignal { get; private set; }
+        /// <summary>選んでいる列車（なければ -1）。</summary>
+        public int SelectedTrain { get; private set; }
 
         /// <summary>時計を止めているか（運行中だけ意味を持つ）。</summary>
         public bool Halted { get; private set; }
@@ -316,7 +322,7 @@ namespace Game.App
                     else if (MenuItems > 0) { Choose(MenuIndex, intent.Time); }
                     break;
                 case InputKey.Back:
-                    if (Screen == FlowScreen.Running && SelectedSignal >= 0) { Select(-1); }
+                    if (Screen == FlowScreen.Running && SelectedTrain >= 0) { Select(-1); }
                     else if (Screen == FlowScreen.Running) { SwitchTo(FlowScreen.Paused); }
                     else if (Screen == FlowScreen.Paused) { Resume(intent.Time); }
                     else if (Screen == FlowScreen.HowTo) { SwitchTo(FlowScreen.Title); }
@@ -359,121 +365,80 @@ namespace Game.App
                 case PickTarget.Speed:
                     ChangeSpeed(intent.Value, intent.Time);
                     break;
-                case PickTarget.Signal:
-                    if (Screen == FlowScreen.Running && intent.Value >= 0 && intent.Value < _layout.SignalCount) { PickSignal(intent.Value, intent.Queue); }
+                case PickTarget.Train:
+                    if (Screen == FlowScreen.Running && intent.Value >= 0 && intent.Value < Run!.TrainCount) { PickTrain(intent.Value); }
                     break;
-                case PickTarget.Section:
-                    if (Screen == FlowScreen.Running && intent.Value >= 0 && intent.Value < _layout.SectionCount) { PickSection(intent.Value, intent.Queue); }
+                case PickTarget.Destination:
+                    if (Screen == FlowScreen.Running) { DispatchSelected(intent.Value, intent.Rush); }
                     break;
                 case PickTarget.Cancel:
-                    if (Screen == FlowScreen.Running && intent.Value >= 0 && intent.Value < _layout.SignalCount) { CancelAt(intent.Value); }
+                    if (Screen == FlowScreen.Running && intent.Value >= 0 && intent.Value < Run!.TrainCount) { CancelTrain(intent.Value); }
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Target, "未定義のクリックです。");
             }
         }
 
-        private void PickSignal(int signal, bool queue)
+        private void PickTrain(int train)
         {
-            if (SelectedSignal == signal)
+            if (SelectedTrain == train)
             {
-                Record(CommandKind.Deselect, signal, false, default, default);
+                Record(CommandKind.Deselect, train, -1, false, default, default);
                 Select(-1);
                 return;
             }
 
-            if (SelectedSignal >= 0)
-            {
-                var route = RouteFromSelected(r => r.To == signal);
-                if (route >= 0)
-                {
-                    SetRoute(route, queue);
-                    return;
-                }
-            }
-
-            // 行き先にならない信号：始点に選び直す（出口の境界の信号は始点にならない）。
-            if (_layout.RoutesFrom(signal).Count == 0)
-            {
-                _toast = Texts.NotAStart(_layout, signal);
-                _events |= FlowEvents.Refused;
-                return;
-            }
-
-            Record(CommandKind.Select, signal, false, default, default);
-            Select(signal);
+            Record(CommandKind.Select, train, -1, false, default, default);
+            Select(train);
             _events |= FlowEvents.Selected;
+            _toast = Texts.Selected(Run!, train);
         }
 
-        private void PickSection(int section, bool queue)
+        /// <summary>選んでいる列車に行程を指示する。列車を選んでいなければ命令にしない。</summary>
+        private void DispatchSelected(int itinerary, bool rush)
         {
-            if (SelectedSignal < 0)
+            if (SelectedTrain < 0)
             {
-                _toast = Texts.SelectStartFirst;
+                _toast = Texts.SelectTrainFirst;
                 return;
             }
 
-            var route = RouteFromSelected(r => r.Sections[r.Sections.Count - 1] == section);
-            if (route < 0) { route = RouteFromSelected(r => r.Sections.Contains(section)); }
-            if (route < 0)
-            {
-                Record(CommandKind.SetRoute, -1, queue, new RouteAnswer(RouteResult.UnknownRoute), default);
-                _toast = Texts.NoRouteTo(_layout, SelectedSignal, section);
-                _events |= FlowEvents.Refused;
-                return;
-            }
-
-            SetRoute(route, queue);
-        }
-
-        /// <summary>始点から出る進路のうち条件に合う最初のもの（なければ -1）。</summary>
-        private int RouteFromSelected(Func<Route, bool> match)
-        {
-            foreach (var route in _layout.RoutesFrom(SelectedSignal))
-            {
-                if (match(_layout.RouteAt(route))) { return route; }
-            }
-
-            return -1;
-        }
-
-        private void SetRoute(int route, bool queue)
-        {
             var run = Run!;
-            var answer = run.SetRoute(route, queue);
-            Record(CommandKind.SetRoute, route, queue, answer, default);
-            _toast = Texts.RouteAnswer(run, route, answer);
+            var train = SelectedTrain;
+            var answer = run.Dispatch(train, itinerary, rush);
+            Record(CommandKind.Dispatch, train, itinerary, rush, answer, default);
+            _toast = Texts.DispatchAnswer(run, train, itinerary, answer);
             _events |= answer.Result switch
             {
                 RouteResult.Set => FlowEvents.RouteSet,
-                RouteResult.Queued => FlowEvents.Queued,
+                RouteResult.Booked or RouteResult.Advanced => FlowEvents.Booked,
                 _ => FlowEvents.Refused,
             };
 
-            // 設定・待ちに積めたら選択を外す。拒否なら選んだまま（Shift で積み直せる）。
+            // 受け付けたら選択を外す（次の列車を選べる）。拒否なら選んだまま。
             if (answer.Accepted) { Select(-1); }
         }
 
-        private void CancelAt(int signal)
+        private void CancelTrain(int train)
         {
             var run = Run!;
-            var result = run.Cancel(signal);
-            Record(CommandKind.Cancel, signal, false, default, result);
-            _toast = Texts.CancelAnswer(_layout, signal, result);
-            _events |= result == CancelResult.Queue || result == CancelResult.Route ? FlowEvents.Cancelled : FlowEvents.Refused;
-            if (SelectedSignal >= 0) { Select(-1); }
+            var result = run.Cancel(train);
+            Record(CommandKind.Cancel, train, -1, false, default, result);
+            _toast = Texts.CancelAnswer(run, train, result);
+            _events |= result == CancelResult.Booking || result == CancelResult.Route ? FlowEvents.Cancelled : FlowEvents.Refused;
+            if (SelectedTrain >= 0) { Select(-1); }
         }
 
-        private void Record(CommandKind kind, int value, bool queue, RouteAnswer answer, CancelResult cancel)
+        private void Record(CommandKind kind, int train, int value, bool rush, RouteAnswer answer, CancelResult cancel)
         {
             Executed++;
-            _log.Add(new CommandRecord(Executed, Match, Run?.Tick ?? 0, kind, value, queue, answer, cancel));
+            _log.Add(new CommandRecord(Executed, Match, Run?.Tick ?? 0, kind, train, value, rush, answer, cancel));
         }
 
-        private void Select(int signal)
+        private void Select(int train)
         {
-            if (SelectedSignal == signal) { return; }
-            SelectedSignal = signal;
+            if (SelectedTrain == train) { return; }
+            SelectedTrain = train;
             PickVersion++;
         }
 
@@ -518,6 +483,7 @@ namespace Game.App
             if (seed == _nextSeed) { _nextSeed = unchecked(_nextSeed + 1); }
             Seed = seed;
             Run = new RailRun(_config, _layout, seed);
+            _bookedBefore = new int[Run.TrainCount];
             Match++;
             _logBase = Executed;
             _log.Clear();
@@ -525,7 +491,7 @@ namespace Game.App
             Halted = false;
             _toast = string.Empty;
             _events |= FlowEvents.Started;
-            SelectedSignal = -1;
+            SelectedTrain = -1;
             SwitchTo(FlowScreen.Running);
             PickVersion++;
             Rebase(time);
@@ -579,6 +545,8 @@ namespace Game.App
         private void Step()
         {
             var run = Run!;
+            var booked = _bookedBefore;
+            for (var t = 0; t < booked.Length; t++) { booked[t] = run.BookingOf(t); }
             run.Step();
             foreach (var e in run.Events)
             {
@@ -588,13 +556,20 @@ namespace Game.App
                     RailEventKind.Arrived => FlowEvents.Arrived,
                     RailEventKind.Departed => FlowEvents.Departed,
                     RailEventKind.Exited => FlowEvents.Exited,
-                    RailEventKind.RouteSet when e.Queued => FlowEvents.RouteSet,
+                    RailEventKind.RouteSet when e.FromBooking => FlowEvents.RouteSet,
                     RailEventKind.Won => FlowEvents.Won,
                     RailEventKind.Deadlock or RailEventKind.Timeout => FlowEvents.Lost,
                     _ => FlowEvents.None,
                 };
-                if (e.Kind == RailEventKind.RouteSet && e.Queued) { _toast = Texts.QueuedRouteSet(run, e.Value); }
             }
+
+            for (var t = 0; t < booked.Length; t++)
+            {
+                if (booked[t] >= 0 && run.BookingOf(t) < 0 && run.Status == RunStatus.Running && OpenedFromBooking(run, t)) { _toast = Texts.BookingOpened(run, t, booked[t]); }
+            }
+
+            // 選んでいる列車が退場したら選択を外す（行き先の印を出す相手がいない）。
+            if (SelectedTrain >= 0 && run.TrainAt(SelectedTrain).Phase == TrainPhase.Exited) { Select(-1); }
 
             if (run.Status != RunStatus.Running)
             {
@@ -603,11 +578,21 @@ namespace Game.App
             }
         }
 
+        private static bool OpenedFromBooking(RailRun run, int train)
+        {
+            foreach (var e in run.Events)
+            {
+                if (e.Kind == RailEventKind.RouteSet && e.FromBooking && e.Train == train) { return true; }
+            }
+
+            return false;
+        }
+
         private void SwitchTo(FlowScreen screen)
         {
             if (Screen == screen) { return; }
             Screen = screen;
-            if (screen != FlowScreen.Running) { SelectedSignal = -1; }
+            if (screen != FlowScreen.Running) { SelectedTrain = -1; }
             MenuIndex = 0;
             PickVersion++;
             _events |= FlowEvents.ScreenChanged;

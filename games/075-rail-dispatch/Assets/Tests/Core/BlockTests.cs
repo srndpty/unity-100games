@@ -15,7 +15,7 @@ namespace Game.Core.Tests
             Assert.That(run.SetRoute(TestKit.Route("W>-A1")).Result, Is.EqualTo(RouteResult.Set));
             var hash = run.Hash();
             var version = run.Version;
-            Assert.That(run.SetRoute(TestKit.Route("W>-A2"), queue: true).Result, Is.EqualTo(RouteResult.AlreadySet), "同じ信号からは 1 つだけ（待ちにも積まない）");
+            Assert.That(run.SetRoute(TestKit.Route("W>-A2")).Result, Is.EqualTo(RouteResult.AlreadySet), "同じ信号からは 1 つだけ");
             Assert.That(run.SetRoute(TestKit.Route("W>-A1")).Result, Is.EqualTo(RouteResult.AlreadySet), "同じ進路の二重の設定");
             Assert.That(run.Hash(), Is.EqualTo(hash));
             Assert.That(run.Version, Is.EqualTo(version));
@@ -61,7 +61,7 @@ namespace Game.Core.Tests
                 r => TestKit.SignalOf(r, 0) == TestKit.Signal("L2E") && r.TrainAt(0).Body.Count == 1 && r.TrainAt(1).AtStop && r.TrainAt(1).NextStation == 2), Is.True);
 
             var hash = run.Hash();
-            var answer = run.SetRoute(TestKit.Route("C1W-L2W"), queue: false);
+            var answer = run.SetRoute(TestKit.Route("C1W-L2W"));
             Assert.That(answer.Result, Is.EqualTo(RouteResult.OpposingDirection));
             Assert.That(answer.Section, Is.EqualTo(TestKit.Section("L2a")));
             Assert.That(answer.Train, Is.EqualTo(0));
@@ -137,13 +137,21 @@ namespace Game.Core.Tests
                 {
                     for (var t = 0; t < run.TrainCount; t++)
                     {
-                        var signal = TestKit.SignalOf(run, t);
+                        var signal = run.SignalAhead(t);
                         if (signal < 0 || !random.Chance(30)) { continue; }
-                        var routes = run.Layout.RoutesFrom(signal);
-                        run.SetRoute(routes[random.Next(routes.Count)], random.Chance(50));
+                        if (random.Chance(50))
+                        {
+                            var routes = run.Layout.RoutesFrom(signal);
+                            if (routes.Count > 0) { run.SetRoute(routes[random.Next(routes.Count)]); }
+                        }
+                        else
+                        {
+                            var itineraries = run.Layout.ItinerariesFrom(signal);
+                            if (itineraries.Count > 0) { run.Dispatch(t, itineraries[random.Next(itineraries.Count)], random.Chance(30)); }
+                        }
                     }
 
-                    if (random.Chance(3)) { run.Cancel(random.Next(run.Layout.SignalCount)); }
+                    if (random.Chance(3)) { run.Cancel(random.Next(run.TrainCount)); }
                     run.Step();
                     TestKit.AssertInvariants(run);
                 }

@@ -14,7 +14,7 @@ namespace Game.Unity.Tests
 {
     /// <summary>
     /// 実シーンの PlayMode テスト。<c>Time.timeScale = 0</c> で実時間を止め、運行の Tick はテストから進める（015）。
-    /// 入力は仮想キーボードと仮想マウスから送り（信号は灯の画面の点、HUD はパネルの座標の要素の位置）、確かめたい処理をテスト側から呼ばない（013）。
+    /// 入力は仮想キーボードと仮想マウスから送り（列車は体・札・表の行、行き先は◆の画面の点、HUD はパネルの座標の要素の位置）、確かめたい処理をテスト側から呼ばない（013）。
     /// </summary>
     public sealed class TansenSceneTests
     {
@@ -96,7 +96,7 @@ namespace Game.Unity.Tests
             yield return ClickScreen(at!.Value);
         }
 
-        private IEnumerator ClickSignal(int signal, bool shift = false)
+        private IEnumerator ClickWithShift(Vector2 screen, bool shift, bool right = false)
         {
             if (shift)
             {
@@ -104,9 +104,41 @@ namespace Game.Unity.Tests
                 yield return null;
             }
 
-            yield return _mouse.Click(_game.ScreenOfSignal(signal));
+            yield return _mouse.Click(screen, right);
             if (shift) { _keyboard.Hold(); }
             yield return Frames(2);
+        }
+
+        /// <summary>列車の体をクリックする。</summary>
+        private IEnumerator ClickTrain(int train, bool right = false)
+        {
+            var at = _game.ScreenOfTrain(train);
+            Assert.That(at, Is.Not.Null, "列車が線路の上にいる");
+            yield return ClickWithShift(at!.Value, false, right);
+        }
+
+        /// <summary>選んだ列車の行き先の◆をクリックする。</summary>
+        private IEnumerator ClickMarker(int itinerary, bool shift = false) => ClickWithShift(_game.ScreenOfMarker(itinerary), shift);
+
+        /// <summary>操縦役で進め、照合の済んだフレームで <paramref name="find"/> が場面を返すまで進める。</summary>
+        private int PilotUntil(Dispatcher pilot, System.Func<RailRun, int> find)
+        {
+            for (var i = 0; i < 4000 && Flow.Screen == FlowScreen.Running; i++)
+            {
+                var sent = pilot.Sent;
+                pilot.Step();
+                Flow.Advance(double.NaN);
+                if (pilot.Sent == sent && pilot.Sent == pilot.Verified && find(Run) is var found and >= 0)
+                {
+                    _game.Render();
+                    return found;
+                }
+
+                Flow.StepTick();
+            }
+
+            Assert.Fail("場面に届かない");
+            return -1;
         }
 
         /// <summary>タイトルの「はじめる」→ 遊び方を Enter で閉じて運行へ。</summary>
@@ -133,37 +165,47 @@ namespace Game.Unity.Tests
         /// <summary>色の一致。LineRenderer の色は 8 ビットの Gradient に丸めて保存されるので、1/255 の差を許す。</summary>
         private static bool Same(Color a, Color b) => Mathf.Abs(a.r - b.r) < 0.003f && Mathf.Abs(a.g - b.g) < 0.003f && Mathf.Abs(a.b - b.b) < 0.003f && Mathf.Abs(a.a - b.a) < 0.003f;
 
-        /// <summary>セクション・信号・列車の描画が Core の状態と一致するか（一致すれば null）。</summary>
+        /// <summary>セクション・信号・列車・光・行き先の◆の描画が Core の状態と一致するか（一致すれば null）。</summary>
         private string? DrawMismatch()
         {
             var layout = Flow.Layout;
             var run = Run;
             for (var s = 0; s < layout.SectionCount; s++)
             {
-                var expected = run.IsOccupied(s) ? TansenStage.OccupiedColor : run.OwnerOf(s) >= 0 ? TansenStage.ReservedColor : TansenStage.FreeColor;
-                var pending = false;
-                for (var g = 0; g < layout.SignalCount; g++)
+                var booked = false;
+                for (var t = 0; t < run.TrainCount; t++)
                 {
-                    if (run.PendingAt(g) >= 0 && layout.RouteAt(run.PendingAt(g)).Sections.Contains(s)) { pending = true; }
+                    var b = run.BookingOf(t);
+                    if (b < 0) { continue; }
+                    foreach (var r in layout.ItineraryAt(b).Routes) { booked |= layout.RouteAt(r).Sections.Contains(s); }
                 }
 
-                if (!run.IsOccupied(s) && run.OwnerOf(s) < 0 && pending) { expected = TansenStage.PendingColor; }
+                var expected = run.IsOccupied(s) ? TansenStage.OccupiedColor : run.OwnerOf(s) >= 0 ? TansenStage.ReservedColor : booked ? TansenStage.BookedColor : TansenStage.FreeColor;
                 if (!Same(Stage.Sections[s].startColor, expected)) { return $"Tick {run.Tick} セクション {layout.SectionAt(s).Name} の色 {Stage.Sections[s].startColor} ≠ {expected}"; }
             }
 
             for (var g = 0; g < layout.SignalCount; g++)
             {
-                var exit = layout.RoutesFrom(g).Count == 0;
-                var lamp = exit ? TansenStage.ExitLamp : run.AspectOf(g) == Aspect.Proceed ? TansenStage.ProceedLamp : TansenStage.StopLamp;
+                var shown = layout.RoutesFrom(g).Count > 0;
+                if (Stage.Lamps[g].enabled != shown || Stage.Plates[g].enabled != shown) { return $"信号 {layout.SignalAt(g).Name} の表示"; }
+                if (!shown) { continue; }
+                var lamp = run.AspectOf(g) == Aspect.Proceed ? TansenStage.ProceedLamp : TansenStage.StopLamp;
                 if (!Same(Stage.Lamps[g].color, lamp)) { return $"Tick {run.Tick} 信号 {layout.SignalAt(g).Name} の灯"; }
+                if (Stage.Lamps[g].flipX != (layout.SignalAt(g).Heading == Heading.West)) { return $"信号 {layout.SignalAt(g).Name} の向き"; }
             }
 
             var points = new Vector3[TansenStage.MaxTrainPoints];
+            var selected = Flow.SelectedTrain;
             for (var t = 0; t < RailConfig.MaxTrains; t++)
             {
                 var running = t < run.TrainCount && run.TrainAt(t).Phase == TrainPhase.Running && run.TrainAt(t).Body.Count > 0;
                 if (Stage.Trains[t].enabled != running || Stage.Heads[t].enabled != running) { return $"Tick {run.Tick} 列車 {t} の表示"; }
-                if (!running) { continue; }
+                if (!running)
+                {
+                    if (Stage.Glows[t].enabled) { return $"Tick {run.Tick} 線路の上にいない列車 {t} が光る"; }
+                    continue;
+                }
+
                 var n = TansenStage.BodyPoints(layout, run.TrainAt(t), points);
                 if (Stage.Trains[t].positionCount != n) { return $"Tick {run.Tick} 列車 {t} の点の数"; }
                 for (var i = 0; i < n; i++)
@@ -171,79 +213,110 @@ namespace Game.Unity.Tests
                     if ((Stage.Trains[t].GetPosition(i) - points[i]).sqrMagnitude > 1e-6f) { return $"Tick {run.Tick} 列車 {t} の点 {i}"; }
                 }
 
-                // 先頭は時刻表の頭のセクションの上にある
-                var head = TansenStage.HitSection(layout, Stage.Heads[t].transform.position);
-                if (head < 0) { return $"Tick {run.Tick} 列車 {t} の先頭が線路の上にない"; }
+                // 先頭は線路の上にある
+                if (TansenStage.HitSection(layout, Stage.Heads[t].transform.position) < 0) { return $"Tick {run.Tick} 列車 {t} の先頭が線路の上にない"; }
+
+                // 選んだ列車は黄、指示待ちは薄い白で光る
+                var glow = t == selected ? TansenStage.SelectedGlow : Orders.NeedsOrder(run, t) ? TansenStage.WaitingGlow : Color.clear;
+                if (Stage.Glows[t].enabled != glow.a > 0f) { return $"Tick {run.Tick} 列車 {t} の光の有無"; }
+                if (glow.a > 0f && !Same(Stage.Glows[t].startColor, glow)) { return $"Tick {run.Tick} 列車 {t} の光の色"; }
+            }
+
+            // 行き先の◆は選んだ列車の行き先にだけ出て、緑（今開通）・橙（予約）
+            var sections = TansenStage.MarkerSections(layout);
+            for (var m = 0; m < sections.Length; m++)
+            {
+                var itinerary = -1;
+                if (selected >= 0)
+                {
+                    foreach (var i in Orders.Destinations(run, selected))
+                    {
+                        if (layout.ItineraryAt(i).End == sections[m]) { itinerary = i; }
+                    }
+                }
+
+                if (Stage.Markers[m].enabled != itinerary >= 0) { return $"Tick {run.Tick} {layout.SectionAt(sections[m]).Name} の◆の有無"; }
+                if (itinerary < 0) { continue; }
+                var color = run.CheckItinerary(selected, itinerary).Result == RouteResult.Set ? TansenStage.MarkerClear : TansenStage.MarkerBook;
+                if (!Same(Stage.Markers[m].color, color)) { return $"Tick {run.Tick} {layout.SectionAt(sections[m]).Name} の◆の色"; }
+                if (Hud.MarkerTag(m).resolvedStyle.display != DisplayStyle.Flex) { return $"{layout.SectionAt(sections[m]).Name} の◆の札が出ない"; }
             }
 
             return null;
         }
 
         [UnityTest]
-        public IEnumerator ClickingAStartSignalShowsDestinationsAndTheDestinationSetsTheRoute()
+        public IEnumerator ClickingATrainShowsTheDestinationsAndAMarkerOpensTheWholeItinerary()
         {
             yield return Begin();
-            StepUntil(() => Run.SignalAhead(0) >= 0);
-            var start = Run.SignalAhead(0);
-            yield return ClickSignal(start);
-            Assert.That(Flow.SelectedSignal, Is.EqualTo(start));
-            Assert.That(Stage.Rings[start].enabled, Is.True);
-            Assert.That(Same(Stage.Rings[start].color, TansenStage.SelectedRing), Is.True, "始点は黄の輪");
-            var route = Flow.Layout.RouteAt(Flow.Layout.RoutesFrom(start)[0]);
-            foreach (var r in Flow.Layout.RoutesFrom(start))
+            StepUntil(() => Orders.NeedsOrder(Run, 0));
+            yield return Frames(1);
+            Assert.That(Hud.TrainTag(0).text, Does.Contain("指示待ち"));
+            Assert.That(Hud.OrderText(0), Does.Contain("指示待ち"));
+            Assert.That(Stage.Glows[0].enabled, Is.True, "指示待ちの列車は光る");
+            Assert.That(DrawMismatch(), Is.Null);
+
+            yield return ClickTrain(0);
+            Assert.That(Flow.SelectedTrain, Is.EqualTo(0), "列車の体のクリックで選ぶ");
+            Assert.That(Same(Stage.Glows[0].startColor, TansenStage.SelectedGlow), Is.True, "選んだ列車は黄に光る");
+            Assert.That(Hud.RowHighlighted(0), Is.True, "表の行も明るくなる");
+            var destinations = Orders.Destinations(Run, 0);
+            Assert.That(destinations.Count, Is.GreaterThan(0));
+            Assert.That(DrawMismatch(), Is.Null);
+            var sections = TansenStage.MarkerSections(Flow.Layout);
+            var itinerary = destinations[0];
+            var tag = Hud.MarkerTag(System.Array.IndexOf(sections, Flow.Layout.ItineraryAt(itinerary).End));
+            Assert.That(tag.text, Does.StartWith(Texts.DestinationTag(Flow.Layout, itinerary)), "◆の札に番線の名前");
+
+            var signal = Run.SignalAhead(0);
+            yield return ClickMarker(itinerary);
+            Assert.That(Flow.SelectedTrain, Is.EqualTo(-1), "指示したら選択が外れる");
+            Assert.That(Run.AspectOf(signal), Is.EqualTo(Aspect.Proceed), "信号が進行");
+            foreach (var r in Flow.Layout.ItineraryAt(itinerary).Routes)
             {
-                var to = Flow.Layout.RouteAt(r).To;
-                Assert.That(Stage.Rings[to].enabled && Same(Stage.Rings[to].color, TansenStage.CandidateRing), Is.True, "行き先の候補は水色の輪");
+                foreach (var s in Flow.Layout.RouteAt(r).Sections) { Assert.That(Run.OwnerOf(s), Is.EqualTo(0), "行程の全ての進路を一度に開く"); }
             }
 
-            yield return ClickSignal(route.To);
-            Assert.That(Run.RouteSetAt(start), Is.EqualTo(route.Id), "クリックで進路が開く");
-            Assert.That(Flow.SelectedSignal, Is.EqualTo(-1));
-            foreach (var s in route.Sections) { Assert.That(Same(Stage.Sections[s].startColor, TansenStage.ReservedColor), Is.True, "予約したセクションは緑"); }
-            Assert.That(Same(Stage.Lamps[start].color, TansenStage.ProceedLamp), Is.True, "信号が進行");
             Assert.That(_game.NoticeGood, Is.True);
             Assert.That(Hud.NoticeText, Is.EqualTo(_game.Notice).And.Not.Empty);
+            Assert.That(DrawMismatch(), Is.Null);
 
-            // 右クリックで取り消す（列車がまだ入っていない）
-            yield return ClickScreen(_game.ScreenOfSignal(start), right: true);
-            Assert.That(Run.RouteSetAt(start), Is.EqualTo(-1), "右クリックで取り消す");
-            Assert.That(Same(Stage.Lamps[start].color, TansenStage.StopLamp), Is.True);
+            // 右クリックで取り消す（列車がまだ入っていない進路）
+            yield return ClickTrain(0, right: true);
+            Assert.That(Run.AspectOf(signal), Is.EqualTo(Aspect.Stop), "右クリックで取り消す");
             Assert.That(DrawMismatch(), Is.Null);
         }
 
         [UnityTest]
-        public IEnumerator AConflictShowsTheReasonAndShiftClickQueuesTheRoute()
+        public IEnumerator ABlockedDestinationIsBookedInOrangeAndOpensWhenTheTrackIsFree()
         {
             yield return Begin();
             var pilot = new Dispatcher(Flow);
-            var route = -1;
-            for (var i = 0; i < 2000 && route < 0; i++)
-            {
-                var sent = pilot.Sent;
-                pilot.Step();
-                Flow.Advance(double.NaN);
-                if (pilot.Sent == sent && pilot.Sent == pilot.Verified && Run.Tick >= Showcase.ConflictFrom) { route = Showcase.BlockedRoute(Run, Showcase.ConflictTrain); }
-                if (route < 0) { Flow.StepTick(); }
-            }
+            var itinerary = PilotUntil(pilot, run => run.Tick >= Showcase.ConflictFrom ? Showcase.BlockedItinerary(run, Showcase.ConflictTrain) : -1);
+            yield return Frames(1);
 
-            Assert.That(route, Is.GreaterThanOrEqualTo(0), "競合の場面に届く");
-            var r = Flow.Layout.RouteAt(route);
-            var expected = Texts.RouteAnswer(Run, route, Run.CheckRoute(route));
-            if (Flow.SelectedSignal != r.From) { yield return ClickSignal(r.From); }
-            yield return ClickSignal(r.To);
-            Assert.That(Run.RouteSetAt(r.From), Is.EqualTo(-1), "競合する進路は開かない");
-            Assert.That(Hud.NoticeText, Is.EqualTo(expected), "拒否の理由が HUD に出る");
-            Assert.That(_game.NoticeGood, Is.False);
+            // 札のクリックでも選べる
+            var at = _game.ScreenOfTag(Showcase.ConflictTrain);
+            Assert.That(at, Is.Not.Null, "列車の札が見えている");
+            yield return ClickScreen(at!.Value);
+            Assert.That(Flow.SelectedTrain, Is.EqualTo(Showcase.ConflictTrain), "札のクリックで選ぶ");
+            var m = System.Array.IndexOf(TansenStage.MarkerSections(Flow.Layout), Flow.Layout.ItineraryAt(itinerary).End);
+            Assert.That(Same(Stage.Markers[m].color, TansenStage.MarkerBook), Is.True, "開けない行き先は橙の◆");
+            Assert.That(Hud.MarkerTag(m).text, Does.Contain("予約"));
 
-            if (Flow.SelectedSignal != r.From) { yield return ClickSignal(r.From); }
-            yield return ClickSignal(r.To, shift: true);
-            Assert.That(Run.PendingAt(r.From), Is.EqualTo(route), "Shift ＋ クリックで待ちに積む");
-            Assert.That(Same(Stage.Rings[r.From].color, TansenStage.PendingRing) && Stage.Rings[r.From].enabled, Is.True, "待ちの信号は橙の輪");
+            yield return ClickMarker(itinerary);
+            var record = Flow.Find(Flow.Executed)!.Value;
+            Assert.That(record.Answer.Result, Is.EqualTo(RouteResult.Booked), record.ToString());
+            Assert.That(Run.BookingOf(Showcase.ConflictTrain), Is.EqualTo(itinerary), "予約になる");
+            Assert.That(Hud.NoticeText, Is.EqualTo(Texts.DispatchAnswer(Run, Showcase.ConflictTrain, itinerary, record.Answer)).And.Contain(Texts.Train(Run, record.Answer.Train)), "理由（使っている列車）が知らせに出る");
+            Assert.That(Hud.OrderText(Showcase.ConflictTrain), Does.StartWith("予約："));
+            Assert.That(Hud.TrainTag(Showcase.ConflictTrain).text, Does.Contain("予約中"));
             Assert.That(DrawMismatch(), Is.Null);
 
-            // 解放で開く
-            StepUntil(() => Run.RouteSetAt(r.From) == route);
-            Assert.That(Stage.Rings[r.From].enabled, Is.False);
+            // 操縦役が他の列車を進め、空いた Tick に一度に開く
+            PilotUntil(pilot, run => run.BookingOf(Showcase.ConflictTrain) < 0 ? 0 : -1);
+            yield return Frames(1);
+            Assert.That(Hud.NoticeText, Does.Contain("開通"));
             Assert.That(DrawMismatch(), Is.Null);
         }
 
@@ -280,25 +353,17 @@ namespace Game.Unity.Tests
         {
             yield return Begin();
             var forgetful = new Dispatcher(Flow, Showcase.Forget(Showcase.ForgetStation));
-            var sentInto = false;
+            var itinerary = PilotUntil(forgetful, Showcase.CarelessItinerary);
+            yield return ClickTrain(Showcase.CarelessTrain);
+            yield return ClickMarker(itinerary, shift: true);
+            var record = Flow.Find(Flow.Executed)!.Value;
+            Assert.That(record.Rush && record.Answer.Result == RouteResult.Advanced, Is.True, "Shift ＋ クリックは急ぎ：" + record);
+            Assert.That(Run.BookingOf(Showcase.CarelessTrain), Is.GreaterThanOrEqualTo(0), "残りは予約");
+            var sentInto = true;
             for (var i = 0; i < 4000 && Flow.Screen == FlowScreen.Running; i++)
             {
-                var sent = forgetful.Sent;
                 forgetful.Step();
                 Flow.Advance(double.NaN);
-                if (!sentInto && forgetful.Sent == sent && forgetful.Sent == forgetful.Verified)
-                {
-                    var route = Showcase.CarelessRoute(Run);
-                    if (route >= 0)
-                    {
-                        var r = Flow.Layout.RouteAt(route);
-                        if (Flow.SelectedSignal != r.From) { yield return ClickSignal(r.From); }
-                        yield return ClickSignal(r.To);
-                        Assert.That(Run.RouteSetAt(r.From), Is.EqualTo(route), "連動は単線へ送る進路を受け付ける");
-                        sentInto = true;
-                    }
-                }
-
                 if (Flow.Screen == FlowScreen.Running) { Flow.StepTick(); }
             }
 
@@ -357,18 +422,31 @@ namespace Game.Unity.Tests
                 Flow.StepTick();
             }
 
+            // 列車を選んで◆を出したまま戻る
+            StepUntil(() => Orders.NeedsOrder(Run, 1));
+            yield return ClickTrain(1);
+            Assert.That(Flow.SelectedTrain, Is.EqualTo(1));
+            yield return Press(Key.Escape);
+            Assert.That(Flow.SelectedTrain, Is.EqualTo(-1), "Esc はまず選択を外す");
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Running));
             yield return Press(Key.Escape);
             yield return ClickMenu(DispatchFlow.PauseTitle);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
             yield return Frames(2);
             for (var s = 0; s < Stage.Sections.Length; s++) { Assert.That(Same(Stage.Sections[s].startColor, TansenStage.FreeColor), Is.True, "セクションは空きの色"); }
-            for (var g = 0; g < lamps.Length; g++)
+            for (var g = 0; g < lamps.Length; g++) { Assert.That(Same(Stage.Lamps[g].color, lamps[g]), Is.True, "信号は起動直後と同じ"); }
+            for (var t = 0; t < Stage.Trains.Length; t++)
             {
-                Assert.That(Same(Stage.Lamps[g].color, lamps[g]), Is.True, "信号は起動直後と同じ");
-                Assert.That(Stage.Rings[g].enabled, Is.False);
+                Assert.That(Stage.Trains[t].enabled || Stage.Heads[t].enabled || Stage.Glows[t].enabled, Is.False, "列車は描かない");
+                Assert.That(Hud.TrainTag(t).resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "列車の札を残さない");
             }
 
-            for (var t = 0; t < Stage.Trains.Length; t++) { Assert.That(Stage.Trains[t].enabled || Stage.Heads[t].enabled, Is.False, "列車は描かない"); }
+            for (var m = 0; m < Stage.Markers.Length; m++)
+            {
+                Assert.That(Stage.Markers[m].enabled, Is.False, "◆を残さない");
+                Assert.That(Hud.MarkerTag(m).resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            }
+
             foreach (var a in Stage.Arrows) { Assert.That(a.enabled, Is.False); }
             Assert.That(Hud.Root.Q("title").resolvedStyle.display, Is.EqualTo(title));
             Assert.That(Hud.NoticeText, Is.Empty, "前の試合の知らせを残さない");
@@ -394,12 +472,35 @@ namespace Game.Unity.Tests
                 Assert.That(Hud.StateText(t), Does.Contain(Texts.Train(Run, t)));
             }
 
-            // 線路は HUD の帯と表に隠れない：全ての信号の灯がパネルの外（クリックできる位置）にある
+            // 線路は HUD の帯と表に隠れない：全ての信号と行き先の◆がパネルの外（クリックできる位置）にある
             for (var g = 0; g < Flow.Layout.SignalCount; g++)
             {
-                var p = _game.PanelPoint(_game.ScreenOfSignal(g));
+                var p = _game.PanelPoint(_game.ViewCamera.WorldToScreenPoint(TansenStage.SignalWorld(Flow.Layout, g)));
                 Assert.That(p, Is.Not.Null);
                 Assert.That(Hud.Covers(p!.Value, FlowScreen.Running), Is.False, $"信号 {Flow.Layout.SignalAt(g).Name} が HUD に隠れない");
+            }
+
+            foreach (var section in TansenStage.MarkerSections(Flow.Layout))
+            {
+                var p = _game.PanelPoint(_game.ViewCamera.WorldToScreenPoint(TansenStage.MarkerWorld(Flow.Layout, section)));
+                Assert.That(Hud.Covers(p!.Value, FlowScreen.Running), Is.False, $"{Flow.Layout.SectionAt(section).Name} の◆が HUD に隠れない");
+            }
+
+            // 表の行のクリックで選び、右クリックで予約を取り消す
+            StepUntil(() => Orders.NeedsOrder(Run, 0));
+            var row = _game.ScreenOfRow(0);
+            Assert.That(row, Is.Not.Null);
+            yield return ClickScreen(row!.Value);
+            Assert.That(Flow.SelectedTrain, Is.EqualTo(0), "表の行のクリックで選ぶ");
+            Assert.That(Hud.RowHighlighted(0) && !Hud.RowHighlighted(1), Is.True);
+
+            // 列車の札は信号の台座に重ならない（入線した直後の、最初の信号の手前）
+            var tag = Hud.TrainTag(0).worldBound;
+            for (var g = 0; g < Flow.Layout.SignalCount; g++)
+            {
+                if (!TansenStage.ShowsSignal(Flow.Layout, g)) { continue; }
+                var p = _game.PanelPoint(_game.ViewCamera.WorldToScreenPoint(TansenStage.SignalWorld(Flow.Layout, g)))!.Value;
+                Assert.That(tag.Contains(p), Is.False, $"列車の札が信号 {Flow.Layout.SignalAt(g).Name} に重ならない");
             }
         }
 

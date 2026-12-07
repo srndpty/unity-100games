@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using Game.App;
 using Game.Core;
 using UnityEngine;
@@ -7,53 +8,60 @@ using UnityEngine;
 namespace Game.Unity
 {
     /// <summary>
-    /// 路線の描画（Prefab）。セクションごとの線（LineRenderer。両端を少し縮めて閉塞の継ぎ目を見せる）、単線区間の向きの矢印、信号の灯と輪、
-    /// 列車の帯と先頭の矢印を、描画順を分けた部品で持つ。部品の位置は Core の模式図から <see cref="SectionLine"/>・<see cref="SignalWorld"/>・<see cref="ArrowWorld"/>
+    /// 路線の描画（Prefab）。セクションごとの線（LineRenderer。両端を少し縮めて閉塞の継ぎ目を見せる）、単線区間の向きの矢印、
+    /// 信号（台座と向きの三角の灯。表示だけでクリックしない）、列車の帯と先頭の矢印と光（選択・指示待ち）、行き先の印（番線と出口の上の◆）を、
+    /// 描画順を分けた部品で持つ。部品の位置は Core の模式図から <see cref="SectionLine"/>・<see cref="SignalWorld"/>・<see cref="ArrowWorld"/>・<see cref="MarkerWorld"/>
     /// で決め、Prefab に置いてある（プレイ前から Scene ビューで見える）。照合（<see cref="Mismatch"/>）は同じ関数の値と比べる（027）。
     /// 毎フレーム Flow の状態をそのまま描く（補間しない）。
     /// <list type="bullet">
-    /// <item>セクションの色：列車が占有＝赤、予約＝緑、待ちの進路＝橙、空き＝灰。</item>
-    /// <item>信号の灯：進行＝緑、停止＝赤、出口の境界＝灰。輪：選んだ始点＝黄、待ちの進路がある＝橙、選んだ始点から行ける行き先＝水色。</item>
+    /// <item>セクションの色：列車が占有＝赤、開通（進路の予約）＝緑、行程の予約（空いたら開通）＝橙、空き＝灰。</item>
+    /// <item>信号の灯：進行＝緑、停止＝赤。三角は列車の進む向き。出口の境界の信号は出さない。</item>
+    /// <item>列車の光：選んだ列車＝黄、指示待ちの列車＝白（薄い）。</item>
+    /// <item>行き先の印：選んだ列車の行き先ごとに、今開通できる＝緑、他の列車のせいで予約になる＝橙。</item>
     /// </list>
     /// </summary>
     public sealed class TansenStage : MonoBehaviour
     {
         public const int TrackOrder = 1;
         public const int ArrowOrder = 2;
-        public const int TrainOrder = 3;
-        public const int HeadOrder = 4;
-        public const int RingOrder = 5;
-        public const int LampOrder = 6;
+        public const int GlowOrder = 3;
+        public const int TrainOrder = 4;
+        public const int HeadOrder = 5;
+        public const int MarkerOrder = 6;
+        public const int PlateOrder = 7;
+        public const int LampOrder = 8;
 
         public const float TrackWidth = 0.09f;
         public const float TrainWidth = 0.2f;
+        public const float GlowWidth = 0.44f;
 
         /// <summary>閉塞の継ぎ目として、セクションの線の両端を縮める長さ。</summary>
         public const float JointGap = 0.035f;
 
-        /// <summary>信号の灯の、セクションの端からの位置（進行方向の手前へ・線路の脇へ）。</summary>
-        public const float SignalBack = 0.12f;
+        /// <summary>信号の位置の、セクションの端からの距離（進行方向の手前へ・線路の脇へ）。</summary>
+        public const float SignalBack = 0.14f;
 
-        public const float SignalSide = 0.22f;
+        public const float SignalSide = 0.24f;
 
         /// <summary>単線の向きの矢印の、線路からの高さ。</summary>
         public const float ArrowRise = 0.34f;
 
-        public const float SignalPickRadius = 0.16f;
+        public const float MarkerPickRadius = 0.3f;
+        public const float TrainPickRadius = 0.22f;
         public const float SectionPickRadius = 0.15f;
         public const int MaxTrainPoints = 32;
 
         public static readonly Color FreeColor = new(0.42f, 0.46f, 0.54f, 1f);
         public static readonly Color ReservedColor = new(0.30f, 0.86f, 0.46f, 1f);
         public static readonly Color OccupiedColor = new(0.92f, 0.30f, 0.28f, 1f);
-        public static readonly Color PendingColor = new(0.96f, 0.68f, 0.22f, 1f);
+        public static readonly Color BookedColor = new(0.96f, 0.64f, 0.20f, 1f);
         public static readonly Color ProceedLamp = new(0.36f, 1f, 0.50f, 1f);
         public static readonly Color StopLamp = new(1f, 0.30f, 0.26f, 1f);
-        public static readonly Color ExitLamp = new(0.55f, 0.58f, 0.64f, 1f);
-        public static readonly Color SelectedRing = new(1f, 0.88f, 0.30f, 1f);
-        public static readonly Color PendingRing = new(0.96f, 0.62f, 0.18f, 1f);
-        public static readonly Color CandidateRing = new(0.40f, 0.85f, 1f, 1f);
         public static readonly Color ArrowColor = new(0.30f, 0.86f, 0.46f, 0.9f);
+        public static readonly Color SelectedGlow = new(1f, 0.88f, 0.30f, 0.75f);
+        public static readonly Color WaitingGlow = new(1f, 1f, 1f, 0.3f);
+        public static readonly Color MarkerClear = new(0.36f, 0.94f, 0.50f, 1f);
+        public static readonly Color MarkerBook = new(0.98f, 0.66f, 0.20f, 1f);
 
         /// <summary>列車の色（橙・空色・桃・黄緑）。HUD の表と同じ。</summary>
         public static readonly Color[] TrainColors =
@@ -63,29 +71,33 @@ namespace Game.Unity
 
         [SerializeField] private LineRenderer[] _sections = Array.Empty<LineRenderer>();
         [SerializeField] private SpriteRenderer[] _arrows = Array.Empty<SpriteRenderer>();
+        [SerializeField] private SpriteRenderer[] _plates = Array.Empty<SpriteRenderer>();
         [SerializeField] private SpriteRenderer[] _lamps = Array.Empty<SpriteRenderer>();
-        [SerializeField] private SpriteRenderer[] _rings = Array.Empty<SpriteRenderer>();
+        [SerializeField] private LineRenderer[] _glows = Array.Empty<LineRenderer>();
         [SerializeField] private LineRenderer[] _trains = Array.Empty<LineRenderer>();
         [SerializeField] private SpriteRenderer[] _heads = Array.Empty<SpriteRenderer>();
+        [SerializeField] private SpriteRenderer[] _markers = Array.Empty<SpriteRenderer>();
 
         private readonly Vector3[] _points = new Vector3[MaxTrainPoints];
-        private bool[] _pending = Array.Empty<bool>();
         private Heading[] _headings = Array.Empty<Heading>();
+        private int[] _markerSections = Array.Empty<int>();
 
         public LineRenderer[] Sections => _sections;
 
         public SpriteRenderer[] Arrows => _arrows;
 
+        public SpriteRenderer[] Plates => _plates;
+
         public SpriteRenderer[] Lamps => _lamps;
 
-        public SpriteRenderer[] Rings => _rings;
+        public LineRenderer[] Glows => _glows;
 
         public LineRenderer[] Trains => _trains;
 
         public SpriteRenderer[] Heads => _heads;
 
-        /// <summary>最後に描いた列車の先頭のワールドの点（線路の上にいなければ null）。</summary>
-        public Vector3? HeadWorld(int train) => train >= 0 && train < _heads.Length && _heads[train].enabled ? _heads[train].transform.position : null;
+        /// <summary>行き先の印（<see cref="MarkerSections"/> の順）。</summary>
+        public SpriteRenderer[] Markers => _markers;
 
         private void Awake()
         {
@@ -94,6 +106,7 @@ namespace Game.Unity
             block.SetColor("_RendererColor", Color.white);
             block.SetVector("_Flip", Vector4.one);
             foreach (var lr in _sections) { lr.SetPropertyBlock(block); }
+            foreach (var lr in _glows) { lr.SetPropertyBlock(block); }
             foreach (var lr in _trains) { lr.SetPropertyBlock(block); }
         }
 
@@ -104,6 +117,19 @@ namespace Game.Unity
             var groups = 0;
             for (var s = 0; s < layout.SectionCount; s++) { groups = Math.Max(groups, layout.SectionAt(s).Group + 1); }
             return groups;
+        }
+
+        /// <summary>行き先の印を置くセクション（行程の終わりになる番線と境界の引き上げ線）。番号の順。</summary>
+        public static int[] MarkerSections(TrackLayout layout)
+        {
+            if (layout == null) { throw new ArgumentNullException(nameof(layout)); }
+            var sections = new List<int>();
+            for (var s = 0; s < layout.SectionCount; s++)
+            {
+                if (layout.SectionAt(s).Kind is SectionKind.Platform or SectionKind.Portal) { sections.Add(s); }
+            }
+
+            return sections.ToArray();
         }
 
         /// <summary>セクションの模式図の折れ線（西 → 東）のワールドの点。</summary>
@@ -144,7 +170,7 @@ namespace Game.Unity
         }
 
         /// <summary>
-        /// 信号の灯の位置：セクションの進む向きの端（3 点以上の折れ線なら番線の直線部の端）から手前へ <see cref="SignalBack"/>、
+        /// 信号の位置：セクションの進む向きの端（3 点以上の折れ線なら番線の直線部の端）から手前へ <see cref="SignalBack"/>、
         /// 東行きは線路の上、西行きは下へ <see cref="SignalSide"/>。
         /// </summary>
         public static Vector3 SignalWorld(TrackLayout layout, int signal)
@@ -156,6 +182,13 @@ namespace Game.Unity
             return s.Heading == Heading.East
                 ? (n > 2 ? p[n - 2] : p[n - 1]) + new Vector3(-SignalBack, SignalSide, 0f)
                 : (n > 2 ? p[1] : p[0]) + new Vector3(SignalBack, -SignalSide, 0f);
+        }
+
+        /// <summary>信号を描くか（出口の境界の信号は進路の始めにならないので描かない）。</summary>
+        public static bool ShowsSignal(TrackLayout layout, int signal)
+        {
+            if (layout == null) { throw new ArgumentNullException(nameof(layout)); }
+            return layout.RoutesFrom(signal).Count > 0;
         }
 
         /// <summary>単線区間の向きの矢印の位置：区間の最初のセクションの中点の上。</summary>
@@ -172,21 +205,71 @@ namespace Game.Unity
             throw new ArgumentOutOfRangeException(nameof(group));
         }
 
-        /// <summary>ワールドの点に最も近い信号（<see cref="SignalPickRadius"/> 以内、なければ -1）。</summary>
-        public static int HitSignal(TrackLayout layout, Vector2 world)
+        /// <summary>行き先の印の位置：番線・引き上げ線の折れ線の長さの中央（線路の上）。</summary>
+        public static Vector3 MarkerWorld(TrackLayout layout, int section) => SectionMiddle(layout, section);
+
+        /// <summary>ワールドの点に最も近い行き先の印の行程（<paramref name="itineraries"/> のうち <see cref="MarkerPickRadius"/> 以内、なければ -1）。</summary>
+        public static int HitMarker(TrackLayout layout, Vector2 world, IReadOnlyList<int> itineraries)
         {
             if (layout == null) { throw new ArgumentNullException(nameof(layout)); }
+            if (itineraries == null) { throw new ArgumentNullException(nameof(itineraries)); }
             var best = -1;
-            var bestDistance = SignalPickRadius;
-            for (var s = 0; s < layout.SignalCount; s++)
+            var bestDistance = MarkerPickRadius;
+            foreach (var itinerary in itineraries)
             {
-                var d = Vector2.Distance(world, SignalWorld(layout, s));
+                var d = Vector2.Distance(world, MarkerWorld(layout, layout.ItineraryAt(itinerary).End));
                 if (d > bestDistance) { continue; }
-                best = s;
+                best = itinerary;
                 bestDistance = d;
             }
 
             return best;
+        }
+
+        /// <summary>ワールドの点に最も近い列車（体の帯から <see cref="TrainPickRadius"/> 以内、なければ -1）。</summary>
+        public static int HitTrain(RailRun run, Vector2 world)
+        {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            var points = new Vector3[MaxTrainPoints];
+            var best = -1;
+            var bestDistance = TrainPickRadius;
+            for (var t = 0; t < run.TrainCount; t++)
+            {
+                var view = run.TrainAt(t);
+                if (view.Phase != TrainPhase.Running || view.Body.Count == 0) { continue; }
+                var n = BodyPoints(run.Layout, view, points);
+                for (var i = 1; i < n; i++)
+                {
+                    var d = DistanceToSegment(world, points[i - 1], points[i]);
+                    if (d > bestDistance) { continue; }
+                    best = t;
+                    bestDistance = d;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>列車の体の折れ線の長さの中央（札とクリックの位置）。線路の上にいなければ null。</summary>
+        public static Vector3? TrainMiddle(RailRun run, int train)
+        {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            var view = run.TrainAt(train);
+            if (view.Phase != TrainPhase.Running || view.Body.Count == 0) { return null; }
+            var points = new Vector3[MaxTrainPoints];
+            var n = BodyPoints(run.Layout, view, points);
+            if (n == 1) { return points[0]; }
+            var total = 0f;
+            for (var i = 1; i < n; i++) { total += Vector3.Distance(points[i - 1], points[i]); }
+            var target = total / 2f;
+            for (var i = 1; i < n; i++)
+            {
+                var d = Vector3.Distance(points[i - 1], points[i]);
+                if (target <= d) { return Vector3.Lerp(points[i - 1], points[i], d <= 0f ? 0f : target / d); }
+                target -= d;
+            }
+
+            return points[n - 1];
         }
 
         /// <summary>ワールドの点に最も近いセクション（線から <see cref="SectionPickRadius"/> 以内、なければ -1）。</summary>
@@ -210,7 +293,7 @@ namespace Game.Unity
             return best;
         }
 
-        /// <summary>セクションをクリックするための点（折れ線の長さの中央）。</summary>
+        /// <summary>セクションの折れ線の長さの中央。</summary>
         public static Vector3 SectionMiddle(TrackLayout layout, int section) => PointAt(layout, section, layout.SectionAt(section).Length / 2);
 
         private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
@@ -245,20 +328,30 @@ namespace Game.Unity
                 if ((_arrows[g].transform.position - ArrowWorld(layout, g)).sqrMagnitude > 1e-6f) { return $"向きの矢印 {g} の位置が違います"; }
             }
 
-            if (_lamps.Length != layout.SignalCount || _rings.Length != layout.SignalCount) { return $"信号の灯と輪は {layout.SignalCount} 個"; }
+            if (_plates.Length != layout.SignalCount || _lamps.Length != layout.SignalCount) { return $"信号の台座と灯は {layout.SignalCount} 個"; }
             for (var s = 0; s < layout.SignalCount; s++)
             {
                 var at = SignalWorld(layout, s);
-                if (_lamps[s] == null || _lamps[s].sprite == null || _lamps[s].sortingOrder != LampOrder) { return $"信号 {layout.SignalAt(s).Name} の灯がありません"; }
-                if (_rings[s] == null || _rings[s].sprite == null || _rings[s].sortingOrder != RingOrder) { return $"信号 {layout.SignalAt(s).Name} の輪がありません"; }
-                if ((_lamps[s].transform.position - at).sqrMagnitude > 1e-6f || (_rings[s].transform.position - at).sqrMagnitude > 1e-6f) { return $"信号 {layout.SignalAt(s).Name} の位置が違います"; }
+                var name = layout.SignalAt(s).Name;
+                if (_plates[s] == null || _plates[s].sprite == null || _plates[s].sortingOrder != PlateOrder) { return $"信号 {name} の台座がありません"; }
+                if (_lamps[s] == null || _lamps[s].sprite == null || _lamps[s].sortingOrder != LampOrder) { return $"信号 {name} の灯がありません"; }
+                if ((_plates[s].transform.position - at).sqrMagnitude > 1e-6f || (_lamps[s].transform.position - at).sqrMagnitude > 1e-6f) { return $"信号 {name} の位置が違います"; }
             }
 
-            if (_trains.Length != RailConfig.MaxTrains || _heads.Length != RailConfig.MaxTrains) { return $"列車の部品は {RailConfig.MaxTrains} 本ぶん"; }
+            if (_trains.Length != RailConfig.MaxTrains || _heads.Length != RailConfig.MaxTrains || _glows.Length != RailConfig.MaxTrains) { return $"列車の部品は {RailConfig.MaxTrains} 本ぶん"; }
             for (var t = 0; t < RailConfig.MaxTrains; t++)
             {
                 if (_trains[t] == null || _trains[t].sortingOrder != TrainOrder || !_trains[t].useWorldSpace || _trains[t].sharedMaterial == null) { return $"列車 {t} の帯がありません"; }
+                if (_glows[t] == null || _glows[t].sortingOrder != GlowOrder || !_glows[t].useWorldSpace || _glows[t].sharedMaterial == null) { return $"列車 {t} の光がありません"; }
                 if (_heads[t] == null || _heads[t].sprite == null || _heads[t].sortingOrder != HeadOrder) { return $"列車 {t} の先頭がありません"; }
+            }
+
+            var markers = MarkerSections(layout);
+            if (_markers.Length != markers.Length) { return $"行き先の印は {markers.Length} 個"; }
+            for (var m = 0; m < markers.Length; m++)
+            {
+                if (_markers[m] == null || _markers[m].sprite == null || _markers[m].sortingOrder != MarkerOrder) { return $"行き先の印 {m} がありません"; }
+                if ((_markers[m].transform.position - MarkerWorld(layout, markers[m])).sqrMagnitude > 1e-6f) { return $"行き先の印 {layout.SectionAt(markers[m]).Name} の位置が違います"; }
             }
 
             return null;
@@ -270,48 +363,52 @@ namespace Game.Unity
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var layout = flow.Layout;
             var run = flow.Screen is FlowScreen.Title or FlowScreen.HowTo ? null : flow.Run;
-            if (_pending.Length != layout.SectionCount) { _pending = new bool[layout.SectionCount]; }
-            Array.Clear(_pending, 0, _pending.Length);
             if (_headings.Length != RailConfig.MaxTrains) { _headings = new Heading[RailConfig.MaxTrains]; }
-
-            if (run != null)
-            {
-                for (var s = 0; s < layout.SignalCount; s++)
-                {
-                    var p = run.PendingAt(s);
-                    if (p < 0) { continue; }
-                    foreach (var section in layout.RouteAt(p).Sections) { _pending[section] = true; }
-                }
-            }
+            if (_markerSections.Length != _markers.Length) { _markerSections = MarkerSections(layout); }
 
             for (var s = 0; s < _sections.Length; s++)
             {
-                var color = FreeColor;
-                if (run != null)
-                {
-                    if (run.IsOccupied(s)) { color = OccupiedColor; }
-                    else if (run.OwnerOf(s) >= 0) { color = ReservedColor; }
-                    else if (_pending[s]) { color = PendingColor; }
-                }
-
-                _sections[s].startColor = color;
-                _sections[s].endColor = color;
+                _sections[s].startColor = SectionColor(run, s);
+                _sections[s].endColor = _sections[s].startColor;
             }
 
-            ShowTrains(run, layout);
+            var selected = run != null && flow.Screen == FlowScreen.Running ? flow.SelectedTrain : -1;
+            ShowTrains(run, layout, selected, flow.Screen == FlowScreen.Running);
             ShowArrows(run, layout);
-            ShowSignals(flow, run, layout);
+            ShowSignals(run, layout);
+            ShowMarkers(run, layout, selected);
         }
 
-        private void ShowTrains(RailRun? run, TrackLayout layout)
+        /// <summary>セクションの色（描画とテストの照合が使う）。</summary>
+        public static Color SectionColor(RailRun? run, int section)
+        {
+            if (run == null) { return FreeColor; }
+            if (run.IsOccupied(section)) { return OccupiedColor; }
+            if (run.OwnerOf(section) >= 0) { return ReservedColor; }
+            for (var t = 0; t < run.TrainCount; t++)
+            {
+                var booking = run.BookingOf(t);
+                if (booking < 0) { continue; }
+                foreach (var route in run.Layout.ItineraryAt(booking).Routes)
+                {
+                    if (run.Layout.RouteAt(route).Sections.Contains(section)) { return BookedColor; }
+                }
+            }
+
+            return FreeColor;
+        }
+
+        private void ShowTrains(RailRun? run, TrackLayout layout, int selected, bool running)
         {
             for (var t = 0; t < _trains.Length; t++)
             {
                 var lr = _trains[t];
+                var glow = _glows[t];
                 var head = _heads[t];
                 if (run == null || t >= run.TrainCount)
                 {
                     lr.enabled = false;
+                    glow.enabled = false;
                     head.enabled = false;
                     continue;
                 }
@@ -321,6 +418,7 @@ namespace Game.Unity
                 if (view.Phase != TrainPhase.Running || view.Body.Count == 0)
                 {
                     lr.enabled = false;
+                    glow.enabled = false;
                     head.enabled = false;
                     continue;
                 }
@@ -336,7 +434,22 @@ namespace Game.Unity
                 head.flipX = view.Heading == Heading.West;
                 head.color = color;
                 head.enabled = true;
+
+                var glowColor = GlowColor(run, t, selected, running);
+                glow.enabled = glowColor.a > 0f;
+                if (!glow.enabled) { continue; }
+                glow.positionCount = n;
+                glow.SetPositions(_points);
+                glow.startColor = glowColor;
+                glow.endColor = glowColor;
             }
+        }
+
+        /// <summary>列車の光の色：選んだ列車は黄、運行中の指示待ちは薄い白、それ以外は透明（光らせない）。</summary>
+        public static Color GlowColor(RailRun run, int train, int selected, bool running)
+        {
+            if (train == selected) { return SelectedGlow; }
+            return running && Orders.NeedsOrder(run, train) ? WaitingGlow : Color.clear;
         }
 
         /// <summary>列車の体の折れ線（最後尾 → 先頭）を <paramref name="points"/> に書き、点の数を返す。</summary>
@@ -402,32 +515,36 @@ namespace Game.Unity
             }
         }
 
-        private void ShowSignals(DispatchFlow flow, RailRun? run, TrackLayout layout)
+        private void ShowSignals(RailRun? run, TrackLayout layout)
         {
-            var selected = run != null && flow.Screen == FlowScreen.Running ? flow.SelectedSignal : -1;
             for (var s = 0; s < _lamps.Length; s++)
             {
-                var exit = layout.RoutesFrom(s).Count == 0;
-                _lamps[s].color = exit ? ExitLamp : run != null && run.AspectOf(s) == Aspect.Proceed ? ProceedLamp : StopLamp;
-                var ring = _rings[s];
-                ring.enabled = false;
-                if (run == null) { continue; }
-                if (s == selected) { Ring(ring, SelectedRing); }
-                else if (run.PendingAt(s) >= 0) { Ring(ring, PendingRing); }
-            }
-
-            if (selected < 0) { return; }
-            foreach (var route in layout.RoutesFrom(selected))
-            {
-                var to = layout.RouteAt(route).To;
-                if (to != selected && !_rings[to].enabled) { Ring(_rings[to], CandidateRing); }
+                var shown = ShowsSignal(layout, s);
+                _plates[s].enabled = shown;
+                _lamps[s].enabled = shown;
+                _lamps[s].flipX = layout.SignalAt(s).Heading == Heading.West;
+                _lamps[s].color = run != null && run.AspectOf(s) == Aspect.Proceed ? ProceedLamp : StopLamp;
             }
         }
 
-        private static void Ring(SpriteRenderer ring, Color color)
+        private void ShowMarkers(RailRun? run, TrackLayout layout, int selected)
         {
-            ring.color = color;
-            ring.enabled = true;
+            foreach (var m in _markers) { m.enabled = false; }
+            if (run == null || selected < 0) { return; }
+            foreach (var itinerary in Orders.Destinations(run, selected))
+            {
+                var index = Array.IndexOf(_markerSections, layout.ItineraryAt(itinerary).End);
+                if (index < 0) { continue; }
+                _markers[index].enabled = true;
+                _markers[index].color = MarkerColor(run, selected, itinerary);
+            }
+        }
+
+        /// <summary>行き先の印の色：今開通できれば緑、できなければ（予約になる）橙。</summary>
+        public static Color MarkerColor(RailRun run, int train, int itinerary)
+        {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            return run.CheckItinerary(train, itinerary).Result == RouteResult.Set ? MarkerClear : MarkerBook;
         }
     }
 }

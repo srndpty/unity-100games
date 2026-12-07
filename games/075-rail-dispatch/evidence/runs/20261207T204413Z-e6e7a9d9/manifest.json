@@ -1,0 +1,84 @@
+{
+    "Product": "TansenDispatch",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "0bf4f6d6414841579c592952f4c61972",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-07T20:44:11.8749857Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "runSeed",
+            "Value": "7501"
+        },
+        {
+            "Key": "pilot",
+            "Value": "最初の指示と予約は台本が列車と行き先の◆をクリックし、残りは操縦役がクリックの意図で指示する。やり直しでは D 駅の列車を発たせ忘れ、C 駅の列車 3 を急ぎで単線へ送る"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "6ae045b6607c302d2c736626722cae96b20bedab1976aba0129484cfbee21ebb",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "dc215df1b8aaa197a0897b7a0931aca1ede51c6145ff89ca733c10ff3339d8f6",
+            "Note": "遊び方（操作と、時刻表から読んだ行き違いの予定）"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "d84aa74aca20fc5124f65afe49afb91e44012b07e2449d4656a8e1ddd9b2b4d0",
+            "Note": "運行の始め（列車 1 が西から入って「指示待ち」） (seed=7501, tick=4, delay=0)"
+        },
+        {
+            "File": "04_select.jpg",
+            "Sha256": "75f083070bd72ca375ea36b164a3710b06cc0fb1534260846e0048134c7223f6",
+            "Note": "列車を選ぶと光り、行き先の番線に◆が出る（緑は今すぐ開通、橙は予約） (seed=7501, tick=4, delay=0)"
+        },
+        {
+            "File": "05_route_set.jpg",
+            "Sha256": "764b00be48d966c77e04ebd7e04c4544f18407eafb2b0c248526c62c6270c160",
+            "Note": "行き先までの進路を一度に開通（予約した線路が緑、信号の矢印が進行） (seed=7501, tick=4, delay=0)"
+        },
+        {
+            "File": "06_choose.jpg",
+            "Sha256": "148e308876d2567d66f404e3721670b393e83ad647f5dd4d5c4bdc74ed8d4295",
+            "Note": "対向の列車が使う番線は橙の◆（押すと予約になる） (seed=7501, tick=761, delay=9)"
+        },
+        {
+            "File": "07_booked.jpg",
+            "Sha256": "86efeb35806aa017f4d3b3d36989d65c0f9295eb41f29b05069afd9cafc9befc",
+            "Note": "予約（橙）。列車は駅で待ち、理由が知らせに出る (seed=7501, tick=761, delay=9)"
+        },
+        {
+            "File": "08_opened.jpg",
+            "Sha256": "e01b50620bcb45e8baf32c76b1cb390f84e78283b68899708f67a58ec61d35a6",
+            "Note": "対向の列車が単線を抜けて線路が空いた Tick に、予約が一度に開通する (seed=7501, tick=1230, delay=11)"
+        },
+        {
+            "File": "09_crossing.jpg",
+            "Sha256": "e01b50620bcb45e8baf32c76b1cb390f84e78283b68899708f67a58ec61d35a6",
+            "Note": "行き違い（同じ駅の 2 本の番線に列車が並ぶ） (seed=7501, tick=1230, delay=11)"
+        },
+        {
+            "File": "10_result_won.jpg",
+            "Sha256": "9e13b0ec29886f913353e5df304b1c79dc0f851cb45c7f2af632fce37c40ac36",
+            "Note": "完走の結果（遅れの合計と星） (seed=7501, tick=1843, delay=1543)"
+        },
+        {
+            "File": "11_rush.jpg",
+            "Sha256": "8d7cc25bd4093b9d456f9ccd4e74279466cba83b0ac5ae1ad1b637753e6177b5",
+            "Note": "D 駅が 2 本で埋まったまま、Shift の急ぎで列車 3 を単線の途中まで進める (seed=7501, tick=1060, delay=5)"
+        },
+        {
+            "File": "12_result_deadlock.jpg",
+            "Sha256": "eed82ac893bad7c3378ccaba235120cff816c5f65b3b73ec15e860ba18a6e39d",
+            "Note": "立ち往生（デッドロック）の敗北。関わる列車と理由が出る (seed=7501, tick=1140, delay=6)"
+        }
+    ]
+}

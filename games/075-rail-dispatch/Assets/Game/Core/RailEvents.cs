@@ -21,17 +21,17 @@ namespace Game.Core
         /// <summary>列車が入線した（Value ＝ 境界の引き上げ線）。</summary>
         Entered,
 
-        /// <summary>進路が設定された（Value ＝ 進路。待ちから設定されたら <see cref="RailEvent.Queued"/>）。</summary>
+        /// <summary>進路が設定された（Value ＝ 進路。予約から開通したら <see cref="RailEvent.FromBooking"/>）。</summary>
         RouteSet,
 
-        /// <summary>進路が待ちに積まれた（Value ＝ 進路）。</summary>
-        RouteQueued,
+        /// <summary>行程を予約した（Value ＝ 行程）。</summary>
+        Booked,
 
         /// <summary>設定済みの進路が取り消された（Value ＝ 進路）。</summary>
         RouteCancelled,
 
-        /// <summary>待ちの進路が取り消された・捨てられた（Value ＝ 進路）。</summary>
-        QueueCancelled,
+        /// <summary>予約が取り消された・置き換えられた・捨てられた（Value ＝ 行程）。</summary>
+        BookingCancelled,
 
         /// <summary>最後尾が抜けてセクションが解放された（Value ＝ セクション）。</summary>
         Released,
@@ -61,12 +61,12 @@ namespace Game.Core
     /// <summary>1 Tick の出来事。次の Tick の始めに消える。</summary>
     public readonly struct RailEvent
     {
-        public RailEvent(RailEventKind kind, int train, int value, bool queued = false)
+        public RailEvent(RailEventKind kind, int train, int value, bool fromBooking = false)
         {
             Kind = kind;
             Train = train;
             Value = value;
-            Queued = queued;
+            FromBooking = fromBooking;
         }
 
         public RailEventKind Kind { get; }
@@ -75,9 +75,10 @@ namespace Game.Core
 
         public int Value { get; }
 
-        public bool Queued { get; }
+        /// <summary>進路の設定が予約から開通したものか。</summary>
+        public bool FromBooking { get; }
 
-        public override string ToString() => $"{Kind}(列車 {Train}, {Value}{(Queued ? ", 待ちから" : "")})";
+        public override string ToString() => $"{Kind}(列車 {Train}, {Value}{(FromBooking ? ", 予約から" : "")})";
     }
 
     /// <summary>進路の設定の結果。</summary>
@@ -86,12 +87,20 @@ namespace Game.Core
         /// <summary>設定した（全てのセクションを予約した）。</summary>
         Set,
 
-        /// <summary>今は設定できないので待ちに積んだ。</summary>
-        Queued,
+        /// <summary>今は全てを開通できないので予約した（空いた Tick に一度に開通する）。</summary>
+        Booked,
+
+        /// <summary>急ぎ：空いている所まで開通し、残りを予約した。</summary>
+        Advanced,
 
         NotRunning,
 
         UnknownRoute,
+
+        UnknownItinerary,
+
+        /// <summary>行程が列車の前の信号（道筋の終わり）から始まらない。</summary>
+        NotAhead,
 
         /// <summary>始めの信号の手前に向かっている列車がいない。</summary>
         NoTrainApproaching,
@@ -99,8 +108,6 @@ namespace Game.Core
         /// <summary>この信号からの進路が既に設定されている。</summary>
         AlreadySet,
 
-        /// <summary>この信号に既に待ちの進路がある。</summary>
-        AlreadyQueued,
 
         /// <summary>進路のセクションに他の列車がいる。</summary>
         Occupied,
@@ -126,33 +133,30 @@ namespace Game.Core
 
         public int Section { get; }
 
-        /// <summary>設定・待ちなら対象の列車、競合なら相手の列車。なければ -1。</summary>
+        /// <summary>設定なら対象の列車、競合・予約・急ぎなら相手の列車。なければ -1。</summary>
         public int Train { get; }
 
-        public bool Accepted => Result == RouteResult.Set || Result == RouteResult.Queued;
+        public bool Accepted => Result == RouteResult.Set || Result == RouteResult.Booked || Result == RouteResult.Advanced;
 
-        /// <summary>待ちに積める理由（今は他の列車のせいで設定できないだけ）。</summary>
+        /// <summary>予約できる理由（今は他の列車のせいで設定できないだけ）。</summary>
         public bool IsConflict => Result == RouteResult.Occupied || Result == RouteResult.Reserved || Result == RouteResult.OpposingDirection;
     }
 
     /// <summary>取り消しの結果。</summary>
     public enum CancelResult
     {
-        /// <summary>待ちの進路を取り消した。</summary>
-        Queue,
+        /// <summary>予約を取り消した。</summary>
+        Booking,
 
         /// <summary>設定済みで列車がまだ入っていない進路を取り消した。</summary>
         Route,
 
         NotRunning,
 
-        UnknownSignal,
+        UnknownTrain,
 
         /// <summary>取り消すものがない。</summary>
         Nothing,
-
-        /// <summary>この進路の先にも進路が続いているので、先の進路から取り消す。</summary>
-        NotLast,
     }
 
     /// <summary>信号の現示。</summary>
