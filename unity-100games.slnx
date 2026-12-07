@@ -437,6 +437,12 @@
     <Project Path="games/073-survival-horror/dotnet/Core.Tests/G073.Core.Tests.csproj" />
     <Project Path="games/073-survival-horror/dotnet/Core/G073.Core.csproj" />
   </Folder>
+  <Folder Name="/074-delivery-routing/">
+    <Project Path="games/074-delivery-routing/dotnet/App.Tests/G074.App.Tests.csproj" />
+    <Project Path="games/074-delivery-routing/dotnet/App/G074.App.csproj" />
+    <Project Path="games/074-delivery-routing/dotnet/Core.Tests/G074.Core.Tests.csproj" />
+    <Project Path="games/074-delivery-routing/dotnet/Core/G074.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
