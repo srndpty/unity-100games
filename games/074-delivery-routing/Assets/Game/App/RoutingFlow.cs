@@ -422,17 +422,40 @@ namespace Game.App
             if (Screen is FlowScreen.Planning or FlowScreen.Playback) { Pause(); }
         }
 
-        /// <summary>撮影とテスト：シードを決めて試合を始める（タイトルの「はじめる」と同じ処理）。</summary>
-        public void StartRound(int seed)
+        /// <summary>
+        /// 撮影とテスト：シードを決めて試合を始める（タイトルの「はじめる」と同じ処理）。
+        /// 盤を作れなければ（生成の試行の上限・構築法の失敗）今の画面と試合に留まり、理由を警告の案内に出して false を返す。
+        /// 盤・最適化・厳密解は全て計算できてからまとめて差し替える。
+        /// </summary>
+        public bool StartRound(int seed)
         {
             if (Round == null || Seed != seed)
             {
-                var round = RoundGenerator.Generate(_config, Map, seed);
-                Optimization = Optimizer.Run(round, _config.Restarts);
-                Exact = ExactSolver.Solve(round);
+                DeliveryRound round;
+                OptimizationResult optimization;
+                ExactSolution exact;
+                try
+                {
+                    round = RoundGenerator.Generate(_config, Map, seed);
+                    optimization = Optimizer.Run(round, _config.Restarts);
+                    exact = ExactSolver.Solve(round);
+                }
+                catch (InvalidOperationException e)
+                {
+                    StartError = e.Message;
+                    SetNotice(Texts.CannotStart(e.Message), true);
+                    Cues.Reject++;
+                    Version++;
+                    return false;
+                }
+
                 Round = round;
+                Optimization = optimization;
+                Exact = exact;
                 Seed = seed;
             }
+
+            StartError = null;
 
             Serial++;
             _undo.Clear();
@@ -445,7 +468,14 @@ namespace Game.App
             SetPlan(Plan.Empty(Round.Vehicles.Count));
             SetNotice("", false);
             Go(FlowScreen.Planning);
+            return true;
         }
+
+        /// <summary>最後に盤を作れなかった理由（作れたら null）。</summary>
+        public string? StartError { get; private set; }
+
+        /// <summary>まだ当てていない意図の数（操縦役が「捨てられた」を見分ける）。</summary>
+        public int QueuedIntents => _intents.Count;
 
         // ---- 内部：画面 ----
 
@@ -680,7 +710,9 @@ namespace Game.App
                     if (command.Vehicle < 0 || command.Vehicle >= round.Vehicles.Count) { return CommandRefusal.UnknownVehicle; }
                     if (SelectedVehicle != command.Vehicle)
                     {
+                        // 注文の札・右クリックの意味は選んだ車両で決まるので、選ぶ前に押したクリックは当てない（同じフレームで後に届いても）
                         SelectedVehicle = command.Vehicle;
+                        PickVersion++;
                         Cues.Select++;
                     }
 

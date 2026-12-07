@@ -37,16 +37,8 @@ namespace Game.App
         /// <summary>1 試合を操縦役で通す。問題がなければ null。</summary>
         public static string? Play(RoutingConfig config, int seed)
         {
-            RoutingFlow flow;
-            try
-            {
-                flow = new RoutingFlow(config, seed);
-                flow.StartRound(seed);
-            }
-            catch (InvalidOperationException e)
-            {
-                return e.Message;
-            }
+            var flow = new RoutingFlow(config, seed);
+            if (!flow.StartRound(seed)) { return flow.StartError; }
 
             var pilot = new Dispatcher(flow);
             for (var frame = 0; frame < MaxFrames && flow.Screen != FlowScreen.Result; frame++)
@@ -56,11 +48,15 @@ namespace Game.App
             }
 
             pilot.Finish();
-            if (flow.Screen != FlowScreen.Result) { return $"{MaxFrames} フレームで結果に着かない（{flow.Screen}）"; }
+            if (flow.Screen != FlowScreen.Result)
+            {
+                var reason = pilot.Failures.Count == 0 ? "" : "。操縦役：" + string.Join(" / ", pilot.Failures);
+                return $"{MaxFrames} フレームで結果に着かない（{flow.Screen}）{reason}";
+            }
             if (!pilot.Clean) { return "操縦役の照合：" + string.Join(" / ", pilot.Failures); }
             var round = flow.Round!;
             if (flow.Playback!.DeliveredCount != round.Orders.Count) { return $"届けた数 {flow.Playback.DeliveredCount} が注文数 {round.Orders.Count} と違う"; }
-            if (flow.TotalOf(ShownPlan.Human) != flow.TotalOf(ShownPlan.Optimized)) { return "組んだ案の総距離が最適化後と違う"; }
+            if (!flow.Plan.SameAs(flow.Optimization!.Optimized)) { return "組んだ案が最適化後の案と違う"; }
             var grade = flow.HumanGrade!.Value;
             if (grade.Stars < MinStars) { return $"最適化後の案が星 {grade.Stars}（最適値との差 {Texts.Over(grade)}）"; }
             return null;

@@ -14,9 +14,6 @@ namespace Game.Core
         /// <summary>注文を外して、一番安い車両・位置へ入れ直す（別の車両への移動を含む）。</summary>
         Relocate,
 
-        /// <summary>1 台の中で作業を 1 つ別の位置へ移す（Or-opt）。</summary>
-        MoveJob,
-
         /// <summary>1 台の中で作業の区間を逆順にする（2-opt）。</summary>
         TwoOpt,
 
@@ -66,7 +63,7 @@ namespace Game.Core
 
     /// <summary>
     /// ヒューリスティック経路最適化。初期ルートは最安挿入（量の多い注文から、距離の増分が最小で容量に収まる車両・位置へ「積む」「届ける」を入れる）。
-    /// 局所探索は 4 つの近傍（入れ直し・作業の移動・区間の反転・2 台の入れ替え）を決まった順に走査し、総距離が減る最初の手を採る（最初の改善）。
+    /// 局所探索は 3 つの近傍（入れ直し・区間の反転・2 台の入れ替え）を決まった順に走査し（1 作業の移動（Or-opt）は入れ直しの候補に含まれるので持たない）、総距離が減る最初の手を採る（最初の改善）。
     /// 減る手がなくなったら止める（総距離は 0 以上の整数で真に減るので必ず止まる）。多点スタートは乱択の挿入順の初期ルートから同じ探索を行い、最良を残す。
     /// </summary>
     public static class Optimizer
@@ -142,7 +139,6 @@ namespace Game.Core
             {
                 ImprovementKind kind;
                 if (TryRelocate(round, routes, costs)) { kind = ImprovementKind.Relocate; }
-                else if (TryMoveJob(round, routes, costs)) { kind = ImprovementKind.MoveJob; }
                 else if (TryTwoOpt(round, routes, costs)) { kind = ImprovementKind.TwoOpt; }
                 else if (TrySwap(round, routes, costs)) { kind = ImprovementKind.Swap; }
                 else { break; }
@@ -270,30 +266,6 @@ namespace Game.Core
                 Array.Copy(trial, routes, routes.Length);
                 Array.Copy(trialCosts, costs, costs.Length);
                 return true;
-            }
-
-            return false;
-        }
-
-        private static bool TryMoveJob(DeliveryRound round, List<Job>[] routes, long[] costs)
-        {
-            var buffer = new List<Job>();
-            for (var v = 0; v < routes.Length; v++)
-            {
-                var route = routes[v];
-                for (var from = 0; from < route.Count; from++)
-                {
-                    for (var to = 0; to < route.Count; to++)
-                    {
-                        if (to == from) { continue; }
-                        buffer.Clear();
-                        buffer.AddRange(route);
-                        var job = buffer[from];
-                        buffer.RemoveAt(from);
-                        buffer.Insert(to, job);
-                        if (TryAccept(round, routes, costs, v, buffer)) { return true; }
-                    }
-                }
             }
 
             return false;

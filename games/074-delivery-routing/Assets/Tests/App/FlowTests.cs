@@ -281,11 +281,13 @@ namespace Game.App.Tests
             pilot.Step();
             flow.OnFocusChanged(false);
             flow.Advance(1.0 / 60);
+
+            // 同じ試合の一時停止に留まっていても、列から消えた意図は次の Step で「捨てられた」と分かる（試合の後まで待たない）
             pilot.Step();
+            Assert.That(pilot.Failures.Single(), Does.EndWith("届かず（当てる前に捨てられた）"));
+            Assert.That(pilot.Sent, Is.EqualTo(pilot.Verified));
             pilot.Finish();
             Assert.That(pilot.Clean, Is.False);
-            Assert.That(pilot.Failures.Single(), Does.EndWith("届かずに試合が終わった"));
-            Assert.That(pilot.Sent, Is.EqualTo(pilot.Verified));
         }
 
         [Test]
@@ -313,6 +315,159 @@ namespace Game.App.Tests
             pilot.Finish();
             Assert.That(pilot.Clean, Is.False);
             Assert.That(pilot.Failures.Single(), Does.Contain("拒否"));
+        }
+
+        [Test]
+        public void DispatcherRejectsADepartedPlanWithTheSameTotalButAnotherAssignment()
+        {
+            // 倉庫A の 2 台（容量・上限とも同じ）の列を入れ替えた案は、総距離が同じでも狙いの案ではない。
+            RoutingFlow flow;
+            Plan goal;
+            var seed = 1;
+            while (true)
+            {
+                flow = new RoutingFlow(new RoutingConfig(), seed);
+                Press(flow, InputKey.Confirm);
+                goal = flow.Optimization!.Optimized;
+                if (goal.JobCount(0) > 0 && goal.JobCount(1) > 0) { break; }
+                seed++;
+            }
+
+            var round = flow.Round!;
+            Assert.That(round.Vehicles[0].Home, Is.EqualTo(round.Vehicles[1].Home));
+            Assert.That(round.Vehicles[0].Capacity, Is.EqualTo(round.Vehicles[1].Capacity));
+            Assert.That(round.Vehicles[0].Range, Is.EqualTo(round.Vehicles[1].Range));
+
+            var pilot = new Dispatcher(flow);
+            for (var frame = 0; frame < 5000 && !flow.Plan.SameAs(goal); frame++)
+            {
+                pilot.Step();
+                flow.Advance(0);
+            }
+
+            // 出発の前に、人が 2 台の列を入れ替える
+            foreach (var v in new[] { 0, 1 })
+            {
+                Pick(flow, PickTarget.Vehicle, v);
+                while (flow.Plan.JobCount(v) > 0) { Press(flow, InputKey.RemoveLast); }
+            }
+
+            foreach (var v in new[] { 0, 1 })
+            {
+                Pick(flow, PickTarget.Vehicle, v);
+                foreach (var job in goal.Route(1 - v)) { Pick(flow, PickTarget.Order, job.Order); }
+            }
+
+            Assert.That(flow.Evaluation!.IsComplete, Is.True);
+            Assert.That(flow.Evaluation.TotalDistance, Is.EqualTo(flow.Optimization.OptimizedTotal), "総距離は同じ");
+            Assert.That(flow.Plan.SameAs(goal), Is.False);
+
+            for (var frame = 0; frame < 10 && flow.Screen == FlowScreen.Planning; frame++)
+            {
+                pilot.Step();
+                flow.Advance(0);
+            }
+
+            pilot.Finish();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playback), "出発は受理される");
+            Assert.That(pilot.Clean, Is.False);
+            Assert.That(pilot.Failures.Single(), Does.Contain("出発した案が狙いと違う"));
+        }
+
+        [Test]
+        public void DispatcherIsForOneRound()
+        {
+            var flow = Planning();
+            var pilot = new Dispatcher(flow);
+            pilot.Step();
+            flow.Advance(0);
+            pilot.Step();
+            Assert.That(pilot.Failures, Is.Empty);
+
+            // 同じ注文で組み直すと別の試合：操縦役は失敗に数えて止まり、新しい試合を組まない
+            flow.StartRound(flow.Seed);
+            flow.Advance(0);
+            var executed = flow.Executed;
+            pilot.Step();
+            flow.Advance(0);
+            pilot.Step();
+            flow.Advance(0);
+            Assert.That(flow.Executed, Is.EqualTo(executed));
+            Assert.That(pilot.Failures.Any(f => f.Contains("1 試合専用")), Is.True);
+            Assert.That(pilot.Clean, Is.False);
+        }
+
+        [Test]
+        public void ChoosingAnotherVehicleDiscardsClicksAimedAtThePreviousOne()
+        {
+            // 画面に車両 0 が選ばれている間に押した注文の札・右クリックは、同じフレームで先に車両 1 を選ぶキーが当たっても当てない。
+            var flow = Planning();
+            Pick(flow, PickTarget.Order, 0);
+            Assert.That(flow.Plan.JobCount(0), Is.EqualTo(1));
+            var version = flow.PickVersion;
+            flow.Enqueue(Intent.KeyPress(InputKey.Vehicle, 1));
+            flow.Enqueue(Intent.Pick(PickTarget.Order, 1, version));
+            flow.Advance(0);
+            Assert.That(flow.SelectedVehicle, Is.EqualTo(1));
+            Assert.That(flow.Plan.VehicleOf(1), Is.EqualTo(-1), "車両 1 に積まない");
+
+            version = flow.PickVersion;
+            flow.Enqueue(Intent.KeyPress(InputKey.Vehicle, 0));
+            flow.Enqueue(Intent.Pick(PickTarget.RemoveLast, 0, version));
+            flow.Advance(0);
+            Assert.That(flow.SelectedVehicle, Is.EqualTo(0));
+            Assert.That(flow.Plan.JobCount(0), Is.EqualTo(1), "車両 0 の末尾を外さない");
+
+            // 同じ車両を選び直しても版は進まない（その後のクリックは当たる）
+            version = flow.PickVersion;
+            flow.Enqueue(Intent.KeyPress(InputKey.Vehicle, 0));
+            flow.Enqueue(Intent.Pick(PickTarget.Order, 0, version));
+            flow.Advance(0);
+            Assert.That(flow.Plan.JobCount(0), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ARoundThatCannotBeGeneratedKeepsTheCurrentScreenAndShowsTheReason()
+        {
+            // 走行距離の上限が短く、作れる盤と作れない盤があるシードを探す
+            var config = new RoutingConfig { VehicleRanges = new[] { 200, 200, 200 } };
+            int good = -1, bad = -1;
+            for (var seed = 1; seed <= 200 && (good < 0 || bad < 0); seed++)
+            {
+                try
+                {
+                    RoundGenerator.Generate(config, StandardMap.Create(), seed);
+                    if (good < 0) { good = seed; }
+                }
+                catch (System.InvalidOperationException)
+                {
+                    if (bad < 0) { bad = seed; }
+                }
+            }
+
+            Assert.That(good, Is.GreaterThan(0));
+            Assert.That(bad, Is.GreaterThan(0));
+
+            // タイトルから始められなければタイトルに留まる
+            var flow = new RoutingFlow(config, bad);
+            Press(flow, InputKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Round, Is.Null);
+            Assert.That(flow.NoticeIsWarning, Is.True);
+            Assert.That(flow.Notice, Does.StartWith("注文を用意できませんでした"));
+            Assert.That(flow.StartError, Is.Not.Null);
+
+            // 試合の途中で作れない盤に移ろうとしても、今の盤・最適化・厳密解をそのまま残す
+            Assert.That(flow.StartRound(good), Is.True);
+            var round = flow.Round;
+            var optimization = flow.Optimization;
+            var exact = flow.Exact;
+            Assert.That(flow.StartRound(bad), Is.False);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Planning));
+            Assert.That(flow.Round, Is.SameAs(round));
+            Assert.That(flow.Optimization, Is.SameAs(optimization));
+            Assert.That(flow.Exact, Is.SameAs(exact));
+            Assert.That(flow.Seed, Is.EqualTo(good));
         }
 
         [Test]

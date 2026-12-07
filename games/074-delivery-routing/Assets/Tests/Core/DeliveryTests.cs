@@ -119,6 +119,36 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void LoadingAtTheHomeDepotHappensAtTickZeroBeforeTheFirstLeg()
+        {
+            // 再生の取り決め：出発地の倉庫で積む作業は Tick 0（再生を作った時点）で済み、その停車の間（DwellTicks）は倉庫に止まって、最初の区間はその後に始まる。
+            // Tick 0 の積み込みは Tick の差分では見えない（集荷の合図を足すなら、作った時点の状態も数える）。
+            var config = TestKit.Config();
+            var map = TestKit.Small();
+            var round = TestKit.Round(map, TestKit.Open(map), "A-C0:3 B-C1:3", "A:10");
+            var home = Plan.Empty(1).Append(0, Job.Pickup(0)).Append(0, Job.Deliver(0)).Append(0, Job.Pickup(1)).Append(0, Job.Deliver(1));
+            var playback = new Playback(round, home, config);
+            Assert.That(playback.Tick, Is.Zero);
+            Assert.That(playback.PickupTick(0), Is.Zero);
+            Assert.That(playback.IsLoaded(0), Is.True, "作った時点で積んでいる");
+            Assert.That(playback.Load(0), Is.EqualTo(3));
+            var at = playback.Locate(0);
+            Assert.That(at.From, Is.EqualTo(map.NodeOfSite(round.Vehicles[0].Home)));
+            Assert.That(at.To, Is.EqualTo(at.From), "止まっている");
+            Assert.That(playback.Legs(0)[0].StartTick, Is.EqualTo(config.DwellTicks), "最初の区間は停車の後");
+            Assert.That(playback.PickupTick(1), Is.GreaterThan(0), "別の倉庫の積み込みは着いた Tick");
+
+            // 最初の作業が別の倉庫なら、Tick 0 に走り出し、着いた Tick に積む
+            var other = TestKit.Round(map, TestKit.Open(map), "B-C1:3", "A:10");
+            var away = Plan.Empty(1).Append(0, Job.Pickup(0)).Append(0, Job.Deliver(0));
+            var second = new Playback(other, away, config);
+            Assert.That(second.Legs(0)[0].StartTick, Is.Zero);
+            Assert.That(second.PickupTick(0), Is.EqualTo(second.Legs(0)[0].ArriveTick));
+            Assert.That(second.IsLoaded(0), Is.False);
+            Assert.That(second.Load(0), Is.Zero);
+        }
+
+        [Test]
         public void DeliveryTickBoundary()
         {
             var config = TestKit.Config();

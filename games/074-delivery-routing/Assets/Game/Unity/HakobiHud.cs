@@ -18,6 +18,8 @@ namespace Game.Unity
     public sealed class HakobiHud
     {
         public const string Title = "はこびルート";
+        public const string TitleGoal = "全ての注文を届けて、最適な総距離にどこまで近づけるか";
+
         public const string Subtitle = "HAKOBI ROUTE ― 注文をトラックに積んで、いちばん短い道で届ける";
 
         /// <summary>作業の列の札の数（注文の上限 × 2）。</summary>
@@ -72,6 +74,7 @@ namespace Game.Unity
 
         private readonly VisualElement _title;
         private readonly Row[] _titleRows = new Row[RoutingFlow.TitleCount];
+        private readonly Label _titleGoal;
         private readonly VisualElement _howTo;
         private readonly Label _howToText;
         private readonly VisualElement _pause;
@@ -271,10 +274,11 @@ namespace Game.Unity
                 titleBox.Add(_titleRows[i].Root);
             }
 
-            var goal = Text("title-goal", 24, Muted);
-            goal.text = "全ての注文を届けて、最適な総距離にどこまで近づけるか";
-            goal.style.marginTop = 18;
-            titleBox.Add(goal);
+            _titleGoal = Text("title-goal", 24, Muted);
+            _titleGoal.text = TitleGoal;
+            _titleGoal.style.marginTop = 18;
+            _titleGoal.style.whiteSpace = WhiteSpace.Normal;
+            titleBox.Add(_titleGoal);
 
             // 遊び方
             _howTo = Overlay("howto");
@@ -434,6 +438,10 @@ namespace Game.Unity
             if (screen == FlowScreen.Title)
             {
                 for (var i = 0; i < _titleRows.Length; i++) { _titleRows[i].Set(Texts.Title(i), flow.MenuCursor == i); }
+
+                // 盤を作れなかったら、タイトルに留まって理由を出す
+                _titleGoal.text = flow.NoticeIsWarning ? flow.Notice : TitleGoal;
+                _titleGoal.style.color = flow.NoticeIsWarning ? Alert : Muted;
             }
 
             if (screen == FlowScreen.HowTo) { _howToText.text = HowToText(flow); }
@@ -605,10 +613,10 @@ namespace Game.Unity
 
             _trace.text = sb.ToString();
             for (var i = 0; i < _resultRows.Length; i++) { _resultRows[i].Set(Texts.Result(i), flow.MenuCursor == i); }
-            _notice.text = grade.Lost
+            _notice.text = flow.NoticeIsWarning ? flow.Notice : grade.Lost
                 ? $"最適値 {flow.TotalOf(ShownPlan.Exact)} km の +{flow.StarPercent(1)}% を超えました。初期ルートや最適化後の地図と見比べてみましょう"
                 : $"全 {flow.Round!.Orders.Count} 件を届けました";
-            _notice.style.color = grade.Lost ? Alert : Good;
+            _notice.style.color = flow.NoticeIsWarning || grade.Lost ? Alert : Good;
             _hint.text = "Tab 地図に出す案を替える ／ ↑↓ Enter で選ぶ";
         }
 

@@ -42,6 +42,9 @@ namespace Game.App
             _ => throw new ArgumentOutOfRangeException(nameof(issue)),
         };
 
+        /// <summary>盤を作れなかったときの案内（タイトル・結果に留まる）。</summary>
+        public static string CannotStart(string reason) => "注文を用意できませんでした：" + reason;
+
         public static string Refusal(CommandRefusal refusal) => refusal switch
         {
             CommandRefusal.UnknownVehicle => "そのトラックはありません。",
@@ -68,7 +71,6 @@ namespace Game.App
         {
             ImprovementKind.Initial => "初期ルート",
             ImprovementKind.Relocate => "注文の入れ直し",
-            ImprovementKind.MoveJob => "作業の移動",
             ImprovementKind.TwoOpt => "区間の反転",
             ImprovementKind.Swap => "注文の交換",
             ImprovementKind.Restart => "別の出発点",

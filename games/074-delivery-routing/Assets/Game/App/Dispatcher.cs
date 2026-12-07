@@ -6,8 +6,11 @@ namespace Game.App
 {
     /// <summary>
     /// 操縦役：決めた案（既定は最適化後）を、人と同じクリックの意図で組んで出発する。
-    /// 送った意図ごとに、Flow の命令の記録で「その試合の・狙った命令が・受理され・案が狙いどおりの途中まで組めた」ことを照合する（059・069）。
+    /// 送った意図ごとに、Flow の命令の記録で「その試合の・狙った命令が・受理され・案が狙いどおりの途中まで組めた」ことを照合し、
+    /// 出発では出発した案が狙いの案そのもの（<see cref="Plan.SameAs"/>）であることを照合する（総距離の一致では割り当ての違いを見逃す）。
     /// 使い方は毎フレーム <see cref="Step"/> → <see cref="RoutingFlow.Advance"/>。試合が終わったら <see cref="Finish"/> で残りを照合する（071・073）。
+    /// 1 試合専用：最初に組み始めた試合だけを組み、統計（<see cref="Sent"/>・<see cref="Verified"/>・<see cref="Failures"/>）もその試合の分。
+    /// 別の試合に替わったら失敗に数えて止まる（次の試合は新しい操縦役で組む）。
     /// </summary>
     public sealed class Dispatcher
     {
@@ -21,6 +24,7 @@ namespace Game.App
         private int _job;
         private bool _selected;
         private bool _departed;
+        private bool _stopped;
         private Pending? _pending;
 
         public Dispatcher(RoutingFlow flow, ShownPlan target = ShownPlan.Optimized)
@@ -45,15 +49,17 @@ namespace Game.App
         public void Step()
         {
             Check();
-            if (_pending != null || _flow.Screen != FlowScreen.Planning || _flow.Round == null) { return; }
-            if (_serial != _flow.Serial)
+            if (_pending != null || _flow.Screen != FlowScreen.Planning || _flow.Round == null || _stopped) { return; }
+            if (_serial < 0)
             {
                 _serial = _flow.Serial;
                 _goal = _flow.PlanOf(_target);
-                _vehicle = 0;
-                _job = 0;
-                _selected = false;
-                _departed = false;
+            }
+            else if (_serial != _flow.Serial)
+            {
+                _stopped = true;
+                _failures.Add($"1 試合専用の操縦役が別の試合（{_flow.Serial}）に替わった（組み始めた試合 {_serial}）");
+                return;
             }
 
             var goal = _goal!;
@@ -82,7 +88,7 @@ namespace Game.App
             if (!_departed)
             {
                 _departed = true;
-                Send(Intent.Pick(PickTarget.Depart, 0, _flow.PickVersion), PlanCommand.Depart(), goal, -1);
+                Send(Intent.Pick(PickTarget.Depart, 0, _flow.PickVersion), PlanCommand.Depart(), goal, 0);
             }
         }
 
@@ -106,8 +112,9 @@ namespace Game.App
             if (_pending is not Pending p) { return; }
             if (_flow.Executed < p.Index)
             {
-                // まだ当たっていない（Advance の前）か、捨てられた。画面が替わっていれば捨てられたとみなす。
-                if (_flow.Serial != p.Serial || (_flow.Screen != FlowScreen.Planning && _flow.Screen != FlowScreen.Paused)) { Fail(p, "届かず"); }
+                // まだ当たっていない（Advance の前で、意図が列に残っている）か、捨てられた（列が空：古い画面の版・フォーカスの直後など）。
+                if (_flow.Serial != p.Serial || (_flow.Screen != FlowScreen.Planning && _flow.Screen != FlowScreen.Paused)) { Fail(p, "届かず（画面が替わった）"); }
+                else if (_flow.QueuedIntents == 0) { Fail(p, "届かず（当てる前に捨てられた）"); }
                 return;
             }
 
@@ -119,6 +126,12 @@ namespace Game.App
             if (p.Goal != null && p.Prefix > 0 && !Matches(r.After.Route(p.Command.Vehicle), p.Goal.Route(p.Command.Vehicle), p.Prefix))
             {
                 Fail(p, $"案が狙いと違う {r.After}");
+                return;
+            }
+
+            if (p.Command.Kind == CommandKind.Depart && p.Goal != null && !r.After.SameAs(p.Goal))
+            {
+                Fail(p, $"出発した案が狙いと違う {r.After}");
                 return;
             }
 

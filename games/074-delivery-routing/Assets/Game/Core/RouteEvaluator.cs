@@ -162,8 +162,11 @@ namespace Game.Core
 
         /// <summary>
         /// 1 台の列の距離。容量・走行距離の上限を超える・届かない区間があれば <see cref="Infeasible"/>（探索用。割り当ての漏れは見ない）。
+        /// 事前条件：<paramref name="route"/> は <see cref="Plan"/> の形の不変条件（注文ごとに「積む」がちょうど 1 つ・「届ける」は高々 1 つでその後ろ）を満たす。
+        /// 形は確かめない（積載が負になる列も、別の注文の荷で届ける列も距離を返す）ので、形を保つ近傍だけが呼ぶ（Optimizer の <c>PickupsFirst</c>）。
+        /// 外からは形を確かめた <see cref="Plan"/> を <see cref="Evaluate"/> で評価する。
         /// </summary>
-        public static long RouteCost(DeliveryRound round, int vehicle, IReadOnlyList<Job> route) => Walk(round, vehicle, route, null, null);
+        internal static long RouteCost(DeliveryRound round, int vehicle, IReadOnlyList<Job> route) => Walk(round, vehicle, route, null, null);
 
         /// <summary>
         /// 列をたどって距離を数える。<paramref name="issues"/> が null なら、容量超過・走行距離の超過・届かない区間で <see cref="Infeasible"/> を返して止まる。

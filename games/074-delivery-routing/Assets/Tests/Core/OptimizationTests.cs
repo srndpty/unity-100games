@@ -63,18 +63,58 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void LocalSearchResultIsALocalOptimumForEachNeighbourhood()
+        public void LocalSearchLeavesNoImprovingMoveInAnyNeighbourhood()
         {
-            // 局所探索の結果からもう一度探索しても変わらない（どの近傍にも改善の手が残っていない）。
-            for (var seed = 1; seed <= 10; seed++)
+            // 同じ探索の再実行ではなく、近傍を定義どおり素朴に全列挙する照合で確かめる（探索の走査の漏れも見つかる）。
+            for (var seed = 1; seed <= 6; seed++)
             {
                 var round = TestKit.Standard(seed);
                 var optimized = Optimizer.Run(round, 0).Optimized;
-                var trace = new List<Improvement>();
-                var again = Optimizer.Improve(round, optimized, trace);
-                Assert.That(again.SameAs(optimized), Is.True);
-                Assert.That(trace, Is.Empty);
+                Assert.That(LocalSearchOracle.FindImprovement(round, optimized), Is.Null, $"シード {seed}");
             }
+
+            var random = new RandomSeries(7404);
+            var limited = 0;
+            for (var trial = 0; trial < 40; trial++)
+            {
+                var round = TestKit.RandomRound(random, random.Range(2, 5), 9);
+                var optimized = Optimizer.Improve(round, Optimizer.TryConstruct(round)!, null);
+                Assert.That(LocalSearchOracle.FindImprovement(round, optimized), Is.Null, $"試行 {trial}");
+                if (round.Vehicles[0].Range < RoutingConfig.MaxRange) { limited++; }
+            }
+
+            Assert.That(limited, Is.GreaterThan(10), "走行距離の上限がある盤も調べる");
+        }
+
+        [Test]
+        public void FirstImprovementMatchesTheOracleAndEveryNeighbourhoodIsUsed()
+        {
+            // 構築法の案で、照合が見つけた最初の改善の近傍（入れ直し → 区間の反転 → 入れ替え の順）と、探索の最初の段の近傍が一致する。
+            var used = new HashSet<ImprovementKind>();
+            var random = new RandomSeries(7405);
+            var checkedRounds = 0;
+            for (var trial = 0; trial < 120; trial++)
+            {
+                var round = trial < 20 ? TestKit.Standard(trial + 1) : TestKit.RandomRound(random, random.Range(2, 5), 9);
+                var start = Optimizer.TryConstruct(round)!;
+                var trace = new List<Improvement>();
+                var improved = Optimizer.Improve(round, start, trace);
+                var oracle = LocalSearchOracle.FindImprovement(round, start);
+                checkedRounds++;
+                if (trace.Count == 0)
+                {
+                    Assert.That(oracle, Is.Null, $"試行 {trial}：探索が改善しないなら近傍に改善はない");
+                    continue;
+                }
+
+                Assert.That(oracle, Is.Not.Null, $"試行 {trial}：探索が改善するなら照合も見つける");
+                Assert.That(trace[0].Kind, Is.EqualTo(oracle!.Value.Kind), $"試行 {trial}");
+                foreach (var step in trace) { used.Add(step.Kind); }
+                Assert.That(RouteEvaluator.Evaluate(round, improved).IsComplete, Is.True);
+            }
+
+            Assert.That(checkedRounds, Is.EqualTo(120));
+            Assert.That(used, Is.EquivalentTo(new[] { ImprovementKind.Relocate, ImprovementKind.TwoOpt, ImprovementKind.Swap }), "3 つの近傍がどれも改善に使われる");
         }
 
         [Test]
@@ -92,19 +132,29 @@ namespace Game.Core.Tests
         public void NeighbourhoodMovesKeepEveryOrderOnExactlyOneVehicle()
         {
             var random = new RandomSeries(7403);
+            var limited = 0;
+            var verified = 0;
+            var constructed = 0;
             for (var trial = 0; trial < 100; trial++)
             {
                 var round = TestKit.RandomRound(random, random.Range(2, 5), 9);
-                if (round.Vehicles[0].Range < RoutingConfig.MaxRange) { continue; }
 
-                // 自明な案（1 件ずつ運ぶ）から探索して、形の不変条件（Plan が作れる）と全注文の配達が保たれる。
+                // 出発できる案（上限がなければ 1 件ずつ運ぶ自明な案、自明な案が上限を超えるなら構築法）から探索して、
+                // 形の不変条件（Plan が作れる）と全注文の配達、容量・走行距離の上限が保たれる。
                 var start = TestKit.TrivialPlan(round);
+                if (!RouteEvaluator.Evaluate(round, start).IsComplete) { start = Optimizer.TryConstruct(round)!; constructed++; }
+                if (round.Vehicles[0].Range < RoutingConfig.MaxRange) { limited++; }
+                verified++;
                 var improved = Optimizer.Improve(round, start, null);
                 var evaluation = RouteEvaluator.Evaluate(round, improved);
                 Assert.That(evaluation.IsComplete, Is.True, $"試行 {trial}");
                 Assert.That(evaluation.DeliveredCount, Is.EqualTo(round.Orders.Count));
                 Assert.That(evaluation.TotalDistance, Is.LessThanOrEqualTo(RouteEvaluator.Evaluate(round, start).TotalDistance));
             }
+
+            Assert.That(verified, Is.EqualTo(100), "生成した盤を全て調べる");
+            Assert.That(limited, Is.GreaterThan(25), "走行距離の上限がある盤も調べる");
+            Assert.That(constructed, Is.GreaterThan(0), "自明な案が上限を超え、構築法から探す盤もある");
         }
     }
 }
