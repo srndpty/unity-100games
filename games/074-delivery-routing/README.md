@@ -3,7 +3,7 @@
 仕様書：[plan/games/074-delivery-routing.md](../../plan/games/074-delivery-routing.md)
 実装計画：[plan/games/074-delivery-routing-implementation.md](../../plan/games/074-delivery-routing-implementation.md)
 
-状態：着手（セッション 2：App・操縦役・既定値の測定まで）
+状態：着手（セッション 3：Playable まで。作品名「はこびルート」）
 
 ## 環境
 
@@ -18,12 +18,25 @@
 dev gui 074      # エディタで開く
 dev build 074    # Windows ビルド
 dev run 074      # ビルドを起動
-dev capture 074  # 証跡を evidence/ に撮る（画像は captures/<画像世代>/、撮影記録は runs/）（ICaptureScenario の実装が必要）
+dev capture 074  # 証跡を evidence/ に撮る（画像は captures/<画像世代>/、撮影記録は runs/）
 ```
 
 ## 操作
 
-（セッション 3 で記入。予定：車両を選び、注文の札を押して「積む」「届ける」を順に足す。右クリック・Backspace で末尾を外す。Ctrl+Z / Ctrl+Y、Enter で出発）
+| 入力 | 動作 |
+|---|---|
+| ↑↓ / W S・Enter・クリック | メニューを選ぶ・決める |
+| 1〜3・トラックの札 | トラックを選ぶ |
+| 注文の札 | 選んだトラックの作業の列に「積む」、もう一度で「届ける」を足す |
+| 作業の札 | その作業を外す（「積む」を外すと「届ける」も外れる） |
+| 右クリック / Backspace・Delete・「末尾を外す」 | 末尾の作業を外す |
+| Ctrl+Z・「戻す」 / Ctrl+Y・Ctrl+Shift+Z・「やり直す」 | 案を戻す／やり直す |
+| Enter・「出発」 | 出発（不備があれば理由を出して受け付けない） |
+| Space | 再生の早送り（4 倍）、もう一度で最後まで |
+| Tab・比べる札（結果） | 地図に出す案（あなたの案・初期ルート・最適化後・最適値）を替える |
+| Esc | 一時停止（続ける・同じ注文で組み直す・タイトルへ） |
+
+フォーカスを取り戻した直後（0.25 秒）のクリックは捨てる。
 
 ## 採用ルール
 
@@ -121,11 +134,13 @@ dev capture 074  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|
 | Core | `RoadMap`・`StandardMap`（道路網）、`ShortestPaths`・`DistanceTable`（最短路と拠点間の表）、`RoutingConfig`（設定と検証）、`DeliveryRound`・`RoundGenerator`（盤と生成）、`Feasibility`（無到達・積めない注文の検出）、`Plan`・`Job`・`PlanEditor`（案と人の編集）、`RouteEvaluator`（評価）、`Optimizer`（構築法・局所探索・多点スタート）、`ExactSolver`（厳密解）、`Grade`（採点）、`Playback`（再生） |
 | App | `RoutingFlow`（画面の流れ・意図の列・案の履歴・出発の受付・再生の時計・結果の比較）、`Intent`、`Texts`（文言）、`Dispatcher`（操縦役）、`Playability`（ビルド前の遊べるかの検証） |
-| Unity | （セッション 3） |
+| Unity | `HakobiGame`（入力を意図に変えて Flow に渡す・描画の呼び出し）、`HakobiStage`（Prefab を正とする道路・通行止め・拠点・経路の線・トラック・荷の描画。Core の道路網との一致を `Mismatch` で照合）、`HakobiHud`（PanelRenderer。右の板にトラック・注文・作業の札、結果の比較。クリックはパネルの座標で札の `worldBound` と照合）、`HakobiLayout`（右の板を除いた領域に地図を収めるカメラ）、`HakobiAudio`（合図ごとの短い音、控えめ・バッチ実行と撮影で消音）、`HakobiSettings`（設定アセット）、`HakobiCaptureScenario`（撮影台本）。Editor：`HakobiArtGenerator`（地図の絵と印の生成）・`HakobiSceneBuilder`（シーンと Prefab の生成）・`HakobiBuildCheck`（ビルド前に設定の検証と `Playability`） |
 
 - 評価・探索・厳密解は拠点間の距離表だけを読み、道路網は最短路と描画・再生だけが使う。
 - 案は不変の値で、形の不変条件は作るときに確かめる（崩れた案は存在しない）。出発できるかは評価が別に見る。
 - 共通パッケージ：int-geometry の `Vec2i`・`IntMath`・`RandomSeries`、tile-motion の `StateHash`。
+- 経路の線は車両ごとに道路から横へずらす。ずらす向きは区間の向きに依らない法線（ノードの番号の小さい方から大きい方）で決め、同じ区間を逆向きに通っても重ならない（066）。法線の向きが入れ替わるノードでは線を折る点を足す。
+- 荷は倉庫の脇に積まれて待ち、積んだらトラックに乗り、届けたら配送先の脇に置く。いずれも再生の Tick の Core の状態から決める。
 
 ## テスト
 
@@ -133,6 +148,8 @@ dev capture 074  # 証跡を evidence/ に撮る（画像は captures/<画像世
 |---|---|---|---|
 | Core（題材固有 3 件を含む） | `Assets/Tests/Core/` | `dev test 074`（.NET）・`dev test 074 -Unity`（Mono） | 43 |
 | App | `Assets/Tests/App/` | 同上 | 17（ほかに測定 `RoutingProbe` 2 件は `[Explicit]`） |
+| Unity EditMode | 上の 2 つとパッケージ（int-geometry・tile-motion） | `dev test 074 -Unity` | 130 通過・2 スキップ（`[Explicit]` の測定） |
+| PlayMode（実シーン） | `Assets/Tests/Unity/HakobiSceneTests.cs` | `dev test 074 -Unity -Mode PlayMode` | 8（ほかに雛形の証跡の公開 16） |
 
 題材固有テスト：
 
@@ -141,6 +158,8 @@ dev capture 074  # 証跡を evidence/ に撮る（画像は captures/<画像世
 - **無到達注文を検出**（`FeasibilityTests`）：通行止めで配送先が切れる・倉庫が孤立する・届く車両に積めない量（届かない車両の容量は数えない）を理由付きで検出。走行距離の上限は、注文だけの往復が上限ちょうどなら運べて 1 足りないと `TooFar`、注文ごとには運べても 1 台では全注文が上限を超える盤は検出を通るが構築法・厳密解が案を作れない（生成が引き直す）。製品の設定で 300 シードの盤が全て配送可能で、初期ルートと厳密解が出発できる。検出に掛かる盤を実際に引いたシードでも生成された盤は配送可能。全ての試行が検出に掛かる設定は例外。
 
 ほかに：最短路を Floyd–Warshall と乱数のグラフ 200 個で照合（通行止めを含む）、厳密解を素朴な総当たり（割り当て × 作業の全ての並び）と乱数の盤 120 個で照合、製品の盤 40 個で 最適値 ≤ 最適化後 ≤ 初期ルート、改善の推移が真に減る、局所最適からの再探索で変わらない、採点の境界、設定の検証、固定ハッシュ（.NET と Mono で一致）。上限 43 では 2 件を 1 台にまとめた案（44）が `OverRange` になり、最適値・構築法とも 2 台に分ける。
+
+PlayMode：タイトル・遊び方・開始をクリックとキーで、注文の札で作業が足されて HUD の文言・総距離・距離が評価と一致、右クリック・Backspace・Ctrl+Z・Ctrl+Y で末尾を外す・戻す・やり直す（Ctrl なしの Z は何もしない）、注文 9 件を全て 1 台に割り当てた最大の案でも全ての札とボタンが右の板に収まる、経路の線の頂点が評価の作業の列の最短路の道路をたどる、出発・再生・結果で比較の 4 つの案の総距離が Flow と一致し札で地図の案が替わる、Esc の一時停止と再生の後にタイトルへ戻った表示が起動直後と同じ、タイトルの「終わる」。
 
 App：タイトルから計画・出発・再生・結果まで、注文の札で「積む → 届ける」、拒否（別の車両の注文・存在しない車両・外す作業がない・戻す／やり直す操作がない・不備の残る出発）が案と履歴を変えない、Undo/Redo と新しい編集で Redo が消える、「積む」を外すと「届ける」も外れる、案が変わる前に押したクリックは捨てる、出発の後に同じフレームでためた入力は捨てる、フォーカスの喪失で一時停止して戻した直後のクリックは捨てる、再生の時計（0.1 秒 × 10 で 60 Tick、1 フレーム 8 Tick まで、一時停止で止まる、早送り 4 倍、飛ばしても配達の合図は注文の数）、「届ける」の Tick の 1 前は配達 0、同じ注文でもう一度・次のシード、タイトルへ戻った表示、操縦役が最適化後の案をクリックで組めること・届かなかった意図と拒否された意図を失敗に数えること、製品の設定の `Playability`、設定の検証。
 
