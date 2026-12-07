@@ -67,6 +67,25 @@ namespace Game.Core
             return CancelResult.Route;
         }
 
+        /// <summary>
+        /// 列車がこの進路を（始めの信号へ向かっているとして）今通れるか：セクションの空きと単線の向きだけを見る（状態は変えない）。
+        /// 先の信号の進路を続けて設定できるかを、手前の進路を設定する前に確かめるのに使う。
+        /// </summary>
+        public RouteAnswer ConflictFor(int route, int train)
+        {
+            if (route < 0 || route >= Layout.RouteCount) { return new RouteAnswer(RouteResult.UnknownRoute); }
+            if (train < 0 || train >= _trains.Length) { return new RouteAnswer(RouteResult.NoTrainApproaching); }
+            return Conflict(Layout.RouteAt(route), train);
+        }
+
+        /// <summary>列車の道筋の終わりの信号（境界を含む）。線路の上にいなければ -1。</summary>
+        public int SignalAhead(int train)
+        {
+            var t = _trains[train];
+            if (t.Phase != TrainPhase.Running) { return -1; }
+            return Layout.SignalAt(t.Path[t.Path.Count - 1], t.Heading);
+        }
+
         /// <summary>信号の手前に向かっている列車（道筋の終わりがその信号のセクションで、同じ向き）。いなければ -1。</summary>
         public int Approaching(int signal)
         {

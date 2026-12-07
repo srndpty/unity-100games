@@ -36,6 +36,38 @@ namespace Game.Core.Tests
             Assert.That(run.StuckTrains, Is.Empty);
         }
 
+        /// <summary>
+        /// 東行きと西行きが同じころ C の両番線へ入ると、先頭は番線に入っても最後尾が反対側の分岐にかかり、互いの出口を塞ぐ。
+        /// 進めば分岐は空くので立ち往生ではない（先頭が道筋の最後のセクションに入っただけの列車を待ちに数えない）。
+        /// 入線の時刻をずらした全ての組で、互いの最後尾が分岐にかかる Tick が 1 つ以上あり、どの組も止まるまでデッドロックにならない。
+        /// </summary>
+        [Test]
+        public void TrainsStillPullingIntoPlatformsAreNotDeadlocked()
+        {
+            var crossed = 0;
+            for (var offset = 150; offset <= 190; offset++)
+            {
+                var config = TestKit.Config(
+                    TestKit.Train("E", Side.West, 0, Side.East, 2000, "2:1:1000"),
+                    TestKit.Train("W", Side.East, offset, Side.West, 2000, $"2:{offset + 1}:1000"));
+                var run = new RailRun(config, TestKit.Layout, 1);
+                var plan = TestKit.Plan(
+                    (0, "W>-A1 A1E-L1E L1E-B1 B1E-L2E L2E-C2"),
+                    (1, "E<-D1 D1W-L3W L3W-C1"));
+                var seen = false;
+                Assert.That(TestKit.Drive(run, plan, 1000, r =>
+                {
+                    seen |= r.TrainAt(0).HeadSection == TestKit.Section("C2") && r.TrainAt(1).HeadSection == TestKit.Section("C1")
+                        && r.OwnerOf(TestKit.Section("C.W")) == 0 && r.OwnerOf(TestKit.Section("C.E")) == 1;
+                    return r.Status != RunStatus.Running || (r.TrainAt(0).AtStop && r.TrainAt(1).AtStop);
+                }), Is.True);
+                Assert.That(run.Status, Is.EqualTo(RunStatus.Running), $"入線のずれ {offset}");
+                if (seen) { crossed++; }
+            }
+
+            Assert.That(crossed, Is.GreaterThan(0), "互いの最後尾が分岐にかかる場面を作れていない");
+        }
+
         [Test]
         public void OpposingTrainsAroundASingleLineAreDetected()
         {

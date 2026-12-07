@@ -412,7 +412,8 @@ namespace Game.Core
                 var train = _trains[t];
                 headings[t] = train.Heading;
                 waitingAt[t] = -1;
-                if (train.Phase != TrainPhase.Running || HeadIndex(train) < train.Path.Count - 1) { continue; }
+                // 道筋の終わりまで走り切った列車だけが待つ（最後のセクションに入っただけなら、進んで後ろのセクションを空けられる）。
+                if (train.Phase != TrainPhase.Running || train.Head < PathLength(train)) { continue; }
                 var signal = Layout.SignalAt(train.Path[train.Path.Count - 1], train.Heading);
                 if (signal >= 0 && !Layout.SignalAt(signal).IsBoundary) { waitingAt[t] = signal; }
             }
