@@ -3,7 +3,7 @@
 仕様書：[plan/games/072-life-sim.md](../../plan/games/072-life-sim.md)
 実装計画：[plan/games/072-life-sim-implementation.md](../../plan/games/072-life-sim-implementation.md)
 
-状態：検証待ち（2026-12-06、セッション 4 の検証まで。人の試遊と承認の前）。検証の記録と画面は [evidence/README.md](evidence/README.md)。
+状態：完了（2026-12-07 承認）。検証の記録と画面は [evidence/README.md](evidence/README.md)。
 
 ## 環境
 

@@ -4,6 +4,12 @@
 
 ## 未対応
 
+### 048：発光する素材の `_EMISSION` が保存されていない
+
+- **対象：** `games/048-escape-room/Assets/Game/Unity/Art/*.mat`（`EscapeArtGenerator` が作る Lit の素材）
+- **状況：** 073 で同じ作り方（`material.EnableKeyword("_EMISSION")` の後に `AssetDatabase.CreateAsset`）をバッチ実行で使ったところ、全ての素材の `m_ValidKeywords` が空で、`_EmissionColor` が効かずに暗く写った。048 の素材も `_EMISSION` を持たない（宝石・光る物の発光が効いていない可能性）。URP が取り込みのときに Lit の素材のキーワードを作り直すためと見られる。073 は素材の YAML に `_EMISSION` を足し、生成は保存した後に有効にし直す（`YoiyamiSceneBuilder.SaveMaterial`、Editor のテストで確かめた）。
+- **対応：** 048 の素材に `_EMISSION` を足して撮影し直し、発光を前提にした見た目（宝石・灯り）が意図どおりかを確かめる。生成の側も保存した後に有効にし直し、保存した素材のキーワードを確かめるテストを置く。
+
 ### 060：CPU どうしで赤の陣営が多く勝つ偏り
 
 - **対象：** `games/060-moba` の `CpuHero`（乱数の系列は陣営ごとに派生）と `Match`（英雄の座席）
@@ -39,6 +45,12 @@
 - **対象：** `games/024-tennis/Assets/Game/Core/Ball.cs`・`BallPredictor.cs` と `games/053-soccer/Assets/Game/Core/Ball.cs`・`BallPredictor.cs`（位置・高さ・速度の整数の球、重力と弾み、予測は本番の Step の複製）
 - **状況：** 053 は 024 の方式で作り直した（2 作品目。053 は転がりの摩擦・ポストの掃引・到着時刻の閉じた式・パスの速さの表を足した）。
 - **対応：** 3 作品目で高さのある球を使うときに、球の Step（弾み・転がり）と予測・到着時刻を `packages/` へ抽出し、コート固有の当たり（ネット・ポスト）は作品に残す形を検討する。各作品の軌跡の一致のテストと固定ハッシュが変わらないことを .NET と Mono で確かめる。
+
+### 030・073：視線・視界・聴覚の判定を共通化する候補
+
+- **対象：** `games/030-stealth/Assets/Game/Core/Perception.cs` の `LineOfSight`（Liang–Barsky の整数の視線）・`Vision`（扇と `Fan`）・`Hearing`（壁を回り込む経路の距離）・`Percept`、`Navigation.cs` の `PathField`
+- **状況：** 073 は 030 から複製して使う（2 作品目。073 は閉じた扉を遮蔽に加え、扉で音を弱める）。
+- **対応：** 3 作品目で視線や聴覚を使うときに、遮蔽の問い合わせを口（030 の地図・073 の扉つきの地図）にして `packages/` へ抽出し、030・073 を参照に置き換える。視線の参照実装との乱数の照合と、各作品の固定ハッシュが変わらないことを .NET と Mono で確かめる。
 
 ### 010 SAFE DIG：フォーカス復帰のクリックでゲームが終了する
 
