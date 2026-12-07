@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -328,6 +329,105 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Planning));
             Assert.That(Flow.Seed, Is.EqualTo(FirstSeed));
             Assert.That(Stage.Routes.All(r => !r.enabled), Is.True, "空の案は線を描かない");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryTickOfPlaybackDrawsTrucksAndParcelsWhereCoreHasThem()
+        {
+            yield return Start();
+            var round = Flow.Round!;
+            yield return Build(Flow.Optimization!.Optimized);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playback));
+            var playback = Flow.Playback!;
+            var plan = Flow.Plan;
+            var map = round.Map;
+            int NearestSite(Vector3 p) => Enumerable.Range(0, map.SiteCount).OrderBy(s => (NodeWorld(s) - p).sqrMagnitude).First();
+            Vector3 NodeWorld(int site) => HakobiStage.NodeWorld(map, map.NodeOfSite(site));
+
+            // 描画の後に 1 Tick ずつ進め、毎 Tick 照合する（Update の時計は進めない）
+            for (var tick = 0; ; tick++)
+            {
+                _game.Render();
+                Assert.That(playback.Tick, Is.EqualTo(tick));
+                for (var v = 0; v < round.Vehicles.Count; v++)
+                {
+                    var at = playback.Locate(v);
+                    var a = HakobiStage.NodeWorld(map, at.From);
+                    var b = HakobiStage.NodeWorld(map, at.To);
+                    var on = Vector3.Lerp(a, b, (float)((double)at.Numerator / at.Denominator));
+                    Assert.That((Stage.Trucks[v].transform.position - on).magnitude, Is.LessThan(0.6f), $"Tick {tick} のトラック {v} は Core の位置（{at.From}→{at.To}）");
+                }
+
+                for (var o = 0; o < round.Orders.Count; o++)
+                {
+                    var p = Stage.Parcels[o].transform.position;
+                    var order = round.Orders[o];
+                    if (playback.IsDelivered(o))
+                    {
+                        Assert.That(NearestSite(p), Is.EqualTo(order.Customer), $"Tick {tick} の注文 {o} は配送先");
+                    }
+                    else if (playback.IsLoaded(o))
+                    {
+                        Assert.That((p - Stage.Trucks[plan.VehicleOf(o)].transform.position).magnitude, Is.LessThan(0.8f), $"Tick {tick} の注文 {o} は荷台");
+                    }
+                    else
+                    {
+                        Assert.That(NearestSite(p), Is.EqualTo(order.Depot), $"Tick {tick} の注文 {o} は出荷倉庫");
+                    }
+                }
+
+                Assert.That(Hud.ProgressText, Does.StartWith($"届けた注文 {playback.DeliveredCount} / {round.Orders.Count} 件"));
+                if (playback.IsFinished) { break; }
+                Flow.AdvanceTicks(1);
+                if (Flow.Screen != FlowScreen.Playback) { break; }
+            }
+
+            Assert.That(playback.DeliveredCount, Is.EqualTo(round.Orders.Count));
+            yield return Frames(2);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+        }
+
+        /// <summary>
+        /// 性能（記録用）：ラウンドの開始（盤の生成・最適化・厳密解）と、案の編集 1 回の意図の処理（評価を含む）＋描画の CPU 時間。
+        /// 計るのは操縦役のクリックが受理された回だけ（066）。開発機・PlayMode・バッチ実行の値で、GPU の時間や UI Toolkit の配置の時間は含まない。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PerformanceOfStartingRoundsAndEditingPlans()
+        {
+            var starts = new List<double>();
+            var edits = new List<double>();
+            var watch = new System.Diagnostics.Stopwatch();
+            for (var seed = 1; seed <= 20; seed++)
+            {
+                watch.Restart();
+                Flow.StartRound(seed);
+                starts.Add(watch.Elapsed.TotalMilliseconds);
+                _game.Render();
+                var pilot = new Dispatcher(Flow, ShownPlan.Optimized);
+                for (var i = 0; i < 400 && !Flow.Evaluation!.IsComplete; i++)
+                {
+                    var executed = Flow.Executed;
+                    watch.Restart();
+                    pilot.Step();
+                    Flow.FlushIntents();
+                    _game.Render();
+                    var ms = watch.Elapsed.TotalMilliseconds;
+                    if (Flow.Executed == executed + 1) { edits.Add(ms); }
+                }
+
+                Assert.That(Flow.Evaluation!.IsComplete, Is.True, $"シード {seed} の案を組める");
+                Assert.That(pilot.Failures, Is.Empty);
+                yield return null;
+            }
+
+            double P95(List<double> xs) => xs.OrderBy(x => x).ElementAt((int)Math.Ceiling(xs.Count * 0.95) - 1);
+            var report = $"ラウンドの開始 {starts.Count} 回 p95 {P95(starts):F1} ms・最大 {starts.Max():F1} ms／案の編集 {edits.Count} 回 p95 {P95(edits):F2} ms・最大 {edits.Max():F2} ms";
+            Debug.Log("[性能] " + report);
+            TestContext.WriteLine(report);
+            Assert.That(edits.Count, Is.GreaterThan(200), "受理された編集を計る");
+            Assert.That(P95(edits), Is.LessThan(8.0), "案の編集 1 回は 1 フレームの半分以内");
+            Assert.That(starts.Max(), Is.LessThan(500.0), "ラウンドの開始は 0.5 秒以内");
         }
 
         [UnityTest]

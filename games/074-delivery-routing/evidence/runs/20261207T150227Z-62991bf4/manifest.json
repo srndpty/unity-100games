@@ -1,0 +1,74 @@
+{
+    "Product": "HakobiRoute",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "442298c9e1b747e2a8b6d975c485c7d5",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-07T15:02:25.8831597Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "roundSeed",
+            "Value": "45"
+        },
+        {
+            "Key": "pilot",
+            "Value": "積みすぎの案は台本が HUD の札をクリックして作り、出発する案は操縦役が初期ルート（最安挿入）と同じ案、組み直しでは最適化後と同じ案をクリックの意図で組む"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "91892a88ab1065ec7319fbf2acfcccceed3dbe43361d6cbffc2207e82a97e6f3",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "d982f023d5132838aaf9f74fe5904241cf56e6aef805d35ae55ae7e33bf93c3a",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_planning.jpg",
+            "Sha256": "2fc001d12f299401b87b4a199da394520e553c1dd9a30d5fe22dd035ee12d2db",
+            "Note": "計画の始め（注文・トラック・通行止め） (seed=45, total=0, tick=0)"
+        },
+        {
+            "File": "04_overload.jpg",
+            "Sha256": "59ad4ea7f17204346f4de47943733e7c358484e0adf8af551376e832e5c1dcc3",
+            "Note": "組みかけ（積みすぎで出発できない理由が出る） (seed=45, total=0, tick=0)"
+        },
+        {
+            "File": "05_pause.jpg",
+            "Sha256": "03141e6cb7745cabd5c6cab5c4276a91620c3bb57617e9ae2ef89b0986d63606",
+            "Note": "一時停止 (seed=45, total=0, tick=0)"
+        },
+        {
+            "File": "06_ready.jpg",
+            "Sha256": "d4ce39e01c233c331401d800aaca4cf56205b8ada78a1dde8582a46c7a3b4913",
+            "Note": "出発できる案（初期ルートと同じ） (seed=45, total=948, tick=0)"
+        },
+        {
+            "File": "07_playback.jpg",
+            "Sha256": "882cd39aa54ba2b0a38305e4c2a6547c468e895018c6e030a715dd3e84792b48",
+            "Note": "配送中（荷物を積んで走る） (seed=45, total=948, tick=297)"
+        },
+        {
+            "File": "08_result.jpg",
+            "Sha256": "793d9e5db4c6fde1075ca6b87856bc5747682bcc70da931f0d5e4f704bd563ee",
+            "Note": "結果（あなたの案と、初期ルート・最適化後・最適値の比較） (seed=45, total=948, tick=594)"
+        },
+        {
+            "File": "09_result_exact.jpg",
+            "Sha256": "e06aeabbc73662ed92f83fc3aa49ba39fd5815109824e0a8a9aef341dc03ff50",
+            "Note": "結果（地図を最適値の案に切り替え） (seed=45, total=948, tick=594)"
+        },
+        {
+            "File": "10_result_optimized.jpg",
+            "Sha256": "54f8f3d4b7e6a2642c7741fd7aa6ef23f79b183ec3f7c120c39fca2d9c336986",
+            "Note": "同じ注文で最適化後の案を組み直した結果（星が付く） (seed=45, total=735, tick=594)"
+        }
+    ]
+}

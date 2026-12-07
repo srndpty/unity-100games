@@ -8,13 +8,19 @@ using UnityEngine;
 namespace Game.Unity
 {
     /// <summary>
-    /// <c>dev capture 074</c> の撮影台本。シードは <see cref="EvidenceCapture.Seed"/> に固定し、実時間では進めず Tick で進めるので、毎回同じ画像になる。
+    /// <c>dev capture 074</c> の撮影台本。盤のシードは <see cref="RoundSeed"/> に固定し、実時間では進めず Tick で進めるので、毎回同じ画像になる。
     /// 組みかけの案（積みすぎ）は台本が HUD の札の画面の点をクリックして作り、出発する案は操縦役（<see cref="Dispatcher"/>）が初期ルートと同じ案を
-    /// 人と同じクリックの意図で組む。再生の途中・結果（あなたの案と最適値の地図）を撮る。
+    /// 人と同じクリックの意図で組む（この盤では敗北）。再生の途中・結果（あなたの案と最適値の地図）を撮り、同じ注文で最適化後の案を組み直した結果も撮る。
     /// </summary>
     public sealed class HakobiCaptureScenario : MonoBehaviour, ICaptureScenario
     {
         public const int MaxSteps = 10_000;
+
+        /// <summary>
+        /// 撮影の盤。初期ルートが最適値の +30% を超えて敗北し、最適化が 4 段で縮み（735 km）、最適化後と最適値（670 km）も違い、通行止めが 2 区間ある
+        /// （測定 <c>RoutingProbe.CaptureCandidates</c> で選んだ。既定の規則を変えたら選び直す）。
+        /// </summary>
+        public const int RoundSeed = 45;
 
         public async Awaitable RunAsync(CaptureContext capture)
         {
@@ -22,9 +28,10 @@ namespace Game.Unity
             var game = FindAnyObjectByType<HakobiGame>();
             if (game == null) { throw new InvalidOperationException("HakobiGame がありません。"); }
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
-            game.Reinitialize(EvidenceCapture.Seed);
+            game.Reinitialize(RoundSeed);
             var flow = game.Flow;
-            capture.Record("pilot", "積みすぎの案は台本が HUD の札をクリックして作り、出発する案は操縦役が初期ルート（最安挿入）と同じ案をクリックの意図で組む");
+            capture.Record("roundSeed", RoundSeed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            capture.Record("pilot", "積みすぎの案は台本が HUD の札をクリックして作り、出発する案は操縦役が初期ルート（最安挿入）と同じ案、組み直しでは最適化後と同じ案をクリックの意図で組む");
 
             async Awaitable Shoot(string name, string note)
             {
@@ -82,24 +89,10 @@ namespace Game.Unity
 
             // 操縦役が初期ルートをクリックの意図で組む（出発の直前で止めて撮る）
             var pilot = new Dispatcher(flow, ShownPlan.Initial);
-            for (var i = 0; i < MaxSteps && !flow.Evaluation!.IsComplete; i++)
-            {
-                pilot.Step();
-                flow.FlushIntents();
-            }
-
-            if (!flow.Evaluation!.IsComplete) { throw new InvalidOperationException("初期ルートを組めません"); }
+            BuildUntil(flow, pilot, () => flow.Evaluation!.IsComplete, "初期ルートを組めません");
             game.Render();
             await Shoot("06_ready", "出発できる案（初期ルートと同じ）");
-            for (var i = 0; i < MaxSteps && flow.Screen == FlowScreen.Planning; i++)
-            {
-                pilot.Step();
-                flow.FlushIntents();
-            }
-
-            if (flow.Screen != FlowScreen.Playback) { throw new InvalidOperationException("出発できません"); }
-            pilot.Finish();
-            if (!pilot.Clean) { throw new InvalidOperationException("操縦役の照合：" + string.Join(" / ", pilot.Failures)); }
+            Depart(flow, pilot);
             flow.AdvanceTicks(flow.Playback!.EndTick / 2);
             await Shoot("07_playback", "配送中（荷物を積んで走る）");
             Key(InputKey.Skip);
@@ -109,6 +102,37 @@ namespace Game.Unity
             Click(PickTarget.View, (int)ShownPlan.Exact, command: false);
             if (flow.Shown != ShownPlan.Exact) { throw new InvalidOperationException("地図を最適値に切り替えられません"); }
             await Shoot("09_result_exact", "結果（地図を最適値の案に切り替え）");
+
+            // 同じ注文で、最適化後の案を組み直す
+            while (flow.Screen == FlowScreen.Result && flow.MenuCursor != RoutingFlow.ResultRetry) { Key(InputKey.Up); }
+            Key(InputKey.Confirm);
+            if (flow.Screen != FlowScreen.Planning || flow.Round!.Seed != RoundSeed) { throw new InvalidOperationException("同じ注文で組み直せません"); }
+            var second = new Dispatcher(flow, ShownPlan.Optimized);
+            Depart(flow, second);
+            Key(InputKey.Skip);
+            Key(InputKey.Skip);
+            if (flow.Screen != FlowScreen.Result || flow.GradeOf(ShownPlan.Human).Lost) { throw new InvalidOperationException("最適化後の案で星が付きません"); }
+            await Shoot("10_result_optimized", "同じ注文で最適化後の案を組み直した結果（星が付く）");
+        }
+
+        private static void BuildUntil(RoutingFlow flow, Dispatcher pilot, Func<bool> done, string failure)
+        {
+            for (var i = 0; i < MaxSteps && !done(); i++)
+            {
+                pilot.Step();
+                flow.FlushIntents();
+            }
+
+            if (!done()) { throw new InvalidOperationException(failure); }
+        }
+
+        /// <summary>操縦役に出発まで組ませ、送った意図を全て照合する。</summary>
+        private static void Depart(RoutingFlow flow, Dispatcher pilot)
+        {
+            BuildUntil(flow, pilot, () => flow.Screen != FlowScreen.Planning, "出発できません");
+            if (flow.Screen != FlowScreen.Playback) { throw new InvalidOperationException("出発できません"); }
+            pilot.Finish();
+            if (!pilot.Clean) { throw new InvalidOperationException("操縦役の照合：" + string.Join(" / ", pilot.Failures)); }
         }
     }
 }

@@ -19,7 +19,7 @@ namespace Game.Unity.Editor
     {
         public const string ScenePath = "Assets/Scenes/Hakobi.unity";
         private const string UnityRoot = "Assets/Game/Unity/";
-        private const string PrefabPath = UnityRoot + "Prefabs/HakobiStage.prefab";
+        public const string PrefabPath = UnityRoot + "Prefabs/HakobiStage.prefab";
         private const string MaterialPath = HakobiArtGenerator.ArtDir + "Unlit.mat";
         private const string Prefix = "Hakobi";
 

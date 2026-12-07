@@ -50,6 +50,24 @@ namespace Game.App.Tests
             }
         }
 
+        /// <summary>撮影の盤の候補：初期ルートが敗北（+30% 超）で、最適化が何段か縮み、最適化後と最適値も違い、通行止めがある盤。</summary>
+        [Test]
+        public void CaptureCandidates()
+        {
+            var config = new RoutingConfig();
+            var map = StandardMap.Create();
+            for (var seed = 1; seed <= 400; seed++)
+            {
+                var round = RoundGenerator.Generate(config, map, seed);
+                var exact = ExactSolver.Solve(round);
+                var result = Optimizer.Run(round, config.Restarts);
+                var initial = Grade.Of(result.InitialTotal, exact.Total, config).OverPermille;
+                var closed = round.Closed.Count(c => c);
+                if (initial <= 300 || result.Trace.Count < 3 || result.OptimizedTotal == exact.Total || closed == 0) { continue; }
+                TestContext.WriteLine($"seed {seed}: 注文 {round.Orders.Count} 通行止め {closed} 初期 {result.InitialTotal}（+{initial}‰） 段 {result.Trace.Count} 最適化後 {result.OptimizedTotal} 最適 {exact.Total}");
+            }
+        }
+
         [Test]
         public void RangeSweep()
         {
