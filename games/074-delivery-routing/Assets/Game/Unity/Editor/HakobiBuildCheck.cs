@@ -28,8 +28,14 @@ namespace Game.Unity.Editor
             Debug.Log("[HakobiBuildCheck] 設定の検証を通りました。");
         }
 
-        /// <summary>設定を検証し、誤りがあれば報告の文を返す（なければ null）。</summary>
-        public static string? Check(HakobiSettings? settings = null)
+        /// <summary>設定と生成物（Stage Prefab）を検証し、誤りがあれば報告の文を返す（なければ null）。</summary>
+        public static string? Check(HakobiSettings? settings = null) => CheckSettings(settings) ?? CheckStage();
+
+        /// <summary>
+        /// 設定だけを検証する（Stage Prefab は見ない）。シーン生成は Prefab を作り直す前にこちらを呼び、
+        /// 欠けた・道路網と食い違う Prefab を作り直してから <see cref="Check"/> で全体を確かめる。
+        /// </summary>
+        public static string? CheckSettings(HakobiSettings? settings = null)
         {
             settings ??= AssetDatabase.LoadAssetAtPath<HakobiSettings>(SettingsPath);
             if (settings == null) { return $"設定がありません: {SettingsPath}"; }
@@ -43,8 +49,12 @@ namespace Game.Unity.Editor
             }
 
             var errors = Game.App.Playability.Check(settings.ToConfig());
-            if (errors.Count > 0) { return $"設定では遊べません（{SettingsPath}）\n" + string.Join("\n", errors); }
+            return errors.Count > 0 ? $"設定では遊べません（{SettingsPath}）\n" + string.Join("\n", errors) : null;
+        }
 
+        /// <summary>Stage Prefab があり、Core の道路網と一致するかを検証する。</summary>
+        public static string? CheckStage()
+        {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HakobiSceneBuilder.PrefabPath);
             if (prefab == null) { return $"Stage Prefab がありません: {HakobiSceneBuilder.PrefabPath}"; }
             var stage = prefab.GetComponent<HakobiStage>();

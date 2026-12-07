@@ -57,6 +57,39 @@ namespace Game.Unity.EditorTests
         }
 
         [Test]
+        public void SettingsCheckDoesNotLookAtTheStagePrefabSoTheBuilderCanRebuildIt()
+        {
+            // シーン生成は設定だけを先に検証し、食い違う Prefab を作り直してから全体を検証する
+            var path = HakobiSceneBuilder.PrefabPath;
+            var original = System.IO.File.ReadAllBytes(path);
+            try
+            {
+                var root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    var road = root.GetComponent<HakobiStage>().Roads[0];
+                    road.SetPosition(1, road.GetPosition(1) + new Vector3(0.1f, 0f, 0f));
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+
+                Assert.That(HakobiBuildCheck.CheckSettings(), Is.Null);
+                Assert.That(HakobiBuildCheck.CheckStage(), Does.Contain("道路網と一致しません"));
+                Assert.That(HakobiBuildCheck.Check(), Does.Contain("道路網と一致しません"));
+            }
+            finally
+            {
+                System.IO.File.WriteAllBytes(path, original);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            }
+
+            Assert.That(HakobiBuildCheck.Check(), Is.Null);
+        }
+
+        [Test]
         public void PrefabThatDiffersFromTheRoadMapIsFound()
         {
             var root = PrefabUtility.LoadPrefabContents(HakobiSceneBuilder.PrefabPath);

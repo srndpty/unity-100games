@@ -42,10 +42,13 @@ namespace Game.Unity.Editor
             AssetDatabase.Refresh();
 
             LoadOrCreate(HakobiBuildCheck.SettingsPath, ScriptableObject.CreateInstance<HakobiSettings>);
-            var check = HakobiBuildCheck.Check();
+            // 設定だけを先に検証し、欠けた・道路網と食い違う Prefab は作り直してから全体を検証する
+            var check = HakobiBuildCheck.CheckSettings();
             if (check != null) { throw new InvalidOperationException(check); }
             LoadOrCreate(MaterialPath, () => new Material(Shader.Find("Sprites/Default")));
             BuildStagePrefab();
+            check = HakobiBuildCheck.Check();
+            if (check != null) { throw new InvalidOperationException(check); }
             LoadOrCreate(UnityRoot + "UI/HakobiPanelSettings.asset", () =>
             {
                 var ps = ScriptableObject.CreateInstance<PanelSettings>();

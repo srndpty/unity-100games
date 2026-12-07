@@ -151,7 +151,7 @@ dev capture 074  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | Core（題材固有 3 件を含む） | `Assets/Tests/Core/` | `dev test 074`（.NET）・`dev test 074 -Unity`（Mono） | 45 |
 | App | `Assets/Tests/App/` | 同上 | 21（ほかに測定 `RoutingProbe` 3 件は `[Explicit]`） |
 | Editor | `Assets/Tests/Editor/` | `dev test 074 -Unity` | 4（ビルド前の検証：出荷の設定と Prefab は通る、遊べない設定・範囲の外の設定・道路網と違う Prefab で止まる） |
-| Unity EditMode | 上の 3 つとパッケージ（int-geometry・tile-motion） | `dev test 074 -Unity` | 140 通過・3 スキップ（`[Explicit]` の測定） |
+| Unity EditMode | 上の 3 つとパッケージ（int-geometry・tile-motion） | `dev test 074 -Unity` | 141 通過・3 スキップ（`[Explicit]` の測定） |
 | PlayMode（実シーン） | `Assets/Tests/Unity/HakobiSceneTests.cs` | `dev test 074 -Unity -Mode PlayMode` | 10（ほかに雛形の証跡の公開 16） |
 
 題材固有テスト：
