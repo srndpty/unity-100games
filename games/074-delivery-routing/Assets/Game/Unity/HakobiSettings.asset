@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b39439ff9e063441a11183148df1848, type: 3}
+  m_Name: HakobiSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.HakobiSettings
+  Routing:
+    VehicleHomes: 000000000000000001000000i
+    VehicleCapacities: 0a0000000a0000000e000000i
+    VehicleRanges: 540100005401000054010000i
+    OrderCountMin: 7
+    OrderCountMax: 8
+    AmountMin: 2
+    AmountMax: 6
+    ClosuresMin: 0
+    ClosuresMax: 2
+    StarThreePercent: 5
+    StarTwoPercent: 15
+    StarOnePercent: 30
+    Restarts: 8
+    GenerationAttempts: 64
+    PlaybackSpeed: 40
+    DwellTicks: 20
+  FocusGuardSeconds: 0.25
+  MaxTicksPerFrame: 8
+  FastForward: 4
+  Volume: 0.05
