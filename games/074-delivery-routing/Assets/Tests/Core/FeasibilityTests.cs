@@ -16,7 +16,7 @@ namespace Game.Core.Tests
             var round = TestKit.Round(map, TestKit.Closed(map, 3), "A-C0:3 A-C1:3 B-C2:3", "A:10 B:10");
             var issues = Feasibility.Check(round);
             Assert.That(TestKit.Issues(issues), Is.EqualTo("注文1:CustomerUnreachable 注文2:CustomerUnreachable"));
-            Assert.That(Feasibility.TrivialPlan(round), Is.Null);
+            Assert.That(Optimizer.TryConstruct(round), Is.Null, "構築法も案を作れない");
         }
 
         [Test]
@@ -43,6 +43,48 @@ namespace Game.Core.Tests
             Assert.That(Feasibility.Check(open), Is.Empty, "道路が開いていれば B の車両が積める");
             Assert.That(Feasibility.Check(TestKit.Round(map, TestKit.Open(map), orders, "A:7 B:7")).Single().Problem, Is.EqualTo(OrderProblem.TooHeavy));
             Assert.That(Feasibility.Check(TestKit.Round(map, TestKit.Open(map), orders, "A:8")), Is.Empty, "容量ちょうどは積める");
+        }
+
+        [Test]
+        public void OrderBeyondEveryRangeIsDetected()
+        {
+            var map = TestKit.Small();
+
+            // A → C1 → A の往復は 34（A–J 10、J–C1 7 の往復）。上限 33 では届かず、34 ちょうどなら運べる。
+            Assert.That(TestKit.Issues(Feasibility.Check(TestKit.Round(map, TestKit.Open(map), "A-C1:3", "A:10:33"))), Is.EqualTo("注文0:TooFar"));
+            Assert.That(Feasibility.Check(TestKit.Round(map, TestKit.Open(map), "A-C1:3", "A:10:34")), Is.Empty);
+
+            // 届かない車両・積めない車両の上限は数えない。
+            Assert.That(TestKit.Issues(Feasibility.Check(TestKit.Round(map, TestKit.Open(map), "A-C1:3", "A:10:33 B:2:999"))), Is.EqualTo("注文0:TooFar"));
+        }
+
+        [Test]
+        public void RangeLimitsDepartureAndTheOptimumButNotTheStaticCheck()
+        {
+            var map = TestKit.Small();
+
+            // 往復は C0 が 30、C1 が 34。2 件を 1 台で回ると A→C0 15、C0→C1 12、C1→A 17 の 44。
+            var together = Plan.Empty(2).Append(0, Job.Pickup(0)).Append(0, Job.Pickup(1)).Append(0, Job.Deliver(0)).Append(0, Job.Deliver(1));
+            var exactFit = TestKit.Round(map, TestKit.Open(map), "A-C0:3 A-C1:3", "A:10:44 A:10:44");
+            Assert.That(RouteEvaluator.Evaluate(exactFit, together).IsComplete, Is.True, "上限ちょうどは出発できる");
+            Assert.That(ExactSolver.Solve(exactFit).Total, Is.EqualTo(44), "まとめて回る");
+
+            // 上限 43 では 1 台にまとめると超え、最適は 2 台に分ける。注文ごとの検出は通る。
+            var tight = TestKit.Round(map, TestKit.Open(map), "A-C0:3 A-C1:3", "A:10:43 A:10:43");
+            Assert.That(Feasibility.Check(tight), Is.Empty);
+            var over = RouteEvaluator.Evaluate(tight, together);
+            Assert.That(over.IsComplete, Is.False);
+            Assert.That(over.Issues.Single().ToString(), Is.EqualTo("OverRange(注文-1 車両0 位置4 値44)"));
+            var exact = ExactSolver.Solve(tight);
+            Assert.That(exact.Total, Is.EqualTo(30 + 34), "2 台に分ける");
+            Assert.That(RouteEvaluator.Evaluate(tight, exact.Plan).IsComplete, Is.True);
+            Assert.That(RouteEvaluator.Evaluate(tight, Optimizer.Construct(tight)).IsComplete, Is.True, "構築法も上限を守る");
+
+            // 1 台しかなければ注文ごとには運べても、全注文は運べない。
+            var impossible = TestKit.Round(map, TestKit.Open(map), "A-C0:3 A-C1:3", "A:10:43");
+            Assert.That(Feasibility.Check(impossible), Is.Empty, "注文ごとには運べる");
+            Assert.That(Optimizer.TryConstruct(impossible), Is.Null, "1 台では上限を超える");
+            Assert.Throws<InvalidOperationException>(() => ExactSolver.Solve(impossible));
         }
 
         [Test]
@@ -75,9 +117,8 @@ namespace Game.Core.Tests
             {
                 var round = RoundGenerator.Generate(config, map, seed);
                 Assert.That(Feasibility.Check(round), Is.Empty, $"シード {seed}");
-                var trivial = Feasibility.TrivialPlan(round);
-                Assert.That(trivial, Is.Not.Null);
-                Assert.That(RouteEvaluator.Evaluate(round, trivial!).IsComplete, Is.True, $"シード {seed} の自明な案");
+                Assert.That(RouteEvaluator.Evaluate(round, Optimizer.Construct(round)).IsComplete, Is.True, $"シード {seed} の初期ルート");
+                Assert.That(RouteEvaluator.Evaluate(round, ExactSolver.Solve(round).Plan).IsComplete, Is.True, $"シード {seed} の厳密解");
 
                 Assert.That(round.Orders.Count, Is.InRange(config.OrderCountMin, config.OrderCountMax));
                 Assert.That(round.Orders.Select(o => o.Customer).Distinct().Count(), Is.EqualTo(map.CustomerCount), "全ての配送先に注文がある");
@@ -128,6 +169,7 @@ namespace Game.Core.Tests
             {
                 VehicleHomes = new[] { 0 },
                 VehicleCapacities = new[] { 10 },
+                VehicleRanges = new[] { 99 },
                 OrderCountMin = 1,
                 OrderCountMax = 1,
                 ClosuresMin = 1,

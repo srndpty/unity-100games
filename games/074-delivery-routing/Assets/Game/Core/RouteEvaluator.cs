@@ -16,20 +16,26 @@ namespace Game.Core
         /// <summary>作業の後の積載が容量を超える。</summary>
         OverCapacity,
 
+        /// <summary>車両の走行距離が上限を超える。</summary>
+        OverRange,
+
         /// <summary>通行止めで次の場所へ届かない。</summary>
         Unreachable,
     }
 
-    /// <summary>出発できない理由。注文の問題は <see cref="Order"/>、車両の問題は <see cref="Vehicle"/> と <see cref="JobIndex"/>（その作業の後・その作業へ向かう区間）。</summary>
+    /// <summary>
+    /// 出発できない理由。注文の問題は <see cref="Order"/>、車両の問題は <see cref="Vehicle"/> と <see cref="JobIndex"/>（その作業の後・その作業へ向かう区間。
+    /// 走行距離の超過は列の長さ）。<see cref="Value"/> は容量超過なら積載、走行距離の超過なら距離。
+    /// </summary>
     public readonly struct PlanIssue
     {
-        public PlanIssue(PlanProblem problem, int order, int vehicle, int jobIndex, int load)
+        public PlanIssue(PlanProblem problem, int order, int vehicle, int jobIndex, long value)
         {
             Problem = problem;
             Order = order;
             Vehicle = vehicle;
             JobIndex = jobIndex;
-            Load = load;
+            Value = value;
         }
 
         public PlanProblem Problem { get; }
@@ -41,10 +47,10 @@ namespace Game.Core
         /// <summary>作業の位置。所属倉庫へ戻る区間なら列の長さ。</summary>
         public int JobIndex { get; }
 
-        /// <summary>容量超過のときの積載。</summary>
-        public int Load { get; }
+        /// <summary>容量超過のときの積載、走行距離の超過のときの距離。</summary>
+        public long Value { get; }
 
-        public override string ToString() => $"{Problem}(注文{Order} 車両{Vehicle} 位置{JobIndex} 積載{Load})";
+        public override string ToString() => $"{Problem}(注文{Order} 車両{Vehicle} 位置{JobIndex} 値{Value})";
     }
 
     /// <summary>停車：続けて同じ場所で行う作業のまとまり。</summary>
@@ -107,7 +113,7 @@ namespace Game.Core
         /// <summary>案の中で「積む → 届ける」がそろった注文の数（容量・届くかは別に <see cref="Issues"/> が見る）。</summary>
         public int DeliveredCount { get; }
 
-        /// <summary>出発できる（全注文を割り当て、積んで届け、容量を超えず、全区間が届く）。</summary>
+        /// <summary>出発できる（全注文を割り当て、積んで届け、容量と走行距離の上限を超えず、全区間が届く）。</summary>
         public bool IsComplete => Issues.Count == 0;
     }
 
@@ -115,10 +121,11 @@ namespace Game.Core
     /// 案の評価。人の案・構築法・局所探索・厳密解の復元・再生の全てがこの規則を通る：
     /// 車両は所属倉庫から出て作業の列の順に場所へ寄り（前と同じ場所なら距離 0）、最後に所属倉庫へ戻る。
     /// 積載は「積む」で注文の量だけ増え、「届ける」で減る。全ての作業の後で積載 ≤ 容量なら容量を超えない（区間の積載は直前の作業の後の積載）。
+    /// 車両ごとの距離は走行距離の上限以下でなければならない。
     /// </summary>
     public static class RouteEvaluator
     {
-        /// <summary>容量を超える・届かない列の <see cref="RouteCost"/>。</summary>
+        /// <summary>容量・走行距離の上限を超える・届かない列の <see cref="RouteCost"/>。</summary>
         public const long Infeasible = long.MaxValue;
 
         public static Evaluation Evaluate(DeliveryRound round, Plan plan)
@@ -154,12 +161,12 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// 1 台の列の距離。容量を超える・届かない区間があれば <see cref="Infeasible"/>（探索用。割り当ての漏れは見ない）。
+        /// 1 台の列の距離。容量・走行距離の上限を超える・届かない区間があれば <see cref="Infeasible"/>（探索用。割り当ての漏れは見ない）。
         /// </summary>
         public static long RouteCost(DeliveryRound round, int vehicle, IReadOnlyList<Job> route) => Walk(round, vehicle, route, null, null);
 
         /// <summary>
-        /// 列をたどって距離を数える。<paramref name="issues"/> が null なら、容量超過・届かない区間で <see cref="Infeasible"/> を返して止まる。
+        /// 列をたどって距離を数える。<paramref name="issues"/> が null なら、容量超過・走行距離の超過・届かない区間で <see cref="Infeasible"/> を返して止まる。
         /// null でなければ理由を足して最後までたどる（届かない区間は距離に数えない）。
         /// </summary>
         private static long Walk(DeliveryRound round, int vehicle, IReadOnlyList<Job> route, int[]? loads, List<PlanIssue>? issues)
@@ -190,6 +197,12 @@ namespace Game.Core
                     if (issues == null) { return Infeasible; }
                     issues.Add(new PlanIssue(PlanProblem.OverCapacity, job.Order, vehicle, i, load));
                 }
+            }
+
+            if (distance > round.Vehicles[vehicle].Range)
+            {
+                if (issues == null) { return Infeasible; }
+                issues.Add(new PlanIssue(PlanProblem.OverRange, -1, vehicle, route.Count, distance));
             }
 
             return distance;

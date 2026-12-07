@@ -22,7 +22,7 @@ namespace Game.Core.Tests
             var over = RouteEvaluator.Evaluate(heavy, together);
             Assert.That(over.IsComplete, Is.False);
             var issue = over.Issues.Single();
-            Assert.That((issue.Problem, issue.Vehicle, issue.JobIndex, issue.Load), Is.EqualTo((PlanProblem.OverCapacity, 0, 1, 7)));
+            Assert.That((issue.Problem, issue.Vehicle, issue.JobIndex, issue.Value), Is.EqualTo((PlanProblem.OverCapacity, 0, 1, 7L)));
 
             var twoTrips = Plan.Empty(1).Append(0, Job.Pickup(0)).Append(0, Job.Deliver(0)).Append(0, Job.Pickup(1)).Append(0, Job.Deliver(1));
             Assert.That(RouteEvaluator.Evaluate(heavy, twoTrips).IsComplete, Is.True, "2 便に分ければ収まる");

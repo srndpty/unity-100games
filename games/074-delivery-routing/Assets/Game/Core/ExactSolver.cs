@@ -23,6 +23,7 @@ namespace Game.Core
     /// 状態を桁の和の大きい順に埋めれば 1 回の走査で決まる（3^n × サイト数 × n）。
     /// 車両に割り当てない注文は「配達済み」から始めれば、同じ表が全ての割り当てに使える。最後に割り当て（車両数^n）を総当たりする。
     /// 作業の列は評価器（<see cref="RouteEvaluator"/>）と同じ規則で数えるので、復元した案の評価は最適値と一致する。
+    /// 走行距離の上限は、車両ごとの注文の集合の最小距離が上限を超える割り当てを除くだけでよい（最小で超えるなら、その集合はどう回っても超える）。
     /// </summary>
     public static class ExactSolver
     {
@@ -41,7 +42,8 @@ namespace Game.Core
                 costByMask[v] = new long[1 << n];
                 for (var mask = 0; mask < costByMask[v].Length; mask++)
                 {
-                    costByMask[v][mask] = tables[v].Cost(StartState(mask, n), round.Vehicles[v].Home);
+                    var cost = tables[v].Cost(StartState(mask, n), round.Vehicles[v].Home);
+                    costByMask[v][mask] = cost > round.Vehicles[v].Range ? None : cost;
                 }
             }
 

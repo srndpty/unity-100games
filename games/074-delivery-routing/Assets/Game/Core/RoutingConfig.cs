@@ -17,6 +17,8 @@ namespace Game.Core
 
         public const int MaxCapacity = 99;
 
+        public const int MaxRange = 99999;
+
         public const int MaxClosures = 4;
 
         /// <summary>星の閾値（最適値に対する上乗せの百分率）の上限。</summary>
@@ -38,6 +40,9 @@ namespace Game.Core
 
         /// <summary>車両ごとの容量。</summary>
         public int[] VehicleCapacities = { 10, 10, 14 };
+
+        /// <summary>車両ごとの走行距離の上限（所属倉庫を出て戻るまで）。</summary>
+        public int[] VehicleRanges = { 340, 340, 340 };
 
         public int OrderCountMin = 7;
 
@@ -78,16 +83,17 @@ namespace Game.Core
             var copy = (RoutingConfig)MemberwiseClone();
             copy.VehicleHomes = (int[])VehicleHomes.Clone();
             copy.VehicleCapacities = (int[])VehicleCapacities.Clone();
+            copy.VehicleRanges = (int[])VehicleRanges.Clone();
             return copy;
         }
 
         /// <summary>範囲を検証する。満たさなければ理由付きの例外。</summary>
         public void Validate(RoadMap map)
         {
-            if (VehicleHomes == null || VehicleCapacities == null) { throw new ArgumentException("車両の配列がありません。"); }
-            if (VehicleHomes.Length != VehicleCapacities.Length)
+            if (VehicleHomes == null || VehicleCapacities == null || VehicleRanges == null) { throw new ArgumentException("車両の配列がありません。"); }
+            if (VehicleHomes.Length != VehicleCapacities.Length || VehicleHomes.Length != VehicleRanges.Length)
             {
-                throw new ArgumentException($"{nameof(VehicleHomes)} と {nameof(VehicleCapacities)} の長さが違います。");
+                throw new ArgumentException($"{nameof(VehicleHomes)}・{nameof(VehicleCapacities)}・{nameof(VehicleRanges)} の長さが違います。");
             }
 
             Require(VehicleHomes.Length, 1, MaxVehicles, "車両の数");
@@ -96,6 +102,7 @@ namespace Game.Core
             {
                 Require(VehicleHomes[v], 0, map.DepotCount - 1, $"{nameof(VehicleHomes)}[{v}]");
                 Require(VehicleCapacities[v], 1, MaxCapacity, $"{nameof(VehicleCapacities)}[{v}]");
+                Require(VehicleRanges[v], 1, MaxRange, $"{nameof(VehicleRanges)}[{v}]");
                 largest = Math.Max(largest, VehicleCapacities[v]);
             }
 
@@ -122,6 +129,7 @@ namespace Game.Core
             {
                 hash.Mix(VehicleHomes[v]);
                 hash.Mix(VehicleCapacities[v]);
+                hash.Mix(VehicleRanges[v]);
             }
 
             hash.Mix(OrderCountMin);

@@ -13,6 +13,9 @@ namespace Game.Core
 
         /// <summary>出荷倉庫へ届く車両のどれも、量を積めない。</summary>
         TooHeavy,
+
+        /// <summary>届いて積める車両のどれも、この注文だけを運ぶ往復（所属倉庫 → 出荷倉庫 → 配送先 → 所属倉庫）でさえ走行距離の上限を超える。</summary>
+        TooFar,
     }
 
     /// <summary>注文の問題（注文の番号と理由）。</summary>
@@ -32,8 +35,9 @@ namespace Game.Core
     }
 
     /// <summary>
-    /// 無到達・積めない注文の検出。問題がなければ全注文が配送可能：注文ごとに、出荷倉庫へ届いて量を積める車両で
-    /// 「積む → 届ける」を順に並べた案（<see cref="TrivialPlan"/>）が評価を通る（道路は無向なので、届くことは同じ連結成分にあること）。
+    /// 注文ごとに配送できない理由の検出（道路は無向なので、届くことは同じ連結成分にあること）。
+    /// 走行距離の上限は車両に載せる注文の組み合わせで決まるので、ここで問題がなくても全注文を配送できるとは限らない。
+    /// 盤の生成は、さらに構築法で出発できる案が作れることを確かめる（<see cref="RoundGenerator"/>）。
     /// </summary>
     public static class Feasibility
     {
@@ -47,39 +51,23 @@ namespace Game.Core
 
                 var reaches = false;
                 var fits = false;
+                var near = false;
                 foreach (var v in round.Vehicles)
                 {
                     if (!table.Connected(v.Home, order.Depot)) { continue; }
                     reaches = true;
-                    fits |= v.Capacity >= order.Amount;
+                    if (v.Capacity < order.Amount) { continue; }
+                    fits = true;
+                    near |= table.Connected(order.Depot, order.Customer)
+                        && (long)table.Distance(v.Home, order.Depot) + table.Distance(order.Depot, order.Customer) + table.Distance(order.Customer, v.Home) <= v.Range;
                 }
 
                 if (!reaches) { issues.Add(new OrderIssue(order.Id, OrderProblem.NoVehicleReaches)); }
                 else if (!fits) { issues.Add(new OrderIssue(order.Id, OrderProblem.TooHeavy)); }
+                else if (!near && table.Connected(order.Depot, order.Customer)) { issues.Add(new OrderIssue(order.Id, OrderProblem.TooFar)); }
             }
 
             return issues.AsReadOnly();
-        }
-
-        /// <summary>
-        /// 問題のない盤で、注文ごとに番号の小さい「届いて積める」車両へ「積む → 届ける」を足した案。
-        /// 1 度に 1 件しか積まないので容量を超えない。問題のある盤では null。
-        /// </summary>
-        public static Plan? TrivialPlan(DeliveryRound round)
-        {
-            if (Check(round).Count > 0) { return null; }
-            var plan = Plan.Empty(round.Vehicles.Count);
-            foreach (var order in round.Orders)
-            {
-                foreach (var v in round.Vehicles)
-                {
-                    if (!round.Distances.Connected(v.Home, order.Depot) || v.Capacity < order.Amount) { continue; }
-                    plan = plan.Append(v.Id, Job.Pickup(order.Id)).Append(v.Id, Job.Deliver(order.Id));
-                    break;
-                }
-            }
-
-            return plan;
         }
     }
 }

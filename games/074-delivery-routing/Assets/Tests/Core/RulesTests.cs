@@ -103,7 +103,7 @@ namespace Game.Core.Tests
             hash.Mix(result.InitialTotal);
             hash.Mix(result.OptimizedTotal);
             hash.Mix(exact.Total);
-            Assert.That(hash.Value, Is.EqualTo(2663060707u), $"初期 {result.InitialTotal} 最適化 {result.OptimizedTotal} 最適 {exact.Total}");
+            Assert.That(hash.Value, Is.EqualTo(400874595u), $"初期 {result.InitialTotal} 最適化 {result.OptimizedTotal} 最適 {exact.Total}");
         }
     }
 }

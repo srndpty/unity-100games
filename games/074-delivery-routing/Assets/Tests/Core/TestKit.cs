@@ -40,7 +40,8 @@ namespace Game.Core.Tests
         }
 
         /// <summary>
-        /// 文字列で書いた盤。注文は「A-C0:3」（倉庫 A から配送先 0 へ量 3）を空白で区切って並べ、車両は「A:10」（所属倉庫 A・容量 10）。
+        /// 文字列で書いた盤。注文は「A-C0:3」（倉庫 A から配送先 0 へ量 3）を空白で区切って並べ、車両は「A:10」（所属倉庫 A・容量 10・走行距離の上限なし）
+        /// か「A:10:50」（上限 50）。
         /// </summary>
         public static DeliveryRound Round(RoadMap map, bool[] closed, string orders, string vehicles)
         {
@@ -51,39 +52,64 @@ namespace Game.Core.Tests
                 orderList.Add((parts[0][0] - 'A', parts[1][1] - '0', int.Parse(parts[2], CultureInfo.InvariantCulture)));
             }
 
-            var fleet = new List<(int, int)>();
+            var fleet = new List<(int, int, int)>();
             foreach (var item in vehicles.Split(' '))
             {
                 var parts = item.Split(':');
-                fleet.Add((parts[0][0] - 'A', int.Parse(parts[1], CultureInfo.InvariantCulture)));
+                var range = parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : RoutingConfig.MaxRange;
+                fleet.Add((parts[0][0] - 'A', int.Parse(parts[1], CultureInfo.InvariantCulture), range));
             }
 
             return Round(map, closed, orderList.ToArray(), fleet.ToArray());
         }
 
-        /// <summary>注文を（倉庫, 配送先の番号, 量）で並べた盤。車両は（所属倉庫, 容量）。</summary>
-        public static DeliveryRound Round(RoadMap map, bool[] closed, (int Depot, int Customer, int Amount)[] orders, (int Home, int Capacity)[] vehicles)
+        /// <summary>注文を（倉庫, 配送先の番号, 量）で並べた盤。車両は（所属倉庫, 容量, 走行距離の上限）。</summary>
+        public static DeliveryRound Round(RoadMap map, bool[] closed, (int Depot, int Customer, int Amount)[] orders, (int Home, int Capacity, int Range)[] vehicles)
         {
             var list = new Order[orders.Length];
             for (var i = 0; i < orders.Length; i++) { list[i] = new Order(i, orders[i].Depot, map.CustomerSite(orders[i].Customer), orders[i].Amount); }
             var fleet = new Vehicle[vehicles.Length];
-            for (var v = 0; v < vehicles.Length; v++) { fleet[v] = new Vehicle(v, vehicles[v].Home, vehicles[v].Capacity); }
+            for (var v = 0; v < vehicles.Length; v++) { fleet[v] = new Vehicle(v, vehicles[v].Home, vehicles[v].Capacity, vehicles[v].Range); }
             return new DeliveryRound(map, closed, list, fleet, 1);
         }
 
-        /// <summary>乱数の盤（小さな道路網、注文 <paramref name="orders"/> 件、車両 2〜3 台）。全注文が配送可能になるまで引き直す。</summary>
+        /// <summary>
+        /// 乱数の盤（小さな道路網、注文 <paramref name="orders"/> 件、車両 2〜3 台、半分の盤は走行距離の上限 40〜120）。
+        /// 構築法で出発できる案が作れるまで引き直す（生成と同じ条件）。
+        /// </summary>
         public static DeliveryRound RandomRound(RandomSeries random, int orders, int maxCapacity)
         {
             var map = Small();
             while (true)
             {
-                var vehicles = new (int, int)[random.Range(2, 3)];
-                for (var v = 0; v < vehicles.Length; v++) { vehicles[v] = (random.Next(2), random.Range(3, maxCapacity)); }
+                var limited = random.Chance(50);
+                var vehicles = new (int, int, int)[random.Range(2, 3)];
+                for (var v = 0; v < vehicles.Length; v++) { vehicles[v] = (random.Next(2), random.Range(3, maxCapacity), limited ? random.Range(40, 120) : RoutingConfig.MaxRange); }
                 var list = new (int, int, int)[orders];
                 for (var i = 0; i < orders; i++) { list[i] = (random.Next(2), random.Next(3), random.Range(1, 5)); }
                 var round = Round(map, Open(map), list, vehicles);
-                if (Feasibility.Check(round).Count == 0) { return round; }
+                if (Feasibility.Check(round).Count == 0 && Optimizer.TryConstruct(round) != null) { return round; }
             }
+        }
+
+        /// <summary>
+        /// 自明な案：注文ごとに、番号の小さい「届いて積める」車両へ「積む → 届ける」を足す（1 度に 1 件しか積まないので容量を超えない）。
+        /// 走行距離の上限は見ないので、上限のない盤でだけ出発できるとは限らない比較の基準に使う。
+        /// </summary>
+        public static Plan TrivialPlan(DeliveryRound round)
+        {
+            var plan = Plan.Empty(round.Vehicles.Count);
+            foreach (var order in round.Orders)
+            {
+                foreach (var v in round.Vehicles)
+                {
+                    if (!round.Distances.Connected(v.Home, order.Depot) || v.Capacity < order.Amount) { continue; }
+                    plan = plan.Append(v.Id, Job.Pickup(order.Id)).Append(v.Id, Job.Deliver(order.Id));
+                    break;
+                }
+            }
+
+            return plan;
         }
 
         public static RoutingConfig Config() => new();

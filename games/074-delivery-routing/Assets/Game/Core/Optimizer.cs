@@ -74,7 +74,7 @@ namespace Game.Core
         public static OptimizationResult Run(DeliveryRound round, int restarts)
         {
             if (restarts < 0 || restarts > RoutingConfig.MaxRestarts) { throw new ArgumentOutOfRangeException(nameof(restarts)); }
-            var initial = Construct(round, ByAmount(round));
+            var initial = Construct(round);
             var initialTotal = Total(round, initial);
             var trace = new List<Improvement> { new(ImprovementKind.Initial, initialTotal) };
             var best = Improve(round, initial, trace);
@@ -90,7 +90,9 @@ namespace Game.Core
                     (order[i], order[j]) = (order[j], order[i]);
                 }
 
-                var candidate = Improve(round, Construct(round, order), null);
+                var start = TryConstruct(round, order);
+                if (start == null) { continue; }
+                var candidate = Improve(round, start, null);
                 var total = Total(round, candidate);
                 if (total < bestTotal)
                 {
@@ -103,21 +105,21 @@ namespace Game.Core
             return new OptimizationResult(initial, initialTotal, best, bestTotal, trace);
         }
 
-        /// <summary>構築法の初期ルート（量の多い順、同じなら番号の小さい順）。</summary>
-        public static Plan Construct(DeliveryRound round) => Construct(round, ByAmount(round));
+        /// <summary>構築法の初期ルート（量の多い順、同じなら番号の小さい順）。作れない盤では例外（生成された盤では必ず作れる）。</summary>
+        public static Plan Construct(DeliveryRound round) =>
+            TryConstruct(round) ?? throw new InvalidOperationException("構築法で全注文を入れられません（容量・走行距離の上限・通行止め）。");
 
-        internal static Plan Construct(DeliveryRound round, int[] orders)
+        /// <summary>構築法の初期ルート。どこかで注文を入れられる車両・位置がなくなったら null（貪欲なので、解があっても失敗しうる）。</summary>
+        public static Plan? TryConstruct(DeliveryRound round) => TryConstruct(round, ByAmount(round));
+
+        internal static Plan? TryConstruct(DeliveryRound round, int[] orders)
         {
             var routes = NewRoutes(round.Vehicles.Count);
             var costs = new long[routes.Length];
             foreach (var order in orders)
             {
                 var insertion = BestInsertion(round, routes, costs, order, -1);
-                if (insertion.Vehicle < 0)
-                {
-                    throw new InvalidOperationException($"注文 {order} を入れられる車両がありません（盤を Feasibility で確かめてください）。");
-                }
-
+                if (insertion.Vehicle < 0) { return null; }
                 Apply(routes, costs, insertion);
             }
 
@@ -133,7 +135,7 @@ namespace Game.Core
             {
                 routes[v].AddRange(start.Route(v));
                 costs[v] = RouteEvaluator.RouteCost(round, v, routes[v]);
-                if (costs[v] == RouteEvaluator.Infeasible) { throw new ArgumentException($"車両 {v} の列が容量を超えるか届きません。", nameof(start)); }
+                if (costs[v] == RouteEvaluator.Infeasible) { throw new ArgumentException($"車両 {v} の列が容量・走行距離の上限を超えるか届きません。", nameof(start)); }
             }
 
             while (true)

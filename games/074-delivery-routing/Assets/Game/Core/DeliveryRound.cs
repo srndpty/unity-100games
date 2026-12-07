@@ -26,14 +26,15 @@ namespace Game.Core
         public int Amount { get; }
     }
 
-    /// <summary>車両：所属倉庫（サイト）から出て所属倉庫へ戻る。</summary>
+    /// <summary>車両：所属倉庫（サイト）から出て所属倉庫へ戻る。1 日に走れる距離は <see cref="Range"/> まで。</summary>
     public readonly struct Vehicle
     {
-        public Vehicle(int id, int home, int capacity)
+        public Vehicle(int id, int home, int capacity, int range)
         {
             Id = id;
             Home = home;
             Capacity = capacity;
+            Range = range;
         }
 
         public int Id { get; }
@@ -41,6 +42,9 @@ namespace Game.Core
         public int Home { get; }
 
         public int Capacity { get; }
+
+        /// <summary>走行距離の上限（所属倉庫を出て戻るまで）。</summary>
+        public int Range { get; }
     }
 
     /// <summary>
@@ -91,6 +95,7 @@ namespace Game.Core
                 if (v.Id != i) { throw new ArgumentException($"車両 {i} の番号が並びと違います。", nameof(vehicles)); }
                 if (!map.IsDepot(v.Home)) { throw new ArgumentException($"車両 {i} の所属が倉庫ではありません。", nameof(vehicles)); }
                 RoutingConfig.Require(v.Capacity, 1, RoutingConfig.MaxCapacity, $"車両 {i} の容量");
+                RoutingConfig.Require(v.Range, 1, RoutingConfig.MaxRange, $"車両 {i} の走行距離の上限");
                 _vehicles[i] = v;
             }
 
@@ -138,6 +143,7 @@ namespace Game.Core
             {
                 hash.Mix(v.Home);
                 hash.Mix(v.Capacity);
+                hash.Mix(v.Range);
             }
 
             return hash.Value;
@@ -154,7 +160,8 @@ namespace Game.Core
 
     /// <summary>
     /// シードから盤を作る。通行止めと注文を引き、<see cref="Feasibility"/> に掛かった盤は同じシードの次の試行（番号を進めた系列）で引き直す。
-    /// 上限回数で作れなければ例外（fail-closed）。出てくる盤は全注文が配送可能。
+    /// 上限回数で作れなければ例外（fail-closed）。さらに構築法（最安挿入）で出発できる初期ルートが作れることを確かめるので、
+    /// 出てくる盤は全注文が配送可能で、初期ルートとの比較も必ずできる（走行距離の上限は注文ごとの検出だけでは保証できないため）。
     /// </summary>
     public static class RoundGenerator
     {
@@ -162,12 +169,12 @@ namespace Game.Core
         {
             config.Validate(map);
             var vehicles = new Vehicle[config.VehicleCount];
-            for (var v = 0; v < vehicles.Length; v++) { vehicles[v] = new Vehicle(v, config.VehicleHomes[v], config.VehicleCapacities[v]); }
+            for (var v = 0; v < vehicles.Length; v++) { vehicles[v] = new Vehicle(v, config.VehicleHomes[v], config.VehicleCapacities[v], config.VehicleRanges[v]); }
 
             for (var attempt = 0; attempt < config.GenerationAttempts; attempt++)
             {
                 var round = Draw(config, map, vehicles, seed, attempt);
-                if (Feasibility.Check(round).Count == 0) { return round; }
+                if (Feasibility.Check(round).Count == 0 && Optimizer.TryConstruct(round) != null) { return round; }
             }
 
             throw new InvalidOperationException($"シード {seed} で {config.GenerationAttempts} 回引いても全注文が配送可能な盤を作れませんでした。");

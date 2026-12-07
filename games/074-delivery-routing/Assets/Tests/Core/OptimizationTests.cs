@@ -95,9 +95,10 @@ namespace Game.Core.Tests
             for (var trial = 0; trial < 100; trial++)
             {
                 var round = TestKit.RandomRound(random, random.Range(2, 5), 9);
+                if (round.Vehicles[0].Range < RoutingConfig.MaxRange) { continue; }
 
                 // 自明な案（1 件ずつ運ぶ）から探索して、形の不変条件（Plan が作れる）と全注文の配達が保たれる。
-                var start = Feasibility.TrivialPlan(round)!;
+                var start = TestKit.TrivialPlan(round);
                 var improved = Optimizer.Improve(round, start, null);
                 var evaluation = RouteEvaluator.Evaluate(round, improved);
                 Assert.That(evaluation.IsComplete, Is.True, $"試行 {trial}");
