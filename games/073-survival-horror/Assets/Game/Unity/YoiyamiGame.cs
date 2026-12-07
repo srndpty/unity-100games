@@ -32,6 +32,7 @@ namespace Game.Unity
         private Font _font;
         private AudioSource _audio;
         private MansionRun _preview;
+        private readonly List<HeardMark> _heardMarks = new();
         private string _toast = string.Empty;
         private long _toastUntil;
 
@@ -218,7 +219,9 @@ namespace Game.Unity
             if (Flow == null) { return; }
             var view = Flow.View ?? _preview.View;
             object owner = Flow.Match != null ? Flow.Match : _preview;
-            _stage.Render(view, owner, _settings.LightRays, _settings.AmbientRays, _settings.HeardShowTicks, _settings.ShotShowTicks);
+            _heardMarks.Clear();
+            if (Flow.Match != null) { Flow.TakeHeard(_heardMarks); }
+            _stage.Render(view, owner, _heardMarks, _settings.LightRays, _settings.AmbientRays, _settings.HeardShowTicks, _settings.ShotShowTicks);
             Frame(view);
             Hud?.Render(Flow, Toast);
         }

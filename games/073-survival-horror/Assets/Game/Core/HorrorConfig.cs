@@ -61,6 +61,27 @@ namespace Game.Core
 
         public EnemyStats Copy() => (EnemyStats)MemberwiseClone();
 
+        /// <summary>全ての値を混ぜる（試合の指紋）。</summary>
+        internal void MixInto(ref StateHash hash)
+        {
+            hash.Mix(Health);
+            hash.Mix(Damage);
+            hash.Mix(BodySize);
+            hash.Mix(RoamSpeed);
+            hash.Mix(InvestigateSpeed);
+            hash.Mix(ChaseSpeed);
+            hash.Mix(SearchSpeed);
+            hash.Mix(SightRange);
+            hash.Mix(SightHalfAngle);
+            hash.Mix(HearsSteps);
+            hash.Mix(HearsDoors);
+            hash.Mix(StunTicks);
+            hash.Mix(RecoverTicks);
+            hash.Mix(OpenDoorTicks);
+            hash.Mix(SearchTicks);
+            hash.Mix(StepNoise);
+        }
+
         internal void Validate(string name, HorrorConfig config)
         {
             HorrorConfig.Require(Health, 0, 99, name + "." + nameof(Health));
@@ -303,6 +324,47 @@ namespace Game.Core
         }
 
         /// <summary>進行中の試合が設定の書き換えの影響を受けないよう、敵の設定まで複製する。</summary>
+        /// <summary>全ての値を混ぜる（試合の指紋）。項目を足したら、ここにも足す（全ての項目が指紋を変えることをテストで確かめる）。</summary>
+        internal void MixInto(ref StateHash hash)
+        {
+            hash.Mix(BodySize);
+            hash.Mix(WalkSpeed);
+            hash.Mix(RunSpeed);
+            hash.Mix(StepTicks);
+            hash.Mix(WalkNoise);
+            hash.Mix(RunNoise);
+            hash.Mix(GunNoise);
+            hash.Mix(DoorNoise);
+            hash.Mix(DoorMuffle);
+            hash.Mix(AimAssistHalfAngle);
+            hash.Mix(FireIntervalTicks);
+            hash.Mix(ReloadTicks);
+            hash.Mix(MagazineSize);
+            hash.Mix(StartMagazine);
+            hash.Mix(StartReserve);
+            hash.Mix(ReserveCap);
+            hash.Mix(ShotRange);
+            hash.Mix(MaxHealth);
+            hash.Mix(InvulnerableTicks);
+            hash.Mix(KnockbackTicks);
+            hash.Mix(KnockbackSpeed);
+            hash.Mix(HerbHeal);
+            hash.Mix(HerbCap);
+            hash.Mix(StartHerbs);
+            hash.Mix(AmbientSight);
+            hash.Mix(LightRange);
+            hash.Mix(LightHalfAngle);
+            hash.Mix(TimeLimitTicks);
+            hash.Mix(SearchRadius);
+            hash.Mix(EnemyTurnSpeed);
+            hash.Mix(LookSweep);
+            hash.Mix(LookPeriodTicks);
+            hash.Mix(InvestigateLookTicks);
+            hash.Mix(SearchLookTicks);
+            Wanderer.MixInto(ref hash);
+            Stalker.MixInto(ref hash);
+        }
+
         public HorrorConfig Copy()
         {
             var copy = (HorrorConfig)MemberwiseClone();

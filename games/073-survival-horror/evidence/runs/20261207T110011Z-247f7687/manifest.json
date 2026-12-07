@@ -2,9 +2,9 @@
     "Product": "宵闇館",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "7436c99066104147a9d2112dea91dd87",
+    "BuildGuid": "ae57ef4a48ad4b64bed31eecce5940c7",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-07T10:21:03.8037988Z",
+    "CapturedAtUtc": "2026-12-07T11:00:10.4619859Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -62,12 +62,12 @@
         },
         {
             "File": "09-knockback.jpg",
-            "Sha256": "0d2a48189b7ee6dab42a341faa7b28e5a2b3c5f30773d11d6f37743aeb6fe6cc",
+            "Sha256": "75f72c82a2b44e40dd704c80b242a0ba0ada441314bb9697787083714e57279f",
             "Note": "触れられて突き飛ばされる（無敵で点滅、触れた敵は立ち止まる）"
         },
         {
             "File": "10-result.jpg",
-            "Sha256": "31a9237f053abb559ed7c3f03beca978230a3bac30a9cd14b02c36acf33336af",
+            "Sha256": "95b8ce872d3da045fcd6ceb51fbc076f6daa54a725958567be17e259964fed4a",
             "Note": "撃ち尽くした後の結果と収支"
         }
     ]

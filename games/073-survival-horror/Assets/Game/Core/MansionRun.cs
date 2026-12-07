@@ -43,6 +43,7 @@ namespace Game.Core
         private readonly ViewList<ItemView> _knownItems;
         private readonly ViewList<HeardSound> _heardSounds;
         private readonly ViewList<ActionResult> _actions;
+        private readonly uint _fingerprint;
         private int _soundCount;
         private HorrorEvents _events;
 
@@ -55,6 +56,7 @@ namespace Game.Core
             _config = config.Copy();
             Mansion = mansion ?? throw new ArgumentNullException(nameof(mansion));
             Seed = seed;
+            _fingerprint = Fingerprint(_config, mansion);
             _doors = new DoorSet(mansion.Map);
             Player = new Player(_config, mansion.Start);
             _search = new SearchArea(mansion.Map.Count, _config.SearchRadius);
@@ -90,6 +92,7 @@ namespace Game.Core
             _config = source._config;
             Mansion = source.Mansion;
             Seed = source.Seed;
+            _fingerprint = source._fingerprint;
             _doors = source._doors.Clone();
             Player = source.Player.Clone();
             _search = new SearchArea(Mansion.Map.Count, _config.SearchRadius);
@@ -214,10 +217,14 @@ namespace Game.Core
             Judge();
         }
 
-        /// <summary>状態のハッシュ。以後の動きを決める状態（プレイヤー・扉・品・敵・乱数）と、窓口が覚えている状態をすべて含める。</summary>
+        /// <summary>
+        /// 状態のハッシュ。以後の動きを決める状態（プレイヤー・扉・品・敵・乱数）と、窓口が覚えている状態をすべて含める。
+        /// 設定と洋館のデータの指紋（試合を作るときに 1 回計算する）も混ぜるので、今の状態が同じでも規則やデータが違えば別のハッシュになる（040）。
+        /// </summary>
         public uint Hash()
         {
             var hash = StateHash.Start();
+            hash.Mix(_fingerprint);
             hash.Mix(Ticks);
             hash.Mix((int)Status);
             Player.MixInto(ref hash);
@@ -227,6 +234,15 @@ namespace Game.Core
             foreach (var known in _knownDoors) { hash.Mix((int)known); }
             foreach (var enemy in _enemies) { enemy.MixInto(ref hash); }
             Ledger.MixInto(ref hash);
+            return hash.Value;
+        }
+
+        /// <summary>設定と洋館のデータの指紋。</summary>
+        internal static uint Fingerprint(HorrorConfig config, Mansion mansion)
+        {
+            var hash = StateHash.Start();
+            config.MixInto(ref hash);
+            mansion.MixInto(ref hash);
             return hash.Value;
         }
 

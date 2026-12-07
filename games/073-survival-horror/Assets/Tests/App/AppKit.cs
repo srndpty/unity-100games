@@ -21,7 +21,10 @@ namespace Game.App.Tests
         }
 
         /// <summary>扉 2 枚でつながる 2 部屋。左の部屋で始め、右の部屋に通用口。扉は (7,2) と (7,4)。敵も品もない。</summary>
-        public static Mansion TwoRooms()
+        public static Mansion TwoRooms() => TwoRooms(System.Array.Empty<EnemyPlan>());
+
+        /// <summary><see cref="TwoRooms()"/> に敵を置いたもの。</summary>
+        public static Mansion TwoRooms(params EnemyPlan[] enemies)
         {
             var rows = new[]
             {
@@ -33,7 +36,7 @@ namespace Game.App.Tests
                 "#......#......#",
                 "###############",
             };
-            return Mansion.Parse(rows, new List<(string, Cell)> { ("西", new Cell(1, 1)), ("東", new Cell(8, 1)) }, new List<EnemyPlan>(), Mansion.AmmoPerBox);
+            return Mansion.Parse(rows, new List<(string, Cell)> { ("西", new Cell(1, 1)), ("東", new Cell(8, 1)) }, enemies, Mansion.AmmoPerBox);
         }
 
         /// <summary>本番の洋館から、<paramref name="keep"/> が false の品・敵を除いたもの。</summary>

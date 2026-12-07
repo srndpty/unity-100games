@@ -43,6 +43,9 @@ namespace Game.App
         /// <summary>1 フレームで進める Tick 数の上限。</summary>
         public const int MaxTicksPerFrame = 5;
 
+        /// <summary>取り出されずにためておく聞こえた音の上限（超えたら古いものから捨てる）。</summary>
+        public const int MaxHeardMarks = 64;
+
         private readonly HorrorConfig _config;
         private readonly Func<Mansion> _createMansion;
         private readonly HeldControls _held = new();
@@ -55,6 +58,7 @@ namespace Game.App
         private long _dropped;
         private bool _staleFrame;
         private string _toast = string.Empty;
+        private readonly System.Collections.Generic.List<HeardMark> _heard = new();
         private int _frameBudget = MaxTicksPerFrame;
         private FlowEvents _events;
 
@@ -185,6 +189,17 @@ namespace Game.App
             return toast;
         }
 
+        /// <summary>
+        /// 前回の呼び出し以降の Tick に聞こえた音（聞こえた Tick 付き）を <paramref name="into"/> に足して空にする。
+        /// 窓口の <see cref="PlayerView.Heard"/> はその Tick の音だけなので、1 フレームに数 Tick 進めると最後の Tick 以外の音を描けない。
+        /// </summary>
+        public void TakeHeard(System.Collections.Generic.List<HeardMark> into)
+        {
+            if (into == null) { throw new ArgumentNullException(nameof(into)); }
+            into.AddRange(_heard);
+            _heard.Clear();
+        }
+
         /// <summary>前回の呼び出し以降に起きた出来事を取り出す。</summary>
         public FlowEvents TakeEvents()
         {
@@ -202,6 +217,12 @@ namespace Game.App
             _events |= (FlowEvents)((long)events << FlowEventsShift);
             var toast = Texts.Toast(events, match.View.Actions);
             if (toast.Length > 0) { _toast = toast; }
+            var heard = match.View.Heard;
+            for (var i = 0; i < heard.Count; i++)
+            {
+                if (_heard.Count == MaxHeardMarks) { _heard.RemoveAt(0); }
+                _heard.Add(new HeardMark(match.Ticks, heard[i].Kind, heard[i].Angle));
+            }
             if (match.IsOver) { SwitchTo(AppScreen.Result); }
         }
 
@@ -235,6 +256,7 @@ namespace Game.App
             _ticksDone = 0;
             _dropped = 0;
             _toast = string.Empty;
+            _heard.Clear();
             _events |= FlowEvents.Started;
             Resume(time);
         }
@@ -256,6 +278,25 @@ namespace Game.App
         }
 
         private const int FlowEventsShift = 2;
+    }
+
+    /// <summary>聞こえた音の印（聞こえた Tick と、種類・向き）。</summary>
+    public readonly struct HeardMark
+    {
+        public HeardMark(long tick, SoundKind kind, int angle)
+        {
+            Tick = tick;
+            Kind = kind;
+            Angle = angle;
+        }
+
+        public long Tick { get; }
+
+        public SoundKind Kind { get; }
+
+        public int Angle { get; }
+
+        public override string ToString() => $"{Tick}:{Kind}@{Angle}";
     }
 
     /// <summary>画面に反映する出来事。試合の出来事（<see cref="HorrorEvents"/>）に、試合の開始と画面の切り替えを足したもの。</summary>

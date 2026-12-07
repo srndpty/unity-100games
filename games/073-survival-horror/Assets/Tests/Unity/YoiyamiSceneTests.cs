@@ -243,6 +243,37 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator HeardMarkersKeepSoundsOfEarlierTicksInTheFrame()
+        {
+            // 2 Tick 進めてから描くフレームで、音が聞こえたのが 1 Tick 目だけでも印を出す（窓口の音は最後の Tick の分だけ）。
+            yield return EnterPiloted(new Survivor(SurvivorStyle.Evade, _game.Settings.Rules, 3));
+            var found = false;
+            for (var i = 0; i < TickLimit && _game.Flow.Screen == AppScreen.Playing && !found; i++)
+            {
+                var quiet = AllMarkersHidden();
+                _game.Flow.StepTick();
+                var heardFirst = View.Heard.Count > 0;
+                _game.Flow.StepTick();
+                found = quiet && heardFirst && View.Heard.Count == 0 && _game.Flow.Screen == AppScreen.Playing;
+                _game.ConsumeEvents();
+                _game.Render();
+                if (found) { Assert.That(AllMarkersHidden(), Is.False, "1 Tick 目に聞こえた音の印"); }
+            }
+
+            Assert.That(found, Is.True, "1 Tick 目だけに音が聞こえる 2 Tick が見つからなかった");
+        }
+
+        private bool AllMarkersHidden()
+        {
+            foreach (var marker in Stage.Markers)
+            {
+                if (marker.enabled) { return false; }
+            }
+
+            return true;
+        }
+
+        [UnityTest]
         public IEnumerator Performance_TickAndRenderStayCheap()
         {
             yield return EnterPiloted(new Survivor(SurvivorStyle.Fight, _game.Settings.Rules, 1));

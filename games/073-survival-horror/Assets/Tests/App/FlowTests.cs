@@ -94,6 +94,39 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void HeardSoundsOfEveryTickInTheFrameAreKept()
+        {
+            // 窓口の聞こえた音はその Tick の分だけ。1 フレームに 5 Tick 進めても、Flow が全ての Tick の音を聞こえた Tick 付きでためる。
+            var config = new HorrorConfig();
+            static Mansion Patrolled() => AppKit.TwoRooms(new EnemyPlan("徘徊者", EnemyKind.Wanderer, IntGeometry.Trig.Up,
+                new Waypoint(new Cell(5, 1), 20, IntGeometry.Trig.Up), new Waypoint(new Cell(5, 5), 20, IntGeometry.Trig.Down)));
+            var run = new MansionRun(config, Patrolled(), 1);
+            var expected = new System.Collections.Generic.List<string>();
+            for (var t = 0; t < 600; t++)
+            {
+                run.Tick(PlayerInput.None);
+                foreach (var heard in run.View.Heard) { expected.Add(new HeardMark(run.Ticks, heard.Kind, heard.Angle).ToString()); }
+            }
+
+            var flow = new HorrorFlow(config, 1, Patrolled);
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            var marks = new System.Collections.Generic.List<HeardMark>();
+            for (var frame = 1; frame <= 120; frame++)
+            {
+                flow.Advance(((5 * frame) + 0.5) / Units.TickRate);
+                flow.TakeHeard(marks);
+            }
+
+            Assert.That(flow.View!.Ticks, Is.EqualTo(600));
+            Assert.That(expected, Is.Not.Empty);
+            Assert.That(marks.ConvertAll(m => m.ToString()), Is.EqualTo(expected));
+
+            // フレームの最後でない Tick の音も残っている（窓口だけを読むと消える音）。
+            Assert.That(marks.Exists(m => m.Tick % 5 != 0), Is.True);
+        }
+
+        [Test]
         public void RefusalToastSurvivesLaterTicksInTheFrame()
         {
             // 2 Tick 目に回復を押し（品がない）、同じフレームで 5 Tick 目まで進める。最後の Tick の拒否だけを見ると理由が消える。

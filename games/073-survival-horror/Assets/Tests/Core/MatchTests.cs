@@ -10,7 +10,7 @@ namespace Game.Core.Tests
     public sealed class MatchTests
     {
         /// <summary>本番の洋館・シード 7 で、決まった乱択の入力を 3000 Tick 与えた最後の状態のハッシュ（.NET と Mono で同じ）。</summary>
-        private const uint FixedHash = 2230100682u;
+        private const uint FixedHash = 2916684766u;
 
         [Test]
         public void DefaultConfigIsValidAndManorIsBuilt()
@@ -163,6 +163,74 @@ namespace Game.Core.Tests
             Assert.That(Changed(r => r.Doors.Open(0)), Is.Not.EqualTo(hash));
             Assert.That(Changed(r => r.Enemies[1].Health--), Is.Not.EqualTo(hash));
             Assert.That(Changed(_ => { }), Is.EqualTo(hash));
+        }
+
+        [Test]
+        public void HashSeesConfigAndMansionData()
+        {
+            // 今の状態が同じでも、歩く速さだけが違えば次の Tick から分かれる。作ったときのハッシュで区別する。
+            var slow = new MansionRun(Config(), Mansion.Manor(), 1);
+            var fastConfig = Config();
+            fastConfig.WalkSpeed++;
+            var fast = new MansionRun(fastConfig, Mansion.Manor(), 1);
+            Assert.That(fast.Hash(), Is.Not.EqualTo(slow.Hash()));
+            slow.Tick(PlayerInput.Move(1, 0));
+            fast.Tick(PlayerInput.Move(1, 0));
+            Assert.That(fast.View.Center, Is.Not.EqualTo(slow.View.Center));
+
+            // 洋館のデータ：品の種類・敵の巡回だけを変えた洋館も区別する。部屋の名前は表示だけなので区別しない。
+            var hall = new MansionRun(Config(), Build(Hall), 1).Hash();
+            Assert.That(new MansionRun(Config(), Build(Hall), 1).Hash(), Is.EqualTo(hall));
+            Assert.That(new MansionRun(Config(), Build(WithItem('a')), 1).Hash(), Is.Not.EqualTo(new MansionRun(Config(), Build(WithItem('h')), 1).Hash()));
+            var a = new MansionRun(Config(), Build(Hall, new EnemyPlan("徘徊者", EnemyKind.Wanderer, Trig.Right, new Waypoint(new Cell(8, 2), 600, Trig.Right))), 1);
+            var b = new MansionRun(Config(), Build(Hall, new EnemyPlan("徘徊者", EnemyKind.Wanderer, Trig.Right, new Waypoint(new Cell(8, 2), 600, Trig.Right), new Waypoint(new Cell(10, 2), 600, Trig.Right))), 1);
+            Assert.That(b.Hash(), Is.Not.EqualTo(a.Hash()));
+        }
+
+        [Test]
+        public void EveryConfigValueChangesTheFingerprint()
+        {
+            // 設定の項目を足して指紋に混ぜ忘れると、ここで落ちる。
+            var mansion = Build(Hall);
+            var baseline = MansionRun.Fingerprint(Config(), mansion);
+            var checkedCount = 0;
+            foreach (var field in typeof(HorrorConfig).GetFields())
+            {
+                if (field.IsLiteral || field.IsStatic) { continue; }
+                if (field.FieldType == typeof(EnemyStats))
+                {
+                    foreach (var stat in typeof(EnemyStats).GetFields())
+                    {
+                        var config = Config();
+                        Bump(stat, (EnemyStats)field.GetValue(config)!);
+                        Assert.That(MansionRun.Fingerprint(config, mansion), Is.Not.EqualTo(baseline), field.Name + "." + stat.Name);
+                        checkedCount++;
+                    }
+
+                    continue;
+                }
+
+                var changed = Config();
+                Bump(field, changed);
+                Assert.That(MansionRun.Fingerprint(changed, mansion), Is.Not.EqualTo(baseline), field.Name);
+                checkedCount++;
+            }
+
+            Assert.That(checkedCount, Is.GreaterThan(40));
+        }
+
+        private static void Bump(System.Reflection.FieldInfo field, object target)
+        {
+            if (field.FieldType == typeof(int)) { field.SetValue(target, (int)field.GetValue(target)! + 1); }
+            else if (field.FieldType == typeof(bool)) { field.SetValue(target, !(bool)field.GetValue(target)!); }
+            else { Assert.Fail($"{field.Name} の型 {field.FieldType} を指紋のテストが扱えません。"); }
+        }
+
+        private static string[] WithItem(char mark)
+        {
+            var rows = (string[])Hall.Clone();
+            rows[6] = "#S" + mark + ".........E#";
+            return rows;
         }
 
         private static uint Changed(Action<MansionRun> change)

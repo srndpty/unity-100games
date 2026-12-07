@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.App;
 using Game.Core;
 using UnityEngine;
 
@@ -36,7 +37,7 @@ namespace Game.Unity
 
         private readonly List<Vector3> _vertices = new();
         private readonly List<int> _triangles = new();
-        private readonly List<(long Tick, SoundKind Kind, int Angle)> _heard = new();
+        private readonly List<HeardMark> _heard = new();
         private int[] _lightAngles = Array.Empty<int>();
         private int[] _lightReach = Array.Empty<int>();
         private int[] _ambientAngles = Array.Empty<int>();
@@ -44,7 +45,6 @@ namespace Game.Unity
         private Mesh _lightMesh;
         private Mesh _ambientMesh;
         private object _heardOwner;
-        private long _heardTick = -1;
 
         public Transform Player => _player;
 
@@ -82,8 +82,11 @@ namespace Game.Unity
             if (_ambientMesh != null) { Destroy(_ambientMesh); }
         }
 
-        /// <summary>試合の窓口を描く。<paramref name="owner"/> は試合の識別（変わったら聞こえた音の記録を捨てる）。</summary>
-        public void Render(PlayerView view, object owner, int lightRays, int ambientRays, int heardShowTicks, int shotShowTicks)
+        /// <summary>
+        /// 試合の窓口を描く。<paramref name="owner"/> は試合の識別（変わったら聞こえた音の記録を捨てる）。
+        /// <paramref name="heard"/> は前回の描画の後に進めた全ての Tick に聞こえた音（Flow がためたもの。1 フレームに数 Tick 進めても落とさない）。
+        /// </summary>
+        public void Render(PlayerView view, object owner, IReadOnlyList<HeardMark> heard, int lightRays, int ambientRays, int heardShowTicks, int shotShowTicks)
         {
             if (view == null) { throw new ArgumentNullException(nameof(view)); }
             EnsureMeshes();
@@ -92,7 +95,7 @@ namespace Game.Unity
             RenderItems(view);
             RenderEnemies(view);
             RenderLight(view, lightRays, ambientRays);
-            RenderHeard(view, owner, heardShowTicks);
+            RenderHeard(view, owner, heard, heardShowTicks);
             RenderShot(view, shotShowTicks);
         }
 
@@ -262,20 +265,16 @@ namespace Game.Unity
             mesh.bounds = MeshBounds;
         }
 
-        private void RenderHeard(PlayerView view, object owner, int showTicks)
+        private void RenderHeard(PlayerView view, object owner, IReadOnlyList<HeardMark> heard, int showTicks)
         {
+            if (heard == null) { throw new ArgumentNullException(nameof(heard)); }
             if (!ReferenceEquals(owner, _heardOwner))
             {
                 _heardOwner = owner;
                 _heard.Clear();
-                _heardTick = -1;
             }
 
-            if (view.Ticks != _heardTick)
-            {
-                _heardTick = view.Ticks;
-                for (var i = 0; i < view.Heard.Count; i++) { _heard.Add((view.Ticks, view.Heard[i].Kind, view.Heard[i].Angle)); }
-            }
+            for (var i = 0; i < heard.Count; i++) { _heard.Add(heard[i]); }
 
             for (var i = _heard.Count - 1; i >= 0; i--)
             {
@@ -293,7 +292,8 @@ namespace Game.Unity
                     continue;
                 }
 
-                var (_, kind, angle) = _heard[i];
+                var kind = _heard[i].Kind;
+                var angle = _heard[i].Angle;
                 var radians = IntGeometry.Trig.Normalize(angle) * (Mathf.PI * 2f / IntGeometry.Trig.FullTurn);
                 marker.enabled = true;
                 marker.sharedMaterial = _markerMaterials[(int)kind];

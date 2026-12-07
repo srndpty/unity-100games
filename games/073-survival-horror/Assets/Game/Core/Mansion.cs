@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using IntGeometry;
+using TileMotion;
 
 namespace Game.Core
 {
@@ -145,6 +146,52 @@ namespace Game.Core
         public KeyGraph.Result KeyCheck { get; }
 
         public string RoomName(int room) => _roomNames[room];
+
+        /// <summary>以後の動きを決める洋館のデータ（地図・鍵の扉・開始・品・敵の巡回）を全て混ぜる（試合の指紋）。部屋の名前は表示だけなので混ぜない。</summary>
+        internal void MixInto(ref StateHash hash)
+        {
+            hash.Mix(Map.Width);
+            hash.Mix(Map.Height);
+            for (var row = 0; row < Map.Height; row++)
+            {
+                for (var column = 0; column < Map.Width; column++)
+                {
+                    var tile = Map[column, row];
+                    hash.Mix((int)tile);
+                    if (tile == TileKind.LockedDoor) { hash.Mix((int)Map.LockOf(new Cell(column, row))); }
+                }
+            }
+
+            Mix(ref hash, Start);
+            hash.Mix(Items.Count);
+            foreach (var item in Items)
+            {
+                Mix(ref hash, item.Cell);
+                hash.Mix((int)item.Kind);
+                hash.Mix(item.Amount);
+                hash.Mix((int)item.Key);
+            }
+
+            hash.Mix(Enemies.Count);
+            foreach (var enemy in Enemies)
+            {
+                hash.Mix((int)enemy.Kind);
+                hash.Mix(enemy.StartFacing);
+                hash.Mix(enemy.Route.Count);
+                foreach (var waypoint in enemy.Route)
+                {
+                    Mix(ref hash, waypoint.Cell);
+                    hash.Mix(waypoint.DwellTicks);
+                    hash.Mix(waypoint.LookAngle);
+                }
+            }
+        }
+
+        private static void Mix(ref StateHash hash, Cell cell)
+        {
+            hash.Mix(cell.Column);
+            hash.Mix(cell.Row);
+        }
 
         /// <summary>部屋の出入口（隣り合う扉）の数。</summary>
         public int DoorsOf(int room)
