@@ -59,7 +59,7 @@ namespace Game.Core
 
         Reloaded = 1 << 13,
 
-        /// <summary>操作を受け付けなかった（理由は <see cref="MansionRun.Notice"/>）。</summary>
+        /// <summary>操作を受け付けなかった（理由は <see cref="PlayerView.Actions"/> の結果）。</summary>
         Refused = 1 << 14,
 
         /// <summary>見えている敵が追い始めた。</summary>
@@ -75,7 +75,7 @@ namespace Game.Core
         TimeUp = 1 << 19,
     }
 
-    /// <summary>直前の Tick に受け付けなかった操作の理由（案内に出す）。</summary>
+    /// <summary>受け付けなかった操作の理由（案内に出す）。</summary>
     public enum Notice
     {
         None,
@@ -115,6 +115,71 @@ namespace Game.Core
 
         /// <summary>回復の品が上限で拾えない。</summary>
         HerbsFull,
+    }
+
+    /// <summary>Tick ごとに結果を記録する操作。</summary>
+    public enum ActionKind
+    {
+        /// <summary>扉を開ける・閉める・鍵で開ける。</summary>
+        Interact,
+
+        Heal,
+
+        /// <summary>装填を始める。</summary>
+        Reload,
+
+        Fire,
+
+        /// <summary>品に触れて拾う（拾えなかったときも記録する）。</summary>
+        PickUp,
+    }
+
+    /// <summary>操作の結果。受け付けた（効果が起きた）・理由付きで拒否した・待ちの間で何もしなかった、を分ける。</summary>
+    public enum ActionOutcome
+    {
+        /// <summary>効果が起きた（撃った・装填を始めた・回復した・扉が変わった・拾った）。命中したかは問わない。</summary>
+        Done,
+
+        /// <summary>受け付けなかった（理由は <see cref="ActionResult.Reason"/>）。</summary>
+        Refused,
+
+        /// <summary>撃つ間隔・装填中・ノックバックの間で、何もしなかった（規則どおりの待ち。理由は出さない）。</summary>
+        Waiting,
+    }
+
+    /// <summary>
+    /// 1 つの操作の結果。1 Tick に複数の操作があれば、処理した順（扉 → 回復 → 装填 → 撃つ → 拾う）に全て残す。
+    /// 拒否の理由は操作ごとに持つので、同じ Tick の別の拒否で上書きされない。
+    /// </summary>
+    public readonly struct ActionResult
+    {
+        public ActionResult(long tick, ActionKind action, ActionOutcome outcome, Notice reason, int target, DoorState door)
+        {
+            Tick = tick;
+            Action = action;
+            Outcome = outcome;
+            Reason = reason;
+            Target = target;
+            Door = door;
+        }
+
+        /// <summary>操作を処理した Tick（1 から数える）。</summary>
+        public long Tick { get; }
+
+        public ActionKind Action { get; }
+
+        public ActionOutcome Outcome { get; }
+
+        /// <summary>拒否の理由（<see cref="ActionOutcome.Refused"/> のときだけ。他は <see cref="Notice.None"/>）。</summary>
+        public Notice Reason { get; }
+
+        /// <summary>対象の番号：扉の操作なら扉の番号（向いた先に扉がなければ -1）、拾うなら品の番号、他は -1。</summary>
+        public int Target { get; }
+
+        /// <summary>扉の操作の後の、その扉の状態（扉の操作でなければ既定値）。</summary>
+        public DoorState Door { get; }
+
+        public override string ToString() => Outcome == ActionOutcome.Refused ? $"{Tick}:{Action} {Reason}" : $"{Tick}:{Action} {Outcome}";
     }
 
     /// <summary>

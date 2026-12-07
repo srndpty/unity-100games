@@ -8,7 +8,7 @@ namespace Game.Core
     /// 1 Tick のプレイヤーの入力。<see cref="X"/>・<see cref="Y"/> は -1・0・1。<see cref="Run"/> は押している間、
     /// <see cref="Fire"/>・<see cref="Interact"/>・<see cref="Reload"/>・<see cref="Heal"/> はその Tick に押したか（押下の縁は App が作る）。
     /// </summary>
-    public readonly struct PlayerInput
+    public readonly struct PlayerInput : IEquatable<PlayerInput>
     {
         public PlayerInput(int x, int y, bool run = false, bool fire = false, bool interact = false, bool reload = false, bool heal = false)
         {
@@ -40,6 +40,19 @@ namespace Game.Core
         public static PlayerInput None => default;
 
         public static PlayerInput Move(int x, int y, bool run = false) => new(x, y, run);
+
+        public static bool operator ==(PlayerInput left, PlayerInput right) => left.Equals(right);
+
+        public static bool operator !=(PlayerInput left, PlayerInput right) => !left.Equals(right);
+
+        public bool Equals(PlayerInput other) =>
+            X == other.X && Y == other.Y && Run == other.Run && Fire == other.Fire && Interact == other.Interact && Reload == other.Reload && Heal == other.Heal;
+
+        public override bool Equals(object? obj) => obj is PlayerInput other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(X, Y, Run, Fire, Interact, Reload, Heal);
+
+        public override string ToString() => $"({X},{Y}){(Run ? " 走" : string.Empty)}{(Fire ? " 撃" : string.Empty)}{(Interact ? " 扉" : string.Empty)}{(Reload ? " 装" : string.Empty)}{(Heal ? " 回" : string.Empty)}";
     }
 
     /// <summary>

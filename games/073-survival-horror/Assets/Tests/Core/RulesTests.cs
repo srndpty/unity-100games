@@ -51,12 +51,12 @@ namespace Game.Core.Tests
             Assert.That(run.View.Herbs, Is.EqualTo(0));
 
             run.Tick(new PlayerInput(0, 0, heal: true));
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.NoHerb));
+            Assert.That(run.View.RefusalOf(ActionKind.Heal), Is.EqualTo(Notice.NoHerb));
 
             run.Player.Herbs = 1;
             run.Player.Health = config.MaxHealth;
             run.Tick(new PlayerInput(0, 0, heal: true));
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.HealthFull));
+            Assert.That(run.View.RefusalOf(ActionKind.Heal), Is.EqualTo(Notice.HealthFull));
             Assert.That(run.View.Herbs, Is.EqualTo(1));
 
             // 上限までしか戻らない（戻した量だけ数える）。
@@ -93,7 +93,7 @@ namespace Game.Core.Tests
             Repeat(run, PlayerInput.Move(1, 0), 4);
             Assert.That(run.View.Cell, Is.EqualTo(new Cell(6, 4)));
             Interact(run, Trig.Right);
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.Blocked));
+            Assert.That(run.View.RefusalOf(ActionKind.Interact), Is.EqualTo(Notice.Blocked));
             Assert.That(run.Doors[door], Is.EqualTo(DoorState.Open));
         }
 

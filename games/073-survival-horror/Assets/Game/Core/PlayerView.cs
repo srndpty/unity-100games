@@ -130,6 +130,12 @@ namespace Game.Core
     /// </summary>
     public sealed class PlayerView
     {
+        /// <summary><see cref="Digest"/> で数える懐中電灯の光線の本数（描画の既定と同じ）。</summary>
+        public const int DigestLightRays = 64;
+
+        /// <summary><see cref="Digest"/> で数える周りの光線の本数（描画の既定と同じ）。</summary>
+        public const int DigestAmbientRays = 48;
+
         private readonly MansionRun _run;
 
         internal PlayerView(MansionRun run)
@@ -199,8 +205,20 @@ namespace Game.Core
         /// <summary>最後に撃った弾（まだなければ null）。</summary>
         public ShotView? LastShot => _run.LastShot;
 
-        /// <summary>直前の Tick に受け付けなかった操作の理由。</summary>
-        public Notice Notice => _run.Notice;
+        /// <summary>直前の Tick の操作の結果（扉 → 回復 → 装填 → 撃つ → 拾う の順）。</summary>
+        public IReadOnlyList<ActionResult> Actions => _run.Actions;
+
+        /// <summary>直前の Tick に <paramref name="action"/> を拒否した理由（拒否していなければ <see cref="Notice.None"/>。拾うは最初の拒否）。</summary>
+        public Notice RefusalOf(ActionKind action)
+        {
+            var actions = _run.Actions;
+            for (var i = 0; i < actions.Count; i++)
+            {
+                if (actions[i].Action == action && actions[i].Outcome == ActionOutcome.Refused) { return actions[i].Reason; }
+            }
+
+            return Notice.None;
+        }
 
         public ResourceLedger Ledger => _run.Ledger;
 
@@ -224,7 +242,10 @@ namespace Game.Core
             return Vision.Reach(_run.Sight, Center, (int)((long)Trig.FullTurn * index / count), Ambient.Range);
         }
 
-        /// <summary>窓口の全ての答えのハッシュ（観測同値性のテストに使う）。</summary>
+        /// <summary>
+        /// 窓口の答えのハッシュ（観測同値性のテストに使う）。全ての値と一覧を混ぜる。視界の距離は連続な関数なので、
+        /// 描画の既定と同じ本数（懐中電灯 <see cref="DigestLightRays"/> 本・周り <see cref="DigestAmbientRays"/> 本）で数える。
+        /// </summary>
         public uint Digest()
         {
             var hash = StateHash.Start();
@@ -276,20 +297,34 @@ namespace Game.Core
             if (shot != null)
             {
                 hash.Mix(shot.Value.Tick);
+                hash.Mix(shot.Value.From.X);
+                hash.Mix(shot.Value.From.Y);
                 hash.Mix(shot.Value.To.X);
                 hash.Mix(shot.Value.To.Y);
                 hash.Mix(shot.Value.Hit);
             }
 
-            hash.Mix((int)Notice);
+            hash.Mix(Actions.Count);
+            for (var i = 0; i < Actions.Count; i++)
+            {
+                var action = Actions[i];
+                hash.Mix(action.Tick);
+                hash.Mix((int)action.Action);
+                hash.Mix((int)action.Outcome);
+                hash.Mix((int)action.Reason);
+                hash.Mix(action.Target);
+                hash.Mix((int)action.Door);
+            }
+
             Ledger.MixInto(ref hash);
+            hash.Mix(Light.Range);
+            hash.Mix(Light.HalfAngle);
+            hash.Mix(Ambient.Range);
+            hash.Mix(Ambient.HalfAngle);
 
             // 描く視界（壁と、本当の扉の状態で決まる）も見えているものなので含める。
-            for (var i = 0; i < 16; i++)
-            {
-                hash.Mix(LightReach(i, 16));
-                hash.Mix(AmbientReach(i, 16));
-            }
+            for (var i = 0; i < DigestLightRays; i++) { hash.Mix(LightReach(i, DigestLightRays)); }
+            for (var i = 0; i < DigestAmbientRays; i++) { hash.Mix(AmbientReach(i, DigestAmbientRays)); }
 
             return hash.Value;
         }

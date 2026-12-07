@@ -29,7 +29,8 @@ namespace Game.App
     /// <para>
     /// 時刻と Tick の対応：プレイを始めた（再開した）時刻を t0 とし、Tick n は区間 [t0 + (n-1)/60, t0 + n/60) を表す。
     /// 時刻 τ の入力は、τ を含む区間の Tick から効く（その前の Tick を先に進めてから入力を反映する）。
-    /// 進めた Tick で画面が変わった（試合が終わった）ら、その入力は前の画面で押したものなので当てない（061）。
+    /// 進めた Tick で画面が変わった（試合が終わった）ら、その入力と、同じフレームの残りの入力は前の画面で押したものなので当てない
+    /// （061。死ぬ前に押した R が結果の画面の「やり直す」にならない）。入力で画面を移した（タイトル → 操作説明など）ときは残りも当てる。
     /// </para>
     /// <para>
     /// 1 フレームの処理量：<see cref="Apply"/> と <see cref="Advance"/> は 1 フレームで合わせて <see cref="MaxTicksPerFrame"/> Tick までしか
@@ -51,6 +52,9 @@ namespace Game.App
         private double _resumedAt = double.NegativeInfinity;
         private long _ticksDone;
         private long _playedBase;
+        private long _dropped;
+        private bool _staleFrame;
+        private string _toast = string.Empty;
         private int _frameBudget = MaxTicksPerFrame;
         private FlowEvents _events;
 
@@ -79,18 +83,29 @@ namespace Game.App
         /// <summary>何試合目か（タイトルから始めた試合も再戦も 1 つずつ数える）。描画の更新の判定に使う。</summary>
         public int MatchNumber { get; private set; }
 
-        /// <summary>今の試合で遊んだ時間（Tick 単位）。一時停止・結果・フォーカス喪失・タイトルは含まない。</summary>
+        /// <summary>
+        /// 今の試合で遊んだ時間（Tick 単位の実時間）。一時停止・結果・フォーカス喪失・タイトルは含まない。
+        /// 処理落ちで飛ばした区間（<see cref="DroppedTicks"/>）も含むので、試合の中の時間（<c>Match.Ticks</c>）とは
+        /// 「<see cref="PlayedTicks"/> = <c>Match.Ticks</c> + <see cref="DroppedTicks"/>」の関係になる。
+        /// </summary>
         public long PlayedTicks => _playedBase + _ticksDone;
+
+        /// <summary>今の試合で、1 フレームの上限を超えて飛ばした（試合を進めなかった）Tick 数。</summary>
+        public long DroppedTicks => _dropped;
 
         /// <summary>今の試合の設定（複製）。</summary>
         public HorrorConfig Config => _config.Copy();
 
         public void Apply(Intent intent)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus || _staleFrame) { return; }
             var before = Screen;
             AdvanceTo(intent.Time);
-            if (Screen != before) { return; }
+            if (Screen != before)
+            {
+                _staleFrame = true;
+                return;
+            }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -145,7 +160,11 @@ namespace Game.App
         }
 
         /// <summary>時計で進めずにフレームを終える（撮影中など、Tick を直接進めるとき）。</summary>
-        public void EndFrame() => _frameBudget = MaxTicksPerFrame;
+        public void EndFrame()
+        {
+            _frameBudget = MaxTicksPerFrame;
+            _staleFrame = false;
+        }
 
         /// <summary>時刻と無関係に 1 Tick 進める（撮影・テスト用）。プレイ中でなければ何もしない。</summary>
         public void StepTick()
@@ -153,6 +172,17 @@ namespace Game.App
             if (Screen != AppScreen.Playing) { return; }
             _playedBase++;
             Step();
+        }
+
+        /// <summary>
+        /// 前回の呼び出し以降で最後に出た知らせ（なければ空）を取り出す。Tick ごとに、その Tick の出来事と操作の結果から決めるので、
+        /// 1 フレームに複数の Tick を進めても、拒否の理由が後の Tick で消えない。
+        /// </summary>
+        public string TakeToast()
+        {
+            var toast = _toast;
+            _toast = string.Empty;
+            return toast;
         }
 
         /// <summary>前回の呼び出し以降に起きた出来事を取り出す。</summary>
@@ -168,7 +198,10 @@ namespace Game.App
             var match = Match!;
             var input = Pilot != null ? Pilot.InputFor(match.View) : _held.Take();
             match.Tick(input);
-            _events |= (FlowEvents)((long)match.TakeEvents() << FlowEventsShift);
+            var events = match.TakeEvents();
+            _events |= (FlowEvents)((long)events << FlowEventsShift);
+            var toast = Texts.Toast(events, match.View.Actions);
+            if (toast.Length > 0) { _toast = toast; }
             if (match.IsOver) { SwitchTo(AppScreen.Result); }
         }
 
@@ -180,7 +213,11 @@ namespace Game.App
 
             // このフレームの残りの上限を超える区間は、手前を飛ばして直前の Tick だけを進める。
             var target = elapsed > long.MaxValue / 2 ? long.MaxValue / 2 : (long)elapsed;
-            if (target - _ticksDone > _frameBudget) { _ticksDone = target - _frameBudget; }
+            if (target - _ticksDone > _frameBudget)
+            {
+                _dropped += target - _frameBudget - _ticksDone;
+                _ticksDone = target - _frameBudget;
+            }
             while (_ticksDone < target && Screen == AppScreen.Playing)
             {
                 _ticksDone++;
@@ -196,6 +233,8 @@ namespace Game.App
             MatchNumber++;
             _playedBase = 0;
             _ticksDone = 0;
+            _dropped = 0;
+            _toast = string.Empty;
             _events |= FlowEvents.Started;
             Resume(time);
         }

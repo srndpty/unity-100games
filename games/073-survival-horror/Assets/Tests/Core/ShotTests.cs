@@ -101,7 +101,7 @@ namespace Game.Core.Tests
             // 構えはなく、押した Tick に撃てる。
             var run = Run(Hall);
             run.Tick(new PlayerInput(0, 0, fire: true));
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.None));
+            Assert.That(run.View.RefusalOf(ActionKind.Fire), Is.EqualTo(Notice.None));
             Assert.That(run.View.Magazine, Is.EqualTo(config.StartMagazine - 1));
 
             // 歩きながら撃てる。歩いた向きへ撃ち、体は歩いた分だけ動く。
@@ -177,7 +177,7 @@ namespace Game.Core.Tests
             var run = Run(config, Hall);
             run.TakeEvents();
             run.Tick(new PlayerInput(0, 0, fire: true));
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.Empty));
+            Assert.That(run.View.RefusalOf(ActionKind.Fire), Is.EqualTo(Notice.Empty));
             Assert.That(run.TakeEvents() & (HorrorEvents.Empty | HorrorEvents.Gunshot), Is.EqualTo(HorrorEvents.Empty));
             Assert.That(run.View.Ledger.ShotsFired, Is.EqualTo(0));
         }
@@ -194,7 +194,7 @@ namespace Game.Core.Tests
 
             // 装填中は撃てず、もう一度押しても延びない。
             run.Tick(new PlayerInput(0, 0, fire: true, reload: true));
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.Reloading));
+            Assert.That(run.View.RefusalOf(ActionKind.Fire), Is.EqualTo(Notice.Reloading));
             Repeat(run, PlayerInput.None, config.ReloadTicks - 2);
             Assert.That(run.View.ReloadLeft, Is.EqualTo(1));
             Assert.That(run.View.Magazine, Is.EqualTo(2));
@@ -212,13 +212,13 @@ namespace Game.Core.Tests
             var config = Config();
             var full = Run(config, Hall);
             full.Tick(new PlayerInput(0, 0, reload: true));
-            Assert.That(full.View.Notice, Is.EqualTo(Notice.MagazineFull));
+            Assert.That(full.View.RefusalOf(ActionKind.Reload), Is.EqualTo(Notice.MagazineFull));
             Assert.That(full.View.ReloadLeft, Is.EqualTo(0));
 
             config.StartMagazine = 1;
             var none = Run(config, Hall);
             none.Tick(new PlayerInput(0, 0, reload: true));
-            Assert.That(none.View.Notice, Is.EqualTo(Notice.NoReserve));
+            Assert.That(none.View.RefusalOf(ActionKind.Reload), Is.EqualTo(Notice.NoReserve));
             Assert.That(none.View.ReloadLeft, Is.EqualTo(0));
         }
     }

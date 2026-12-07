@@ -194,9 +194,9 @@ namespace Game.Unity
             }
 
             var view = Flow.View;
+            var text = Flow.TakeToast();
             if (view != null)
             {
-                var text = Texts.Toast((HorrorEvents)((long)events >> 2), view.Notice);
                 if (text.Length > 0)
                 {
                     _toast = text;

@@ -42,6 +42,7 @@ namespace Game.Core
         private readonly ViewList<EnemyView> _visible;
         private readonly ViewList<ItemView> _knownItems;
         private readonly ViewList<HeardSound> _heardSounds;
+        private readonly ViewList<ActionResult> _actions;
         private int _soundCount;
         private HorrorEvents _events;
 
@@ -79,6 +80,7 @@ namespace Game.Core
             _visible = new ViewList<EnemyView>(_enemies.Length);
             _knownItems = new ViewList<ItemView>(_itemLeft.Length);
             _heardSounds = new ViewList<HeardSound>(_enemies.Length * 2);
+            _actions = new ViewList<ActionResult>(ActionCapacity(_itemLeft.Length));
             View = new PlayerView(this);
             Observe();
         }
@@ -103,14 +105,15 @@ namespace Game.Core
             _visible = new ViewList<EnemyView>(_enemies.Length);
             _knownItems = new ViewList<ItemView>(_itemLeft.Length);
             _heardSounds = new ViewList<HeardSound>(_enemies.Length * 2);
+            _actions = new ViewList<ActionResult>(ActionCapacity(_itemLeft.Length));
             for (var i = 0; i < source._visible.Count; i++) { _visible.Add(source._visible[i]); }
             for (var i = 0; i < source._knownItems.Count; i++) { _knownItems.Add(source._knownItems[i]); }
             for (var i = 0; i < source._heardSounds.Count; i++) { _heardSounds.Add(source._heardSounds[i]); }
+            for (var i = 0; i < source._actions.Count; i++) { _actions.Add(source._actions[i]); }
             Status = source.Status;
             Ticks = source.Ticks;
             Ledger = source.Ledger;
             LastShot = source.LastShot;
-            Notice = source.Notice;
             _events = source._events;
             View = new PlayerView(this);
         }
@@ -151,7 +154,8 @@ namespace Game.Core
 
         internal ShotView? LastShot { get; private set; }
 
-        internal Notice Notice { get; private set; }
+        /// <summary>最後の Tick の操作の結果（処理した順）。</summary>
+        internal ViewList<ActionResult> Actions => _actions;
 
         internal ViewList<EnemyView> VisibleEnemies => _visible;
 
@@ -177,14 +181,15 @@ namespace Game.Core
         {
             if (IsOver) { return; }
             Ticks++;
-            Notice = Notice.None;
+            _actions.Clear();
             _soundCount = 0;
 
             Countdown();
             if (input.Interact) { Interact(); }
             if (input.Heal) { Heal(); }
             if (input.Reload) { StartReload(); }
-            if (Player.KnockLeft > 0)
+            var pushed = Player.KnockLeft > 0;
+            if (pushed)
             {
                 Player.Push(_doors);
             }
@@ -200,12 +205,13 @@ namespace Game.Core
                 if (input.Fire) { Fire(); }
             }
 
+            if (pushed && input.Fire) { Record(ActionKind.Fire, ActionOutcome.Waiting); }
+
             PickUp();
             MoveEnemies();
             Contact();
             Observe();
             Judge();
-            if (Notice != Notice.None) { _events |= HorrorEvents.Refused; }
         }
 
         /// <summary>状態のハッシュ。以後の動きを決める状態（プレイヤー・扉・品・敵・乱数）と、窓口が覚えている状態をすべて含める。</summary>
@@ -262,7 +268,7 @@ namespace Game.Core
             var index = _doors.Map.DoorIndexOf(cell);
             if (index < 0)
             {
-                Notice = Notice.NoDoor;
+                Refuse(ActionKind.Interact, Notice.NoDoor);
                 return;
             }
 
@@ -272,7 +278,7 @@ namespace Game.Core
                     var kind = _doors.Map.LockOf(cell);
                     if (Player.KeysOf(kind) <= 0)
                     {
-                        Notice = HoldsAnyKey() ? Notice.WrongKey : Notice.Locked;
+                        Refuse(ActionKind.Interact, HoldsAnyKey() ? Notice.WrongKey : Notice.Locked, index, DoorState.Locked);
                         return;
                     }
 
@@ -290,7 +296,7 @@ namespace Game.Core
                 default:
                     if (Occupied(cell))
                     {
-                        Notice = Notice.Blocked;
+                        Refuse(ActionKind.Interact, Notice.Blocked, index, DoorState.Open);
                         return;
                     }
 
@@ -300,7 +306,22 @@ namespace Game.Core
             }
 
             _knownDoors[index] = _doors[index];
+            Record(ActionKind.Interact, ActionOutcome.Done, index, _doors[index]);
             AddSound(new Sound(SoundKind.Door, cell, _config.DoorNoise));
+        }
+
+        /// <summary>1 Tick の操作の結果の数の上限：扉・回復・装填・撃つの 4 つと、品ごとに 1 つ。</summary>
+        private static int ActionCapacity(int items) => 4 + items;
+
+        private void Record(ActionKind action, ActionOutcome outcome, int target = -1, DoorState door = default)
+        {
+            _actions.Add(new ActionResult(Ticks, action, outcome, Notice.None, target, door));
+        }
+
+        private void Refuse(ActionKind action, Notice reason, int target = -1, DoorState door = default)
+        {
+            _actions.Add(new ActionResult(Ticks, action, ActionOutcome.Refused, reason, target, door));
+            _events |= HorrorEvents.Refused;
         }
 
         private bool HoldsAnyKey()
@@ -330,13 +351,13 @@ namespace Game.Core
         {
             if (Player.Herbs <= 0)
             {
-                Notice = Notice.NoHerb;
+                Refuse(ActionKind.Heal, Notice.NoHerb);
                 return;
             }
 
             if (Player.Health >= _config.MaxHealth)
             {
-                Notice = Notice.HealthFull;
+                Refuse(ActionKind.Heal, Notice.HealthFull);
                 return;
             }
 
@@ -347,25 +368,32 @@ namespace Game.Core
             ledger.HerbsUsed++;
             ledger.HealthRestored += restored;
             Ledger = ledger;
+            Record(ActionKind.Heal, ActionOutcome.Done);
             _events |= HorrorEvents.Healed;
         }
 
         private void StartReload()
         {
-            if (Player.ReloadLeft > 0) { return; }
+            if (Player.ReloadLeft > 0)
+            {
+                Record(ActionKind.Reload, ActionOutcome.Waiting);
+                return;
+            }
+
             if (Player.Magazine >= _config.MagazineSize)
             {
-                Notice = Notice.MagazineFull;
+                Refuse(ActionKind.Reload, Notice.MagazineFull);
                 return;
             }
 
             if (Player.Reserve <= 0)
             {
-                Notice = Notice.NoReserve;
+                Refuse(ActionKind.Reload, Notice.NoReserve);
                 return;
             }
 
             Player.ReloadLeft = _config.ReloadTicks;
+            Record(ActionKind.Reload, ActionOutcome.Done);
             _events |= HorrorEvents.ReloadStarted;
         }
 
@@ -373,17 +401,24 @@ namespace Game.Core
         {
             if (Player.ReloadLeft > 0)
             {
-                Notice = Notice.Reloading;
+                Refuse(ActionKind.Fire, Notice.Reloading);
                 return;
             }
 
-            if (Player.FireCooldown > 0) { return; }
+            if (Player.FireCooldown > 0)
+            {
+                Record(ActionKind.Fire, ActionOutcome.Waiting);
+                return;
+            }
+
             if (Player.Magazine <= 0)
             {
-                Notice = Notice.Empty;
+                Refuse(ActionKind.Fire, Notice.Empty);
                 _events |= HorrorEvents.Empty;
                 return;
             }
+
+            Record(ActionKind.Fire, ActionOutcome.Done);
 
             Player.Facing = AimDirection();
             Player.Magazine--;
@@ -513,31 +548,34 @@ namespace Game.Core
                         var take = Math.Min(_itemLeft[i], _config.ReserveCap - Player.Reserve);
                         if (take <= 0)
                         {
-                            Notice = Notice.ReserveFull;
+                            Refuse(ActionKind.PickUp, Notice.ReserveFull, i);
                             continue;
                         }
 
                         Player.Reserve += take;
                         _itemLeft[i] -= take;
                         ledger.AmmoPicked += take;
+                        Record(ActionKind.PickUp, ActionOutcome.Done, i);
                         _events |= HorrorEvents.Picked;
                         break;
                     case ItemKind.Herb:
                         if (Player.Herbs >= _config.HerbCap)
                         {
-                            Notice = Notice.HerbsFull;
+                            Refuse(ActionKind.PickUp, Notice.HerbsFull, i);
                             continue;
                         }
 
                         Player.Herbs++;
                         _itemLeft[i] = 0;
                         ledger.HerbsPicked++;
+                        Record(ActionKind.PickUp, ActionOutcome.Done, i);
                         _events |= HorrorEvents.Picked;
                         break;
                     default:
                         Player.AddKey(item.Key);
                         _itemLeft[i] = 0;
                         ledger.KeysPicked++;
+                        Record(ActionKind.PickUp, ActionOutcome.Done, i);
                         _events |= HorrorEvents.KeyPicked;
                         break;
                 }

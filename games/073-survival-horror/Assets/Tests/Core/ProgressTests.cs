@@ -162,12 +162,12 @@ namespace Game.Core.Tests
             run.PlacePlayer(Below(copper), Trig.Up);
 
             Interact(run, Trig.Up);
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.Locked));
+            Assert.That(run.View.RefusalOf(ActionKind.Interact), Is.EqualTo(Notice.Locked));
             Assert.That(run.Doors[door], Is.EqualTo(DoorState.Locked));
 
             run.Player.AddKey(KeyKind.Silver);
             Interact(run, Trig.Up);
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.WrongKey));
+            Assert.That(run.View.RefusalOf(ActionKind.Interact), Is.EqualTo(Notice.WrongKey));
             Assert.That(run.Player.KeysOf(KeyKind.Silver), Is.EqualTo(1));
             Assert.That(run.View.Ledger.KeysUsed, Is.EqualTo(0));
 
@@ -194,7 +194,7 @@ namespace Game.Core.Tests
         {
             var run = Run(Hall);
             Interact(run, Trig.Right);
-            Assert.That(run.View.Notice, Is.EqualTo(Notice.NoDoor));
+            Assert.That(run.View.RefusalOf(ActionKind.Interact), Is.EqualTo(Notice.NoDoor));
             Assert.That(run.TakeEvents() & HorrorEvents.Refused, Is.EqualTo(HorrorEvents.Refused));
         }
 

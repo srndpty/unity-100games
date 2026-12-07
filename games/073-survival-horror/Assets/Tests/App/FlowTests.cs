@@ -61,6 +61,50 @@ namespace Game.App.Tests
             flow.Advance(10);
             Assert.That(flow.View!.Ticks, Is.EqualTo(HorrorFlow.MaxTicksPerFrame));
             Assert.That(flow.PlayedTicks, Is.EqualTo(600));
+            Assert.That(flow.DroppedTicks, Is.EqualTo(600 - HorrorFlow.MaxTicksPerFrame));
+
+            // 遊んだ時間 = 試合の中の時間 + 飛ばした時間。続けて 1 Tick ずつ進めても保つ。
+            AppKit.Frames(flow, 0, 610);
+            Assert.That(flow.PlayedTicks, Is.EqualTo(flow.Match!.Ticks + flow.DroppedTicks));
+            Assert.That(flow.DroppedTicks, Is.EqualTo(600 - HorrorFlow.MaxTicksPerFrame));
+        }
+
+        [Test]
+        public void InputsAfterTheMatchEndedInTheSameFrameAreDropped()
+        {
+            // 時刻まで進めた Tick で試合が終わったら、同じフレームの残りの入力（死ぬ前に押した R）を結果の画面に当てない。
+            var flow = new HorrorFlow(new HorrorConfig { TimeLimitTicks = 30 }, 1, AppKit.Corridor);
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            AppKit.Frames(flow, 0, 28);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+
+            var time = 31.5 / Units.TickRate;
+            flow.Apply(Intent.Down(Control.Reload, 0, time));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Restart, time));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(flow.MatchNumber, Is.EqualTo(1));
+
+            // 次のフレームで押した R は結果の画面の「やり直す」になる。
+            flow.Advance(time);
+            flow.Apply(Intent.Of(IntentKind.Restart, time + 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.MatchNumber, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RefusalToastSurvivesLaterTicksInTheFrame()
+        {
+            // 2 Tick 目に回復を押し（品がない）、同じフレームで 5 Tick 目まで進める。最後の Tick の拒否だけを見ると理由が消える。
+            var flow = AppKit.Playing(AppKit.Corridor);
+            flow.Apply(Intent.Down(Control.Heal, 0, 1.5 / Units.TickRate));
+            flow.Apply(Intent.Up(Control.Heal, 0, 2.5 / Units.TickRate));
+            flow.Advance(5.5 / Units.TickRate);
+            Assert.That(flow.View!.Ticks, Is.EqualTo(5));
+            Assert.That(flow.View!.Actions.Count, Is.Zero);
+            Assert.That(flow.TakeToast(), Is.EqualTo(Texts.Notice(Notice.NoHerb)));
+            Assert.That(flow.TakeToast(), Is.Empty);
         }
 
         [Test]
@@ -155,6 +199,9 @@ namespace Game.App.Tests
             flow.Apply(Intent.Of(IntentKind.Submit, 58.5 / Units.TickRate));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
             Assert.That(flow.MatchNumber, Is.EqualTo(1));
+
+            // 結果の画面で押し直した決定（次のフレーム）は新しい試合を始める。
+            flow.EndFrame();
             flow.Apply(Intent.Of(IntentKind.Submit, 3));
             Assert.That(flow.MatchNumber, Is.EqualTo(2));
         }

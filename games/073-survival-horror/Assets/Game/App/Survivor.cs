@@ -22,7 +22,11 @@ namespace Game.App
     /// <list type="bullet">
     /// <item>目標：銅の鍵 → 銅の扉 → 銀の鍵 → 銀の扉 → 通用口。近くに見えた回復の品（撃つ型は弾も）には寄る。</item>
     /// <item>道：覚えている敵の周りを重くした最短路（ダイクストラ法）。閉じた扉は向いて開けてから通る。</item>
-    /// <item>操作のたびに、効いたこと（扉が開いた・閉じた）を次の Tick に確かめ、効かなければ理由を <see cref="Refusals"/> に数える。</item>
+    /// <item>
+    /// 操作（扉・回復・装填・撃つ）を送ったら、次の入力を決める前に、その Tick の操作の結果（<see cref="PlayerView.Actions"/>）と
+    /// 事後条件（狙った扉が狙った状態になった・弾が 1 減った・装填を始めた・回復の品を使った）を確かめ、効かなければ理由を <see cref="Refusals"/> に数える。
+    /// 試合が終わった Tick に送った操作は次の入力がないので、<see cref="Finish"/> で照合する（069・071）。
+    /// </item>
     /// </list>
     /// </summary>
     public sealed class Survivor : IPilot
@@ -44,9 +48,12 @@ namespace Game.App
         private int[] _from = Array.Empty<int>();
         private long _plannedAt = long.MinValue / 2;
         private Cell _plannedGoal;
-        private Pending _pending;
-        private int _pendingDoor = -1;
-        private DoorState _pendingFrom;
+        private PlayerInput? _sent;
+        private long _sentTick;
+        private int _sentDoor = -1;
+        private DoorState _sentDoorWant;
+        private ResourceLedger _sentLedger;
+        private int _sentMagazine;
         private int _closeDoor = -1;
         private Vec2i _lastCenter;
         private long _lastMovedAt;
@@ -62,16 +69,22 @@ namespace Game.App
             _random = new RandomSeries(seed);
         }
 
-        private enum Pending
-        {
-            None,
-            Interact,
-        }
-
         public SurvivorStyle Style { get; }
 
-        /// <summary>効かなかった操作の数（理由ごと）。</summary>
+        /// <summary>
+        /// 効かなかった操作の数（理由ごと）。拒否は <see cref="Notice"/> の名前、待ちで何もしなかったものは「Waiting(操作)」、
+        /// 結果が記録されていないものは「Missing(操作)」、受け付けたが事後条件が成り立たないものは「Unconfirmed(操作)」。
+        /// </summary>
         public Dictionary<string, int> Refusals { get; } = new();
+
+        /// <summary>送った操作の数（1 Tick に複数の操作を送れば、それぞれ数える）。</summary>
+        public int Sent { get; private set; }
+
+        /// <summary>結果を照合した操作の数。</summary>
+        public int Checked { get; private set; }
+
+        /// <summary>送ったがまだ照合していない操作の数（試合の後に <see cref="Finish"/> を呼べば 0）。</summary>
+        public int Unchecked => Sent - Checked;
 
         /// <summary>扉を閉めて追跡者を阻んだ回数。</summary>
         public int DoorsShut { get; private set; }
@@ -85,12 +98,39 @@ namespace Game.App
             if (!ReferenceEquals(_mansion, view.Mansion)) { Reset(view.Mansion); }
             Verify(view);
             Remember(view);
+            _sentDoor = -1;
+            var input = Decide(view);
+            Send(view, input);
+            return input;
+        }
 
+        /// <summary>試合が終わった後に呼び、最後の Tick に送った操作を照合する。</summary>
+        public void Finish(PlayerView view)
+        {
+            if (view == null) { throw new ArgumentNullException(nameof(view)); }
+            Verify(view);
+        }
+
+        private PlayerInput Decide(PlayerView view)
+        {
             if (view.Health <= _config.MaxHealth - _config.HerbHeal && view.Herbs > 0) { return new PlayerInput(0, 0, heal: true); }
             if (Style == SurvivorStyle.Fight && TryShoot(view, out var shot)) { return shot; }
             if (view.Magazine == 0 && view.Reserve > 0 && view.ReloadLeft == 0 && !Threatened(view, 3 * Tile)) { return new PlayerInput(0, 0, reload: true); }
             if (TryCloseBehind(view, out var close)) { return close; }
             return Walk(view);
+        }
+
+        /// <summary>操作を含む入力なら、照合のために送った Tick と送る前の数を覚える。</summary>
+        private void Send(PlayerView view, PlayerInput input)
+        {
+            var count = (input.Interact ? 1 : 0) + (input.Heal ? 1 : 0) + (input.Reload ? 1 : 0) + (input.Fire ? 1 : 0);
+            if (count == 0) { return; }
+            if (input.Interact && _sentDoor < 0) { throw new InvalidOperationException("扉を決めずに扉の操作を送りました。"); }
+            Sent += count;
+            _sent = input;
+            _sentTick = view.Ticks + 1;
+            _sentLedger = view.Ledger;
+            _sentMagazine = view.Magazine;
         }
 
         private void Reset(Mansion mansion)
@@ -101,32 +141,78 @@ namespace Game.App
             _sightings.Clear();
             _path.Clear();
             _plannedAt = long.MinValue / 2;
-            _pending = Pending.None;
-            _pendingDoor = -1;
+            _sent = null;
+            _sentDoor = -1;
             _closeDoor = -1;
             _nudgeLeft = 0;
             _lastMovedAt = 0;
             _lastCenter = default;
         }
 
-        /// <summary>前の Tick に押した扉の操作が効いたか確かめる。</summary>
+        /// <summary>前の Tick に送った操作を、その Tick の操作の結果と事後条件で照合する。</summary>
         private void Verify(PlayerView view)
         {
-            if (_pending != Pending.Interact) { return; }
-            _pending = Pending.None;
-            if (view.KnownDoor(_pendingDoor) != _pendingFrom)
+            if (_sent == null) { return; }
+            var sent = _sent.Value;
+            _sent = null;
+            if (sent.Interact) { Check(view, ActionKind.Interact); }
+            if (sent.Heal) { Check(view, ActionKind.Heal); }
+            if (sent.Reload) { Check(view, ActionKind.Reload); }
+            if (sent.Fire) { Check(view, ActionKind.Fire); }
+            if (_sentDoor == _closeDoor) { _closeDoor = -1; }
+            _sentDoor = -1;
+        }
+
+        private void Check(PlayerView view, ActionKind kind)
+        {
+            Checked++;
+            ActionResult? found = null;
+            foreach (var result in view.Actions)
             {
-                if (_pendingDoor == _closeDoor && view.KnownDoor(_pendingDoor) == DoorState.Closed) { DoorsShut++; }
-            }
-            else
-            {
-                var reason = view.Notice.ToString();
-                Refusals[reason] = Refusals.TryGetValue(reason, out var count) ? count + 1 : 1;
+                if (result.Action == kind && result.Tick == _sentTick)
+                {
+                    found = result;
+                    break;
+                }
             }
 
-            if (_pendingDoor == _closeDoor) { _closeDoor = -1; }
-            _pendingDoor = -1;
+            if (found == null)
+            {
+                Count($"Missing({kind})");
+                return;
+            }
+
+            var r = found.Value;
+            switch (r.Outcome)
+            {
+                case ActionOutcome.Refused:
+                    Count(r.Reason.ToString());
+                    return;
+                case ActionOutcome.Waiting:
+                    Count($"Waiting({kind})");
+                    return;
+            }
+
+            if (!Confirmed(view, r))
+            {
+                Count($"Unconfirmed({kind})");
+                return;
+            }
+
+            if (kind == ActionKind.Interact && _sentDoor == _closeDoor && r.Door == DoorState.Closed) { DoorsShut++; }
         }
+
+        /// <summary>受け付けた操作の事後条件。撃った弾が当たったかは問わない（外れても撃ったことは成り立つ）。</summary>
+        private bool Confirmed(PlayerView view, ActionResult result) => result.Action switch
+        {
+            ActionKind.Interact => result.Target == _sentDoor && result.Door == _sentDoorWant,
+            ActionKind.Fire => view.Ledger.ShotsFired == _sentLedger.ShotsFired + 1 && view.Magazine == _sentMagazine - 1,
+            ActionKind.Reload => view.ReloadLeft == _config.ReloadTicks,
+            ActionKind.Heal => view.Ledger.HerbsUsed == _sentLedger.HerbsUsed + 1 && view.Ledger.HealthRestored > _sentLedger.HealthRestored,
+            _ => false,
+        };
+
+        private void Count(string reason) => Refusals[reason] = Refusals.TryGetValue(reason, out var count) ? count + 1 : 1;
 
         private void Remember(PlayerView view)
         {
@@ -239,9 +325,8 @@ namespace Game.App
                 return true;
             }
 
-            _pending = Pending.Interact;
-            _pendingDoor = door;
-            _pendingFrom = view.KnownDoor(door);
+            _sentDoor = door;
+            _sentDoorWant = view.KnownDoor(door) == DoorState.Open ? DoorState.Closed : DoorState.Open;
             input = new PlayerInput(0, 0, interact: true);
             return true;
         }
@@ -308,7 +393,8 @@ namespace Game.App
             if (detour != null) { return detour.Value; }
             foreach (var kind in new[] { KeyKind.Copper, KeyKind.Silver })
             {
-                var door = LockedDoor(view.Map, kind);
+                // 鍵の扉のない洋館（テストの小さな洋館）では、その鍵を飛ばす。
+                if (LockedDoor(view.Map, kind) is not Cell door) { continue; }
                 if (view.KnownDoor(view.Map.DoorIndexOf(door)) != DoorState.Locked) { continue; }
                 if (view.KeysOf(kind) == 0) { return KeyCell(mansion, kind); }
                 return door;
@@ -346,14 +432,14 @@ namespace Game.App
             throw new InvalidOperationException($"{kind} の鍵がありません。");
         }
 
-        private static Cell LockedDoor(MansionMap map, KeyKind kind)
+        private static Cell? LockedDoor(MansionMap map, KeyKind kind)
         {
             foreach (var door in map.Doors)
             {
                 if (map[door] == TileKind.LockedDoor && map.LockOf(door) == kind) { return door; }
             }
 
-            throw new InvalidOperationException($"{kind} の扉がありません。");
+            return null;
         }
 
         private bool OnPath(Cell cell)
