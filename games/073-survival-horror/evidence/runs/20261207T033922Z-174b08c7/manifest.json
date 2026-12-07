@@ -1,0 +1,74 @@
+{
+    "Product": "宵闇館",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "f456966a55d240cf934836a6da887d4e",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-07T03:39:21.3965228Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "settings",
+            "Value": "{\"Rules\":{\"BodySize\":176,\"WalkSpeed\":16,\"RunSpeed\":28,\"StepTicks\":15,\"WalkNoise\":3,\"RunNoise\":7,\"GunNoise\":14,\"DoorNoise\":4,\"DoorMuffle\":3,\"AimAssistHalfAngle\":4096,\"FireIntervalTicks\":30,\"ReloadTicks\":90,\"MagazineSize\":6,\"StartMagazine\":6,\"StartReserve\":0,\"ReserveCap\":24,\"ShotRange\":2560,\"MaxHealth\":5,\"InvulnerableTicks\":90,\"KnockbackTicks\":10,\"KnockbackSpeed\":28,\"HerbHeal\":2,\"HerbCap\":3,\"StartHerbs\":0,\"AmbientSight\":640,\"LightRange\":1792,\"LightHalfAngle\":5461,\"TimeLimitTicks\":54000,\"SearchRadius\":5,\"EnemyTurnSpeed\":1024,\"LookSweep\":9102,\"LookPeriodTicks\":160,\"InvestigateLookTicks\":120,\"SearchLookTicks\":40,\"Wanderer\":{\"Health\":3,\"Damage\":1,\"BodySize\":176,\"RoamSpeed\":6,\"InvestigateSpeed\":8,\"ChaseSpeed\":10,\"SearchSpeed\":8,\"SightRange\":768,\"SightHalfAngle\":10923,\"HearsSteps\":true,\"HearsDoors\":true,\"StunTicks\":40,\"RecoverTicks\":120,\"OpenDoorTicks\":0,\"SearchTicks\":300,\"StepNoise\":3},\"Stalker\":{\"Health\":0,\"Damage\":2,\"BodySize\":176,\"RoamSpeed\":12,\"InvestigateSpeed\":16,\"ChaseSpeed\":22,\"SearchSpeed\":14,\"SightRange\":2048,\"SightHalfAngle\":8192,\"HearsSteps\":false,\"HearsDoors\":false,\"StunTicks\":150,\"RecoverTicks\":180,\"OpenDoorTicks\":60,\"SearchTicks\":600,\"StepNoise\":6}},\"Volume\":0.5,\"LightRays\":64,\"AmbientRays\":48,\"HeardShowTicks\":45,\"ShotShowTicks\":6,\"ToastTicks\":120,\"CameraHeight\":15.0,\"CameraBack\":5.5,\"FieldOfView\":50.0}"
+        },
+        {
+            "Key": "ticks",
+            "Value": "1885"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "14868a744e1632e2e81b9a591511df5b558b9a714fa8cac579a9c8408bbf4929",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02-briefing.jpg",
+            "Sha256": "06e0c4d72a2bad9d307494e8a15168cdd56be36cc3bf0aa52ddf44a7f40f5098",
+            "Note": "操作説明"
+        },
+        {
+            "File": "03-dark-hall.jpg",
+            "Sha256": "191f4a5c2dc74ef9af0152eef8447e50b45be911048184a7a95de211adf1d7a2",
+            "Note": "暗い玄関ホール。懐中電灯の扇と周りの円の中だけが見える"
+        },
+        {
+            "File": "04-door-shut.jpg",
+            "Sha256": "bd93b9523500061a1a919d56a27e1fc1545d1eb7663fb2e79b6b6c5be6892fe6",
+            "Note": "追跡者の手前で扉を閉めて足止めする"
+        },
+        {
+            "File": "05-shoot.jpg",
+            "Sha256": "24d5e7080b39630e2ff04ae1e545f13f0c66cd0a7d645c214cd20a547e0dad81",
+            "Note": "徘徊者を撃つ（射線と命中）"
+        },
+        {
+            "File": "06-unlock.jpg",
+            "Sha256": "86d6569cf018fa53a7469b53cf6e4ed0d3b2153bb6f2cb6f9c7d7dd622db40b7",
+            "Note": "鍵で扉を開ける"
+        },
+        {
+            "File": "07-escaped.jpg",
+            "Sha256": "97e19300d34ac0b8dfe692b1c9c04d39e101cddc2255b60699d2072d8d6d5c79",
+            "Note": "脱出の結果と資源の収支"
+        },
+        {
+            "File": "08-empty.jpg",
+            "Sha256": "993e7cdd93a90d1f142dc736322533d3a9c142a5aa0a0c6af7591c9e84b694c0",
+            "Note": "撃ち尽くして弾切れ（予備の弾なし）"
+        },
+        {
+            "File": "09-knockback.jpg",
+            "Sha256": "0d2a48189b7ee6dab42a341faa7b28e5a2b3c5f30773d11d6f37743aeb6fe6cc",
+            "Note": "触れられて突き飛ばされる（無敵で点滅、触れた敵は立ち止まる）"
+        },
+        {
+            "File": "10-result.jpg",
+            "Sha256": "31a9237f053abb559ed7c3f03beca978230a3bac30a9cd14b02c36acf33336af",
+            "Note": "撃ち尽くした後の結果と収支"
+        }
+    ]
+}

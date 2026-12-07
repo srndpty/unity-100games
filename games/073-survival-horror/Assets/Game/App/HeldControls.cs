@@ -79,7 +79,7 @@ namespace Game.App
         /// <summary>この Tick の入力を作り、押下の印を消す。</summary>
         public PlayerInput Take()
         {
-            var input = new PlayerInput(Horizontal, Vertical, IsHeld(Control.Run), IsHeld(Control.Aim), _fire, _interact, _reload, _heal);
+            var input = new PlayerInput(Horizontal, Vertical, IsHeld(Control.Run), _fire, _interact, _reload, _heal);
             _fire = false;
             _interact = false;
             _reload = false;

@@ -128,20 +128,19 @@ namespace Game.App.Tests
         {
             var config = new HorrorConfig();
             var flow = AppKit.Playing(AppKit.Corridor);
-            flow.Apply(Intent.Down(Control.Aim, 0, Pressed));
-            AppKit.Frames(flow, 0, config.AimReadyTicks + 2);
-            var t = (config.AimReadyTicks + 2.2) / Units.TickRate;
+            AppKit.Frames(flow, 0, 2);
+            var t = 2.2 / Units.TickRate;
             flow.Apply(Intent.Down(Control.Fire, 1, t));
             flow.Apply(Intent.Up(Control.Fire, 1, t + (0.3 / Units.TickRate)));
-            AppKit.Frames(flow, 0, config.AimReadyTicks + 4);
+            AppKit.Frames(flow, 0, 4);
             Assert.That(flow.View!.Ledger.ShotsFired, Is.EqualTo(1), "同じ Tick の中で押して離しても撃つ");
 
             // 押したままでは 1 発だけ（押下が重ねて届いても 2 発目にしない）。
-            AppKit.Frames(flow, 0, config.AimReadyTicks + 4 + config.FireIntervalTicks + 1);
-            var t2 = (config.AimReadyTicks + 4 + config.FireIntervalTicks + 1.5) / Units.TickRate;
+            AppKit.Frames(flow, 0, 4 + config.FireIntervalTicks + 1);
+            var t2 = (4 + config.FireIntervalTicks + 1.5) / Units.TickRate;
             flow.Apply(Intent.Down(Control.Fire, 1, t2));
             flow.Apply(Intent.Down(Control.Fire, 1, t2));
-            AppKit.Frames(flow, 0, config.AimReadyTicks + 4 + (3 * config.FireIntervalTicks));
+            AppKit.Frames(flow, 0, 4 + (3 * config.FireIntervalTicks));
             Assert.That(flow.View!.Ledger.ShotsFired, Is.EqualTo(2));
         }
 

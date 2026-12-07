@@ -16,10 +16,10 @@ namespace Game.Core
     /// 試合。1 Tick の順序：
     /// <list type="number">
     /// <item>時間：撃つ間隔・無敵・装填の残りを減らす（装填が終われば弾倉へ移す）。</item>
-    /// <item>操作：扉 → 回復 → 装填 → 構え（向きを回す・撃つ）か歩く。撃った弾はその場で当たり、敵は怯む・倒れる。</item>
+    /// <item>操作：扉 → 回復 → 装填 → 歩く → 撃つ（ノックバックの間は歩く・撃つの代わりに押し出される）。撃った弾はその場で当たり、敵は怯む・倒れる。</item>
     /// <item>拾う：その Tick の移動の経路が品に触れたら拾う。</item>
     /// <item>敵：知覚（視覚・聴覚）→ 判断 → 移動（追跡者は閉じた扉を開ける）。</item>
-    /// <item>接触：プレイヤーの経路と敵の移動を掃引し、触れたら被弾（無敵の間は受けない）。触れた敵はその場で止まる。</item>
+    /// <item>接触：プレイヤーの経路と敵の移動を掃引し、触れたら被弾（無敵の間は受けない）。プレイヤーは敵から押し離され、触れた敵はその場で止まる。</item>
     /// <item>視界：プレイヤーの今の位置と向きで、見える敵・扉・品と、聞こえた敵の音を写す（<see cref="PlayerView"/>）。</item>
     /// <item>勝敗：体力 0 → 敗北、通用口 → 脱出、制限時間 → 時間切れ（同じ Tick ならこの順）。終わった試合の Tick は何も変えない。</item>
     /// </list>
@@ -147,8 +147,6 @@ namespace Game.Core
 
         internal VisionSpec Ambient => _config.Ambient;
 
-        internal bool AimReady => Player.Aiming && Player.AimTicks > _config.AimReadyTicks;
-
         internal ResourceLedger Ledger { get; private set; }
 
         internal ShotView? LastShot { get; private set; }
@@ -186,24 +184,20 @@ namespace Game.Core
             if (input.Interact) { Interact(); }
             if (input.Heal) { Heal(); }
             if (input.Reload) { StartReload(); }
-            if (input.Aim)
+            if (Player.KnockLeft > 0)
             {
-                Player.Aiming = true;
-                Player.AimTicks = Math.Min(Player.AimTicks + 1, _config.AimReadyTicks + 1);
-                Player.Facing = Trig.Normalize(Player.Facing - (input.X * _config.AimTurnSpeed));
-                Player.Stand();
-                if (input.Fire) { Fire(); }
+                Player.Push(_doors);
             }
             else
             {
-                Player.Aiming = false;
-                Player.AimTicks = 0;
                 var step = Player.Move(_doors, input.X, input.Y, input.Run);
                 if (step != null)
                 {
                     AddSound(step.Value);
                     _events |= HorrorEvents.Step;
                 }
+
+                if (input.Fire) { Fire(); }
             }
 
             PickUp();
@@ -377,12 +371,6 @@ namespace Game.Core
 
         private void Fire()
         {
-            if (!AimReady)
-            {
-                Notice = Notice.NotReady;
-                return;
-            }
-
             if (Player.ReloadLeft > 0)
             {
                 Notice = Notice.Reloading;
@@ -397,6 +385,7 @@ namespace Game.Core
                 return;
             }
 
+            Player.Facing = AimDirection();
             Player.Magazine--;
             Player.FireCooldown = _config.FireIntervalTicks;
             var ledger = Ledger;
@@ -439,6 +428,46 @@ namespace Game.Core
             }
 
             Ledger = ledger;
+        }
+
+        /// <summary>
+        /// 撃つ向き。今の向きから <see cref="HorrorConfig.AimAssistHalfAngle"/> 以内に、プレイヤーに見えていて射程の中の倒れていない敵がいれば、
+        /// 角度の差が最も小さい敵（同じなら近い敵、それも同じなら番号の小さい敵）の中心へ向ける。いなければ今の向き。
+        /// 見えている敵だけを候補にするので、視界の外の敵の有無で撃つ向きは変わらない（<see cref="PlayerView"/> で隠す情報を漏らさない）。
+        /// </summary>
+        private int AimDirection()
+        {
+            var eye = Player.Center;
+            var facing = Player.Facing;
+            var best = facing;
+            var bestDiff = int.MaxValue;
+            long bestDistance = 0;
+            var range = (long)_config.ShotRange;
+            foreach (var enemy in _enemies)
+            {
+                if (enemy.IsDead) { continue; }
+                var position = enemy.Body.Position;
+                var d = position - eye;
+                if (d.IsZero) { continue; }
+                var distance = ((long)d.X * d.X) + ((long)d.Y * d.Y);
+                if (distance > range * range || !Sees(eye, position, null)) { continue; }
+                var angle = Trig.Atan2(d.Y, d.X, facing);
+                var diff = Math.Abs(Signed(angle - facing));
+                if (diff > _config.AimAssistHalfAngle) { continue; }
+                if (diff > bestDiff || (diff == bestDiff && distance >= bestDistance)) { continue; }
+                best = angle;
+                bestDiff = diff;
+                bestDistance = distance;
+            }
+
+            return best;
+        }
+
+        /// <summary>角度の差を -半周〜半周に直す。</summary>
+        private static int Signed(int angle)
+        {
+            var a = Trig.Normalize(angle);
+            return a >= Trig.FullTurn / 2 ? a - Trig.FullTurn : a;
         }
 
         /// <summary>
@@ -596,12 +625,25 @@ namespace Game.Core
                 var damage = Math.Min(enemy.Stats.Damage, Player.Health);
                 Player.Health -= damage;
                 Player.Invulnerable = _config.InvulnerableTicks;
+                KnockBack(enemy.Body.Position);
                 var ledger = Ledger;
                 ledger.DamageTaken += damage;
                 Ledger = ledger;
                 enemy.Brain.Recover(Player.Cell);
                 _events |= HorrorEvents.Damaged;
             }
+        }
+
+        /// <summary>
+        /// 触れた敵の中心から遠ざかる向きへ押し出す（次の Tick から <see cref="HorrorConfig.KnockbackTicks"/> Tick）。
+        /// 中心が重なっていたら向きの反対へ。装填は続ける。
+        /// </summary>
+        private void KnockBack(Vec2i from)
+        {
+            var away = Player.Center - from;
+            if (away.IsZero) { away = Vision.PointAt(Vec2i.Zero, Player.Facing + (Trig.FullTurn / 2), Units.Tile); }
+            Player.Knock = IntMath.Scale(away, _config.KnockbackSpeed);
+            Player.KnockLeft = Player.Knock.IsZero ? 0 : _config.KnockbackTicks;
         }
 
         /// <summary>プレイヤーの今の位置と向きで、見える敵・扉・品を写す。</summary>

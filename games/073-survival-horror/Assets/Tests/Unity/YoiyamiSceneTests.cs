@@ -63,7 +63,7 @@ namespace Game.Unity.Tests
         {
             yield return _keyboard.Tap(Key.Enter);
             Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Briefing));
-            Assert.That(Label("body").text, Does.Contain("J / 左 Ctrl"), "操作説明にキーの割り当て");
+            Assert.That(Label("body").text, Does.Contain("J / K / Space"), "操作説明にキーの割り当て");
             yield return _keyboard.Tap(Key.Enter);
             Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
         }
@@ -124,7 +124,7 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
-        public IEnumerator Keyboard_WalkAimAndShoot_ChangeCoreAndHud()
+        public IEnumerator Keyboard_WalkAndShoot_ChangeCoreAndHud()
         {
             yield return EnterMatch();
             yield return WaitUntil(() => View.Ticks > 2);
@@ -142,14 +142,10 @@ namespace Game.Unity.Tests
             Assert.That(View.Center, Is.EqualTo(stopped), "離したら止まる");
             Assert.That(Stage.Player.localPosition, Is.EqualTo(StageMath.World(View.Center)), "描いた位置は Core と同じ");
 
-            // 構えて撃つ。弾倉が 1 減り、HUD も同じ数を出す。
-            _keyboard.Hold(Key.J);
-            yield return WaitUntil(() => View.AimReady);
-            Assert.That(Label("stance").text, Does.Contain("撃てる"));
+            // すぐ撃てる（構えはない）。弾倉が 1 減り、HUD も同じ数を出す。
             var magazine = View.Magazine;
-            _keyboard.Hold(Key.J, Key.K);
+            _keyboard.Hold(Key.Space);
             yield return WaitUntil(() => View.Magazine == magazine - 1);
-            _keyboard.Hold(Key.J);
             yield return null;
             yield return null;
             Assert.That(Label("ammo").text, Is.EqualTo($"弾 {View.Magazine} / 予備 {View.Reserve}"));

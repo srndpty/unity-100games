@@ -13,9 +13,6 @@ namespace Game.App
         /// <summary>走る（押している間）。</summary>
         Run,
 
-        /// <summary>構える（押している間）。</summary>
-        Aim,
-
         /// <summary>撃つ（押した瞬間に 1 回）。</summary>
         Fire,
 

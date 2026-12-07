@@ -159,10 +159,10 @@ namespace Game.App
 
         private static bool Harmless(EnemyMode mode) => mode == EnemyMode.Stunned || mode == EnemyMode.Recover || mode == EnemyMode.Dead;
 
-        private bool TryShoot(PlayerView view, out PlayerInput input)
+        private static bool TryShoot(PlayerView view, out PlayerInput input)
         {
             input = default;
-            if (view.Magazine == 0 || view.ReloadLeft > 0) { return false; }
+            if (view.Magazine == 0 || view.ReloadLeft > 0 || view.FireCooldown > 0 || view.KnockLeft > 0) { return false; }
             EnemyView? target = null;
             long best = long.MaxValue;
             foreach (var enemy in view.Enemies)
@@ -181,14 +181,13 @@ namespace Game.App
             if (target == null) { return false; }
             var offset = target.Value.Position - view.Center;
             var desired = Trig.Atan2(offset.Y, offset.X, view.Facing);
-            var diff = Signed(desired - view.Facing);
-            var length = Math.Max(1, (int)IntMath.Sqrt(offset.LengthSquared));
 
-            // 敵の箱の半分の幅が見込む角（ラジアン × 10430 ≒ 角度表の単位）の 7 割までのずれなら当たる。
-            var tolerance = Math.Max(_config.AimTurnSpeed / 2, (int)(60L * 10430 / length));
-            var turn = Math.Abs(diff) <= _config.AimTurnSpeed / 2 ? 0 : (diff > 0 ? -1 : 1);
-            var fire = view.AimReady && Math.Abs(diff) <= tolerance;
-            input = new PlayerInput(turn, 0, aim: true, fire: fire);
+            // 人と同じく 8 方向のキーで向きを合わせて撃つ（照準の補助が残りのずれを埋める）。
+            // 今の向きが敵に最も近い 8 方向なら立ち止まって撃ち、違えばその方向へ 1 Tick 踏み出しながら撃つ。
+            var octant = Trig.Normalize(desired + (Trig.FullTurn / 16)) / (Trig.FullTurn / 8) * (Trig.FullTurn / 8);
+            var x = Axis(Trig.Cos(octant));
+            var y = Axis(Trig.Sin(octant));
+            input = Trig.Normalize(view.Facing) == octant ? new PlayerInput(0, 0, fire: true) : new PlayerInput(x, y, fire: true);
             return true;
         }
 
@@ -480,11 +479,7 @@ namespace Game.App
             _ => (0, -1),
         };
 
-        private static int Signed(int angle)
-        {
-            var a = Trig.Normalize(angle);
-            return a > Trig.FullTurn / 2 ? a - Trig.FullTurn : a;
-        }
+        private static int Axis(int component) => component > Trig.One / 4 ? 1 : component < -Trig.One / 4 ? -1 : 0;
 
         private readonly struct Sighting
         {

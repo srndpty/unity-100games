@@ -39,7 +39,7 @@ namespace Game.Unity
             await Shoot(capture, "04-door-shut", "追跡者の手前で扉を閉めて足止めする");
 
             StepUntil(() => Has(FlowEvents.Hit), "命中");
-            await Shoot(capture, "05-shoot", "構えて徘徊者を撃つ（射線と命中）");
+            await Shoot(capture, "05-shoot", "徘徊者を撃つ（射線と命中）");
 
             StepUntil(() => Has(FlowEvents.DoorUnlocked), "鍵の扉");
             await Shoot(capture, "06-unlock", "鍵で扉を開ける");
@@ -48,14 +48,18 @@ namespace Game.Unity
             if (flow.View!.Status != MatchStatus.Escaped) { throw new InvalidOperationException($"撮影の試合が脱出で終わりませんでした：{flow.View.Status}"); }
             await Shoot(capture, "07-escaped", "脱出の結果と資源の収支");
 
-            // 2 試合目：玄関ホールで構えて撃ち尽くす。発砲の音で敵が寄ってくる。
+            // 2 試合目：玄関ホールで立ったまま撃ち尽くす。発砲の音で敵が寄ってくる。
             flow.Apply(Intent.Of(IntentKind.Submit, 0));
             flow.Pilot = new EmptyGun(flow.Config.FireIntervalTicks);
             StepUntil(() => Has(FlowEvents.Empty), "弾切れ");
             await Shoot(capture, "08-empty", "撃ち尽くして弾切れ（予備の弾なし）");
 
+            StepUntil(() => Has(FlowEvents.Damaged), "被弾");
+            StepUntil(() => flow.View!.KnockLeft <= flow.Config.KnockbackTicks / 2, "突き飛ばされる途中");
+            await Shoot(capture, "09-knockback", "触れられて突き飛ばされる（無敵で点滅、触れた敵は立ち止まる）");
+
             StepUntil(() => flow.Screen == AppScreen.Result, "決着");
-            await Shoot(capture, "09-result", "撃ち尽くした後の結果と収支");
+            await Shoot(capture, "10-result", "撃ち尽くした後の結果と収支");
             capture.Record("ticks", flow.Match!.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
             flow.Pilot = null;
         }
@@ -83,7 +87,7 @@ namespace Game.Unity
             await capture.ShootAsync(name, note);
         }
 
-        /// <summary>構えて撃ち続け、弾倉が空になってからも撃てる間合いが来るまで引き金を引き（弾切れ）、その後は立ち止まる。</summary>
+        /// <summary>立ったまま撃ち続け、弾倉が空になってからも撃てる間合いが来るまで引き金を引き（弾切れ）、その後は立ち止まる。</summary>
         private sealed class EmptyGun : IPilot
         {
             private readonly int _interval;
@@ -95,7 +99,7 @@ namespace Game.Unity
             {
                 if (view.Magazine == 0 && _sinceEmpty < 0) { _sinceEmpty = 0; }
                 if (_sinceEmpty >= 0 && _sinceEmpty++ > _interval + 1) { return PlayerInput.None; }
-                return new PlayerInput(0, 0, aim: true, fire: view.AimReady);
+                return new PlayerInput(0, 0, fire: view.FireCooldown == 0);
             }
         }
     }

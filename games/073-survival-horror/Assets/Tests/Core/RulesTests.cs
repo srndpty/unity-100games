@@ -1,3 +1,4 @@
+using System;
 using Game.Core;
 using IntGeometry;
 using NUnit.Framework;
@@ -116,12 +117,66 @@ namespace Game.Core.Tests
             Assert.That(run.View.Ledger.DamageTaken, Is.EqualTo(config.Wanderer.Damage));
             Assert.That(run.View.Invulnerable, Is.EqualTo(config.InvulnerableTicks));
             Assert.That(run.Enemies[0].Brain.Mode, Is.EqualTo(EnemyMode.Recover), "触れた敵は止まる");
+            Assert.That(run.View.KnockLeft, Is.EqualTo(config.KnockbackTicks));
 
+            // 無敵の間（触れた敵はさらに長く止まる）は受けない。触れた敵は止まり続ける。
             Repeat(run, PlayerInput.None, config.InvulnerableTicks - 1);
             Assert.That(run.View.Ledger.DamageTaken, Is.EqualTo(config.Wanderer.Damage));
-            Repeat(run, PlayerInput.None, 100);
+            Assert.That(run.Enemies[0].Brain.Mode, Is.EqualTo(EnemyMode.Recover));
+            Repeat(run, PlayerInput.None, 200);
             Assert.That(run.View.Ledger.DamageTaken, Is.GreaterThan(config.Wanderer.Damage));
             Assert.That(run.View.Health, Is.EqualTo(config.MaxHealth - run.View.Ledger.DamageTaken));
+        }
+
+        [Test]
+        public void ContactKnocksPlayerAwayAndIgnoresInputMeanwhile()
+        {
+            var config = Config();
+            var run = Run(config, Hall, Wanderer(new Cell(7, 1), Trig.Left));
+            run.PlacePlayer(new Cell(6, 1), Trig.Right);
+            var tick = 0;
+            while (run.View.Ledger.DamageTaken == 0 && tick++ < 100) { run.Tick(PlayerInput.None); }
+            var hitAt = run.View.Center;
+            var facing = run.View.Facing;
+            var magazine = run.View.Magazine;
+
+            // 敵（右）から遠ざかる左へ、操作（右へ歩く・撃つ）に関わらず KnockbackTicks の間だけ押し出される。
+            Repeat(run, new PlayerInput(1, 0, fire: true), config.KnockbackTicks);
+            Assert.That(run.View.KnockLeft, Is.EqualTo(0));
+            Assert.That(run.View.Center.X, Is.EqualTo(hitAt.X - (config.KnockbackTicks * config.KnockbackSpeed)));
+            Assert.That(run.View.Center.Y, Is.EqualTo(hitAt.Y));
+            Assert.That(run.View.Facing, Is.EqualTo(facing), "押し出されても向きは変わらない");
+            Assert.That(run.View.Magazine, Is.EqualTo(magazine), "押し出されている間は撃てない");
+
+            // 明けたら操作が効く。
+            run.Tick(new PlayerInput(1, 0));
+            Assert.That(run.View.Center.X, Is.EqualTo(hitAt.X - (config.KnockbackTicks * config.KnockbackSpeed) + config.WalkSpeed));
+        }
+
+        [Test]
+        public void KnockbackStopsAtWalls()
+        {
+            var config = Config();
+
+            // 左の壁際で右から触れられても、壁を抜けない。
+            var run = Run(config, Hall, Wanderer(new Cell(2, 1), Trig.Left));
+            run.PlacePlayer(new Cell(1, 1), Trig.Right);
+            var tick = 0;
+            while (run.View.Ledger.DamageTaken == 0 && tick++ < 100) { run.Tick(PlayerInput.None); }
+            Repeat(run, PlayerInput.None, config.KnockbackTicks);
+            Assert.That(run.View.Body.X, Is.EqualTo(T), "壁の内側で止まる");
+        }
+
+        [Test]
+        public void RecoverMustOutlastInvulnerability()
+        {
+            var config = Config();
+            config.Stalker.RecoverTicks = config.InvulnerableTicks - 1;
+            Assert.Catch<ArgumentException>(config.Validate);
+            config.Stalker.RecoverTicks = config.InvulnerableTicks;
+            Assert.DoesNotThrow(config.Validate);
+            config.KnockbackTicks = config.InvulnerableTicks + 1;
+            Assert.Catch<ArgumentException>(config.Validate);
         }
 
         [Test]
@@ -181,7 +236,7 @@ namespace Game.Core.Tests
             run.TakeEvents();
             var hash = run.Hash();
             var ticks = run.Ticks;
-            run.Tick(new PlayerInput(-1, 0, aim: true, fire: true, interact: true, reload: true, heal: true));
+            run.Tick(new PlayerInput(-1, 0, fire: true, interact: true, reload: true, heal: true));
             Assert.That(run.Hash(), Is.EqualTo(hash));
             Assert.That(run.Ticks, Is.EqualTo(ticks));
             Assert.That(run.TakeEvents(), Is.EqualTo(HorrorEvents.None));

@@ -166,9 +166,9 @@ namespace Game.Unity
             _player.localPosition = StageMath.World(view.Center);
             _player.localRotation = StageMath.Facing(view.Facing);
 
-            // 構えている間は銃を前へ突き出す。
-            _gun.localPosition = view.Aiming ? new Vector3(0.12f, 0.95f, 0.42f) : new Vector3(0.24f, 0.62f, 0.14f);
-            _gun.localRotation = view.Aiming ? Quaternion.identity : Quaternion.Euler(50f, 0f, 0f);
+            // 銃はいつも前へ向けて構える（すぐ撃てる）。突き飛ばされている間は下げる。
+            _gun.localPosition = view.KnockLeft > 0 ? new Vector3(0.24f, 0.62f, 0.14f) : new Vector3(0.12f, 0.95f, 0.42f);
+            _gun.localRotation = view.KnockLeft > 0 ? Quaternion.Euler(50f, 0f, 0f) : Quaternion.identity;
 
             // 無敵の間は Tick で点滅させる（撮影でも同じ絵になる）。
             var visible = view.Invulnerable <= 0 || (view.Invulnerable / 6) % 2 == 0;

@@ -20,7 +20,6 @@ namespace Game.Unity
         private readonly Label _ammo;
         private readonly Label _herbs;
         private readonly Label _keys;
-        private readonly Label _stance;
         private readonly Label _room;
         private readonly Label _toast;
         private readonly VisualElement _stats;
@@ -59,7 +58,6 @@ namespace Game.Unity
             _ammo = Text(_stats, "ammo", 28, new Color(0.9f, 0.9f, 0.85f));
             _herbs = Text(_stats, "herbs", 24, new Color(0.6f, 0.9f, 0.6f));
             _keys = Text(_stats, "keys", 24, new Color(0.95f, 0.8f, 0.5f));
-            _stance = Text(_stats, "stance", 24, new Color(0.7f, 0.8f, 1f));
 
             _room = Text(root, "room", 30, new Color(0.85f, 0.8f, 0.75f));
             _room.style.position = Position.Absolute;
@@ -136,8 +134,6 @@ namespace Game.Unity
 
             if (!any) { _text.Append("なし"); }
             _keys.text = _text.ToString();
-            _stance.text = !view.Aiming ? string.Empty : view.AimReady ? "構え（撃てる）" : "構え…";
-            _stance.style.display = view.Aiming ? DisplayStyle.Flex : DisplayStyle.None;
             _room.text = view.Room >= 0 ? view.Mansion.RoomName(view.Room) : string.Empty;
         }
 
@@ -204,7 +200,7 @@ namespace Game.Unity
                 if (view == null)
                 {
                     Status = MatchStatus.Playing;
-                    Seconds = Health = Magazine = Reserve = Herbs = Keys = Stance = Room = Reload = 0;
+                    Seconds = Health = Magazine = Reserve = Herbs = Keys = Room = Reload = 0;
                     return;
                 }
 
@@ -215,7 +211,6 @@ namespace Game.Unity
                 Reserve = view.Reserve;
                 Herbs = view.Herbs;
                 Keys = (view.KeysOf(KeyKind.Copper) * 100) + view.KeysOf(KeyKind.Silver);
-                Stance = !view.Aiming ? 0 : view.AimReady ? 2 : 1;
                 Room = view.Room;
                 Reload = view.ReloadLeft > 0 ? 1 : 0;
             }
@@ -240,7 +235,6 @@ namespace Game.Unity
 
             public int Keys { get; }
 
-            public int Stance { get; }
 
             public int Room { get; }
 
@@ -249,7 +243,7 @@ namespace Game.Unity
             public bool Equals(HudState other) =>
                 Screen == other.Screen && Match == other.Match && Toast == other.Toast && Status == other.Status && Seconds == other.Seconds
                 && Health == other.Health && Magazine == other.Magazine && Reserve == other.Reserve && Herbs == other.Herbs && Keys == other.Keys
-                && Stance == other.Stance && Room == other.Room && Reload == other.Reload;
+                && Room == other.Room && Reload == other.Reload;
 
             public override bool Equals(object obj) => obj is HudState other && Equals(other);
 

@@ -10,7 +10,7 @@ namespace Game.Core.Tests
     public sealed class MatchTests
     {
         /// <summary>本番の洋館・シード 7 で、決まった乱択の入力を 3000 Tick 与えた最後の状態のハッシュ（.NET と Mono で同じ）。</summary>
-        private const uint FixedHash = 673759481u;
+        private const uint FixedHash = 2230100682u;
 
         [Test]
         public void DefaultConfigIsValidAndManorIsBuilt()
@@ -151,10 +151,11 @@ namespace Game.Core.Tests
         [Test]
         public void HashSeesFutureDeterminingState()
         {
-            // 位置が同じでも、構えの残り・無敵・装填の途中・敵の扉を開ける途中が違えば以後が分かれるので、ハッシュも違う。
+            // 位置が同じでも、ノックバックの残り・無敵・装填の途中・敵の扉を開ける途中が違えば以後が分かれるので、ハッシュも違う。
             var baseline = new MansionRun(Config(), Mansion.Manor(), 1);
             var hash = baseline.Hash();
-            Assert.That(Changed(r => r.Player.AimTicks = 3), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Player.KnockLeft = 3), Is.Not.EqualTo(hash));
+            Assert.That(Changed(r => r.Player.Knock = new Vec2i(3, 0)), Is.Not.EqualTo(hash));
             Assert.That(Changed(r => r.Player.Invulnerable = 3), Is.Not.EqualTo(hash));
             Assert.That(Changed(r => r.Player.ReloadLeft = 3), Is.Not.EqualTo(hash));
             Assert.That(Changed(r => r.Player.FireCooldown = 3), Is.Not.EqualTo(hash));
@@ -182,16 +183,14 @@ namespace Game.Core.Tests
             return run;
         }
 
-        /// <summary>乱択の入力。構えたまましばらく撃ち、歩いて扉を操作する。</summary>
+        /// <summary>乱択の入力。歩きながら撃ち、扉を操作する。</summary>
         private static PlayerInput RandomInput(RandomSeries random)
         {
-            var aim = random.Chance(25);
             return new PlayerInput(
                 random.Range(-1, 1),
                 random.Range(-1, 1),
                 run: random.Chance(20),
-                aim: aim,
-                fire: aim && random.Chance(50),
+                fire: random.Chance(12),
                 interact: random.Chance(8),
                 reload: random.Chance(5),
                 heal: random.Chance(5));

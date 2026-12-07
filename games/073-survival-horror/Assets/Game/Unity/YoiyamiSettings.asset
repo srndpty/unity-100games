@@ -22,8 +22,7 @@ MonoBehaviour:
     GunNoise: 14
     DoorNoise: 4
     DoorMuffle: 3
-    AimTurnSpeed: 768
-    AimReadyTicks: 12
+    AimAssistHalfAngle: 4096
     FireIntervalTicks: 30
     ReloadTicks: 90
     MagazineSize: 6
@@ -31,8 +30,10 @@ MonoBehaviour:
     StartReserve: 0
     ReserveCap: 24
     ShotRange: 2560
-    MaxHealth: 4
+    MaxHealth: 5
     InvulnerableTicks: 90
+    KnockbackTicks: 10
+    KnockbackSpeed: 28
     HerbHeal: 2
     HerbCap: 3
     StartHerbs: 0
@@ -59,7 +60,7 @@ MonoBehaviour:
       HearsSteps: 1
       HearsDoors: 1
       StunTicks: 40
-      RecoverTicks: 60
+      RecoverTicks: 120
       OpenDoorTicks: 0
       SearchTicks: 300
       StepNoise: 3
@@ -76,7 +77,7 @@ MonoBehaviour:
       HearsSteps: 0
       HearsDoors: 0
       StunTicks: 150
-      RecoverTicks: 90
+      RecoverTicks: 180
       OpenDoorTicks: 60
       SearchTicks: 600
       StepNoise: 6

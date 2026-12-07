@@ -173,7 +173,7 @@ namespace Game.Core.Tests
             for (var i = 0; i < 60; i++) { run.Tick(PlayerInput.Move(0, i % 40 < 20 ? 1 : -1)); }
             Assert.That(run.Enemies[0].Brain.Mode, Is.EqualTo(EnemyMode.Roam), "遠い足音は届かない");
 
-            AimAndFire(run, Trig.Left);
+            FireAt(run, Trig.Left);
             Assert.That(run.View.Ledger.ShotsFired, Is.EqualTo(1));
             Assert.That(run.Enemies[0].Brain.Mode, Is.EqualTo(EnemyMode.Investigate));
             Assert.That(run.Enemies[0].Brain.Goal, Is.EqualTo(run.Player.Cell));
@@ -189,7 +189,7 @@ namespace Game.Core.Tests
             Interact(run, Trig.Right);
             Assert.That(run.Enemies[0].Brain.Mode, Is.EqualTo(EnemyMode.Roam));
 
-            AimAndFire(run, Trig.Down);
+            FireAt(run, Trig.Down);
             Assert.That(run.Enemies[0].Brain.Mode, Is.EqualTo(EnemyMode.Investigate));
         }
 

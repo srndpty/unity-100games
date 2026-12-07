@@ -105,8 +105,7 @@ namespace Game.Unity
             Hold(Control.Up, "<Keyboard>/upArrow", "<Keyboard>/w");
             Hold(Control.Down, "<Keyboard>/downArrow", "<Keyboard>/s");
             Hold(Control.Run, "<Keyboard>/leftShift", "<Keyboard>/rightShift");
-            Hold(Control.Aim, "<Keyboard>/j", "<Keyboard>/leftCtrl");
-            Hold(Control.Fire, "<Keyboard>/k", "<Keyboard>/space");
+            Hold(Control.Fire, "<Keyboard>/j", "<Keyboard>/k", "<Keyboard>/space");
             Hold(Control.Interact, "<Keyboard>/e");
             Hold(Control.Reload, "<Keyboard>/r");
             Hold(Control.Heal, "<Keyboard>/q");

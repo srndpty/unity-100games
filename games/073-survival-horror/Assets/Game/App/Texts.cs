@@ -24,10 +24,11 @@ namespace Game.App
         {
             "書斎の銅の鍵で回廊へ、温室の銀の鍵で通用口の部屋へ。制限時間は 15 分。",
             "矢印 / WASD：歩く　左 Shift：走る（足音が遠くまで届く）",
-            "J / 左 Ctrl：構える（止まり、左右で向きを回す）　K / Space：撃つ",
+            "J / K / Space：向いている方へ撃つ（近くの見えている敵へ少し狙いを寄せる）",
             "E：扉を開ける・閉める・鍵で開ける　R：装填　Q：回復の品を使う　Esc / P：一時停止",
             "徘徊者は遅く、音に寄ってくる。3 発で倒れるが、弾は全員分ない。",
             "追跡者は速く、目で追ってくる。倒せない。撃てば怯み、扉を閉めれば開けるまで足止めできる。",
+            "触れられると突き飛ばされ、少しの間は無敵。触れた敵もしばらく立ち止まるので、その間に離れる。",
         };
 
         /// <summary>残り時間を「14:59」の形に（秒は切り上げ）。</summary>
@@ -58,7 +59,6 @@ namespace Game.App
             Game.Core.Notice.MagazineFull => "弾倉は満杯",
             Game.Core.Notice.NoReserve => "予備の弾がない",
             Game.Core.Notice.Empty => "弾切れ",
-            Game.Core.Notice.NotReady => "構えが整っていない",
             Game.Core.Notice.Reloading => "装填中",
             Game.Core.Notice.HealthFull => "体力は満タン",
             Game.Core.Notice.NoHerb => "回復の品がない",

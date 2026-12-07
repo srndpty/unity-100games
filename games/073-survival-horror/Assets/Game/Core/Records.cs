@@ -101,9 +101,6 @@ namespace Game.Core
         /// <summary>弾倉が空。</summary>
         Empty,
 
-        /// <summary>構えが整う前に撃とうとした。</summary>
-        NotReady,
-
         /// <summary>装填中で撃てない。</summary>
         Reloading,
 

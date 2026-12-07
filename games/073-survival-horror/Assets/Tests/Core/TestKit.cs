@@ -117,13 +117,12 @@ namespace Game.Core.Tests
             run.Tick(new PlayerInput(0, 0, interact: true));
         }
 
-        /// <summary>構えて <paramref name="facing"/> を向き、撃てるまで待って 1 発撃つ。</summary>
-        public static void AimAndFire(MansionRun run, int facing)
+        /// <summary>立ったまま <paramref name="facing"/> を向き、撃つ間隔が明けるまで待って 1 発撃つ。</summary>
+        public static void FireAt(MansionRun run, int facing)
         {
+            while (run.Player.FireCooldown > 0) { run.Tick(PlayerInput.None); }
             run.Player.Facing = Trig.Normalize(facing);
-            for (var i = 0; i < run.Config.AimReadyTicks + run.Config.FireIntervalTicks + 1 && !run.View.AimReady; i++) { run.Tick(new PlayerInput(0, 0, aim: true)); }
-            while (run.Player.FireCooldown > 0) { run.Tick(new PlayerInput(0, 0, aim: true)); }
-            run.Tick(new PlayerInput(0, 0, aim: true, fire: true));
+            run.Tick(new PlayerInput(0, 0, fire: true));
         }
 
         /// <summary>弾と回復の保存則（台帳と持ち物が一致する）。</summary>

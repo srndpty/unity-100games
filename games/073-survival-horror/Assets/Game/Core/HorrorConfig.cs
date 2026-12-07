@@ -42,7 +42,7 @@ namespace Game.Core
         public int StunTicks = 40;
 
         /// <summary>プレイヤーに触れた後、その場で止まる Tick 数（逃げる間を作る）。</summary>
-        public int RecoverTicks = 60;
+        public int RecoverTicks = 120;
 
         /// <summary>閉じた扉を開ける Tick 数。0 なら開けられない。</summary>
         public int OpenDoorTicks;
@@ -125,11 +125,8 @@ namespace Game.Core
         /// <summary>閉じた扉を音が通るときに足す距離。</summary>
         public int DoorMuffle = 3;
 
-        /// <summary>構えている間に左右キーで向きを回す角度（1 Tick）。</summary>
-        public int AimTurnSpeed = 768;
-
-        /// <summary>構え始めてから撃てるようになるまでの Tick 数。</summary>
-        public int AimReadyTicks = 12;
+        /// <summary>撃つときの照準の補助：向きからこの角度（片側）以内に見えている敵がいれば、その敵へ向けて撃つ。既定は 22.5°（8 方向の隙間を埋める）。</summary>
+        public int AimAssistHalfAngle = 4096;
 
         /// <summary>撃ってから次を撃てるまでの Tick 数。</summary>
         public int FireIntervalTicks = 30;
@@ -148,10 +145,16 @@ namespace Game.Core
         /// <summary>射程（単位）。</summary>
         public int ShotRange = 10 * Units.Tile;
 
-        public int MaxHealth = 4;
+        public int MaxHealth = 5;
 
         /// <summary>被弾の後、次の被弾を受けない Tick 数。</summary>
         public int InvulnerableTicks = 90;
+
+        /// <summary>被弾で敵から押し離される Tick 数（その間は操作で動けず、撃てない）。</summary>
+        public int KnockbackTicks = 10;
+
+        /// <summary>ノックバックの 1 Tick の移動量。</summary>
+        public int KnockbackSpeed = 28;
 
         /// <summary>回復の品 1 つで戻る体力。</summary>
         public int HerbHeal = 2;
@@ -204,7 +207,7 @@ namespace Game.Core
             HearsSteps = true,
             HearsDoors = true,
             StunTicks = 40,
-            RecoverTicks = 60,
+            RecoverTicks = 120,
             OpenDoorTicks = 0,
             SearchTicks = 300,
             StepNoise = 3,
@@ -224,7 +227,7 @@ namespace Game.Core
             HearsSteps = false,
             HearsDoors = false,
             StunTicks = 150,
-            RecoverTicks = 90,
+            RecoverTicks = 180,
             OpenDoorTicks = 60,
             SearchTicks = 600,
             StepNoise = 6,
@@ -259,8 +262,7 @@ namespace Game.Core
             Require(GunNoise, 1, MaxNoise, nameof(GunNoise));
             Require(DoorNoise, 0, MaxNoise, nameof(DoorNoise));
             Require(DoorMuffle, 0, MaxNoise, nameof(DoorMuffle));
-            Require(AimTurnSpeed, 1, Trig.FullTurn / 4, nameof(AimTurnSpeed));
-            Require(AimReadyTicks, 0, MaxTicks, nameof(AimReadyTicks));
+            Require(AimAssistHalfAngle, 0, Trig.FullTurn / 8, nameof(AimAssistHalfAngle));
             Require(FireIntervalTicks, 1, MaxTicks, nameof(FireIntervalTicks));
             Require(ReloadTicks, 1, MaxTicks, nameof(ReloadTicks));
             Require(MagazineSize, 1, MaxCarry, nameof(MagazineSize));
@@ -270,6 +272,9 @@ namespace Game.Core
             Require(ShotRange, Units.Tile, MaxSightRange, nameof(ShotRange));
             Require(MaxHealth, 1, MaxCarry, nameof(MaxHealth));
             Require(InvulnerableTicks, 1, MaxTicks, nameof(InvulnerableTicks));
+            Require(KnockbackTicks, 0, InvulnerableTicks, nameof(KnockbackTicks));
+            Require(KnockbackSpeed, 1, MaxSpeed, nameof(KnockbackSpeed));
+            if (KnockbackSpeed * 2 >= BodySize) { throw new ArgumentOutOfRangeException(nameof(KnockbackSpeed), KnockbackSpeed, "ノックバックの 1 Tick の移動量は体の大きさの半分未満にしてください。"); }
             Require(HerbHeal, 1, MaxHealth, nameof(HerbHeal));
             Require(HerbCap, 0, MaxCarry, nameof(HerbCap));
             Require(StartHerbs, 0, HerbCap, nameof(StartHerbs));
@@ -292,6 +297,8 @@ namespace Game.Core
             if (Stalker.Killable) { throw new ArgumentOutOfRangeException(nameof(Stalker), "追跡者は倒せない（体力 0）ようにしてください。"); }
             if (Wanderer.ChaseSpeed >= WalkSpeed) { throw new ArgumentOutOfRangeException(nameof(Wanderer), Wanderer.ChaseSpeed, "徘徊者の追う速さは歩きより遅くしてください（歩いて離れられる）。"); }
             if (Stalker.ChaseSpeed <= WalkSpeed) { throw new ArgumentOutOfRangeException(nameof(Stalker), Stalker.ChaseSpeed, "追跡者の追う速さは歩きより速くしてください（走らないと離れられない）。"); }
+            if (Wanderer.RecoverTicks < InvulnerableTicks) { throw new ArgumentOutOfRangeException(nameof(Wanderer), Wanderer.RecoverTicks, "徘徊者が触れた後に止まる Tick 数は、無敵の Tick 数以上にしてください（無敵が明けた直後に同じ敵に続けて触れない）。"); }
+            if (Stalker.RecoverTicks < InvulnerableTicks) { throw new ArgumentOutOfRangeException(nameof(Stalker), Stalker.RecoverTicks, "追跡者が触れた後に止まる Tick 数は、無敵の Tick 数以上にしてください（無敵が明けた直後に同じ敵に続けて触れない）。"); }
             if (!Stalker.OpensDoors) { throw new ArgumentOutOfRangeException(nameof(Stalker), "追跡者は扉を開けられる（開ける Tick 数 1 以上）ようにしてください。"); }
         }
 

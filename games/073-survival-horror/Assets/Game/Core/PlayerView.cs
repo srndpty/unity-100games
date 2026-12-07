@@ -161,10 +161,11 @@ namespace Game.Core
 
         public bool Running => _run.Player.Running;
 
-        public bool Aiming => _run.Player.Aiming;
+        /// <summary>ノックバックの残り Tick 数（0 なら操作で動ける）。</summary>
+        public int KnockLeft => _run.Player.KnockLeft;
 
-        /// <summary>構えが整って撃てる状態か。</summary>
-        public bool AimReady => _run.AimReady;
+        /// <summary>次の発砲までの残り Tick 数（0 なら撃てる）。</summary>
+        public int FireCooldown => _run.Player.FireCooldown;
 
         /// <summary>装填の残り Tick 数（装填していなければ 0）。</summary>
         public int ReloadLeft => _run.Player.ReloadLeft;
@@ -233,8 +234,8 @@ namespace Game.Core
             hash.Mix(Body.Y);
             hash.Mix(Facing);
             hash.Mix(Running);
-            hash.Mix(Aiming);
-            hash.Mix(AimReady);
+            hash.Mix(KnockLeft);
+            hash.Mix(FireCooldown);
             hash.Mix(ReloadLeft);
             hash.Mix(Magazine);
             hash.Mix(Reserve);

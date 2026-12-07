@@ -5,19 +5,18 @@ using TileMotion;
 namespace Game.Core
 {
     /// <summary>
-    /// 1 Tick のプレイヤーの入力。<see cref="X"/>・<see cref="Y"/> は -1・0・1。<see cref="Run"/> と <see cref="Aim"/> は押している間、
+    /// 1 Tick のプレイヤーの入力。<see cref="X"/>・<see cref="Y"/> は -1・0・1。<see cref="Run"/> は押している間、
     /// <see cref="Fire"/>・<see cref="Interact"/>・<see cref="Reload"/>・<see cref="Heal"/> はその Tick に押したか（押下の縁は App が作る）。
     /// </summary>
     public readonly struct PlayerInput
     {
-        public PlayerInput(int x, int y, bool run = false, bool aim = false, bool fire = false, bool interact = false, bool reload = false, bool heal = false)
+        public PlayerInput(int x, int y, bool run = false, bool fire = false, bool interact = false, bool reload = false, bool heal = false)
         {
             if (x < -1 || x > 1) { throw new ArgumentOutOfRangeException(nameof(x), x, "-1・0・1 のどれかにしてください。"); }
             if (y < -1 || y > 1) { throw new ArgumentOutOfRangeException(nameof(y), y, "-1・0・1 のどれかにしてください。"); }
             X = x;
             Y = y;
             Run = run;
-            Aim = aim;
             Fire = fire;
             Interact = interact;
             Reload = reload;
@@ -29,8 +28,6 @@ namespace Game.Core
         public int Y { get; }
 
         public bool Run { get; }
-
-        public bool Aim { get; }
 
         public bool Fire { get; }
 
@@ -76,8 +73,8 @@ namespace Game.Core
             Motion = source.Motion;
             Facing = source.Facing;
             Running = source.Running;
-            Aiming = source.Aiming;
-            AimTicks = source.AimTicks;
+            KnockLeft = source.KnockLeft;
+            Knock = source.Knock;
             FireCooldown = source.FireCooldown;
             ReloadLeft = source.ReloadLeft;
             Magazine = source.Magazine;
@@ -96,15 +93,16 @@ namespace Game.Core
         /// <summary>直前の Tick の移動の経路（横 → 縦）。</summary>
         public Motion Motion { get; private set; }
 
-        /// <summary>向き（<see cref="Trig"/> の角度）。歩くと歩いた向き、構えている間は左右キーで回す。</summary>
+        /// <summary>向き（<see cref="Trig"/> の角度）。歩くと歩いた向き、撃つと狙った向き。</summary>
         public int Facing { get; set; }
 
         public bool Running { get; private set; }
 
-        public bool Aiming { get; set; }
+        /// <summary>ノックバックの残り Tick 数（0 なら操作で動ける）。</summary>
+        public int KnockLeft { get; set; }
 
-        /// <summary>構え始めてからの Tick 数（構えていなければ 0）。</summary>
-        public int AimTicks { get; set; }
+        /// <summary>ノックバックの 1 Tick の移動量。</summary>
+        public Vec2i Knock { get; set; }
 
         public int FireCooldown { get; set; }
 
@@ -158,12 +156,19 @@ namespace Game.Core
             return Running ? new Sound(SoundKind.Run, Cell, _config.RunNoise) : new Sound(SoundKind.Walk, Cell, _config.WalkNoise);
         }
 
-        /// <summary>その場に留まる（構えている Tick）。</summary>
-        public void Stand()
+        /// <summary>ノックバックで 1 Tick 押し出される（壁・開いていない扉で止まる。足音は出さず、向きも変えない）。</summary>
+        public void Push(ISolidGrid grid)
         {
             Running = false;
-            Motion = Motion.Still(Body);
             _stepCounter = 0;
+            var start = Body;
+            var body = Body;
+            BodyMotion.MoveX(grid, ref body, Knock.X);
+            var corner = body;
+            BodyMotion.MoveY(grid, ref body, Knock.Y);
+            Body = body;
+            Motion = new Motion(start, corner, body);
+            KnockLeft--;
         }
 
         /// <summary>テスト・撮影用：体の中心をマスの中心に置く。</summary>
@@ -172,6 +177,8 @@ namespace Game.Core
             Body = BoxAt(cell.Center);
             Motion = Motion.Still(Body);
             _stepCounter = 0;
+            KnockLeft = 0;
+            Knock = Vec2i.Zero;
         }
 
         public void MixInto(ref StateHash hash)
@@ -185,8 +192,9 @@ namespace Game.Core
             hash.Mix(_stepCounter);
             hash.Mix(Facing);
             hash.Mix(Running);
-            hash.Mix(Aiming);
-            hash.Mix(AimTicks);
+            hash.Mix(KnockLeft);
+            hash.Mix(Knock.X);
+            hash.Mix(Knock.Y);
             hash.Mix(FireCooldown);
             hash.Mix(ReloadLeft);
             hash.Mix(Magazine);
