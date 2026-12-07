@@ -1,0 +1,84 @@
+{
+    "Product": "TansenDispatch",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "962151bd15864687bf28043e82619c09",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-07T17:42:28.7805013Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "runSeed",
+            "Value": "7501"
+        },
+        {
+            "Key": "pilot",
+            "Value": "最初の進路と競合・待ちは台本が信号をクリックし、残りは操縦役がクリックの意図で設定する。やり直しでは D 駅の列車を発たせ忘れ、C 駅の列車 3 を単線へ送る"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "fdf55ce338299aa6847336599e0d080b831efc2206b6d625753b78c9c8f19654",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "1e9005e9c042410be4f7aa5b8942db9ebbcc4356fed4af858edfe94c5b45537c",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03_start.jpg",
+            "Sha256": "ca535005ecb683615f7e6d4db2cb4df67c869a119c78e528a6ca3fc13605b194",
+            "Note": "運行の始め（列車 1 が西から入ってくる） (seed=7501, tick=4, delay=0)"
+        },
+        {
+            "File": "04_select.jpg",
+            "Sha256": "4f2d1525160490de2bb9d0066766fa3763260daadf0f9c86b9a050fecadf1127",
+            "Note": "始点の信号を選ぶと、行ける行き先の信号が水色の輪で出る (seed=7501, tick=4, delay=0)"
+        },
+        {
+            "File": "05_route_set.jpg",
+            "Sha256": "4bc161db5664a8ca81a15754595410b4d878c990b6c7e62e37c5b9d30cdbdb6b",
+            "Note": "進路を開通（予約したセクションが緑、信号が進行） (seed=7501, tick=4, delay=0)"
+        },
+        {
+            "File": "06_refused.jpg",
+            "Sha256": "c288f5a3d3e6fd169707ba32e381884f9de07b78838e9bea202304e3b56a2d1a",
+            "Note": "競合する進路は理由付きで拒否される（対向の列車が予約している単線） (seed=7501, tick=303, delay=3)"
+        },
+        {
+            "File": "07_queued.jpg",
+            "Sha256": "df10363abcd7b435523886baabb403a4524e22d3cc9a77f15cf5638b1f6a8efe",
+            "Note": "Shift ＋ クリックで待ちに積む（橙） (seed=7501, tick=303, delay=3)"
+        },
+        {
+            "File": "08_opened.jpg",
+            "Sha256": "62a70881f69a8747191073e03003e48fee62e25a176e23dc1cb77980ea3d1c78",
+            "Note": "対向の列車が単線を抜けて閉塞が解放された Tick に、待ちの進路が開く (seed=7501, tick=450, delay=4)"
+        },
+        {
+            "File": "09_crossing.jpg",
+            "Sha256": "8d2a672c96d1a4f613c2a6af2bf1c110d626f1dcbcf0fcad04960055635215ba",
+            "Note": "行き違い（同じ駅の 2 本の番線に列車が並ぶ） (seed=7501, tick=473, delay=4)"
+        },
+        {
+            "File": "10_result_won.jpg",
+            "Sha256": "a00840162bdf350eccd482f981834f36513e51e174fbdec0c3cbea9a39898d9f",
+            "Note": "完走の結果（遅れの合計と星） (seed=7501, tick=1584, delay=11)"
+        },
+        {
+            "File": "11_careless.jpg",
+            "Sha256": "d9b6516d83e9b48e05aca0a7e797bbaaf1f2b0223bf51b452c33f7f8ff4d658d",
+            "Note": "D 駅が 2 本で埋まったまま、C 駅の列車 3 を単線へ送る（連動は受け付ける） (seed=7501, tick=1060, delay=5)"
+        },
+        {
+            "File": "12_result_deadlock.jpg",
+            "Sha256": "7c0ecad6a3ffd941c1a9c83963a2785a8736dda600003d571c9e55ff72d4952b",
+            "Note": "立ち往生（デッドロック）の敗北。関わる列車と理由が出る (seed=7501, tick=1140, delay=6)"
+        }
+    ]
+}

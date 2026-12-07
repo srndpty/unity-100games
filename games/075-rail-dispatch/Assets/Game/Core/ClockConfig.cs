@@ -3,6 +3,7 @@ using System;
 namespace Game.Core
 {
     /// <summary>画面の時計の設定（遊んで決める値なので設定アセットに出す）。Core の試合は Tick だけで進み、これは App の Flow が使う。</summary>
+    [Serializable]
     public sealed class ClockConfig
     {
         /// <summary>等速（速さ 1）で 1 秒に進める Tick（ゲームの秒）。</summary>

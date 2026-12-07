@@ -82,6 +82,54 @@ namespace Game.App
             return string.Join("・", names);
         }
 
+        public static string SideName(Side side) => side == Side.West ? "西" : "東";
+
+        /// <summary>列車の今の状態：「A 駅 停車中（発 1:00）」「→ B 駅」「入線前（西 6:00）」「退場（27:00）」。</summary>
+        public static string TrainState(RailRun run, int train)
+        {
+            var view = run.TrainAt(train);
+            var schedule = run.Schedule(train);
+            switch (view.Phase)
+            {
+                case TrainPhase.Waiting:
+                    return $"入線前（{SideName(schedule.Entry)} {Clock(schedule.EntryTime)}）";
+                case TrainPhase.Exited:
+                    return $"退場（{Clock(view.ExitTick)}）";
+                default:
+                    if (view.AtStop && view.NextStop < schedule.Stops.Length)
+                    {
+                        var stop = schedule.Stops[view.NextStop];
+                        return $"{Station(run.Layout, stop.Station)} 停車中（発 {Clock(stop.Depart)}）";
+                    }
+
+                    return view.NextStop < schedule.Stops.Length
+                        ? $"→ {Station(run.Layout, schedule.Stops[view.NextStop].Station)}"
+                        : $"→ {SideName(schedule.Exit)}の出口";
+            }
+        }
+
+        /// <summary>
+        /// 停車の列：「A 1:00 定時 ▶B 5:00 C 9:00 … 出口 27:00」。発った停車は予定の発と遅れ、次の停車に ▶、折り返しに「折」。
+        /// </summary>
+        public static string Stops(RailRun run, int train)
+        {
+            var view = run.TrainAt(train);
+            var schedule = run.Schedule(train);
+            var parts = new string[schedule.Stops.Length + 1];
+            for (var i = 0; i < schedule.Stops.Length; i++)
+            {
+                var stop = schedule.Stops[i];
+                var mark = view.Phase != TrainPhase.Exited && i == view.NextStop ? "▶" : "";
+                var actual = view.DepartTicks[i] >= 0 ? " " + Delay(view.DepartTicks[i] - stop.Depart) : "";
+                parts[i] = $"{mark}{run.Layout.StationName(stop.Station)}{(stop.Reverse ? "折" : "")} {Clock(stop.Depart)}{actual}";
+            }
+
+            var exitMark = view.Phase == TrainPhase.Running && view.NextStop >= schedule.Stops.Length ? "▶" : "";
+            var exitActual = view.ExitTick >= 0 ? " " + Delay(view.ExitTick - schedule.ExitTime) : "";
+            parts[parts.Length - 1] = $"{exitMark}出口 {Clock(schedule.ExitTime)}{exitActual}";
+            return string.Join("　", parts);
+        }
+
         /// <summary>採点の見出し：「★★☆」か「敗北」。</summary>
         public static string Grade(Grade grade) => grade.Won ? new string('★', grade.Stars) + new string('☆', 3 - grade.Stars) : "敗北";
 

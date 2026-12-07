@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Game.Core;
@@ -21,10 +22,15 @@ namespace Game.App
         private bool _stopped;
         private Pending? _pending;
 
-        public Dispatcher(DispatchFlow flow)
+        private readonly Func<RailRun, int, bool>? _allow;
+
+        /// <param name="flow">操作する Flow。</param>
+        /// <param name="allow">進路を設定する列車の条件（null なら全て。<see cref="DispatchPolicy.Decide(RailRun, Func{RailRun, int, bool})"/>）。</param>
+        public Dispatcher(DispatchFlow flow, Func<RailRun, int, bool>? allow = null)
         {
             _failuresView = _failures.AsReadOnly();
             _flow = flow;
+            _allow = allow;
         }
 
         /// <summary>送ったクリックの数。</summary>
@@ -57,7 +63,7 @@ namespace Game.App
 
             if (_plan.Count == 0)
             {
-                foreach (var decided in DispatchPolicy.Decide(run)) { _plan.Enqueue(decided); }
+                foreach (var decided in DispatchPolicy.Decide(run, _allow)) { _plan.Enqueue(decided); }
                 if (_plan.Count == 0) { return; }
             }
 

@@ -37,6 +37,31 @@ namespace Game.Core.Tests
         }
 
         /// <summary>
+        /// 終端の D で折り返した列車（先頭は番線の途中で止まり、先の進路を待つ）と、D2 で止まった西行きで D が埋まっているのに、
+        /// 東行きを L3 の中間の信号まで入れると立ち往生になる。折り返した列車は道筋の終わりに届かないまま待つので、
+        /// 「停車して、先のセクションがなく発てない列車」も待っている列車に数える。
+        /// </summary>
+        [Test]
+        public void ReversedTrainAtTheTerminalTakesPartInADeadlock()
+        {
+            var config = TestKit.Config(
+                TestKit.Train("R", Side.West, 0, Side.West, 3000, "3:1:1 0:2:2"),
+                TestKit.Train("W", Side.East, 0, Side.West, 3000, "3:1:2000 0:2100:2100"),
+                TestKit.Train("E", Side.West, 50, Side.East, 3000, "3:60:60"));
+            config.Schedules[0].Stops[0].Reverse = true;
+            var run = new RailRun(config, TestKit.Layout, 1);
+            var plan = TestKit.Plan(
+                (0, "W>-A1 A1E-L1E L1E-B1 B1E-L2E L2E-C1 C1E-L3E L3E-D1"),
+                (1, "E<-D2"),
+                (2, "W>-A1 A1E-L1E L1E-B1 B1E-L2E L2E-C1 C1E-L3E"));
+            Assert.That(TestKit.Drive(run, plan, 3000, r => r.Status != RunStatus.Running), Is.True);
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Deadlock));
+            Assert.That(run.StuckTrains, Is.EqualTo(_allThree));
+            Assert.That(run.TrainAt(0).Heading, Is.EqualTo(Heading.West), "列車 R は D で折り返している");
+            Assert.That(TestKit.SignalOf(run, 2), Is.EqualTo(TestKit.Signal("L3E")));
+        }
+
+        /// <summary>
         /// 東行きと西行きが同じころ C の両番線へ入ると、先頭は番線に入っても最後尾が反対側の分岐にかかり、互いの出口を塞ぐ。
         /// 進めば分岐は空くので立ち往生ではない（先頭が道筋の最後のセクションに入っただけの列車を待ちに数えない）。
         /// 入線の時刻をずらした全ての組で、互いの最後尾が分岐にかかる Tick が 1 つ以上あり、どの組も止まるまでデッドロックにならない。

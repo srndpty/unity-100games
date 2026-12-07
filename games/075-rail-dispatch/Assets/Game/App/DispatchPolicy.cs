@@ -17,12 +17,19 @@ namespace Game.App
     public static class DispatchPolicy
     {
         /// <summary>今設定する進路の列（設定する順。後の進路は前の進路の終わりから始まる）。</summary>
-        public static IReadOnlyList<int> Decide(RailRun run)
+        public static IReadOnlyList<int> Decide(RailRun run) => Decide(run, null);
+
+        /// <summary>
+        /// <paramref name="allow"/> が true を返す列車だけを見て決める（null なら全ての列車）。
+        /// 撮影の負けの場面とテストで「ある列車を発たせ忘れる」人を作る。
+        /// </summary>
+        public static IReadOnlyList<int> Decide(RailRun run, Func<RailRun, int, bool>? allow)
         {
             var decided = new List<int>();
             if (run.Status != RunStatus.Running) { return decided; }
             foreach (var train in ByUrgency(run))
             {
+                if (allow != null && !allow(run, train)) { continue; }
                 var chain = ChainFor(run, train);
                 if (chain == null) { continue; }
                 decided.AddRange(chain);

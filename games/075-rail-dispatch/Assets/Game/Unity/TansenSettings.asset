@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ffc413417732c4c4685b819b565a89a4, type: 3}
+  m_Name: TansenSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.TansenSettings
+  Rail:
+    TrainSpeed: 20000
+    TrainLength: 200000
+    MinDwell: 20
+    EntryDelayMax: 30
+    DwellExtraMax: 20
+    GraceTicks: 600
+    StarThreeDelay: 60
+    StarTwoDelay: 240
+    StarOneDelay: 600
+    Schedules:
+    - Name: 1
+      Entry: 0
+      EntryTime: 0
+      Stops:
+      - Station: 0
+        Arrive: 30
+        Depart: 60
+        Reverse: 0
+      - Station: 1
+        Arrive: 260
+        Depart: 300
+        Reverse: 0
+      - Station: 2
+        Arrive: 500
+        Depart: 540
+        Reverse: 0
+      - Station: 3
+        Arrive: 740
+        Depart: 840
+        Reverse: 1
+      - Station: 2
+        Arrive: 1040
+        Depart: 1080
+        Reverse: 0
+      - Station: 1
+        Arrive: 1280
+        Depart: 1320
+        Reverse: 0
+      - Station: 0
+        Arrive: 1520
+        Depart: 1560
+        Reverse: 0
+      Exit: 0
+      ExitTime: 1620
+    - Name: 2
+      Entry: 1
+      EntryTime: 220
+      Stops:
+      - Station: 3
+        Arrive: 250
+        Depart: 280
+        Reverse: 0
+      - Station: 2
+        Arrive: 480
+        Depart: 540
+        Reverse: 0
+      - Station: 1
+        Arrive: 740
+        Depart: 780
+        Reverse: 0
+      - Station: 0
+        Arrive: 980
+        Depart: 1020
+        Reverse: 0
+      Exit: 0
+      ExitTime: 1080
+    - Name: 3
+      Entry: 0
+      EntryTime: 360
+      Stops:
+      - Station: 0
+        Arrive: 390
+        Depart: 420
+        Reverse: 0
+      - Station: 1
+        Arrive: 620
+        Depart: 760
+        Reverse: 0
+      - Station: 2
+        Arrive: 960
+        Depart: 1060
+        Reverse: 0
+      - Station: 3
+        Arrive: 1260
+        Depart: 1290
+        Reverse: 0
+      Exit: 1
+      ExitTime: 1350
+  Clock:
+    TicksPerSecond: 4
+    Speeds: 010000000400000010000000i
+    MaxTicksPerFrame: 32
+  Volume: 0.05
