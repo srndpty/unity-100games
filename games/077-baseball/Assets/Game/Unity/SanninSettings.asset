@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5c0b86b9ca2d134daa665c1b719a289, type: 3}
+  m_Name: SanninSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.SanninSettings
+  Rules:
+    Innings: 3
+    StraightTicks: 27
+    CurveTicks: 33
+    SlowTicks: 40
+    CurveBreak: 280
+    GaugeRiseTicks: 24
+    WindupLimitTicks: 150
+    MaxScatter: 200
+    TimingWindow: 4
+    SwingDelay: 2
+    CursorRadiusBase: 55
+    CursorRadiusPerMeet: 6
+    CursorSpeed: 22
+    ExitSpeedMin: 280
+    ExitSpeedBase: 450
+    ExitSpeedPerPower: 30
+    LaunchBase: 14
+    LaunchPerRadius: 42
+    SprayPerTick: 11
+    SpraySpread: 3
+    GravityMilli: 2722
+    RollDecelMilli: 400
+    BouncePercent: 50
+    FielderSpeed: 90
+    FielderReactTicks: 20
+    CatchHeight: 2600
+    ThrowSpeed: 650
+    ThrowReleaseTicks: 24
+    RunSpeedBase: 150
+    RunSpeedPerSpeed: 5
+    BatterStartTicks: 12
+    ExtraBaseMargin: 5
+    PitchResultTicks: 50
+    FoulShowTicks: 50
+    PlateResultTicks: 80
+    ChangeTicks: 100
+  Flow:
+    FastMultiplier: 4
+    MaxTicksPerFrame: 32
+    CpuThinkTicks: 45
+    CpuStrikePercent: 65
+    CpuReleaseError: 9
+    CpuReactTicks: 6
+    CpuAimError: 110
+    CpuTimingError: 4
+    CpuSwingPercent: 80
+    CpuChasePercent: 25
+  Volume: 0.05
