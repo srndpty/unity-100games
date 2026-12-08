@@ -461,6 +461,12 @@
     <Project Path="games/077-baseball/dotnet/Core.Tests/G077.Core.Tests.csproj" />
     <Project Path="games/077-baseball/dotnet/Core/G077.Core.csproj" />
   </Folder>
+  <Folder Name="/078-incremental/">
+    <Project Path="games/078-incremental/dotnet/App.Tests/G078.App.Tests.csproj" />
+    <Project Path="games/078-incremental/dotnet/App/G078.App.csproj" />
+    <Project Path="games/078-incremental/dotnet/Core.Tests/G078.Core.Tests.csproj" />
+    <Project Path="games/078-incremental/dotnet/Core/G078.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
