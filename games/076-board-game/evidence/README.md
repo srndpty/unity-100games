@@ -8,8 +8,8 @@
 | 項目 | 結果 |
 |---|---|
 | dev lint / check | 通過 |
-| dev test | Core 50/50、App 33/33（.NET。ほかに測定 `PartyProbe` は `[Explicit]`） |
-| Unity EditMode | 157 通過・1 スキップ（Core・App・Editor 4・パッケージ int-geometry・tile-motion。スキップは `[Explicit]` の測定。Mono） |
+| dev test | Core 50/50、App 34/34（.NET。ほかに測定 `PartyProbe` は `[Explicit]`） |
+| Unity EditMode | 158 通過・1 スキップ（Core・App・Editor 4・パッケージ int-geometry・tile-motion。スキップは `[Explicit]` の測定。Mono） |
 | Unity PlayMode | 23/23（実シーン 7・証跡の公開 16） |
 | Windows ビルド | 成功、StandaloneWindows64。ビルド前の検証フック（`KorokoroBuildCheck`）が設定アセットの値で、設定の検証・`Playability`（検証のシード 7601〜7608 を操縦役が Flow を通したキーで結果まで遊び、送ったキーを全て照合、全ての種類のマスに誰かが止まる）・Stage Prefab と盤の一致を確かめて通過 |
 | 壊した設定でビルドが止まる | 設定アセットのラウンド数を 1 にして `dev build 076` を流し、`BuildFailedException: 設定では遊べません`（「検証のシードで進む・戻る・入れ替え・寄付・休みのマスに誰も止まりません」）で止まる（終了コード 6）ことを確かめて戻した。範囲の外の設定・盤と違う Prefab（マスの位置・色、途中の表示で保存）で止まることは Editor のテストでも確かめる。止めたビルドが `ProjectSettings.asset` の `preloadedAssets` に 1 行を残し、URP の全体設定の `m_RuntimeSettings` を空にしたので、どちらも戻した |

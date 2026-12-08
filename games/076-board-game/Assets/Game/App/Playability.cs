@@ -139,15 +139,25 @@ namespace Game.App
             return new PlayResult(seed, flow.Screen, finished, finished ? match!.Ranks()[PartyFlow.HumanSeat] : 0, frame, pilot.Sent, pilot.Rolls, pilot.Clean, pilot.Failures, landings);
         }
 
-        /// <summary>1 試合の演出の長さの上界から決めたフレーム数（手番ごとに最も長い演出を数える）。</summary>
+        /// <summary>
+        /// 1 試合の演出の長さの上界から決めたフレーム数（手番ごとに最も長い演出を数える）。1 フレームに進む Tick は時計の分と
+        /// <see cref="PlayConfig.MaxTicksPerFrame"/>（超えた分は捨てられる）の小さい方なので、時計で数えたフレーム数と上限で数えたフレーム数の大きい方を取る。
+        /// さらに手番ごとに、操縦役が種類を選び・振り・照合する分のフレームを足す。
+        /// </summary>
         public static long MaxFrames(PartyConfig config, PlayConfig play)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
             if (play == null) { throw new ArgumentNullException(nameof(play)); }
+            var turns = (long)config.Rounds * PartyConfig.Players;
             var turn = (long)play.CpuThinkTicks + play.RollTicks + ((long)Dice.MaxFace * play.StepTicks) + play.LandTicks + (8L * play.EffectTicks) + (2L * play.RoundTicks) + 4;
-            var ticks = play.OrderRevealTicks + (turn * config.Rounds * PartyConfig.Players);
-            return (ticks * FramesPerSecond / play.TicksPerSecond) + FramesPerSecond;
+            var ticks = play.OrderRevealTicks + (turn * turns);
+            var byClock = (ticks * FramesPerSecond / play.TicksPerSecond) + 1;
+            var byBudget = (ticks + play.MaxTicksPerFrame - 1) / play.MaxTicksPerFrame;
+            return Math.Max(byClock, byBudget) + (PilotFramesPerTurn * turns) + FramesPerSecond;
         }
+
+        /// <summary>手番ごとに操縦役が使うフレーム（種類の選択・照合・振る・照合）。</summary>
+        private const long PilotFramesPerTurn = 4;
 
         private static void Press(PartyFlow flow, InputKey key)
         {

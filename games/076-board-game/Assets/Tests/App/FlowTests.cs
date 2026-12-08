@@ -429,6 +429,28 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PlayabilityCountsTheTickBudgetPerFrame()
+        {
+            // 1 フレームに 1 Tick しか進まず（時計の 4 Tick のうち 3 つは捨てられる）、手番の並びの発表が長い設定でも結果に着く。
+            var play = new PlayConfig
+            {
+                TicksPerSecond = 240,
+                MaxTicksPerFrame = 1,
+                OrderRevealTicks = 600,
+                CpuThinkTicks = 0,
+                RollTicks = 0,
+                StepTicks = 0,
+                LandTicks = 0,
+                EffectTicks = 0,
+                RoundTicks = 0,
+            };
+            var result = Playability.Play(new PartyConfig(), play, 7601);
+            Assert.That(result.Screen, Is.EqualTo(FlowScreen.Result), result.ToString());
+            Assert.That(result.Clean, Is.True, result.ToString());
+            Assert.That(Playability.Problems(new PartyConfig(), play), Is.Empty);
+        }
+
+        [Test]
         public void PlayabilityNoticesAnEventNobodyLandsOn()
         {
             // 1 ラウンドで 1 試合だけなら、止まらない種類が残る。
