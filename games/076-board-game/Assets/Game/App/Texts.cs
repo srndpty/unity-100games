@@ -47,6 +47,25 @@ namespace Game.App
             };
         }
 
+        /// <summary>盤のマスの札（短い 1 行。数は設定から）。</summary>
+        public static string SquareTag(SquareKind kind, PartyConfig config)
+        {
+            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+            return kind switch
+            {
+                SquareKind.Start => "スタート",
+                SquareKind.Blue => $"青 +{config.BlueCoins}",
+                SquareKind.Red => $"赤 −{config.RedCoins}",
+                SquareKind.Lucky => "幸運",
+                SquareKind.Forward => $"進む {config.ForwardSteps}",
+                SquareKind.Back => $"戻る {config.BackSteps}",
+                SquareKind.Swap => "入れ替え",
+                SquareKind.Donate => "寄付",
+                SquareKind.Rest => "休み",
+                _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+            };
+        }
+
         public static string DieName(DieKind kind) => kind switch
         {
             DieKind.Normal => "通常（1〜6）",
@@ -127,6 +146,7 @@ namespace Game.App
             if (board == null) { throw new ArgumentNullException(nameof(board)); }
             var text = new StringBuilder();
             text.Append($"{board.Count} マスの輪を 4 人で回り、{config.Rounds} ラウンド後のコインの多さを競います（同じなら周回数）。\n");
+            text.Append("駒はスタートから右へ、盤を反時計回りに進みます（あなたの駒は白い輪付き）。\n");
             text.Append("自分の番では、サイコロを ← 通常（1〜6）か → 小（1〜3）から選び、Space で振ります。\n");
             text.Append($"止まったマスだけで効果が起き、通ったマスでは起きません。スタートを通るとコイン +{config.LapBonus}、ちょうど止まると +{config.GoalBonus}。\n");
             text.Append("進む・戻る・入れ替えで移った先では、何も起きません。\n");

@@ -92,6 +92,11 @@ namespace Game.App.Tests
                 Assert.That(howTo.Contains(expected, StringComparison.Ordinal), Is.True, expected);
             }
 
+            // 盤の札：全ての種類に札があり、数は設定から
+            for (var kind = SquareKind.Start; kind <= SquareKind.Rest; kind++) { Assert.That(Texts.SquareTag(kind, config), Is.Not.Empty, kind.ToString()); }
+            Assert.That(Texts.SquareTag(SquareKind.Blue, config), Is.EqualTo("青 +7"));
+            Assert.That(Texts.SquareTag(SquareKind.Forward, config), Is.EqualTo("進む 4"));
+
             Assert.That(Texts.Describe(new PartyEvent(PartyEventKind.Moved, 0, 5, 1), board, config).Contains("進んで", StringComparison.Ordinal), Is.True);
             Assert.That(Texts.Describe(new PartyEvent(PartyEventKind.Moved, 0, 17, 1), board, config).Contains("戻って", StringComparison.Ordinal), Is.True);
         }
