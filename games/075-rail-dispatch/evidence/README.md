@@ -1,24 +1,42 @@
-# 075 撮影記録
+# 075 検証記録
 
-2026-12-08（セッション 3 の試遊を受けた作り直し：操作を「列車 → 行き先の番線」に変えた後の撮影）。検証の全体（性能など）はセッション 4 で記録する。
+2026-12-08（セッション 4 の検証。セッション 3 の試遊を受けて操作を「列車 → 行き先の番線」に作り直した後のビルド）。
+
+## 自動検証
+
+| 項目 | 結果 |
+|---|---|
+| dev lint / check | 通過 |
+| dev test | Core 66/66、App 24/24（.NET。ほかに測定 `DispatchProbe` は `[Explicit]`） |
+| Unity EditMode | 164 通過・3 スキップ（Core・App・Editor 4・パッケージ int-geometry・tile-motion。スキップは `[Explicit]` の測定。Mono） |
+| Unity PlayMode | 25/25（実シーン 9・証跡の公開 16） |
+| Windows ビルド | 成功、StandaloneWindows64。ビルド前の検証フック（`TansenBuildCheck`）が設定アセットの値で、設定の検証・`Playability`（検証のシード 7501〜7508 を操縦役が Flow を通したクリックで星 2 以上の完走、送ったクリックを全て照合）・Stage Prefab と路線の一致を確かめて通過 |
+| 壊した設定でビルドが止まる | 設定アセットの星 3・星 2 の閾値を 0 秒にして `dev build 075` を流し、`BuildFailedException: 設定では遊べません`（「操縦役の星が 2 未満です：シード 7502：Result Won 遅れ 28 星 1 …」をシードごとに列挙）で止まることを確かめて戻した。遊べない設定・範囲の外の設定・路線と違う Prefab（線の端・信号の位置をずらす）で止まることは Editor のテストでも確かめる。止めたビルドが `ProjectSettings.asset` の `preloadedAssets` に 1 行残したので戻した |
+| 性能 | 操縦役で 20 試合（シード 7501〜7520、全て完走）を通し、1 Tick の処理（予約の再評価・区分解放・立ち往生の検出を含む）31,680 回で p95 0.010 ms・最大 2.99 ms、描画 1 回（Stage と HUD）で p95 0.249 ms・最大 3.83 ms、1 フレームの上限（32 Tick ＋ 描画 1 回）980 回で p95 0.49 ms・最大 3.93 ms。PlayMode・バッチ実行・開発機の CPU 時間で、UI Toolkit の配置・GPU の時間や他の PC の FPS は測っていない。×16 の速さは 1 秒に 64 Tick（1 フレームに 1〜2 Tick）なので、上限の 32 Tick は処理落ちしたフレームだけ |
+| 撮影の再現 | 同じビルド（Build GUID `b562165a1b25434aa1a49a4d1e3ba551`）で 2 回撮影し（撮影 ID `20261208T041035Z-e204f298` と `20261208T041049Z-354ab25a`）、同じ画像世代 `4cd25ee1b3ef09b7` になった（画像世代は 12 枚の内容から決まる。1 回目の記録は README から参照していないので 2 回目の公開で消えた） |
+| 撮影の修正 | セッション 3 の撮影は `08_opened` と `09_crossing` が同じ画像だった（予約が開通する Tick には対向の列車がもう番線にいて、行き違いの条件も同じ Tick に成り立つ）。09 を「行き違いの後、待っていた列車が単線へ発つ」場面に替えた。また、前の世代は `-screen-width 1280` を渡していても 1200×720 で撮れていた（撮影した時の画面の環境の違いとみられる）。今回は指定どおりの 1280×720 |
+| 題材固有テスト | 同じ閉塞へ 2 列車を入れない（占有・予約・単線の向きを理由付きで拒否、乱択の運転 40 試合の全 Tick で 1 セクション 1 列車。画面でも操縦役の 1 試合の全 Tick でセクションの色・信号・列車が Core と一致）／閉塞解放後に信号が更新（解放と同じ Tick に予約の行程が一度に開通し信号が進行。画面でも予約の橙が空いた Tick に緑になる）／対向列車のデッドロックを検出（単線をはさむ形・境界の形を検出、動ける形は検出しない、2・3 本の全ての置き方で探索の参照実装と照合。画面では急ぎから立ち往生で結果へ移り、関わる列車の名前が出る） |
+| 完了判定（人の試遊で確認待ち） | 時刻表を完走できる（操縦役が検証の 8 シードを星 3、測定で 200 シード全て完走）／事故ゼロの運行が可能（立ち往生を起こせるのは Shift の急ぎだけで、緑の◆を選べば 200 シード全て完走） |
+
+## 撮影
 
 - 運行のシード 7501（撮影中は実時間で進めず、台本が Tick を進める）。最初の指示と予約の場面は台本が列車の体と行き先の◆の画面の点をクリックし、残りは操縦役がクリックの意図で指示して、送った意図を全て照合する。やり直しでは D 駅の列車を発たせ忘れる操縦役と、C 駅の列車 3 を Shift の急ぎで単線へ送るクリックで立ち往生を作る。
-- JPEG 品質 85、12 枚、1280×720。最新の撮影 ID は [current.json](current.json)。同じビルドで 2 回撮り、同じ画像世代（`abe8042fc71187ac`）になることを確かめた。
+- JPEG 品質 85、12 枚、1280×720。最新の撮影 ID は [current.json](current.json)。
 
 ## 画面
 
 | タイトル | 遊び方（行き違いの予定つき） | 運行の始め（指示待ち） |
 |---|---|---|
-| ![タイトル](captures/abe8042fc71187ac/01_title.jpg) | ![遊び方](captures/abe8042fc71187ac/02_howto.jpg) | ![運行の始め](captures/abe8042fc71187ac/03_start.jpg) |
+| ![タイトル](captures/4cd25ee1b3ef09b7/01_title.jpg) | ![遊び方](captures/4cd25ee1b3ef09b7/02_howto.jpg) | ![運行の始め](captures/4cd25ee1b3ef09b7/03_start.jpg) |
 
 | 列車を選ぶ（行き先の◆） | 行き先まで一度に開通 | 開けない行き先は橙の◆ |
 |---|---|---|
-| ![選ぶ](captures/abe8042fc71187ac/04_select.jpg) | ![開通](captures/abe8042fc71187ac/05_route_set.jpg) | ![橙](captures/abe8042fc71187ac/06_choose.jpg) |
+| ![選ぶ](captures/4cd25ee1b3ef09b7/04_select.jpg) | ![開通](captures/4cd25ee1b3ef09b7/05_route_set.jpg) | ![橙](captures/4cd25ee1b3ef09b7/06_choose.jpg) |
 
-| 予約（橙の線路） | 空いた Tick に開通 | 行き違い |
+| 予約（橙の線路） | 空いた Tick に開通（D 駅で行き違い） | 行き違いの後の発車 |
 |---|---|---|
-| ![予約](captures/abe8042fc71187ac/07_booked.jpg) | ![開通](captures/abe8042fc71187ac/08_opened.jpg) | ![行き違い](captures/abe8042fc71187ac/09_crossing.jpg) |
+| ![予約](captures/4cd25ee1b3ef09b7/07_booked.jpg) | ![開通](captures/4cd25ee1b3ef09b7/08_opened.jpg) | ![発車](captures/4cd25ee1b3ef09b7/09_departed.jpg) |
 
 | 完走の結果 | 急ぎで単線へ送る | 立ち往生の敗北 |
 |---|---|---|
-| ![完走](captures/abe8042fc71187ac/10_result_won.jpg) | ![急ぎ](captures/abe8042fc71187ac/11_rush.jpg) | ![立ち往生](captures/abe8042fc71187ac/12_result_deadlock.jpg) |
+| ![完走](captures/4cd25ee1b3ef09b7/10_result_won.jpg) | ![急ぎ](captures/4cd25ee1b3ef09b7/11_rush.jpg) | ![立ち往生](captures/4cd25ee1b3ef09b7/12_result_deadlock.jpg) |

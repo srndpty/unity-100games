@@ -90,7 +90,7 @@ namespace Game.Unity
             var pilot = new Dispatcher(flow);
             var booked = -1;
             var opened = false;
-            var crossed = false;
+            var departed = false;
             while (flow.Screen == FlowScreen.Running && run.Tick < MaxTicks)
             {
                 var sent = pilot.Sent;
@@ -116,10 +116,11 @@ namespace Game.Unity
                     await Shoot("08_opened", "対向の列車が単線を抜けて線路が空いた Tick に、予約が一度に開通する");
                 }
 
-                if (opened && !crossed && Crossing(run))
+                // 開通の Tick には対向の列車がもう番線にいて、行き違いは 08 に写る。09 は待っていた列車が発つところ
+                if (opened && !departed && !OnPlatform(run, Showcase.ConflictTrain))
                 {
-                    crossed = true;
-                    await Shoot("09_crossing", "行き違い（同じ駅の 2 本の番線に列車が並ぶ）");
+                    departed = true;
+                    await Shoot("09_departed", "行き違いの後、待っていた列車が単線へ発つ（対向の列車は番線に残る）");
                 }
 
                 flow.StepTick();
@@ -127,7 +128,7 @@ namespace Game.Unity
 
             pilot.Finish();
             if (!pilot.Clean) { throw new InvalidOperationException("操縦役の照合：" + string.Join(" / ", pilot.Failures)); }
-            if (!opened || !crossed) { throw new InvalidOperationException($"予約の開通・行き違いの場面がありません（予約 {booked}、開通 {opened}、行き違い {crossed}）"); }
+            if (!opened || !departed) { throw new InvalidOperationException($"予約の開通・発車の場面がありません（予約 {booked}、開通 {opened}、発車 {departed}）"); }
             if (flow.Screen != FlowScreen.Result || run.Status != RunStatus.Won) { throw new InvalidOperationException("完走しません：" + run.Status); }
             await Shoot("10_result_won", "完走の結果（遅れの合計と星）");
 
@@ -164,25 +165,12 @@ namespace Game.Unity
             await Shoot("12_result_deadlock", "立ち往生（デッドロック）の敗北。関わる列車と理由が出る");
         }
 
-        /// <summary>同じ駅の 2 本の番線に、向きの違う 2 本の列車が並んでいる（行き違い。体のどこかが番線にあればよい）。</summary>
-        private static bool Crossing(RailRun run)
+        /// <summary>列車の体のどこかが番線にある。</summary>
+        private static bool OnPlatform(RailRun run, int train)
         {
-            for (var a = 0; a < run.TrainCount; a++)
+            foreach (var part in run.TrainAt(train).Body)
             {
-                for (var b = a + 1; b < run.TrainCount; b++)
-                {
-                    if (run.TrainAt(a).Heading == run.TrainAt(b).Heading) { continue; }
-                    foreach (var pa in run.TrainAt(a).Body)
-                    {
-                        var sa = run.Layout.SectionAt(pa.Section);
-                        if (sa.Kind != SectionKind.Platform) { continue; }
-                        foreach (var pb in run.TrainAt(b).Body)
-                        {
-                            var sb = run.Layout.SectionAt(pb.Section);
-                            if (sb.Kind == SectionKind.Platform && pb.Section != pa.Section && sb.Station == sa.Station) { return true; }
-                        }
-                    }
-                }
+                if (run.Layout.SectionAt(part.Section).Kind == SectionKind.Platform) { return true; }
             }
 
             return false;

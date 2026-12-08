@@ -348,6 +348,70 @@ namespace Game.Unity.Tests
             Assert.That(Hud.Root.Q("result").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
         }
 
+        /// <summary>
+        /// 性能（記録用）：操縦役で 20 試合を通し、1 Tick の処理（予約の再評価・区分解放・立ち往生の検出を含む <see cref="DispatchFlow.StepTick"/>）と、
+        /// 描画 1 回（Stage と HUD の <see cref="TansenGame.Render"/>）の CPU 時間を分けて計る。1 フレームの上限（<see cref="ClockConfig.MaxTicksPerFrame"/> Tick ＋ 描画 1 回）も計る。
+        /// 開発機・PlayMode・バッチ実行の値で、GPU の時間や UI Toolkit の配置の時間は含まない。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PerformanceOfTicksAndDrawing()
+        {
+            var ticks = new System.Collections.Generic.List<double>();
+            var draws = new System.Collections.Generic.List<double>();
+            var frames = new System.Collections.Generic.List<double>();
+            var watch = new System.Diagnostics.Stopwatch();
+            yield return Begin();
+            for (var seed = FirstSeed; seed < FirstSeed + 20; seed++)
+            {
+                if (seed != FirstSeed) { yield return ClickMenu(DispatchFlow.ResultNext); }
+                Assert.That(Flow.Seed, Is.EqualTo(seed));
+                var pilot = new Dispatcher(Flow);
+                var budget = _settings.Clock.MaxTicksPerFrame;
+                var frame = 0.0;
+                for (var i = 0; i < 4000 && Flow.Screen == FlowScreen.Running; i++)
+                {
+                    pilot.Step();
+                    Flow.Advance(double.NaN);
+                    if (Flow.Screen != FlowScreen.Running) { break; }
+                    watch.Restart();
+                    Flow.StepTick();
+                    var tick = watch.Elapsed.TotalMilliseconds;
+                    ticks.Add(tick);
+                    frame += tick;
+                    watch.Restart();
+                    _game.Render();
+                    var draw = watch.Elapsed.TotalMilliseconds;
+                    draws.Add(draw);
+                    if (--budget == 0)
+                    {
+                        frames.Add(frame + draw);
+                        budget = _settings.Clock.MaxTicksPerFrame;
+                        frame = 0.0;
+                    }
+                }
+
+                pilot.Finish();
+                Assert.That(pilot.Clean, Is.True, $"シード {seed}：" + string.Join(" / ", pilot.Failures));
+                Assert.That(Run.Status, Is.EqualTo(RunStatus.Won), $"シード {seed} を完走する");
+                yield return Frames(2);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            }
+
+            static double P95(System.Collections.Generic.List<double> xs)
+            {
+                xs.Sort();
+                return xs[(int)System.Math.Ceiling(xs.Count * 0.95) - 1];
+            }
+
+            static double Max(System.Collections.Generic.List<double> xs) => xs[xs.Count - 1];
+            var report = $"1 Tick {ticks.Count} 回 p95 {P95(ticks):F3} ms・最大 {Max(ticks):F2} ms／描画 {draws.Count} 回 p95 {P95(draws):F3} ms・最大 {Max(draws):F2} ms／"
+                + $"上限の 1 フレーム（{_settings.Clock.MaxTicksPerFrame} Tick ＋ 描画）{frames.Count} 回 p95 {P95(frames):F2} ms・最大 {Max(frames):F2} ms";
+            Debug.Log("[性能] " + report);
+            TestContext.WriteLine(report);
+            Assert.That(ticks.Count, Is.GreaterThan(20 * 1000), "試合の全ての Tick を計る");
+            Assert.That(P95(frames), Is.LessThan(8.0), "上限の 1 フレームは 60 fps の半分以内");
+        }
+
         [UnityTest]
         public IEnumerator ADeadlockEndsTheRunAndNamesTheStuckTrains()
         {
