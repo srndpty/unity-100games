@@ -37,7 +37,8 @@ namespace Game.Unity
         private static readonly Color Alert = new(1f, 0.52f, 0.45f, 1f);
         private static readonly Color BoxBg = new(0.17f, 0.22f, 0.20f, 1f);
         private static readonly Color BoxZone = new(0.26f, 0.34f, 0.30f, 1f);
-        private static readonly Color BoxOn = new(1f, 0.80f, 0.30f, 1f);
+        /// <summary>選んでいる枠・走者のいる塁の色（テストが照合に使う）。</summary>
+        public static readonly Color BoxOn = new(1f, 0.80f, 0.30f, 1f);
         private static readonly Color GaugeFill = new(0.45f, 0.85f, 1f, 1f);
 
         private readonly Label _inning;

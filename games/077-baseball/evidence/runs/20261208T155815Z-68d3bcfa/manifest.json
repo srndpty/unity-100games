@@ -2,9 +2,9 @@
     "Product": "SanninYakyu",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "04f6f62d04d446db861fa31a23af6e6f",
+    "BuildGuid": "4f71b82a7c0446f7a2923bcf8b096e51",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-08T15:46:04.3484081Z",
+    "CapturedAtUtc": "2026-12-08T15:58:13.7933678Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -72,8 +72,8 @@
         },
         {
             "File": "10_homerun.jpg",
-            "Sha256": "eac49e11ace2c2f503631dbe9e1d0011e1574c1fdeb69d0fc3793018c41c1af8",
-            "Note": "本塁打：柵を越える (seed=7712, inning=2Bottom, tick=7573, hash=3664359761)"
+            "Sha256": "cb7a5ab6d20c86087504f4277e99959a2cd673f22c152201fb1598d84c42ad02",
+            "Note": "本塁打：柵を越える (seed=7712, inning=2Bottom, tick=7698, hash=1046295660)"
         },
         {
             "File": "12_result.jpg",

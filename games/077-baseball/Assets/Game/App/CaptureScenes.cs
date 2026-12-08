@@ -41,7 +41,7 @@ namespace Game.App
             new CaptureScene("07_grounder", "ゴロ：内野手が捕って一塁へ投げる", f => Fielding(f, PlayKind.GroundOut, 0)),
             new CaptureScene("08_fly", "フライ：外野手が落下点で捕る（走者は動かない）", f => Fielding(f, PlayKind.Caught, 0) && f.Game!.Play!.Ball.Kind == BattedKind.Fly),
             new CaptureScene("09_hit", "安打：走者は前から順に進み、追い越さない", f => Fielding(f, PlayKind.Hit, 25) && f.Game!.Play!.Runners.Count >= 2),
-            new CaptureScene("10_homerun", "本塁打：柵を越える", f => f.Game!.Phase == BallPhase.InPlay && f.Game.Play!.Kind == PlayKind.HomeRun && f.Game.PhaseTick == 40),
+            new CaptureScene("10_homerun", "本塁打：柵を越える", f => f.Game!.Phase == BallPhase.InPlay && f.Game.Play!.Kind == PlayKind.HomeRun && NearFence(f)),
             new CaptureScene("11_change", "3 アウトで攻守交代", f => f.Game!.Phase == BallPhase.Change && f.Game.PhaseTick == 20),
         });
 
@@ -57,6 +57,14 @@ namespace Game.App
             }
 
             return null;
+        }
+
+        /// <summary>打球が柵の手前 5 m より遠くにある（本塁打が柵を越える直前）。</summary>
+        private static bool NearFence(BallFlow f)
+        {
+            var (ground, _) = f.Game!.Play!.BallAt(f.Game.PhaseTick);
+            long reach = FieldLayout.FenceDistance - 5000;
+            return ((long)ground.X * ground.X) + ((long)ground.Y * ground.Y) >= reach * reach;
         }
 
         private static bool Result(BallFlow f, PlateResult result) => f.Game!.Phase == BallPhase.PlateResult && f.Game.PhaseTick == 5 && f.Game.LastResult == result;

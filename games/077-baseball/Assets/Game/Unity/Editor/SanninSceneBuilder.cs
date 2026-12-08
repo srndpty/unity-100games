@@ -229,10 +229,11 @@ namespace Game.Unity.Editor
                 var batPivot = new GameObject("BatPivot").transform;
                 batPivot.SetParent(batter.transform, false);
                 batPivot.localPosition = new Vector3(0.5f, 0.15f, 0f);
+                batPivot.localRotation = SanninStage.BatRest;
                 var bat = Part(PrimitiveType.Cube, "Bat", batPivot, M("Bat"), new Vector3(0f, 0.45f, 0f), new Vector3(0.08f, 0.9f, 0.08f));
                 bat.transform.localScale = new Vector3(0.08f / SanninStage.PlayerWidth, 0.9f / (SanninStage.PlayerHeight / 2f), 0.08f / SanninStage.PlayerWidth);
                 var runners = new Renderer[4];
-                for (var r = 0; r < runners.Length; r++) { runners[r] = Part(PrimitiveType.Capsule, "Runner" + r, people, M("Visitors"), SanninStage.Standing(FieldLayout.Base(Math.Min(r + 1, 3)), field), fieldBody); }
+                for (var r = 0; r < runners.Length; r++) { runners[r] = Part(PrimitiveType.Capsule, "Runner" + r, people, M("Visitors"), SanninStage.RunnerHome(r), fieldBody); }
 
                 // 球・ゾーン・カーソル
                 var marks = Group("Marks");

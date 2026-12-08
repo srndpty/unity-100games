@@ -383,7 +383,7 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!1001 &506384552
+--- !u!1001 &414471965
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -440,10 +440,10 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: d3fdaf33fd7ad954b96c1617a1d6730b, type: 3}
---- !u!114 &506384553 stripped
+--- !u!114 &414471966 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 703903542856781578, guid: d3fdaf33fd7ad954b96c1617a1d6730b, type: 3}
-  m_PrefabInstance: {fileID: 506384552}
+  m_PrefabInstance: {fileID: 414471965}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -500,7 +500,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2007007350
+--- !u!1 &1526839499
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -508,10 +508,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2007007354}
-  - component: {fileID: 2007007353}
-  - component: {fileID: 2007007352}
-  - component: {fileID: 2007007351}
+  - component: {fileID: 1526839503}
+  - component: {fileID: 1526839502}
+  - component: {fileID: 1526839501}
+  - component: {fileID: 1526839500}
   m_Layer: 0
   m_Name: SanninGame
   m_TagString: Untagged
@@ -519,41 +519,41 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2007007351
+--- !u!114 &1526839500
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2007007350}
+  m_GameObject: {fileID: 1526839499}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fc9a1a719fc7c27418f428eb3775a55b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Unity::Game.Unity.SanninCaptureScenario
---- !u!114 &2007007352
+--- !u!114 &1526839501
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2007007350}
+  m_GameObject: {fileID: 1526839499}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9ce68c4a3da828d489b78ea9f1f65b50, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Unity::Game.Unity.SanninGame
   _settings: {fileID: 11400000, guid: 68be38719a2cbdd4ea07c773dc5f477c, type: 2}
-  _hudRenderer: {fileID: 2007007353}
+  _hudRenderer: {fileID: 1526839502}
   _camera: {fileID: 330585545}
-  _stage: {fileID: 506384553}
---- !u!1931382934 &2007007353
+  _stage: {fileID: 414471966}
+--- !u!1931382934 &1526839502
 PanelRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2007007350}
+  m_GameObject: {fileID: 1526839499}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 0
@@ -605,13 +605,13 @@ PanelRenderer:
   m_PivotReferenceSize: 0
   m_Pivot: 0
   m_Position: 0
---- !u!4 &2007007354
+--- !u!4 &1526839503
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2007007350}
+  m_GameObject: {fileID: 1526839499}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -627,5 +627,5 @@ SceneRoots:
   - {fileID: 330585546}
   - {fileID: 410087041}
   - {fileID: 832575519}
-  - {fileID: 506384552}
-  - {fileID: 2007007354}
+  - {fileID: 414471965}
+  - {fileID: 1526839503}

@@ -33,6 +33,11 @@ namespace Game.Unity
         /// <summary>球の影の直径（捕手の後ろの視点）。</summary>
         public const float ShadowSize = 0.35f;
 
+        /// <summary>バットの構え（振る前）と振った後の向き。</summary>
+        public static readonly Quaternion BatRest = Quaternion.Euler(0f, 0f, -30f);
+
+        public static readonly Quaternion BatSwung = Quaternion.Euler(0f, 90f, 90f);
+
         /// <summary>打者の立つ位置（本塁から三塁側、右打者。捕手の後ろから見て左）。</summary>
         public static readonly Vector3 BatterBox = new(-0.9f, PlayerHeight / 2f, 0.1f);
 
@@ -106,6 +111,9 @@ namespace Game.Unity
         /// <summary>視点ごとの人の倍率。</summary>
         public static float PeopleScale(bool pitchView) => pitchView ? 1f : FieldPeopleScale;
 
+        /// <summary>出ていない走者を置く場所（タイトルの表示。r 番目は r + 1 塁、4 人目は三塁）。</summary>
+        public static Vector3 RunnerHome(int r) => Standing(FieldLayout.Base(Math.Min(r + 1, 3)), FieldPeopleScale);
+
         /// <summary>投手の位置。</summary>
         public static Vector3 PitcherSpot(float scale = 1f) => Standing(FieldLayout.Mound, scale);
 
@@ -137,10 +145,20 @@ namespace Game.Unity
         {
             ShowFielding(1);
             Scale(false);
+
+            // 隠れている打者・走者も先攻の色に戻す（前の試合の色を残さない、021）
+            _batter!.sharedMaterial = TeamMaterial(0);
+            foreach (var r in _runners) { r.sharedMaterial = TeamMaterial(0); }
+            _bat!.localRotation = BatRest;
             for (var f = 0; f < _fielders.Length; f++) { _fielders[f].transform.localPosition = Standing(FieldLayout.FielderHome((Fielder)f), FieldPeopleScale); }
             _pitcher!.transform.localPosition = PitcherSpot(FieldPeopleScale);
             _batter!.gameObject.SetActive(false);
-            foreach (var r in _runners) { r.gameObject.SetActive(false); }
+            for (var r = 0; r < _runners.Length; r++)
+            {
+                _runners[r].gameObject.SetActive(false);
+                _runners[r].transform.localPosition = RunnerHome(r);
+            }
+
             SetBall(BallInHand, true);
             _cursor!.gameObject.SetActive(false);
             _courseMark!.gameObject.SetActive(false);
@@ -180,7 +198,7 @@ namespace Game.Unity
             _batter.gameObject.SetActive(batting);
             _batter.transform.localPosition = BatterBox;
             var swung = game.SwingTick >= 0 && (phase == BallPhase.InFlight || phase == BallPhase.PitchResult);
-            _bat!.localRotation = swung ? Quaternion.Euler(0f, 90f, 90f) : Quaternion.Euler(0f, 0f, -30f);
+            _bat!.localRotation = swung ? BatSwung : BatRest;
 
             ShowRunners(game, play, tick, scale);
 
@@ -329,6 +347,7 @@ namespace Game.Unity
 
             if (_pitcher == null || _batter == null || _bat == null || _ball == null || _ballShadow == null || _cursor == null || _courseMark == null) { return "投手・打者・バット・球・影・カーソル・狙いの印のどれかがありません"; }
             if (_visitors == null || _home == null) { return "チームの素材がありません"; }
+            if (Quaternion.Angle(_bat.localRotation, BatRest) > 0.1f) { return $"バットの向き {_bat.localRotation.eulerAngles}（構え {BatRest.eulerAngles} のはず）"; }
             return null;
         }
 
