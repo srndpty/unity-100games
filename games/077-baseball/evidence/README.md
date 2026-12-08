@@ -1,18 +1,18 @@
 # 077 検証記録
 
-2026-12-09（セッション 4 の検証。セッション 3 の Playable のビルドに、実シーンの PlayMode テストとビルド前の検証の Editor テストを足した）。
+2026-12-09（レビュー対応の再検証。走る途中の追い越し・斜めのカーソルの速さ・遅い側の最後の Tick・自動リリース・人の側の遊べるか・満杯の列の矢印の解放・早送りとカーソルを直し、全てを流し直して撮り直した。最初の検証はセッション 4）。
 
 ## 自動検証
 
 | 項目 | 結果 |
 |---|---|
 | dev lint / check | 通過 |
-| dev test | Core 82/82、App 19/19（.NET。ほかに測定 `BallProbe` と撮影のシード探し `FindSeed` は `[Explicit]`） |
-| Unity EditMode | 175 通過・4 スキップ（Core・App・Editor 4・パッケージ int-geometry・tile-motion。スキップは `[Explicit]` の測定。Mono） |
+| dev test | Core 92/92、App 22/22（.NET。ほかに測定 `BallProbe` と撮影のシード探し `FindSeed` は `[Explicit]`） |
+| Unity EditMode | 188 通過・4 スキップ（Core・App・Editor 4・パッケージ int-geometry・tile-motion。スキップは `[Explicit]` の測定。Mono） |
 | Unity PlayMode | 24/24（実シーン 8・証跡の公開 16） |
-| Windows ビルド | 成功、StandaloneWindows64。ビルド前の検証フック（`SanninBuildCheck`）が設定アセットの値で、設定の検証・`Playability`（検証のシード 7701〜7706 を操縦役が Flow を通したキーで結果まで遊び、送ったキーを全て照合、三振・ゴロアウト・フライアウト・安打・得点が全て起きる）・Stage Prefab と球場の一致を確かめて通過 |
+| Windows ビルド | 成功、StandaloneWindows64。ビルド前の検証フック（`SanninBuildCheck`）が設定アセットの値で、設定の検証・`Playability`（検証のシード 7701〜7706 を操縦役が Flow を通したキーで結果まで遊び、送ったキーを全て照合、三振・ゴロアウト・フライアウト・安打・得点が全て起き、人のリリースが受け付けられ、人の打席で打球・安打・得点が出る）・Stage Prefab と球場の一致を確かめて通過 |
 | 壊した設定でビルドが止まる | 設定アセットのイニング数を 0 にして `dev build 077` を流し、`BuildFailedException: 設定の検証に失敗しました`（「Innings は 1〜9（0）」）で止まることを確かめて戻した。遊べない設定（ミートカーソルの半径 1 mm）・球場と違う Prefab（野手の位置・大きさ）で止まることは Editor のテストで確かめる。止めたビルドが `ProjectSettings.asset` の `preloadedAssets` に 1 行を残し、URP の全体設定の `m_RuntimeSettings` を空にしたので、どちらも戻した（076 と同じ） |
-| 撮影の再現 | 同じビルド（Build GUID `4f71b82a7c0446f7a2923bcf8b096e51`）で 2 回撮影し（撮影 ID `20261208T155743Z-524fee60` と `20261208T155815Z-68d3bcfa`）、12 枚の SHA-256 が全て一致して同じ画像世代 `8296f9dfc2b9eb11` になった。12 枚の中に同じ SHA-256 はない。1 回目の記録は README から外したので次の公開で消える |
+| 撮影の再現 | 同じビルド（Build GUID `6871cfd851cf43b386d62e1727841e54`）で 2 回撮影し（撮影 ID `20261208T171709Z-d27f99aa` と `20261208T171722Z-998d981f`）、12 枚の SHA-256 が全て一致して同じ画像世代 `7a7f4d2d95e9244c` になった。12 枚の中に同じ SHA-256 はない。規則を直したので画像世代は前の検証の `8296f9dfc2b9eb11` から変わった。1 回目の記録は README から外したので次の公開で消える |
 | 題材固有テスト | 3 アウトで攻守交代（三振・ゴロアウト・フライアウトの組み合わせで 3 アウト目に表裏が替わり、カウント・塁が空になり打順は続きから。3 回表の後に後攻が勝っていれば裏を行わない・サヨナラで打ち切る。乱択の通しで全ての半イニングがちょうど 3 アウト。画面でも操縦役の 1 試合で攻守交代を描く）／走者が同一塁に不正重複しない（塁の 8 状態 × 全ての打席結果を素朴な参照実装と照合、人数の保存、重複を作る操作の拒否、乱択の通しの全 Tick。画面でも走者の数が Core と一致）／本塁到達時の得点計算（押し出し・満塁本塁打・3 アウト目のゴロでの無得点・1 アウトのゴロでの得点・フライで動かない・サヨナラの打ち切り、得点表の合計 ＝ 得点の出来事の数。画面の得点・得点表も Core と一致） |
 | 完了判定 | 3 イニング完走し勝敗確定（検証のシードと撮影のシードで結果まで着き、勝ち・負け・引き分けの見出しと得点表が試合と一致）／三振・ゴロ・フライの違いが成立（三振はカウントだけでアウト、ゴロは内野手が捕って一塁へ送球、フライは落下点で捕って走者は動かない。撮影の 06・07・08） |
 
@@ -26,16 +26,16 @@
 
 | タイトル | 遊び方 | あなたの打席（ミートカーソル） |
 |---|---|---|
-| ![タイトル](captures/8296f9dfc2b9eb11/01_title.jpg) | ![遊び方](captures/8296f9dfc2b9eb11/02_howto.jpg) | ![打席](captures/8296f9dfc2b9eb11/03_batting.jpg) |
+| ![タイトル](captures/7a7f4d2d95e9244c/01_title.jpg) | ![遊び方](captures/7a7f4d2d95e9244c/02_howto.jpg) | ![打席](captures/7a7f4d2d95e9244c/03_batting.jpg) |
 
 | 球種とコースを選ぶ | リリースのゲージ | 三振 |
 |---|---|---|
-| ![選ぶ](captures/8296f9dfc2b9eb11/04_pitch_select.jpg) | ![ゲージ](captures/8296f9dfc2b9eb11/05_gauge.jpg) | ![三振](captures/8296f9dfc2b9eb11/06_strikeout.jpg) |
+| ![選ぶ](captures/7a7f4d2d95e9244c/04_pitch_select.jpg) | ![ゲージ](captures/7a7f4d2d95e9244c/05_gauge.jpg) | ![三振](captures/7a7f4d2d95e9244c/06_strikeout.jpg) |
 
 | ゴロ（一塁へ送球） | フライ（落下点で捕る） | 安打（走者が進む） |
 |---|---|---|
-| ![ゴロ](captures/8296f9dfc2b9eb11/07_grounder.jpg) | ![フライ](captures/8296f9dfc2b9eb11/08_fly.jpg) | ![安打](captures/8296f9dfc2b9eb11/09_hit.jpg) |
+| ![ゴロ](captures/7a7f4d2d95e9244c/07_grounder.jpg) | ![フライ](captures/7a7f4d2d95e9244c/08_fly.jpg) | ![安打](captures/7a7f4d2d95e9244c/09_hit.jpg) |
 
 | 本塁打（柵を越える直前） | 攻守交代 | 結果 |
 |---|---|---|
-| ![本塁打](captures/8296f9dfc2b9eb11/10_homerun.jpg) | ![交代](captures/8296f9dfc2b9eb11/11_change.jpg) | ![結果](captures/8296f9dfc2b9eb11/12_result.jpg) |
+| ![本塁打](captures/7a7f4d2d95e9244c/10_homerun.jpg) | ![交代](captures/7a7f4d2d95e9244c/11_change.jpg) | ![結果](captures/7a7f4d2d95e9244c/12_result.jpg) |

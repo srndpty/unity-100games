@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 
@@ -191,6 +192,24 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void ArrowReleasesAreKeptEvenWhenTheQueueIsFull()
+        {
+            var flow = Start(1);
+            Press(flow, InputKey.Right, double.NaN);
+            Assert.That(flow.Game!.SteerX, Is.EqualTo(1));
+
+            // 列を上限まで埋める（打つ側の球種のキーは何もしない）。押下は捨てるが、解放は受け付ける（P2-5）
+            for (var i = 0; i < BallFlow.MaxQueuedIntents; i++) { Assert.That(flow.Enqueue(Intent.Press(InputKey.Kind, 1, flow.InputVersion, double.NaN)), Is.Not.Zero); }
+            Assert.That(flow.Enqueue(Intent.Press(InputKey.Left, flow.InputVersion)), Is.Zero, "あふれた押下は捨てる");
+            Assert.That(flow.Enqueue(Intent.Release(InputKey.Right, flow.InputVersion)), Is.Not.Zero, "あふれていても解放は受け付ける");
+            flow.Advance(double.NaN);
+            Assert.That(flow.Game.SteerX, Is.Zero, "離した → は押したままにならない");
+            var stopped = flow.Game.Cursor;
+            flow.StepTick();
+            Assert.That(flow.Game.Cursor, Is.EqualTo(stopped));
+        }
+
+        [Test]
         public void HeldArrowsAreForgottenWhenTheSidesChange()
         {
             var flow = Start(1);
@@ -243,14 +262,16 @@ namespace Game.App.Tests
             Press(flow, InputKey.Fast, 0);
             Assert.That(flow.Fast, Is.True);
             Assert.That(flow.Game!.Phase, Is.EqualTo(BallPhase.PitchSelect));
-            Assert.That(flow.Interactive, Is.False, "CPU が投球を選んでいる間");
-            Assert.That(flow.Rate, Is.EqualTo(BallConfig.TicksPerSecond * flow.FlowSettings.FastMultiplier));
-            Run(flow, 0, 0.5);
-            Assert.That(flow.Game.Phase, Is.EqualTo(BallPhase.Windup), "早送りで CPU が投げ始めた");
-            Assert.That(flow.Interactive, Is.True);
+            Assert.That(flow.Interactive, Is.True, "CPU が投球を選んでいる間も人はカーソルを動かせる（P2-6）");
+            Assert.That(flow.Rate, Is.EqualTo(BallConfig.TicksPerSecond), "カーソルの速さは早送りで変わらない");
             var at = flow.Ticks;
-            flow.Advance(0.5 + (10.0 / BallConfig.TicksPerSecond));
+            flow.Advance(10.0 / BallConfig.TicksPerSecond);
             Assert.That(flow.Ticks - at, Is.InRange(9, 11), "人が打つ場面は等速");
+
+            // 1 球の判定を見せる間は早送り
+            TickUntil(flow, g => g.Phase is BallPhase.PitchResult or BallPhase.InPlay);
+            Assert.That(flow.Interactive, Is.False);
+            Assert.That(flow.Rate, Is.EqualTo(BallConfig.TicksPerSecond * flow.FlowSettings.FastMultiplier));
         }
 
         [Test]
@@ -289,6 +310,30 @@ namespace Game.App.Tests
             var config = new BallConfig { CursorRadiusBase = 1, CursorRadiusPerMeet = 0 };
             var problems = Playability.Problems(config, new FlowConfig(), _oneSeed);
             Assert.That(problems, Has.Some.Contains("安打が一度も起きません").Or.Some.Contains("設定："));
+        }
+
+        [Test]
+        public void AutoReleaseBeforeTheTopOfTheGaugeIsReported()
+        {
+            // Core の範囲の中だが、ゲージが頂点に着く前に上限で自動に投げるので、リリースの時機が遊べない（P2-3）
+            var config = new BallConfig { GaugeRiseTicks = 24, WindupLimitTicks = 10 };
+            Assert.DoesNotThrow(config.Validate);
+            var problems = Playability.Problems(config, new FlowConfig(), _oneSeed);
+            Assert.That(problems.Any(p => p.Contains("頂点に着く前に自動で投げます", System.StringComparison.Ordinal)), Is.True, string.Join(" / ", problems));
+            Assert.That(problems.Any(p => p.Contains("人のリリースが一度も受け付けられません", System.StringComparison.Ordinal)), Is.True, string.Join(" / ", problems));
+        }
+
+        [Test]
+        public void AHumanWhoNeverHitsIsReportedEvenIfTheCpuScores()
+        {
+            // 人の席は振らない（振る割合 0）。CPU は打って得点するので、両チームの合計だけの検証なら通ってしまう（P2-4）
+            var neverSwings = new PilotSkill(90, 3, 0, 0, 70, 3);
+            var problems = Playability.Problems(new BallConfig(), new FlowConfig(), Playability.Seeds, neverSwings);
+            bool Reported(string text) => problems.Any(p => p.Contains(text, System.StringComparison.Ordinal));
+            Assert.That(Reported("人の打席で打球が一度も飛びません"), Is.True, string.Join(" / ", problems));
+            Assert.That(Reported("人の打席で安打が一度も出ません"), Is.True);
+            Assert.That(problems, Has.No.Member("安打が一度も起きません"), "両チームの合計では安打がある（CPU の安打）");
+            Assert.That(problems, Has.No.Member("得点が一度も入りません"), "両チームの合計では得点がある");
         }
 
         [Test]

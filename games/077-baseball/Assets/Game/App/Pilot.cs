@@ -55,6 +55,9 @@ namespace Game.App
 
         public int Swings { get; private set; }
 
+        /// <summary>受理を照合したリリース（ゲージを止めた）の数。上限で自動に投げた球は数えない。</summary>
+        public int Releases { get; private set; }
+
         public IReadOnlyList<string> Failures => _failuresView;
 
         /// <summary>失敗がなく、送ったキーを全て照合した。</summary>
@@ -248,6 +251,7 @@ namespace Game.App
 
                 if (p.Command == CommandKind.StartPitch) { Pitches++; }
                 if (p.Command == CommandKind.Swing) { Swings++; }
+                if (p.Command == CommandKind.Release) { Releases++; }
                 Verified++;
             }
 

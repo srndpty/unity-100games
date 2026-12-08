@@ -8,7 +8,7 @@ namespace Game.Core.Tests
     /// <summary>試合の共通テスト：全ての状態での拒否、終わった後、再現性、カーソル、設定の検証、通しの不変条件。</summary>
     public sealed class GameTests
     {
-        private static readonly uint[] _fixedHashes = { 1932921688u, 3221734847u, 953518283u };
+        private static readonly uint[] _fixedHashes = { 206590296u, 1789149231u, 139634619u };
 
         [Test]
         public void RefusalsChangeNothingInEveryPhase()
@@ -84,7 +84,8 @@ namespace Game.Core.Tests
             var speed = game.Config.CursorSpeed;
             game.Steer(1, 1);
             game.Step();
-            Assert.That(game.Cursor, Is.EqualTo(FieldLayout.ZoneCenter + new Vec2i(speed, speed)));
+            var step = speed * BallGame.DiagonalNumerator / BallGame.DiagonalDenominator;
+            Assert.That(game.Cursor, Is.EqualTo(FieldLayout.ZoneCenter + new Vec2i(step, step)), "斜めは各軸 181/256 倍");
             for (var i = 0; i < 200; i++) { game.Step(); }
             Assert.That(game.Cursor, Is.EqualTo(new Vec2i(FieldLayout.CursorMaxX, FieldLayout.CursorMaxY)));
 
@@ -97,6 +98,36 @@ namespace Game.Core.Tests
             Assert.That(game.Steer(1, 0), Is.EqualTo(Refusal.Ok), "向きは持つ");
             game.Step();
             Assert.That(game.Cursor, Is.EqualTo(locked), "スイングの後は動かない");
+        }
+
+        /// <summary>斜めの矢印でも、動き始めてから n Tick で動いた長さは CPU の狙いと同じ上限（n × 速さ）以下で、長く動かすと速さの 99% 以上で進む。速さ 1 でも止まらない。</summary>
+        [TestCase(22)]
+        [TestCase(1)]
+        [TestCase(7)]
+        public void DiagonalSteerIsNoFasterThanTheAim(int speed)
+        {
+            var config = new BallConfig { CursorSpeed = speed };
+            var human = TestKit.Game(1, config);
+            var cpu = TestKit.Game(1, config);
+            human.Steer(1, -1);
+            cpu.Aim(new Vec2i(FieldLayout.CursorMaxX, FieldLayout.CursorMinY));
+            const int Ticks = 12;
+            for (var i = 0; i < Ticks; i++)
+            {
+                foreach (var game in new[] { human, cpu })
+                {
+                    game.Step();
+                    var dx = (long)game.Cursor.X - FieldLayout.ZoneCenter.X;
+                    var dy = (long)game.Cursor.Y - FieldLayout.ZoneCenter.Y;
+                    var limit = (long)speed * (i + 1);
+                    Assert.That((dx * dx) + (dy * dy), Is.LessThanOrEqualTo(limit * limit), $"{i + 1} Tick で動いた長さ");
+                }
+            }
+
+            static double Moved(BallGame g) => System.Math.Sqrt(System.Math.Pow(g.Cursor.X - FieldLayout.ZoneCenter.X, 2) + System.Math.Pow(g.Cursor.Y - FieldLayout.ZoneCenter.Y, 2));
+            Assert.That(Moved(human), Is.GreaterThanOrEqualTo((speed * Ticks * 0.99) - 2), "人の斜めは速さどおりに進む（端数を持ち越す）");
+            Assert.That(Moved(human), Is.LessThanOrEqualTo(speed * Ticks));
+            Assert.That(Moved(cpu), Is.LessThanOrEqualTo(speed * Ticks));
         }
 
         [Test]

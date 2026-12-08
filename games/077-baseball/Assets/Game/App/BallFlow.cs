@@ -254,14 +254,17 @@ namespace Game.App
 
         public bool CanSwing => Screen == FlowScreen.Playing && HumanBats && Game!.Phase == BallPhase.InFlight && Game.SwingTick < 0;
 
-        /// <summary>人が操作する場面（早送りが効かない）。</summary>
+        /// <summary>
+        /// 人が操作する場面（早送りが効かない）。人が打つときは、CPU が投球を選ぶ間もミートカーソルを動かせるので含める
+        /// （早送りでカーソルの速さが変わらない）。早送りが効くのは 1 球の判定・打球・打席の結果・攻守交代を見せる間。
+        /// </summary>
         public bool Interactive
         {
             get
             {
                 if (Game == null) { return false; }
                 var phase = Game.Phase;
-                return HumanPitches ? phase == BallPhase.PitchSelect || phase == BallPhase.Windup : phase == BallPhase.Windup || phase == BallPhase.InFlight;
+                return HumanPitches ? phase == BallPhase.PitchSelect || phase == BallPhase.Windup : phase is BallPhase.PitchSelect or BallPhase.Windup or BallPhase.InFlight;
             }
         }
 
@@ -271,10 +274,13 @@ namespace Game.App
         /// <summary>当てた意図の記録（今の試合の分。なければ null）。</summary>
         public InputRecord? Find(int ticket) => _records.TryGetValue(ticket, out var record) ? record : null;
 
-        /// <summary>意図をためる。受付番号（1 から数える）を返し、列があふれて捨てたら 0。</summary>
+        /// <summary>
+        /// 意図をためる。受付番号（1 から数える）を返し、列があふれて捨てたら 0。
+        /// 矢印の解放は列があふれていても受け付ける（捨てると、離したキーを押したままとみなし続ける）。解放は押下と対になるので際限なく溜まらない。
+        /// </summary>
         public int Enqueue(Intent intent)
         {
-            if (_queue.Count >= MaxQueuedIntents) { return 0; }
+            if (_queue.Count >= MaxQueuedIntents && !intent.IsRelease) { return 0; }
             _tickets++;
             _queue.Enqueue((intent, _tickets));
             return _tickets;

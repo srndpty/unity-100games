@@ -163,6 +163,50 @@ namespace Game.Core.Tests
             Assert.That(game.LastSwing!.Value.Timing, Is.EqualTo(-game.Config.TimingWindow - 1));
         }
 
+        /// <summary>
+        /// 遅い側の窓の端：公開の命令（StartPitch → Release → Aim → Swing → Step）で、当たりうる最後の Tick に振ると当たり（時機のずれ ＝ 窓）、
+        /// その 1 Tick 後は空振りか受け付けない。窓・遅れが 0 の設定でも、ちょうどの時機に振れる（修正前は判定へ移った後で振れなかった）。
+        /// </summary>
+        [TestCase(4, 2)]
+        [TestCase(4, 0)]
+        [TestCase(0, 0)]
+        [TestCase(0, 3)]
+        public void TheLastLateTickOfTheWindowCanStillHit(int window, int delay)
+        {
+            var config = new BallConfig { TimingWindow = window, SwingDelay = delay };
+            foreach (var late in new[] { 0, 1 })
+            {
+                var game = TestKit.Game(3, config);
+                Assert.That(game.StartPitch(PitchKind.Straight, new Course(0, 0)), Is.EqualTo(Refusal.Ok));
+                while (game.Phase == BallPhase.Windup && game.PhaseTick < config.GaugeRiseTicks) { game.Step(); }
+                Assert.That(game.Release(), Is.EqualTo(Refusal.Ok));
+                Assert.That(game.Phase, Is.EqualTo(BallPhase.InFlight));
+                Assert.That(game.Aim(game.Flight!.Value.Arrival), Is.EqualTo(Refusal.Ok));
+                var last = game.LastHittingSwingTick;
+                Assert.That(last, Is.EqualTo(game.Flight.Value.Ticks + window - delay));
+                while (game.Phase == BallPhase.InFlight && game.PhaseTick < last + late) { game.Step(); }
+                if (late == 0)
+                {
+                    Assert.That(game.Phase, Is.EqualTo(BallPhase.InFlight), "最後の Tick はまだ振れる");
+                    Assert.That(game.Swing(), Is.EqualTo(Refusal.Ok));
+                    while (game.Phase == BallPhase.InFlight) { game.Step(); }
+                    Assert.That(game.LastSwing!.Value.Hit, Is.True, "最後の Tick のスイングは当たる");
+                    Assert.That(game.LastSwing.Value.Timing, Is.EqualTo(window));
+                }
+                else if (game.Phase == BallPhase.InFlight)
+                {
+                    Assert.That(game.Swing(), Is.EqualTo(Refusal.Ok));
+                    while (game.Phase == BallPhase.InFlight) { game.Step(); }
+                    Assert.That(game.LastSwing!.Value.Hit, Is.False, "1 Tick 遅いと空振り");
+                    Assert.That(game.LastCall, Is.EqualTo(PitchCall.SwingingStrike));
+                }
+                else
+                {
+                    Assert.That(game.Swing(), Is.EqualTo(Refusal.WrongPhase), "判定の後は振れない");
+                }
+            }
+        }
+
         /// <summary>真ん中のストレートを芯の時機で打つ。カーソルは球より半径の <paramref name="thirdsAbove"/>/3 だけ上。</summary>
         private static PlayOutcome Swing(int seed, int thirdsAbove)
         {

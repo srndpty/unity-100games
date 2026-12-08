@@ -113,6 +113,9 @@ namespace Game.Core
         /// <summary>カーソルの狙い（CPU 用、なければ null）。</summary>
         public Vec2i? AimPoint { get; private set; }
 
+        /// <summary>斜めに動かすときの各軸の端数（1/256 mm）。向きを変えると 0 に戻る。</summary>
+        public int DiagonalCarry { get; private set; }
+
         /// <summary>見せている打球（なければ null）。</summary>
         public PlayOutcome? Play { get; private set; }
 
@@ -181,6 +184,12 @@ namespace Game.Core
         }
 
         /// <summary>スイングする（飛行中に 1 回だけ）。カーソルはここで止まる。</summary>
+        /// <summary>
+        /// 当たりうる最後のスイングの <see cref="PhaseTick"/>（通過 ＋ 窓 − スイングから当たりまで）。
+        /// 飛行中はこの Tick の入力を受け付けてから判定へ移る（窓・遅れが 0 でも、ちょうどの時機に振れる）。
+        /// </summary>
+        public int LastHittingSwingTick => Flight is PitchFlight flight ? flight.Ticks + _config.TimingWindow - _config.SwingDelay : -1;
+
         public Refusal Swing()
         {
             if (IsFinished) { return Refusal.Finished; }
@@ -191,18 +200,22 @@ namespace Game.Core
             return Refusal.Ok;
         }
 
-        /// <summary>カーソルを動かす向き（各 -1〜1、押しているキーから）。どの状態でも向きを持ち、動くのは投球を待つ・ワインドアップ・スイング前の飛行中だけ。狙いは消える。</summary>
+        /// <summary>
+        /// カーソルを動かす向き（各 -1〜1、押しているキーから）。どの状態でも向きを持ち、動くのは投球を待つ・ワインドアップ・スイング前の飛行中だけ。狙いは消える。
+        /// 斜めは各軸 181/256 倍で端数を持ち越すので、同じ向きで n Tick 動いた長さは n × <see cref="BallConfig.CursorSpeed"/> 以下で、CPU の狙い（<see cref="Aim"/>）と同じ上限。
+        /// </summary>
         public Refusal Steer(int x, int y)
         {
             if (IsFinished) { return Refusal.Finished; }
             if (x < -1 || x > 1 || y < -1 || y > 1) { return Refusal.OutOfRange; }
+            if (x != SteerX || y != SteerY) { DiagonalCarry = 0; }
             SteerX = x;
             SteerY = y;
             AimPoint = null;
             return Refusal.Ok;
         }
 
-        /// <summary>カーソルを点へ向けて動かす（CPU 用。速さは人と同じ）。向きは 0 になる。</summary>
+        /// <summary>カーソルを点へ向けて動かす（CPU 用。1 Tick に動く長さは <see cref="BallConfig.CursorSpeed"/> 以下で、人の斜めと同じ上限）。向きは 0 になる。</summary>
         public Refusal Aim(Vec2i point)
         {
             if (IsFinished) { return Refusal.Finished; }
@@ -210,6 +223,7 @@ namespace Game.Core
             AimPoint = point;
             SteerX = 0;
             SteerY = 0;
+            DiagonalCarry = 0;
             return Refusal.Ok;
         }
 
@@ -242,7 +256,7 @@ namespace Game.Core
                     Throw(0);
                     return false;
                 case BallPhase.InFlight:
-                    if (PhaseTick < Flight!.Value.Ticks + _config.TimingWindow) { return false; }
+                    if (PhaseTick < Flight!.Value.Ticks + _config.TimingWindow || PhaseTick <= LastHittingSwingTick) { return false; }
                     ResolvePitch();
                     return true;
                 case BallPhase.PitchResult:
@@ -341,6 +355,7 @@ namespace Game.Core
             hash.Mix(Cursor.Y);
             hash.Mix(SteerX);
             hash.Mix(SteerY);
+            hash.Mix(DiagonalCarry);
             hash.Mix(AimPoint.HasValue);
             if (AimPoint is Vec2i aim)
             {
@@ -417,12 +432,18 @@ namespace Game.Core
             Strikes = 0;
             Cursor = FieldLayout.ZoneCenter;
             AimPoint = null;
+            DiagonalCarry = 0;
             SwingTick = -1;
             Play = null;
             PlateNumber++;
             Enter(BallPhase.PitchSelect);
             _events.Add(new GameEvent(GameEventKind.PlateStarted, BattingTeam, BatterOrder));
         }
+
+        /// <summary>斜めの各軸の倍率 181/256（181² × 2 ＝ 65522 ≦ 256² なので、斜めの 1 Tick の長さは速さ以下）。</summary>
+        public const int DiagonalNumerator = 181;
+
+        public const int DiagonalDenominator = 256;
 
         private void MoveCursor()
         {
@@ -444,6 +465,15 @@ namespace Game.Core
                     x = Cursor.X + (int)(dx * speed / length);
                     y = Cursor.Y + (int)(dy * speed / length);
                 }
+            }
+            else if (SteerX != 0 && SteerY != 0)
+            {
+                // 斜め：各軸 speed × 181/256（√2 で割った値より僅かに小さい）。端数を持ち越すので、速さ 1 でも止まらない。
+                var total = DiagonalCarry + ((long)speed * DiagonalNumerator);
+                var step = (int)(total / DiagonalDenominator);
+                DiagonalCarry = (int)(total % DiagonalDenominator);
+                x = Cursor.X + (SteerX * step);
+                y = Cursor.Y + (SteerY * step);
             }
             else
             {

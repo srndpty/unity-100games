@@ -1,0 +1,84 @@
+{
+    "Product": "SanninYakyu",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "6871cfd851cf43b386d62e1727841e54",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-08T17:17:21.2724273Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "matchSeed",
+            "Value": "7712"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人の席は操縦役（狙い ±90 mm・時機 ±3 Tick）がキーの意図で打ち・投げる。CPU は Flow の CPU"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "9c0931ec7b7b12b1837feaefd567b25b623efa30c802e15156f2d5c85c167e99",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "d0026f68d73de46339f45df00d263d959484a24389949fe0fc443186e65fa884",
+            "Note": "遊び方（数は設定から）"
+        },
+        {
+            "File": "03_batting.jpg",
+            "Sha256": "ca317801ce9334020fa0af72f42e8af307b9a86509b1c290bc462b5cd0d5bd78",
+            "Note": "あなたの打席：球が来る間にミートカーソル（黄の円）を動かす (seed=7712, inning=1Top, tick=89, hash=234113955)"
+        },
+        {
+            "File": "08_fly.jpg",
+            "Sha256": "9414c379f31526bd7b8eb497e0d7bd71b109f053ddd82fb17b72c95b517aa2e1",
+            "Note": "フライ：外野手が落下点で捕る（走者は動かない） (seed=7712, inning=1Top, tick=318, hash=3489742619)"
+        },
+        {
+            "File": "07_grounder.jpg",
+            "Sha256": "6fbb4a042279ca5a07a2c9b9c67881e3acf4d791fdd8f685c6e2f6bb1cc8328d",
+            "Note": "ゴロ：内野手が捕って一塁へ投げる (seed=7712, inning=1Top, tick=1246, hash=3901550001)"
+        },
+        {
+            "File": "11_change.jpg",
+            "Sha256": "f2d691726892ee7f3ccc015fd7f734f79e6ee212cb22655c1ebf1864212dc4a1",
+            "Note": "3 アウトで攻守交代 (seed=7712, inning=1Top, tick=1881, hash=2826661734)"
+        },
+        {
+            "File": "05_gauge.jpg",
+            "Sha256": "2be93422ad8cd225d37a21d3d24113f852a064cc114f33959fccd7d31edcc2b0",
+            "Note": "リリースのゲージ：満ちたところで離すとぶれない (seed=7712, inning=1Bottom, tick=1983, hash=922302918)"
+        },
+        {
+            "File": "04_pitch_select.jpg",
+            "Sha256": "908d9b334b9e80dfa8882bf4ce4ab76c71d5559943cca193f801ca0a8541993d",
+            "Note": "あなたの投球：球種（右の欄）とコース（橙の印・5×5）を選ぶ (seed=7712, inning=1Bottom, tick=2303, hash=1974489285)"
+        },
+        {
+            "File": "06_strikeout.jpg",
+            "Sha256": "2d97d55056059664fb8c816f7f66fee062fc7f1567528dc74374e85f4e27084d",
+            "Note": "三振（打球は出ず、カウントだけでアウト） (seed=7712, inning=1Bottom, tick=2368, hash=2604739129)"
+        },
+        {
+            "File": "09_hit.jpg",
+            "Sha256": "1fe8c41a6148f48a49b13208761182569701f99a6dcd719f5a10abca6af9f86f",
+            "Note": "安打：走者は前から順に進み、追い越さない (seed=7712, inning=2Top, tick=6159, hash=3916011951)"
+        },
+        {
+            "File": "10_homerun.jpg",
+            "Sha256": "0596a7b886c6706c459e1789d93cf1c60fc32691b61d877ba0d45b581fa0a068",
+            "Note": "本塁打：柵を越える (seed=7712, inning=2Bottom, tick=7729, hash=978865997)"
+        },
+        {
+            "File": "12_result.jpg",
+            "Sha256": "98d9cb61565d44d8365590ac6a33d7ae1b8f5b7cb0fe3e64209b8a13a38f923c",
+            "Note": "結果（イニングごとの得点表） (seed=7712, inning=3Top, tick=10335, hash=1383035286)"
+        }
+    ]
+}

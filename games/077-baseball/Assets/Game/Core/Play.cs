@@ -194,23 +194,23 @@ namespace Game.Core
                 return new PlayOutcome(ball, kind, result, fielder, fieldTick, point, 1, arrive, moves.ToArray(), end, advance) { ThrowReleaseTicks = config.ThrowReleaseTicks };
             }
 
-            // 安打：返球の時刻と比べて塁打数と各走者の行き先を決める。
+            // 安打：各塁への仮想の返球の時刻と比べて塁打数と各走者の行き先を決める（走者は前の走者を追い越さない速さで比べる）。
             int BallAtBase(int bag) => (int)Math.Min(int.MaxValue / 4, release + FieldLayout.TicksFor(FieldLayout.Distance(point, FieldLayout.Base(bag)), config.ThrowSpeed));
+            var chains = Chains(config, bases);
             var hit = 1;
             for (var bag = 2; bag <= 3; bag++)
             {
-                if ((long)config.BatterStartTicks + ((long)bag * batterPace) + config.ExtraBaseMargin <= BallAtBase(bag)) { hit = bag; }
+                if ((long)config.BatterStartTicks + ((long)bag * PaceTo(config, bases, chains, 0, batter.Speed, bag)) + config.ExtraBaseMargin <= BallAtBase(bag)) { hit = bag; }
             }
 
             var desired = new int[4];
             for (var bag = 1; bag <= 3; bag++)
             {
                 if (!bases.Occupied(bag)) { continue; }
-                var pace = TicksPerBase(config, bases[bag].Speed);
                 desired[bag] = bag;
                 for (var to = bag + 1; to <= 4; to++)
                 {
-                    if (((long)(to - bag) * pace) + config.ExtraBaseMargin <= BallAtBase(to)) { desired[bag] = to; }
+                    if (((long)(to - bag) * PaceTo(config, bases, chains, bag, bases[bag].Speed, to)) + config.ExtraBaseMargin <= BallAtBase(to)) { desired[bag] = to; }
                 }
             }
 
@@ -270,17 +270,61 @@ namespace Game.Core
             return (best, bestReach);
         }
 
-        private static void AddMoves(BallConfig config, Bases bases, Runner batter, Advance advance, int batterOutTick, List<RunnerMove> moves, int pace = 0)
+        /// <summary>
+        /// 塁 1〜3 の走者の「列の速さ」：自分とその前の全ての走者の 1 塁あたりの Tick の最大（遅い方）。
+        /// 前の走者が出発した塁を越えて走る走者は、その前の走者の列の速さより速く走らない（<see cref="PaceTo"/>）。
+        /// </summary>
+        private static int[] Chains(BallConfig config, Bases bases)
         {
-            int Pace(int speed) => pace > 0 ? pace : TicksPerBase(config, speed);
+            var chains = new int[4];
+            var slowest = 0;
             for (var bag = 3; bag >= 1; bag--)
             {
                 if (!bases.Occupied(bag)) { continue; }
-                moves.Add(new RunnerMove(bases[bag], bag, advance.Finals[bag], 0, Pace(bases[bag].Speed), -1));
+                slowest = Math.Max(slowest, TicksPerBase(config, bases[bag].Speed));
+                chains[bag] = slowest;
+            }
+
+            return chains;
+        }
+
+        /// <summary>
+        /// 塁 <paramref name="from"/>（0 は打者）から <paramref name="to"/> まで走る 1 塁あたりの Tick。自分の走力の速さを、
+        /// 越えて走る塁（<paramref name="to"/> より手前）から出発した前の走者の列の速さで遅くする。
+        /// <para>
+        /// これで後ろの走者は途中でも前の走者を追い越さない：後ろの走者 j が前の走者 i の出発した塁を越えるなら、j の速さは i の列の速さ以下で、
+        /// i の実際の速さもその列の速さ以下（列の速さは自分の前の全員の最大）。j は i より 1 塁以上手前から、i と同時か後に出発するので、
+        /// i が止まるまで 1 塁以上後ろにいて、止まった後も i の塁の手前までしか行かない（<see cref="BaseRunning.Resolve"/> の上限）。両方が生還するなら j が後に着く。
+        /// j が i の出発した塁を越えないなら、j は i の出発した塁より手前に止まる。
+        /// </para>
+        /// </summary>
+        private static int PaceTo(BallConfig config, Bases bases, int[] chains, int from, int speed, int to)
+        {
+            var pace = TicksPerBase(config, speed);
+            for (var bag = from + 1; bag <= 3 && bag < to; bag++)
+            {
+                if (bases.Occupied(bag)) { pace = Math.Max(pace, chains[bag]); }
+            }
+
+            return pace;
+        }
+
+        private static void AddMoves(BallConfig config, Bases bases, Runner batter, Advance advance, int batterOutTick, List<RunnerMove> moves, int pace = 0)
+        {
+            var chains = Chains(config, bases);
+            int Pace(int from, int speed, int to) => pace > 0 ? pace : PaceTo(config, bases, chains, from, speed, to);
+            for (var bag = 3; bag >= 1; bag--)
+            {
+                if (!bases.Occupied(bag)) { continue; }
+                moves.Add(new RunnerMove(bases[bag], bag, advance.Finals[bag], 0, Pace(bag, bases[bag].Speed, advance.Finals[bag]), -1));
             }
 
             var to = advance.Finals[0] < 0 ? 1 : advance.Finals[0];
-            moves.Add(new RunnerMove(batter, 0, to, config.BatterStartTicks, Pace(batter.Speed), batterOutTick));
+            var batterPace = Pace(0, batter.Speed, to);
+
+            // アウトになる打者は、アウトの Tick より前に一塁へ着かない速さで描く（フライを捕る前に、一塁に止まっている走者と重ならない）。
+            if (batterOutTick >= 0) { batterPace = Math.Max(batterPace, batterOutTick - config.BatterStartTicks + 1); }
+            moves.Add(new RunnerMove(batter, 0, to, config.BatterStartTicks, batterPace, batterOutTick));
         }
 
         private static int LastArrive(List<RunnerMove> moves)
