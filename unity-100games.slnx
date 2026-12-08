@@ -443,6 +443,12 @@
     <Project Path="games/074-delivery-routing/dotnet/Core.Tests/G074.Core.Tests.csproj" />
     <Project Path="games/074-delivery-routing/dotnet/Core/G074.Core.csproj" />
   </Folder>
+  <Folder Name="/075-rail-dispatch/">
+    <Project Path="games/075-rail-dispatch/dotnet/App.Tests/G075.App.Tests.csproj" />
+    <Project Path="games/075-rail-dispatch/dotnet/App/G075.App.csproj" />
+    <Project Path="games/075-rail-dispatch/dotnet/Core.Tests/G075.Core.Tests.csproj" />
+    <Project Path="games/075-rail-dispatch/dotnet/Core/G075.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
