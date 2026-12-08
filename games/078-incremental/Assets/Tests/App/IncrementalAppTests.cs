@@ -214,5 +214,117 @@ namespace Game.App.Tests
             Assert.That(report.FacilitiesOwned, Is.GreaterThanOrEqualTo(5));
             Assert.That(report.UpgradesPurchased, Is.GreaterThanOrEqualTo(3));
         }
+
+        [Test]
+        public void FailedManualSaveDoesNotMutateInMemorySavedTimestamp()
+        {
+            // P1-2 回帰：通常セーブに失敗しても LastSavedUtcSeconds とハッシュが変わらない
+            var config = IncrementalConfig.CreateDefault();
+            var store = new MemorySaveStore();
+            var clock = new FakeClock(BaseUtc + 1_000);
+            var flow = new IncrementalFlow(config, store, clock);
+            flow.Apply(Intent.StartNew());
+            Assert.That(flow.Game!.LastSavedUtcSeconds, Is.EqualTo(BaseUtc + 1_000));
+
+            clock.Set(BaseUtc + 1_600);
+            store.WriteFailure = "ディスク書き込みエラー";
+            var hashBeforeFail = flow.Game.ComputeHash();
+            var savedBeforeFail = store.Content;
+
+            Assert.That(flow.Apply(Intent.ManualSave()), Is.False);
+            Assert.That(flow.Game.LastSavedUtcSeconds, Is.EqualTo(BaseUtc + 1_000));
+            Assert.That(flow.Game.ComputeHash(), Is.EqualTo(hashBeforeFail));
+            Assert.That(store.Content, Is.EqualTo(savedBeforeFail));
+
+            // その後 1300 に戻して保存成功したとき、未確定の 1600 ではなく 1300 が保存される
+            clock.Set(BaseUtc + 1_300);
+            store.WriteFailure = null;
+            Assert.That(flow.Apply(Intent.ManualSave()), Is.True);
+            Assert.That(flow.Game.LastSavedUtcSeconds, Is.EqualTo(BaseUtc + 1_300));
+            Assert.That(flow.BannerMessage, Is.Empty);
+        }
+
+        [Test]
+        public void AutoSaveFailureDoesNotRetryEveryTick()
+        {
+            // P2-1 回帰：保存障害が 15 秒継続してもオートセーブは 10 秒周期の 1 回だけ試行される
+            var config = IncrementalConfig.CreateDefault();
+            var store = new CountingFailSaveStore();
+            var clock = new FakeClock(BaseUtc);
+            var flow = new IncrementalFlow(config, store, clock);
+            flow.Apply(Intent.StartNew());
+
+            store.WriteAttempts = 0;
+            store.FailWrites = true;
+
+            flow.StepFixedTicks(IncrementalConfig.TickRate * 15);
+            Assert.That(store.WriteAttempts, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ResultSaveFailureCanBeRecoveredFromResultScreen()
+        {
+            // P2-2 回帰：目標到達時の保存失敗を結果画面で検知し ManualSave で回復できる
+            var config = IncrementalConfig.CreateDefault();
+            config.GoalAmount = 3m;
+            var store = new MemorySaveStore();
+            var clock = new FakeClock(BaseUtc);
+            var flow = new IncrementalFlow(config, store, clock);
+            flow.Apply(Intent.StartNew());
+
+            store.WriteFailure = "一時的な書き込み失敗";
+            for (var i = 0; i < 3; i++) { flow.Apply(Intent.ClickProduce()); }
+
+            Assert.That(flow.Screen, Is.EqualTo(ScreenState.Result));
+            Assert.That(flow.IsResultSaved, Is.False);
+            Assert.That(flow.StatusMessage, Does.Contain("一時的な書き込み失敗"));
+
+            // 結果画面から再保存で回復
+            store.WriteFailure = null;
+            Assert.That(flow.Apply(Intent.ManualSave()), Is.True);
+            Assert.That(flow.IsResultSaved, Is.True);
+            Assert.That(flow.StatusMessage, Does.Contain("セーブしました"));
+        }
+
+        private sealed class CountingFailSaveStore : ISaveStore
+        {
+            public bool FailWrites { get; set; }
+            public int WriteAttempts { get; set; }
+            private string? _content;
+
+            public SaveReadStatus TryRead(out string content, out string failure)
+            {
+                failure = "";
+                if (_content == null)
+                {
+                    content = "";
+                    return SaveReadStatus.Missing;
+                }
+
+                content = _content;
+                return SaveReadStatus.Loaded;
+            }
+
+            public bool TryWrite(string content, out string failure)
+            {
+                WriteAttempts++;
+                if (FailWrites)
+                {
+                    failure = "書き込み障害";
+                    return false;
+                }
+
+                _content = content;
+                failure = "";
+                return true;
+            }
+
+            public bool TryDelete(out string failure)
+            {
+                _content = null;
+                failure = "";
+                return true;
+            }
+        }
     }
 }

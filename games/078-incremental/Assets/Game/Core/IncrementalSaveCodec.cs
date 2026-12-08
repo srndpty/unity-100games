@@ -8,7 +8,7 @@ namespace Game.Core
 {
     /// <summary>
     /// save-text（行指向テキスト＋チェックサム）による 1 枠セーブコーデック。
-    /// 数値はすべて整数 decimal の 1 対 1 文字列で保存し、読み込み時に不変条件を検証する。
+    /// 数値はすべて整数 decimal の 1 対 1 文字列で保存し、読み込み時に購入費用の保存則を含む不変条件を検証する。
     /// </summary>
     public static class IncrementalSaveCodec
     {
@@ -48,13 +48,15 @@ namespace Game.Core
             return SaveLines.Sign(b.ToString());
         }
 
-        public static bool TryDecode(IncrementalConfig config, string? raw, out IncrementalGame? game, out SaveError? error)
+        public static bool TryDecode(IncrementalConfig config, string? raw, out IncrementalGame? game, out SaveError? error) =>
+            TryDecode(IncrementalRules.From(config), raw, out game, out error);
+
+        public static bool TryDecode(IncrementalRules rules, string? raw, out IncrementalGame? game, out SaveError? error)
         {
-            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
             game = null;
 
-            var fingerprint = config.ComputeFingerprint();
-            if (!SaveLines.TryOpen(raw, Kind, Version, fingerprint, out var map, out error)) { return false; }
+            if (!SaveLines.TryOpen(raw, Kind, Version, rules.Fingerprint, out var map, out error)) { return false; }
 
             const int expectedKeyCount = 13; // kind, version, fingerprint + 10 項目
             if (map.Count != expectedKeyCount)
@@ -62,8 +64,8 @@ namespace Game.Core
                 return SaveLines.Fail(SaveErrorKind.Invalid, $"項目の数が違います（{map.Count}）", out error);
             }
 
-            if (!TryDecimal(map, "balance", config.MaxAmount, out var balance, out error)) { return false; }
-            if (!TryDecimal(map, "total_produced", config.MaxAmount, out var totalProduced, out error)) { return false; }
+            if (!TryDecimal(map, "balance", rules.MaxAmount, out var balance, out error)) { return false; }
+            if (!TryDecimal(map, "total_produced", rules.MaxAmount, out var totalProduced, out error)) { return false; }
             if (!TryDecimal(map, "prod_rem", IncrementalConfig.TickRate - 1, out var prodRem, out error)) { return false; }
             if (!SaveLines.TryLong(map, "online_ticks", out var onlineTicks, out error)) { return false; }
             if (!SaveLines.TryLong(map, "offline_seconds", out var offlineSeconds, out error)) { return false; }
@@ -82,7 +84,7 @@ namespace Game.Core
             }
 
             var goalReached = goalReachedInt == 1;
-            var expectedGoal = totalProduced >= config.GoalAmount;
+            var expectedGoal = totalProduced >= rules.GoalAmount;
             if (goalReached != expectedGoal)
             {
                 return SaveLines.Fail(SaveErrorKind.Invalid, "目標到達フラグと累計生産量が一致しません", out error);
@@ -104,7 +106,7 @@ namespace Game.Core
                     return SaveLines.Fail(SaveErrorKind.Syntax, $"施設 {i} の所持数が整数ではありません", out error);
                 }
 
-                if (count < 0 || count > config.MaxOwned)
+                if (count < 0 || count > rules.MaxOwned)
                 {
                     return SaveLines.Fail(SaveErrorKind.Invalid, $"施設 {i} の所持数が範囲外です", out error);
                 }
@@ -130,7 +132,7 @@ namespace Game.Core
                 upgrades[i] = ch == '1';
                 if (upgrades[i])
                 {
-                    var def = config.Upgrades[i];
+                    var def = rules.UpgradeAt(i);
                     if (def.RequiredFacilityOwned > 0 && def.TargetFacilityIndex >= 0 && owned[def.TargetFacilityIndex] < def.RequiredFacilityOwned)
                     {
                         return SaveLines.Fail(SaveErrorKind.Invalid, $"強化 {i} の解放条件を満たしていません", out error);
@@ -138,8 +140,18 @@ namespace Game.Core
                 }
             }
 
+            // 購入費用の保存則を検証（TotalProduced 未飽和時は TotalProduced == Balance + 施設購入費 + 強化購入費）
+            var totalSpent = ComputeTotalExpenses(rules, owned, upgrades, out var expensesExceededMax);
+            if (totalProduced < rules.MaxAmount)
+            {
+                if (expensesExceededMax || totalSpent > totalProduced || (totalProduced - totalSpent) != balance)
+                {
+                    return SaveLines.Fail(SaveErrorKind.Invalid, "残高と購入費用の合計が累計生産量と一致しません", out error);
+                }
+            }
+
             game = IncrementalGame.Restore(
-                config,
+                rules,
                 balance,
                 totalProduced,
                 prodRem,
@@ -152,6 +164,42 @@ namespace Game.Core
                 upgrades);
             error = null;
             return true;
+        }
+
+        private static decimal ComputeTotalExpenses(IncrementalRules rules, int[] owned, bool[] upgrades, out bool exceededMax)
+        {
+            exceededMax = false;
+            var total = 0m;
+            for (var i = 0; i < IncrementalConfig.FacilityCount; i++)
+            {
+                var def = rules.FacilityAt(i);
+                for (var k = 0; k < owned[i]; k++)
+                {
+                    var cost = DecimalMath.ComputeFacilityCost(def.BaseCost, def.GrowthNum, def.GrowthDen, k, rules.MaxAmount);
+                    if (total > rules.MaxAmount - cost)
+                    {
+                        exceededMax = true;
+                        return rules.MaxAmount;
+                    }
+
+                    total += cost;
+                }
+            }
+
+            for (var i = 0; i < IncrementalConfig.UpgradeCount; i++)
+            {
+                if (!upgrades[i]) { continue; }
+                var cost = rules.UpgradeAt(i).Cost;
+                if (total > rules.MaxAmount - cost)
+                {
+                    exceededMax = true;
+                    return rules.MaxAmount;
+                }
+
+                total += cost;
+            }
+
+            return DecimalMath.NormalizeWhole(total);
         }
 
         private static bool TryDecimal(Dictionary<string, string> map, string key, decimal max, out decimal value, out SaveError? error)

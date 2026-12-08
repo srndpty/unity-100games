@@ -2,9 +2,9 @@
     "Product": "ZenmaiKobo",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "de66c50f5dd749c8b5803d52f7bf4831",
+    "BuildGuid": "f96e7b166a4a405e86c1afdb45f2f7e3",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-08T21:02:54.3395055Z",
+    "CapturedAtUtc": "2026-12-08T21:15:44.5613601Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -62,7 +62,7 @@
         },
         {
             "File": "09-result.jpg",
-            "Sha256": "a5243d84474887b1511d9729207d111a6b0b5e0c283b120f7229e95e52b32a53",
+            "Sha256": "fde5eca99953b6b9a1006120370b7038b92dce2eff41dbe53232e9d3c4b9dbd4",
             "Note": "目標生産量到達の結果画面"
         }
     ]

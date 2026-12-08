@@ -47,20 +47,24 @@ namespace Game.App
         private int _ticksSinceAutoSave;
 
         public IncrementalFlow(IncrementalConfig config, ISaveStore saveStore, IClock clock)
+            : this(IncrementalRules.From(config), saveStore, clock)
         {
-            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+        }
+
+        public IncrementalFlow(IncrementalRules rules, ISaveStore saveStore, IClock clock)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
             if (saveStore == null) { throw new ArgumentNullException(nameof(saveStore)); }
             if (clock == null) { throw new ArgumentNullException(nameof(clock)); }
 
-            config.Validate();
-            Config = config;
+            Rules = rules;
             _saveStore = saveStore;
             _clock = clock;
             Screen = ScreenState.Title;
             RefreshSaveSlotStatus();
         }
 
-        public IncrementalConfig Config { get; }
+        public IncrementalRules Rules { get; }
         public ScreenState Screen { get; private set; }
         public SaveSlotStatus SaveStatus { get; private set; }
         public string SaveStatusDetail { get; private set; } = "";
@@ -72,6 +76,7 @@ namespace Game.App
         public FlowEventKind LastEvent { get; private set; }
         public double ResultGuardRemaining => _resultGuardRemaining;
         public bool IsResultInputReady => Screen == ScreenState.Result && _resultGuardRemaining <= 0.0;
+        public bool IsResultSaved { get; private set; }
 
         public bool CanContinue => SaveStatus == SaveSlotStatus.Valid;
 
@@ -92,7 +97,7 @@ namespace Game.App
                 return;
             }
 
-            if (IncrementalSaveCodec.TryDecode(Config, content, out _, out var error))
+            if (IncrementalSaveCodec.TryDecode(Rules, content, out _, out var error))
             {
                 SaveStatus = SaveSlotStatus.Valid;
                 SaveStatusDetail = "";
@@ -139,7 +144,7 @@ namespace Game.App
                     return HandleBuyUpgrade(intent.Index);
 
                 case IntentKind.ManualSave:
-                    if (Screen != ScreenState.Playing && Screen != ScreenState.Paused) { return false; }
+                    if (Screen != ScreenState.Playing && Screen != ScreenState.Paused && Screen != ScreenState.Result) { return false; }
                     return TrySaveCurrent(showSuccessMessage: true);
 
                 case IntentKind.Pause:
@@ -240,7 +245,7 @@ namespace Game.App
 
             if (Game.IsGoalReached)
             {
-                EnterResult();
+                EnterResult(alreadySaved: false);
                 LastEvent = FlowEventKind.GoalReached;
                 TrySaveCurrent(showSuccessMessage: false);
                 return;
@@ -248,17 +253,20 @@ namespace Game.App
 
             if (_ticksSinceAutoSave >= AutoSaveIntervalTicks)
             {
+                // 成否に関わらずカウンタをリセットし、保存障害継続時の毎 Tick リトライを防ぐ
+                _ticksSinceAutoSave = 0;
                 TrySaveCurrent(showSuccessMessage: false);
             }
         }
 
         private void StartNewGame()
         {
-            Game = new IncrementalGame(Config, _clock.NowUtcSeconds);
+            Game = new IncrementalGame(Rules, _clock.NowUtcSeconds);
             RunId++;
             _tickAccumulator = 0.0;
             _resultGuardRemaining = 0.0;
             _ticksSinceAutoSave = 0;
+            IsResultSaved = false;
             LastOfflineResult = null;
             BannerMessage = "";
             StatusMessage = "";
@@ -286,7 +294,7 @@ namespace Game.App
                 return false;
             }
 
-            if (!IncrementalSaveCodec.TryDecode(Config, content, out var loaded, out var error) || loaded == null)
+            if (!IncrementalSaveCodec.TryDecode(Rules, content, out var loaded, out var error) || loaded == null)
             {
                 SaveStatus = SaveSlotStatus.Corrupted;
                 SaveStatusDetail = $"セーブデータが壊れています：{error?.Message}";
@@ -300,8 +308,6 @@ namespace Game.App
 
             if (offline.Status == OfflineStatus.Applied || offline.Status == OfflineStatus.AppliedClamped)
             {
-                // 再起動で同じ期間を二度加算しないよう、精算直後に新しい LastSavedUtcSeconds を永続化する。
-                // 書き込みに失敗した場合は精算を確定せずタイトルに留まる。
                 var encoded = IncrementalSaveCodec.Encode(candidate);
                 if (!_saveStore.TryWrite(encoded, out var writeFailure))
                 {
@@ -322,12 +328,13 @@ namespace Game.App
             SaveStatusDetail = "";
             if (Game.IsGoalReached)
             {
-                EnterResult();
+                EnterResult(alreadySaved: true);
             }
             else
             {
                 Screen = ScreenState.Playing;
                 _resultGuardRemaining = 0.0;
+                IsResultSaved = false;
             }
 
             if (offline.ReachedGoal)
@@ -352,7 +359,7 @@ namespace Game.App
             LastEvent = FlowEventKind.Clicked;
             if (Game.IsGoalReached)
             {
-                EnterResult();
+                EnterResult(alreadySaved: false);
                 LastEvent = FlowEventKind.GoalReached;
                 TrySaveCurrent(showSuccessMessage: false);
             }
@@ -371,7 +378,7 @@ namespace Game.App
                 return false;
             }
 
-            StatusMessage = $"{Config.Facilities[index].Name} を購入しました。";
+            StatusMessage = $"{Rules.FacilityAt(index).Name} を購入しました。";
             LastEvent = FlowEventKind.Purchased;
             TrySaveCurrent(showSuccessMessage: false);
             return true;
@@ -388,33 +395,54 @@ namespace Game.App
                 return false;
             }
 
-            StatusMessage = $"強化「{Config.Upgrades[index].Name}」を購入しました。";
+            StatusMessage = $"強化「{Rules.UpgradeAt(index).Name}」を購入しました。";
             LastEvent = FlowEventKind.Purchased;
             TrySaveCurrent(showSuccessMessage: false);
             return true;
         }
 
+        /// <summary>
+        /// 候補状態に保存時刻を刻んで永続化し、書き込み成功後にのみメモリ上の Game へ確定する。
+        /// 書き込み失敗時は Game の LastSavedUtcSeconds とハッシュを変更しない。
+        /// </summary>
         private bool TrySaveCurrent(bool showSuccessMessage)
         {
             if (Game == null) { return false; }
-            var now = _clock.NowUtcSeconds;
-            if (!Game.TryStampSavedTime(now))
-            {
-                // 端末時刻が巻き戻っている場合は LastSavedUtcSeconds を維持したまま現在の生産状態だけを保存する
-                BannerMessage = Texts.Refusal(RefusalReason.NegativeElapsedTime);
-            }
 
-            var encoded = IncrementalSaveCodec.Encode(Game);
+            var now = _clock.NowUtcSeconds;
+            var candidate = Game.Clone();
+            var stamped = candidate.TryStampSavedTime(now);
+            var encoded = IncrementalSaveCodec.Encode(candidate);
+
             if (!_saveStore.TryWrite(encoded, out var failure))
             {
                 StatusMessage = $"保存に失敗しました：{failure}";
+                if (Screen == ScreenState.Result)
+                {
+                    IsResultSaved = false;
+                }
+
                 LastEvent = FlowEventKind.Refused;
                 return false;
+            }
+
+            if (stamped)
+            {
+                Game.TryStampSavedTime(now);
+            }
+            else
+            {
+                BannerMessage = Texts.Refusal(RefusalReason.NegativeElapsedTime);
             }
 
             _ticksSinceAutoSave = 0;
             SaveStatus = SaveSlotStatus.Valid;
             SaveStatusDetail = "";
+            if (Screen == ScreenState.Result)
+            {
+                IsResultSaved = true;
+            }
+
             if (showSuccessMessage)
             {
                 StatusMessage = "セーブしました。";
@@ -424,10 +452,11 @@ namespace Game.App
             return true;
         }
 
-        private void EnterResult()
+        private void EnterResult(bool alreadySaved)
         {
             Screen = ScreenState.Result;
             _resultGuardRemaining = ResultGuardSeconds;
+            IsResultSaved = alreadySaved;
         }
 
         private void ReturnToTitleInternal()
@@ -436,6 +465,7 @@ namespace Game.App
             _tickAccumulator = 0.0;
             _resultGuardRemaining = 0.0;
             _ticksSinceAutoSave = 0;
+            IsResultSaved = false;
             BannerMessage = "";
             StatusMessage = "";
             Screen = ScreenState.Title;

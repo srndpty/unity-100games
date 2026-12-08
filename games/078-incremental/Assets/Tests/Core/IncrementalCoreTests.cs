@@ -166,7 +166,7 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void OfflineProgressClampsAtMaxOfflineSecondsAndCanReachGoal()
+        public void OfflineProgressStopsAtGoalAndClampsAtMaxOfflineSeconds()
         {
             var config = IncrementalConfig.CreateDefault();
             config.GoalAmount = 500m;
@@ -176,12 +176,14 @@ namespace Game.Core.Tests
             EarnExact(game, 15m);
             Assert.That(game.BuyFacility(0), Is.EqualTo(RefusalReason.None));
 
+            // 残り 485 歯車、1/s なので 485 秒で目標到達して停止する（上限 1,000 秒クランプかつ目標停止）
             var result = game.ApplyOffline(BaseUtc + 5_000);
             Assert.That(result.Status, Is.EqualTo(OfflineStatus.AppliedClamped));
             Assert.That(result.RawElapsedSeconds, Is.EqualTo(5_000));
-            Assert.That(result.AppliedSeconds, Is.EqualTo(1_000));
-            Assert.That(result.Produced, Is.EqualTo(1_000m));
+            Assert.That(result.AppliedSeconds, Is.EqualTo(485));
+            Assert.That(result.Produced, Is.EqualTo(485m));
             Assert.That(result.ReachedGoal, Is.True);
+            Assert.That(game.TotalProduced, Is.EqualTo(500m));
             Assert.That(game.IsGoalReached, Is.True);
 
             // 目標達成後はクリック・購入・オフライン加算をすべて拒否/無視
@@ -192,6 +194,116 @@ namespace Game.Core.Tests
             Assert.That(game.StepTick(), Is.EqualTo(0m));
             Assert.That(game.ApplyOffline(BaseUtc + 10_000).Status, Is.EqualTo(OfflineStatus.NoElapsed));
             Assert.That(game.ComputeHash(), Is.EqualTo(goalHash));
+        }
+
+        [Test]
+        public void OnlineAndOfflineMatchWhenCrossingGoal()
+        {
+            var config = IncrementalConfig.CreateDefault();
+            config.GoalAmount = 1_000m;
+            var online = new IncrementalGame(config, BaseUtc);
+            // 施設 1（8/s）を 1 基買い、累計 990 まで稼ぐ（残高 870）
+            EarnExact(online, 120m);
+            Assert.That(online.BuyFacility(1), Is.EqualTo(RefusalReason.None));
+            EarnExact(online, 870m);
+            Assert.That(online.TotalProduced, Is.EqualTo(990m));
+            Assert.That(online.CurrentRatePerSecond(), Is.EqualTo(8m));
+
+            var offline = online.Clone();
+
+            // 60 秒間（3,600 Tick）進める：目標 1,000 到達で停止
+            for (var t = 0; t < 60 * IncrementalConfig.TickRate && !online.IsGoalReached; t++)
+            {
+                online.StepTick();
+            }
+
+            var offRes = offline.ApplyOffline(BaseUtc + 60);
+            Assert.That(online.IsGoalReached, Is.True);
+            Assert.That(offline.IsGoalReached, Is.True);
+            Assert.That(offRes.ReachedGoal, Is.True);
+            Assert.That(offline.TotalProduced, Is.EqualTo(online.TotalProduced));
+            Assert.That(offline.Balance, Is.EqualTo(online.Balance));
+            Assert.That(offline.ProductionRemainder, Is.EqualTo(online.ProductionRemainder));
+            Assert.That(offRes.AppliedSeconds, Is.EqualTo(2)); // 10 / 8 = 1.25 秒 → 切り上げ 2 秒
+        }
+
+        [Test]
+        public void GlobalAddPercentIsAccurateWithSmallMaxAmountAndMonotonic()
+        {
+            // P1-1 回帰：MaxAmount = 100 で 8/s + 25% が 0 にならず 10/s になる
+            var config = IncrementalConfig.CreateDefault();
+            config.MaxAmount = 100m;
+            config.GoalAmount = 100m;
+            for (var i = 0; i < IncrementalConfig.FacilityCount; i++)
+            {
+                config.Facilities[i].BaseCost = 1m;
+                config.Facilities[i].BaseRatePerSecond = i == 0 ? 8m : 1m;
+                config.Facilities[i].GrowthNum = 100;
+                config.Facilities[i].GrowthDen = 100;
+            }
+
+            for (var i = 0; i < IncrementalConfig.UpgradeCount; i++)
+            {
+                config.Upgrades[i].Cost = 1m;
+            }
+
+            var game = new IncrementalGame(config, BaseUtc);
+            EarnExact(game, 50m);
+            Assert.That(game.BuyFacility(0), Is.EqualTo(RefusalReason.None));
+            Assert.That(game.CurrentRatePerSecond(), Is.EqualTo(8m));
+
+            // +25% 強化（index 7）購入 → floor(8 * 125 / 100) = 10
+            Assert.That(game.BuyUpgrade(7), Is.EqualTo(RefusalReason.None));
+            Assert.That(game.CurrentRatePerSecond(), Is.EqualTo(10m));
+
+            // 100 で割り切れない値：さらに施設 1 (1/s) を 1 基追加 → 合計 9/s, floor(9 * 125 / 100) = 11
+            Assert.That(game.BuyFacility(1), Is.EqualTo(RefusalReason.None));
+            Assert.That(game.CurrentRatePerSecond(), Is.EqualTo(11m));
+
+            // 飽和境界：施設 0 を 10 基追加（計 11 基 = 88 + 1 = 89/s）→ 89 * 125 / 100 = 111 → MaxAmount(100) で飽和
+            for (var k = 0; k < 10; k++) { Assert.That(game.BuyFacility(0), Is.EqualTo(RefusalReason.None)); }
+            Assert.That(game.CurrentRatePerSecond(), Is.EqualTo(100m));
+
+            // 単調性：どの強化を買っても生産量・クリック力が減らない
+            var monoConfig = IncrementalConfig.CreateDefault();
+            monoConfig.GoalAmount = 100_000_000m;
+            var mono = new IncrementalGame(monoConfig, BaseUtc);
+            EarnExact(mono, 2_000_000m);
+            for (var f = 0; f < IncrementalConfig.FacilityCount; f++)
+            {
+                Assert.That(mono.BuyFacility(f), Is.EqualTo(RefusalReason.None));
+            }
+
+            for (var u = 0; u < IncrementalConfig.UpgradeCount; u++)
+            {
+                var rateBefore = mono.CurrentRatePerSecond();
+                var clickBefore = mono.ClickPower();
+                Assert.That(mono.BuyUpgrade(u), Is.EqualTo(RefusalReason.None));
+                Assert.That(mono.CurrentRatePerSecond(), Is.GreaterThanOrEqualTo(rateBefore));
+                Assert.That(mono.ClickPower(), Is.GreaterThanOrEqualTo(clickBefore));
+            }
+        }
+
+        [Test]
+        public void MutatingSourceConfigDoesNotAffectExistingGame()
+        {
+            // P1-3 回帰：生成元の設定を変更してもゲームのルール・指紋・ハッシュが変わらない
+            var config = IncrementalConfig.CreateDefault();
+            var game = new IncrementalGame(config, BaseUtc);
+            var hashBefore = game.ComputeHash();
+            var fpBefore = game.Fingerprint;
+
+            config.BaseClickPower = 999m;
+            config.GoalAmount = 1m;
+            config.Facilities[0].BaseCost = 9999m;
+            config.Upgrades[0].Cost = 9999m;
+
+            Assert.That(game.ClickPower(), Is.EqualTo(1m));
+            Assert.That(game.Rules.GoalAmount, Is.EqualTo(1_000_000m));
+            Assert.That(game.FacilityCost(0), Is.EqualTo(15m));
+            Assert.That(game.Rules.UpgradeAt(0).Cost, Is.EqualTo(50m));
+            Assert.That(game.Fingerprint, Is.EqualTo(fpBefore));
+            Assert.That(game.ComputeHash(), Is.EqualTo(hashBefore));
         }
 
         [Test]
@@ -307,6 +419,23 @@ namespace Game.Core.Tests
             var badSigned = SaveLines.Sign(badBody.ToString());
             Assert.That(IncrementalSaveCodec.TryDecode(config, badSigned, out _, out var invErr), Is.False);
             Assert.That(invErr!.Kind, Is.EqualTo(SaveErrorKind.Invalid));
+
+            // P2-5 回帰：署名済みだが購入費用保存則に違反（生産量 0 なのに施設 50 基所有）を拒否
+            var expenseBody = new StringBuilder();
+            expenseBody.Append(SaveLines.Header(IncrementalSaveCodec.Kind, IncrementalSaveCodec.Version, config.ComputeFingerprint()));
+            expenseBody.Append(SaveLines.Line("balance", "0"));
+            expenseBody.Append(SaveLines.Line("total_produced", "0"));
+            expenseBody.Append(SaveLines.Line("prod_rem", "0"));
+            expenseBody.Append(SaveLines.Line("online_ticks", "0"));
+            expenseBody.Append(SaveLines.Line("offline_seconds", "0"));
+            expenseBody.Append(SaveLines.Line("clicks", "0"));
+            expenseBody.Append(SaveLines.Line("last_saved_utc", SaveLines.Num(BaseUtc)));
+            expenseBody.Append(SaveLines.Line("goal_reached", "0"));
+            expenseBody.Append(SaveLines.Line("owned", "10,10,10,10,10"));
+            expenseBody.Append(SaveLines.Line("upgrades", "0000000000"));
+            var expenseSigned = SaveLines.Sign(expenseBody.ToString());
+            Assert.That(IncrementalSaveCodec.TryDecode(config, expenseSigned, out _, out var expErr), Is.False);
+            Assert.That(expErr!.Kind, Is.EqualTo(SaveErrorKind.Invalid));
         }
 
         [Test]

@@ -137,7 +137,8 @@ namespace Game.Unity
 
         private void OnApplicationQuit()
         {
-            if (!EvidenceCapture.IsRunning && Flow != null && (Flow.Screen == ScreenState.Playing || Flow.Screen == ScreenState.Paused))
+            if (!EvidenceCapture.IsRunning && Flow != null
+                && (Flow.Screen == ScreenState.Playing || Flow.Screen == ScreenState.Paused || (Flow.Screen == ScreenState.Result && !Flow.IsResultSaved)))
             {
                 Flow.Apply(Intent.ManualSave());
             }

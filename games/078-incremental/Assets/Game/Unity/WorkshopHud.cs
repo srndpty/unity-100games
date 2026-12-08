@@ -61,6 +61,8 @@ namespace Game.Unity
 
         private readonly VisualElement _resultOverlay;
         private readonly Label _resultSummaryLabel;
+        private readonly Label _resultSaveStatusLabel;
+        private readonly Button _resultRetrySaveButton;
         private readonly Button _replayButton;
         private readonly Button _resultTitleButton;
 
@@ -372,8 +374,19 @@ namespace Game.Unity
 
             _resultSummaryLabel = MakeLabel("", 20, _textLight);
             _resultSummaryLabel.style.whiteSpace = WhiteSpace.Normal;
-            _resultSummaryLabel.style.marginBottom = 24;
+            _resultSummaryLabel.style.marginBottom = 16;
             resultCard.Add(_resultSummaryLabel);
+
+            _resultSaveStatusLabel = MakeLabel("", 16, _warn);
+            _resultSaveStatusLabel.style.whiteSpace = WhiteSpace.Normal;
+            _resultSaveStatusLabel.style.marginBottom = 10;
+            _resultSaveStatusLabel.style.display = DisplayStyle.None;
+            resultCard.Add(_resultSaveStatusLabel);
+
+            _resultRetrySaveButton = MakeActionButton("結果を再保存 (K)", 360, 44, () => _dispatch(Intent.ManualSave()));
+            _resultRetrySaveButton.style.marginBottom = 12;
+            _resultRetrySaveButton.style.display = DisplayStyle.None;
+            resultCard.Add(_resultRetrySaveButton);
 
             _replayButton = MakeActionButton("もう一度遊ぶ (Enter)", 360, 54, () => _dispatch(Intent.StartNew()));
             _replayButton.style.marginBottom = 12;
@@ -417,8 +430,8 @@ namespace Game.Unity
             if (game == null)
             {
                 _balanceLabel.text = "歯車: 0";
-                _rateLabel.text = $"生産: 0 /秒  |  手動: +{DecimalMath.FormatShort(flow.Config.BaseClickPower)}";
-                _progressLabel.text = $"目標進捗: 0 / {DecimalMath.FormatShort(flow.Config.GoalAmount)} (0%)";
+                _rateLabel.text = $"生産: 0 /秒  |  手動: +{DecimalMath.FormatShort(flow.Rules.BaseClickPower)}";
+                _progressLabel.text = $"目標進捗: 0 / {DecimalMath.FormatShort(flow.Rules.GoalAmount)} (0%)";
                 _progressFill.style.width = Length.Percent(0);
                 _bannerBar.style.display = DisplayStyle.None;
                 _bannerLabel.text = "";
@@ -431,10 +444,10 @@ namespace Game.Unity
             _balanceLabel.text = $"歯車: {DecimalMath.FormatShort(game.Balance)}";
             _rateLabel.text = $"生産: {DecimalMath.FormatShort(rate)} /秒  |  手動: +{DecimalMath.FormatShort(clickPower)}";
 
-            var pct = game.Config.GoalAmount > 0m
-                ? (float)Math.Min(100m, decimal.Truncate(game.TotalProduced * 100m / game.Config.GoalAmount))
+            var pct = game.Rules.GoalAmount > 0m
+                ? (float)Math.Min(100m, decimal.Truncate(game.TotalProduced * 100m / game.Rules.GoalAmount))
                 : 100f;
-            _progressLabel.text = $"目標進捗: {DecimalMath.FormatShort(game.TotalProduced)} / {DecimalMath.FormatShort(game.Config.GoalAmount)} ({pct:0}%)";
+            _progressLabel.text = $"目標進捗: {DecimalMath.FormatShort(game.TotalProduced)} / {DecimalMath.FormatShort(game.Rules.GoalAmount)} ({pct:0}%)";
             _progressFill.style.width = Length.Percent(pct);
 
             if (!string.IsNullOrEmpty(flow.BannerMessage))
@@ -458,7 +471,7 @@ namespace Game.Unity
 
             for (var i = 0; i < IncrementalConfig.FacilityCount; i++)
             {
-                var def = game.Config.Facilities[i];
+                var def = game.Rules.FacilityAt(i);
                 var owned = game.OwnedCount(i);
                 var cost = game.FacilityCost(i);
                 var unitRate = game.FacilityUnitRate(i);
@@ -476,7 +489,7 @@ namespace Game.Unity
 
             for (var i = 0; i < IncrementalConfig.UpgradeCount; i++)
             {
-                var def = game.Config.Upgrades[i];
+                var def = game.Rules.UpgradeAt(i);
                 var bought = game.IsUpgradePurchased(i);
                 var unlocked = game.IsUpgradeUnlocked(i);
                 var canBuy = game.CanBuyUpgrade(i) == RefusalReason.None;
@@ -491,7 +504,7 @@ namespace Game.Unity
                 }
                 else if (!unlocked)
                 {
-                    var reqName = game.Config.Facilities[def.TargetFacilityIndex].Name;
+                    var reqName = game.Rules.FacilityAt(def.TargetFacilityIndex).Name;
                     _upgradeInfoLabels[i].text = $"要: {reqName}×{def.RequiredFacilityOwned}  |  {DecimalMath.FormatShort(def.Cost)}";
                     _upgradeInfoLabels[i].style.color = _textMuted;
                     _upgradeButtons[i].style.backgroundColor = _cardLocked;
@@ -509,7 +522,7 @@ namespace Game.Unity
             if (screen == ScreenState.Paused)
             {
                 var onlineSec = game.OnlineTicks / IncrementalConfig.TickRate;
-                _pauseSummaryLabel.text = $"累計: {DecimalMath.FormatShort(game.TotalProduced)} / {DecimalMath.FormatShort(game.Config.GoalAmount)}  |  オンライン {Texts.FormatDuration(onlineSec)} / オフライン {Texts.FormatDuration(game.OfflineSeconds)}";
+                _pauseSummaryLabel.text = $"累計: {DecimalMath.FormatShort(game.TotalProduced)} / {DecimalMath.FormatShort(game.Rules.GoalAmount)}  |  オンライン {Texts.FormatDuration(onlineSec)} / オフライン {Texts.FormatDuration(game.OfflineSeconds)}";
                 _pauseStatusLabel.text = flow.StatusMessage;
             }
 
@@ -518,10 +531,16 @@ namespace Game.Unity
                 var ready = flow.IsResultInputReady;
                 _replayButton.SetEnabled(ready);
                 _resultTitleButton.SetEnabled(ready);
+                var unsaved = !flow.IsResultSaved;
+                _resultSaveStatusLabel.style.display = unsaved ? DisplayStyle.Flex : DisplayStyle.None;
+                _resultRetrySaveButton.style.display = unsaved ? DisplayStyle.Flex : DisplayStyle.None;
+                _resultSaveStatusLabel.text = unsaved
+                    ? (string.IsNullOrEmpty(flow.StatusMessage) ? "クリア状態の保存が未完了です。" : flow.StatusMessage)
+                    : "";
                 var onlineSec = game.OnlineTicks / IncrementalConfig.TickRate;
                 var totalSec = onlineSec + game.OfflineSeconds;
                 _resultSummaryLabel.text =
-                    $"累計生産量: {DecimalMath.FormatShort(game.TotalProduced)} 歯車（目標 {DecimalMath.FormatShort(game.Config.GoalAmount)}）\n" +
+                    $"累計生産量: {DecimalMath.FormatShort(game.TotalProduced)} 歯車（目標 {DecimalMath.FormatShort(game.Rules.GoalAmount)}）\n" +
                     $"総経過時間: {Texts.FormatDuration(totalSec)}（オンライン {Texts.FormatDuration(onlineSec)} / オフライン {Texts.FormatDuration(game.OfflineSeconds)}）\n" +
                     $"手動クリック: {game.TotalClicks} 回  |  最終レート: {DecimalMath.FormatShort(rate)} /秒\n" +
                     $"所持施設: {game.TotalFacilitiesOwned()} 基  |  購入強化: {game.TotalUpgradesPurchased()} / {IncrementalConfig.UpgradeCount}";

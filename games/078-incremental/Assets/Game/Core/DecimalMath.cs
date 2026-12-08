@@ -101,7 +101,8 @@ namespace Game.Core
         }
 
         /// <summary>
-        /// UI 表示用の短縮文字列。切り捨て表示により「表示上は買えるのに買えない」を防ぐ。
+        /// UI 表示用の短縮文字列（小数第 2 位切り捨て）。
+        /// 購入可否は表示文字列ではなく厳密な整数 decimal 残高で判定する。
         /// </summary>
         public static string FormatShort(decimal value)
         {

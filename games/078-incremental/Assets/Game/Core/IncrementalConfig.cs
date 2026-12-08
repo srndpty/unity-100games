@@ -266,5 +266,169 @@ namespace Game.Core
 
             return h.Value;
         }
+
+        public IncrementalConfig Copy()
+        {
+            var facilities = new FacilityDef[Facilities?.Length ?? 0];
+            if (Facilities != null)
+            {
+                for (var i = 0; i < Facilities.Length; i++)
+                {
+                    var f = Facilities[i];
+                    facilities[i] = f == null
+                        ? new FacilityDef()
+                        : new FacilityDef
+                        {
+                            Name = f.Name,
+                            BaseCost = f.BaseCost,
+                            BaseRatePerSecond = f.BaseRatePerSecond,
+                            GrowthNum = f.GrowthNum,
+                            GrowthDen = f.GrowthDen,
+                        };
+                }
+            }
+
+            var upgrades = new UpgradeDef[Upgrades?.Length ?? 0];
+            if (Upgrades != null)
+            {
+                for (var i = 0; i < Upgrades.Length; i++)
+                {
+                    var u = Upgrades[i];
+                    upgrades[i] = u == null
+                        ? new UpgradeDef()
+                        : new UpgradeDef
+                        {
+                            Name = u.Name,
+                            Description = u.Description,
+                            Cost = u.Cost,
+                            Kind = u.Kind,
+                            TargetFacilityIndex = u.TargetFacilityIndex,
+                            Value = u.Value,
+                            RequiredFacilityOwned = u.RequiredFacilityOwned,
+                        };
+                }
+            }
+
+            return new IncrementalConfig
+            {
+                BaseClickPower = BaseClickPower,
+                GoalAmount = GoalAmount,
+                MaxOfflineSeconds = MaxOfflineSeconds,
+                MaxAmount = MaxAmount,
+                MaxOwned = MaxOwned,
+                Facilities = facilities,
+                Upgrades = upgrades,
+            };
+        }
+    }
+
+    public sealed class FacilityRule
+    {
+        public FacilityRule(string name, decimal baseCost, decimal baseRatePerSecond, int growthNum, int growthDen)
+        {
+            Name = name;
+            BaseCost = DecimalMath.NormalizeWhole(baseCost);
+            BaseRatePerSecond = DecimalMath.NormalizeWhole(baseRatePerSecond);
+            GrowthNum = growthNum;
+            GrowthDen = growthDen;
+        }
+
+        public string Name { get; }
+        public decimal BaseCost { get; }
+        public decimal BaseRatePerSecond { get; }
+        public int GrowthNum { get; }
+        public int GrowthDen { get; }
+    }
+
+    public sealed class UpgradeRule
+    {
+        public UpgradeRule(string name, string description, decimal cost, UpgradeKind kind, int targetFacilityIndex, int value, int requiredFacilityOwned)
+        {
+            Name = name;
+            Description = description;
+            Cost = DecimalMath.NormalizeWhole(cost);
+            Kind = kind;
+            TargetFacilityIndex = targetFacilityIndex;
+            Value = value;
+            RequiredFacilityOwned = requiredFacilityOwned;
+        }
+
+        public string Name { get; }
+        public string Description { get; }
+        public decimal Cost { get; }
+        public UpgradeKind Kind { get; }
+        public int TargetFacilityIndex { get; }
+        public int Value { get; }
+        public int RequiredFacilityOwned { get; }
+    }
+
+    /// <summary>検証済み・不変のゲームルール。生成元の IncrementalConfig を後から書き換えても影響を受けない。</summary>
+    public sealed class IncrementalRules
+    {
+        private readonly FacilityRule[] _facilities;
+        private readonly UpgradeRule[] _upgrades;
+
+        private IncrementalRules(
+            decimal baseClickPower,
+            decimal goalAmount,
+            long maxOfflineSeconds,
+            decimal maxAmount,
+            int maxOwned,
+            uint fingerprint,
+            FacilityRule[] facilities,
+            UpgradeRule[] upgrades)
+        {
+            BaseClickPower = baseClickPower;
+            GoalAmount = goalAmount;
+            MaxOfflineSeconds = maxOfflineSeconds;
+            MaxAmount = maxAmount;
+            MaxOwned = maxOwned;
+            Fingerprint = fingerprint;
+            _facilities = facilities;
+            _upgrades = upgrades;
+        }
+
+        public decimal BaseClickPower { get; }
+        public decimal GoalAmount { get; }
+        public long MaxOfflineSeconds { get; }
+        public decimal MaxAmount { get; }
+        public int MaxOwned { get; }
+        public uint Fingerprint { get; }
+        public int FacilityCount => _facilities.Length;
+        public int UpgradeCount => _upgrades.Length;
+
+        public FacilityRule FacilityAt(int index) => _facilities[index];
+        public UpgradeRule UpgradeAt(int index) => _upgrades[index];
+
+        public static IncrementalRules From(IncrementalConfig config)
+        {
+            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+            var copy = config.Copy();
+            var fingerprint = copy.ComputeFingerprint();
+
+            var facilities = new FacilityRule[copy.Facilities.Length];
+            for (var i = 0; i < copy.Facilities.Length; i++)
+            {
+                var f = copy.Facilities[i];
+                facilities[i] = new FacilityRule(f.Name, f.BaseCost, f.BaseRatePerSecond, f.GrowthNum, f.GrowthDen);
+            }
+
+            var upgrades = new UpgradeRule[copy.Upgrades.Length];
+            for (var i = 0; i < copy.Upgrades.Length; i++)
+            {
+                var u = copy.Upgrades[i];
+                upgrades[i] = new UpgradeRule(u.Name, u.Description, u.Cost, u.Kind, u.TargetFacilityIndex, u.Value, u.RequiredFacilityOwned);
+            }
+
+            return new IncrementalRules(
+                DecimalMath.NormalizeWhole(copy.BaseClickPower),
+                DecimalMath.NormalizeWhole(copy.GoalAmount),
+                copy.MaxOfflineSeconds,
+                DecimalMath.NormalizeWhole(copy.MaxAmount),
+                copy.MaxOwned,
+                fingerprint,
+                facilities,
+                upgrades);
+        }
     }
 }

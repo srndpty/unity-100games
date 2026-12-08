@@ -34,9 +34,9 @@ dev capture 078  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 - 採用型は C# の `decimal` とし、Core では `float` / `double` / `Math.Pow` を一切使用しない。
 - 残高・累計生産量・価格はすべて **整数 `decimal`** とし、上限 `MaxAmount = 10^21`（10 垓）で飽和加算・飽和乗算する。
-- 固定刻みは `60` Tick/秒。1 Tick の自動生産端数は **分母 `60` の整数 `decimal` 剰余（`0..59`）** で保持する。これにより、オンライン 60 秒放置（3,600 Tick）とオフライン 60 秒放置の生産量が誤差ゼロで完全一致する。
+- 固定刻みは `60` Tick/秒。1 Tick の自動生産端数は **分母 `60` の整数 `decimal` 剰余（`0..59`）** で保持する。オフライン進行中に目標生産量へ到達した場合も同じ Tick 位置で生産を停止するため、オンライン放置とオフライン放置の生産量・残高・剰余が誤差ゼロで完全一致する。
 - 施設価格は漸化式 `Ceiling(cost * GrowthNum / GrowthDen)`（既定 `115 / 100`）で決定論的に算出する。
-- 短縮表示（`K` / `M` / `B` / `T` / `Qa` / `Qi` / `Sx`）は小数第 2 位で **切り捨て** 表示し、「表示上は買えるのに買えない」を防ぐ。
+- 短縮表示（`K` / `M` / `B` / `T` / `Qa` / `Qi` / `Sx`）は小数第 2 位で切り捨て表示する。実際の購入可否は短縮文字列ではなく厳密な整数 `decimal` 残高で判定し、HUD の色とボタン状態で明示する。
 
 ### 2. 施設 5 種・強化 10 種・目標
 
@@ -46,7 +46,8 @@ dev capture 078  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 ### 3. 経過時間保存とオフライン進行
 
-- セーブは `com.games100.save-text`（`SaveLines` ＋ `FileSaveStore`）による 1 枠テキスト保存。`last_saved_utc`（UTC Unix 秒）を含む全状態を 1 対 1 の整数文字列で保存し、チェックサム・ルール指紋・不変条件（`balance <= total_produced` 等）を検証する。
+- セーブは `com.games100.save-text`（`SaveLines` ＋ `FileSaveStore`）による 1 枠テキスト保存。`last_saved_utc`（UTC Unix 秒）を含む全状態を 1 対 1 の整数文字列で保存し、チェックサム・ルール指紋・不変条件（`balance <= total_produced` および未飽和時の購入費用保存則 `total_produced == balance + 施設購入費 + 強化購入費`）を検証する。
+- 通常セーブ・オフライン精算とも候補状態にタイムスタンプを刻んで永続化し、書き込み成功後にのみメモリ上の保存時刻を確定する。オートセーブ失敗時は 10 秒周期を維持して毎 Tick リトライを防ぎ、結果画面での保存失敗時は画面上から再保存できる。
 - `delta = nowUtcSeconds - lastSavedUtcSeconds` に対し：
   - `delta < 0`（負の経過時間）：**拒否**。生産量・残高・`last_saved_utc` を一切変更せず警告バナーを表示（時計を巻き戻してから戻す二重取りを防止）。
   - `delta > MaxOfflineSeconds`（既定 24 時間 = 86,400 秒）：上限でクランプして計上。
@@ -62,8 +63,8 @@ dev capture 078  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 | 種類 | 場所 | 実行方法 | 件数 |
 |---|---|---|---|
-| Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 078` / `dev test 078 -Unity` | 14 |
-| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 7 |
+| Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 078` / `dev test 078 -Unity` | 17 |
+| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 10 |
 | Editor EditMode (Mono) | `Assets/Tests/Editor/` | `dev test 078 -Unity` | 3 |
 | 共通パッケージ (SaveText / TileMotion) | `packages/` | `dev test 078 -Unity` | 31 |
 | Unity PlayMode (実シーン + EvidencePublisher) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 20 |

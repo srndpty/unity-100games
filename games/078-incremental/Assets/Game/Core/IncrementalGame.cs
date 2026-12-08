@@ -51,21 +51,23 @@ namespace Game.Core
         private readonly bool[] _upgrades;
 
         public IncrementalGame(IncrementalConfig config, long initialUtcSeconds)
+            : this(IncrementalRules.From(config), initialUtcSeconds)
         {
-            if (config == null) { throw new ArgumentNullException(nameof(config)); }
+        }
+
+        public IncrementalGame(IncrementalRules rules, long initialUtcSeconds)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
             if (initialUtcSeconds < 0) { throw new ArgumentOutOfRangeException(nameof(initialUtcSeconds), "UTC 秒は 0 以上である必要があります。"); }
 
-            config.Validate();
-            Config = config;
-            Fingerprint = config.ComputeFingerprint();
+            Rules = rules;
             _owned = new int[IncrementalConfig.FacilityCount];
             _upgrades = new bool[IncrementalConfig.UpgradeCount];
             LastSavedUtcSeconds = initialUtcSeconds;
         }
 
         private IncrementalGame(
-            IncrementalConfig config,
-            uint fingerprint,
+            IncrementalRules rules,
             decimal balance,
             decimal totalProduced,
             decimal productionRemainder,
@@ -77,8 +79,7 @@ namespace Game.Core
             int[] owned,
             bool[] upgrades)
         {
-            Config = config;
-            Fingerprint = fingerprint;
+            Rules = rules;
             Balance = DecimalMath.NormalizeWhole(balance);
             TotalProduced = DecimalMath.NormalizeWhole(totalProduced);
             ProductionRemainder = DecimalMath.NormalizeWhole(productionRemainder);
@@ -91,8 +92,8 @@ namespace Game.Core
             _upgrades = upgrades;
         }
 
-        public IncrementalConfig Config { get; }
-        public uint Fingerprint { get; }
+        public IncrementalRules Rules { get; }
+        public uint Fingerprint => Rules.Fingerprint;
         public decimal Balance { get; private set; }
         public decimal TotalProduced { get; private set; }
         public decimal ProductionRemainder { get; private set; }
@@ -134,12 +135,12 @@ namespace Game.Core
 
         public decimal ClickPower()
         {
-            var power = Config.BaseClickPower;
+            var power = Rules.BaseClickPower;
             for (var i = 0; i < _upgrades.Length; i++)
             {
-                if (_upgrades[i] && Config.Upgrades[i].Kind == UpgradeKind.ClickMultiplier)
+                if (_upgrades[i] && Rules.UpgradeAt(i).Kind == UpgradeKind.ClickMultiplier)
                 {
-                    power = DecimalMath.SaturatingMultiply(power, Config.Upgrades[i].Value, Config.MaxAmount);
+                    power = DecimalMath.SaturatingMultiply(power, Rules.UpgradeAt(i).Value, Rules.MaxAmount);
                 }
             }
 
@@ -149,12 +150,13 @@ namespace Game.Core
         public decimal FacilityUnitRate(int index)
         {
             if (index < 0 || index >= _owned.Length) { throw new ArgumentOutOfRangeException(nameof(index)); }
-            var rate = Config.Facilities[index].BaseRatePerSecond;
+            var rate = Rules.FacilityAt(index).BaseRatePerSecond;
             for (var i = 0; i < _upgrades.Length; i++)
             {
-                if (_upgrades[i] && Config.Upgrades[i].Kind == UpgradeKind.FacilityMultiplier && Config.Upgrades[i].TargetFacilityIndex == index)
+                var u = Rules.UpgradeAt(i);
+                if (_upgrades[i] && u.Kind == UpgradeKind.FacilityMultiplier && u.TargetFacilityIndex == index)
                 {
-                    rate = DecimalMath.SaturatingMultiply(rate, Config.Upgrades[i].Value, Config.MaxAmount);
+                    rate = DecimalMath.SaturatingMultiply(rate, u.Value, Rules.MaxAmount);
                 }
             }
 
@@ -167,8 +169,8 @@ namespace Game.Core
             for (var i = 0; i < _owned.Length; i++)
             {
                 if (_owned[i] == 0) { continue; }
-                var facilityRate = DecimalMath.SaturatingMultiply(FacilityUnitRate(i), _owned[i], Config.MaxAmount);
-                sum = DecimalMath.SaturatingAdd(sum, facilityRate, Config.MaxAmount);
+                var facilityRate = DecimalMath.SaturatingMultiply(FacilityUnitRate(i), _owned[i], Rules.MaxAmount);
+                sum = DecimalMath.SaturatingAdd(sum, facilityRate, Rules.MaxAmount);
             }
 
             if (sum == 0m) { return 0m; }
@@ -178,34 +180,28 @@ namespace Game.Core
             for (var i = 0; i < _upgrades.Length; i++)
             {
                 if (!_upgrades[i]) { continue; }
-                var u = Config.Upgrades[i];
+                var u = Rules.UpgradeAt(i);
                 if (u.Kind == UpgradeKind.GlobalAddPercent)
                 {
                     addPercent += u.Value;
                 }
                 else if (u.Kind == UpgradeKind.GlobalMultiplier)
                 {
-                    multiplier = DecimalMath.SaturatingMultiply(multiplier, u.Value, Config.MaxAmount);
+                    multiplier = DecimalMath.SaturatingMultiply(multiplier, u.Value, Rules.MaxAmount);
                 }
             }
 
             if (addPercent > 0)
             {
-                // 整数演算：(sum * (100 + addPercent)) / 100 の切り捨て
+                // MaxAmount <= 10^21 かつ 100 + addPercent <= 10,100 のため中間積は最大 1.01×10^25 < decimal.MaxValue (7.92×10^28)
                 var num = 100m + addPercent;
-                if (sum > Config.MaxAmount / num)
-                {
-                    sum = DecimalMath.SaturatingMultiply(decimal.Truncate(sum / 100m), num, Config.MaxAmount);
-                }
-                else
-                {
-                    sum = DecimalMath.NormalizeWhole(decimal.Truncate(sum * num / 100m));
-                }
+                var boosted = decimal.Truncate(sum * num / 100m);
+                sum = DecimalMath.NormalizeWhole(boosted > Rules.MaxAmount ? Rules.MaxAmount : boosted);
             }
 
             if (multiplier > 1m)
             {
-                sum = DecimalMath.SaturatingMultiply(sum, multiplier, Config.MaxAmount);
+                sum = DecimalMath.SaturatingMultiply(sum, multiplier, Rules.MaxAmount);
             }
 
             return sum;
@@ -214,14 +210,14 @@ namespace Game.Core
         public decimal FacilityCost(int index)
         {
             if (index < 0 || index >= _owned.Length) { throw new ArgumentOutOfRangeException(nameof(index)); }
-            var def = Config.Facilities[index];
-            return DecimalMath.ComputeFacilityCost(def.BaseCost, def.GrowthNum, def.GrowthDen, _owned[index], Config.MaxAmount);
+            var def = Rules.FacilityAt(index);
+            return DecimalMath.ComputeFacilityCost(def.BaseCost, def.GrowthNum, def.GrowthDen, _owned[index], Rules.MaxAmount);
         }
 
         public bool IsUpgradeUnlocked(int index)
         {
             if (index < 0 || index >= _upgrades.Length) { return false; }
-            var u = Config.Upgrades[index];
+            var u = Rules.UpgradeAt(index);
             if (u.RequiredFacilityOwned <= 0 || u.TargetFacilityIndex < 0) { return true; }
             return _owned[u.TargetFacilityIndex] >= u.RequiredFacilityOwned;
         }
@@ -230,7 +226,7 @@ namespace Game.Core
         {
             if (IsGoalReached) { return RefusalReason.GoalAlreadyReached; }
             if (index < 0 || index >= _owned.Length) { return RefusalReason.InvalidIndex; }
-            if (_owned[index] >= Config.MaxOwned) { return RefusalReason.MaxOwnedReached; }
+            if (_owned[index] >= Rules.MaxOwned) { return RefusalReason.MaxOwnedReached; }
             if (Balance < FacilityCost(index)) { return RefusalReason.InsufficientFunds; }
             return RefusalReason.None;
         }
@@ -252,7 +248,7 @@ namespace Game.Core
             if (index < 0 || index >= _upgrades.Length) { return RefusalReason.InvalidIndex; }
             if (_upgrades[index]) { return RefusalReason.AlreadyPurchased; }
             if (!IsUpgradeUnlocked(index)) { return RefusalReason.LockedUpgrade; }
-            if (Balance < Config.Upgrades[index].Cost) { return RefusalReason.InsufficientFunds; }
+            if (Balance < Rules.UpgradeAt(index).Cost) { return RefusalReason.InsufficientFunds; }
             return RefusalReason.None;
         }
 
@@ -261,7 +257,7 @@ namespace Game.Core
             var refusal = CanBuyUpgrade(index);
             if (refusal != RefusalReason.None) { return refusal; }
 
-            Balance = DecimalMath.NormalizeWhole(Balance - Config.Upgrades[index].Cost);
+            Balance = DecimalMath.NormalizeWhole(Balance - Rules.UpgradeAt(index).Cost);
             _upgrades[index] = true;
             return RefusalReason.None;
         }
@@ -287,7 +283,6 @@ namespace Game.Core
             var rate = CurrentRatePerSecond();
             if (rate == 0m) { return 0m; }
 
-            // rate <= MaxAmount かつ MaxAmount + 60 <= decimal.MaxValue なので加算は安全
             var numerator = ProductionRemainder + rate;
             var gain = DecimalMath.NormalizeWhole(decimal.Truncate(numerator / IncrementalConfig.TickRate));
             ProductionRemainder = DecimalMath.NormalizeWhole(numerator - gain * IncrementalConfig.TickRate);
@@ -302,6 +297,7 @@ namespace Game.Core
         /// <summary>
         /// 経過時間（nowUtcSeconds - LastSavedUtcSeconds）に応じたオフライン進行を精算する。
         /// 負の経過時間は拒否し、状態と LastSavedUtcSeconds を変更しない。
+        /// オフライン中に目標生産量へ到達した場合は、オンラインと同じ Tick 位置で生産を停止する。
         /// </summary>
         public OfflineResult ApplyOffline(long nowUtcSeconds)
         {
@@ -321,22 +317,53 @@ namespace Game.Core
                 return new OfflineResult(OfflineStatus.NoElapsed, 0, 0, 0m, false);
             }
 
-            var clamped = delta > Config.MaxOfflineSeconds;
-            var applied = clamped ? Config.MaxOfflineSeconds : delta;
-            var gain = DecimalMath.SaturatingMultiply(CurrentRatePerSecond(), applied, Config.MaxAmount);
-
+            var clamped = delta > Rules.MaxOfflineSeconds;
+            var applied = clamped ? Rules.MaxOfflineSeconds : delta;
+            var rate = CurrentRatePerSecond();
             var wasGoalReached = IsGoalReached;
+
+            decimal gain;
+            long countedSeconds;
+            if (rate == 0m)
+            {
+                gain = 0m;
+                countedSeconds = applied;
+            }
+            else
+            {
+                // 目標到達までに必要な Tick 数 n_goal = ceil((60 * remainingToGoal - ProductionRemainder) / rate)
+                var remainingToGoal = Rules.GoalAmount - TotalProduced;
+                var neededNum = (remainingToGoal * IncrementalConfig.TickRate) - ProductionRemainder;
+                var goalTicks = neededNum <= 0m
+                    ? 0m
+                    : decimal.Truncate((neededNum + rate - 1m) / rate);
+                var availableTicks = (decimal)applied * IncrementalConfig.TickRate;
+
+                if (goalTicks <= availableTicks)
+                {
+                    var totalNum = ProductionRemainder + (rate * goalTicks);
+                    gain = DecimalMath.NormalizeWhole(decimal.Truncate(totalNum / IncrementalConfig.TickRate));
+                    ProductionRemainder = DecimalMath.NormalizeWhole(totalNum - gain * IncrementalConfig.TickRate);
+                    countedSeconds = (long)decimal.Truncate((goalTicks + IncrementalConfig.TickRate - 1m) / IncrementalConfig.TickRate);
+                }
+                else
+                {
+                    gain = DecimalMath.SaturatingMultiply(rate, applied, Rules.MaxAmount);
+                    countedSeconds = applied;
+                }
+            }
+
             if (gain > 0m)
             {
                 AddProduction(gain);
             }
 
-            OfflineSeconds += applied;
+            OfflineSeconds += countedSeconds;
             LastSavedUtcSeconds = nowUtcSeconds;
             return new OfflineResult(
                 clamped ? OfflineStatus.AppliedClamped : OfflineStatus.Applied,
                 delta,
-                applied,
+                countedSeconds,
                 gain,
                 !wasGoalReached && IsGoalReached);
         }
@@ -373,8 +400,7 @@ namespace Game.Core
             var upgradesCopy = new bool[_upgrades.Length];
             Array.Copy(_upgrades, upgradesCopy, _upgrades.Length);
             return new IncrementalGame(
-                Config,
-                Fingerprint,
+                Rules,
                 Balance,
                 TotalProduced,
                 ProductionRemainder,
@@ -388,7 +414,7 @@ namespace Game.Core
         }
 
         internal static IncrementalGame Restore(
-            IncrementalConfig config,
+            IncrementalRules rules,
             decimal balance,
             decimal totalProduced,
             decimal productionRemainder,
@@ -399,8 +425,7 @@ namespace Game.Core
             bool isGoalReached,
             int[] owned,
             bool[] upgrades) => new(
-                config,
-                config.ComputeFingerprint(),
+                rules,
                 balance,
                 totalProduced,
                 productionRemainder,
@@ -415,9 +440,9 @@ namespace Game.Core
         private void AddProduction(decimal gain)
         {
             if (gain <= 0m) { return; }
-            Balance = DecimalMath.SaturatingAdd(Balance, gain, Config.MaxAmount);
-            TotalProduced = DecimalMath.SaturatingAdd(TotalProduced, gain, Config.MaxAmount);
-            if (TotalProduced >= Config.GoalAmount)
+            Balance = DecimalMath.SaturatingAdd(Balance, gain, Rules.MaxAmount);
+            TotalProduced = DecimalMath.SaturatingAdd(TotalProduced, gain, Rules.MaxAmount);
+            if (TotalProduced >= Rules.GoalAmount)
             {
                 IsGoalReached = true;
             }
