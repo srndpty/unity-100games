@@ -115,6 +115,55 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void ARouteEnteredAndPassedInOneTickLeavesTheSignal()
+        {
+            // 350 m/Tick（設定で許す速さ）なら、W>-A1 の最初のセクション A.W（100 m）に入って抜けるまでが 1 Tick で済む
+            var config = TestKit.Config(TestKit.Eastbound("1"), TestKit.Eastbound("2", 1));
+            config.TrainSpeed = 350_000;
+            var run = new RailRun(config, TestKit.Layout, 1);
+            run.Step();
+            var signal = TestKit.Signal("W>");
+            Assert.That(run.Approaching(signal), Is.EqualTo(0));
+            Assert.That(run.SetRoute(TestKit.Route("W>-A1")).Result, Is.EqualTo(RouteResult.Set));
+            run.Step();
+            TestKit.AssertInvariants(run);
+            Assert.That(run.Events.Any(e => e.Kind == RailEventKind.Released && e.Value == TestKit.Section("A.W")), Is.True, "A.W に入って同じ Tick に抜けた");
+            Assert.That(run.AspectOf(signal), Is.EqualTo(Aspect.Stop), "通り抜けた進路は信号から外れる");
+            Assert.That(run.RouteSetAt(signal), Is.EqualTo(-1));
+            Assert.That(run.Cancel(0), Is.EqualTo(CancelResult.Nothing), "通り抜けた進路は取り消せない");
+
+            run.Step();
+            TestKit.AssertInvariants(run);
+            Assert.That(run.Approaching(signal), Is.EqualTo(1), "後ろの列車が入線した");
+            Assert.That(run.SetRoute(TestKit.Route("W>-A2")).Result, Is.EqualTo(RouteResult.Set), "同じ信号から次の進路を設定できる");
+        }
+
+        [Test]
+        public void AnEnteredItineraryKeepsItsRestUntilTheNextStation()
+        {
+            var run = new RailRun(TestKit.Config(TestKit.Eastbound("1")), TestKit.Layout, 1);
+            Assert.That(TestKit.Drive(run, TestKit.Plan((0, "W>-A1")), 200, r => r.TrainAt(0).AtStop), Is.True);
+            Assert.That(run.Dispatch(0, Itinerary("A1E", "B1")).Result, Is.EqualTo(RouteResult.Set));
+            for (var i = 0; i < 200 && run.RouteSetAt(TestKit.Signal("A1E")) >= 0; i++) { run.Step(); }
+            Assert.That(run.RouteSetAt(TestKit.Signal("A1E")), Is.EqualTo(-1), "行程の最初の進路に入った");
+            var middle = TestKit.Signal("L1E");
+            Assert.That(run.RouteSetAt(middle), Is.EqualTo(TestKit.Route("L1E-B1")));
+
+            Assert.That(run.Cancel(0), Is.EqualTo(CancelResult.Nothing), "入った行程の残り（単線の中間から先）は取り消せない");
+            Assert.That(run.RouteSetAt(middle), Is.EqualTo(TestKit.Route("L1E-B1")));
+            Assert.That(run.OwnerOf(TestKit.Section("B1")), Is.EqualTo(0));
+            TestKit.AssertInvariants(run);
+
+            // 次の駅から先に開いた、まだ入っていない行程は取り消せる
+            Assert.That(run.Dispatch(0, Itinerary("B1E", "C1")).Result, Is.EqualTo(RouteResult.Set));
+            Assert.That(run.Cancel(0), Is.EqualTo(CancelResult.Route));
+            Assert.That(run.OwnerOf(TestKit.Section("C1")), Is.EqualTo(-1));
+            Assert.That(run.RouteSetAt(middle), Is.EqualTo(TestKit.Route("L1E-B1")));
+            Assert.That(run.OwnerOf(TestKit.Section("B1")), Is.EqualTo(0));
+            TestKit.AssertInvariants(run);
+        }
+
+        [Test]
         public void BookingIsOnePerTrainReplacedAndCancelled()
         {
             var run = BookedBehindFirstTrain();

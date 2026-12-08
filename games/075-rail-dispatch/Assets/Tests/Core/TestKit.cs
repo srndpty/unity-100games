@@ -145,6 +145,7 @@ namespace Game.Core.Tests
 
         /// <summary>
         /// 不変条件：持ち主の表と列車の道筋が一致し、2 つの列車の体が同じセクションに重ならない。進行の信号には設定済みの進路がある。
+        /// 進路の持ち主（設定済みの進路は未進入で道筋の先にある・単線の向き・予約の始まり）は Core の <see cref="RailRun.Violations"/> で見る。
         /// </summary>
         public static void AssertInvariants(RailRun run)
         {
@@ -171,6 +172,9 @@ namespace Game.Core.Tests
             {
                 Assert.That(run.AspectOf(signal) == Aspect.Proceed, Is.EqualTo(run.RouteSetAt(signal) >= 0));
             }
+
+            var violations = run.Violations();
+            Assert.That(violations, Is.Empty, $"Tick {run.Tick}：{string.Join(" / ", violations)}");
         }
 
         /// <summary>進路が単線の中間の信号で終わるなら、その先の進路のどれかの全てのセクションが空いていて、反対向きの持ち主がいない。</summary>

@@ -7,7 +7,7 @@ namespace Game.Core
 {
     /// <summary>
     /// 1 試合（1 つの時刻表を 1 つのシードで走らせる）。1 Tick ＝ ゲームの 1 秒。
-    /// <see cref="Step"/> の順序：入線 → 列車ごと（番号の順）に発車・移動・区分解放・到着 → 列車が入った進路を信号から外す → 予約の再評価（列車の番号順）
+    /// <see cref="Step"/> の順序：入線 → 列車ごと（番号の順）に発車・移動・入った進路を信号から外す・区分解放・到着 → 予約の再評価（列車の番号順）
     /// → 立ち往生の検出 → 終わりの判定。解放された Tick に予約の行程が開通し、その Tick の終わりには信号が進行になる。
     /// 進路の設定・取り消しは Tick の間に受け付ける（連動の規則は <see cref="RailRun"/> の Interlocking.cs）。
     /// </summary>
@@ -21,6 +21,8 @@ namespace Game.Core
         private readonly Train[] _trains;
         private readonly int[] _owner;
         private readonly int[] _booked;
+        private readonly int[] _enteredGroup;
+        private int _nextGroup;
         private readonly List<ActiveRoute> _active = new();
         private readonly List<RailEvent> _events = new();
         private readonly int[] _portals = new int[2];
@@ -41,6 +43,8 @@ namespace Game.Core
             _trains = new Train[_config.Schedules.Length];
             _booked = new int[_trains.Length];
             for (var i = 0; i < _booked.Length; i++) { _booked[i] = -1; }
+            _enteredGroup = new int[_trains.Length];
+            for (var i = 0; i < _enteredGroup.Length; i++) { _enteredGroup[i] = -1; }
             for (var t = 0; t < _trains.Length; t++)
             {
                 var schedule = _config.Schedules[t];
@@ -176,6 +180,24 @@ namespace Game.Core
         }
 
         /// <summary>
+        /// まだ数えていない遅れの下限（秒）：退場していない列車ごとに、次に数える予定（次の停車の発、停車が残っていなければ退場）を今の時刻が過ぎた分。
+        /// その発車・退場はまだ起きていないので、終わったときの遅れの合計は少なくとも <see cref="TotalDelay"/> ＋ これ（運行中の画面の見込みに使う。採点は変えない）。
+        /// </summary>
+        public long PendingDelay()
+        {
+            long total = 0;
+            foreach (var train in _trains)
+            {
+                if (train.Phase == TrainPhase.Exited) { continue; }
+                var stops = train.Schedule.Stops;
+                var due = train.NextStop < stops.Length ? stops[train.NextStop].Depart : train.Schedule.ExitTime;
+                total += Math.Max(0, Tick - due);
+            }
+
+            return total;
+        }
+
+        /// <summary>
         /// 列車の今の遅れ（秒）：次の予定（停車中なら発、走行中・入線前なら次の着、残りが退場なら退場）を今の時刻が過ぎた分。退場した列車は 0。
         /// </summary>
         public int CurrentLateness(int index)
@@ -200,7 +222,6 @@ namespace Game.Core
 
             foreach (var train in _trains) { TryEnter(train); }
             foreach (var train in _trains) { Advance(train); }
-            DropEnteredRoutes();
             ReevaluateBookings();
             DetectDeadlock();
             if (Status != RunStatus.Running) { return; }
@@ -228,11 +249,13 @@ namespace Game.Core
             hash.Mix((int)Status);
             foreach (var owner in _owner) { hash.Mix(owner); }
             foreach (var booked in _booked) { hash.Mix(booked); }
+            foreach (var group in _enteredGroup) { hash.Mix(group); }
             hash.Mix(_active.Count);
             foreach (var active in _active)
             {
                 hash.Mix(active.Route);
                 hash.Mix(active.Train);
+                hash.Mix(active.Group);
             }
 
             foreach (var train in _trains)
@@ -252,6 +275,69 @@ namespace Game.Core
 
             foreach (var stuck in _stuck) { hash.Mix(stuck); }
             return hash.Value;
+        }
+
+        /// <summary>
+        /// 進路の持ち主の不変条件の破れ（テスト用。空なら成り立つ）：持ち主の表と道筋が一致する（表の持ち主の道筋にそのセクションがあり、道筋のセクションの持ち主は自分）、
+        /// 設定済みの進路は列車がまだ入っておらず、全てのセクションがその列車の道筋の終わりの方に並ぶ、1 つの信号に進路は 1 つ、
+        /// 単線区間を持つ列車の向きはそろう、予約の行程はその列車の前の信号から始まる。
+        /// </summary>
+        internal List<string> Violations()
+        {
+            var found = new List<string>();
+            for (var s = 0; s < _owner.Length; s++)
+            {
+                var owner = _owner[s];
+                if (owner >= 0 && !_trains[owner].Path.Contains(s)) { found.Add($"{Layout.SectionAt(s).Name} の持ち主 {owner} の道筋にそのセクションがない"); }
+            }
+
+            foreach (var train in _trains)
+            {
+                var seen = new HashSet<int>();
+                foreach (var section in train.Path)
+                {
+                    if (!seen.Add(section)) { found.Add($"列車 {train.Index} の道筋に {Layout.SectionAt(section).Name} が 2 度ある"); }
+                    if (_owner[section] != train.Index) { found.Add($"列車 {train.Index} の道筋の {Layout.SectionAt(section).Name} の持ち主が {_owner[section]}"); }
+                }
+            }
+
+            var signals = new HashSet<int>();
+            foreach (var active in _active)
+            {
+                var route = Layout.RouteAt(active.Route);
+                var train = _trains[active.Train];
+                if (!signals.Add(route.From)) { found.Add($"信号 {Layout.SignalAt(route.From).Name} に進路が 2 つある"); }
+                if (train.Phase != TrainPhase.Running) { found.Add($"進路 {route.Name} の列車 {active.Train} が線路の上にいない"); continue; }
+                if (IsOccupied(route.Sections[0])) { found.Add($"進路 {route.Name} に列車 {active.Train} がもう入っている"); }
+                var start = train.Path.IndexOf(route.Sections[0]);
+                if (start <= HeadIndex(train) || start + route.Sections.Count > train.Path.Count)
+                {
+                    found.Add($"進路 {route.Name} が列車 {active.Train} の道筋の先にない");
+                    continue;
+                }
+
+                for (var i = 0; i < route.Sections.Count; i++)
+                {
+                    if (train.Path[start + i] != route.Sections[i]) { found.Add($"進路 {route.Name} のセクションが列車 {active.Train} の道筋と食い違う"); }
+                }
+            }
+
+            var groupHeading = new Dictionary<int, Heading>();
+            for (var s = 0; s < _owner.Length; s++)
+            {
+                var group = Layout.SectionAt(s).Group;
+                if (group < 0 || _owner[s] < 0) { continue; }
+                var heading = _trains[_owner[s]].Heading;
+                if (groupHeading.TryGetValue(group, out var other) && other != heading) { found.Add($"単線区間 {group} に向きの違う列車がいる"); }
+                groupHeading[group] = heading;
+            }
+
+            for (var t = 0; t < _booked.Length; t++)
+            {
+                if (_booked[t] >= 0 && SignalAhead(t) != Layout.ItineraryAt(_booked[t]).From) { found.Add($"列車 {t} の予約が前の信号から始まらない"); }
+            }
+
+            return found;
         }
 
         private static int FindPortal(TrackLayout layout, Heading outward)
@@ -301,6 +387,7 @@ namespace Game.Core
             var stopPoint = StopPoint(train);
             if (stopPoint >= 0) { limit = Math.Min(limit, stopPoint); }
             train.Head = Math.Min(train.Head + _config.TrainSpeed, limit);
+            DropEnteredRoutes(train);
             ReleaseBehind(train);
 
             if (stopPoint >= 0 && train.Head == StopPoint(train))
@@ -426,18 +513,21 @@ namespace Game.Core
             _events.Add(new RailEvent(RailEventKind.Deadlock, -1, _stuck.Length));
         }
 
-        /// <summary>設定済みで列車がまだ入っていない進路。</summary>
+        /// <summary>設定済みで列車がまだ入っていない進路。<see cref="Group"/> は一度に開いた組（行程・急ぎで先に開いた所・1 本の進路）の番号。</summary>
         private readonly struct ActiveRoute
         {
-            public ActiveRoute(int route, int train)
+            public ActiveRoute(int route, int train, int group)
             {
                 Route = route;
                 Train = train;
+                Group = group;
             }
 
             public int Route { get; }
 
             public int Train { get; }
+
+            public int Group { get; }
         }
     }
 }

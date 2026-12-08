@@ -14,7 +14,7 @@ namespace Game.Core
         public RouteAnswer SetRoute(int route)
         {
             var answer = CheckRoute(route);
-            if (answer.Result == RouteResult.Set) { Apply(route, answer.Train, false); }
+            if (answer.Result == RouteResult.Set) { Apply(route, answer.Train, false, _nextGroup++); }
             return answer;
         }
 
@@ -41,7 +41,8 @@ namespace Game.Core
             if (answer.Result == RouteResult.Set)
             {
                 DropBooking(train);
-                foreach (var route in Layout.ItineraryAt(itinerary).Routes) { Apply(route, train, false); }
+                var group = _nextGroup++;
+                foreach (var route in Layout.ItineraryAt(itinerary).Routes) { Apply(route, train, false, group); }
                 return answer;
             }
 
@@ -50,10 +51,11 @@ namespace Game.Core
             var advanced = 0;
             if (rush)
             {
+                var group = _nextGroup++;
                 foreach (var route in definition.Routes)
                 {
                     if (Conflict(Layout.RouteAt(route), train).Result != RouteResult.Set) { break; }
-                    Apply(route, train, false);
+                    Apply(route, train, false, group);
                     advanced++;
                 }
             }
@@ -84,7 +86,10 @@ namespace Game.Core
         /// <summary>列車の予約の行程。なければ -1。</summary>
         public int BookingOf(int train) => _booked[train];
 
-        /// <summary>列車の予約、なければ設定済みで列車がまだ入っていない進路（道筋の後ろから全て）を取り消す。</summary>
+        /// <summary>
+        /// 列車の予約、なければ設定済みで列車がまだ入っていない進路（道筋の後ろから全て）を取り消す。
+        /// 一度に開いた組（行程・急ぎで先に開いた所）は、列車がその最初の進路に入ったら残りも取り消せない（入った列車を組の終わりまで運ぶ）。
+        /// </summary>
         public CancelResult Cancel(int train)
         {
             if (Status != RunStatus.Running) { return CancelResult.NotRunning; }
@@ -107,7 +112,7 @@ namespace Game.Core
                     if (_active[i].Train == train && t.Path[t.Path.Count - 1] == r.Sections[r.Sections.Count - 1]) { index = i; }
                 }
 
-                if (index < 0) { break; }
+                if (index < 0 || _active[index].Group == _enteredGroup[train]) { break; }
                 var route = Layout.RouteAt(_active[index].Route);
                 t.Path.RemoveRange(t.Path.Count - route.Sections.Count, route.Sections.Count);
                 foreach (var section in route.Sections) { _owner[section] = -1; }
@@ -180,7 +185,7 @@ namespace Game.Core
             return new RouteAnswer(RouteResult.Set, -1, train);
         }
 
-        private void Apply(int route, int train, bool fromBooking)
+        private void Apply(int route, int train, bool fromBooking, int group)
         {
             var definition = Layout.RouteAt(route);
             foreach (var section in definition.Sections)
@@ -189,7 +194,7 @@ namespace Game.Core
                 _trains[train].Path.Add(section);
             }
 
-            _active.Add(new ActiveRoute(route, train));
+            _active.Add(new ActiveRoute(route, train, group));
             Version++;
             _events.Add(new RailEvent(RailEventKind.RouteSet, train, route, fromBooking));
         }
@@ -211,13 +216,17 @@ namespace Game.Core
             return -1;
         }
 
-        /// <summary>列車の体が最初のセクションに入った進路は、信号から外す（信号は停止に戻る）。</summary>
-        private void DropEnteredRoutes()
+        /// <summary>
+        /// 列車の先頭が最初のセクションに入った進路を信号から外し（信号は停止に戻る）、その組を取り消せない組にする。
+        /// 移動の直後・区分解放の前に呼ぶ：速い列車が 1 Tick で最初のセクションに入って抜けても、解放の前なら体がかかっている。
+        /// </summary>
+        private void DropEnteredRoutes(Train train)
         {
             for (var i = _active.Count - 1; i >= 0; i--)
             {
-                var first = Layout.RouteAt(_active[i].Route).Sections[0];
-                if (IsOccupied(first)) { _active.RemoveAt(i); }
+                if (_active[i].Train != train.Index || !IsOccupied(Layout.RouteAt(_active[i].Route).Sections[0])) { continue; }
+                _enteredGroup[train.Index] = _active[i].Group;
+                _active.RemoveAt(i);
             }
         }
 
@@ -236,7 +245,8 @@ namespace Game.Core
 
                 if (CheckItinerary(train, itinerary).Result != RouteResult.Set) { continue; }
                 _booked[train] = -1;
-                foreach (var route in Layout.ItineraryAt(itinerary).Routes) { Apply(route, train, true); }
+                var group = _nextGroup++;
+                foreach (var route in Layout.ItineraryAt(itinerary).Routes) { Apply(route, train, true, group); }
             }
         }
     }

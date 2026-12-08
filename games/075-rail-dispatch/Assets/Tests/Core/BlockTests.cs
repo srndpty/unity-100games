@@ -125,13 +125,21 @@ namespace Game.Core.Tests
             Assert.That(run.OwnerOf(TestKit.Section("WP")), Is.EqualTo(released ? -1 : 0));
         }
 
-        [Test]
-        public void RandomDispatchingNeverPutsTwoTrainsInOneSection()
+        /// <summary>
+        /// 乱択の運転（進路・行程・急ぎ・取り消し）の全 Tick で不変条件を見る。既定の長さと速さに加え、設定の境界
+        /// （列車の長さ 1 mm と番線の長さちょうど、速さの上限、1 Tick に分岐器や番線を通り抜ける速さ）でも回す。
+        /// </summary>
+        [TestCase(200_000, 20_000)]
+        [TestCase(250_000, 350_000)]
+        [TestCase(250_000, RailConfig.MaxSpeed)]
+        [TestCase(1, RailConfig.MaxSpeed)]
+        [TestCase(100_000, 99_999)]
+        public void RandomDispatchingNeverPutsTwoTrainsInOneSection(int length, int speed)
         {
             var outcomes = new Dictionary<RunStatus, int>();
             for (var seed = 1; seed <= 40; seed++)
             {
-                var run = new RailRun(new RailConfig(), TestKit.Layout, seed);
+                var run = new RailRun(new RailConfig { TrainLength = length, TrainSpeed = speed }, TestKit.Layout, seed);
                 var random = new RandomSeries(seed * 31);
                 for (var tick = 0; tick < 4000 && run.Status == RunStatus.Running; tick++)
                 {

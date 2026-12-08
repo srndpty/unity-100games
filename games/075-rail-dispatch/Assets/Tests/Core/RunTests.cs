@@ -72,6 +72,29 @@ namespace Game.Core.Tests
             TestContext.WriteLine($"遅れの合計 {expected} 秒・星 {grade.Stars}");
         }
 
+        [Test]
+        public void PendingDelayIsALowerBoundOfTheFinalDelay()
+        {
+            // 360 秒まで誰にも指示しない：列車 1 は A の発（60）を 300 秒過ぎても発てず、まだ数えていない遅れとして見える
+            var run = new RailRun(TestKit.Config(), TestKit.Layout, 3);
+            var bounds = new List<(int Tick, long Bound)>();
+            while (run.Status == RunStatus.Running && run.Tick < 5000)
+            {
+                if (run.Tick >= 360) { TestKit.DispatchSafely(run); }
+                run.Step();
+                bounds.Add((run.Tick, run.TotalDelay() + run.PendingDelay()));
+                if (run.Tick == 360)
+                {
+                    Assert.That(run.TotalDelay(), Is.EqualTo(0), "まだ誰も発っていない");
+                    Assert.That(run.PendingDelay(), Is.GreaterThanOrEqualTo(300));
+                }
+            }
+
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Won));
+            Assert.That(run.PendingDelay(), Is.EqualTo(0), "全て退場したら残りはない");
+            foreach (var (tick, bound) in bounds) { Assert.That(bound, Is.LessThanOrEqualTo(run.TotalDelay()), $"Tick {tick} の見込みは最後の遅れを超えない"); }
+        }
+
         [TestCase(0, 3)]
         [TestCase(60, 3)]
         [TestCase(61, 2)]
@@ -167,6 +190,6 @@ namespace Game.Core.Tests
         }
 
         /// <summary>シード 7・安全な貪欲の運転で完走したときの最終ハッシュ。</summary>
-        private const uint FixedHash = 2288563745;
+        private const uint FixedHash = 3961780918;
     }
 }

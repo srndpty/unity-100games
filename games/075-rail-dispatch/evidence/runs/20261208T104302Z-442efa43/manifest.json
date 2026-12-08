@@ -2,9 +2,9 @@
     "Product": "TansenDispatch",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "b562165a1b25434aa1a49a4d1e3ba551",
+    "BuildGuid": "007c970d11cd4db0826fb248da5e0c79",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-08T04:10:48.7198805Z",
+    "CapturedAtUtc": "2026-12-08T10:43:01.5318212Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -57,12 +57,12 @@
         },
         {
             "File": "08_opened.jpg",
-            "Sha256": "28385992ff40c1e097c3ba3d69fd6d63febbfc417f1fce371e5e413fa37f3fbe",
+            "Sha256": "5cf0ba45401d46473dbe2eca8509f1f8297d609a2fe8de68c34a4b26b55df51d",
             "Note": "対向の列車が単線を抜けて線路が空いた Tick に、予約が一度に開通する (seed=7501, tick=1230, delay=11)"
         },
         {
             "File": "09_departed.jpg",
-            "Sha256": "a5516dda3a4d0dbc13eb9fd9ce579df49d4018daacf0730634dd4e605907a520",
+            "Sha256": "d3880e8b37a5cf5ff2e2723dd34a04e89d69be9d7ed31ab0cebb57bdd40f2c56",
             "Note": "行き違いの後、待っていた列車が単線へ発つ（対向の列車は番線に残る） (seed=7501, tick=1243, delay=402)"
         },
         {
@@ -72,12 +72,12 @@
         },
         {
             "File": "11_rush.jpg",
-            "Sha256": "fb7f3f711cde5d3c13d08f696587f7eaf3afc06a1632d8e6955ae4f6dac11235",
+            "Sha256": "9acd61ae1ba1a6d45f57f97f736646542dead213ca59087ef65582b87107e254",
             "Note": "D 駅が 2 本で埋まったまま、Shift の急ぎで列車 3 を単線の途中まで進める (seed=7501, tick=1060, delay=5)"
         },
         {
             "File": "12_result_deadlock.jpg",
-            "Sha256": "b2e18e9539a8312b4b5771d23ed7d33f8fa4e3934c5584c6e9d99b1bdaa0a7e4",
+            "Sha256": "9f4041717afb3de91df4593bc066c30d7a7e3cb512bb31fcdc7e2405686b76e9",
             "Note": "立ち往生（デッドロック）の敗北。関わる列車と理由が出る (seed=7501, tick=1140, delay=6)"
         }
     ]

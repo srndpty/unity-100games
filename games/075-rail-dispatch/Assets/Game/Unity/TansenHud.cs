@@ -611,11 +611,11 @@ namespace Game.Unity
             _halt.Visible = flow.Screen == FlowScreen.Running;
             _halt.Label.text = flow.Halted ? "▶ 時計を動かす" : "■ 時計を止める";
             _halt.On = flow.Halted;
-            var total = run.TotalDelay();
-            var stars = Grade.StarsFor(total, run.Config);
+            // 星は見込み（確定 ＋ 予定を過ぎてまだ発っていない分）で出す：発つまで遅れを数えないと、もう届かない星を出す
+            var stars = Grade.StarsFor(run.TotalDelay() + run.PendingDelay(), run.Config);
             // 敗北（立ち往生・打ち切り）の後は星を出さない
             var lost = run.Status is RunStatus.Deadlock or RunStatus.Timeout;
-            _delay.text = $"遅れの合計 {Texts.Delay(total)}　{(lost ? "敗北" : new string('★', stars) + new string('☆', 3 - stars))}";
+            _delay.text = $"{Texts.RunningDelay(run)}　{(lost ? "敗北" : new string('★', stars) + new string('☆', 3 - stars))}";
             _delay.style.color = lost ? Alert : stars >= 3 ? Good : stars >= 1 ? Light : Alert;
         }
 

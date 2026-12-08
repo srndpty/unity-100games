@@ -54,6 +54,18 @@ namespace Game.App
         /// <summary>遅れ：「+1:20」（0 なら「定時」）。</summary>
         public static string Delay(long ticks) => ticks <= 0 ? "定時" : "+" + Clock(ticks);
 
+        /// <summary>
+        /// 運行中の遅れ：確定した合計（発った・出た分）に、まだ発っていない・出ていない列車が予定を過ぎた分を足した見込み（最後の遅れの下限）。
+        /// 見込みがあれば確定の分も添える。
+        /// </summary>
+        public static string RunningDelay(RailRun run)
+        {
+            if (run == null) { throw new ArgumentNullException(nameof(run)); }
+            var total = run.TotalDelay();
+            var pending = run.PendingDelay();
+            return pending > 0 ? $"遅れの見込み {Delay(total + pending)}（確定 {Delay(total)}）" : $"遅れの合計 {Delay(total)}";
+        }
+
         /// <summary>列車を選んだときの案内。</summary>
         public static string Selected(RailRun run, int train)
         {

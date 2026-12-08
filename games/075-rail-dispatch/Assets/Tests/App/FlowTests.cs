@@ -8,6 +8,7 @@ namespace Game.App.Tests
     public sealed class FlowTests
     {
         private static readonly int[] _descending = { 4, 1 };
+        private static readonly int[] _fastStart = { 4, 16, 32 };
 
         /// <summary>乱れのない設定（入線と停車が予定どおり）。</summary>
         private static RailConfig Calm() => new() { EntryDelayMax = 0, DwellExtraMax = 0 };
@@ -499,6 +500,19 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void RunningDelayShowsTheLatenessOfTrainsThatHaveNotLeftYet()
+        {
+            // 指示せずに 400 秒進める：誰も発っていないので確定の遅れは 0 でも、発の予定を過ぎた分が見込みに出る
+            var run = new RailRun(new RailConfig { EntryDelayMax = 0, DwellExtraMax = 0 }, StandardLayout.Create(), 1);
+            Assert.That(Texts.RunningDelay(run), Is.EqualTo("遅れの合計 定時"));
+            while (run.Tick < 400) { run.Step(); }
+            Assert.That(run.TotalDelay(), Is.EqualTo(0));
+            Assert.That(run.PendingDelay(), Is.GreaterThanOrEqualTo(340), "列車 1 は A の発 60 を 340 秒過ぎた");
+            Assert.That(Texts.RunningDelay(run), Is.EqualTo($"遅れの見込み {Texts.Delay(run.PendingDelay())}（確定 定時）"));
+            Assert.That(Grade.StarsFor(run.TotalDelay() + run.PendingDelay(), run.Config), Is.LessThan(3), "星の見込みはもう 3 に届かない");
+        }
+
+        [Test]
         public void CrossingsAreReadFromTheTimetable()
         {
             var config = new RailConfig();
@@ -586,6 +600,7 @@ namespace Game.App.Tests
             Assert.That(() => new ClockConfig { TicksPerSecond = 0 }.Validate(), Throws.ArgumentException);
             Assert.That(() => new ClockConfig { Speeds = _descending }.Validate(), Throws.ArgumentException);
             Assert.That(() => new ClockConfig { Speeds = Array.Empty<int>() }.Validate(), Throws.ArgumentException);
+            Assert.That(() => new ClockConfig { Speeds = _fastStart }.Validate(), Throws.ArgumentException, "最初の倍率は等速の 1");
             Assert.That(() => new ClockConfig { MaxTicksPerFrame = 0 }.Validate(), Throws.ArgumentException);
             Assert.That(Playability.Problems(new RailConfig(), new ClockConfig { TicksPerSecond = 0 }).Single(), Does.StartWith("設定"));
         }
