@@ -467,6 +467,12 @@
     <Project Path="games/078-incremental/dotnet/Core.Tests/G078.Core.Tests.csproj" />
     <Project Path="games/078-incremental/dotnet/Core/G078.Core.csproj" />
   </Folder>
+  <Folder Name="/079-circuit-puzzle/">
+    <Project Path="games/079-circuit-puzzle/dotnet/App.Tests/G079.App.Tests.csproj" />
+    <Project Path="games/079-circuit-puzzle/dotnet/App/G079.App.csproj" />
+    <Project Path="games/079-circuit-puzzle/dotnet/Core.Tests/G079.Core.Tests.csproj" />
+    <Project Path="games/079-circuit-puzzle/dotnet/Core/G079.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
