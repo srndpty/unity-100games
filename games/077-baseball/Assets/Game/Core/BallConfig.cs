@@ -48,22 +48,22 @@ namespace Game.Core
         public int SwingDelay = 2;
 
         /// <summary>ミートカーソルの半径（mm）＝ 基本 ＋ ミート × 1 あたり。</summary>
-        public int CursorRadiusBase = 80;
+        public int CursorRadiusBase = 55;
 
-        public int CursorRadiusPerMeet = 8;
+        public int CursorRadiusPerMeet = 6;
 
         /// <summary>カーソルが 1 Tick に動く長さ（mm）。</summary>
         public int CursorSpeed = 22;
 
-        public int ExitSpeedMin = 200;
+        public int ExitSpeedMin = 280;
 
         /// <summary>最もよい当たりの打球の速さ（mm/Tick）＝ 基本 ＋ パワー × 1 あたり。</summary>
-        public int ExitSpeedBase = 420;
+        public int ExitSpeedBase = 450;
 
-        public int ExitSpeedPerPower = 25;
+        public int ExitSpeedPerPower = 30;
 
         /// <summary>芯で当てたときの上下の角度（度）。</summary>
-        public int LaunchBase = 12;
+        public int LaunchBase = 14;
 
         /// <summary>カーソルの半径ぶん上下にずれたときに足す角度（度）。</summary>
         public int LaunchPerRadius = 42;
@@ -78,25 +78,25 @@ namespace Game.Core
         public int GravityMilli = 2722;
 
         /// <summary>地面を転がるときの減速（mm/Tick² の 1000 倍）。</summary>
-        public int RollDecelMilli = 1200;
+        public int RollDecelMilli = 400;
 
         /// <summary>フライ・ライナーが落ちた後に残る横の速さ（％）。</summary>
         public int BouncePercent = 50;
 
-        public int FielderSpeed = 110;
+        public int FielderSpeed = 90;
 
         public int FielderReactTicks = 20;
 
         /// <summary>この高さ（mm）以下の球なら捕れる。</summary>
         public int CatchHeight = 2600;
 
-        public int ThrowSpeed = 500;
+        public int ThrowSpeed = 650;
 
         /// <summary>捕ってから投げるまで（返球も）。</summary>
-        public int ThrowReleaseTicks = 30;
+        public int ThrowReleaseTicks = 24;
 
         /// <summary>走る速さ（mm/Tick）＝ 基本 ＋ 走力 × 1 あたり。</summary>
-        public int RunSpeedBase = 110;
+        public int RunSpeedBase = 150;
 
         public int RunSpeedPerSpeed = 5;
 
@@ -104,7 +104,7 @@ namespace Game.Core
         public int BatterStartTicks = 12;
 
         /// <summary>次の塁を狙う余裕（球が先に着く Tick より、これだけ早く着けるときだけ進む）。</summary>
-        public int ExtraBaseMargin = 20;
+        public int ExtraBaseMargin = 5;
 
         public int PitchResultTicks = 50;
 

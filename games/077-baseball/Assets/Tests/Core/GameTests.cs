@@ -8,7 +8,7 @@ namespace Game.Core.Tests
     /// <summary>試合の共通テスト：全ての状態での拒否、終わった後、再現性、カーソル、設定の検証、通しの不変条件。</summary>
     public sealed class GameTests
     {
-        private static readonly uint[] _fixedHashes = { 115109933u, 2781320354u, 3505125167u };
+        private static readonly uint[] _fixedHashes = { 1932921688u, 3221734847u, 953518283u };
 
         [Test]
         public void RefusalsChangeNothingInEveryPhase()

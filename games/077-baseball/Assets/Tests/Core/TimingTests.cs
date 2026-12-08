@@ -140,14 +140,14 @@ namespace Game.Core.Tests
             Assert.That(game.LastResult, Is.EqualTo(PlateResult.Strikeout));
             Assert.That(game.Play, Is.Null);
 
-            // ゴロ：カーソルを球より上に置いて芯の時機で打つ。地面を転がり、内野手が捕って一塁へ投げる。
-            var grounder = Swing(2, 90);
+            // ゴロ：カーソルを球より上（半径の 2/3）に置いて芯の時機で打つ。地面を転がり、内野手が捕って一塁へ投げる。
+            var grounder = Swing(2, 2);
             Assert.That(grounder.Ball.Kind, Is.EqualTo(BattedKind.Grounder));
             Assert.That(grounder.Kind, Is.EqualTo(PlayKind.GroundOut).Or.EqualTo(PlayKind.InfieldHit).Or.EqualTo(PlayKind.Hit));
             Assert.That(MaxHeight(grounder.Ball), Is.LessThanOrEqualTo(FieldLayout.ContactHeight), "上がらない");
 
-            // フライ：カーソルを球より下に置く。高く上がる。
-            var fly = Swing(3, -100);
+            // フライ：カーソルを球より下（半径の 2/3）に置く。高く上がる。
+            var fly = Swing(3, -2);
             Assert.That(fly.Ball.Kind, Is.EqualTo(BattedKind.Fly));
             Assert.That(MaxHeight(fly.Ball), Is.GreaterThan(5000));
         }
@@ -163,11 +163,12 @@ namespace Game.Core.Tests
             Assert.That(game.LastSwing!.Value.Timing, Is.EqualTo(-game.Config.TimingWindow - 1));
         }
 
-        private static PlayOutcome Swing(int seed, int cursorAbove)
+        /// <summary>真ん中のストレートを芯の時機で打つ。カーソルは球より半径の <paramref name="thirdsAbove"/>/3 だけ上。</summary>
+        private static PlayOutcome Swing(int seed, int thirdsAbove)
         {
             var game = TestKit.Game(seed);
             var ticks = game.Config.StraightTicks;
-            game.PitchAt(PitchKind.Straight, new Course(0, 0), new Vec2i(0, 800 + cursorAbove), ticks - game.Config.SwingDelay);
+            game.PitchAt(PitchKind.Straight, new Course(0, 0), new Vec2i(0, 800 + (game.CursorRadius * thirdsAbove / 3)), ticks - game.Config.SwingDelay);
             Assert.That(game.Phase, Is.EqualTo(BallPhase.InPlay));
             return game.Play!;
         }
