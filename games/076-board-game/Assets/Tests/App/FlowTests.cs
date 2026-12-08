@@ -322,6 +322,99 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PilotDoesNotCountAnotherInputsSameDieAsItsOwnChoice()
+        {
+            var flow = Started(14);
+            var pilot = new Pilot(flow);
+            StepUntil(flow, f => f.CanRoll);
+            var want = CpuPlayer.Best(flow.Match!, PartyFlow.HumanSeat);
+            Press(flow, InputKey.Die, (int)CpuPlayer.Other(want));
+
+            // 先に積んだ Esc で版が進み、同じ版で送った操縦役の選択は捨てられる。
+            flow.Enqueue(Intent.Press(InputKey.Back, flow.InputVersion));
+            pilot.Step();
+            Assert.That(pilot.Sent, Is.EqualTo(1));
+            flow.Advance(double.NaN);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(flow.SelectedDie, Is.EqualTo(CpuPlayer.Other(want)), "操縦役の選択は当たっていない");
+
+            // 再開して、別の入力が偶然同じ種類を選ぶ。
+            Press(flow, InputKey.Back);
+            Press(flow, InputKey.Die, (int)want);
+            Assert.That(flow.SelectedDie, Is.EqualTo(want));
+            pilot.Step();
+            Assert.That(pilot.Failures, Has.Count.EqualTo(1));
+            Assert.That(pilot.Failures[0].Contains("届かず", StringComparison.Ordinal), Is.True, pilot.Failures[0]);
+        }
+
+        [Test]
+        public void PilotDoesNotCountAnotherInputsRollAsItsOwn()
+        {
+            var flow = Started(14);
+            var pilot = new Pilot(flow);
+            StepUntil(flow, f => f.CanRoll);
+            var want = CpuPlayer.Best(flow.Match!, PartyFlow.HumanSeat);
+            Press(flow, InputKey.Die, (int)want);
+
+            flow.Enqueue(Intent.Press(InputKey.Back, flow.InputVersion));
+            pilot.Step();
+            flow.Advance(double.NaN);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+
+            // 再開して、別の入力が同じ種類で振る：通し番号は操縦役が待っていた番号と同じになる。
+            var executed = flow.Executed;
+            Press(flow, InputKey.Back);
+            Press(flow, InputKey.Confirm);
+            Assert.That(flow.Executed, Is.EqualTo(executed + 1));
+            Assert.That(Last(flow).Die, Is.EqualTo(want));
+            pilot.Step();
+            Assert.That(pilot.Failures, Has.Count.EqualTo(1));
+            Assert.That(pilot.Failures[0].Contains("取り違え", StringComparison.Ordinal), Is.True, pilot.Failures[0]);
+        }
+
+        [Test]
+        public void DieChoicesAreRecordedWithTheirTicketEvenWhenTheKindStays()
+        {
+            var flow = Started(14);
+            StepUntil(flow, f => f.CanRoll);
+            var ticket = flow.Enqueue(Intent.Press(InputKey.Die, (int)flow.SelectedDie, flow.InputVersion, double.NaN));
+            flow.Advance(double.NaN);
+            var record = flow.FindChoice(ticket);
+            Assert.That(record, Is.Not.Null);
+            Assert.That(record!.Value.Die, Is.EqualTo(flow.SelectedDie));
+            Assert.That(record.Value.Match, Is.EqualTo(flow.MatchNumber));
+            Assert.That(record.Value.Round, Is.EqualTo(flow.Match!.Round));
+            Assert.That(flow.FindChoice(ticket + 1), Is.Null);
+        }
+
+        [Test]
+        public void TheBoardCopyMustAlsoShowTheRound()
+        {
+            // 出来事を全て当てた写しは一致し、ラウンドの始まりだけを落とした写しは位置やコインが同じでも一致しない。
+            var match = PartyMatch.Create(new PartyConfig(), StandardBoard.Create(), 3);
+            var full = new BoardView();
+            var dropped = new BoardView();
+            full.Reset(match);
+            dropped.Reset(match);
+            var mismatched = false;
+            while (match.Status == MatchStatus.Running)
+            {
+                Assert.That(match.Roll(match.CurrentSeat, DieKind.Normal), Is.EqualTo(TurnResult.Done));
+                foreach (var e in match.Events)
+                {
+                    full.Apply(e);
+                    if (e.Kind != PartyEventKind.RoundStarted) { dropped.Apply(e); }
+                }
+
+                Assert.That(full.Matches(match), Is.True, $"ラウンド {match.Round}");
+                if (match.Status == MatchStatus.Running && !dropped.Matches(match)) { mismatched = true; }
+            }
+
+            Assert.That(full.Round, Is.EqualTo(match.Rounds - 1), "終わった試合は最後のラウンドのまま");
+            Assert.That(mismatched, Is.True);
+        }
+
+        [Test]
         public void ProductSettingsArePlayable()
         {
             Assert.That(Playability.Problems(new PartyConfig(), new PlayConfig()), Is.Empty);

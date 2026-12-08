@@ -112,17 +112,22 @@ namespace Game.App
             Version++;
         }
 
-        /// <summary>全ての人の位置・コイン・周回・休みが試合と同じか。</summary>
+        /// <summary>
+        /// ラウンドと全ての人の位置・コイン・周回・休みが試合と同じか。終わった試合はラウンドを最後のラウンドのまま見せる
+        /// （Core は終わると <see cref="PartyMatch.Rounds"/> まで数えるが、次のラウンドの始まりの出来事は出さない）。
+        /// </summary>
         public bool Matches(PartyMatch match)
         {
             if (match == null) { throw new ArgumentNullException(nameof(match)); }
+            var finished = match.Status == MatchStatus.Finished;
+            if (Round != (finished ? match.Rounds - 1 : match.Round)) { return false; }
             for (var s = 0; s < PartyConfig.Players; s++)
             {
                 var p = match.Player(s);
                 if (p.Square != _square[s] || p.Coins != _coins[s] || p.Laps != _laps[s] || p.Resting != _resting[s]) { return false; }
             }
 
-            return Finished == (match.Status == MatchStatus.Finished);
+            return Finished == finished;
         }
     }
 }

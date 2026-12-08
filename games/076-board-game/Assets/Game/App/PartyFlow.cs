@@ -37,10 +37,13 @@ namespace Game.App
         Animating,
     }
 
-    /// <summary>Flow が当てた振る命令の記録（操縦役の照合用、059・069）。<see cref="Index"/> は 1 から数える通し番号。</summary>
+    /// <summary>
+    /// Flow が当てた振る命令の記録（操縦役の照合用、059・069）。<see cref="Index"/> は 1 から数える通し番号。
+    /// <see cref="Ticket"/> は人の意図なら当てた意図の受付番号（<see cref="PartyFlow.Enqueue"/> の戻り値）、CPU なら 0。
+    /// </summary>
     public readonly struct CommandRecord
     {
-        public CommandRecord(int index, int match, int round, int seat, DieKind die, TurnResult result)
+        public CommandRecord(int index, int match, int round, int seat, DieKind die, TurnResult result, int ticket)
         {
             Index = index;
             Match = match;
@@ -48,6 +51,7 @@ namespace Game.App
             Seat = seat;
             Die = die;
             Result = result;
+            Ticket = ticket;
         }
 
         public int Index { get; }
@@ -57,7 +61,32 @@ namespace Game.App
         public DieKind Die { get; }
         public TurnResult Result { get; }
 
-        public override string ToString() => $"#{Index} 試合 {Match} ラウンド {Round} 座席 {Seat} {Die} {Result}";
+        public int Ticket { get; }
+
+        public override string ToString() => $"#{Index} 試合 {Match} ラウンド {Round} 座席 {Seat} {Die} {Result}（受付 {Ticket}）";
+    }
+
+    /// <summary>Flow が当てたサイコロの種類の選択の記録（操縦役の照合用）。同じ種類を選び直しても記録する。</summary>
+    public readonly struct DieChoiceRecord
+    {
+        public DieChoiceRecord(int ticket, int match, int round, DieKind die)
+        {
+            Ticket = ticket;
+            Match = match;
+            Round = round;
+            Die = die;
+        }
+
+        /// <summary>当てた意図の受付番号（<see cref="PartyFlow.Enqueue"/> の戻り値）。</summary>
+        public int Ticket { get; }
+
+        public int Match { get; }
+
+        public int Round { get; }
+
+        public DieKind Die { get; }
+
+        public override string ToString() => $"受付 {Ticket} 試合 {Match} ラウンド {Round} {Die}";
     }
 
     /// <summary>画面に反映する出来事（効果音など）。<see cref="PartyFlow.TakeEvents"/> で取り出す。</summary>
@@ -118,11 +147,14 @@ namespace Game.App
         private readonly PartyConfig _config;
         private readonly PlayConfig _play;
         private readonly BoardLayout _board;
-        private readonly Queue<Intent> _queue = new();
+        private readonly Queue<(Intent Intent, int Ticket)> _queue = new();
         private readonly Queue<PartyEvent> _playback = new();
         private readonly List<CommandRecord> _log = new();
+        private readonly List<DieChoiceRecord> _choices = new();
         private readonly int[] _landings = new int[Enum.GetValues(typeof(SquareKind)).Length];
         private int _logBase;
+        private int _tickets;
+        private int _applying;
         private int _nextSeed;
         private double _origin;
         private long _ticksDone;
@@ -166,7 +198,9 @@ namespace Game.App
         /// <summary>キー入力の受付の版。</summary>
         public int InputVersion { get; private set; }
 
-        /// <summary>人が選んでいるサイコロ（試合をまたいで残す）。</summary>
+        /// <summary>
+        /// 人が選んでいるサイコロ（試合をまたいで残す）。試合中ならどの段階でも選べる（CPU の番・演出の間の先行の選択）。Core の状態は変えず、振るときに使う。
+        /// </summary>
         public DieKind SelectedDie { get; private set; }
 
         public bool Fast { get; private set; }
@@ -214,9 +248,24 @@ namespace Game.App
             return i >= 0 && i < _log.Count ? _log[i] : null;
         }
 
-        public void Enqueue(Intent intent)
+        /// <summary>今の試合で当てたサイコロの種類の選択の記録（受付番号で探す。なければ null）。</summary>
+        public DieChoiceRecord? FindChoice(int ticket)
         {
-            if (_queue.Count < MaxQueuedIntents) { _queue.Enqueue(intent); }
+            foreach (var choice in _choices)
+            {
+                if (choice.Ticket == ticket) { return choice; }
+            }
+
+            return null;
+        }
+
+        /// <summary>意図をためる。受付番号（1 から数える）を返し、列があふれて捨てたら 0。</summary>
+        public int Enqueue(Intent intent)
+        {
+            if (_queue.Count >= MaxQueuedIntents) { return 0; }
+            _tickets++;
+            _queue.Enqueue((intent, _tickets));
+            return _tickets;
         }
 
         /// <summary>ためた意図を順に当て、時刻 <paramref name="now"/> までの Tick を進めてフレームを終える。1 フレームに 1 回呼ぶ。</summary>
@@ -224,7 +273,7 @@ namespace Game.App
         {
             while (_queue.Count > 0)
             {
-                var intent = _queue.Dequeue();
+                var (intent, ticket) = _queue.Dequeue();
                 if (!_hasFocus) { continue; }
                 var before = InputVersion;
                 AdvanceTo(intent.Time);
@@ -235,7 +284,10 @@ namespace Game.App
                     break;
                 }
 
-                if (intent.Version == InputVersion) { Apply(intent); }
+                if (intent.Version != InputVersion) { continue; }
+                _applying = ticket;
+                Apply(intent);
+                _applying = 0;
             }
 
             if (_hasFocus) { AdvanceTo(now); }
@@ -318,7 +370,12 @@ namespace Game.App
                     Begin(time);
                     break;
                 case FlowScreen.Playing:
-                    if (Phase == PlayPhase.Choosing) { RollFor(HumanSeat, SelectedDie); }
+                    if (Phase == PlayPhase.Choosing)
+                    {
+                        RollFor(HumanSeat, SelectedDie, _applying);
+                        ShowNext();
+                    }
+
                     else if (Phase == PlayPhase.OrderReveal) { StartPlayback(); }
                     break;
                 default:
@@ -329,8 +386,9 @@ namespace Game.App
 
         private void ChooseDie(int value)
         {
-            if (!Dice.IsDefined((DieKind)value) || (DieKind)value == SelectedDie) { return; }
-            if (Screen != FlowScreen.Playing) { return; }
+            if (!Dice.IsDefined((DieKind)value) || Screen != FlowScreen.Playing) { return; }
+            _choices.Add(new DieChoiceRecord(_applying, MatchNumber, Match!.Round, (DieKind)value));
+            if ((DieKind)value == SelectedDie) { return; }
             SelectedDie = (DieKind)value;
             _events |= FlowEvents.DieChanged;
         }
@@ -354,17 +412,23 @@ namespace Game.App
             }
         }
 
-        /// <summary>振る命令を Core へ渡して記録し、受け付けたら演出を始める。</summary>
-        private void RollFor(int seat, DieKind die)
+        /// <summary>振る命令を Core へ渡して記録し、出来事を演出の列に積む（見せ始めるのは呼び出し側の <see cref="ShowNext"/>）。</summary>
+        private void RollFor(int seat, DieKind die, int ticket)
         {
             var match = Match!;
             var round = match.Round;
             var result = match.Roll(seat, die);
             Executed++;
-            _log.Add(new CommandRecord(Executed, MatchNumber, round, seat, die, result));
+            _log.Add(new CommandRecord(Executed, MatchNumber, round, seat, die, result, ticket));
             if (result != TurnResult.Done) { throw new InvalidOperationException($"手番の座席の命令が拒否された：{result}"); }
             foreach (var e in match.Events) { _playback.Enqueue(e); }
-            StartPlayback();
+            SetPhase(PlayPhase.Animating, 0);
+        }
+
+        private void CpuRoll()
+        {
+            var seat = Match!.CurrentSeat;
+            RollFor(seat, CpuPlayer.Choose(Match, seat, _play.CpuMistakePercent), 0);
         }
 
         private void Begin(double time)
@@ -376,6 +440,7 @@ namespace Game.App
             MatchNumber++;
             _logBase = Executed;
             _log.Clear();
+            _choices.Clear();
             Array.Clear(_landings, 0, _landings.Length);
             View.Reset(match);
             _playback.Clear();
@@ -447,8 +512,8 @@ namespace Game.App
                 case PlayPhase.CpuThinking:
                     if (--_wait <= 0)
                     {
-                        var seat = Match!.CurrentSeat;
-                        RollFor(seat, CpuPlayer.Choose(Match, seat, _play.CpuMistakePercent));
+                        CpuRoll();
+                        ShowNext();
                     }
 
                     return;
@@ -466,22 +531,30 @@ namespace Game.App
             ShowNext();
         }
 
-        /// <summary>次の出来事を写しに当てて見せる。長さ 0 の出来事は続けて当てる。尽きたら次の手番へ。</summary>
+        /// <summary>
+        /// 次の出来事を写しに当てて見せる。長さ 0 の出来事は続けて当てる。尽きたら次の手番へ。
+        /// CPU の考える時間も 0 なら同じ Tick に振って続けて見せる（演出の長さが全て 0 でも再帰せず、試合の終わりか人の番で止まる）。
+        /// </summary>
         private void ShowNext()
         {
-            while (_playback.Count > 0)
+            while (true)
             {
-                var e = _playback.Dequeue();
-                View.Apply(e);
-                Notice(e);
-                _wait = Duration(e.Kind);
-                if (_wait > 0) { return; }
-            }
+                while (_playback.Count > 0)
+                {
+                    var e = _playback.Dequeue();
+                    View.Apply(e);
+                    Notice(e);
+                    _wait = Duration(e.Kind);
+                    if (_wait > 0) { return; }
+                }
 
-            AfterPlayback();
+                if (!AfterPlayback()) { return; }
+                CpuRoll();
+            }
         }
 
-        private void AfterPlayback()
+        /// <summary>演出の後：写しを照合して次の段階へ。CPU がすぐ振る（考える時間 0）なら true。</summary>
+        private bool AfterPlayback()
         {
             var match = Match!;
             if (!View.Matches(match)) { throw new InvalidOperationException("演出の後の盤の写しが試合と一致しません。"); }
@@ -490,19 +563,18 @@ namespace Game.App
                 _toast = Texts.Outcome(match);
                 _events |= match.Ranks()[HumanSeat] == 1 ? FlowEvents.Won : FlowEvents.Lost;
                 SwitchTo(FlowScreen.Result);
-                return;
+                return false;
             }
 
             if (match.CurrentSeat == HumanSeat)
             {
                 SetPhase(PlayPhase.Choosing, 0);
                 _toast = Texts.RollPrompt;
+                return false;
             }
-            else
-            {
-                SetPhase(PlayPhase.CpuThinking, _play.CpuThinkTicks);
-                if (_wait <= 0) { Step(); }
-            }
+
+            SetPhase(PlayPhase.CpuThinking, _play.CpuThinkTicks);
+            return _wait <= 0;
         }
 
         private void Notice(PartyEvent e)
