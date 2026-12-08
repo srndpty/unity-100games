@@ -449,6 +449,12 @@
     <Project Path="games/075-rail-dispatch/dotnet/Core.Tests/G075.Core.Tests.csproj" />
     <Project Path="games/075-rail-dispatch/dotnet/Core/G075.Core.csproj" />
   </Folder>
+  <Folder Name="/076-board-game/">
+    <Project Path="games/076-board-game/dotnet/App.Tests/G076.App.Tests.csproj" />
+    <Project Path="games/076-board-game/dotnet/App/G076.App.csproj" />
+    <Project Path="games/076-board-game/dotnet/Core.Tests/G076.Core.Tests.csproj" />
+    <Project Path="games/076-board-game/dotnet/Core/G076.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />

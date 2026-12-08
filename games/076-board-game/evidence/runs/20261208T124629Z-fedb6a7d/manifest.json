@@ -1,0 +1,84 @@
+{
+    "Product": "KorokoroSugoroku",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "4bd2fe0d4811470f83b1176949ec0f44",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-08T12:46:28.7099344Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "matchSeed",
+            "Value": "7601"
+        },
+        {
+            "Key": "pilot",
+            "Value": "人の席は操縦役が期待値で種類を選んで振る（最初の番だけ台本が小さいサイコロを選んでから）。CPU は Flow の CPU"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01_title.jpg",
+            "Sha256": "9b88c7c8fc943a5f8006be9a21d628c4dc2c1d50bf9d2741e1934e9e8ab15666",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02_howto.jpg",
+            "Sha256": "cc109ed05f4bb05e8d668ada02cdbeff29a51129e402f2fa413c67fd5d017af0",
+            "Note": "遊び方（8 種のマスの効果は設定の数から）"
+        },
+        {
+            "File": "03_order.jpg",
+            "Sha256": "62ea5ab6874193c3ff8657c118dbcca81364c8a9a3b51977d15451cf32031ed0",
+            "Note": "手番の順の発表（シードから並べ替え） (seed=7601, round=0, hash=756423400)"
+        },
+        {
+            "File": "04_choose.jpg",
+            "Sha256": "ba0e973c03ff923e5f1c21e7178367be08eca5eec07e31baebd90a1cf18f66c4",
+            "Note": "あなたの番：→ で小さいサイコロ（1〜3）を選んだところ (seed=7601, round=0, hash=3125886006)"
+        },
+        {
+            "File": "05_rolled.jpg",
+            "Sha256": "7babe511ce7b6d888facff6a85a84c785b796044602cbd63e125ac80019e1433",
+            "Note": "あなたが振った（小（1〜3） で 3） (seed=7601, round=0, hash=1886259169)"
+        },
+        {
+            "File": "06_moving.jpg",
+            "Sha256": "fc52f907b7146b49cd599723afcf3ad414ea4141a6f72e0ca7f42212e83baaa7",
+            "Note": "駒が 1 マスずつ進む（通ったマスでは何も起きない） (seed=7601, round=0, hash=1886259169)"
+        },
+        {
+            "File": "08_move.jpg",
+            "Sha256": "86fa56f976eff38ddbbf2ea267a266f8456af02a6e5e180dc653da8aac8cfbdb",
+            "Note": "進むのマスに止まった（移った先では何も起きない） (seed=7601, round=2, hash=1003506417)"
+        },
+        {
+            "File": "09_donate.jpg",
+            "Sha256": "8351ec5ce6e6831957ef5b81a6b4d23ebe03eb04338439ea141639938caa7c0b",
+            "Note": "寄付のマスに止まった（他の全員に払う） (seed=7601, round=3, hash=2865316386)"
+        },
+        {
+            "File": "07_swap.jpg",
+            "Sha256": "9b6bc864d7a7dafe436c021ecb9c27cdc7148a4d6b7dce5d9d8aeb9cc3bad5e1",
+            "Note": "入れ替えのマスに止まった (seed=7601, round=3, hash=2209685558)"
+        },
+        {
+            "File": "10_rested.jpg",
+            "Sha256": "0a57163bf129320b92eeb3b29cf9c660ba33680517b390af8c9dbb1004533459",
+            "Note": "CPU 2 の番は休み（振らずに次の人へ） (seed=7601, round=4, hash=3910868379)"
+        },
+        {
+            "File": "11_lap.jpg",
+            "Sha256": "d511d9d5a3b859d25fc1b2c760b26e20983eb91c8c8c018e4fe2adba3309b984",
+            "Note": "スタートを通過（周回の報酬） (seed=7601, round=4, hash=674836642)"
+        },
+        {
+            "File": "12_result.jpg",
+            "Sha256": "9b610771b79368f9535a920bb1c95c03fd290cfd735033efc19f1032f8f02fd5",
+            "Note": "結果（コインと周回で順位、同じなら同順位） (seed=7601, round=10, hash=459555743)"
+        }
+    ]
+}
