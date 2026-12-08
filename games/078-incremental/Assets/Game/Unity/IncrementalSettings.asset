@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3abee7648a1e65d489c77372b62de69f, type: 3}
+  m_Name: IncrementalSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.IncrementalSettings
+  BaseClickPower: 1
+  GoalAmount: 1000000
+  MaxOfflineSeconds: 86400
+  MaxAmount: 1000000000000000000000
+  MaxOwned: 999
+  Volume: 0.25
+  Facilities:
+  - Name: "\u624B\u56DE\u3057\u30AF\u30E9\u30F3\u30AF"
+    BaseCost: 15
+    BaseRatePerSecond: 1
+    GrowthNum: 115
+    GrowthDen: 100
+  - Name: "\u305C\u3093\u307E\u3044\u3070\u306D"
+    BaseCost: 120
+    BaseRatePerSecond: 8
+    GrowthNum: 115
+    GrowthDen: 100
+  - Name: "\u6B6F\u8ECA\u30D7\u30EC\u30B9"
+    BaseCost: 1200
+    BaseRatePerSecond: 55
+    GrowthNum: 115
+    GrowthDen: 100
+  - Name: "\u84B8\u6C17\u30DC\u30A4\u30E9\u30FC"
+    BaseCost: 14000
+    BaseRatePerSecond: 420
+    GrowthNum: 115
+    GrowthDen: 100
+  - Name: "\u6C38\u4E45\u6A5F\u95A2\u30B3\u30A2"
+    BaseCost: 150000
+    BaseRatePerSecond: 3500
+    GrowthNum: 115
+    GrowthDen: 100
+  Upgrades:
+  - Name: "\u6CB9\u5DEE\u3057"
+    Description: "\u624B\u52D5\u751F\u7523 \xD72"
+    Cost: 50
+    Kind: 0
+    TargetFacilityIndex: -1
+    Value: 2
+    RequiredFacilityOwned: 0
+  - Name: "\u7CBE\u5BC6\u30CF\u30F3\u30C9\u30EB"
+    Description: "\u624B\u52D5\u751F\u7523 \xD73"
+    Cost: 600
+    Kind: 0
+    TargetFacilityIndex: -1
+    Value: 3
+    RequiredFacilityOwned: 0
+  - Name: "\u5F37\u5316\u30AF\u30E9\u30F3\u30AF"
+    Description: "\u624B\u56DE\u3057\u30AF\u30E9\u30F3\u30AF \xD72"
+    Cost: 150
+    Kind: 1
+    TargetFacilityIndex: 0
+    Value: 2
+    RequiredFacilityOwned: 1
+  - Name: "\u713C\u5165\u308C\u305C\u3093\u307E\u3044"
+    Description: "\u305C\u3093\u307E\u3044\u3070\u306D \xD72"
+    Cost: 1000
+    Kind: 1
+    TargetFacilityIndex: 1
+    Value: 2
+    RequiredFacilityOwned: 1
+  - Name: "\u8907\u52D5\u30D7\u30EC\u30B9"
+    Description: "\u6B6F\u8ECA\u30D7\u30EC\u30B9 \xD72"
+    Cost: 9000
+    Kind: 1
+    TargetFacilityIndex: 2
+    Value: 2
+    RequiredFacilityOwned: 1
+  - Name: "\u9AD8\u5727\u30DC\u30A4\u30E9\u30FC"
+    Description: "\u84B8\u6C17\u30DC\u30A4\u30E9\u30FC \xD72"
+    Cost: 95000
+    Kind: 1
+    TargetFacilityIndex: 3
+    Value: 2
+    RequiredFacilityOwned: 1
+  - Name: "\u5171\u9CF4\u30B3\u30A2"
+    Description: "\u6C38\u4E45\u6A5F\u95A2\u30B3\u30A2 \xD72"
+    Cost: 450000
+    Kind: 1
+    TargetFacilityIndex: 4
+    Value: 2
+    RequiredFacilityOwned: 1
+  - Name: "\u6F64\u6ED1\u30E9\u30A4\u30F3"
+    Description: "\u5168\u81EA\u52D5\u751F\u7523 +25%"
+    Cost: 3500
+    Kind: 2
+    TargetFacilityIndex: -1
+    Value: 25
+    RequiredFacilityOwned: 0
+  - Name: "\u9023\u52D5\u30D9\u30EB\u30C8"
+    Description: "\u5168\u81EA\u52D5\u751F\u7523 +50%"
+    Cost: 35000
+    Kind: 2
+    TargetFacilityIndex: -1
+    Value: 50
+    RequiredFacilityOwned: 0
+  - Name: "\u9EC4\u91D1\u306E\u8ABF\u901F\u6A5F"
+    Description: "\u5168\u81EA\u52D5\u751F\u7523 \xD72"
+    Cost: 250000
+    Kind: 3
+    TargetFacilityIndex: -1
+    Value: 2
+    RequiredFacilityOwned: 0
