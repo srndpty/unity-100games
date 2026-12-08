@@ -123,8 +123,8 @@ namespace Game.Core
             return TurnResult.Done;
         }
 
-        /// <summary>その座席が今のラウンドで振ったら出る目（乱数の消費なし）。CPU の判断と表示に使う。</summary>
-        public int PeekFace(int seat, DieKind kind) => Dice.Face(kind, DiceRandom(seat));
+        /// <summary>テスト用：その座席が今のラウンドで振ったら出る目（乱数の消費なし）。CPU に先の目を読ませないよう公開しない。</summary>
+        internal int PeekFace(int seat, DieKind kind) => Dice.Face(kind, DiceRandom(seat));
 
         /// <summary>テスト用：出目を決めて振る。</summary>
         internal TurnResult RollFace(int seat, DieKind kind, int face)
