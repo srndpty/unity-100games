@@ -286,6 +286,39 @@ namespace Game.App.Tests
             Assert.That(flow.StatusMessage, Does.Contain("セーブしました"));
         }
 
+        [Test]
+        public void ConsumeEventReturnsEachEventOnceAndDoesNotRepeatOnIdleTicks()
+        {
+            var config = IncrementalConfig.CreateDefault();
+            config.GoalAmount = 16m;
+            var store = new MemorySaveStore();
+            var clock = new FakeClock(BaseUtc);
+            var flow = new IncrementalFlow(config, store, clock);
+            flow.Apply(Intent.StartNew());
+
+            for (var i = 0; i < 15; i++) { flow.Apply(Intent.ClickProduce()); }
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.Clicked));
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.None));
+
+            Assert.That(flow.Apply(Intent.BuyFacility(0)), Is.True);
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.Purchased));
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.None));
+
+            // 通常の放置 Tick では消費済みイベントを再発行しない
+            flow.StepRealTime(0.1f);
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.None));
+
+            // 放置 Tick で目標到達したときだけ GoalReached を 1 回発行する
+            for (var i = 0; i < 10 && flow.Screen == ScreenState.Playing; i++)
+            {
+                flow.StepRealTime(0.2f);
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(ScreenState.Result));
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.GoalReached));
+            Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.None));
+        }
+
         private sealed class CountingFailSaveStore : ISaveStore
         {
             public bool FailWrites { get; set; }

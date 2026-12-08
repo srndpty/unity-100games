@@ -33,7 +33,8 @@ namespace Game.Unity
         private WorkshopHud? _hud;
         private Font? _font;
         private int _hudVersion = -1;
-        private bool _ignoreNextClick;
+        private bool _hasFocus = true;
+        private int _ignorePointerUntilFrame = -1;
 
         public IncrementalFlow Flow { get; private set; } = null!;
         public IncrementalSettings Settings => _settingsOverride ?? _settings!;
@@ -66,10 +67,24 @@ namespace Game.Unity
                 _stage?.TriggerClickPulse();
             }
 
-            _audio?.Play(Flow.LastEvent, Settings.Volume);
+            PlayPendingAudio();
             RenderAll(0f, deterministic: EvidenceCapture.IsRunning);
             return accepted;
         }
+
+        /// <summary>
+        /// HUD ボタン・ステージ大歯車などポインタ由来の共通入力受付。
+        /// フォーカス外およびフォーカス復帰直後のフレームでのクリックを両順序で抑止する。
+        /// </summary>
+        public bool DispatchFromPointer(Intent intent)
+        {
+            if (ShouldIgnorePointerInput()) { return false; }
+            return Dispatch(intent);
+        }
+
+        public bool ShouldIgnorePointerInput() => !_hasFocus || Time.frameCount <= _ignorePointerUntilFrame;
+
+        public void NotifyFocusForTest(bool hasFocus) => OnApplicationFocus(hasFocus);
 
         public void RenderAll(float deltaSeconds, bool deterministic)
         {
@@ -115,9 +130,9 @@ namespace Game.Unity
 
             var dt = Time.unscaledDeltaTime;
             var ticks = Flow.StepRealTime(dt);
-            if (ticks > 0 && Flow.LastEvent != FlowEventKind.None)
+            if (ticks > 0)
             {
-                _audio?.Play(Flow.LastEvent, Settings.Volume);
+                PlayPendingAudio();
             }
 
             RenderAll(dt, deterministic: false);
@@ -125,13 +140,16 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            _hasFocus = hasFocus;
             if (hasFocus)
             {
-                _ignoreNextClick = true;
+                // フォーカス復帰フレームと次フレームのポインタクリック（HUD ボタン・大歯車とも）を抑止する
+                _ignorePointerUntilFrame = Time.frameCount + 1;
             }
             else if (!EvidenceCapture.IsRunning && Flow != null && Flow.Screen == ScreenState.Playing)
             {
                 Flow.Apply(Intent.ManualSave());
+                Flow.ConsumeEvent();
             }
         }
 
@@ -163,9 +181,18 @@ namespace Game.Unity
             _hud = new WorkshopHud(root, _font, intent =>
             {
                 if (EvidenceCapture.IsRunning) { return; }
-                Dispatch(intent);
+                DispatchFromPointer(intent);
             });
             _hud.Render(Flow);
+        }
+
+        private void PlayPendingAudio()
+        {
+            var ev = Flow.ConsumeEvent();
+            if (ev != FlowEventKind.None)
+            {
+                _audio?.Play(ev, Settings.Volume);
+            }
         }
 
         private void BindInputs()
@@ -194,17 +221,11 @@ namespace Game.Unity
             click.performed += _ =>
             {
                 if (EvidenceCapture.IsRunning) { return; }
-                if (_ignoreNextClick)
-                {
-                    _ignoreNextClick = false;
-                    return;
-                }
-
                 if (Flow.Screen != ScreenState.Playing || Mouse.current == null || _camera == null || _stage == null) { return; }
                 var pos = Mouse.current.position.ReadValue();
                 if (_stage.IsPointOnMainGear(_camera, pos))
                 {
-                    Dispatch(Intent.ClickProduce());
+                    DispatchFromPointer(Intent.ClickProduce());
                 }
             };
             _actions.Add(click);

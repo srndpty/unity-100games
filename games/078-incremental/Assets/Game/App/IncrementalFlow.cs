@@ -45,6 +45,7 @@ namespace Game.App
         private double _tickAccumulator;
         private double _resultGuardRemaining;
         private int _ticksSinceAutoSave;
+        private FlowEventKind _pendingEvent;
 
         public IncrementalFlow(IncrementalConfig config, ISaveStore saveStore, IClock clock)
             : this(IncrementalRules.From(config), saveStore, clock)
@@ -80,6 +81,14 @@ namespace Game.App
 
         public bool CanContinue => SaveStatus == SaveSlotStatus.Valid;
 
+        /// <summary>未再生の効果音イベントを取り出して消費する。同じイベントの二重再生を防ぐ。</summary>
+        public FlowEventKind ConsumeEvent()
+        {
+            var ev = _pendingEvent;
+            _pendingEvent = FlowEventKind.None;
+            return ev;
+        }
+
         public void RefreshSaveSlotStatus()
         {
             var read = _saveStore.TryRead(out var content, out var failure);
@@ -112,6 +121,7 @@ namespace Game.App
         public bool Apply(Intent intent)
         {
             LastEvent = FlowEventKind.None;
+            _pendingEvent = FlowEventKind.None;
             switch (intent.Kind)
             {
                 case IntentKind.OpenHowToPlay:
@@ -246,7 +256,7 @@ namespace Game.App
             if (Game.IsGoalReached)
             {
                 EnterResult(alreadySaved: false);
-                LastEvent = FlowEventKind.GoalReached;
+                RecordEvent(FlowEventKind.GoalReached);
                 TrySaveCurrent(showSuccessMessage: false);
                 return;
             }
@@ -281,7 +291,7 @@ namespace Game.App
             {
                 SaveStatus = SaveSlotStatus.Missing;
                 StatusMessage = "セーブデータがありません。";
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
@@ -290,7 +300,7 @@ namespace Game.App
                 SaveStatus = SaveSlotStatus.IoFailed;
                 SaveStatusDetail = $"セーブの読み込みに失敗しました：{failure}";
                 StatusMessage = SaveStatusDetail;
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
@@ -299,7 +309,7 @@ namespace Game.App
                 SaveStatus = SaveSlotStatus.Corrupted;
                 SaveStatusDetail = $"セーブデータが壊れています：{error?.Message}";
                 StatusMessage = SaveStatusDetail;
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
@@ -312,7 +322,7 @@ namespace Game.App
                 if (!_saveStore.TryWrite(encoded, out var writeFailure))
                 {
                     StatusMessage = $"オフライン進行の保存に失敗したため読み込みを中止しました：{writeFailure}";
-                    LastEvent = FlowEventKind.Refused;
+                    RecordEvent(FlowEventKind.Refused);
                     return false;
                 }
             }
@@ -339,7 +349,7 @@ namespace Game.App
 
             if (offline.ReachedGoal)
             {
-                LastEvent = FlowEventKind.GoalReached;
+                RecordEvent(FlowEventKind.GoalReached);
             }
 
             return true;
@@ -352,15 +362,15 @@ namespace Game.App
             if (refusal != RefusalReason.None)
             {
                 StatusMessage = Texts.Refusal(refusal);
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
-            LastEvent = FlowEventKind.Clicked;
+            RecordEvent(FlowEventKind.Clicked);
             if (Game.IsGoalReached)
             {
                 EnterResult(alreadySaved: false);
-                LastEvent = FlowEventKind.GoalReached;
+                RecordEvent(FlowEventKind.GoalReached);
                 TrySaveCurrent(showSuccessMessage: false);
             }
 
@@ -374,12 +384,12 @@ namespace Game.App
             if (refusal != RefusalReason.None)
             {
                 StatusMessage = Texts.Refusal(refusal);
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
             StatusMessage = $"{Rules.FacilityAt(index).Name} を購入しました。";
-            LastEvent = FlowEventKind.Purchased;
+            RecordEvent(FlowEventKind.Purchased);
             TrySaveCurrent(showSuccessMessage: false);
             return true;
         }
@@ -391,12 +401,12 @@ namespace Game.App
             if (refusal != RefusalReason.None)
             {
                 StatusMessage = Texts.Refusal(refusal);
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
             StatusMessage = $"強化「{Rules.UpgradeAt(index).Name}」を購入しました。";
-            LastEvent = FlowEventKind.Purchased;
+            RecordEvent(FlowEventKind.Purchased);
             TrySaveCurrent(showSuccessMessage: false);
             return true;
         }
@@ -422,7 +432,7 @@ namespace Game.App
                     IsResultSaved = false;
                 }
 
-                LastEvent = FlowEventKind.Refused;
+                RecordEvent(FlowEventKind.Refused);
                 return false;
             }
 
@@ -446,10 +456,16 @@ namespace Game.App
             if (showSuccessMessage)
             {
                 StatusMessage = "セーブしました。";
-                LastEvent = FlowEventKind.Saved;
+                RecordEvent(FlowEventKind.Saved);
             }
 
             return true;
+        }
+
+        private void RecordEvent(FlowEventKind kind)
+        {
+            LastEvent = kind;
+            _pendingEvent = kind;
         }
 
         private void EnterResult(bool alreadySaved)

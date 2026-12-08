@@ -1,7 +1,7 @@
 # 078. 放置インクリメンタル（ぜんまい工房） 動作証跡
 
 - 公開ポインタ：[current.json](current.json)
-- 撮影記録（manifest）：[manifest.json](runs/20261208T211545Z-b616c997/manifest.json)
+- 撮影記録（manifest）：[manifest.json](runs/20261208T214516Z-4464ab0e/manifest.json)
 - 画像世代：`9988855f65896d27`（同一ビルドで 2 回撮影し、全 9 枚の SHA-256 が完全一致することを確認済み）
 - 保存形式：JPEG（品質 85）
 

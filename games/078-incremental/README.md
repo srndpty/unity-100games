@@ -64,10 +64,10 @@ dev capture 078  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 実行方法 | 件数 |
 |---|---|---|---|
 | Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 078` / `dev test 078 -Unity` | 17 |
-| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 10 |
+| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 11 |
 | Editor EditMode (Mono) | `Assets/Tests/Editor/` | `dev test 078 -Unity` | 3 |
 | 共通パッケージ (SaveText / TileMotion) | `packages/` | `dev test 078 -Unity` | 31 |
-| Unity PlayMode (実シーン + EvidencePublisher) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 20 |
+| Unity PlayMode (実シーン + EvidencePublisher) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 21 |
 
 ## 未実装範囲
 

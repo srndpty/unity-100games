@@ -183,6 +183,44 @@ namespace Game.Unity.Tests
             Assert.That(game.Hud.BalanceText, Is.EqualTo("歯車: 0"));
         }
 
+        [UnityTest]
+        public IEnumerator FocusReturnClickIsSuppressedInBothOrdersForHudAndStage()
+        {
+            var store = new MemorySaveStore();
+            var clock = new FakeClock(BaseUtc);
+            WorkshopGame.SetOverridesForTests(null, store, clock);
+
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            yield return WaitForHud(game);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Title));
+
+            // 順序 1：フォーカス喪失中にクリックが先に来るケース → HUD の「はじめる」相当が抑止される
+            game.NotifyFocusForTest(false);
+            Assert.That(game.DispatchFromPointer(Intent.StartNew()), Is.False);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Title));
+
+            // 順序 2：フォーカス復帰通知の直後（同フレームおよび次フレーム）のクリックが抑止される
+            game.NotifyFocusForTest(true);
+            Assert.That(game.DispatchFromPointer(Intent.StartNew()), Is.False);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Title));
+            yield return null;
+            Assert.That(game.DispatchFromPointer(Intent.StartNew()), Is.False);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Title));
+
+            // 復帰ガード経過後は通常どおり受け付ける
+            yield return null;
+            Assert.That(game.DispatchFromPointer(Intent.StartNew()), Is.True);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Playing));
+
+            // プレイ中のフォーカス復帰でも施設購入・歯車クリックの両方が抑止される
+            game.NotifyFocusForTest(false);
+            game.NotifyFocusForTest(true);
+            Assert.That(game.DispatchFromPointer(Intent.ClickProduce()), Is.False);
+            Assert.That(game.DispatchFromPointer(Intent.BuyFacility(0)), Is.False);
+            Assert.That(game.Flow.Game!.TotalClicks, Is.EqualTo(0));
+        }
+
         private static IEnumerator LoadScene()
         {
             var op = SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Single);
