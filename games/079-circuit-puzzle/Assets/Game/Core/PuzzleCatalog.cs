@@ -16,6 +16,14 @@ namespace Game.Core
             if (in0 == null) { throw new ArgumentNullException(nameof(in0)); }
             if (in1 == null) { throw new ArgumentNullException(nameof(in1)); }
             if (expected == null) { throw new ArgumentNullException(nameof(expected)); }
+            if (expected.Length == 0)
+            {
+                throw new ArgumentException("期待出力は 1 つ以上必要です。", nameof(expected));
+            }
+
+            ValidateRange(in0, nameof(in0));
+            ValidateRange(in1, nameof(in1));
+            ValidateRange(expected, nameof(expected));
 
             _in0 = new int[in0.Length];
             Array.Copy(in0, _in0, in0.Length);
@@ -23,6 +31,19 @@ namespace Game.Core
             Array.Copy(in1, _in1, in1.Length);
             _expected = new int[expected.Length];
             Array.Copy(expected, _expected, expected.Length);
+        }
+
+        private static void ValidateRange(int[] values, string paramName)
+        {
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (!MachineSpec.IsInRange(values[i]))
+                {
+                    throw new ArgumentOutOfRangeException(
+                        paramName,
+                        $"値が機械仕様の範囲（{MachineSpec.MinValue}〜{MachineSpec.MaxValue}）外です: {values[i]}");
+                }
+            }
         }
 
         public int In0Count => _in0.Length;
@@ -70,6 +91,7 @@ namespace Game.Core
     public sealed class PuzzleSpec
     {
         private readonly TestCase[] _cases;
+        private readonly TestCase[] _hiddenCases;
         private readonly string[] _hints;
         private readonly Func<int[], int[], int[]> _referenceFn;
 
@@ -82,6 +104,7 @@ namespace Game.Core
             string referenceSource,
             string[] hints,
             TestCase[] cases,
+            TestCase[] hiddenCases,
             Func<int[], int[], int[]> referenceFn)
         {
             Index = index;
@@ -96,6 +119,9 @@ namespace Game.Core
             if (cases == null) { throw new ArgumentNullException(nameof(cases)); }
             _cases = new TestCase[cases.Length];
             Array.Copy(cases, _cases, cases.Length);
+            if (hiddenCases == null) { throw new ArgumentNullException(nameof(hiddenCases)); }
+            _hiddenCases = new TestCase[hiddenCases.Length];
+            Array.Copy(hiddenCases, _hiddenCases, hiddenCases.Length);
             _referenceFn = referenceFn ?? throw new ArgumentNullException(nameof(referenceFn));
         }
 
@@ -107,10 +133,13 @@ namespace Game.Core
         public string ReferenceSource { get; }
         public int HintCount => _hints.Length;
         public int CaseCount => _cases.Length;
+        public int HiddenCaseCount => _hiddenCases.Length;
 
         public string GetHint(int hintIndex) => _hints[hintIndex];
 
         public TestCase GetCase(int caseIndex) => _cases[caseIndex];
+
+        public TestCase GetHiddenCase(int hiddenIndex) => _hiddenCases[hiddenIndex];
 
         public int[] EvaluateReference(int[] in0, int[] in1) => _referenceFn(in0, in1);
 
@@ -123,6 +152,12 @@ namespace Game.Core
             for (int i = 0; i < _cases.Length; i++)
             {
                 hash.Mix(_cases[i].ComputeHash());
+            }
+
+            hash.Mix(_hiddenCases.Length);
+            for (int i = 0; i < _hiddenCases.Length; i++)
+            {
+                hash.Mix(_hiddenCases[i].ComputeHash());
             }
 
             return hash.Value;
@@ -470,6 +505,20 @@ namespace Game.Core
             return new PuzzleCatalog(puzzles);
         }
 
+        private static readonly (int[] In0, int[] In1)[] _boundaryInputs =
+        {
+            (new[] { -999, -1, 0, 1, 999, 42 }, Array.Empty<int>()),
+            (new[] { -334, -333, -1, 0, 1, 333, 334 }, Array.Empty<int>()),
+            (new[] { -600, 600, 500, -500, 0, 999 }, new[] { -600, 600, -500, 500, 0, 1 }),
+            (new[] { 0, 100, -100, 400, -400, 50 }, new[] { 0, 100, 100, -400, 400, -50 }),
+            (new[] { 0, -50, -400, 400, 10, -10 }, new[] { 0, -100, -200, -400, -10, 10 }),
+            (new[] { -999, -1, 0, 1, 999, 0, -5, 5 }, Array.Empty<int>()),
+            (new[] { 600, 600, -500, -999, -999, 500 }, Array.Empty<int>()),
+            (new[] { 0, 10, -10, 0, 500, 600, 0, -500, -600, 0 }, Array.Empty<int>()),
+            (new[] { 1, 2, 3, 4, 5 }, Array.Empty<int>()),
+            (new[] { 0, 1, 2, 3, 4, 5, 6, 7, 59, 60 }, Array.Empty<int>()),
+        };
+
         private static PuzzleSpec BuildPuzzle(
             int index,
             string code,
@@ -490,7 +539,15 @@ namespace Game.Core
                 cases[c] = new TestCase(in0, in1, expected);
             }
 
-            return new PuzzleSpec(index, code, title, description, usesIn1, referenceSource, hints, cases, referenceFn);
+            // 採点用の非表示ケース（境界値ケース 1 件＋独立シードケース 1 件）
+            var boundary = _boundaryInputs[index];
+            var hidden0 = new TestCase(boundary.In0, boundary.In1, referenceFn(boundary.In0, boundary.In1));
+            var hiddenRng = RandomSeries.Derive(BaseSeed, index * 16 + 10, 2);
+            var (hIn0, hIn1) = caseGenerator(hiddenRng);
+            var hidden1 = new TestCase(hIn0, hIn1, referenceFn(hIn0, hIn1));
+            var hiddenCases = new[] { hidden0, hidden1 };
+
+            return new PuzzleSpec(index, code, title, description, usesIn1, referenceSource, hints, cases, hiddenCases, referenceFn);
         }
 
         private static int[] RangeArray(RandomSeries rng, int count, int min, int max)

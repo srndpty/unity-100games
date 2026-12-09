@@ -59,10 +59,10 @@ namespace Game.Core
         }
     }
 
-    /// <summary>検証済みの不変ルール。</summary>
+    /// <summary>検証済みの不変ルール。<see cref="CircuitConfig.ToRules"/> 経由でのみ生成できる。</summary>
     public sealed class CircuitRules
     {
-        public CircuitRules(int stepLimit, int maxInstructions, int maxSourceLength, int playbackStepsPerSecond)
+        internal CircuitRules(int stepLimit, int maxInstructions, int maxSourceLength, int playbackStepsPerSecond)
         {
             StepLimit = stepLimit;
             MaxInstructions = maxInstructions;

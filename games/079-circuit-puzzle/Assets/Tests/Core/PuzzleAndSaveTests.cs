@@ -10,6 +10,10 @@ namespace Game.Core.Tests
 {
     public sealed class PuzzleAndSaveTests
     {
+        private static readonly int[] _one = { 1 };
+        private static readonly int[] _intMax = { int.MaxValue };
+        private static readonly int[] _belowMin = { -1000 };
+        private static readonly int[] _aboveMax = { 1000 };
         [Test]
         public void AllTenReferenceSolutionsPassFixedAndRandomInputs()
         {
@@ -53,6 +57,55 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void UnicodeEditingSourceRoundTripsWithoutLosingProgress()
+        {
+            var rules = new CircuitConfig().ToRules();
+            var catalog = PuzzleCatalog.CreateDefault();
+            var progress = new CircuitProgress(catalog.Count);
+
+            // P01〜P03 をクリア済みにしておく
+            for (int i = 0; i < 3; i++)
+            {
+                var puzzle = catalog.GetPuzzle(i);
+                var prog = Assembler.Assemble(puzzle.ReferenceSource, rules.MaxInstructions, rules.MaxSourceLength).Program!;
+                var ver = Verifier.VerifyAll(prog, puzzle, rules.StepLimit);
+                Assert.IsTrue(ver.AllPassed);
+                progress.RecordPass(i, puzzle.ReferenceSource, ver.TotalCycles, ver.InstructionCount);
+            }
+
+            // 日本語・全角英数字・絵文字（サロゲートペア）・改行・タブ・バックスラッシュを含む編集中原文
+            var unicodeSource = "# ここで入力を読む ＡＢＣ１２３ 🔧🚀\n\tmov in0 out # \\escape\\test\r\n";
+            progress.SetSource(3, unicodeSource);
+
+            var encoded = ProgressCodec.Encode(progress, rules, catalog);
+            Assert.IsTrue(ProgressCodec.TryDecode(encoded, rules, catalog, out var decoded, out var err), err?.Message);
+            Assert.IsNotNull(decoded);
+            Assert.AreEqual(unicodeSource, decoded!.Get(3).Source);
+            Assert.AreEqual(3, decoded.SolvedCount);
+            Assert.AreEqual(progress.ComputeHash(), decoded.ComputeHash());
+        }
+
+        [Test]
+        public void HiddenCasesRejectOverfittedConstantOutputAndTestCaseValidatesRange()
+        {
+            var catalog = PuzzleCatalog.CreateDefault();
+            var p01 = catalog.GetPuzzle(0);
+            Assert.GreaterOrEqual(p01.HiddenCaseCount, 2);
+
+            // 公開ケースの期待値だけを定数出力しても非表示ケースで不合格になる
+            var fakeProg = Assembler.Assemble("mov 0 out").Program!;
+            var ver = Verifier.VerifyAll(fakeProg, p01, 2000);
+            Assert.IsFalse(ver.AllPassed);
+            Assert.IsFalse(ver.HiddenPassed);
+
+            // TestCase は値域外・空期待出力を拒否する
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TestCase(_intMax, Array.Empty<int>(), _one));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TestCase(_belowMin, Array.Empty<int>(), _one));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TestCase(_one, Array.Empty<int>(), _aboveMax));
+            Assert.Throws<ArgumentException>(() => new TestCase(_one, Array.Empty<int>(), Array.Empty<int>()));
+        }
+
+        [Test]
         public void DeterminismHashMatchesAcrossRuns()
         {
             var rules = new CircuitConfig().ToRules();
@@ -61,8 +114,9 @@ namespace Game.Core.Tests
             var hash1 = ComputeCatalogRunHash(rules, catalog);
             var hash2 = ComputeCatalogRunHash(rules, PuzzleCatalog.CreateDefault());
             Assert.AreEqual(hash1, hash2);
-            // 固定ハッシュは .NET と Mono で一致する整数計算のみ
-            Assert.AreNotEqual(0u, hash1);
+            // 固定ハッシュは .NET と Mono の両ランタイムで一致することを照合する
+            const uint expectedCatalogRunHash = 2325770540u;
+            Assert.AreEqual(expectedCatalogRunHash, hash1);
         }
 
         [Test]
@@ -137,6 +191,11 @@ namespace Game.Core.Tests
                 for (int c = 0; c < ver.CaseCount; c++)
                 {
                     hash.Mix(ver.GetTrace(c).ComputeHash());
+                }
+
+                for (int h = 0; h < ver.HiddenCaseCount; h++)
+                {
+                    hash.Mix(ver.GetHiddenTrace(h).ComputeHash());
                 }
             }
 

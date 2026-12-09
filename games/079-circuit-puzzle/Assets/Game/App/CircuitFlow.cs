@@ -5,6 +5,13 @@ using SaveText;
 
 namespace Game.App
 {
+    public enum SaveLoadState
+    {
+        Missing = 0,
+        Loaded = 1,
+        LoadFailed = 2,
+    }
+
     /// <summary>
     /// 画面遷移・時刻付き意図の適用・トレース履歴カーソルの操作・進捗保存を統括する。
     /// UI のステップ実行は VM を直接動かさず、事前生成した履歴の上でカーソルを動かす。
@@ -21,7 +28,6 @@ namespace Game.App
 
         private float _accumulator;
         private int _playbackTickCounter;
-        private bool _pendingLeaveToSelect;
 
         public CircuitFlow(CircuitRules rules, PuzzleCatalog catalog, ISaveStore store)
         {
@@ -50,6 +56,7 @@ namespace Game.App
         public string CurrentSource { get; private set; }
         public string Notice { get; private set; }
         public bool HasSaveFailure { get; private set; }
+        public SaveLoadState LoadState { get; private set; }
 
         public ChipProgram? ActiveProgram { get; private set; }
         public ExecutionTrace? ActiveTrace { get; private set; }
@@ -405,7 +412,6 @@ namespace Game.App
                         Progress.SetSource(CurrentPuzzleIndex, CurrentSource);
                         if (!TryPersist())
                         {
-                            _pendingLeaveToSelect = true;
                             return false;
                         }
 
@@ -436,13 +442,30 @@ namespace Game.App
                         return false;
                     }
 
-                    if (_pendingLeaveToSelect && (Screen == ScreenId.Bench || Screen == ScreenId.Trace))
+                    Notice = string.Empty;
+                    EnqueueSound(SoundCue.Click);
+                    return true;
+
+                case IntentKind.ReloadSave:
+                    if (Screen != ScreenId.Title || LoadState != SaveLoadState.LoadFailed)
                     {
-                        _pendingLeaveToSelect = false;
-                        ClearTrace();
-                        ChangeScreen(ScreenId.Select);
+                        return false;
                     }
 
+                    LoadProgress();
+                    EnqueueSound(LoadState == SaveLoadState.LoadFailed ? SoundCue.Error : SoundCue.Click);
+                    return LoadState != SaveLoadState.LoadFailed;
+
+                case IntentKind.AcknowledgeResetSave:
+                    if (Screen != ScreenId.Title || LoadState != SaveLoadState.LoadFailed)
+                    {
+                        return false;
+                    }
+
+                    Progress = new CircuitProgress(Catalog.Count);
+                    LoadState = SaveLoadState.Missing;
+                    HasSaveFailure = false;
+                    Notice = "初期状態で開始します。以後の進捗は保存されます。";
                     EnqueueSound(SoundCue.Click);
                     return true;
 
@@ -476,16 +499,10 @@ namespace Game.App
                 return;
             }
 
-            var ticksPerStep = TicksPerSecond / Rules.PlaybackStepsPerSecond;
-            if (ticksPerStep < 1)
+            _playbackTickCounter += Rules.PlaybackStepsPerSecond;
+            if (_playbackTickCounter >= TicksPerSecond)
             {
-                ticksPerStep = 1;
-            }
-
-            _playbackTickCounter++;
-            if (_playbackTickCounter >= ticksPerStep)
-            {
-                _playbackTickCounter = 0;
+                _playbackTickCounter -= TicksPerSecond;
                 if (!AdvanceCursorOne())
                 {
                     IsAutoPlaying = false;
@@ -495,6 +512,25 @@ namespace Game.App
 
         public void OnFocusLost()
         {
+            // 未処理の編集原文だけは確定し、実行・検証・画面遷移などの操作要求は破棄する
+            if (_pendingIntents.Count > 0)
+            {
+                string? latestEdit = null;
+                for (int i = 0; i < _pendingIntents.Count; i++)
+                {
+                    if (_pendingIntents[i].Kind == IntentKind.EditSource)
+                    {
+                        latestEdit = _pendingIntents[i].TextArg;
+                    }
+                }
+
+                _pendingIntents.Clear();
+                if (latestEdit != null && Screen == ScreenId.Bench)
+                {
+                    Apply(CircuitIntent.EditSource(latestEdit));
+                }
+            }
+
             IsAutoPlaying = false;
         }
 
@@ -515,7 +551,6 @@ namespace Game.App
             ClearTrace();
             LastVerification = null;
             Notice = string.Empty;
-            _pendingLeaveToSelect = false;
             ChangeScreen(ScreenId.Bench);
             EnqueueSound(SoundCue.Click);
             return true;
@@ -669,31 +704,47 @@ namespace Game.App
             var status = _store.TryRead(out var content, out var failure);
             if (status == SaveReadStatus.Missing)
             {
+                LoadState = SaveLoadState.Missing;
+                HasSaveFailure = false;
+                Notice = string.Empty;
                 return;
             }
 
             if (status != SaveReadStatus.Loaded)
             {
-                Notice = $"セーブを読めませんでした（{failure}）。初期状態で開始します。";
+                LoadState = SaveLoadState.LoadFailed;
+                Notice = $"セーブを読めませんでした（{failure}）。既存ファイル保護のため保存を停止しています。";
                 return;
             }
 
             if (ProgressCodec.TryDecode(content, Rules, Catalog, out var decoded, out var error) && decoded != null)
             {
                 Progress = decoded;
+                LoadState = SaveLoadState.Loaded;
+                HasSaveFailure = false;
                 Notice = string.Empty;
             }
             else
             {
-                Notice = $"セーブが破損または不一致のため初期状態で開始します（{error?.Message}）。";
+                LoadState = SaveLoadState.LoadFailed;
+                Notice = $"セーブが破損または設定不一致のため読み込めませんでした（{error?.Message}）。既存ファイル保護のため保存を停止しています。";
             }
         }
 
         private bool TryPersist()
         {
+            if (LoadState == SaveLoadState.LoadFailed)
+            {
+                HasSaveFailure = true;
+                Notice = "読み込みに失敗したセーブを保護しているため保存できません。タイトルで再読み込みまたは初期化を行ってください。";
+                EnqueueSound(SoundCue.Error);
+                return false;
+            }
+
             var encoded = ProgressCodec.Encode(Progress, Rules, Catalog);
             if (_store.TryWrite(encoded, out var failure))
             {
+                LoadState = SaveLoadState.Loaded;
                 HasSaveFailure = false;
                 return true;
             }

@@ -30,15 +30,17 @@ namespace Game.App
                 return $"操縦役による全問完走に失敗しました: {report.FailureReason}";
             }
 
-            if (store.Content == null)
+            if (flow.HasSaveFailure || store.Content == null)
             {
                 return "完走後のセーブが書き込まれていません。";
             }
 
             var reloaded = new CircuitFlow(rules, catalog, store);
-            if (!reloaded.Progress.AllSolved)
+            if (reloaded.LoadState != SaveLoadState.Loaded ||
+                !reloaded.Progress.AllSolved ||
+                reloaded.Progress.ComputeHash() != flow.Progress.ComputeHash())
             {
-                return "セーブの再読み込み後に全問クリアが復元されませんでした。";
+                return "セーブの再読み込み後に進捗と最良スコアが一致しませんでした。";
             }
 
             return null;

@@ -37,6 +37,7 @@ namespace Game.Unity
         private readonly VisualElement _benchLayer;
         private readonly Label _puzzleHeaderLabel;
         private readonly Label _puzzleDescLabel;
+        private readonly Label _codeHeaderLabel;
         private readonly Button[] _caseButtons = new Button[PuzzleCatalog.CasesPerPuzzle];
         private readonly TextField _codeField;
         private readonly VisualElement _traceCodeBox;
@@ -64,6 +65,7 @@ namespace Game.Unity
         private readonly VisualElement _titleOverlay;
         private readonly Label _titleNoticeLabel;
         private readonly Label _titleProgressLabel;
+        private readonly VisualElement _titleRecoveryRow;
 
         private readonly VisualElement _howToOverlay;
         private readonly Label _howToBodyLabel;
@@ -191,7 +193,8 @@ namespace Game.Unity
             leftCol.style.marginRight = 14;
             columns.Add(leftCol);
 
-            leftCol.Add(MakeLabel("プログラム（最大 16 命令 / ASCII）", 18, _accent, FontStyle.Bold));
+            _codeHeaderLabel = MakeLabel("プログラム（最大 16 命令 / ASCII）", 18, _accent, FontStyle.Bold);
+            leftCol.Add(_codeHeaderLabel);
 
             _codeField = new TextField
             {
@@ -354,6 +357,18 @@ namespace Game.Unity
             _titleNoticeLabel.style.marginTop = 10;
             titleBox.Add(_titleNoticeLabel);
 
+            _titleRecoveryRow = new VisualElement();
+            _titleRecoveryRow.style.flexDirection = FlexDirection.Row;
+            _titleRecoveryRow.style.marginTop = 14;
+            _titleRecoveryRow.style.display = DisplayStyle.None;
+            var reloadSaveBtn = MakeButton("セーブを再読み込み", () => DispatchSafe(CircuitIntent.ReloadSave()), 210, 42);
+            reloadSaveBtn.style.marginRight = 12;
+            var resetSaveBtn = MakeButton("初期状態で開始（上書き許可）", () => DispatchSafe(CircuitIntent.AcknowledgeResetSave()), 260, 42);
+            resetSaveBtn.style.backgroundColor = new Color(0.55f, 0.25f, 0.22f, 1f);
+            _titleRecoveryRow.Add(reloadSaveBtn);
+            _titleRecoveryRow.Add(resetSaveBtn);
+            titleBox.Add(_titleRecoveryRow);
+
             var titleBtns = new VisualElement();
             titleBtns.style.flexDirection = FlexDirection.Row;
             titleBtns.style.marginTop = 28;
@@ -373,7 +388,7 @@ namespace Game.Unity
             _howToOverlay = MakeOverlay(root);
             var howToBox = MakeModalBox(980);
             howToBox.Add(MakeLabel("遊び方・命令セットリファレンス", 30, _accent, FontStyle.Bold));
-            _howToBodyLabel = MakeLabel(Texts.BuildInstructionReference(), 18, _textLight);
+            _howToBodyLabel = MakeLabel(string.Empty, 18, _textLight);
             _howToBodyLabel.style.whiteSpace = WhiteSpace.Normal;
             _howToBodyLabel.style.marginTop = 16;
             if (monoFont != null)
@@ -572,9 +587,13 @@ namespace Game.Unity
                 case ScreenId.Title:
                     _titleProgressLabel.text = $"クリア状況: {flow.Progress.SolvedCount} / {flow.Catalog.Count} 問";
                     _titleNoticeLabel.text = flow.Notice;
+                    _titleRecoveryRow.style.display = flow.LoadState == SaveLoadState.LoadFailed
+                        ? DisplayStyle.Flex
+                        : DisplayStyle.None;
                     break;
 
                 case ScreenId.HowTo:
+                    _howToBodyLabel.text = Texts.BuildInstructionReference(flow.Rules);
                     var fromTitle = flow.HowToReturnScreen == ScreenId.Title;
                     _howToPrimaryBtn.text = fromTitle ? "タイトルへ戻る (Esc)" : "元の画面へ戻る (Esc / F1)";
                     _howToSecondaryBtn.style.display = fromTitle ? DisplayStyle.Flex : DisplayStyle.None;
@@ -666,6 +685,7 @@ namespace Game.Unity
 
             _puzzleHeaderLabel.text = $"{puzzle.Code}  {puzzle.Title}";
             _puzzleDescLabel.text = puzzle.Description;
+            _codeHeaderLabel.text = $"プログラム（最大 {flow.Rules.MaxInstructions} 命令 / ASCII）";
             _hintBenchBtn.text = flow.RevealedHintCount > 0
                 ? $"ヒント {flow.RevealedHintCount}/{puzzle.HintCount}"
                 : "ヒント (F2)";
@@ -760,6 +780,13 @@ namespace Game.Unity
                 {
                     var tr = ver.GetTrace(c);
                     sb.AppendLine($"ケース {c + 1}: {Texts.FormatHalt(tr.FinalState)}");
+                }
+
+                if (ver.HiddenCaseCount > 0)
+                {
+                    sb.AppendLine(ver.HiddenPassed
+                        ? $"非表示テスト（{ver.HiddenCaseCount} 件・境界値含む）: 合格"
+                        : $"非表示テスト（{ver.HiddenCaseCount} 件・境界値含む）: 不合格（境界または汎用入力で失敗）");
                 }
 
                 _resultCasesLabel.text = sb.ToString();

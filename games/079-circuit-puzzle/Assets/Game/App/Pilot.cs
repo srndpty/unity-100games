@@ -88,6 +88,11 @@ namespace Game.App
                     return new PilotReport(false, $"問題 {i + 1} の参照解が検証に不合格でした。", metrics);
                 }
 
+                if (flow.HasSaveFailure)
+                {
+                    return new PilotReport(false, $"問題 {i + 1} の合格後にセーブ保存が失敗しました。", metrics);
+                }
+
                 var maxCaseSteps = 0;
                 for (int c = 0; c < flow.LastVerification.CaseCount; c++)
                 {
@@ -114,7 +119,10 @@ namespace Game.App
                 }
                 else
                 {
-                    flow.Apply(CircuitIntent.BackToSelect());
+                    if (!flow.Apply(CircuitIntent.BackToSelect()))
+                    {
+                        return new PilotReport(false, "最終問題の結果から問題一覧へ戻れませんでした。", metrics);
+                    }
                 }
             }
 

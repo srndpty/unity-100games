@@ -299,6 +299,11 @@ namespace Game.Core
                 {
                     sb.Append("\\t");
                 }
+                else if (c < 0x20 || c > 0x7E)
+                {
+                    sb.Append("\\u");
+                    sb.Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+                }
                 else
                 {
                     sb.Append(c);
@@ -330,6 +335,24 @@ namespace Game.Core
                         case 'n': sb.Append('\n'); break;
                         case 'r': sb.Append('\r'); break;
                         case 't': sb.Append('\t'); break;
+                        case 'u':
+                            if (i + 4 >= escaped.Length)
+                            {
+                                source = string.Empty;
+                                return SaveLines.Fail(SaveErrorKind.Syntax, "Unicode エスケープが途中で終わっています。", out error);
+                            }
+
+                            var hex = escaped.Substring(i + 1, 4);
+                            if (!int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var codeUnit) ||
+                                codeUnit < 0 || codeUnit > 0xFFFF)
+                            {
+                                source = string.Empty;
+                                return SaveLines.Fail(SaveErrorKind.Syntax, "不正な Unicode エスケープが含まれています。", out error);
+                            }
+
+                            sb.Append((char)codeUnit);
+                            i += 4;
+                            break;
                         default:
                             source = string.Empty;
                             return SaveLines.Fail(SaveErrorKind.Syntax, "不正なエスケープ文字が含まれています。", out error);

@@ -32,13 +32,13 @@ namespace Game.App
             }
         }
 
-        public static string BuildInstructionReference()
+        public static string BuildInstructionReference(CircuitRules rules)
         {
             var sb = new StringBuilder();
             sb.AppendLine("【機械仕様】");
             sb.AppendLine("・レジスタ：acc（演算・分岐対象）, dat（退避用）。初期値 0、値域 -999〜999（飽和）。");
             sb.AppendLine("・ポート：in0, in1（読むと 1 つ消費）, out（書くたびに 1 つ出力）。");
-            sb.AppendLine("・最大 16 命令。末尾の命令の次は先頭（PC=0）に戻る。コメントは # 以降。");
+            sb.AppendLine($"・最大 {rules.MaxInstructions} 命令／ステップ上限 {rules.StepLimit}。末尾の命令の次は先頭（PC=0）に戻る。コメントは # 以降。");
             sb.AppendLine();
             sb.AppendLine("【命令セット】");
             sb.AppendLine("  mov S D   : D <- S（D は acc / dat / out）");

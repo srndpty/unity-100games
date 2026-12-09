@@ -33,6 +33,8 @@ namespace Game.App
         OpenHint = 18,
         RevealNextHint = 19,
         CloseHint = 20,
+        ReloadSave = 21,
+        AcknowledgeResetSave = 22,
     }
 
     public enum SoundCue
@@ -85,5 +87,7 @@ namespace Game.App
         public static CircuitIntent OpenHint() => new(IntentKind.OpenHint);
         public static CircuitIntent RevealNextHint() => new(IntentKind.RevealNextHint);
         public static CircuitIntent CloseHint() => new(IntentKind.CloseHint);
+        public static CircuitIntent ReloadSave() => new(IntentKind.ReloadSave);
+        public static CircuitIntent AcknowledgeResetSave() => new(IntentKind.AcknowledgeResetSave);
     }
 }
