@@ -66,6 +66,7 @@ namespace Game.Unity
         private readonly Label _titleNoticeLabel;
         private readonly Label _titleProgressLabel;
         private readonly VisualElement _titleRecoveryRow;
+        private readonly Button _titleStartBtn;
 
         private readonly VisualElement _howToOverlay;
         private readonly Label _howToBodyLabel;
@@ -107,7 +108,8 @@ namespace Game.Unity
             Font? monoFont,
             Action<CircuitIntent> dispatch,
             Action quit,
-            Func<bool> canClick)
+            Func<bool> canClick,
+            Action? onPointerDown = null)
         {
             Root = root ?? throw new ArgumentNullException(nameof(root));
             _monoFont = monoFont;
@@ -116,6 +118,10 @@ namespace Game.Unity
             _canClick = canClick ?? throw new ArgumentNullException(nameof(canClick));
 
             root.Clear();
+            if (onPointerDown != null)
+            {
+                root.RegisterCallback<PointerDownEvent>(_ => onPointerDown(), TrickleDown.TrickleDown);
+            }
             root.style.position = Position.Absolute;
             root.style.left = 0;
             root.style.right = 0;
@@ -372,13 +378,13 @@ namespace Game.Unity
             var titleBtns = new VisualElement();
             titleBtns.style.flexDirection = FlexDirection.Row;
             titleBtns.style.marginTop = 28;
-            var startBtn = MakeButton("問題一覧へ", () => DispatchSafe(CircuitIntent.StartSelect()), 210, 54);
-            startBtn.style.backgroundColor = new Color(0.16f, 0.42f, 0.34f, 1f);
-            startBtn.style.marginRight = 14;
+            _titleStartBtn = MakeButton("問題一覧へ", () => DispatchSafe(CircuitIntent.StartSelect()), 210, 54);
+            _titleStartBtn.style.backgroundColor = new Color(0.16f, 0.42f, 0.34f, 1f);
+            _titleStartBtn.style.marginRight = 14;
             var howToBtn = MakeButton("遊び方・命令表", () => DispatchSafe(CircuitIntent.OpenHowTo()), 210, 54);
             howToBtn.style.marginRight = 14;
             var quitBtn = MakeButton("終了", () => { if (_canClick()) { _quit(); } }, 140, 54);
-            titleBtns.Add(startBtn);
+            titleBtns.Add(_titleStartBtn);
             titleBtns.Add(howToBtn);
             titleBtns.Add(quitBtn);
             titleBox.Add(titleBtns);
@@ -585,11 +591,11 @@ namespace Game.Unity
             switch (flow.Screen)
             {
                 case ScreenId.Title:
+                    var loadFailed = flow.LoadState == SaveLoadState.LoadFailed;
                     _titleProgressLabel.text = $"クリア状況: {flow.Progress.SolvedCount} / {flow.Catalog.Count} 問";
                     _titleNoticeLabel.text = flow.Notice;
-                    _titleRecoveryRow.style.display = flow.LoadState == SaveLoadState.LoadFailed
-                        ? DisplayStyle.Flex
-                        : DisplayStyle.None;
+                    _titleRecoveryRow.style.display = loadFailed ? DisplayStyle.Flex : DisplayStyle.None;
+                    _titleStartBtn.SetEnabled(!loadFailed);
                     break;
 
                 case ScreenId.HowTo:

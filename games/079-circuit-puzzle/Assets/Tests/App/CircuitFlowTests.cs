@@ -132,20 +132,15 @@ namespace Game.App.Tests
             Assert.IsTrue(flow.Apply(CircuitIntent.BackToSelect()));
             Assert.AreEqual(ScreenId.Select, flow.Screen);
 
-            // 破損セーブからの起動は LoadFailed となり既存ファイルを上書きしない
+            // 破損セーブからの起動は LoadFailed となり、復旧を選ぶまで問題一覧へ進めない（既存ファイルを保護）
             var originalBroken = "corrupted-save-data";
             store.Content = originalBroken;
             var brokenFlow = new CircuitFlow(rules, catalog, store);
             Assert.AreEqual(SaveLoadState.LoadFailed, brokenFlow.LoadState);
             Assert.AreEqual(0, brokenFlow.Progress.SolvedCount);
             Assert.IsNotEmpty(brokenFlow.Notice);
-
-            // LoadFailed のままプレイして検証・保存を試みても既存ファイルは保護される
-            brokenFlow.Apply(CircuitIntent.StartSelect());
-            brokenFlow.Apply(CircuitIntent.OpenPuzzle(0));
-            brokenFlow.Apply(CircuitIntent.EditSource("mov in0 out"));
-            brokenFlow.Apply(CircuitIntent.VerifyAll());
-            Assert.IsTrue(brokenFlow.HasSaveFailure);
+            Assert.IsFalse(brokenFlow.Apply(CircuitIntent.StartSelect()));
+            Assert.AreEqual(ScreenId.Title, brokenFlow.Screen);
             Assert.AreEqual(originalBroken, store.Content);
         }
 
@@ -165,37 +160,37 @@ namespace Game.App.Tests
             var savedRaw = store.Content;
             Assert.IsNotNull(savedRaw);
 
-            // 一時的な読み込み障害で起動
+            // 一時的な読み込み障害で起動：復旧前は問題一覧へ進めず既存ファイルも不変
             store.ReadFailure = "locked";
             var failed = new CircuitFlow(rules, catalog, store);
             Assert.AreEqual(SaveLoadState.LoadFailed, failed.LoadState);
+            Assert.IsFalse(failed.Apply(CircuitIntent.StartSelect()));
+            Assert.AreEqual(ScreenId.Title, failed.Screen);
 
-            // 障害解消後にタイトルから再読み込みすると元の進捗が復元される
+            // 障害解消後にタイトルから再読み込みすると元の進捗が復元され一覧へ進める
             store.ReadFailure = null;
             Assert.IsTrue(failed.Apply(CircuitIntent.ReloadSave()));
             Assert.AreEqual(SaveLoadState.Loaded, failed.LoadState);
             Assert.AreEqual(1, failed.Progress.SolvedCount);
+            Assert.IsTrue(failed.Apply(CircuitIntent.StartSelect()));
+            Assert.AreEqual(ScreenId.Select, failed.Screen);
             Assert.AreEqual(savedRaw, store.Content);
 
-            // 設定指紋不一致で起動しても上書きされない
+            // 設定指紋不一致で起動しても上書きされず一覧へ進めない
             var otherRules = new CircuitConfig { StepLimit = rules.StepLimit + 10 }.ToRules();
             var mismatch = new CircuitFlow(otherRules, catalog, store);
             Assert.AreEqual(SaveLoadState.LoadFailed, mismatch.LoadState);
-            mismatch.Apply(CircuitIntent.StartSelect());
+            Assert.IsFalse(mismatch.Apply(CircuitIntent.StartSelect()));
+            Assert.AreEqual(savedRaw, store.Content);
+
+            // 明示的な初期化許可で一覧へ進み保存が可能になる
+            Assert.IsTrue(mismatch.Apply(CircuitIntent.AcknowledgeResetSave()));
+            Assert.AreEqual(SaveLoadState.Missing, mismatch.LoadState);
+            Assert.IsTrue(mismatch.Apply(CircuitIntent.StartSelect()));
             mismatch.Apply(CircuitIntent.OpenPuzzle(0));
             mismatch.Apply(CircuitIntent.EditSource("mov in0 out"));
             mismatch.Apply(CircuitIntent.VerifyAll());
-            Assert.AreEqual(savedRaw, store.Content);
-
-            // 明示的な初期化許可で上書きが可能になる
-            var resetFlow = new CircuitFlow(otherRules, catalog, store);
-            Assert.IsTrue(resetFlow.Apply(CircuitIntent.AcknowledgeResetSave()));
-            Assert.AreEqual(SaveLoadState.Missing, resetFlow.LoadState);
-            resetFlow.Apply(CircuitIntent.StartSelect());
-            resetFlow.Apply(CircuitIntent.OpenPuzzle(0));
-            resetFlow.Apply(CircuitIntent.EditSource("mov in0 out"));
-            resetFlow.Apply(CircuitIntent.VerifyAll());
-            Assert.IsFalse(resetFlow.HasSaveFailure);
+            Assert.IsFalse(mismatch.HasSaveFailure);
             Assert.AreNotEqual(savedRaw, store.Content);
         }
 

@@ -26,7 +26,9 @@ namespace Game.Unity
         private CircuitAudio? _audio;
         private Font? _uiFont;
         private Font? _monoFont;
+        private bool _hasFocus = true;
         private int _focusRestoredFrame = -1;
+        private bool _suppressFocusClick;
         private bool _uiCallbackRegistered;
 
         public CircuitFlow Flow => _flow ?? throw new InvalidOperationException("CircuitFlow が初期化されていません。");
@@ -116,6 +118,13 @@ namespace Game.Unity
             }
         }
 
+        public bool CanAcceptClick() =>
+            _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
+
+        public void NotifyFocusForTest(bool hasFocus) => OnApplicationFocus(hasFocus);
+
+        public void NotifyPointerDownForTest() => OnPointerDown();
+
         private void OnApplicationFocus(bool hasFocus)
         {
             if (EvidenceCapture.IsRunning)
@@ -123,13 +132,28 @@ namespace Game.Unity
                 return;
             }
 
+            _hasFocus = hasFocus;
             if (!hasFocus)
             {
+                _suppressFocusClick = true;
                 _flow?.OnFocusLost();
             }
             else
             {
                 _focusRestoredFrame = Time.frameCount;
+                _suppressFocusClick = true;
+            }
+        }
+
+        private void OnPointerDown()
+        {
+            if (!_hasFocus || Time.frameCount == _focusRestoredFrame)
+            {
+                _suppressFocusClick = true;
+            }
+            else
+            {
+                _suppressFocusClick = false;
             }
         }
 
@@ -157,8 +181,6 @@ namespace Game.Unity
             RenderAll();
         }
 
-        private bool CanAcceptClick() => Time.frameCount != _focusRestoredFrame;
-
         private void OnUiReload(PanelRenderer renderer, VisualElement root, int version)
         {
             _ = renderer;
@@ -178,7 +200,8 @@ namespace Game.Unity
                     }
                 },
                 QuitApplication,
-                CanAcceptClick);
+                CanAcceptClick,
+                OnPointerDown);
             RenderAll();
         }
 

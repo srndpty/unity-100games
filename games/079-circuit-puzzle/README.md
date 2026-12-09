@@ -93,7 +93,7 @@ dev capture 079  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 079` / `dev test 079 -Unity` | 17 / 17 |
 | App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 079` / `dev test 079 -Unity` | 11 / 11 |
 | Editor EditMode (Unity) | `Assets/Tests/Editor/` | `dev test 079 -Unity` | 3 / 3（EditMode 合計 122 / 122、共通パッケージ含む） |
-| PlayMode 実シーン (Unity) | `Assets/Tests/Unity/` | `dev test 079 -Unity -Mode PlayMode` | 23 / 23（実シーン 7 ＋ EvidencePublisher 16） |
+| PlayMode 実シーン (Unity) | `Assets/Tests/Unity/` | `dev test 079 -Unity -Mode PlayMode` | 24 / 24（実シーン 8 ＋ EvidencePublisher 16） |
 
 ## 未実装範囲
 

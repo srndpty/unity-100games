@@ -194,6 +194,30 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator FocusRestoreClickRemainsSuppressedUntilNextFreshPointerDown()
+        {
+            var game = _game!;
+            yield return null;
+
+            // フォーカス喪失 → 復帰フレームで押下
+            game.NotifyFocusForTest(false);
+            Assert.IsFalse(game.CanAcceptClick());
+
+            game.NotifyFocusForTest(true);
+            game.NotifyPointerDownForTest();
+            Assert.IsFalse(game.CanAcceptClick());
+
+            // 複数フレーム押し続けてから離す（Button.clicked）タイミングでも拒否される
+            yield return null;
+            yield return null;
+            Assert.IsFalse(game.CanAcceptClick());
+
+            // 改めて通常フレームで押下すればクリックを受理する
+            game.NotifyPointerDownForTest();
+            Assert.IsTrue(game.CanAcceptClick());
+        }
+
+        [UnityTest]
         public IEnumerator SceneReloadReinitializesCleanly()
         {
             yield return SceneManager.LoadSceneAsync("Circuit", LoadSceneMode.Single);

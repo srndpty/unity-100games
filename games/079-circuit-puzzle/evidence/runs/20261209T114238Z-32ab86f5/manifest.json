@@ -2,9 +2,9 @@
     "Product": "Tiny16Circuit",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "2d76ca9a661b4f238ccffeeb4d9d8aa2",
+    "BuildGuid": "d9a4310454084a58a2b65a27c5d99355",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-09T03:44:48.6008391Z",
+    "CapturedAtUtc": "2026-12-09T11:42:37.5221964Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -31,7 +31,7 @@
         },
         {
             "File": "02-howto.jpg",
-            "Sha256": "87ffc325637e8ec7602a5a2bb90985e1ba33a385d9221ec6e7f3a75d920373a3",
+            "Sha256": "a7c71163b308bd6870c82ddd49609fe29f42277253ecda655fc50694f6a651b5",
             "Note": "遊び方・命令セットリファレンス"
         },
         {
@@ -61,7 +61,7 @@
         },
         {
             "File": "08-result-pass.jpg",
-            "Sha256": "8b5930eded6e3b596baab7cc4ff761133acd9b4e0e31fa65852bbfb6bc6f84fa",
+            "Sha256": "dd92f3fcf8cedac78658939151b76ce11f183ebfe1f99ec005fa0d8d96243d86",
             "Note": "結果画面（3ケース全合格・サイクル数と命令数）"
         },
         {

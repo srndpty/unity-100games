@@ -190,6 +190,13 @@ namespace Game.App
                         return false;
                     }
 
+                    if (LoadState == SaveLoadState.LoadFailed)
+                    {
+                        Notice = "先にセーブの再読み込み、または初期状態で開始（上書き許可）を選んでください。";
+                        EnqueueSound(SoundCue.Error);
+                        return false;
+                    }
+
                     ChangeScreen(ScreenId.Select);
                     EnqueueSound(SoundCue.Click);
                     return true;
@@ -200,7 +207,7 @@ namespace Game.App
                         return false;
                     }
 
-                    if (Screen == ScreenId.Bench || Screen == ScreenId.Trace)
+                    if ((Screen == ScreenId.Bench || Screen == ScreenId.Trace) && LoadState != SaveLoadState.LoadFailed)
                     {
                         Progress.SetSource(CurrentPuzzleIndex, CurrentSource);
                         if (!TryPersist())
@@ -409,10 +416,13 @@ namespace Game.App
                 case IntentKind.BackToSelect:
                     if (Screen == ScreenId.Bench || Screen == ScreenId.Trace)
                     {
-                        Progress.SetSource(CurrentPuzzleIndex, CurrentSource);
-                        if (!TryPersist())
+                        if (LoadState != SaveLoadState.LoadFailed)
                         {
-                            return false;
+                            Progress.SetSource(CurrentPuzzleIndex, CurrentSource);
+                            if (!TryPersist())
+                            {
+                                return false;
+                            }
                         }
 
                         ClearTrace();
