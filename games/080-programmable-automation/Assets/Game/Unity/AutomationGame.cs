@@ -1,0 +1,304 @@
+#nullable enable
+using System;
+using System.IO;
+using Game.App;
+using Game.Core;
+using Game.Unity.Evidence;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace Game.Unity
+{
+    /// <summary>
+    /// シーン常駐のゲーム本体。入力・PanelRenderer HUD・2D ステージ・音・FileSaveStore を AutomationFlow へ接続する。
+    /// </summary>
+    public sealed class AutomationGame : MonoBehaviour
+    {
+        [SerializeField] private AutomationSettings? _settings;
+        [SerializeField] private PanelRenderer? _hudRenderer;
+        [SerializeField] private Camera? _camera;
+        [SerializeField] private AutomationStage? _stage;
+
+        private AutomationFlow? _flow;
+        private AutomationHud? _hud;
+        private AutomationAudio? _audio;
+        private Font? _uiFont;
+        private Font? _monoFont;
+        private bool _uiCallbackRegistered;
+        private bool _hasFocus = true;
+        private int _focusRestoredFrame = -1;
+        private bool _suppressFocusClick;
+        private int _lastSoundFrame = -1;
+
+        public AutomationFlow Flow => _flow ?? throw new InvalidOperationException("AutomationFlow が初期化されていません。");
+        public AutomationHud? Hud => _hud;
+        public AutomationStage? Stage => _stage;
+
+        public bool CanAcceptClick() =>
+            _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
+
+        public void NotifyFocusForTest(bool hasFocus) => OnApplicationFocus(hasFocus);
+
+        public void NotifyPointerDownForTest() => OnPointerDown();
+
+        public void Reinitialize(ISaveStore store)
+        {
+            var config = _settings != null ? _settings.ToConfig() : AutomationConfig.CreateDefault();
+            _flow = new AutomationFlow(config, store);
+            _lastSoundFrame = -1;
+            RenderAll();
+        }
+
+        public bool Dispatch(AutomationIntent intent)
+        {
+            if (_flow == null) { return false; }
+            var prevScreen = _flow.Screen;
+            bool ok = _flow.Dispatch(intent);
+            if (ok)
+            {
+                PlayTransitionSfx(prevScreen);
+            }
+
+            RenderAll();
+            return ok;
+        }
+
+        public void RenderAll()
+        {
+            if (_flow == null) { return; }
+            _hud?.Render(_flow);
+            _stage?.Render(_flow);
+        }
+
+        private void Awake()
+        {
+            if (_camera == null) { _camera = Camera.main; }
+
+            var savePath = Path.Combine(Application.persistentDataPath, "synchro-kobo-save.txt");
+            var store = EvidenceCapture.IsRunning
+                ? (ISaveStore)new MemorySaveStore()
+                : new FileSaveStore(savePath);
+
+            var config = _settings != null ? _settings.ToConfig() : AutomationConfig.CreateDefault();
+            _flow = new AutomationFlow(config, store);
+            _audio = new AutomationAudio(gameObject, _settings != null ? _settings.SoundVolume : 0.25f);
+
+            _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Meiryo", "MS Gothic" }, 18);
+            _monoFont = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New", "MS Gothic" }, 18);
+
+            if (_hudRenderer != null)
+            {
+                _hudRenderer.RegisterUIReloadCallback(OnUiReload);
+                _uiCallbackRegistered = true;
+            }
+
+            RenderAll();
+        }
+
+        private void OnDestroy()
+        {
+            if (_uiCallbackRegistered && _hudRenderer != null)
+            {
+                _hudRenderer.UnregisterUIReloadCallback(OnUiReload);
+                _uiCallbackRegistered = false;
+            }
+
+            _audio?.Dispose();
+            if (_uiFont != null) { Destroy(_uiFont); }
+            if (_monoFont != null) { Destroy(_monoFont); }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (EvidenceCapture.IsRunning)
+            {
+                return;
+            }
+
+            _hasFocus = hasFocus;
+            if (!hasFocus)
+            {
+                _suppressFocusClick = true;
+                _flow?.OnFocusLost();
+                RenderAll();
+            }
+            else
+            {
+                _focusRestoredFrame = Time.frameCount;
+                _suppressFocusClick = true;
+            }
+        }
+
+        private void OnPointerDown()
+        {
+            if (!_hasFocus || Time.frameCount == _focusRestoredFrame)
+            {
+                _suppressFocusClick = true;
+            }
+            else
+            {
+                _suppressFocusClick = false;
+            }
+        }
+
+        private void Update()
+        {
+            if (_flow == null || EvidenceCapture.IsRunning)
+            {
+                return;
+            }
+
+            HandleKeyboard();
+
+            float baseSps = _settings != null ? _settings.BaseStepsPerSecond : 3.5f;
+            var prevScreen = _flow.Screen;
+            if (_flow.Update(Time.deltaTime, baseSps))
+            {
+                PlayTransitionSfx(prevScreen);
+                RenderAll();
+            }
+        }
+
+        private void HandleKeyboard()
+        {
+            var kb = Keyboard.current;
+            if (kb == null || _flow == null) { return; }
+
+            if (kb.escapeKey.wasPressedThisFrame)
+            {
+                if (_flow.Screen == ScreenId.HowTo || _flow.Screen == ScreenId.Hint)
+                {
+                    Dispatch(AutomationIntent.CloseModal());
+                }
+                else if (_flow.Screen == ScreenId.Workbench && _flow.ActiveTrace != null)
+                {
+                    Dispatch(AutomationIntent.StopTrace());
+                }
+                else if (_flow.Screen == ScreenId.Workbench || _flow.Screen == ScreenId.Result)
+                {
+                    Dispatch(AutomationIntent.BackToSelect());
+                }
+                else if (_flow.Screen == ScreenId.Select)
+                {
+                    Dispatch(AutomationIntent.BackToTitle());
+                }
+
+                return;
+            }
+
+            if (_hud != null && _hud.IsTextInputFocused)
+            {
+                return;
+            }
+
+            if (_flow.Screen == ScreenId.Title && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+            {
+                Dispatch(AutomationIntent.OpenSelect());
+            }
+            else if (_flow.Screen == ScreenId.Workbench)
+            {
+                bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+                if (kb.f5Key.wasPressedThisFrame)
+                {
+                    Dispatch(AutomationIntent.TogglePlay());
+                }
+                else if (ctrl && kb.homeKey.wasPressedThisFrame)
+                {
+                    Dispatch(AutomationIntent.SeekTo(0));
+                }
+                else if (ctrl && kb.endKey.wasPressedThisFrame)
+                {
+                    Dispatch(AutomationIntent.JumpToEnd());
+                }
+                else if (kb.rightArrowKey.wasPressedThisFrame)
+                {
+                    Dispatch(AutomationIntent.StepForward());
+                }
+                else if (kb.leftArrowKey.wasPressedThisFrame)
+                {
+                    Dispatch(AutomationIntent.StepBackward());
+                }
+            }
+        }
+
+        private void PlayTransitionSfx(ScreenId prevScreen)
+        {
+            if (_audio == null || _flow == null) { return; }
+
+            if (prevScreen != ScreenId.Result && _flow.Screen == ScreenId.Result)
+            {
+                _audio.Play(SfxKind.Clear);
+                _lastSoundFrame = -1;
+                return;
+            }
+
+            if (_flow.CurrentFrame == null)
+            {
+                _lastSoundFrame = -1;
+                return;
+            }
+
+            int cursor = _flow.TraceCursor;
+            if (cursor == _lastSoundFrame) { return; }
+            _lastSoundFrame = cursor;
+
+            var events = _flow.CurrentFrame.Events;
+            for (int i = 0; i < events.Count; i++)
+            {
+                switch (events[i].Kind)
+                {
+                    case CycleEventKind.Failed:
+                        _audio.Play(SfxKind.Fail);
+                        return;
+                    case CycleEventKind.Delivered:
+                        _audio.Play(SfxKind.Deliver);
+                        return;
+                    case CycleEventKind.Combined:
+                    case CycleEventKind.Processed:
+                        _audio.Play(SfxKind.Process);
+                        return;
+                    case CycleEventKind.Synced:
+                        _audio.Play(SfxKind.Sync);
+                        return;
+                    case CycleEventKind.Grabbed:
+                        _audio.Play(SfxKind.Grab);
+                        return;
+                    case CycleEventKind.Dropped:
+                        _audio.Play(SfxKind.Drop);
+                        return;
+                }
+            }
+
+            if (events.Count > 0)
+            {
+                _audio.Play(SfxKind.Move);
+            }
+        }
+
+        private void OnUiReload(PanelRenderer renderer, VisualElement root, int version)
+        {
+            _ = renderer;
+            _ = version;
+            _hud = new AutomationHud(
+                root,
+                _uiFont,
+                _monoFont,
+                intent => Dispatch(intent),
+                QuitApplication,
+                CanAcceptClick,
+                OnPointerDown);
+            RenderAll();
+        }
+
+        private static void QuitApplication()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

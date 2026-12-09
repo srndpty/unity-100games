@@ -1,0 +1,73 @@
+{
+    "Product": "SynchroKobo",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "0709c5d65f7d4ac0888ca9ea2b9176ca",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-09T15:28:35.4991688Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "seed",
+            "Value": "1"
+        },
+        {
+            "Key": "maxCycles",
+            "Value": "120"
+        },
+        {
+            "Key": "maxInstructionsPerBot",
+            "Value": "64"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "04b6b5491a1c6f874a733c5f61508aa2fe987aa1b6d47cf9df1558a804160abb",
+            "Note": "タイトル画面"
+        },
+        {
+            "File": "02-howto.jpg",
+            "Sha256": "3b17517dc18575c12fbe914835168818180cb1d04495dc118dcf6eeaf860dc42",
+            "Note": "遊び方・命令セットリファレンス"
+        },
+        {
+            "File": "03-select.jpg",
+            "Sha256": "7778fa9308a4ffc6fb7b2707349f0b54f698dfb9821314eeb25f0395baa45c72",
+            "Note": "問題一覧（初期状態：P01 解放）"
+        },
+        {
+            "File": "04-p01-edit.jpg",
+            "Sha256": "87a554b6c4e97d81e6e237cf7b37aba18a326d38cbbd696865a0d6c77de3828b",
+            "Note": "P01 基礎搬送（作業台・命令編集中）"
+        },
+        {
+            "File": "05-p02-proc.jpg",
+            "Sha256": "c3db2e7b20763452edfa9ba4a449833edc3a1c90129fa63bb40b3e0fd6fae708",
+            "Note": "P02 精錬ライン（加工機で精錬鉄へ変換中）"
+        },
+        {
+            "File": "06-p03-conflict.jpg",
+            "Sha256": "c4287f3e1d65157f3f0dc4e4a5d364e40b3a159a9c8fbe398d5554932147283f",
+            "Note": "P03 交差レーン（同時占有競合の再現トレース・赤枠と失敗理由）"
+        },
+        {
+            "File": "07-p05-combine.jpg",
+            "Sha256": "df4eeaac73e2def11663f23477d9edb896fad92c260374dddba56892895f26c1",
+            "Note": "P05 同期組立工場（組立機で部品＋コアを完成品へ合成）"
+        },
+        {
+            "File": "08-result-clear.jpg",
+            "Sha256": "3bbdc49e8c0fb8c63ade262bc8ce12a6a838edf944a50aad3fa270ba1cccce0e",
+            "Note": "P05 クリア結果画面（速度・手数スコアと ★3 評価）"
+        },
+        {
+            "File": "09-select-all-clear.jpg",
+            "Sha256": "971436ba4733591c4c86e6e4cae70f0ce49d3479ecbdc76810dd097821ab61dc",
+            "Note": "全 5 問クリア後の問題一覧（全解放・★15/15）"
+        }
+    ]
+}

@@ -473,6 +473,12 @@
     <Project Path="games/079-circuit-puzzle/dotnet/Core.Tests/G079.Core.Tests.csproj" />
     <Project Path="games/079-circuit-puzzle/dotnet/Core/G079.Core.csproj" />
   </Folder>
+  <Folder Name="/080-programmable-automation/">
+    <Project Path="games/080-programmable-automation/dotnet/App.Tests/G080.App.Tests.csproj" />
+    <Project Path="games/080-programmable-automation/dotnet/App/G080.App.csproj" />
+    <Project Path="games/080-programmable-automation/dotnet/Core.Tests/G080.Core.Tests.csproj" />
+    <Project Path="games/080-programmable-automation/dotnet/Core/G080.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
