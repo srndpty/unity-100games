@@ -1,0 +1,73 @@
+{
+    "Product": "Tiny16Circuit",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "8160a8a087b34822993e605a10b431fc",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-09T00:40:08.9780840Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "seed",
+            "Value": "1"
+        },
+        {
+            "Key": "stepLimit",
+            "Value": "2000"
+        },
+        {
+            "Key": "maxInstructions",
+            "Value": "16"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "230ffda414d157ea5142a86a928303eec0bbb41a79ad4a8cc9d0a4da76defe6d",
+            "Note": "タイトル画面"
+        },
+        {
+            "File": "02-howto.jpg",
+            "Sha256": "186cb026fe8a51572fff34ef6947ea476be56633d307de5ab59635df56f75eda",
+            "Note": "遊び方・命令セットリファレンス"
+        },
+        {
+            "File": "03-select.jpg",
+            "Sha256": "128e5e3f76f8b02a24baeb6ffb7c2310c5f104f610914bd38f4adac526820f42",
+            "Note": "問題一覧（初期状態）"
+        },
+        {
+            "File": "04-bench-error.jpg",
+            "Sha256": "b8ab059fc479880660118d82fb8e8217fb106840bb76dfd4703ea2355ffe02e5",
+            "Note": "作業台（アセンブラの行番号付きエラー表示）"
+        },
+        {
+            "File": "05-trace-step.jpg",
+            "Sha256": "110f41e763a707c94e73726676e4668ab6228fc0d0b3c9932a853277f97e5c78",
+            "Note": "トレース（ステップ実行中・現在行強調とレジスタ表示）"
+        },
+        {
+            "File": "06-trace-mismatch.jpg",
+            "Sha256": "71fff2f057e8e5a6d8e2260a88d15726e68290f5c2139bbebc29df7f305ad799",
+            "Note": "トレース（出力不一致による停止）"
+        },
+        {
+            "File": "07-trace-loop.jpg",
+            "Sha256": "db7f1705182a680bb6adea44cfdf2b23ee1a1d97d16b6dc3c609317062ec8b17",
+            "Note": "トレース（最大ステップ数で無限ループ検出）"
+        },
+        {
+            "File": "08-result-pass.jpg",
+            "Sha256": "8b5930eded6e3b596baab7cc4ff761133acd9b4e0e31fa65852bbfb6bc6f84fa",
+            "Note": "結果画面（3ケース全合格・サイクル数と命令数）"
+        },
+        {
+            "File": "09-select-progress.jpg",
+            "Sha256": "a83fb6715916f91d27b8ea954848de3fadf590bbc1ab974349343be3eb021238",
+            "Note": "全 10 問クリア後の問題一覧（全解放・最良スコア）"
+        }
+    ]
+}

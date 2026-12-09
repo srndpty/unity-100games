@@ -1,8 +1,8 @@
 # 079. 回路設計パズル（TINY-16 回路設計工房） 動作証跡
 
 - 公開ポインタ：[current.json](current.json)
-- 撮影記録（manifest）：[manifest.json](runs/20261209T003625Z-c10f73a3/manifest.json)
-- 画像世代：`7352bff575f07967`
+- 撮影記録（manifest）：[manifest.json](runs/20261209T004011Z-e9097e13/manifest.json)
+- 画像世代：`7352bff575f07967`（同一ビルドで 2 回撮影し、全 9 枚の SHA-256 が完全一致することを確認済み）
 - 保存形式：JPEG（品質 85）
 
 ## スクリーンショット一覧
