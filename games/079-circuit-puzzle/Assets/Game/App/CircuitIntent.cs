@@ -28,6 +28,7 @@ namespace Game.App
         NextPuzzle = 14,
         BackToSelect = 15,
         RetrySave = 16,
+        CloseHowTo = 17,
     }
 
     public enum SoundCue
@@ -76,5 +77,6 @@ namespace Game.App
         public static CircuitIntent NextPuzzle() => new(IntentKind.NextPuzzle);
         public static CircuitIntent BackToSelect() => new(IntentKind.BackToSelect);
         public static CircuitIntent RetrySave() => new(IntentKind.RetrySave);
+        public static CircuitIntent CloseHowTo() => new(IntentKind.CloseHowTo);
     }
 }

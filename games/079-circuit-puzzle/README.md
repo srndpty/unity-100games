@@ -22,6 +22,7 @@ dev capture 079  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 入力 | 動作 |
 |---|---|
 | エディタ（`TextField`） | アセンブリを入力・編集（ASCII のみ） |
+| `F1` / 命令表ボタン | 命令表・遊び方を開く／元の画面へ戻る |
 | `F5` / 実行ボタン | トレースの自動再生（開始・一時停止） |
 | `F10` / ステップボタン | 1 ステップ進む |
 | `F9` / 戻るボタン | 1 ステップ戻る（トレース中） |
@@ -89,9 +90,9 @@ dev capture 079  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 実行方法 | 件数 |
 |---|---|---|---|
 | Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 079` / `dev test 079 -Unity` | 15 / 15 |
-| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 079` / `dev test 079 -Unity` | 5 / 5 |
-| Editor EditMode (Unity) | `Assets/Tests/Editor/` | `dev test 079 -Unity` | 3 / 3（EditMode 合計 114 / 114、共通パッケージ含む） |
-| PlayMode 実シーン (Unity) | `Assets/Tests/Unity/` | `dev test 079 -Unity -Mode PlayMode` | 21 / 21（実シーン 5 ＋ EvidencePublisher 16） |
+| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 079` / `dev test 079 -Unity` | 6 / 6 |
+| Editor EditMode (Unity) | `Assets/Tests/Editor/` | `dev test 079 -Unity` | 3 / 3（EditMode 合計 115 / 115、共通パッケージ含む） |
+| PlayMode 実シーン (Unity) | `Assets/Tests/Unity/` | `dev test 079 -Unity -Mode PlayMode` | 22 / 22（実シーン 6 ＋ EvidencePublisher 16） |
 
 ## 未実装範囲
 

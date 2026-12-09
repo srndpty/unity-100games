@@ -2,9 +2,9 @@
     "Product": "Tiny16Circuit",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "8160a8a087b34822993e605a10b431fc",
+    "BuildGuid": "bbb653b1d05048b29c88462665e8373c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-09T00:36:23.8299452Z",
+    "CapturedAtUtc": "2026-12-09T03:25:49.4371835Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -31,32 +31,32 @@
         },
         {
             "File": "02-howto.jpg",
-            "Sha256": "186cb026fe8a51572fff34ef6947ea476be56633d307de5ab59635df56f75eda",
+            "Sha256": "a5b36d4ecdf7b338a3bd69ca23021cedb3819f3fffd751542addab8332de9fd6",
             "Note": "遊び方・命令セットリファレンス"
         },
         {
             "File": "03-select.jpg",
-            "Sha256": "128e5e3f76f8b02a24baeb6ffb7c2310c5f104f610914bd38f4adac526820f42",
+            "Sha256": "72384529a21182eb42da51327ad00a2e81aa77e46472dbc9401dad691ddbf8ab",
             "Note": "問題一覧（初期状態）"
         },
         {
             "File": "04-bench-error.jpg",
-            "Sha256": "b8ab059fc479880660118d82fb8e8217fb106840bb76dfd4703ea2355ffe02e5",
+            "Sha256": "7bf3cc1782f504b11dc2b6f193ffe3821f35da5fc870440a4a6439c001e6333d",
             "Note": "作業台（アセンブラの行番号付きエラー表示）"
         },
         {
             "File": "05-trace-step.jpg",
-            "Sha256": "110f41e763a707c94e73726676e4668ab6228fc0d0b3c9932a853277f97e5c78",
+            "Sha256": "955bcfafbd25074a06edf15aeb7f42537811ca2e99d15570c1714acc87e77b69",
             "Note": "トレース（ステップ実行中・現在行強調とレジスタ表示）"
         },
         {
             "File": "06-trace-mismatch.jpg",
-            "Sha256": "71fff2f057e8e5a6d8e2260a88d15726e68290f5c2139bbebc29df7f305ad799",
+            "Sha256": "14cb2d2df8cd673e369a540752406838e6364e2faf4137adde31617f7effc7bb",
             "Note": "トレース（出力不一致による停止）"
         },
         {
             "File": "07-trace-loop.jpg",
-            "Sha256": "db7f1705182a680bb6adea44cfdf2b23ee1a1d97d16b6dc3c609317062ec8b17",
+            "Sha256": "0113ac317a151c9095c63036b0bdc9ea34480cd942adc4d79b4ccbfc80c04292",
             "Note": "トレース（最大ステップ数で無限ループ検出）"
         },
         {

@@ -41,6 +41,7 @@ namespace Game.App
         public PuzzleCatalog Catalog { get; }
         public CircuitProgress Progress { get; private set; }
         public ScreenId Screen { get; private set; }
+        public ScreenId HowToReturnScreen { get; private set; }
         public int ScreenVersion { get; private set; }
         public int CurrentPuzzleIndex { get; private set; }
         public int SelectedCaseIndex { get; private set; }
@@ -100,12 +101,31 @@ namespace Game.App
             switch (intent.Kind)
             {
                 case IntentKind.OpenHowTo:
-                    if (Screen != ScreenId.Title && Screen != ScreenId.Select)
+                    if (Screen != ScreenId.Title &&
+                        Screen != ScreenId.Select &&
+                        Screen != ScreenId.Bench &&
+                        Screen != ScreenId.Trace)
                     {
                         return false;
                     }
 
+                    if (Screen == ScreenId.Trace)
+                    {
+                        IsAutoPlaying = false;
+                    }
+
+                    HowToReturnScreen = Screen;
                     ChangeScreen(ScreenId.HowTo);
+                    EnqueueSound(SoundCue.Click);
+                    return true;
+
+                case IntentKind.CloseHowTo:
+                    if (Screen != ScreenId.HowTo)
+                    {
+                        return false;
+                    }
+
+                    ChangeScreen(HowToReturnScreen);
                     EnqueueSound(SoundCue.Click);
                     return true;
 

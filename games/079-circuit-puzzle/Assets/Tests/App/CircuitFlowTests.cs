@@ -164,6 +164,38 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void HowToCanOpenAndCloseFromBenchAndTracePreservingState()
+        {
+            var rules = new CircuitConfig().ToRules();
+            var catalog = PuzzleCatalog.CreateDefault();
+            var store = new MemorySaveStore();
+            var flow = new CircuitFlow(rules, catalog, store);
+
+            flow.Apply(CircuitIntent.StartSelect());
+            flow.Apply(CircuitIntent.OpenPuzzle(0));
+            flow.Apply(CircuitIntent.EditSource("mov in0 acc\nmov acc out"));
+
+            // 作業台から命令表を開いて閉じると原文のまま作業台に戻る
+            Assert.IsTrue(flow.Apply(CircuitIntent.OpenHowTo()));
+            Assert.AreEqual(ScreenId.HowTo, flow.Screen);
+            Assert.AreEqual(ScreenId.Bench, flow.HowToReturnScreen);
+            Assert.IsTrue(flow.Apply(CircuitIntent.CloseHowTo()));
+            Assert.AreEqual(ScreenId.Bench, flow.Screen);
+            Assert.AreEqual("mov in0 acc\nmov acc out", flow.CurrentSource);
+
+            // トレース中から命令表を開くと自動再生が止まり、閉じるとカーソル位置のまま戻る
+            Assert.IsTrue(flow.Apply(CircuitIntent.RunToggle()));
+            Assert.IsTrue(flow.IsAutoPlaying);
+            Assert.IsTrue(flow.Apply(CircuitIntent.StepForward(flow.TraceVersion)));
+            Assert.IsTrue(flow.Apply(CircuitIntent.OpenHowTo()));
+            Assert.AreEqual(ScreenId.HowTo, flow.Screen);
+            Assert.IsFalse(flow.IsAutoPlaying);
+            Assert.IsTrue(flow.Apply(CircuitIntent.CloseHowTo()));
+            Assert.AreEqual(ScreenId.Trace, flow.Screen);
+            Assert.AreEqual(1, flow.TraceCursor);
+        }
+
+        [Test]
         public void PlayabilityPassesDefaultAndRejectsBrokenConfig()
         {
             Assert.IsNull(Playability.Verify(new CircuitConfig()));

@@ -192,7 +192,18 @@ namespace Game.Unity
 
             var traceVer = _flow.TraceVersion;
 
-            if (kb.f5Key.wasPressedThisFrame)
+            if (kb.f1Key.wasPressedThisFrame)
+            {
+                if (_flow.Screen == ScreenId.HowTo)
+                {
+                    _flow.Enqueue(CircuitIntent.CloseHowTo());
+                }
+                else
+                {
+                    _flow.Enqueue(CircuitIntent.OpenHowTo());
+                }
+            }
+            else if (kb.f5Key.wasPressedThisFrame)
             {
                 _flow.Enqueue(CircuitIntent.RunToggle(traceVer));
             }
@@ -212,12 +223,14 @@ namespace Game.Unity
             {
                 switch (_flow.Screen)
                 {
+                    case ScreenId.HowTo:
+                        _flow.Enqueue(CircuitIntent.CloseHowTo());
+                        break;
                     case ScreenId.Trace:
                         _flow.Enqueue(CircuitIntent.StopTrace(traceVer));
                         break;
                     case ScreenId.Bench:
                     case ScreenId.Result:
-                    case ScreenId.HowTo:
                         _flow.Enqueue(CircuitIntent.BackToSelect());
                         break;
                     case ScreenId.Select:

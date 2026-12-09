@@ -149,6 +149,27 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator F1TogglesInstructionReferenceFromBenchWithoutLosingCode()
+        {
+            var game = _game!;
+            var hud = game.Hud!;
+            var kb = _keyboard!;
+
+            game.Dispatch(CircuitIntent.StartSelect());
+            game.Dispatch(CircuitIntent.OpenPuzzle(0));
+            hud.CodeField.value = "mov in0 out";
+            yield return null;
+
+            yield return kb.Tap(Key.F1);
+            Assert.AreEqual(ScreenId.HowTo, game.Flow.Screen);
+            Assert.AreEqual(ScreenId.Bench, game.Flow.HowToReturnScreen);
+
+            yield return kb.Tap(Key.F1);
+            Assert.AreEqual(ScreenId.Bench, game.Flow.Screen);
+            Assert.AreEqual("mov in0 out", game.Flow.CurrentSource);
+        }
+
+        [UnityTest]
         public IEnumerator SceneReloadReinitializesCleanly()
         {
             yield return SceneManager.LoadSceneAsync("Circuit", LoadSceneMode.Single);

@@ -67,6 +67,8 @@ namespace Game.Unity
 
         private readonly VisualElement _howToOverlay;
         private readonly Label _howToBodyLabel;
+        private readonly Button _howToPrimaryBtn;
+        private readonly Button _howToSecondaryBtn;
 
         private readonly VisualElement _selectOverlay;
         private readonly Label _selectSummaryLabel;
@@ -157,6 +159,10 @@ namespace Game.Unity
                 _caseButtons[c] = cb;
                 topActions.Add(cb);
             }
+
+            var howToBenchBtn = MakeButton("命令表 (F1)", () => DispatchSafe(CircuitIntent.OpenHowTo()), 124, 40);
+            howToBenchBtn.style.marginRight = 8;
+            topActions.Add(howToBenchBtn);
 
             var backListBtn = MakeButton("問題一覧 (Esc)", () => DispatchSafe(CircuitIntent.BackToSelect()), 150, 40);
             topActions.Add(backListBtn);
@@ -368,12 +374,12 @@ namespace Game.Unity
             var howToBtns = new VisualElement();
             howToBtns.style.flexDirection = FlexDirection.Row;
             howToBtns.style.marginTop = 24;
-            var howToStart = MakeButton("問題一覧へ", () => DispatchSafe(CircuitIntent.StartSelect()), 200, 48);
-            howToStart.style.backgroundColor = new Color(0.16f, 0.42f, 0.34f, 1f);
-            howToStart.style.marginRight = 14;
-            var howToBack = MakeButton("タイトルへ", () => DispatchSafe(CircuitIntent.BackToTitle()), 180, 48);
-            howToBtns.Add(howToStart);
-            howToBtns.Add(howToBack);
+            _howToPrimaryBtn = MakeButton("戻る (Esc / F1)", () => DispatchSafe(CircuitIntent.CloseHowTo()), 210, 48);
+            _howToPrimaryBtn.style.backgroundColor = new Color(0.16f, 0.42f, 0.34f, 1f);
+            _howToPrimaryBtn.style.marginRight = 14;
+            _howToSecondaryBtn = MakeButton("問題一覧へ", () => DispatchSafe(CircuitIntent.StartSelect()), 180, 48);
+            howToBtns.Add(_howToPrimaryBtn);
+            howToBtns.Add(_howToSecondaryBtn);
             howToBox.Add(howToBtns);
             _howToOverlay.Add(howToBox);
 
@@ -489,21 +495,33 @@ namespace Game.Unity
         public void Render(CircuitFlow flow)
         {
             _activeTraceVersion = flow.TraceVersion;
-            _codeField.maxLength = flow.Rules.MaxSourceLength;
+            if (_codeField.maxLength != flow.Rules.MaxSourceLength)
+            {
+                _codeField.maxLength = flow.Rules.MaxSourceLength;
+            }
+
+            var inBenchContext = flow.Screen == ScreenId.Bench ||
+                                 flow.Screen == ScreenId.Trace ||
+                                 (flow.Screen == ScreenId.HowTo &&
+                                  (flow.HowToReturnScreen == ScreenId.Bench || flow.HowToReturnScreen == ScreenId.Trace));
 
             _titleOverlay.style.display = flow.Screen == ScreenId.Title ? DisplayStyle.Flex : DisplayStyle.None;
             _howToOverlay.style.display = flow.Screen == ScreenId.HowTo ? DisplayStyle.Flex : DisplayStyle.None;
             _selectOverlay.style.display = flow.Screen == ScreenId.Select ? DisplayStyle.Flex : DisplayStyle.None;
             _resultOverlay.style.display = flow.Screen == ScreenId.Result ? DisplayStyle.Flex : DisplayStyle.None;
-            _benchLayer.style.display = (flow.Screen == ScreenId.Bench || flow.Screen == ScreenId.Trace)
-                ? DisplayStyle.Flex
-                : DisplayStyle.None;
+            _benchLayer.style.display = inBenchContext ? DisplayStyle.Flex : DisplayStyle.None;
 
             switch (flow.Screen)
             {
                 case ScreenId.Title:
                     _titleProgressLabel.text = $"クリア状況: {flow.Progress.SolvedCount} / {flow.Catalog.Count} 問";
                     _titleNoticeLabel.text = flow.Notice;
+                    break;
+
+                case ScreenId.HowTo:
+                    var fromTitle = flow.HowToReturnScreen == ScreenId.Title;
+                    _howToPrimaryBtn.text = fromTitle ? "タイトルへ戻る (Esc)" : "元の画面へ戻る (Esc / F1)";
+                    _howToSecondaryBtn.style.display = fromTitle ? DisplayStyle.Flex : DisplayStyle.None;
                     break;
 
                 case ScreenId.Select:

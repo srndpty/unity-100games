@@ -52,6 +52,7 @@ namespace Game.App
             sb.AppendLine("  nop       : 何もしない");
             sb.AppendLine();
             sb.AppendLine("【操作】");
+            sb.AppendLine("  F1: 命令表を開く・閉じる");
             sb.AppendLine("  F5: 実行（自動再生） / F10: 1ステップ進む / F9: 1ステップ戻る");
             sb.AppendLine("  F6: 3ケース検証 / ←→・Home・End: トレース移動 / Esc: 停止・戻る");
             return sb.ToString();

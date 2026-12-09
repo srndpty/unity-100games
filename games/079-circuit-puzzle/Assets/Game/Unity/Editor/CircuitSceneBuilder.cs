@@ -38,7 +38,16 @@ namespace Game.Unity.Editor
                 }
             }
 
-            WriteTextIfMissing(ThemePath, "@import url(\"unity-theme://default\");\n");
+            WriteTextIfMissing(
+                ThemePath,
+                "@import url(\"unity-theme://default\");\n\n" +
+                "#code-editor .unity-base-text-field__input,\n" +
+                "#code-editor .unity-text-element__inner-input-field-component,\n" +
+                ".unity-text-field__input {\n" +
+                "    --unity-cursor-color: rgb(90, 235, 198);\n" +
+                "    --unity-selection-color: rgba(90, 217, 184, 0.35);\n" +
+                "    color: rgb(240, 245, 247);\n" +
+                "}\n");
             WriteTextIfMissing(
                 UxmlPath,
                 "<ui:UXML xmlns:ui=\"UnityEngine.UIElements\">\n    <ui:VisualElement name=\"hud\" style=\"flex-grow: 1; position: absolute; left: 0; right: 0; top: 0; bottom: 0;\" />\n</ui:UXML>\n");
