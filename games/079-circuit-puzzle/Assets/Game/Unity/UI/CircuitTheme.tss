@@ -1,0 +1,9 @@
+@import url("unity-theme://default");
+
+#code-editor .unity-base-text-field__input,
+#code-editor .unity-text-element__inner-input-field-component,
+.unity-text-field__input {
+    --unity-cursor-color: rgb(90, 235, 198);
+    --unity-selection-color: rgba(90, 217, 184, 0.35);
+    color: rgb(240, 245, 247);
+}
