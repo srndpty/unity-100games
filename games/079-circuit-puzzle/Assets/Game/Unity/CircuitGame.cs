@@ -1,0 +1,292 @@
+#nullable enable
+using System;
+using System.IO;
+using Game.App;
+using Game.Core;
+using Game.Unity.Evidence;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace Game.Unity
+{
+    /// <summary>
+    /// シーン常駐のゲーム本体。入力・PanelRenderer HUD・2D ステージ・音・FileSaveStore を CircuitFlow へ接続する。
+    /// </summary>
+    public sealed class CircuitGame : MonoBehaviour
+    {
+        [SerializeField] private CircuitSettings? _settings;
+        [SerializeField] private PanelRenderer? _hudRenderer;
+        [SerializeField] private Camera? _camera;
+        [SerializeField] private CircuitStage? _stage;
+
+        private CircuitFlow? _flow;
+        private CircuitHud? _hud;
+        private CircuitAudio? _audio;
+        private Font? _uiFont;
+        private Font? _monoFont;
+        private int _focusRestoredFrame = -1;
+        private bool _uiCallbackRegistered;
+
+        public CircuitFlow Flow => _flow ?? throw new InvalidOperationException("CircuitFlow が初期化されていません。");
+        public CircuitHud? Hud => _hud;
+        public CircuitStage? Stage => _stage;
+
+        public void Reinitialize(ISaveStore store)
+        {
+            var config = _settings != null ? _settings.ToConfig() : new CircuitConfig();
+            var rules = config.ToRules();
+            var catalog = PuzzleCatalog.CreateDefault();
+            _flow = new CircuitFlow(rules, catalog, store);
+            RenderAll();
+        }
+
+        public bool Dispatch(CircuitIntent intent)
+        {
+            if (_flow == null)
+            {
+                return false;
+            }
+
+            var ok = _flow.Apply(intent);
+            ConsumeSounds();
+            RenderAll();
+            return ok;
+        }
+
+        public void RenderAll()
+        {
+            if (_flow == null)
+            {
+                return;
+            }
+
+            _hud?.Render(_flow);
+            _stage?.Render(_flow);
+        }
+
+        private void Awake()
+        {
+            if (_camera == null)
+            {
+                _camera = Camera.main;
+            }
+
+            var savePath = Path.Combine(Application.persistentDataPath, "circuit-save.txt");
+            var store = EvidenceCapture.IsRunning
+                ? (ISaveStore)new MemorySaveStore()
+                : new FileSaveStore(savePath);
+
+            var config = _settings != null ? _settings.ToConfig() : new CircuitConfig();
+            _flow = new CircuitFlow(config.ToRules(), PuzzleCatalog.CreateDefault(), store);
+            _audio = new CircuitAudio(gameObject, _settings != null ? _settings.SoundVolume : 0.25f);
+
+            _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Meiryo", "MS Gothic" }, 18);
+            _monoFont = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New", "MS Gothic" }, 18);
+
+            if (_hudRenderer != null)
+            {
+                _hudRenderer.RegisterUIReloadCallback(OnUiReload);
+                _uiCallbackRegistered = true;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_hudRenderer != null && _uiCallbackRegistered)
+            {
+                _hudRenderer.UnregisterUIReloadCallback(OnUiReload);
+                _uiCallbackRegistered = false;
+            }
+
+            _audio?.Dispose();
+            _audio = null;
+
+            if (_uiFont != null)
+            {
+                Destroy(_uiFont);
+                _uiFont = null;
+            }
+
+            if (_monoFont != null)
+            {
+                Destroy(_monoFont);
+                _monoFont = null;
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (EvidenceCapture.IsRunning)
+            {
+                return;
+            }
+
+            if (!hasFocus)
+            {
+                _flow?.OnFocusLost();
+            }
+            else
+            {
+                _focusRestoredFrame = Time.frameCount;
+            }
+        }
+
+        private void Update()
+        {
+            if (_flow == null)
+            {
+                return;
+            }
+
+            UpdateCameraFraming();
+
+            if (EvidenceCapture.IsRunning)
+            {
+                return;
+            }
+
+            if (Time.frameCount != _focusRestoredFrame)
+            {
+                PollKeyboard();
+            }
+
+            _flow.Tick(Time.unscaledDeltaTime);
+            ConsumeSounds();
+            RenderAll();
+        }
+
+        private bool CanAcceptClick() => Time.frameCount != _focusRestoredFrame;
+
+        private void OnUiReload(PanelRenderer renderer, VisualElement root, int version)
+        {
+            _ = renderer;
+            _ = version;
+            _hud = new CircuitHud(
+                root,
+                _uiFont,
+                _monoFont,
+                intent =>
+                {
+                    if (_flow != null)
+                    {
+                        _flow.Enqueue(intent);
+                        _flow.FlushIntents();
+                        ConsumeSounds();
+                        RenderAll();
+                    }
+                },
+                QuitApplication,
+                CanAcceptClick);
+            RenderAll();
+        }
+
+        private void PollKeyboard()
+        {
+            var kb = Keyboard.current;
+            if (kb == null || _flow == null)
+            {
+                return;
+            }
+
+            var traceVer = _flow.TraceVersion;
+
+            if (kb.f5Key.wasPressedThisFrame)
+            {
+                _flow.Enqueue(CircuitIntent.RunToggle(traceVer));
+            }
+            else if (kb.f10Key.wasPressedThisFrame)
+            {
+                _flow.Enqueue(CircuitIntent.StepForward(traceVer));
+            }
+            else if (kb.f9Key.wasPressedThisFrame)
+            {
+                _flow.Enqueue(CircuitIntent.StepBackward(traceVer));
+            }
+            else if (kb.f6Key.wasPressedThisFrame)
+            {
+                _flow.Enqueue(CircuitIntent.VerifyAll());
+            }
+            else if (kb.escapeKey.wasPressedThisFrame)
+            {
+                switch (_flow.Screen)
+                {
+                    case ScreenId.Trace:
+                        _flow.Enqueue(CircuitIntent.StopTrace(traceVer));
+                        break;
+                    case ScreenId.Bench:
+                    case ScreenId.Result:
+                    case ScreenId.HowTo:
+                        _flow.Enqueue(CircuitIntent.BackToSelect());
+                        break;
+                    case ScreenId.Select:
+                        _flow.Enqueue(CircuitIntent.BackToTitle());
+                        break;
+                }
+            }
+            else if (_flow.Screen == ScreenId.Trace && (_hud == null || !_hud.IsEditorFocused))
+            {
+                if (kb.rightArrowKey.wasPressedThisFrame)
+                {
+                    _flow.Enqueue(CircuitIntent.StepForward(traceVer));
+                }
+                else if (kb.leftArrowKey.wasPressedThisFrame)
+                {
+                    _flow.Enqueue(CircuitIntent.StepBackward(traceVer));
+                }
+                else if (kb.homeKey.wasPressedThisFrame)
+                {
+                    _flow.Enqueue(CircuitIntent.SeekTo(0, traceVer));
+                }
+                else if (kb.endKey.wasPressedThisFrame)
+                {
+                    _flow.Enqueue(CircuitIntent.SeekTo(int.MaxValue, traceVer));
+                }
+            }
+        }
+
+        private void ConsumeSounds()
+        {
+            if (_flow == null || _audio == null)
+            {
+                return;
+            }
+
+            while (true)
+            {
+                var cue = _flow.DequeueSound();
+                if (cue == SoundCue.None)
+                {
+                    break;
+                }
+
+                _audio.Play(cue);
+            }
+        }
+
+        private void UpdateCameraFraming()
+        {
+            if (_camera == null || Screen.height <= 0)
+            {
+                return;
+            }
+
+            var aspect = Screen.width / (float)Screen.height;
+            const float targetAspect = 16f / 9f;
+            const float baseSize = 5f;
+            _camera.orthographicSize = aspect < targetAspect
+                ? baseSize * (targetAspect / Mathf.Max(0.5f, aspect))
+                : baseSize;
+        }
+
+        private static void QuitApplication()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}
