@@ -5,5 +5,7 @@
   <Import Project="../../../../build/Game.Library.props" />
   <ItemGroup>
     <ProjectReference Include="../Core/G080.Core.csproj" />
+    <ProjectReference Include="../../../../packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
+    <ProjectReference Include="../../../../packages/com.games100.save-text/dotnet~/SaveText/SaveText.csproj" />
   </ItemGroup>
 </Project>
