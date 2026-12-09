@@ -27,12 +27,21 @@ namespace Game.Unity
         private Font? _uiFont;
         private Font? _monoFont;
         private bool _uiCallbackRegistered;
+        private bool _hasFocus = true;
+        private int _focusRestoredFrame = -1;
         private bool _suppressFocusClick;
         private int _lastSoundFrame = -1;
 
         public AutomationFlow Flow => _flow ?? throw new InvalidOperationException("AutomationFlow が初期化されていません。");
         public AutomationHud? Hud => _hud;
         public AutomationStage? Stage => _stage;
+
+        public bool CanAcceptClick() =>
+            _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
+
+        public void NotifyFocusForTest(bool hasFocus) => OnApplicationFocus(hasFocus);
+
+        public void NotifyPointerDownForTest() => OnPointerDown();
 
         public void Reinitialize(ISaveStore store)
         {
@@ -108,31 +117,34 @@ namespace Game.Unity
                 return;
             }
 
+            _hasFocus = hasFocus;
             if (!hasFocus)
             {
+                _suppressFocusClick = true;
                 _flow?.OnFocusLost();
                 RenderAll();
-                return;
             }
+            else
+            {
+                _focusRestoredFrame = Time.frameCount;
+                _suppressFocusClick = true;
+            }
+        }
 
-            var mouse = Mouse.current;
-            if (mouse != null && mouse.leftButton.isPressed)
+        private void OnPointerDown()
+        {
+            if (!_hasFocus || Time.frameCount == _focusRestoredFrame)
             {
                 _suppressFocusClick = true;
+            }
+            else
+            {
+                _suppressFocusClick = false;
             }
         }
 
         private void Update()
         {
-            if (_suppressFocusClick)
-            {
-                var mouse = Mouse.current;
-                if (mouse == null || !mouse.leftButton.isPressed)
-                {
-                    _suppressFocusClick = false;
-                }
-            }
-
             if (_flow == null || EvidenceCapture.IsRunning)
             {
                 return;
@@ -275,7 +287,8 @@ namespace Game.Unity
                 _monoFont,
                 intent => Dispatch(intent),
                 QuitApplication,
-                () => !_suppressFocusClick);
+                CanAcceptClick,
+                OnPointerDown);
             RenderAll();
         }
 

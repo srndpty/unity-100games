@@ -108,7 +108,8 @@ namespace Game.Unity
             Font? monoFont,
             Action<AutomationIntent> dispatch,
             Action quit,
-            Func<bool> canClick)
+            Func<bool> canClick,
+            Action? onPointerDown = null)
         {
             Root = root ?? throw new ArgumentNullException(nameof(root));
             _monoFont = monoFont;
@@ -118,6 +119,10 @@ namespace Game.Unity
 
             root.Clear();
             root.style.flexGrow = 1;
+            if (onPointerDown != null)
+            {
+                root.RegisterCallback<PointerDownEvent>(_ => onPointerDown(), TrickleDown.TrickleDown);
+            }
             if (uiFont != null)
             {
                 root.style.unityFont = uiFont;

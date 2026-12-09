@@ -247,6 +247,11 @@ namespace Game.Core
                 {
                     sb.Append("\\n");
                 }
+                else if (char.IsSurrogate(ch))
+                {
+                    sb.Append("\\u");
+                    sb.Append(((int)ch).ToString("X4", CultureInfo.InvariantCulture));
+                }
                 else if (ch != '\r')
                 {
                     sb.Append(ch);
@@ -282,6 +287,24 @@ namespace Game.Core
                 else if (next == 'n')
                 {
                     sb.Append('\n');
+                }
+                else if (next == 'u')
+                {
+                    if (i + 4 >= s.Length)
+                    {
+                        result = "";
+                        return false;
+                    }
+
+                    string hex = s.Substring(i + 1, 4);
+                    if (!ushort.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
+                    {
+                        result = "";
+                        return false;
+                    }
+
+                    sb.Append((char)code);
+                    i += 4;
                 }
                 else
                 {

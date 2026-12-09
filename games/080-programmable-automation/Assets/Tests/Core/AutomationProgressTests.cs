@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
@@ -93,6 +94,30 @@ namespace Game.Core.Tests
 
             Assert.That(AutomationProgress.TryDeserialize(raw, rules2, out _, out var error), Is.False);
             Assert.That(error!.Kind, Is.EqualTo(SaveErrorKind.Fingerprint));
+        }
+
+        [Test]
+        public void RoundTripsLoneSurrogatesThroughFileSaveStore()
+        {
+            var rules = DefaultRules;
+            var progress = new AutomationProgress();
+            const string draftWithSurrogates = "# \uD800 lone high\n# \uDC00 lone low\nWAIT";
+            progress.Entries[0].SetDraft(0, draftWithSurrogates);
+
+            string tempPath = Path.Combine(Path.GetTempPath(), $"g080-surrogate-{Guid.NewGuid():N}.txt");
+            try
+            {
+                var store = new FileSaveStore(tempPath);
+                var raw = progress.Serialize(rules);
+                Assert.That(store.TryWrite(raw, out var writeErr), Is.True, writeErr);
+                Assert.That(store.TryRead(out var diskRaw, out var readErr), Is.EqualTo(SaveReadStatus.Loaded), readErr);
+                Assert.That(AutomationProgress.TryDeserialize(diskRaw, rules, out var loaded, out var err), Is.True, err?.Message);
+                Assert.That(loaded.Entries[0].DraftSources[0], Is.EqualTo(draftWithSurrogates));
+            }
+            finally
+            {
+                if (File.Exists(tempPath)) { File.Delete(tempPath); }
+            }
         }
     }
 }

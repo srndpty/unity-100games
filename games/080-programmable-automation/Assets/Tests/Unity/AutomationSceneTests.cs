@@ -124,6 +124,33 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator FocusRestoreSuppressesClicksUntilNextFreshPointerDown()
+        {
+            AutomationGame? game = null;
+            yield return LoadAutomationScene(g => game = g);
+
+            Assert.That(game!.CanAcceptClick(), Is.True);
+
+            // フォーカス喪失 -> 復帰直後は無条件に抑止
+            game.NotifyFocusForTest(false);
+            Assert.That(game.CanAcceptClick(), Is.False);
+            game.NotifyFocusForTest(true);
+            Assert.That(game.CanAcceptClick(), Is.False);
+
+            // 復帰フレーム内の押下では解除されない
+            game.NotifyPointerDownForTest();
+            Assert.That(game.CanAcceptClick(), Is.False);
+
+            // 次フレームに進んでも新しい押下が来るまでは抑止継続（復帰クリックの解放による誤発火を防止）
+            yield return null;
+            Assert.That(game.CanAcceptClick(), Is.False);
+
+            // 次フレーム以降の新しい押下で初めて解除される
+            game.NotifyPointerDownForTest();
+            Assert.That(game.CanAcceptClick(), Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator RendersEveryFrameOfP05WithinPerformanceBudget()
         {
             AutomationGame? game = null;
