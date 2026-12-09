@@ -203,6 +203,17 @@ namespace Game.Unity
                     _flow.Enqueue(CircuitIntent.OpenHowTo());
                 }
             }
+            else if (kb.f2Key.wasPressedThisFrame)
+            {
+                if (_flow.Screen == ScreenId.Hint)
+                {
+                    _flow.Enqueue(CircuitIntent.CloseHint());
+                }
+                else
+                {
+                    _flow.Enqueue(CircuitIntent.OpenHint());
+                }
+            }
             else if (kb.f5Key.wasPressedThisFrame)
             {
                 _flow.Enqueue(CircuitIntent.RunToggle(traceVer));
@@ -225,6 +236,9 @@ namespace Game.Unity
                 {
                     case ScreenId.HowTo:
                         _flow.Enqueue(CircuitIntent.CloseHowTo());
+                        break;
+                    case ScreenId.Hint:
+                        _flow.Enqueue(CircuitIntent.CloseHint());
                         break;
                     case ScreenId.Trace:
                         _flow.Enqueue(CircuitIntent.StopTrace(traceVer));

@@ -20,6 +20,12 @@ namespace Game.Core.Tests
             for (int p = 0; p < catalog.Count; p++)
             {
                 var puzzle = catalog.GetPuzzle(p);
+                Assert.AreEqual(3, puzzle.HintCount, $"{puzzle.Code} のヒント数が 3 ではありません。");
+                for (int h = 0; h < puzzle.HintCount; h++)
+                {
+                    Assert.IsNotEmpty(puzzle.GetHint(h), $"{puzzle.Code} ヒント {h + 1} が空です。");
+                }
+
                 var assembled = Assembler.Assemble(puzzle.ReferenceSource, rules.MaxInstructions, rules.MaxSourceLength);
                 Assert.IsTrue(assembled.IsSuccess, $"{puzzle.Code} アセンブル失敗");
                 Assert.LessOrEqual(assembled.Program!.Count, rules.MaxInstructions);

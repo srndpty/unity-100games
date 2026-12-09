@@ -196,6 +196,49 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void HintsRevealProgressivelyAndResetOnNextPuzzle()
+        {
+            var rules = new CircuitConfig().ToRules();
+            var catalog = PuzzleCatalog.CreateDefault();
+            var store = new MemorySaveStore();
+            var flow = new CircuitFlow(rules, catalog, store);
+
+            // タイトルや一覧からは開けない
+            Assert.IsFalse(flow.Apply(CircuitIntent.OpenHint()));
+
+            flow.Apply(CircuitIntent.StartSelect());
+            flow.Apply(CircuitIntent.OpenPuzzle(0));
+            flow.Apply(CircuitIntent.EditSource("mov in0 out"));
+            Assert.AreEqual(0, flow.RevealedHintCount);
+
+            // 初回 OpenHint で自動的にヒント 1 を開示
+            Assert.IsTrue(flow.Apply(CircuitIntent.OpenHint()));
+            Assert.AreEqual(ScreenId.Hint, flow.Screen);
+            Assert.AreEqual(ScreenId.Bench, flow.HintReturnScreen);
+            Assert.AreEqual(1, flow.RevealedHintCount);
+
+            // 2 → 3 と段階的に開示し、上限超過は拒否
+            Assert.IsTrue(flow.Apply(CircuitIntent.RevealNextHint()));
+            Assert.AreEqual(2, flow.RevealedHintCount);
+            Assert.IsTrue(flow.Apply(CircuitIntent.RevealNextHint()));
+            Assert.AreEqual(3, flow.RevealedHintCount);
+            Assert.IsFalse(flow.Apply(CircuitIntent.RevealNextHint()));
+            Assert.AreEqual(3, flow.RevealedHintCount);
+
+            // 閉じると原文のまま作業台へ戻り、開示数は保持される
+            Assert.IsTrue(flow.Apply(CircuitIntent.CloseHint()));
+            Assert.AreEqual(ScreenId.Bench, flow.Screen);
+            Assert.AreEqual("mov in0 out", flow.CurrentSource);
+            Assert.AreEqual(3, flow.RevealedHintCount);
+
+            // 次の問題を開くと開示数は 0 にリセット
+            Assert.IsTrue(flow.Apply(CircuitIntent.VerifyAll()));
+            Assert.IsTrue(flow.Apply(CircuitIntent.NextPuzzle()));
+            Assert.AreEqual(1, flow.CurrentPuzzleIndex);
+            Assert.AreEqual(0, flow.RevealedHintCount);
+        }
+
+        [Test]
         public void PlayabilityPassesDefaultAndRejectsBrokenConfig()
         {
             Assert.IsNull(Playability.Verify(new CircuitConfig()));

@@ -42,6 +42,8 @@ namespace Game.App
         public CircuitProgress Progress { get; private set; }
         public ScreenId Screen { get; private set; }
         public ScreenId HowToReturnScreen { get; private set; }
+        public ScreenId HintReturnScreen { get; private set; }
+        public int RevealedHintCount { get; private set; }
         public int ScreenVersion { get; private set; }
         public int CurrentPuzzleIndex { get; private set; }
         public int SelectedCaseIndex { get; private set; }
@@ -126,6 +128,52 @@ namespace Game.App
                     }
 
                     ChangeScreen(HowToReturnScreen);
+                    EnqueueSound(SoundCue.Click);
+                    return true;
+
+                case IntentKind.OpenHint:
+                    if (Screen != ScreenId.Bench && Screen != ScreenId.Trace)
+                    {
+                        return false;
+                    }
+
+                    if (Screen == ScreenId.Trace)
+                    {
+                        IsAutoPlaying = false;
+                    }
+
+                    HintReturnScreen = Screen;
+                    if (RevealedHintCount == 0 && CurrentPuzzle.HintCount > 0)
+                    {
+                        RevealedHintCount = 1;
+                    }
+
+                    ChangeScreen(ScreenId.Hint);
+                    EnqueueSound(SoundCue.Click);
+                    return true;
+
+                case IntentKind.RevealNextHint:
+                    if (Screen != ScreenId.Hint)
+                    {
+                        return false;
+                    }
+
+                    if (RevealedHintCount >= CurrentPuzzle.HintCount)
+                    {
+                        return false;
+                    }
+
+                    RevealedHintCount++;
+                    EnqueueSound(SoundCue.Click);
+                    return true;
+
+                case IntentKind.CloseHint:
+                    if (Screen != ScreenId.Hint)
+                    {
+                        return false;
+                    }
+
+                    ChangeScreen(HintReturnScreen);
                     EnqueueSound(SoundCue.Click);
                     return true;
 
@@ -461,6 +509,7 @@ namespace Game.App
 
             CurrentPuzzleIndex = puzzleIndex;
             SelectedCaseIndex = 0;
+            RevealedHintCount = 0;
             CurrentSource = Progress.Get(puzzleIndex).Source;
             _diagnostics.Clear();
             ClearTrace();

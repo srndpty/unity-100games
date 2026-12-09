@@ -8,6 +8,7 @@ namespace Game.App
         Bench = 3,
         Trace = 4,
         Result = 5,
+        Hint = 6,
     }
 
     public enum IntentKind
@@ -29,6 +30,9 @@ namespace Game.App
         BackToSelect = 15,
         RetrySave = 16,
         CloseHowTo = 17,
+        OpenHint = 18,
+        RevealNextHint = 19,
+        CloseHint = 20,
     }
 
     public enum SoundCue
@@ -78,5 +82,8 @@ namespace Game.App
         public static CircuitIntent BackToSelect() => new(IntentKind.BackToSelect);
         public static CircuitIntent RetrySave() => new(IntentKind.RetrySave);
         public static CircuitIntent CloseHowTo() => new(IntentKind.CloseHowTo);
+        public static CircuitIntent OpenHint() => new(IntentKind.OpenHint);
+        public static CircuitIntent RevealNextHint() => new(IntentKind.RevealNextHint);
+        public static CircuitIntent CloseHint() => new(IntentKind.CloseHint);
     }
 }

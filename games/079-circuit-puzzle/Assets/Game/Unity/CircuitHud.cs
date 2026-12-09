@@ -70,6 +70,14 @@ namespace Game.Unity
         private readonly Button _howToPrimaryBtn;
         private readonly Button _howToSecondaryBtn;
 
+        private readonly Button _hintBenchBtn;
+        private readonly VisualElement _hintOverlay;
+        private readonly Label _hintTitleLabel;
+        private readonly VisualElement[] _hintCards = new VisualElement[3];
+        private readonly Label[] _hintCardTitles = new Label[3];
+        private readonly Label[] _hintCardBodies = new Label[3];
+        private readonly Button _hintNextBtn;
+
         private readonly VisualElement _selectOverlay;
         private readonly Label _selectSummaryLabel;
         private readonly Button[] _puzzleCards = new Button[PuzzleCatalog.PuzzleCount];
@@ -159,6 +167,10 @@ namespace Game.Unity
                 _caseButtons[c] = cb;
                 topActions.Add(cb);
             }
+
+            _hintBenchBtn = MakeButton("ヒント (F2)", () => DispatchSafe(CircuitIntent.OpenHint()), 124, 40);
+            _hintBenchBtn.style.marginRight = 8;
+            topActions.Add(_hintBenchBtn);
 
             var howToBenchBtn = MakeButton("命令表 (F1)", () => DispatchSafe(CircuitIntent.OpenHowTo()), 124, 40);
             howToBenchBtn.style.marginRight = 8;
@@ -383,6 +395,48 @@ namespace Game.Unity
             howToBox.Add(howToBtns);
             _howToOverlay.Add(howToBox);
 
+            // ===== ヒントオーバーレイ =====
+            _hintOverlay = MakeOverlay(root);
+            var hintBox = MakeModalBox(860);
+            _hintTitleLabel = MakeLabel("ヒント", 28, _accent, FontStyle.Bold);
+            hintBox.Add(_hintTitleLabel);
+
+            for (int h = 0; h < 3; h++)
+            {
+                var card = new VisualElement();
+                card.style.marginTop = 14;
+                card.style.paddingLeft = 16;
+                card.style.paddingRight = 16;
+                card.style.paddingTop = 12;
+                card.style.paddingBottom = 12;
+                card.style.backgroundColor = _cardBg;
+                SetBorder(card, _border, 1);
+
+                var hTitle = MakeLabel($"ヒント {h + 1}", 18, _accent, FontStyle.Bold);
+                var hBody = MakeLabel(string.Empty, 18, _textLight);
+                hBody.style.whiteSpace = WhiteSpace.Normal;
+                hBody.style.marginTop = 6;
+                card.Add(hTitle);
+                card.Add(hBody);
+                hintBox.Add(card);
+
+                _hintCards[h] = card;
+                _hintCardTitles[h] = hTitle;
+                _hintCardBodies[h] = hBody;
+            }
+
+            var hintBtns = new VisualElement();
+            hintBtns.style.flexDirection = FlexDirection.Row;
+            hintBtns.style.marginTop = 22;
+            _hintNextBtn = MakeButton("次のヒントを見る", () => DispatchSafe(CircuitIntent.RevealNextHint()), 210, 48);
+            _hintNextBtn.style.backgroundColor = new Color(0.16f, 0.42f, 0.34f, 1f);
+            _hintNextBtn.style.marginRight = 14;
+            var hintCloseBtn = MakeButton("元の画面へ戻る (Esc / F2)", () => DispatchSafe(CircuitIntent.CloseHint()), 240, 48);
+            hintBtns.Add(_hintNextBtn);
+            hintBtns.Add(hintCloseBtn);
+            hintBox.Add(hintBtns);
+            _hintOverlay.Add(hintBox);
+
             // ===== 問題一覧オーバーレイ =====
             _selectOverlay = MakeOverlay(root);
             var selectBox = MakeModalBox(1180);
@@ -502,11 +556,13 @@ namespace Game.Unity
 
             var inBenchContext = flow.Screen == ScreenId.Bench ||
                                  flow.Screen == ScreenId.Trace ||
+                                 flow.Screen == ScreenId.Hint ||
                                  (flow.Screen == ScreenId.HowTo &&
                                   (flow.HowToReturnScreen == ScreenId.Bench || flow.HowToReturnScreen == ScreenId.Trace));
 
             _titleOverlay.style.display = flow.Screen == ScreenId.Title ? DisplayStyle.Flex : DisplayStyle.None;
             _howToOverlay.style.display = flow.Screen == ScreenId.HowTo ? DisplayStyle.Flex : DisplayStyle.None;
+            _hintOverlay.style.display = flow.Screen == ScreenId.Hint ? DisplayStyle.Flex : DisplayStyle.None;
             _selectOverlay.style.display = flow.Screen == ScreenId.Select ? DisplayStyle.Flex : DisplayStyle.None;
             _resultOverlay.style.display = flow.Screen == ScreenId.Result ? DisplayStyle.Flex : DisplayStyle.None;
             _benchLayer.style.display = inBenchContext ? DisplayStyle.Flex : DisplayStyle.None;
@@ -524,6 +580,10 @@ namespace Game.Unity
                     _howToSecondaryBtn.style.display = fromTitle ? DisplayStyle.Flex : DisplayStyle.None;
                     break;
 
+                case ScreenId.Hint:
+                    RenderHint(flow);
+                    break;
+
                 case ScreenId.Select:
                     RenderSelect(flow);
                     break;
@@ -537,6 +597,33 @@ namespace Game.Unity
                     RenderResult(flow);
                     break;
             }
+        }
+
+        private void RenderHint(CircuitFlow flow)
+        {
+            var puzzle = flow.CurrentPuzzle;
+            _hintTitleLabel.text = $"{puzzle.Code} {puzzle.Title} ― ヒント（{flow.RevealedHintCount} / {puzzle.HintCount}）";
+
+            for (int h = 0; h < _hintCards.Length; h++)
+            {
+                if (h >= puzzle.HintCount)
+                {
+                    _hintCards[h].style.display = DisplayStyle.None;
+                    continue;
+                }
+
+                _hintCards[h].style.display = DisplayStyle.Flex;
+                var revealed = h < flow.RevealedHintCount;
+                _hintCardTitles[h].text = $"ヒント {h + 1}";
+                _hintCardTitles[h].style.color = revealed ? _accent : _textMuted;
+                _hintCardBodies[h].text = revealed ? puzzle.GetHint(h) : "（未開封：「次のヒントを見る」で開きます）";
+                _hintCardBodies[h].style.color = revealed ? _textLight : _textMuted;
+                _hintCards[h].style.backgroundColor = revealed ? _cardBg : _cardLocked;
+            }
+
+            var hasMore = flow.RevealedHintCount < puzzle.HintCount;
+            _hintNextBtn.SetEnabled(hasMore);
+            _hintNextBtn.text = hasMore ? $"ヒント {flow.RevealedHintCount + 1} を見る" : "すべて開封済み";
         }
 
         private void RenderSelect(CircuitFlow flow)
@@ -579,6 +666,9 @@ namespace Game.Unity
 
             _puzzleHeaderLabel.text = $"{puzzle.Code}  {puzzle.Title}";
             _puzzleDescLabel.text = puzzle.Description;
+            _hintBenchBtn.text = flow.RevealedHintCount > 0
+                ? $"ヒント {flow.RevealedHintCount}/{puzzle.HintCount}"
+                : "ヒント (F2)";
 
             for (int c = 0; c < _caseButtons.Length; c++)
             {

@@ -70,6 +70,7 @@ namespace Game.Core
     public sealed class PuzzleSpec
     {
         private readonly TestCase[] _cases;
+        private readonly string[] _hints;
         private readonly Func<int[], int[], int[]> _referenceFn;
 
         public PuzzleSpec(
@@ -79,6 +80,7 @@ namespace Game.Core
             string description,
             bool usesIn1,
             string referenceSource,
+            string[] hints,
             TestCase[] cases,
             Func<int[], int[], int[]> referenceFn)
         {
@@ -88,6 +90,9 @@ namespace Game.Core
             Description = description ?? throw new ArgumentNullException(nameof(description));
             UsesIn1 = usesIn1;
             ReferenceSource = referenceSource ?? throw new ArgumentNullException(nameof(referenceSource));
+            if (hints == null || hints.Length == 0) { throw new ArgumentException("ヒントは 1 つ以上必要です。", nameof(hints)); }
+            _hints = new string[hints.Length];
+            Array.Copy(hints, _hints, hints.Length);
             if (cases == null) { throw new ArgumentNullException(nameof(cases)); }
             _cases = new TestCase[cases.Length];
             Array.Copy(cases, _cases, cases.Length);
@@ -100,7 +105,10 @@ namespace Game.Core
         public string Description { get; }
         public bool UsesIn1 { get; }
         public string ReferenceSource { get; }
+        public int HintCount => _hints.Length;
         public int CaseCount => _cases.Length;
+
+        public string GetHint(int hintIndex) => _hints[hintIndex];
 
         public TestCase GetCase(int caseIndex) => _cases[caseIndex];
 
@@ -127,6 +135,70 @@ namespace Game.Core
         public const int PuzzleCount = 10;
         public const int CasesPerPuzzle = 3;
         public const int BaseSeed = 79001;
+
+        private static readonly string[][] _defaultHints =
+        {
+            new[]
+            {
+                "入力ポート in0 から出力ポート out へ値を運ぶだけで解けます。",
+                "最後の命令を実行すると自動で先頭（1 命令目）に戻るので、ループ用の jmp は不要です。",
+                "mov 命令はポートからポートへ直接コピーできます（mov in0 out）。",
+            },
+            new[]
+            {
+                "演算命令（add / sub / mul）はすべてレジスタ acc に対して働きます。",
+                "まず in0 を acc に読み込み、mul 命令で 3 倍してから out へ出力します。",
+                "手順：mov in0 acc → mul 3 → mov acc out の 3 命令です（飽和は自動）。",
+            },
+            new[]
+            {
+                "add 命令の引数には入力ポート（in1 など）を直接指定できます。",
+                "in0 を acc に入れたあと、in1 を acc に足し合わせます。",
+                "手順：mov in0 acc → add in1 → mov acc out の 3 命令です。",
+            },
+            new[]
+            {
+                "まず in0 - in1 を acc に求め、結果が負のときだけ符号を反転（neg）します。",
+                "ラベル（例：emit:）を置き、jgz / jez で負でないときに neg を飛び越えます。",
+                "手順：mov in0 acc → sub in1 → 0 以上なら emit へ分岐 → neg → emit: mov acc out。",
+            },
+            new[]
+            {
+                "入力ポートは一度読むと消えるため、比較する片方を dat に退避します。",
+                "acc = in0 - dat と引き算して符号を調べ、in0 が大きければ add dat で元の in0 を復元できます。",
+                "手順：mov in0 acc → mov in1 dat → sub dat → jlz use_b → add dat → jmp emit → use_b: mov dat acc → emit: mov acc out。",
+            },
+            new[]
+            {
+                "in0 を acc に入れ、jgz（正）と jlz（負）で 3 通りの分岐を作ります。",
+                "それぞれの分岐先で 1・0・-1 を out へ出力し、先頭のラベル（start:）へ jmp で戻ります。",
+                "手順：start: mov in0 acc → jgz pos → jlz neg_v → mov 0 out → jmp start → pos: mov 1 out → jmp start → neg_v: mov -1 out。",
+            },
+            new[]
+            {
+                "レジスタ acc は初期値 0 で、ループを回っても値が保持され続けます。",
+                "mov in0 acc で上書きせず、add in0 で足し続ければ累積和になります。",
+                "手順：add in0 → mov acc out の 2 命令だけで完成します。",
+            },
+            new[]
+            {
+                "区間の途中合計を dat に貯め、in0 から読んだ値が 0 かどうかを acc と jez で判定します。",
+                "0 でなければ dat に足してループし、0 が来たら dat を出力して 0 にリセットします。",
+                "手順：loop: mov in0 acc → jez emit → add dat → mov acc dat → jmp loop → emit: mov dat out → mov 0 dat。",
+            },
+            new[]
+            {
+                "in0 を acc に読み込んだあと、1 ずつ引きながら 0 より大きい間ループします。",
+                "ループから抜けたらプログラム末尾に達して先頭に戻り、次の in0 を読みます。",
+                "手順：mov in0 acc → down: mov acc out → sub 1 → jgz down の 4 命令です。",
+            },
+            new[]
+            {
+                "割り算命令はないため、acc から 4 を引けた回数（商）を dat で数えます。",
+                "dat に 1 を足すには、swp で acc と dat を入れ替えて add 1 し、もう一度 swp で戻します。",
+                "手順：mov in0 acc → mov 0 dat → loop: sub 4 → jlz done → swp → add 1 → swp → jmp loop → done: mov dat out。",
+            },
+        };
 
         private readonly PuzzleSpec[] _puzzles;
 
@@ -162,6 +234,7 @@ namespace Game.Core
                 "in0 の値をそのまま out へ出力せよ。",
                 false,
                 "mov in0 out",
+                _defaultHints[0],
                 (in0, _) => CopyClamped(in0),
                 rng => (RangeArray(rng, 8, -50, 50), Array.Empty<int>()));
 
@@ -172,6 +245,7 @@ namespace Game.Core
                 "in0 を 3 倍した値（−999〜999 で飽和）を out へ出力せよ。",
                 false,
                 "mov in0 acc\nmul 3\nmov acc out",
+                _defaultHints[1],
                 (in0, _) =>
                 {
                     var res = new int[in0.Length];
@@ -191,6 +265,7 @@ namespace Game.Core
                 "in0 と in1 の和（−999〜999 で飽和）を out へ出力せよ。",
                 true,
                 "mov in0 acc\nadd in1\nmov acc out",
+                _defaultHints[2],
                 (in0, in1) =>
                 {
                     var res = new int[in0.Length];
@@ -210,6 +285,7 @@ namespace Game.Core
                 "in0 と in1 の差の絶対値 |in0 - in1| を out へ出力せよ（入力は −400〜400）。",
                 true,
                 "mov in0 acc\nsub in1\njgz emit\njez emit\nneg\nemit:\nmov acc out",
+                _defaultHints[3],
                 (in0, in1) =>
                 {
                     var res = new int[in0.Length];
@@ -230,6 +306,7 @@ namespace Game.Core
                 "in0 と in1 のうち大きい方の値を out へ出力せよ（入力は −400〜400）。",
                 true,
                 "mov in0 acc\nmov in1 dat\nsub dat\njlz use_b\nadd dat\njmp emit\nuse_b:\nmov dat acc\nemit:\nmov acc out",
+                _defaultHints[4],
                 (in0, in1) =>
                 {
                     var res = new int[in0.Length];
@@ -249,6 +326,7 @@ namespace Game.Core
                 "in0 が正なら 1、0 なら 0、負なら −1 を out へ出力せよ。",
                 false,
                 "start:\nmov in0 acc\njgz pos\njlz neg_v\nmov 0 out\njmp start\npos:\nmov 1 out\njmp start\nneg_v:\nmov -1 out",
+                _defaultHints[5],
                 (in0, _) =>
                 {
                     var res = new int[in0.Length];
@@ -274,6 +352,7 @@ namespace Game.Core
                 "in0 の累積和を読むたびに out へ出力せよ（−999〜999 で飽和）。",
                 false,
                 "add in0\nmov acc out",
+                _defaultHints[6],
                 (in0, _) =>
                 {
                     var res = new int[in0.Length];
@@ -295,6 +374,7 @@ namespace Game.Core
                 "in0 の列を 0 で区切り、各区間の合計を out へ出力せよ（空区間は 0）。",
                 false,
                 "loop:\nmov in0 acc\njez emit\nadd dat\nmov acc dat\njmp loop\nemit:\nmov dat out\nmov 0 dat",
+                _defaultHints[7],
                 (in0, _) =>
                 {
                     var res = new List<int>();
@@ -344,6 +424,7 @@ namespace Game.Core
                 "in0 の各値 x（1〜5）について、x, x-1, ..., 1 を順に out へ出力せよ。",
                 false,
                 "mov in0 acc\ndown:\nmov acc out\nsub 1\njgz down",
+                _defaultHints[8],
                 (in0, _) =>
                 {
                     var res = new List<int>();
@@ -366,6 +447,7 @@ namespace Game.Core
                 "in0（0〜60）を 4 で割った商（切り捨て）を out へ出力せよ。",
                 false,
                 "mov in0 acc\nmov 0 dat\nloop:\nsub 4\njlz done\nswp\nadd 1\nswp\njmp loop\ndone:\nmov dat out",
+                _defaultHints[9],
                 (in0, _) =>
                 {
                     var res = new int[in0.Length];
@@ -395,6 +477,7 @@ namespace Game.Core
             string description,
             bool usesIn1,
             string referenceSource,
+            string[] hints,
             Func<int[], int[], int[]> referenceFn,
             Func<RandomSeries, (int[] In0, int[] In1)> caseGenerator)
         {
@@ -407,7 +490,7 @@ namespace Game.Core
                 cases[c] = new TestCase(in0, in1, expected);
             }
 
-            return new PuzzleSpec(index, code, title, description, usesIn1, referenceSource, cases, referenceFn);
+            return new PuzzleSpec(index, code, title, description, usesIn1, referenceSource, hints, cases, referenceFn);
         }
 
         private static int[] RangeArray(RandomSeries rng, int count, int min, int max)
