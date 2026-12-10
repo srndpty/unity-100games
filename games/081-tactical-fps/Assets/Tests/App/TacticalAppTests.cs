@@ -24,15 +24,18 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.Playing));
             Assert.That(flow.MatchId, Is.EqualTo(1));
 
-            // フォーカス喪失で自動一時停止
+            // フォーカス喪失で自動一時停止し、喪失中は再開を拒否する
             flow.OnFocusLost();
+            Assert.That(flow.Screen, Is.EqualTo(ScreenState.Paused));
+            Assert.That(flow.TogglePause().Result.Reason, Is.EqualTo(ActionRejectReason.FocusLost));
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.Paused));
 
             // 一時停止中は Advance が進まない
             var ticksWhilePaused = flow.Advance(0.5, TickInput.None);
             Assert.That(ticksWhilePaused, Is.EqualTo(0));
 
-            // 再開
+            // フォーカス復帰後に再開
+            flow.SetFocus(true);
             Assert.That(flow.TogglePause().Result.Accepted, Is.True);
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.Playing));
 
@@ -226,6 +229,86 @@ namespace Game.App.Tests
 
             Assert.That(flow.Advance(1.0 / 60.0, new(0, 0, false, 0, 0, fireHeld: true, firePressed: true)), Is.EqualTo(1));
             Assert.That(flow.CurrentMatch.TotalShotsFired, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TimedInputsProduceIdenticalHashAcross60Fps240FpsAnd100MsHitch()
+        {
+            var config = TacticalConfig.CreateDefault();
+            var step = 1.0 / config.TicksPerSecond;
+
+            var events = new[]
+            {
+                new TimedInput(step * 2.5, TimedInputKind.MoveForwardPos, pressed: true),
+                new TimedInput(step * 3.5, TimedInputKind.Fire, pressed: true),
+                new TimedInput(step * 4.5, TimedInputKind.MoveForwardPos, pressed: false),
+                new TimedInput(step * 4.5, TimedInputKind.Fire, pressed: false),
+            };
+
+            uint RunWithFrameCount(int frames)
+            {
+                var flow = new TacticalFlow(config, initialSeed: 8101);
+                flow.StartNewMatch(8101);
+                flow.FinishBuyPhase();
+                flow.SyncClock(0.0);
+
+                var totalDuration = step * 6.0; // 100ms = 6 Tick
+                var eventIdx = 0;
+                for (var f = 1; f <= frames; f++)
+                {
+                    var now = totalDuration * f / frames;
+                    while (eventIdx < events.Length && events[eventIdx].TimeSeconds <= now + 1e-9)
+                    {
+                        flow.EnqueueInput(events[eventIdx]);
+                        eventIdx++;
+                    }
+
+                    flow.AdvanceTo(now);
+                }
+
+                // 押下前（0〜2 Tick）は静止・中盤（3〜4 Tick）だけ移動・1 発射撃されていること
+                Assert.That(flow.CurrentMatch!.TotalShotsFired, Is.EqualTo(1));
+                Assert.That(flow.CurrentMatch.PlayerXY.Y, Is.GreaterThan(flow.Map.PlayerSpawn.CenterXY.Y));
+                return flow.CurrentMatch.ComputeStateHash();
+            }
+
+            var hash60 = RunWithFrameCount(6);   // 60fps
+            var hashHitch = RunWithFrameCount(1); // 100ms 処理落ち 1 フレーム
+            var hash240 = RunWithFrameCount(24);  // 240fps
+
+            Assert.That(hashHitch, Is.EqualTo(hash60));
+            Assert.That(hash240, Is.EqualTo(hash60));
+        }
+
+        [Test]
+        public void FocusLossAndPauseKeyRaceRejectsResumeInBothOrders()
+        {
+            // 順序 A：フォーカス喪失 → 同フレームの残存 P/Esc 押下（TogglePause）
+            var flowA = new TacticalFlow(TacticalConfig.CreateDefault(), initialSeed: 8101);
+            flowA.StartNewMatch(8101);
+            flowA.SetFocus(false);
+            Assert.That(flowA.Screen, Is.EqualTo(ScreenState.Paused));
+            var resumeAttemptA = flowA.TogglePause();
+            Assert.That(resumeAttemptA.Result.Accepted, Is.False);
+            Assert.That(resumeAttemptA.Result.Reason, Is.EqualTo(ActionRejectReason.FocusLost));
+            Assert.That(flowA.Screen, Is.EqualTo(ScreenState.Paused));
+            flowA.SetFocus(true);
+            Assert.That(flowA.TogglePause().Result.Accepted, Is.True);
+            Assert.That(flowA.Screen, Is.EqualTo(ScreenState.Playing));
+
+            // 順序 B：P/Esc 押下（Paused）→ フォーカス喪失 → 喪失中の再開試行
+            var flowB = new TacticalFlow(TacticalConfig.CreateDefault(), initialSeed: 8101);
+            flowB.StartNewMatch(8101);
+            Assert.That(flowB.TogglePause().Result.Accepted, Is.True);
+            Assert.That(flowB.Screen, Is.EqualTo(ScreenState.Paused));
+            flowB.SetFocus(false);
+            var resumeAttemptB = flowB.TogglePause();
+            Assert.That(resumeAttemptB.Result.Accepted, Is.False);
+            Assert.That(resumeAttemptB.Result.Reason, Is.EqualTo(ActionRejectReason.FocusLost));
+            Assert.That(flowB.Screen, Is.EqualTo(ScreenState.Paused));
+            flowB.SetFocus(true);
+            Assert.That(flowB.TogglePause().Result.Accepted, Is.True);
+            Assert.That(flowB.Screen, Is.EqualTo(ScreenState.Playing));
         }
     }
 }

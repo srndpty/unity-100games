@@ -25,6 +25,40 @@ namespace Game.App
         StartReload = 9,
     }
 
+    /// <summary>発生時刻付きの連続入力イベント。各イベントの時刻まで Tick を進めてから順に反映する。</summary>
+    public enum TimedInputKind
+    {
+        MoveForwardPos = 0,
+        MoveForwardNeg = 1,
+        MoveRightPos = 2,
+        MoveRightNeg = 3,
+        Walk = 4,
+        Fire = 5,
+        LookDelta = 6,
+    }
+
+    public readonly struct TimedInput
+    {
+        public TimedInput(double timeSeconds, TimedInputKind kind, bool pressed = false, int yawDelta = 0, int pitchDelta = 0)
+        {
+            TimeSeconds = timeSeconds;
+            Kind = kind;
+            Pressed = pressed;
+            YawDelta = yawDelta;
+            PitchDelta = pitchDelta;
+        }
+
+        public double TimeSeconds { get; }
+
+        public TimedInputKind Kind { get; }
+
+        public bool Pressed { get; }
+
+        public int YawDelta { get; }
+
+        public int PitchDelta { get; }
+    }
+
     /// <summary>Flow へ発行された離散コマンドとその結果の記録。</summary>
     public readonly struct CommandRecord
     {

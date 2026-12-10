@@ -5,8 +5,8 @@ using Game.Core;
 namespace Game.App
 {
     /// <summary>
-    /// 画面遷移・固定 Tick 蓄積・イベントバッファリング・入力オーケストレーションを担う App 層。
-    /// Unity API に依存せず、時間（deltaTime）は引数で受け取る。
+    /// 画面遷移・時刻付き入力による固定 Tick 蓄積・フォーカス状態管理・イベントバッファリングを担う App 層。
+    /// Unity API に依存せず、時刻（秒）は引数で受け取る。
     /// </summary>
     public sealed class TacticalFlow
     {
@@ -17,16 +17,28 @@ namespace Game.App
         private readonly List<ShotTraceEvent> _bufferedShots = new();
         private readonly List<PlayerDamagedEvent> _bufferedDamages = new();
         private readonly List<CommandRecord> _commandRecords = new();
+        private readonly List<TimedInput> _timedQueue = new();
 
         private TacticalMatch? _match;
         private ScreenState _screen = ScreenState.Title;
         private int _matchId;
         private int _nextSeed;
         private int _commandSeq;
+        private bool _hasFocus = true;
+        private bool _clockInitialized;
+        private double _clockSeconds;
         private double _accumulator;
+
+        private bool _keyForwardPos;
+        private bool _keyForwardNeg;
+        private bool _keyRightPos;
+        private bool _keyRightNeg;
+        private bool _keyWalk;
+        private bool _keyFireHeld;
         private int _pendingYawDelta;
         private int _pendingPitchDelta;
         private bool _pendingFirePressed;
+
         private string _noticeMessage = string.Empty;
         private int _noticeTicksRemaining;
 
@@ -46,6 +58,8 @@ namespace Game.App
 
         public int MatchId => _matchId;
 
+        public bool HasFocus => _hasFocus;
+
         public bool CaptureMode { get; set; }
 
         public TacticalRules Rules => _rules;
@@ -62,12 +76,16 @@ namespace Game.App
 
         public CommandRecord StartNewMatch(int? explicitSeed = null)
         {
+            if (!_hasFocus && !CaptureMode)
+            {
+                return Record(CommandKind.StartMatch, WeaponId.Pistol, ActionResult.Reject(ActionRejectReason.FocusLost));
+            }
+
             var seed = explicitSeed ?? _nextSeed++;
             _match = new(_rules, seed, _map);
             _matchId++;
             _screen = ScreenState.Playing;
-            _accumulator = 0;
-            ClearPendingInputs();
+            ResetClockAndInputs();
             _bufferedShots.Clear();
             _bufferedDamages.Clear();
             _noticeMessage = string.Empty;
@@ -90,8 +108,7 @@ namespace Game.App
         {
             _screen = ScreenState.Title;
             _match = null;
-            _accumulator = 0;
-            ClearPendingInputs();
+            ResetClockAndInputs();
             _bufferedShots.Clear();
             _bufferedDamages.Clear();
             _noticeMessage = string.Empty;
@@ -104,30 +121,41 @@ namespace Game.App
             if (_screen == ScreenState.Playing)
             {
                 _screen = ScreenState.Paused;
-                _accumulator = 0;
-                ClearPendingInputs();
+                ResetClockAndInputs();
                 return Record(CommandKind.TogglePause, WeaponId.Pistol, ActionResult.Ok);
             }
 
             if (_screen == ScreenState.Paused)
             {
+                if (!_hasFocus && !CaptureMode)
+                {
+                    return Record(CommandKind.TogglePause, WeaponId.Pistol, ActionResult.Reject(ActionRejectReason.FocusLost));
+                }
+
                 _screen = ScreenState.Playing;
+                ResetClockAndInputs();
                 return Record(CommandKind.TogglePause, WeaponId.Pistol, ActionResult.Ok);
             }
 
             return Record(CommandKind.TogglePause, WeaponId.Pistol, ActionResult.Reject(ActionRejectReason.WrongPhase));
         }
 
-        public void OnFocusLost()
+        /// <summary>ウィンドウのフォーカス状態を反映する。喪失中は自動一時停止し、復帰まで再開を拒否する。</summary>
+        public void SetFocus(bool hasFocus)
         {
-            if (CaptureMode) { return; }
-            if (_screen == ScreenState.Playing)
+            _hasFocus = hasFocus;
+            if (!hasFocus && !CaptureMode)
             {
-                _screen = ScreenState.Paused;
-                _accumulator = 0;
-                ClearPendingInputs();
+                if (_screen == ScreenState.Playing)
+                {
+                    _screen = ScreenState.Paused;
+                }
+
+                ResetClockAndInputs();
             }
         }
+
+        public void OnFocusLost() => SetFocus(false);
 
         public CommandRecord BuyWeapon(WeaponId weaponId)
         {
@@ -157,6 +185,14 @@ namespace Game.App
             }
 
             var res = _match.FinishBuyPhase();
+            if (res.Accepted)
+            {
+                // 出撃前の射撃押下キューが戦闘フェーズへ流入しないようクリアする
+                _keyFireHeld = false;
+                _pendingFirePressed = false;
+                RemoveQueuedFireInputs();
+            }
+
             return Record(CommandKind.FinishBuyPhase, WeaponId.Pistol, res);
         }
 
@@ -193,7 +229,110 @@ namespace Game.App
             return Record(CommandKind.StartReload, WeaponId.Pistol, res);
         }
 
-        /// <summary>実時間（秒）を固定 Tick へ変換して進める。非有限値や負値は例外で拒否する。</summary>
+        /// <summary>発生時刻付きの入力イベントをキューへ積む。</summary>
+        public void EnqueueInput(TimedInput timedInput)
+        {
+            if (double.IsNaN(timedInput.TimeSeconds) || double.IsInfinity(timedInput.TimeSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(timedInput), "入力時刻は有限値にしてください。");
+            }
+
+            if ((!_hasFocus && !CaptureMode) || _screen != ScreenState.Playing || _match == null)
+            {
+                return;
+            }
+
+            _timedQueue.Add(timedInput);
+        }
+
+        /// <summary>時刻付き入力時計の基準時刻を初期化する（テスト・試合開始直後用）。</summary>
+        public void SyncClock(double nowSeconds)
+        {
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(nowSeconds), "時刻は有限値にしてください。");
+            }
+
+            _clockSeconds = nowSeconds;
+            _clockInitialized = true;
+            _accumulator = 0;
+        }
+
+        /// <summary>
+        /// キュー内の時刻付き入力を発生時刻順に処理しながら、<paramref name="nowSeconds"/> まで固定 Tick を進める。
+        /// 処理落ち時の Tick 上限（<see cref="MaxTicksPerFrame"/>）はフレーム全体で共有し、上限到達後も押下・解放状態は整合を保つ。
+        /// </summary>
+        public int AdvanceTo(double nowSeconds)
+        {
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(nowSeconds), nowSeconds, "nowSeconds は有限値にしてください。");
+            }
+
+            if (_screen != ScreenState.Playing || _match == null)
+            {
+                _timedQueue.Clear();
+                return 0;
+            }
+
+            if (!_clockInitialized)
+            {
+                _clockSeconds = nowSeconds;
+                _clockInitialized = true;
+            }
+
+            if (nowSeconds < _clockSeconds)
+            {
+                throw new ArgumentOutOfRangeException(nameof(nowSeconds), nowSeconds, "nowSeconds は前回時刻以上にしてください。");
+            }
+
+            // 安定挿入ソート（同一時刻は投入順を維持）
+            for (var i = 1; i < _timedQueue.Count; i++)
+            {
+                var item = _timedQueue[i];
+                var j = i - 1;
+                while (j >= 0 && _timedQueue[j].TimeSeconds > item.TimeSeconds)
+                {
+                    _timedQueue[j + 1] = _timedQueue[j];
+                    j--;
+                }
+
+                _timedQueue[j + 1] = item;
+            }
+
+            var ticksRemaining = MaxTicksPerFrame;
+            var totalTicksRun = 0;
+
+            for (var i = 0; i < _timedQueue.Count; i++)
+            {
+                var ev = _timedQueue[i];
+                var targetTime = ev.TimeSeconds < _clockSeconds
+                    ? _clockSeconds
+                    : (ev.TimeSeconds > nowSeconds ? nowSeconds : ev.TimeSeconds);
+
+                var dt = targetTime - _clockSeconds;
+                if (dt > 0)
+                {
+                    totalTicksRun += AdvanceClockSegment(dt, ref ticksRemaining);
+                    _clockSeconds = targetTime;
+                }
+
+                ApplyTimedInput(ev);
+            }
+
+            _timedQueue.Clear();
+
+            var tailDt = nowSeconds - _clockSeconds;
+            if (tailDt > 0)
+            {
+                totalTicksRun += AdvanceClockSegment(tailDt, ref ticksRemaining);
+                _clockSeconds = nowSeconds;
+            }
+
+            return totalTicksRun;
+        }
+
+        /// <summary>実時間（秒）とスナップショット入力から固定 Tick を進める（単体テスト・簡易駆動用）。</summary>
         public int Advance(double deltaSeconds, TickInput input)
         {
             if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds < 0)
@@ -206,7 +345,6 @@ namespace Game.App
                 return 0;
             }
 
-            // 高 FPS で 1 Tick 未満のフレームが続いても視点回転・単発クリックを取りこぼさないよう蓄積する
             _pendingYawDelta += input.YawDelta;
             _pendingPitchDelta += input.PitchDelta;
             _pendingFirePressed |= input.FirePressed;
@@ -229,7 +367,7 @@ namespace Game.App
                         _pendingPitchDelta,
                         input.FireHeld,
                         _pendingFirePressed);
-                    ClearPendingInputs();
+                    ClearPendingDeltas();
                 }
                 else
                 {
@@ -285,11 +423,107 @@ namespace Game.App
             return copy;
         }
 
-        private void ClearPendingInputs()
+        private int AdvanceClockSegment(double deltaSeconds, ref int ticksRemaining)
+        {
+            if (_screen != ScreenState.Playing || _match == null) { return 0; }
+
+            var stepSec = 1.0 / _rules.TicksPerSecond;
+            _accumulator += deltaSeconds;
+            if (ticksRemaining <= 0)
+            {
+                // 上限超過区間は飛ばすが、入力状態は保持する
+                _accumulator %= stepSec;
+                return 0;
+            }
+
+            var ran = 0;
+            while (_accumulator + 1e-9 >= stepSec && ticksRemaining > 0 && _screen == ScreenState.Playing)
+            {
+                _accumulator = Math.Max(0.0, _accumulator - stepSec);
+                var fwd = (_keyForwardPos ? 1 : 0) - (_keyForwardNeg ? 1 : 0);
+                var right = (_keyRightPos ? 1 : 0) - (_keyRightNeg ? 1 : 0);
+                var tickInput = new TickInput(
+                    fwd,
+                    right,
+                    _keyWalk,
+                    _pendingYawDelta,
+                    _pendingPitchDelta,
+                    _keyFireHeld,
+                    _pendingFirePressed);
+                ClearPendingDeltas();
+                StepOneTick(tickInput);
+                ran++;
+                ticksRemaining--;
+            }
+
+            if (ticksRemaining <= 0 && _accumulator >= stepSec)
+            {
+                _accumulator %= stepSec;
+            }
+
+            return ran;
+        }
+
+        private void ApplyTimedInput(TimedInput ev)
+        {
+            switch (ev.Kind)
+            {
+                case TimedInputKind.MoveForwardPos:
+                    _keyForwardPos = ev.Pressed;
+                    break;
+                case TimedInputKind.MoveForwardNeg:
+                    _keyForwardNeg = ev.Pressed;
+                    break;
+                case TimedInputKind.MoveRightPos:
+                    _keyRightPos = ev.Pressed;
+                    break;
+                case TimedInputKind.MoveRightNeg:
+                    _keyRightNeg = ev.Pressed;
+                    break;
+                case TimedInputKind.Walk:
+                    _keyWalk = ev.Pressed;
+                    break;
+                case TimedInputKind.Fire:
+                    _keyFireHeld = ev.Pressed;
+                    if (ev.Pressed) { _pendingFirePressed = true; }
+                    break;
+                case TimedInputKind.LookDelta:
+                    _pendingYawDelta += ev.YawDelta;
+                    _pendingPitchDelta += ev.PitchDelta;
+                    break;
+            }
+        }
+
+        private void ResetClockAndInputs()
+        {
+            _clockInitialized = false;
+            _accumulator = 0;
+            _timedQueue.Clear();
+            _keyForwardPos = false;
+            _keyForwardNeg = false;
+            _keyRightPos = false;
+            _keyRightNeg = false;
+            _keyWalk = false;
+            _keyFireHeld = false;
+            ClearPendingDeltas();
+        }
+
+        private void ClearPendingDeltas()
         {
             _pendingYawDelta = 0;
             _pendingPitchDelta = 0;
             _pendingFirePressed = false;
+        }
+
+        private void RemoveQueuedFireInputs()
+        {
+            for (var i = _timedQueue.Count - 1; i >= 0; i--)
+            {
+                if (_timedQueue[i].Kind == TimedInputKind.Fire)
+                {
+                    _timedQueue.RemoveAt(i);
+                }
+            }
         }
 
         private void SetNotice(string message)

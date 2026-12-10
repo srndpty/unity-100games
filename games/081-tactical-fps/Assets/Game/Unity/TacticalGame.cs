@@ -11,7 +11,8 @@ namespace Game.Unity
 {
     /// <summary>
     /// 081 タクティカル FPS の Unity 統括コンポーネント。
-    /// 入力を <see cref="TacticalFlow"/> へ渡し、一人称カメラ・武器ビューモデル・アリーナ・HUD・効果音を同期する。
+    /// Input System の発生時刻付き入力を <see cref="TacticalFlow"/> へ渡し、
+    /// 一人称カメラ・武器ビューモデル・アリーナ・HUD・効果音を同期する。
     /// </summary>
     public sealed class TacticalGame : MonoBehaviour
     {
@@ -45,6 +46,15 @@ namespace Game.Unity
         private float _mouseYawFrac;
         private float _mousePitchFrac;
         private int _lastMatchId;
+
+        private InputAction? _actMoveW;
+        private InputAction? _actMoveS;
+        private InputAction? _actMoveA;
+        private InputAction? _actMoveD;
+        private InputAction? _actWalk;
+        private InputAction? _actFireSpace;
+        private InputAction? _actFireMouse;
+        private InputAction? _actMouseDelta;
 
         public TacticalFlow? Flow => _flow;
 
@@ -105,6 +115,8 @@ namespace Game.Unity
             {
                 _panelRenderer.RegisterUIReloadCallback(OnUiReload);
             }
+
+            SetupTimedInputActions();
         }
 
         private void Start()
@@ -127,9 +139,9 @@ namespace Game.Unity
         private void OnApplicationFocus(bool hasFocus)
         {
             if (_flow == null) { return; }
+            _flow.SetFocus(hasFocus);
             if (!hasFocus)
             {
-                _flow.OnFocusLost();
                 _mouseYawFrac = 0f;
                 _mousePitchFrac = 0f;
                 SetCursorLocked(false);
@@ -140,6 +152,12 @@ namespace Game.Unity
                 if (mouse != null && mouse.leftButton.isPressed)
                 {
                     _suppressFireUntilRelease = true;
+                }
+
+                var kb = Keyboard.current;
+                if (kb != null && kb.spaceKey.isPressed)
+                {
+                    _suppressSpaceFireUntilRelease = true;
                 }
             }
         }
@@ -155,9 +173,16 @@ namespace Game.Unity
                 return;
             }
 
+            if (!_flow.HasFocus && !_flow.CaptureMode)
+            {
+                SetCursorLocked(false);
+                SyncVisuals(Time.unscaledDeltaTime);
+                return;
+            }
+
             HandleDiscreteInputs();
-            var tickInput = ReadContinuousInput(Time.unscaledDeltaTime);
-            _flow.Advance(Time.unscaledDeltaTime, tickInput);
+            EnqueueArrowLookFallback(Time.unscaledDeltaTime);
+            _flow.AdvanceTo(Time.realtimeSinceStartupAsDouble);
 
             ProcessBufferedEvents();
             SyncVisuals(Time.unscaledDeltaTime);
@@ -175,6 +200,118 @@ namespace Game.Unity
 
         public void SyncVisualsNow() => SyncVisuals(0f);
 
+        private void SetupTimedInputActions()
+        {
+            _actMoveW = CreateButtonAction("MoveW", "<Keyboard>/w", TimedInputKind.MoveForwardPos);
+            _actMoveS = CreateButtonAction("MoveS", "<Keyboard>/s", TimedInputKind.MoveForwardNeg);
+            _actMoveA = CreateButtonAction("MoveA", "<Keyboard>/a", TimedInputKind.MoveRightNeg);
+            _actMoveD = CreateButtonAction("MoveD", "<Keyboard>/d", TimedInputKind.MoveRightPos);
+            _actWalk = CreateButtonAction("Walk", "<Keyboard>/leftShift", TimedInputKind.Walk);
+
+            _actFireSpace = new InputAction("FireSpace", InputActionType.Button, "<Keyboard>/space");
+            _actFireSpace.started += ctx => OnFireActionChanged(ctx.time, isSpace: true, pressed: true);
+            _actFireSpace.canceled += ctx => OnFireActionChanged(ctx.time, isSpace: true, pressed: false);
+            _actFireSpace.Enable();
+
+            _actFireMouse = new InputAction("FireMouse", InputActionType.Button, "<Mouse>/leftButton");
+            _actFireMouse.started += ctx => OnFireActionChanged(ctx.time, isSpace: false, pressed: true);
+            _actFireMouse.canceled += ctx => OnFireActionChanged(ctx.time, isSpace: false, pressed: false);
+            _actFireMouse.Enable();
+
+            _actMouseDelta = new InputAction("MouseDelta", InputActionType.Value, "<Mouse>/delta");
+            _actMouseDelta.performed += OnMouseDeltaPerformed;
+            _actMouseDelta.Enable();
+        }
+
+        private InputAction CreateButtonAction(string actionName, string binding, TimedInputKind kind)
+        {
+            var action = new InputAction(actionName, InputActionType.Button, binding);
+            action.started += ctx =>
+            {
+                if (_flow != null && !_externalDriverActive && !EvidenceCapture.IsRunning)
+                {
+                    _flow.EnqueueInput(new TimedInput(ctx.time, kind, pressed: true));
+                }
+            };
+            action.canceled += ctx =>
+            {
+                if (_flow != null && !_externalDriverActive && !EvidenceCapture.IsRunning)
+                {
+                    _flow.EnqueueInput(new TimedInput(ctx.time, kind, pressed: false));
+                }
+            };
+            action.Enable();
+            return action;
+        }
+
+        private void OnFireActionChanged(double timeSeconds, bool isSpace, bool pressed)
+        {
+            if (_flow == null || _externalDriverActive || EvidenceCapture.IsRunning) { return; }
+
+            if (!pressed)
+            {
+                if (isSpace) { _suppressSpaceFireUntilRelease = false; }
+                else { _suppressFireUntilRelease = false; }
+                _flow.EnqueueInput(new TimedInput(timeSeconds, TimedInputKind.Fire, pressed: false));
+                return;
+            }
+
+            if (isSpace && _suppressSpaceFireUntilRelease) { return; }
+            if (!isSpace && _suppressFireUntilRelease) { return; }
+
+            var view = _flow.CurrentView;
+            if (_flow.Screen == ScreenState.Playing && view != null && view.Phase == RoundPhase.Combat)
+            {
+                _flow.EnqueueInput(new TimedInput(timeSeconds, TimedInputKind.Fire, pressed: true));
+            }
+        }
+
+        private void OnMouseDeltaPerformed(InputAction.CallbackContext ctx)
+        {
+            if (_flow == null || _externalDriverActive || EvidenceCapture.IsRunning) { return; }
+            var view = _flow.CurrentView;
+            if (_flow.Screen != ScreenState.Playing || view == null || view.Phase != RoundPhase.Combat)
+            {
+                _mouseYawFrac = 0f;
+                _mousePitchFrac = 0f;
+                return;
+            }
+
+            var delta = ctx.ReadValue<Vector2>();
+            var sens = _settings != null ? _settings.MouseSensitivity : 32f;
+            _mouseYawFrac -= delta.x * sens;
+            _mousePitchFrac += delta.y * sens;
+            var intYaw = (int)_mouseYawFrac;
+            var intPitch = (int)_mousePitchFrac;
+            _mouseYawFrac -= intYaw;
+            _mousePitchFrac -= intPitch;
+            if (intYaw != 0 || intPitch != 0)
+            {
+                _flow.EnqueueInput(new TimedInput(ctx.time, TimedInputKind.LookDelta, yawDelta: intYaw, pitchDelta: intPitch));
+            }
+        }
+
+        private void EnqueueArrowLookFallback(float deltaSeconds)
+        {
+            if (_flow == null || _flow.Screen != ScreenState.Playing) { return; }
+            var kb = Keyboard.current;
+            if (kb == null) { return; }
+
+            var yawDelta = 0;
+            var pitchDelta = 0;
+            var kbYawStep = Mathf.RoundToInt(39000f * deltaSeconds);
+            var kbPitchStep = Mathf.RoundToInt(27000f * deltaSeconds);
+            if (kb.leftArrowKey.isPressed) { yawDelta += kbYawStep; }
+            if (kb.rightArrowKey.isPressed) { yawDelta -= kbYawStep; }
+            if (kb.upArrowKey.isPressed) { pitchDelta += kbPitchStep; }
+            if (kb.downArrowKey.isPressed) { pitchDelta -= kbPitchStep; }
+
+            if (yawDelta != 0 || pitchDelta != 0)
+            {
+                _flow.EnqueueInput(new TimedInput(Time.realtimeSinceStartupAsDouble, TimedInputKind.LookDelta, yawDelta: yawDelta, pitchDelta: pitchDelta));
+            }
+        }
+
         private void HandleDiscreteInputs()
         {
             var kb = Keyboard.current;
@@ -185,7 +322,11 @@ namespace Game.Unity
             {
                 if (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
                 {
-                    _flow.StartNewMatch();
+                    if (_flow.StartNewMatch().Result.Accepted)
+                    {
+                        _flow.SyncClock(Time.realtimeSinceStartupAsDouble);
+                        SuppressHeldFireInputs();
+                    }
                 }
                 else if (kb.hKey.wasPressedThisFrame)
                 {
@@ -199,7 +340,11 @@ namespace Game.Unity
             {
                 if (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
                 {
-                    _flow.StartNewMatch();
+                    if (_flow.StartNewMatch().Result.Accepted)
+                    {
+                        _flow.SyncClock(Time.realtimeSinceStartupAsDouble);
+                        SuppressHeldFireInputs();
+                    }
                 }
                 else if (kb.escapeKey.wasPressedThisFrame)
                 {
@@ -213,8 +358,11 @@ namespace Game.Unity
             {
                 if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)
                 {
-                    _flow.TogglePause();
-                    SuppressHeldFireInputs();
+                    if (_flow.TogglePause().Result.Accepted)
+                    {
+                        _flow.SyncClock(Time.realtimeSinceStartupAsDouble);
+                        SuppressHeldFireInputs();
+                    }
                 }
                 else if (kb.tKey.wasPressedThisFrame)
                 {
@@ -228,7 +376,11 @@ namespace Game.Unity
             {
                 if (kb.enterKey.wasPressedThisFrame)
                 {
-                    _flow.StartNewMatch();
+                    if (_flow.StartNewMatch().Result.Accepted)
+                    {
+                        _flow.SyncClock(Time.realtimeSinceStartupAsDouble);
+                        SuppressHeldFireInputs();
+                    }
                 }
                 else if (kb.tKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)
                 {
@@ -278,91 +430,6 @@ namespace Game.Unity
                     _flow.SwitchSlot(primary: false);
                 }
             }
-        }
-
-        private TickInput ReadContinuousInput(float deltaSeconds)
-        {
-            if (_flow == null || _flow.Screen != ScreenState.Playing)
-            {
-                _mouseYawFrac = 0f;
-                _mousePitchFrac = 0f;
-                return TickInput.None;
-            }
-
-            var kb = Keyboard.current;
-            var mouse = Mouse.current;
-
-            var fwd = 0;
-            var right = 0;
-            var walk = false;
-            var yawDelta = 0;
-            var pitchDelta = 0;
-            var fireHeld = false;
-            var firePressed = false;
-
-            if (kb != null)
-            {
-                if (kb.wKey.isPressed) { fwd += 1; }
-                if (kb.sKey.isPressed) { fwd -= 1; }
-                if (kb.dKey.isPressed) { right += 1; }
-                if (kb.aKey.isPressed) { right -= 1; }
-                walk = kb.leftShiftKey.isPressed;
-
-                // キーボード補助視点回転（フレームレート非依存）
-                var kbYawStep = Mathf.RoundToInt(39000f * deltaSeconds);
-                var kbPitchStep = Mathf.RoundToInt(27000f * deltaSeconds);
-                if (kb.leftArrowKey.isPressed) { yawDelta += kbYawStep; }
-                if (kb.rightArrowKey.isPressed) { yawDelta -= kbYawStep; }
-                if (kb.upArrowKey.isPressed) { pitchDelta += kbPitchStep; }
-                if (kb.downArrowKey.isPressed) { pitchDelta -= kbPitchStep; }
-
-                if (!kb.spaceKey.isPressed)
-                {
-                    _suppressSpaceFireUntilRelease = false;
-                }
-
-                if (!_suppressSpaceFireUntilRelease)
-                {
-                    if (kb.spaceKey.isPressed) { fireHeld = true; }
-                    if (kb.spaceKey.wasPressedThisFrame) { firePressed = true; }
-                }
-            }
-
-            if (mouse != null)
-            {
-                if (!mouse.leftButton.isPressed)
-                {
-                    _suppressFireUntilRelease = false;
-                }
-
-                var view = _flow.CurrentView;
-                if (view != null && view.Phase == RoundPhase.Combat)
-                {
-                    var sens = _settings != null ? _settings.MouseSensitivity : 32f;
-                    var delta = mouse.delta.ReadValue();
-                    _mouseYawFrac -= delta.x * sens;
-                    _mousePitchFrac += delta.y * sens;
-                    var intYaw = (int)_mouseYawFrac;
-                    var intPitch = (int)_mousePitchFrac;
-                    _mouseYawFrac -= intYaw;
-                    _mousePitchFrac -= intPitch;
-                    yawDelta += intYaw;
-                    pitchDelta += intPitch;
-
-                    if (!_suppressFireUntilRelease)
-                    {
-                        if (mouse.leftButton.isPressed) { fireHeld = true; }
-                        if (mouse.leftButton.wasPressedThisFrame) { firePressed = true; }
-                    }
-                }
-                else
-                {
-                    _mouseYawFrac = 0f;
-                    _mousePitchFrac = 0f;
-                }
-            }
-
-            return new(fwd, right, walk, yawDelta, pitchDelta, fireHeld, firePressed);
         }
 
         private void ProcessBufferedEvents()
@@ -415,7 +482,6 @@ namespace Game.Unity
                 }
                 else
                 {
-                    // タイトル画面：アリーナ全体を見渡す俯瞰視点
                     _mainCamera.transform.position = new Vector3(8f, 6.2f, 1.2f);
                     _mainCamera.transform.rotation = Quaternion.Euler(26f, 0f, 0f);
                 }
@@ -466,6 +532,7 @@ namespace Game.Unity
 
             var view = _flow?.CurrentView;
             var shouldLock = _flow != null
+                && _flow.HasFocus
                 && _flow.Screen == ScreenState.Playing
                 && view != null
                 && view.Phase == RoundPhase.Combat;
@@ -483,12 +550,16 @@ namespace Game.Unity
             if (_flow == null) { return; }
             if (_flow.Screen == ScreenState.Paused)
             {
-                _flow.TogglePause();
-                SuppressHeldFireInputs();
+                if (_flow.TogglePause().Result.Accepted)
+                {
+                    _flow.SyncClock(Time.realtimeSinceStartupAsDouble);
+                    SuppressHeldFireInputs();
+                }
             }
-            else
+            else if (_flow.StartNewMatch().Result.Accepted)
             {
-                _flow.StartNewMatch();
+                _flow.SyncClock(Time.realtimeSinceStartupAsDouble);
+                SuppressHeldFireInputs();
             }
         }
 
@@ -536,8 +607,26 @@ namespace Game.Unity
             }
         }
 
+        private static void DisposeAction(ref InputAction? action)
+        {
+            if (action != null)
+            {
+                action.Disable();
+                action.Dispose();
+                action = null;
+            }
+        }
+
         private void OnDestroy()
         {
+            DisposeAction(ref _actMoveW);
+            DisposeAction(ref _actMoveS);
+            DisposeAction(ref _actMoveA);
+            DisposeAction(ref _actMoveD);
+            DisposeAction(ref _actWalk);
+            DisposeAction(ref _actFireSpace);
+            DisposeAction(ref _actFireMouse);
+            DisposeAction(ref _actMouseDelta);
             SetCursorLocked(false);
             if (_uiFont != null)
             {

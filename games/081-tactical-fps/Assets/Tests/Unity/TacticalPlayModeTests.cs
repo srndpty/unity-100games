@@ -146,11 +146,17 @@ namespace Game.Unity.Tests
             Assert.That(flow.CurrentMatch.TotalShotsFired, Is.EqualTo(0));
             Assert.That(flow.CurrentMatch.AmmoInMagazine, Is.EqualTo(magSize));
 
-            // Space を離して再度押すと射撃できる
+            // Space を離して再度押すと射撃できる（実時間で最低 2 Tick 進むまで待機）
             _keyboard.Hold();
             yield return null;
+            var tickBeforeFire = flow.CurrentMatch.TotalTick;
             _keyboard.Hold(Key.Space);
-            for (var f = 0; f < 5; f++) { yield return null; }
+            var deadline = Time.realtimeSinceStartup + 1f;
+            while (flow.CurrentMatch.TotalTick < tickBeforeFire + 2 && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
             _keyboard.Hold();
             yield return null;
             Assert.That(flow.CurrentMatch.TotalShotsFired, Is.GreaterThanOrEqualTo(1));

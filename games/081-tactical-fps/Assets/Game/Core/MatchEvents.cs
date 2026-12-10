@@ -35,6 +35,7 @@ namespace Game.Core
         AlreadyOwned = 9,
         NoPrimaryWeapon = 10,
         SemiAutoRequiresRelease = 11,
+        FocusLost = 12,
     }
 
     public readonly struct ActionResult

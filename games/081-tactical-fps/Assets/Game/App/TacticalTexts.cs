@@ -51,6 +51,7 @@ namespace Game.App
             ActionRejectReason.AlreadyReloading => "リロード中です",
             ActionRejectReason.WrongPhase => "このフェーズでは実行できません",
             ActionRejectReason.PlayerDead => "撃破後は操作できません",
+            ActionRejectReason.FocusLost => "ウィンドウにフォーカスがありません",
             _ => string.Empty,
         };
 
