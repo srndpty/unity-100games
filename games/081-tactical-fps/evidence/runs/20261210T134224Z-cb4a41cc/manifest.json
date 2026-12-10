@@ -1,0 +1,73 @@
+{
+    "Product": "BreachRange",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "d95885b38112400f905b220fdc30e893",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-10T13:42:22.9030012Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "seed",
+            "Value": "1"
+        },
+        {
+            "Key": "roundsToWin",
+            "Value": "2"
+        },
+        {
+            "Key": "finalStateHash",
+            "Value": "1855366807"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "0da7df894f67bc54de4d69738a32d9dbde7e29ab8bba93efd13f8488792ef550",
+            "Note": "タイトル画面"
+        },
+        {
+            "File": "02-how-to-play.jpg",
+            "Sha256": "a4e2182e45a2a91e3951a4ac2462ca5ad3b25b4271c2e0a53a8d6793f8805ad8",
+            "Note": "操作説明・ルール画面"
+        },
+        {
+            "File": "03-buy-phase-r1.jpg",
+            "Sha256": "941fc1cad9d32afe8ef8690394d7f4944f7898e8f0142f8cb165a0d2737da1d0",
+            "Note": "Round 1 購入フェーズ"
+        },
+        {
+            "File": "04-combat-pistol.jpg",
+            "Sha256": "fe28ce65377010d87aa5864435ccb40a30604697ea2e875b278d73d2f69d0419",
+            "Note": "Round 1 Tick 80 ピストル交戦"
+        },
+        {
+            "File": "07-round-end.jpg",
+            "Sha256": "7a13d4ee9ee37f46ecd360f4c29e6a23e59f010aa772b23db106fdf449202baa",
+            "Note": "Round 1 終了（PlayerWin）"
+        },
+        {
+            "File": "06-buy-phase-r2.jpg",
+            "Sha256": "47a6947b4959726039ce0311a7e8ec99fb86485d38f0dba2b17bfc3dbee5e174",
+            "Note": "Round 2 購入フェーズ（クレジット $2900）"
+        },
+        {
+            "File": "08-combat-smg-recoil.jpg",
+            "Sha256": "fef26416984dcde40267740a7e21556bd0c32bdd3f9deaf8f2db4f441e443208",
+            "Note": "Round 2 Tick 515 SMG 連射リコイル"
+        },
+        {
+            "File": "09-combat-late.jpg",
+            "Sha256": "fccafe859d0e8822b051551ca38e1297aea86ab3f032d4003d1800005b47758b",
+            "Note": "Round 2 Tick 515 後半交戦（Smg）"
+        },
+        {
+            "File": "10-match-end.jpg",
+            "Sha256": "93bfcf2c2ee1eb1c528d8ac1f2098b09f96aa7d9f6a0ec1783240e750f6fc940",
+            "Note": "試合終了（YOU 2 - 0 CPU）"
+        }
+    ]
+}

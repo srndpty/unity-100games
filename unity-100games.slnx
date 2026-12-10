@@ -479,6 +479,12 @@
     <Project Path="games/080-programmable-automation/dotnet/Core.Tests/G080.Core.Tests.csproj" />
     <Project Path="games/080-programmable-automation/dotnet/Core/G080.Core.csproj" />
   </Folder>
+  <Folder Name="/081-tactical-fps/">
+    <Project Path="games/081-tactical-fps/dotnet/App.Tests/G081.App.Tests.csproj" />
+    <Project Path="games/081-tactical-fps/dotnet/App/G081.App.csproj" />
+    <Project Path="games/081-tactical-fps/dotnet/Core.Tests/G081.Core.Tests.csproj" />
+    <Project Path="games/081-tactical-fps/dotnet/Core/G081.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />

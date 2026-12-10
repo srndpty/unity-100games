@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb73e0b0b88002640b23a0af811a412e, type: 3}
+  m_Name: TacticalSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.TacticalSettings
+  Config:
+    TicksPerSecond: 60
+    RoundsToWin: 2
+    BuyPhaseTicks: 480
+    CombatTimeLimitTicks: 3600
+    RoundEndTicks: 120
+    StartingCredits: 800
+    WinRoundReward: 1500
+    LoseRoundReward: 1100
+    KillReward: 200
+    MaxCredits: 10000
+    PlayerMaxHp: 100
+    PlayerMoveSpeedUnitsPerTick: 18
+    PlayerWalkSpeedUnitsPerTick: 10
+    PlayerBodyHalfWidth: 64
+    PlayerEyeHeight: 410
+    EnemyMaxHp: 100
+    EnemyMoveSpeedUnitsPerTick: 13
+    EnemyVisionRangeUnits: 3584
+    EnemyVisionHalfAngle: 10012
+    EnemyReactionTicks: 18
+    EnemyFireIntervalTicks: 16
+    EnemyBurstLength: 3
+    EnemyBurstCooldownTicks: 28
+    EnemyShotDamage: 14
+    EnemyShotSpreadAngle: 520
+    EnemyMagazineSize: 18
+    EnemyReloadTicks: 110
+    GunshotHearingRangeUnits: 3840
+    FootstepHearingRangeUnits: 1280
+    PistolPrice: 0
+    PistolBodyDamage: 28
+    PistolHeadDamage: 70
+    PistolFireIntervalTicks: 14
+    PistolMagazineSize: 12
+    PistolReloadTicks: 75
+    SmgPrice: 1000
+    SmgBodyDamage: 20
+    SmgHeadDamage: 48
+    SmgFireIntervalTicks: 6
+    SmgMagazineSize: 24
+    SmgReserveAmmo: 72
+    SmgReloadTicks: 105
+    RiflePrice: 2200
+    RifleBodyDamage: 36
+    RifleHeadDamage: 100
+    RifleFireIntervalTicks: 8
+    RifleMagazineSize: 20
+    RifleReserveAmmo: 60
+    RifleReloadTicks: 120
+  MouseSensitivity: 32
+  MasterVolume: 0.35
