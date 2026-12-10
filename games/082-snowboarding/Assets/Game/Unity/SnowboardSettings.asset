@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b7639a484840f642b257824fb8dce0a, type: 3}
+  m_Name: SnowboardSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.SnowboardSettings
+  Config:
+    CourseLengthMeters: 480
+    HalfWidthMeters: 14
+    FlatHalfWidthMeters: 10
+    TimeLimitTicks: 5400
+    GravityPerTick: 20
+    MaxNormalSpeed: 1536
+    MaxCrouchSpeed: 1880
+    NormalDragPermille: 2
+    CrouchDragPermille: 1
+    BrakeDragPermille: 28
+    EdgeGripPermille: 880
+    CarveTransferPermille: 720
+    GroundTurnRate: 210
+    MaxHeadingAngle: 12379
+    JumpImpulse: 640
+    KickerJumpBoost: 220
+    AirSpinRate: 1280
+    AirFlipRate: 1365
+    MaxLandingPitchError: 6372
+    MaxLandingYawError: 8192
+    CrashRecoveryTicks: 90
+    IndyGrabBaseScore: 300
+    IndyGrabMinHoldTicks: 8
+    IndyGrabRecoveryTicks: 8
+    MethodGrabBaseScore: 500
+    MethodGrabMinHoldTicks: 12
+    MethodGrabRecoveryTicks: 12
+    Spin360Score: 400
+    BackflipScore: 600
+    GateBonusScore: 250
+    TimeBonusPerSecond: 20
+    Star2ScoreThreshold: 2500
+    Star3ScoreThreshold: 5000
+  MasterVolume: 0.35
