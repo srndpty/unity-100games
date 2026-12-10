@@ -48,8 +48,9 @@ namespace Game.Unity.Tests
             Assert.AreEqual(AppScreen.Playing, game.Flow.Screen);
             Assert.IsFalse(game.Hud.IsOverlayVisible);
 
-            // 数フレーム滑走して Z 座標が増えることを確認
-            for (var i = 0; i < 15; i++)
+            // 実時間で数 Tick 滑走して Z 座標が増えることを確認
+            var deadline = Time.realtimeSinceStartupAsDouble + 1.0;
+            while (game.Flow.Run.Position.Z <= 0 && Time.realtimeSinceStartupAsDouble < deadline)
             {
                 yield return null;
             }

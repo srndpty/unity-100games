@@ -234,6 +234,129 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void TimedInputs_VariableActions_MatchHashAcross60fps120fpsAnd50msFrames()
+        {
+            var dt = SnowboardFlow.FixedDeltaSeconds;
+            var events = new[]
+            {
+                new TimedKeyEvent(0.0, TimedKeyKind.CrouchW, true),
+                new TimedKeyEvent(dt * 10.4, TimedKeyKind.JumpSpace, true),
+                new TimedKeyEvent(dt * 11.4, TimedKeyKind.JumpSpace, false),
+                new TimedKeyEvent(dt * 14.4, TimedKeyKind.IndyGrabJ, true),
+                new TimedKeyEvent(dt * 28.4, TimedKeyKind.IndyGrabJ, false),
+                new TimedKeyEvent(dt * 85.4, TimedKeyKind.SteerRightD, true),
+                new TimedKeyEvent(dt * 105.4, TimedKeyKind.SteerRightD, false),
+            };
+
+            var hash60 = RunTimedSequence(events, totalTicks: 140, frameStepSeconds: dt);
+            var hash120 = RunTimedSequence(events, totalTicks: 140, frameStepSeconds: dt * 0.5);
+            var hash50ms = RunTimedSequence(events, totalTicks: 140, frameStepSeconds: dt * 3.0);
+
+            Assert.AreEqual(hash60.Hash, hash120.Hash, "可変入力列で 60fps と 120fps のハッシュが完全一致すること。");
+            Assert.AreEqual(hash60.Hash, hash50ms.Hash, "可変入力列で 60fps と 50ms フレームのハッシュが完全一致すること。");
+            Assert.Greater(hash60.TrickScore, 0, "空中で Indy Grab を決めてクリーン着地していること。");
+        }
+
+        [Test]
+        public void TimedInputs_LateJumpIn50msFrame_DoesNotRetroactivelyTriggerOnFirstTick()
+        {
+            var dt = SnowboardFlow.FixedDeltaSeconds;
+
+            // 比較用：1 Tick ずつ進めて、2 Tick 経過後の 3 Tick 目でジャンプする基準ラン
+            var baseline = new SnowboardFlow(new SnowboardConfig(), 82200u);
+            baseline.StartRun(82200u);
+            baseline.StepSingleTick(RiderCommand.None);
+            baseline.StepSingleTick(RiderCommand.None);
+            baseline.StepSingleTick(new RiderCommand(0, false, false, true, false, false, false));
+
+            // 50ms（3 Tick）フレームの 2.5 Tick 時点で Space を押す
+            var timed = new SnowboardFlow(new SnowboardConfig(), 82200u);
+            timed.StartRun(82200u);
+            timed.SyncClock(0.0);
+            timed.EnqueueKeyEvent(new TimedKeyEvent(dt * 2.5, TimedKeyKind.JumpSpace, true));
+            var ran = timed.AdvanceTo(dt * 3.0);
+
+            Assert.AreEqual(3, ran);
+            Assert.AreEqual(RiderState.Airborne, timed.Run.State);
+            Assert.AreEqual(baseline.Run.ComputeHash(), timed.Run.ComputeHash(), "50ms フレーム終盤のジャンプが最初の Tick に遡らず 3 Tick 目で実行されること。");
+        }
+
+        [Test]
+        public void TimedInputs_LateGrabReleaseAfterLanding_StillCrashes()
+        {
+            var dt = SnowboardFlow.FixedDeltaSeconds;
+
+            // まず基準ランでジャンプして Indy Grab を押し続け、ちょうど着地失敗する Tick を特定する
+            var probe = new SnowboardFlow(new SnowboardConfig(), 82201u);
+            probe.StartRun(82201u);
+            probe.StepSingleTick(new RiderCommand(0, false, false, true, false, false, false));
+            var crashTick = 0;
+            for (var t = 2; t < 160; t++)
+            {
+                probe.StepSingleTick(new RiderCommand(0, false, false, false, true, false, false));
+                if (probe.Run.State == RiderState.Crashed)
+                {
+                    crashTick = t;
+                    break;
+                }
+            }
+
+            Assert.Greater(crashTick, 10, "グラブ保持で転倒する Tick が見つかること。");
+
+            // 転倒する 1 Tick 前まで進めた後、3 Tick 分の 50ms フレーム内で「転倒 Tick の後」に J を離す
+            var timed = new SnowboardFlow(new SnowboardConfig(), 82201u);
+            timed.StartRun(82201u);
+            timed.SyncClock(0.0);
+            timed.EnqueueKeyEvent(new TimedKeyEvent(0.0, TimedKeyKind.JumpSpace, true));
+            timed.EnqueueKeyEvent(new TimedKeyEvent(dt * 1.1, TimedKeyKind.JumpSpace, false));
+            timed.EnqueueKeyEvent(new TimedKeyEvent(dt * 1.1, TimedKeyKind.IndyGrabJ, true));
+
+            var beforeCrashTime = dt * (crashTick - 1);
+            for (var t = 1; t < crashTick; t++)
+            {
+                timed.AdvanceTo(dt * t);
+            }
+
+            Assert.AreEqual(RiderState.Airborne, timed.Run.State);
+
+            // 50ms フレーム内の着地後（+1.5 Tick 後）に J を解放しても、着地時点では保持中なので転倒すること
+            timed.EnqueueKeyEvent(new TimedKeyEvent(beforeCrashTime + (dt * 1.5), TimedKeyKind.IndyGrabJ, false));
+            timed.AdvanceTo(beforeCrashTime + (dt * 3.0));
+
+            Assert.AreEqual(RiderState.Crashed, timed.Run.State, "着地後に J を離しても過去の着地判定は成功扱いにならないこと。");
+            Assert.AreEqual(LandingFailureReason.GrabNotReleased, timed.Run.LastFailureReason);
+            Assert.AreEqual(0, timed.Run.TrickScoreTotal);
+        }
+
+        private static (uint Hash, int TrickScore) RunTimedSequence(
+            TimedKeyEvent[] events,
+            int totalTicks,
+            double frameStepSeconds)
+        {
+            var flow = new SnowboardFlow(new SnowboardConfig(), 82199u);
+            flow.StartRun(82199u);
+            flow.SyncClock(0.0);
+
+            var endTime = totalTicks * SnowboardFlow.FixedDeltaSeconds;
+            var eventIdx = 0;
+            var t = 0.0;
+            while (t < endTime - 1e-9)
+            {
+                var nextT = Math.Min(endTime, t + frameStepSeconds);
+                while (eventIdx < events.Length && events[eventIdx].TimeSeconds <= nextT + 1e-12)
+                {
+                    flow.EnqueueKeyEvent(events[eventIdx]);
+                    eventIdx++;
+                }
+
+                flow.AdvanceTo(nextT);
+                t = nextT;
+            }
+
+            return (flow.Run.ComputeHash(), flow.Run.TrickScoreTotal);
+        }
+
+        [Test]
         public void Texts_FormatsTricksFailuresAndTime()
         {
             Assert.AreEqual("INDY GRAB", SnowboardTexts.FormatTrickName(TrickKind.IndyGrab));

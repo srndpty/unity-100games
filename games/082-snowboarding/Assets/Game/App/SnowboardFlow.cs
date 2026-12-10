@@ -13,7 +13,11 @@ namespace Game.App
         public const int MaxTicksPerAdvance = 6;
 
         private readonly List<RunEvent> _frameEvents = new();
+        private readonly List<TimedKeyEvent> _timedQueue = new();
+        private readonly bool[] _keyStates = new bool[12];
         private double _accumulatorSeconds;
+        private double _clockSeconds;
+        private bool _clockInitialized;
         private bool _pendingJumpPress;
         private bool _suppressJumpUntilRelease;
         private bool _hasFocus = true;
@@ -60,6 +64,7 @@ namespace Game.App
             DroppedTicks = 0;
             _pendingJumpPress = false;
             _suppressJumpUntilRelease = jumpCurrentlyHeld;
+            ResetTimedInputs();
             _frameEvents.Clear();
         }
 
@@ -70,6 +75,7 @@ namespace Game.App
             DroppedTicks = 0;
             _pendingJumpPress = false;
             _suppressJumpUntilRelease = false;
+            ResetTimedInputs();
             _frameEvents.Clear();
             Run = new SnowboardRun(Rules, NextSeed);
         }
@@ -80,6 +86,7 @@ namespace Game.App
             {
                 Screen = AppScreen.Paused;
                 _pendingJumpPress = false;
+                ResetTimedInputs();
             }
         }
 
@@ -93,6 +100,7 @@ namespace Game.App
             Screen = AppScreen.Playing;
             _pendingJumpPress = false;
             _suppressJumpUntilRelease = jumpCurrentlyHeld;
+            ResetTimedInputs();
             return true;
         }
 
@@ -104,7 +112,112 @@ namespace Game.App
             {
                 Screen = AppScreen.Paused;
                 _pendingJumpPress = false;
+                ResetTimedInputs();
             }
+        }
+
+        /// <summary>時刻付き入力時計の基準時刻を初期化する。</summary>
+        public void SyncClock(double nowSeconds)
+        {
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(nowSeconds), nowSeconds, "時刻は有限値にしてください。");
+            }
+
+            _clockSeconds = nowSeconds;
+            _clockInitialized = true;
+            _accumulatorSeconds = 0.0;
+        }
+
+        /// <summary>発生時刻付きのキー押下・解放イベントをキューへ積む。</summary>
+        public void EnqueueKeyEvent(TimedKeyEvent keyEvent)
+        {
+            if (double.IsNaN(keyEvent.TimeSeconds) || double.IsInfinity(keyEvent.TimeSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(keyEvent), "入力時刻は有限値にしてください。");
+            }
+
+            if (Screen != AppScreen.Playing || !_hasFocus)
+            {
+                return;
+            }
+
+            _timedQueue.Add(keyEvent);
+        }
+
+        /// <summary>
+        /// キュー内の時刻付きキーイベントを発生時刻順に処理しながら、<paramref name="nowSeconds"/> まで固定 Tick を進める。
+        /// 各イベントはその発生時刻より前の Tick へは遡って反映されず、該当時刻到達後の Tick から適用される。
+        /// </summary>
+        public int AdvanceTo(double nowSeconds)
+        {
+            if (double.IsNaN(nowSeconds) || double.IsInfinity(nowSeconds))
+            {
+                throw new ArgumentOutOfRangeException(nameof(nowSeconds), nowSeconds, "nowSeconds は有限値にしてください。");
+            }
+
+            _frameEvents.Clear();
+            if (Screen != AppScreen.Playing)
+            {
+                _timedQueue.Clear();
+                return 0;
+            }
+
+            if (!_clockInitialized)
+            {
+                _clockSeconds = nowSeconds;
+                _clockInitialized = true;
+            }
+
+            if (nowSeconds < _clockSeconds)
+            {
+                throw new ArgumentOutOfRangeException(nameof(nowSeconds), nowSeconds, "nowSeconds は前回時刻以上にしてください。");
+            }
+
+            // 安定挿入ソート（同一時刻は投入順を維持）
+            for (var i = 1; i < _timedQueue.Count; i++)
+            {
+                var item = _timedQueue[i];
+                var j = i - 1;
+                while (j >= 0 && _timedQueue[j].TimeSeconds > item.TimeSeconds)
+                {
+                    _timedQueue[j + 1] = _timedQueue[j];
+                    j--;
+                }
+
+                _timedQueue[j + 1] = item;
+            }
+
+            var ticksRemaining = MaxTicksPerAdvance;
+            var totalTicksExecuted = 0;
+
+            for (var i = 0; i < _timedQueue.Count; i++)
+            {
+                var ev = _timedQueue[i];
+                var targetTime = ev.TimeSeconds < _clockSeconds
+                    ? _clockSeconds
+                    : ev.TimeSeconds > nowSeconds ? nowSeconds : ev.TimeSeconds;
+
+                if (Screen == AppScreen.Playing)
+                {
+                    var ran = AdvanceTimedSpan(targetTime - _clockSeconds, ref ticksRemaining);
+                    totalTicksExecuted += ran;
+                    _clockSeconds = targetTime;
+                }
+
+                ApplyTimedKeyEvent(ev);
+            }
+
+            _timedQueue.Clear();
+
+            if (Screen == AppScreen.Playing)
+            {
+                var ran = AdvanceTimedSpan(nowSeconds - _clockSeconds, ref ticksRemaining);
+                totalTicksExecuted += ran;
+            }
+
+            _clockSeconds = nowSeconds;
+            return totalTicksExecuted;
         }
 
         /// <summary>1 フレーム分の経過時間と入力意図を処理する。</summary>
@@ -243,6 +356,97 @@ namespace Game.App
             {
                 Screen = AppScreen.Finished;
             }
+        }
+
+        private int AdvanceTimedSpan(double spanSeconds, ref int ticksRemaining)
+        {
+            if (spanSeconds < 0.0 || Screen != AppScreen.Playing)
+            {
+                return 0;
+            }
+
+            _accumulatorSeconds += spanSeconds;
+            var maxAllowed = FixedDeltaSeconds * ticksRemaining;
+            if (_accumulatorSeconds > maxAllowed)
+            {
+                var excess = _accumulatorSeconds - maxAllowed;
+                DroppedTicks += (int)Math.Floor((excess + 1e-12) / FixedDeltaSeconds);
+                _accumulatorSeconds = maxAllowed;
+            }
+
+            var executed = 0;
+            while (_accumulatorSeconds >= FixedDeltaSeconds - 1e-12 && ticksRemaining > 0)
+            {
+                _accumulatorSeconds -= FixedDeltaSeconds;
+                if (_accumulatorSeconds < 0.0)
+                {
+                    _accumulatorSeconds = 0.0;
+                }
+
+                var jumpThisTick = _pendingJumpPress;
+                _pendingJumpPress = false;
+
+                var left = _keyStates[(int)TimedKeyKind.SteerLeftA] || _keyStates[(int)TimedKeyKind.SteerLeftArrow];
+                var right = _keyStates[(int)TimedKeyKind.SteerRightD] || _keyStates[(int)TimedKeyKind.SteerRightArrow];
+                var steer = (right ? 1 : 0) - (left ? 1 : 0);
+                var crouch = _keyStates[(int)TimedKeyKind.CrouchW] || _keyStates[(int)TimedKeyKind.CrouchUp];
+                var brake = _keyStates[(int)TimedKeyKind.BrakeS] || _keyStates[(int)TimedKeyKind.BrakeDown];
+                var indy = _keyStates[(int)TimedKeyKind.IndyGrabJ];
+                var method = _keyStates[(int)TimedKeyKind.MethodGrabK];
+                var flip = _keyStates[(int)TimedKeyKind.BackflipL];
+
+                var cmd = new RiderCommand(steer, crouch, brake, jumpThisTick, indy, method, flip);
+                Run.Step(cmd);
+                executed++;
+                ticksRemaining--;
+
+                for (var i = 0; i < Run.LastEvents.Count; i++)
+                {
+                    _frameEvents.Add(Run.LastEvents[i]);
+                }
+
+                if (Run.IsFinished)
+                {
+                    Screen = AppScreen.Finished;
+                    _accumulatorSeconds = 0.0;
+                    _pendingJumpPress = false;
+                    ResetTimedInputs();
+                    break;
+                }
+            }
+
+            return executed;
+        }
+
+        private void ApplyTimedKeyEvent(TimedKeyEvent ev)
+        {
+            var idx = (int)ev.Key;
+            if (idx < 0 || idx >= _keyStates.Length)
+            {
+                return;
+            }
+
+            var prev = _keyStates[idx];
+            _keyStates[idx] = ev.Pressed;
+
+            if (ev.Key == TimedKeyKind.JumpSpace)
+            {
+                if (!ev.Pressed)
+                {
+                    _suppressJumpUntilRelease = false;
+                }
+                else if (!_suppressJumpUntilRelease && !prev)
+                {
+                    _pendingJumpPress = true;
+                }
+            }
+        }
+
+        private void ResetTimedInputs()
+        {
+            _timedQueue.Clear();
+            Array.Clear(_keyStates, 0, _keyStates.Length);
+            _clockInitialized = false;
         }
     }
 }

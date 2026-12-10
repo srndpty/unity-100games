@@ -11,6 +11,51 @@ namespace Game.App
         Finished = 3,
     }
 
+    /// <summary>発生時刻付きで追跡する物理キー種別。</summary>
+    public enum TimedKeyKind
+    {
+        SteerLeftA = 0,
+        SteerLeftArrow = 1,
+        SteerRightD = 2,
+        SteerRightArrow = 3,
+        CrouchW = 4,
+        CrouchUp = 5,
+        BrakeS = 6,
+        BrakeDown = 7,
+        JumpSpace = 8,
+        IndyGrabJ = 9,
+        MethodGrabK = 10,
+        BackflipL = 11,
+    }
+
+    /// <summary>発生時刻付きのキー押下・解放イベント。</summary>
+    public readonly struct TimedKeyEvent : IEquatable<TimedKeyEvent>
+    {
+        public TimedKeyEvent(double timeSeconds, TimedKeyKind key, bool pressed)
+        {
+            TimeSeconds = timeSeconds;
+            Key = key;
+            Pressed = pressed;
+        }
+
+        public double TimeSeconds { get; }
+
+        public TimedKeyKind Key { get; }
+
+        public bool Pressed { get; }
+
+        public static bool operator ==(TimedKeyEvent left, TimedKeyEvent right) => left.Equals(right);
+
+        public static bool operator !=(TimedKeyEvent left, TimedKeyEvent right) => !left.Equals(right);
+
+        public bool Equals(TimedKeyEvent other) =>
+            TimeSeconds.Equals(other.TimeSeconds) && Key == other.Key && Pressed == other.Pressed;
+
+        public override bool Equals(object? obj) => obj is TimedKeyEvent other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(TimeSeconds, Key, Pressed);
+    }
+
     /// <summary>Unity 層から App へ渡す 1 フレーム分の入力意図。</summary>
     public readonly struct SnowboardIntent : IEquatable<SnowboardIntent>
     {

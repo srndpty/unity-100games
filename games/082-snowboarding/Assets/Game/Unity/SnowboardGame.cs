@@ -34,6 +34,7 @@ namespace Game.Unity
         private SnowboardHud? _hud;
         private Font? _uiFont;
         private bool _externalDriverActive;
+        private readonly System.Collections.Generic.List<InputAction> _timedActions = new();
 
         public SnowboardFlow? Flow => _flow;
 
@@ -85,6 +86,19 @@ namespace Game.Unity
             {
                 _panelRenderer.RegisterUIReloadCallback(OnUiReload);
             }
+
+            SetupTimedInputActions();
+        }
+
+        private void OnDestroy()
+        {
+            for (var i = 0; i < _timedActions.Count; i++)
+            {
+                _timedActions[i].Disable();
+                _timedActions[i].Dispose();
+            }
+
+            _timedActions.Clear();
         }
 
         private void Start()
@@ -107,8 +121,10 @@ namespace Game.Unity
                 return;
             }
 
-            var intent = ReadKeyboardIntent();
-            var ticks = _flow.Advance(Time.unscaledDeltaTime, intent);
+            var now = Time.realtimeSinceStartupAsDouble;
+            HandleScreenTransitions(now);
+
+            var ticks = _flow.Screen == AppScreen.Playing ? _flow.AdvanceTo(now) : 0;
             if (_flow.FrameEvents.Count > 0)
             {
                 _audio?.PlayEvents(_flow.FrameEvents);
@@ -158,14 +174,22 @@ namespace Game.Unity
                 return;
             }
 
+            var now = Time.realtimeSinceStartupAsDouble;
             switch (_flow.Screen)
             {
                 case AppScreen.Title:
                 case AppScreen.Finished:
                     _flow.StartRun();
+                    _flow.SyncClock(now);
+                    SyncCurrentlyPressedKeys(now);
                     break;
                 case AppScreen.Paused:
-                    _flow.TryResume();
+                    if (_flow.TryResume())
+                    {
+                        _flow.SyncClock(now);
+                        SyncCurrentlyPressedKeys(now);
+                    }
+
                     break;
                 default:
                     break;
@@ -220,42 +244,133 @@ namespace Game.Unity
             _mainCamera.fieldOfView = Mathf.Lerp(60f, 70f, speedRatio);
         }
 
-        private static SnowboardIntent ReadKeyboardIntent()
+        private void SetupTimedInputActions()
         {
+            RegisterTimedKey("SteerLeftA", "<Keyboard>/a", TimedKeyKind.SteerLeftA);
+            RegisterTimedKey("SteerLeftArrow", "<Keyboard>/leftArrow", TimedKeyKind.SteerLeftArrow);
+            RegisterTimedKey("SteerRightD", "<Keyboard>/d", TimedKeyKind.SteerRightD);
+            RegisterTimedKey("SteerRightArrow", "<Keyboard>/rightArrow", TimedKeyKind.SteerRightArrow);
+            RegisterTimedKey("CrouchW", "<Keyboard>/w", TimedKeyKind.CrouchW);
+            RegisterTimedKey("CrouchUp", "<Keyboard>/upArrow", TimedKeyKind.CrouchUp);
+            RegisterTimedKey("BrakeS", "<Keyboard>/s", TimedKeyKind.BrakeS);
+            RegisterTimedKey("BrakeDown", "<Keyboard>/downArrow", TimedKeyKind.BrakeDown);
+            RegisterTimedKey("JumpSpace", "<Keyboard>/space", TimedKeyKind.JumpSpace);
+            RegisterTimedKey("IndyGrabJ", "<Keyboard>/j", TimedKeyKind.IndyGrabJ);
+            RegisterTimedKey("MethodGrabK", "<Keyboard>/k", TimedKeyKind.MethodGrabK);
+            RegisterTimedKey("BackflipL", "<Keyboard>/l", TimedKeyKind.BackflipL);
+        }
+
+        private void RegisterTimedKey(string name, string binding, TimedKeyKind keyKind)
+        {
+            var action = new InputAction(name, InputActionType.Button, binding);
+            action.started += ctx => OnTimedKeyChanged(ctx.time, keyKind, pressed: true);
+            action.canceled += ctx => OnTimedKeyChanged(ctx.time, keyKind, pressed: false);
+            action.Enable();
+            _timedActions.Add(action);
+        }
+
+        private void OnTimedKeyChanged(double timeSeconds, TimedKeyKind keyKind, bool pressed)
+        {
+            if (_flow == null || _externalDriverActive || EvidenceCapture.IsRunning)
+            {
+                return;
+            }
+
+            _flow.EnqueueKeyEvent(new TimedKeyEvent(timeSeconds, keyKind, pressed));
+        }
+
+        private void HandleScreenTransitions(double nowSeconds)
+        {
+            if (_flow == null)
+            {
+                return;
+            }
+
             var kb = Keyboard.current;
             if (kb == null)
             {
-                return SnowboardIntent.None;
+                return;
             }
-
-            var left = kb.aKey.isPressed || kb.leftArrowKey.isPressed;
-            var right = kb.dKey.isPressed || kb.rightArrowKey.isPressed;
-            var steer = (right ? 1 : 0) - (left ? 1 : 0);
-
-            var crouch = kb.wKey.isPressed || kb.upArrowKey.isPressed;
-            var brake = kb.sKey.isPressed || kb.downArrowKey.isPressed;
-            var jumpHeld = kb.spaceKey.isPressed;
-            var jumpPressed = kb.spaceKey.wasPressedThisFrame;
-            var indyHeld = kb.jKey.isPressed;
-            var methodHeld = kb.kKey.isPressed;
-            var flipHeld = kb.lKey.isPressed;
 
             var startOrRetry = kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame;
             var pauseToggle = kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame;
             var returnToTitle = kb.backspaceKey.wasPressedThisFrame;
+            var jumpHeld = kb.spaceKey.isPressed;
 
-            return new SnowboardIntent(
-                steer: steer,
-                crouch: crouch,
-                brake: brake,
-                jumpHeld: jumpHeld,
-                jumpPressed: jumpPressed,
-                indyGrabHeld: indyHeld,
-                methodGrabHeld: methodHeld,
-                flipHeld: flipHeld,
-                startOrRetryPressed: startOrRetry,
-                pauseTogglePressed: pauseToggle,
-                returnToTitlePressed: returnToTitle);
+            switch (_flow.Screen)
+            {
+                case AppScreen.Title:
+                    if (startOrRetry)
+                    {
+                        _flow.StartRun(jumpCurrentlyHeld: jumpHeld);
+                        _flow.SyncClock(nowSeconds);
+                        SyncCurrentlyPressedKeys(nowSeconds);
+                    }
+
+                    break;
+
+                case AppScreen.Playing:
+                    if (pauseToggle)
+                    {
+                        _flow.Pause();
+                    }
+
+                    break;
+
+                case AppScreen.Paused:
+                    if (returnToTitle)
+                    {
+                        _flow.ReturnToTitle();
+                    }
+                    else if (pauseToggle && _flow.TryResume(jumpCurrentlyHeld: jumpHeld))
+                    {
+                        _flow.SyncClock(nowSeconds);
+                        SyncCurrentlyPressedKeys(nowSeconds);
+                    }
+
+                    break;
+
+                case AppScreen.Finished:
+                    if (returnToTitle)
+                    {
+                        _flow.ReturnToTitle();
+                    }
+                    else if (startOrRetry)
+                    {
+                        _flow.StartRun(jumpCurrentlyHeld: jumpHeld);
+                        _flow.SyncClock(nowSeconds);
+                        SyncCurrentlyPressedKeys(nowSeconds);
+                    }
+
+                    break;
+            }
+        }
+
+        private void SyncCurrentlyPressedKeys(double nowSeconds)
+        {
+            if (_flow == null)
+            {
+                return;
+            }
+
+            var kb = Keyboard.current;
+            if (kb == null)
+            {
+                return;
+            }
+
+            if (kb.aKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.SteerLeftA, true)); }
+            if (kb.leftArrowKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.SteerLeftArrow, true)); }
+            if (kb.dKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.SteerRightD, true)); }
+            if (kb.rightArrowKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.SteerRightArrow, true)); }
+            if (kb.wKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.CrouchW, true)); }
+            if (kb.upArrowKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.CrouchUp, true)); }
+            if (kb.sKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.BrakeS, true)); }
+            if (kb.downArrowKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.BrakeDown, true)); }
+            if (kb.spaceKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.JumpSpace, true)); }
+            if (kb.jKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.IndyGrabJ, true)); }
+            if (kb.kKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.MethodGrabK, true)); }
+            if (kb.lKey.isPressed) { _flow.EnqueueKeyEvent(new TimedKeyEvent(nowSeconds, TimedKeyKind.BackflipL, true)); }
         }
     }
 }
