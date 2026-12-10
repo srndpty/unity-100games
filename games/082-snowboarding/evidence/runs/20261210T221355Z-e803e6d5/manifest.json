@@ -1,0 +1,81 @@
+{
+    "Product": "082-snowboarding",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "7372f82d3a974c159c394f26e781119d",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-10T22:13:54.3201825Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "seed",
+            "Value": "1"
+        },
+        {
+            "Key": "courseLengthMeters",
+            "Value": "480"
+        },
+        {
+            "Key": "cleanRunScore",
+            "Value": "4410"
+        },
+        {
+            "Key": "cleanRunStars",
+            "Value": "2"
+        },
+        {
+            "Key": "cleanRunHash",
+            "Value": "2590798725"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "e8592a89799a8eea891d67c7a97c2c6427812c74b38082f8d00efe43114c3107",
+            "Note": "タイトル画面"
+        },
+        {
+            "File": "02-sliding.jpg",
+            "Sha256": "4021f55c73a6f15598b23144d276fe626772909c5b6b562537c68777a3083d05",
+            "Note": "Tick 55 緩斜面滑走（33 km/h）"
+        },
+        {
+            "File": "04-kicker-launch.jpg",
+            "Sha256": "ee2ff4cb1da0f014726c7a7277bed34c0585e4aa83ca70c0b509eef5bd440629",
+            "Note": "Tick 365 キッカー離陸・ジャンプ"
+        },
+        {
+            "File": "05-trick-indy-grab.jpg",
+            "Sha256": "cb61c9edbee174470973ba1a920e7e8532accc3e1aafb8f967e9801541128d0d",
+            "Note": "Tick 373 Indy Grab 成立（保留 +300）"
+        },
+        {
+            "File": "06-clean-landing.jpg",
+            "Sha256": "e793463934b51613b8e3e517b033cecc5b08454fbb6325b7f6534c2b0087f08d",
+            "Note": "Tick 492 クリーン着地（合計 800）"
+        },
+        {
+            "File": "03-carving.jpg",
+            "Sha256": "c96c0c8c403dc4eca777e0035717287a25807ff2ae6312ee915ef7adc501ed72",
+            "Note": "Tick 493 カービング旋回中"
+        },
+        {
+            "File": "07-trick-backflip.jpg",
+            "Sha256": "6e4f7d87301f733d987f3fd40c135d940bf818b8c6abd80ea99a89cac6251c5b",
+            "Note": "Tick 1127 Backflip 回転中"
+        },
+        {
+            "File": "09-result-clear.jpg",
+            "Sha256": "11200a545519a6f702e87fc83b29f9e7ad72bdafb8f2ec941813e40eca6d0cff",
+            "Note": "ゴール完走・結果画面（Score 4410, Stars 2）"
+        },
+        {
+            "File": "08-bad-landing-wipeout.jpg",
+            "Sha256": "8247d95c82ba50cf3dabb80a61268a739820fc927eca3eee51ca73fb9e2bfa6e",
+            "Note": "着地失敗・転倒（保留得点 700 消滅）"
+        }
+    ]
+}
