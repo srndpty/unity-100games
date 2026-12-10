@@ -332,7 +332,7 @@ namespace Game.Unity
 
         private void RenderPlayingHud(TacticalFlow flow, PlayerView view, TacticalMatch match)
         {
-            var secs = Mathf.CeilToInt(view.PhaseTicksRemaining / (float)flow.Config.TicksPerSecond);
+            var secs = Mathf.CeilToInt(view.PhaseTicksRemaining / (float)flow.Rules.TicksPerSecond);
             _scoreLabel.text = $"R{view.RoundNumber}  YOU {view.PlayerRoundsWon} - {view.EnemyRoundsWon} CPU";
             _timerLabel.text = $"{TacticalTexts.PhaseLabel(view.Phase)} {secs:D2}s";
             _enemiesLabel.text = $"敵残存: {view.AliveEnemyCount}/{ArenaMap.EnemyCount}";

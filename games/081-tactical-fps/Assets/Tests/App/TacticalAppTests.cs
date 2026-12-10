@@ -92,6 +92,8 @@ namespace Game.App.Tests
             Assert.That(flowA.Screen, Is.EqualTo(ScreenState.MatchEnd));
             Assert.That(flowA.CurrentMatch!.RoundNumber, Is.GreaterThanOrEqualTo(config.RoundsToWin));
             Assert.That(flowA.CurrentMatch.ComputeStateHash(), Is.EqualTo(flowB.CurrentMatch!.ComputeStateHash()));
+            // .NET と Mono の両ランタイムで固定期待ハッシュと完全一致することを確認
+            Assert.That(flowA.CurrentMatch.ComputeStateHash(), Is.EqualTo(0x3FC21EA7u));
             Assert.That(pilotA.CommandsIssued, Is.GreaterThanOrEqualTo(2));
             Assert.That(pilotA.CommandsVerified, Is.EqualTo(pilotA.CommandsIssued));
         }
@@ -138,6 +140,92 @@ namespace Game.App.Tests
             Assert.That(flow.CurrentMatch.PlayerYaw, Is.EqualTo(IntGeometry.Trig.Normalize(startYaw + 1200)));
             Assert.That(flow.CurrentMatch.PlayerPitch, Is.EqualTo(startPitch + 450));
             Assert.That(flow.CurrentMatch.TotalShotsFired, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FlowRulesAreImmutableAgainstExternalConfigMutation()
+        {
+            var config = TacticalConfig.CreateDefault();
+            var flow = new TacticalFlow(config, initialSeed: 8101);
+            flow.StartNewMatch(8101);
+
+            // 元の DTO を書き換えても Flow と進行中の試合のルールは一切変わらない
+            config.TicksPerSecond = 120;
+            config.RiflePrice = 100;
+            config.RoundsToWin = 5;
+
+            Assert.That(flow.Rules.TicksPerSecond, Is.EqualTo(60));
+            Assert.That(flow.Rules.GetWeapon(WeaponId.Rifle).Price, Is.EqualTo(2200));
+            Assert.That(flow.Rules.RoundsToWin, Is.EqualTo(2));
+            Assert.That(flow.CurrentMatch!.Rules.Fingerprint, Is.EqualTo(flow.Rules.Fingerprint));
+        }
+
+        [Test]
+        public void PilotCommandAssertionRejectsFailedCommandRecord()
+        {
+            var rejected = new CommandRecord(
+                sequence: 5,
+                CommandKind.BuyWeapon,
+                WeaponId.Rifle,
+                ActionResult.Reject(ActionRejectReason.InsufficientCredits));
+
+            Assert.Throws<InvalidOperationException>(() => TacticalPilot.AssertCommandAccepted(rejected, previousSequence: 4));
+
+            var accepted = new CommandRecord(sequence: 5, CommandKind.FinishBuyPhase, WeaponId.Pistol, ActionResult.Ok);
+            Assert.DoesNotThrow(() => TacticalPilot.AssertCommandAccepted(accepted, previousSequence: 4));
+            Assert.Throws<InvalidOperationException>(() => TacticalPilot.AssertCommandAccepted(accepted, previousSequence: 5));
+        }
+
+        [Test]
+        public void PilotResetsStateAcrossMatchIdChangeAndTracksActualShots()
+        {
+            var flow = new TacticalFlow(TacticalConfig.CreateDefault(), initialSeed: 8101);
+            flow.StartNewMatch(8101);
+            var pilot = new TacticalPilot(flow);
+
+            // 試合 1 の BuyPhase で出撃する
+            var input1 = pilot.StepDecision();
+            flow.StepOneTick(input1);
+            pilot.ObserveTickOutcome();
+            Assert.That(flow.CurrentMatch!.Phase, Is.EqualTo(RoundPhase.Combat));
+            Assert.That(pilot.UsedPistol, Is.False);
+
+            // 実際に 1 発撃った後の ObserveTickOutcome で初めて UsedPistol が true になる
+            flow.StepOneTick(new(0, 0, false, 0, 0, fireHeld: true, firePressed: true));
+            pilot.ObserveTickOutcome();
+            Assert.That(pilot.UsedPistol, Is.True);
+
+            // 新しい試合（MatchId=2）を始めたとき、同じ Pilot インスタンスでも正しくリセットされ BuyPhase から出撃する
+            flow.StartNewMatch(8102);
+            var input2 = pilot.StepDecision();
+            flow.StepOneTick(input2);
+            pilot.ObserveTickOutcome();
+            Assert.That(flow.CurrentMatch!.Phase, Is.EqualTo(RoundPhase.Combat));
+            Assert.That(pilot.UsedPistol, Is.False);
+            Assert.That(pilot.CommandsIssued, Is.EqualTo(1));
+            Assert.That(pilot.CommandsVerified, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SemiAutoPressReleaseRepressWorksAcrossTicks()
+        {
+            var flow = new TacticalFlow(TacticalConfig.CreateDefault(), initialSeed: 8101);
+            flow.StartNewMatch(8101);
+            flow.FinishBuyPhase();
+
+            // 1 発目：サブ Tick で押下→解放
+            Assert.That(flow.Advance(1.0 / 240.0, new(0, 0, false, 0, 0, fireHeld: true, firePressed: true)), Is.EqualTo(0));
+            Assert.That(flow.Advance(3.0 / 240.0, new(0, 0, false, 0, 0, fireHeld: false, firePressed: false)), Is.EqualTo(1));
+            Assert.That(flow.CurrentMatch!.TotalShotsFired, Is.EqualTo(1));
+
+            // ピストル連射間隔（14 Tick）経過後に再押下で 2 発目が撃てる
+            for (var i = 0; i < 14; i++)
+            {
+                flow.StepOneTick(TickInput.None);
+            }
+
+            Assert.That(flow.Advance(1.0 / 60.0, new(0, 0, false, 0, 0, fireHeld: true, firePressed: true)), Is.EqualTo(1));
+            Assert.That(flow.CurrentMatch.TotalShotsFired, Is.EqualTo(2));
         }
     }
 }

@@ -7,7 +7,8 @@ namespace Game.App
 {
     /// <summary>
     /// 人間と同じ <see cref="PlayerView"/> と <see cref="TacticalFlow"/> のコマンドだけを使う自動操縦役。
-    /// 視界外の敵の位置は読まず、巡回索敵→視認→照準→バースト射撃→リロードで複数ラウンドを完走する。
+    /// 視界外（視野角外・遮蔽物裏）の敵の位置は読まず、巡回索敵・被弾方向への振り向き・バースト射撃で複数ラウンドを完走する。
+    /// 発行した全コマンドは <see cref="CommandRecord.Result"/> の受理可否と事後条件まで厳密に照合する。
     /// </summary>
     public sealed class TacticalPilot
     {
@@ -26,12 +27,16 @@ namespace Game.App
 
         private readonly TacticalFlow _flow;
         private readonly bool _preferAllWeapons;
+        private int _boundMatchId = -1;
         private int _routeIndex;
         private int _lastBuyRound;
         private int _commandsIssued;
         private int _commandsVerified;
         private int _lastVerifiedSequence;
         private bool _burstCooldown;
+        private bool _hasAlertTarget;
+        private Vec2i _alertTargetXY;
+        private int _alertTicksRemaining;
 
         public TacticalPilot(TacticalFlow flow, bool preferAllWeapons = true)
         {
@@ -49,9 +54,20 @@ namespace Game.App
 
         public bool UsedRifle { get; private set; }
 
+        /// <summary>設定ルールから導出した最大試合 Tick 上限。</summary>
+        public static int ComputeMaxMatchTicks(TacticalRules rules)
+        {
+            if (rules == null) { throw new ArgumentNullException(nameof(rules)); }
+            var maxRounds = (2 * rules.RoundsToWin) - 1;
+            var perRound = rules.BuyPhaseTicks + rules.CombatTimeLimitTicks + rules.RoundEndTicks;
+            return (maxRounds * perRound) + rules.TicksPerSecond;
+        }
+
         /// <summary>現在の <see cref="PlayerView"/> から 1 Tick 分の操作を判断・実行する。</summary>
         public TickInput StepDecision()
         {
+            SyncMatchBinding();
+
             var view = _flow.CurrentView;
             if (view == null || _flow.Screen != ScreenState.Playing)
             {
@@ -64,8 +80,19 @@ namespace Game.App
                 {
                     _lastBuyRound = view.RoundNumber;
                     _routeIndex = (view.RoundNumber - 1) * 2 % _sweepRoute.Length;
+                    _hasAlertTarget = false;
+                    _alertTicksRemaining = 0;
                     TryBuyBestWeapon(view);
-                    IssueAndVerify(_flow.FinishBuyPhase());
+                    IssueAndVerify(
+                        _flow.FinishBuyPhase(),
+                        () =>
+                        {
+                            var after = _flow.CurrentView;
+                            if (after == null || after.Phase != RoundPhase.Combat)
+                            {
+                                throw new InvalidOperationException("FinishBuyPhase 後に Combat フェーズへ遷移していません。");
+                            }
+                        });
                 }
 
                 return TickInput.None;
@@ -81,22 +108,41 @@ namespace Game.App
             {
                 if (view.InfiniteReserve || view.ReserveAmmo > 0)
                 {
-                    IssueAndVerify(_flow.StartReload());
+                    IssueAndVerify(
+                        _flow.StartReload(),
+                        () =>
+                        {
+                            var after = _flow.CurrentView;
+                            if (after == null || !after.IsReloading)
+                            {
+                                throw new InvalidOperationException("StartReload 後にリロード状態になっていません。");
+                            }
+                        });
                 }
                 else if (view.ActiveWeapon != WeaponId.Pistol)
                 {
-                    IssueAndVerify(_flow.SwitchSlot(primary: false));
+                    IssueAndVerify(
+                        _flow.SwitchSlot(primary: false),
+                        () =>
+                        {
+                            var after = _flow.CurrentView;
+                            if (after == null || after.ActiveWeapon != WeaponId.Pistol)
+                            {
+                                throw new InvalidOperationException("SwitchSlot(false) 後にピストルへ切り替わっていません。");
+                            }
+                        });
                 }
 
                 return TickInput.None;
             }
 
-            // 1. 視界内に敵がいる場合：最も近い敵を狙ってバースト射撃
+            // 1. 視界内（視野角内かつ遮蔽なし）に敵がいる場合：最も近い敵を狙ってバースト射撃
             if (view.VisibleEnemies.Count > 0)
             {
+                _hasAlertTarget = false;
+                _alertTicksRemaining = 0;
                 var target = PickClosestEnemy(view);
                 var aimPoint = target.HeadCenter;
-                // 腰高カバー越し等で頭より胴体が見やすい場合も頭中心を狙う
                 Angle3i.LookAt(view.EyePos, aimPoint, view.Yaw, out var desiredYaw, out var desiredPitch);
                 var yawDelta = ClampTurn(Angle3i.ShortestDelta(view.Yaw, desiredYaw), 2400);
                 var pitchDelta = ClampTurn(desiredPitch - view.Pitch, 1800);
@@ -104,7 +150,6 @@ namespace Game.App
                 var aligned = Math.Abs(Angle3i.ShortestDelta(view.Yaw, desiredYaw)) <= 900
                     && Math.Abs(desiredPitch - view.Pitch) <= 900;
 
-                // 反動が溜まりすぎたら一瞬射撃を止めて回復させる
                 if (Math.Abs(view.RecoilPitchOffset) > 650)
                 {
                     _burstCooldown = true;
@@ -115,11 +160,6 @@ namespace Game.App
                 }
 
                 var shouldFire = aligned && !view.IsReloading && !_burstCooldown && view.AmmoInMagazine > 0;
-                if (shouldFire)
-                {
-                    RecordWeaponUsage(view.ActiveWeapon);
-                }
-
                 return new(
                     moveForward: 0,
                     moveRight: 0,
@@ -130,7 +170,28 @@ namespace Game.App
                     firePressed: shouldFire);
             }
 
-            // 2. 視界内に敵がいない場合：アリーナ巡回ルートを移動しながら索敵
+            // 2. 被弾方向インジケータが直近にあればその方向へ振り向く（人間と同じ被弾方向手がかり）
+            if (_hasAlertTarget && _alertTicksRemaining > 0)
+            {
+                _alertTicksRemaining--;
+                var alertYaw = Trig.Atan2(_alertTargetXY.Y - view.PlayerXY.Y, _alertTargetXY.X - view.PlayerXY.X, view.Yaw);
+                var diff = Angle3i.ShortestDelta(view.Yaw, alertYaw);
+                if (Math.Abs(diff) <= 600)
+                {
+                    _hasAlertTarget = false;
+                }
+
+                return new(
+                    moveForward: 0,
+                    moveRight: 0,
+                    walk: true,
+                    yawDelta: ClampTurn(diff, 2800),
+                    pitchDelta: ClampTurn(-view.Pitch, 1200),
+                    fireHeld: false,
+                    firePressed: false);
+            }
+
+            // 3. 視界内に敵がいない場合：アリーナ巡回ルートを移動しながら進行方向を警戒
             var waypoint = _sweepRoute[_routeIndex % _sweepRoute.Length];
             var targetXY = waypoint.CenterXY;
             if ((targetXY - view.PlayerXY).LengthSquared <= 140L * 140L)
@@ -157,13 +218,39 @@ namespace Game.App
                 firePressed: false);
         }
 
-        /// <summary>試合終了または上限 Tick まで自動操縦で進める。</summary>
-        public bool RunMatchToCompletion(int maxTicks = 12000)
+        /// <summary>1 Tick 実行後に Core が実際に発砲したイベントと被弾イベントを観測する。</summary>
+        public void ObserveTickOutcome()
         {
-            for (var t = 0; t < maxTicks && _flow.Screen == ScreenState.Playing; t++)
+            var match = _flow.CurrentMatch;
+            if (match == null) { return; }
+
+            var shots = match.TickShots;
+            for (var i = 0; i < shots.Count; i++)
+            {
+                if (shots[i].FromPlayer)
+                {
+                    RecordWeaponUsage(shots[i].WeaponId);
+                }
+            }
+
+            var damages = match.TickDamages;
+            if (damages.Count > 0)
+            {
+                _hasAlertTarget = true;
+                _alertTargetXY = damages[damages.Count - 1].AttackerPos.XY;
+                _alertTicksRemaining = 45;
+            }
+        }
+
+        /// <summary>試合終了または導出上限 Tick まで自動操縦で進める。</summary>
+        public bool RunMatchToCompletion(int? maxTicks = null)
+        {
+            var limit = maxTicks ?? ComputeMaxMatchTicks(_flow.Rules);
+            for (var t = 0; t < limit && _flow.Screen == ScreenState.Playing; t++)
             {
                 var input = StepDecision();
                 _flow.StepOneTick(input);
+                ObserveTickOutcome();
             }
 
             VerifyFinished();
@@ -178,35 +265,79 @@ namespace Game.App
             }
         }
 
-        private void TryBuyBestWeapon(PlayerView view)
+        /// <summary>命令記録が受理済みかつ連番単調増加であることを検証する（テストからも直接検証可能）。</summary>
+        public static void AssertCommandAccepted(CommandRecord record, int previousSequence)
         {
-            var riflePrice = _flow.Config.RiflePrice;
-            var smgPrice = _flow.Config.SmgPrice;
-
-            if (_preferAllWeapons && view.RoundNumber == 2 && view.Credits >= smgPrice && view.PrimaryWeapon == null)
+            if (record.Sequence <= previousSequence)
             {
-                IssueAndVerify(_flow.BuyWeapon(WeaponId.Smg));
-                return;
+                throw new InvalidOperationException($"コマンド記録の連番が単調増加していません（prev={previousSequence}, cur={record.Sequence}）。");
             }
 
-            if (view.Credits >= riflePrice && view.PrimaryWeapon != WeaponId.Rifle)
+            if (!record.Result.Accepted)
             {
-                IssueAndVerify(_flow.BuyWeapon(WeaponId.Rifle));
-            }
-            else if (view.Credits >= smgPrice && view.PrimaryWeapon == null)
-            {
-                IssueAndVerify(_flow.BuyWeapon(WeaponId.Smg));
+                throw new InvalidOperationException($"想定外のコマンド拒否が発生しました（{record.Kind}: {record.Result.Reason}）。");
             }
         }
 
-        private void IssueAndVerify(CommandRecord record)
+        private void SyncMatchBinding()
         {
-            _commandsIssued++;
-            if (record.Sequence <= _lastVerifiedSequence)
+            if (_boundMatchId == _flow.MatchId) { return; }
+            _boundMatchId = _flow.MatchId;
+            _routeIndex = 0;
+            _lastBuyRound = 0;
+            _commandsIssued = 0;
+            _commandsVerified = 0;
+            _burstCooldown = false;
+            _hasAlertTarget = false;
+            _alertTicksRemaining = 0;
+            UsedPistol = false;
+            UsedSmg = false;
+            UsedRifle = false;
+        }
+
+        private void TryBuyBestWeapon(PlayerView view)
+        {
+            var rifleSpec = _flow.Rules.GetWeapon(WeaponId.Rifle);
+            var smgSpec = _flow.Rules.GetWeapon(WeaponId.Smg);
+
+            if (_preferAllWeapons && view.RoundNumber == 2 && view.Credits >= smgSpec.Price && view.PrimaryWeapon == null)
             {
-                throw new InvalidOperationException("コマンド記録の連番が単調増加していません。");
+                BuyAndVerify(WeaponId.Smg, view.Credits, smgSpec.Price);
+                return;
             }
 
+            if (view.Credits >= rifleSpec.Price && view.PrimaryWeapon != WeaponId.Rifle)
+            {
+                BuyAndVerify(WeaponId.Rifle, view.Credits, rifleSpec.Price);
+            }
+            else if (view.Credits >= smgSpec.Price && view.PrimaryWeapon == null)
+            {
+                BuyAndVerify(WeaponId.Smg, view.Credits, smgSpec.Price);
+            }
+        }
+
+        private void BuyAndVerify(WeaponId weaponId, int creditsBefore, int price)
+        {
+            IssueAndVerify(
+                _flow.BuyWeapon(weaponId),
+                () =>
+                {
+                    var after = _flow.CurrentView;
+                    if (after == null
+                        || after.Credits != creditsBefore - price
+                        || after.PrimaryWeapon != weaponId
+                        || after.ActiveWeapon != weaponId)
+                    {
+                        throw new InvalidOperationException($"BuyWeapon({weaponId}) の事後条件（残高・装備）が一致しません。");
+                    }
+                });
+        }
+
+        private void IssueAndVerify(CommandRecord record, Action verifyPostCondition)
+        {
+            _commandsIssued++;
+            AssertCommandAccepted(record, _lastVerifiedSequence);
+            verifyPostCondition();
             _lastVerifiedSequence = record.Sequence;
             _commandsVerified++;
         }
@@ -250,23 +381,24 @@ namespace Game.App
         public static void VerifyDefaultConfig(TacticalConfig config)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
-            config.Validate();
+            var rules = config.BuildRules();
 
+            // 1. 複数シードでの BO3 完走と勝率確認（視錐台制限あり）
             var seeds = new[] { 8101, 8102, 8103, 8104 };
             var playerWins = 0;
             for (var i = 0; i < seeds.Length; i++)
             {
-                var flow = new TacticalFlow(config, seeds[i]);
+                var flow = new TacticalFlow(rules, seeds[i]);
                 flow.StartNewMatch(seeds[i]);
                 var pilot = new TacticalPilot(flow);
                 var finished = pilot.RunMatchToCompletion();
                 if (!finished)
                 {
-                    throw new InvalidOperationException($"シード {seeds[i]} が制限 Tick 内に決着しませんでした。");
+                    throw new InvalidOperationException($"シード {seeds[i]} が上限 Tick 内に決着しませんでした。");
                 }
 
                 var match = flow.CurrentMatch!;
-                if (match.RoundNumber < config.RoundsToWin)
+                if (match.RoundNumber < rules.RoundsToWin)
                 {
                     throw new InvalidOperationException($"シード {seeds[i]} が複数ラウンドを完走していません。");
                 }
@@ -280,6 +412,52 @@ namespace Game.App
             if (playerWins == 0)
             {
                 throw new InvalidOperationException("検証シード群で操縦役が 1 試合も勝利できませんでした（難易度設定を確認してください）。");
+            }
+
+            // 2. 全 3 武器（Pistol / SMG / Rifle）の購入・実際の発砲・リロード成立を確認
+            VerifyAllWeaponsFireAndReload(config);
+        }
+
+        private static void VerifyAllWeaponsFireAndReload(TacticalConfig baseConfig)
+        {
+            var weapons = new[] { WeaponId.Pistol, WeaponId.Smg, WeaponId.Rifle };
+            for (var i = 0; i < weapons.Length; i++)
+            {
+                var weapon = weapons[i];
+                var testCfg = baseConfig.Clone();
+                testCfg.StartingCredits = Math.Max(testCfg.StartingCredits, testCfg.RiflePrice);
+                var flow = new TacticalFlow(testCfg, 8150 + i);
+                flow.StartNewMatch(8150 + i);
+
+                var buyRec = flow.BuyWeapon(weapon);
+                if (!buyRec.Result.Accepted)
+                {
+                    throw new InvalidOperationException($"武器 {weapon} の購入に失敗しました: {buyRec.Result.Reason}");
+                }
+
+                if (!flow.FinishBuyPhase().Result.Accepted)
+                {
+                    throw new InvalidOperationException($"武器 {weapon} の戦闘開始に失敗しました。");
+                }
+
+                flow.StepOneTick(new(0, 0, false, 0, 0, fireHeld: true, firePressed: true));
+                var shots = flow.DrainShotEvents();
+                var fired = false;
+                for (var s = 0; s < shots.Length; s++)
+                {
+                    if (shots[s].FromPlayer && shots[s].WeaponId == weapon) { fired = true; break; }
+                }
+
+                if (!fired)
+                {
+                    throw new InvalidOperationException($"武器 {weapon} の実発砲イベントが記録されませんでした。");
+                }
+
+                var reloadRec = flow.StartReload();
+                if (!reloadRec.Result.Accepted)
+                {
+                    throw new InvalidOperationException($"武器 {weapon} のリロード開始に失敗しました: {reloadRec.Result.Reason}");
+                }
             }
         }
     }

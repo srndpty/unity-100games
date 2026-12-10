@@ -52,6 +52,32 @@ namespace Game.Core
         public int DistanceToPlayerUnits { get; }
     }
 
+    /// <summary>敵 1 体の読み取り専用スナップショット。外部からの状態改変を防ぐ。</summary>
+    public readonly struct EnemySnapshot
+    {
+        public EnemySnapshot(int id, Vec2i positionXY, int facingYaw, int hp, bool isAlive, EnemyTacticState state)
+        {
+            Id = id;
+            PositionXY = positionXY;
+            FacingYaw = facingYaw;
+            Hp = hp;
+            IsAlive = isAlive;
+            State = state;
+        }
+
+        public int Id { get; }
+
+        public Vec2i PositionXY { get; }
+
+        public int FacingYaw { get; }
+
+        public int Hp { get; }
+
+        public bool IsAlive { get; }
+
+        public EnemyTacticState State { get; }
+    }
+
     /// <summary>敵 1 体の状態。知覚・判断・移動・射撃・ハッシュ計算に使用する。</summary>
     public sealed class EnemyState
     {
@@ -110,6 +136,8 @@ namespace Game.Core
         public TargetHitbox Hitbox => new(Id, PositionXY);
 
         public EnemyState Clone() => (EnemyState)MemberwiseClone();
+
+        public EnemySnapshot ToSnapshot() => new(Id, PositionXY, FacingYaw, Hp, IsAlive, State);
 
         public void MixInto(ref StateHash hash)
         {

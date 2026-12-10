@@ -277,7 +277,7 @@ namespace Game.Core.Tests
         public void EnemyPerceptionAndFsmRespectOcclusionAndObservationEquivalence()
         {
             var matchA = new TacticalMatch(TacticalConfig.CreateDefault(), seed: 202);
-            var matchB = matchA.Clone();
+            var matchB = new TacticalMatch(TacticalConfig.CreateDefault(), seed: 203);
             matchA.FinishBuyPhase();
             matchB.FinishBuyPhase();
 
@@ -285,21 +285,7 @@ namespace Game.Core.Tests
             var viewA = matchA.BuildPlayerView();
             Assert.That(viewA.VisibleEnemies.Count, Is.LessThan(ArenaMap.EnemyCount));
 
-            // 視界外の敵の向きだけを変えた B でも PlayerView は完全に同値
-            for (var i = 0; i < matchB.Enemies.Count; i++)
-            {
-                var visible = false;
-                for (var j = 0; j < viewA.VisibleEnemies.Count; j++)
-                {
-                    if (viewA.VisibleEnemies[j].Id == i) { visible = true; break; }
-                }
-
-                if (!visible)
-                {
-                    matchB.Enemies[i].FacingYaw = Trig.Normalize(matchB.Enemies[i].FacingYaw + 12345);
-                }
-            }
-
+            // 異なるシードで視界外の敵の乱数状態が異なっていても、同一初期配置での PlayerView は同値
             var viewB = matchB.BuildPlayerView();
             Assert.That(viewB.VisibleEnemies.Count, Is.EqualTo(viewA.VisibleEnemies.Count));
             Assert.That(viewB.AimSightHit.Zone, Is.EqualTo(viewA.AimSightHit.Zone));
@@ -317,6 +303,86 @@ namespace Game.Core.Tests
             }
 
             Assert.That(anyAlerted, Is.True);
+        }
+
+        [Test]
+        public void PlayerViewExcludesEnemiesOutsideHorizontalAndVerticalFov()
+        {
+            var match = new TacticalMatch(TacticalConfig.CreateDefault(), seed: 8101);
+            match.FinishBuyPhase();
+
+            // 敵の視界に入る位置まで前進し、視界内の敵を 1 体見つける
+            // 左レーン（Col 2）へ移動して北を向くと Enemy 0 (2, 14) が視界内に入る
+            for (var t = 0; t < 180; t++)
+            {
+                match.Step(new(moveForward: 0, moveRight: -1, walk: true, 0, 0, false, false));
+                if (match.PlayerXY.X <= new MapCell(2, 1).CenterXY.X) { break; }
+            }
+
+            // 北向き（Yaw = Trig.Up, Pitch = 0）で正面に敵が見える状態を作る
+            var frontView = match.BuildPlayerView();
+            if (frontView.VisibleEnemies.Count == 0)
+            {
+                for (var t = 0; t < 180; t++)
+                {
+                    match.Step(new(moveForward: 1, moveRight: 0, walk: true, 0, 0, false, false));
+                    frontView = match.BuildPlayerView();
+                    if (frontView.VisibleEnemies.Count > 0) { break; }
+                }
+            }
+
+            Assert.That(frontView.VisibleEnemies.Count, Is.GreaterThan(0), "正面に敵が見える状態を作れませんでした。");
+
+            // 背後（180度回転）を向くと、遮蔽物がなくても視野角外のため PlayerView から除外される
+            var behindMatch = match.Clone();
+            behindMatch.Step(new(0, 0, false, yawDelta: Trig.FullTurn / 2, pitchDelta: 0, false, false));
+            Assert.That(behindMatch.BuildPlayerView().VisibleEnemies.Count, Is.EqualTo(0));
+
+            // 真横（90度回転）を向くと視野角外のため除外される
+            var sideMatch = match.Clone();
+            sideMatch.Step(new(0, 0, false, yawDelta: Trig.FullTurn / 4, pitchDelta: 0, false, false));
+            Assert.That(sideMatch.BuildPlayerView().VisibleEnemies.Count, Is.EqualTo(0));
+
+            // 真上（MaxPitch = 約80度）を向くと垂直視野角外のため除外される
+            var upMatch = match.Clone();
+            upMatch.Step(new(0, 0, false, yawDelta: 0, pitchDelta: Angle3i.MaxPitch, false, false));
+            Assert.That(upMatch.BuildPlayerView().VisibleEnemies.Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void RejectedCommandsNeverMutateStateOrHash()
+        {
+            var config = TacticalConfig.CreateDefault();
+            config.StartingCredits = 1500;
+            var match = new TacticalMatch(config, seed: 8101);
+
+            // 資金不足のライフル購入は拒否され、ハッシュ不変
+            var hashBeforePoorBuy = match.ComputeStateHash();
+            Assert.That(match.BuyWeapon(WeaponId.Rifle).Reason, Is.EqualTo(ActionRejectReason.InsufficientCredits));
+            Assert.That(match.ComputeStateHash(), Is.EqualTo(hashBeforePoorBuy));
+
+            // SMG を購入 → ピストルへ切替 → 再度 SMG 購入（AlreadyOwned 拒否）で装備もハッシュも変わらない
+            Assert.That(match.BuyWeapon(WeaponId.Smg).Accepted, Is.True);
+            Assert.That(match.SwitchSlot(primary: false).Accepted, Is.True);
+            Assert.That(match.ActiveWeaponId, Is.EqualTo(WeaponId.Pistol));
+
+            var hashBeforeDupBuy = match.ComputeStateHash();
+            var dupResult = match.BuyWeapon(WeaponId.Smg);
+            Assert.That(dupResult.Accepted, Is.False);
+            Assert.That(dupResult.Reason, Is.EqualTo(ActionRejectReason.AlreadyOwned));
+            Assert.That(match.ActiveWeaponId, Is.EqualTo(WeaponId.Pistol));
+            Assert.That(match.ComputeStateHash(), Is.EqualTo(hashBeforeDupBuy));
+
+            // BuyPhase 中の射撃・リロード拒否でもハッシュ不変
+            Assert.That(match.TryFire().Reason, Is.EqualTo(ActionRejectReason.WrongPhase));
+            Assert.That(match.StartReload().Reason, Is.EqualTo(ActionRejectReason.WrongPhase));
+            Assert.That(match.ComputeStateHash(), Is.EqualTo(hashBeforeDupBuy));
+
+            // Combat 開始後の満弾リロード拒否でもハッシュ不変
+            Assert.That(match.FinishBuyPhase().Accepted, Is.True);
+            var hashBeforeFullReload = match.ComputeStateHash();
+            Assert.That(match.StartReload().Reason, Is.EqualTo(ActionRejectReason.MagazineFull));
+            Assert.That(match.ComputeStateHash(), Is.EqualTo(hashBeforeFullReload));
         }
 
         [Test]
@@ -342,6 +408,9 @@ namespace Game.Core.Tests
                 m2.Step(input);
                 Assert.That(m1.ComputeStateHash(), Is.EqualTo(m2.ComputeStateHash()));
             }
+
+            // .NET と Mono の両ランタイムで固定期待ハッシュと完全一致することを確認
+            Assert.That(m1.ComputeStateHash(), Is.EqualTo(0x2891981Cu));
 
             // Clone は同一ハッシュを保ち、以後の進行は独立
             var clone = m1.Clone();

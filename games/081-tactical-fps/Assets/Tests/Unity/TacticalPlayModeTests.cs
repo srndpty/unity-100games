@@ -96,11 +96,12 @@ namespace Game.Unity.Tests
             var sw = new Stopwatch();
             var safetyTicks = 0;
 
-            while (flow.Screen == ScreenState.Playing && safetyTicks < 10000)
+            while (flow.Screen == ScreenState.Playing && safetyTicks < TacticalPilot.ComputeMaxMatchTicks(flow.Rules))
             {
                 sw.Restart();
                 var input = pilot.StepDecision();
                 game.StepControlled(input);
+                pilot.ObserveTickOutcome();
                 sw.Stop();
                 tickTimesMs.Add(sw.Elapsed.TotalMilliseconds);
                 safetyTicks++;
@@ -109,7 +110,7 @@ namespace Game.Unity.Tests
 
             pilot.VerifyFinished();
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.MatchEnd));
-            Assert.That(flow.CurrentMatch!.RoundNumber, Is.GreaterThanOrEqualTo(flow.Config.RoundsToWin));
+            Assert.That(flow.CurrentMatch!.RoundNumber, Is.GreaterThanOrEqualTo(flow.Rules.RoundsToWin));
 
             tickTimesMs.Sort();
             var p50 = tickTimesMs[tickTimesMs.Count / 2];
@@ -124,6 +125,35 @@ namespace Game.Unity.Tests
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.Title));
             Assert.That(game.Hud.OverlayHeadline, Is.EqualTo(initialTitle));
             Assert.That(game.Hud.IsOverlayVisible, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SpaceFinishBuyPhaseDoesNotAccidentallyFire()
+        {
+            yield return LoadGameScene();
+            var game = UnityEngine.Object.FindAnyObjectByType<TacticalGame>()!;
+            var flow = game.Flow!;
+
+            // Enter で試合開始 → BuyPhase
+            yield return _keyboard!.Tap(Key.Enter);
+            Assert.That(flow.CurrentMatch!.Phase, Is.EqualTo(RoundPhase.BuyPhase));
+            var magSize = flow.Rules.GetWeapon(WeaponId.Pistol).MagazineSize;
+
+            // Space を押し続けて購入フェーズを出撃しても、離すまで射撃が発生しない
+            _keyboard.Hold(Key.Space);
+            for (var f = 0; f < 5; f++) { yield return null; }
+            Assert.That(flow.CurrentMatch.Phase, Is.EqualTo(RoundPhase.Combat));
+            Assert.That(flow.CurrentMatch.TotalShotsFired, Is.EqualTo(0));
+            Assert.That(flow.CurrentMatch.AmmoInMagazine, Is.EqualTo(magSize));
+
+            // Space を離して再度押すと射撃できる
+            _keyboard.Hold();
+            yield return null;
+            _keyboard.Hold(Key.Space);
+            for (var f = 0; f < 5; f++) { yield return null; }
+            _keyboard.Hold();
+            yield return null;
+            Assert.That(flow.CurrentMatch.TotalShotsFired, Is.GreaterThanOrEqualTo(1));
         }
 
         private static IEnumerator LoadGameScene()

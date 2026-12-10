@@ -247,6 +247,18 @@ namespace Game.Core
                 hash.Mix(_enemySpawns[i].Row);
             }
 
+            hash.Mix(_patrolRoutes.Length);
+            for (var i = 0; i < _patrolRoutes.Length; i++)
+            {
+                var route = _patrolRoutes[i];
+                hash.Mix(route.Length);
+                for (var j = 0; j < route.Length; j++)
+                {
+                    hash.Mix(route[j].Column);
+                    hash.Mix(route[j].Row);
+                }
+            }
+
             return hash.Value;
         }
     }

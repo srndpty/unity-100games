@@ -2,9 +2,9 @@
     "Product": "BreachRange",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "292d18a478a1402890f50e87aeef1e02",
+    "BuildGuid": "d95885b38112400f905b220fdc30e893",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-09T21:03:32.4810612Z",
+    "CapturedAtUtc": "2026-12-10T13:42:22.9030012Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -20,7 +20,7 @@
         },
         {
             "Key": "finalStateHash",
-            "Value": "1827090494"
+            "Value": "1855366807"
         }
     ],
     "Shots": [
@@ -41,12 +41,12 @@
         },
         {
             "File": "04-combat-pistol.jpg",
-            "Sha256": "02a721059ee257a772d7e46f2e167125355228066a1e68554fe0e5422aa3d9e5",
+            "Sha256": "fe28ce65377010d87aa5864435ccb40a30604697ea2e875b278d73d2f69d0419",
             "Note": "Round 1 Tick 80 ピストル交戦"
         },
         {
             "File": "07-round-end.jpg",
-            "Sha256": "dcea9a0c1d2eecab703887f73783e2d3600605af3d916ffbb6cc670c2ee8b945",
+            "Sha256": "7a13d4ee9ee37f46ecd360f4c29e6a23e59f010aa772b23db106fdf449202baa",
             "Note": "Round 1 終了（PlayerWin）"
         },
         {
@@ -56,17 +56,17 @@
         },
         {
             "File": "08-combat-smg-recoil.jpg",
-            "Sha256": "373078d5c4a265b202c8047dab2efbfae12e816f520642dbae6b8a2d1774a7a5",
-            "Note": "Round 2 Tick 504 SMG 連射リコイル"
+            "Sha256": "fef26416984dcde40267740a7e21556bd0c32bdd3f9deaf8f2db4f441e443208",
+            "Note": "Round 2 Tick 515 SMG 連射リコイル"
         },
         {
             "File": "09-combat-late.jpg",
-            "Sha256": "383ad7bb50b0d07cf0f429d25a6606d6ea57dc584546b6c45b33f6ab7957b881",
-            "Note": "Round 2 Tick 504 後半交戦（Smg）"
+            "Sha256": "fccafe859d0e8822b051551ca38e1297aea86ab3f032d4003d1800005b47758b",
+            "Note": "Round 2 Tick 515 後半交戦（Smg）"
         },
         {
             "File": "10-match-end.jpg",
-            "Sha256": "86576b236fc14969c35588e992764b61f173d5551a54b00872872bf32faed534",
+            "Sha256": "93bfcf2c2ee1eb1c528d8ac1f2098b09f96aa7d9f6a0ec1783240e750f6fc940",
             "Note": "試合終了（YOU 2 - 0 CPU）"
         }
     ]

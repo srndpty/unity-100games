@@ -41,6 +41,7 @@ namespace Game.Unity
         private Font? _uiFont;
         private bool _externalDriverActive;
         private bool _suppressFireUntilRelease;
+        private bool _suppressSpaceFireUntilRelease;
         private float _mouseYawFrac;
         private float _mousePitchFrac;
         private int _lastMatchId;
@@ -169,7 +170,7 @@ namespace Game.Unity
             if (_flow == null) { return; }
             _flow.StepOneTick(input);
             ProcessBufferedEvents();
-            SyncVisuals(1f / _flow.Config.TicksPerSecond);
+            SyncVisuals(1f / _flow.Rules.TicksPerSecond);
         }
 
         public void SyncVisualsNow() => SyncVisuals(0f);
@@ -213,6 +214,7 @@ namespace Game.Unity
                 if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)
                 {
                     _flow.TogglePause();
+                    SuppressHeldFireInputs();
                 }
                 else if (kb.tKey.wasPressedThisFrame)
                 {
@@ -254,6 +256,7 @@ namespace Game.Unity
                 else if (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
                 {
                     _flow.FinishBuyPhase();
+                    SuppressHeldFireInputs();
                 }
 
                 return;
@@ -313,8 +316,16 @@ namespace Game.Unity
                 if (kb.upArrowKey.isPressed) { pitchDelta += kbPitchStep; }
                 if (kb.downArrowKey.isPressed) { pitchDelta -= kbPitchStep; }
 
-                if (kb.spaceKey.isPressed) { fireHeld = true; }
-                if (kb.spaceKey.wasPressedThisFrame) { firePressed = true; }
+                if (!kb.spaceKey.isPressed)
+                {
+                    _suppressSpaceFireUntilRelease = false;
+                }
+
+                if (!_suppressSpaceFireUntilRelease)
+                {
+                    if (kb.spaceKey.isPressed) { fireHeld = true; }
+                    if (kb.spaceKey.wasPressedThisFrame) { firePressed = true; }
+                }
             }
 
             if (mouse != null)
@@ -473,6 +484,7 @@ namespace Game.Unity
             if (_flow.Screen == ScreenState.Paused)
             {
                 _flow.TogglePause();
+                SuppressHeldFireInputs();
             }
             else
             {
@@ -506,6 +518,22 @@ namespace Game.Unity
         private void OnFinishBuyClick()
         {
             _flow?.FinishBuyPhase();
+            SuppressHeldFireInputs();
+        }
+
+        private void SuppressHeldFireInputs()
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.spaceKey.isPressed)
+            {
+                _suppressSpaceFireUntilRelease = true;
+            }
+
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.isPressed)
+            {
+                _suppressFireUntilRelease = true;
+            }
         }
 
         private void OnDestroy()

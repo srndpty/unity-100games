@@ -55,7 +55,8 @@
   - `Ballistics`：`RecoilState`（武器固有の連射反動パターンと減衰）＋移動/静止拡散＋決定論的乱数から実弾道方向を生成し、遮蔽物優先（$t_{\text{wall}} \le t_{\text{enemy}}$ で遮蔽命中）で頭部・胴体の部位別命中を解決。
 - **敵 AI の知覚と戦術 FSM の分離**：
   - `EnemyPerception`（視覚・発砲音/足音の聴覚・被弾・味方コールアウト）と `EnemyBrain`（`Patrol` / `Investigate` / `Engage` / `TakeCover` / `Flank` / `Dead` の 6 状態 FSM）を分離。
-- **情報境界**：`PlayerView` に視界外の敵を含めず、HUD・Unity 描画・自動操縦 `TacticalPilot` が同じ窓口を読む。
+- **情報境界**：`PlayerView` はカメラ視錐台（水平半角 52°・垂直半角 36°）内かつ遮蔽物なし（`SightRaycast.HasClearLineOfSight`）の敵のみを公開し、HUD・Unity 描画・自動操縦 `TacticalPilot` が同じ窓口を読む。`TacticalMatch.Enemies` も不変構造体 `EnemySnapshot` のみを公開する。
+- **固定 Tick と入力合成仕様**：`TacticalFlow.Advance` は 1 Tick（`1/60` 秒）未満のフレームで受けた視点回転量（`YawDelta` / `PitchDelta`）と単発射撃押下（`FirePressed`）を次 Tick 実行まで蓄積・合算し、最初の 1 Tick で消費する。セミオート武器の連続発射ラッチは `FireHeld == false` の Tick で解除される。購入フェーズ出撃（`Space`）や一時停止解除時に押下中の射撃キーは、一度解放されるまで射撃入力へ流さない。
 
 ## 未実装範囲（Out of scope）
 
@@ -63,8 +64,8 @@
 
 ## 検証結果
 
-- **Core テスト（.NET / Mono）**：9/9 合格（遮蔽越し命中不可・腰高カバー部位判定・視線/弾道分離・弾数/リロード整合・敗北後攻撃不可・武器 3 種反動差・AI 知覚と観測同値性・決定論/Clone/設定検証）
-- **App テスト（.NET / Mono）**：7/7 合格（画面遷移・フォーカス喪失停止・非有限時間拒否・サブ Tick 入力蓄積・イベントバッファリング・操縦役複数ラウンド完走・`Playability`）
-- **Unity EditMode**：86/86 合格（共通パッケージテスト含む）
-- **Unity PlayMode**：19/19 合格（実シーン起動・キーボード操作・操縦役完走 991 Tick・p50 = `0.164ms`・p95 = `0.417ms`・タイトル復帰一致・`ArenaStageView` と `ArenaMap` 照合）
-- **Windows ビルド & 証跡撮影**：成功、同一ビルド 2 回撮影で画像世代 `76f6b8ab5024e7b3`（9 枚・JPEG 品質 85）の SHA-256 完全一致を確認。詳細は [evidence/README.md](evidence/README.md)。
+- **Core テスト（.NET / Mono）**：11/11 合格（遮蔽越し命中不可・腰高カバー部位判定・視線/弾道分離・弾数/リロード整合・敗北後攻撃不可・武器 3 種反動差・AI 知覚と観測同値性・`PlayerView` 視錐台境界・拒否命令の原子性・決定論/Clone/設定検証・固定ハッシュ `0x2891981C` の .NET/Mono 一致）
+- **App テスト（.NET / Mono）**：11/11 合格（画面遷移・フォーカス喪失停止・非有限時間拒否・サブ Tick 入力蓄積・セミオート押下解放・不変 `TacticalRules` 隔離・命令事後条件照合・`MatchId` リセットと実発砲追跡・操縦役複数ラウンド完走の固定ハッシュ `0x3FC21EA7` の .NET/Mono 一致・`Playability` 全 3 武器検証）
+- **Unity EditMode**：92/92 合格（共通パッケージテスト含む）
+- **Unity PlayMode**：20/20 合格（実シーン起動・キーボード操作・`Space` 出撃誤射抑止・操縦役完走 992 Tick・p50 = `0.164ms`・p95 = `0.427ms`・タイトル復帰一致・`ArenaStageView` と `ArenaMap` 照合）
+- **Windows ビルド & 証跡撮影**：成功、同一ビルド 2 回撮影で画像世代 `192b00686029dd9f`（9 枚・JPEG 品質 85）の SHA-256 完全一致を確認。詳細は [evidence/README.md](evidence/README.md)。

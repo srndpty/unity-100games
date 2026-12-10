@@ -28,7 +28,7 @@ namespace Game.Unity
 
             var seed = EvidenceCapture.Seed;
             capture.Record("seed", seed.ToString());
-            capture.Record("roundsToWin", flow.Config.RoundsToWin.ToString());
+            capture.Record("roundsToWin", flow.Rules.RoundsToWin.ToString());
 
             // 01. タイトル画面
             game.SyncVisualsNow();
@@ -65,6 +65,7 @@ namespace Game.Unity
 
                 var input = pilot.StepDecision();
                 game.StepControlled(input);
+                pilot.ObserveTickOutcome();
 
                 var view = flow.CurrentView;
                 if (view == null) { break; }

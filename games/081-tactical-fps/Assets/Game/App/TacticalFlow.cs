@@ -12,7 +12,7 @@ namespace Game.App
     {
         public const int MaxTicksPerFrame = 8;
 
-        private readonly TacticalConfig _config;
+        private readonly TacticalRules _rules;
         private readonly ArenaMap _map;
         private readonly List<ShotTraceEvent> _bufferedShots = new();
         private readonly List<PlayerDamagedEvent> _bufferedDamages = new();
@@ -31,9 +31,13 @@ namespace Game.App
         private int _noticeTicksRemaining;
 
         public TacticalFlow(TacticalConfig config, int initialSeed = 8101, ArenaMap? map = null)
+            : this((config ?? throw new ArgumentNullException(nameof(config))).BuildRules(), initialSeed, map)
         {
-            _config = (config ?? throw new ArgumentNullException(nameof(config))).Clone();
-            _config.Validate();
+        }
+
+        public TacticalFlow(TacticalRules rules, int initialSeed = 8101, ArenaMap? map = null)
+        {
+            _rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _map = map ?? ArenaMap.CreateDefault();
             _nextSeed = initialSeed;
         }
@@ -44,7 +48,7 @@ namespace Game.App
 
         public bool CaptureMode { get; set; }
 
-        public TacticalConfig Config => _config;
+        public TacticalRules Rules => _rules;
 
         public ArenaMap Map => _map;
 
@@ -59,7 +63,7 @@ namespace Game.App
         public CommandRecord StartNewMatch(int? explicitSeed = null)
         {
             var seed = explicitSeed ?? _nextSeed++;
-            _match = new(_config, seed, _map);
+            _match = new(_rules, seed, _map);
             _matchId++;
             _screen = ScreenState.Playing;
             _accumulator = 0;
@@ -207,7 +211,7 @@ namespace Game.App
             _pendingPitchDelta += input.PitchDelta;
             _pendingFirePressed |= input.FirePressed;
 
-            var stepSec = 1.0 / _config.TicksPerSecond;
+            var stepSec = 1.0 / _rules.TicksPerSecond;
             _accumulator = Math.Min(_accumulator + deltaSeconds, stepSec * MaxTicksPerFrame);
             var ticksRun = 0;
 
@@ -291,7 +295,7 @@ namespace Game.App
         private void SetNotice(string message)
         {
             _noticeMessage = message;
-            _noticeTicksRemaining = _config.TicksPerSecond * 2;
+            _noticeTicksRemaining = _rules.TicksPerSecond * 2;
         }
 
         private CommandRecord Record(CommandKind kind, WeaponId weaponArg, ActionResult result)

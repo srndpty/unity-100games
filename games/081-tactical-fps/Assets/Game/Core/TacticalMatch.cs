@@ -49,6 +49,12 @@ namespace Game.Core
         private const int RngPurposeEnemySpread = 2;
         private const int RngPurposeEnemyAi = 3;
 
+        /// <summary>プレイヤーカメラの水平半視野角（16:9 / 垂直 FOV 72° 相当：約 52°）。</summary>
+        public const int PlayerHorizontalHalfFov = 9466;
+
+        /// <summary>プレイヤーカメラの垂直半視野角（垂直 FOV 72° 相当：約 36°）。</summary>
+        public const int PlayerVerticalHalfFov = 6553;
+
         private readonly TacticalRules _rules;
         private readonly ArenaMap _map;
         private readonly int _seed;
@@ -228,7 +234,19 @@ namespace Game.Core
 
         public ActionResult LastFireResult => _lastFireResult;
 
-        public IReadOnlyList<EnemyState> Enemies => Array.AsReadOnly(_enemies);
+        public IReadOnlyList<EnemySnapshot> Enemies
+        {
+            get
+            {
+                var snapshots = new EnemySnapshot[_enemies.Length];
+                for (var i = 0; i < _enemies.Length; i++)
+                {
+                    snapshots[i] = _enemies[i].ToSnapshot();
+                }
+
+                return Array.AsReadOnly(snapshots);
+            }
+        }
 
         public IReadOnlyList<ShotTraceEvent> TickShots => _tickShots.AsReadOnly();
 
@@ -256,7 +274,6 @@ namespace Game.Core
 
             if (_primarySlot != null && _primarySlot.WeaponId == weaponId)
             {
-                _usingPrimary = true;
                 return ActionResult.Reject(ActionRejectReason.AlreadyOwned);
             }
 
@@ -520,8 +537,9 @@ namespace Game.Core
                 aliveCount++;
                 var head = new Vec3i(enemy.PositionXY.X, enemy.PositionXY.Y, (TargetHitbox.HeadMinZ + TargetHitbox.HeadMaxZ) / 2);
                 var chest = new Vec3i(enemy.PositionXY.X, enemy.PositionXY.Y, TargetHitbox.BodyMaxZ - 60);
-                if (SightRaycast.HasClearLineOfSight(_map, PlayerEyePos, head)
-                    || SightRaycast.HasClearLineOfSight(_map, PlayerEyePos, chest))
+                var headVisible = IsPointInPlayerFov(head) && SightRaycast.HasClearLineOfSight(_map, PlayerEyePos, head);
+                var chestVisible = IsPointInPlayerFov(chest) && SightRaycast.HasClearLineOfSight(_map, PlayerEyePos, chest);
+                if (headVisible || chestVisible)
                 {
                     visible.Add(new(enemy.Id, enemy.PositionXY, enemy.FacingYaw, enemy.Hp, _rules.EnemyMaxHp, enemy.State));
                 }
@@ -605,6 +623,14 @@ namespace Game.Core
             }
 
             return hash.Value;
+        }
+
+        private bool IsPointInPlayerFov(Vec3i point)
+        {
+            Angle3i.LookAt(PlayerEyePos, point, _playerYaw, out var yawToPoint, out var pitchToPoint);
+            var yawDiff = Math.Abs(Angle3i.ShortestDelta(_playerYaw, yawToPoint));
+            var pitchDiff = Math.Abs(pitchToPoint - _playerPitch);
+            return yawDiff <= PlayerHorizontalHalfFov && pitchDiff <= PlayerVerticalHalfFov;
         }
 
         private void StepCombat(TickInput input)
