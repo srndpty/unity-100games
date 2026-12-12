@@ -1,0 +1,46 @@
+{
+    "Product": "Wind Terrace",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "f5e9d54c865a499ba38933e881d3da8d",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-12T10:51:42.2923836Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "535655a5ad7b11647c07db593f644b01d10fd9bcba87c671cf3964043dade7fa",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02-step.jpg",
+            "Sha256": "21663eb297cdf4b5e822524de306bcb474d1cff533cbc920bde300e632ba5e27",
+            "Note": "低い段差を登る"
+        },
+        {
+            "File": "03-wall.jpg",
+            "Sha256": "e33a06e62e68bffb44bc9cc5d7eee6ed4982ab09200eec526dd2497d2b8b147d",
+            "Note": "壁の周辺で追従するカメラ"
+        },
+        {
+            "File": "04-return.jpg",
+            "Sha256": "5154fe255fbd0b590f1e52a8efac2549f688d0220ebdef6acbdb5ee3ed6d9200",
+            "Note": "落下後に開始地点へ復帰"
+        },
+        {
+            "File": "05-jump.jpg",
+            "Sha256": "ab85fff0f9bab011eb2962b664a49bf525e9ff1f907b367e49eeafcaa53d4127",
+            "Note": "次の足場へジャンプ"
+        },
+        {
+            "File": "06-clear.jpg",
+            "Sha256": "a2c5f2779dcc2d4362cf1548353da9295c4f490749daab50725e0f813046c552",
+            "Note": "クリア結果"
+        }
+    ]
+}
