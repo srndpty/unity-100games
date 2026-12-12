@@ -5,6 +5,9 @@ namespace Game.Unity
     [RequireComponent(typeof(CharacterController))]
     public sealed class PlatformerMotor : MonoBehaviour
     {
+        // 始点、通常移動、手動段差の3移動、最終接地プローブ。
+        private readonly Vector3[] path = new Vector3[6];
+        private int pathCount;
         private CharacterController controller;
         private float verticalSpeed;
         private Vector3 contactNormal;
@@ -21,10 +24,12 @@ namespace Game.Unity
             controller.enabled = true;
             verticalSpeed = 0f;
             Grounded = false;
+            BeginPath();
         }
 
         public void Move(Vector3 direction, bool jump, PlatformerSettings settings, float seconds)
         {
+            BeginPath();
             controller.slopeLimit = settings.Slope;
             var normalLimit = Mathf.Cos(settings.Slope * Mathf.Deg2Rad);
             var supported = verticalSpeed <= 0f && (Grounded || HasGround(normalLimit));
@@ -43,12 +48,12 @@ namespace Game.Unity
             if (verticalSpeed > 0f)
             {
                 // 壁や段差の側面に接していても、上向きの移動を先に解決する。
-                flags = controller.Move(vertical);
-                flags |= controller.Move(horizontal);
+                flags = MoveSegment(vertical);
+                flags |= MoveSegment(horizontal);
             }
             else
             {
-                flags = controller.Move(horizontal + vertical);
+                flags = MoveSegment(horizontal + vertical);
                 if (supported && (flags & CollisionFlags.Sides) != 0 && horizontal.sqrMagnitude > 0.000001f)
                 {
                     var forward = horizontal.normalized;
@@ -68,7 +73,7 @@ namespace Game.Unity
                 if (!Grounded && ((flags & CollisionFlags.Below) != 0 || supported))
                 {
                     contactNormal = Vector3.zero;
-                    var final = controller.Move(Vector3.down * controller.skinWidth);
+                    var final = MoveSegment(Vector3.down * controller.skinWidth);
                     Grounded = (final & CollisionFlags.Below) != 0
                         && (contactNormal.y >= normalLimit || HasLowerStepSupport(settings.Step, normalLimit));
                 }
@@ -77,6 +82,39 @@ namespace Game.Unity
             {
                 verticalSpeed = 0f;
             }
+        }
+
+        public bool PassedWithin(Vector3 pointRelativeToFeet, float radius)
+        {
+            var radiusSquared = radius * radius;
+            for (var index = 1; index < pathCount; index++)
+            {
+                var start = path[index - 1];
+                var delta = path[index] - start;
+                var squareLength = delta.sqrMagnitude;
+                var progress = squareLength > 0f
+                    ? Mathf.Clamp01(Vector3.Dot(pointRelativeToFeet - start, delta) / squareLength)
+                    : 0f;
+                if ((pointRelativeToFeet - (start + delta * progress)).sqrMagnitude < radiusSquared)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void BeginPath()
+        {
+            path[0] = transform.position;
+            pathCount = 1;
+        }
+
+        private CollisionFlags MoveSegment(Vector3 displacement)
+        {
+            var flags = controller.Move(displacement);
+            path[pathCount++] = transform.position;
+            return flags;
         }
 
         private bool HasGround(float normalLimit)
@@ -115,14 +153,14 @@ namespace Game.Unity
             // 自動の段差処理が斜め進入で止まった場合だけ、段の高さを確認して残りの移動を行う。
             controller.stepOffset = 0f;
             var rise = top.point.y - feet.y + clearance;
-            var flags = controller.Move(Vector3.up * rise);
+            var flags = MoveSegment(Vector3.up * rise);
             var achievedRise = Mathf.Max(0f, transform.position.y - feet.y);
             if ((flags & CollisionFlags.Above) == 0)
             {
-                flags |= controller.Move(forward * remaining);
+                flags |= MoveSegment(forward * remaining);
             }
 
-            return flags | controller.Move(Vector3.down * achievedRise);
+            return flags | MoveSegment(Vector3.down * achievedRise);
         }
 
         private void OnControllerColliderHit(ControllerColliderHit hit)

@@ -282,11 +282,10 @@ namespace Game.Unity
                 return;
             }
 
-            var center = feet + Vector3.up * 0.7f;
             for (var id = 0; id < collectibles.Length; id++)
             {
                 var item = collectibles[id];
-                if (item.gameObject.activeSelf && (item.position - center).sqrMagnitude < 0.8f * 0.8f
+                if (item.gameObject.activeSelf && motor.PassedWithin(item.position - Vector3.up * 0.7f, 0.8f)
                     && flow.Round.Collect(id))
                 {
                     item.gameObject.SetActive(false);

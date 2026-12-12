@@ -11,6 +11,27 @@ namespace Game.Unity.Tests
     public sealed class PlatformerSceneTests
     {
         [UnityTest]
+        public IEnumerator PickUpGrazingCollectibleBetweenTickEndpoints()
+        {
+            yield return SceneManager.LoadSceneAsync("WindTerrace");
+            var game = Object.FindAnyObjectByType<PlatformerGame>();
+            var item = GameObject.Find("Beacon 01");
+            game.Toggle(0);
+            game.Advance(1.0 / 60, 1f / 60f);
+            var before = game.Motor.transform.position + Vector3.up * 0.7f;
+            item.transform.position = before + new Vector3(0.7995f, 0, 5f / 120f);
+
+            game.Flow.Enqueue(0.02, PlatformerKey.Forward, true);
+            game.Advance(2.0 / 60, 1f / 60f);
+
+            var after = game.Motor.transform.position + Vector3.up * 0.7f;
+            Assert.That(Vector3.Distance(before, item.transform.position), Is.GreaterThan(0.8f));
+            Assert.That(Vector3.Distance(after, item.transform.position), Is.GreaterThan(0.8f));
+            Assert.That(game.Flow.Round.Collected, Is.EqualTo(1));
+            Assert.That(item.activeSelf, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator LeavingTheLedgeRejectsJumpAndLowCeilingBlocksStep()
         {
             yield return SceneManager.LoadSceneAsync("WindTerrace");
