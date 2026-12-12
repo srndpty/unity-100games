@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ReserveHud.uss" />
+    <ui:VisualElement class="shell">
+        <ui:VisualElement name="course" class="course" picking-mode="Ignore">
+            <ui:VisualElement class="readout">
+                <ui:Label name="time" />
+                <ui:Label name="exposure" />
+            </ui:VisualElement>
+            <ui:VisualElement class="reticle" picking-mode="Ignore" />
+            <ui:Label name="message" class="message" />
+        </ui:VisualElement>
+        <ui:VisualElement name="menu" class="menu" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -497,6 +497,12 @@
     <Project Path="games/083-platformer-3d/dotnet/Core.Tests/G083.Core.Tests.csproj" />
     <Project Path="games/083-platformer-3d/dotnet/Core/G083.Core.csproj" />
   </Folder>
+  <Folder Name="/084-photography/">
+    <Project Path="games/084-photography/dotnet/App.Tests/G084.App.Tests.csproj" />
+    <Project Path="games/084-photography/dotnet/App/G084.App.csproj" />
+    <Project Path="games/084-photography/dotnet/Core.Tests/G084.Core.Tests.csproj" />
+    <Project Path="games/084-photography/dotnet/Core/G084.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />

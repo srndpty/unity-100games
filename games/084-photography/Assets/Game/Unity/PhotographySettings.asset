@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 506a3e85123ec5b4b983b31c61fe3158, type: 3}
+  m_Name: PhotographySettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.PhotographySettings
+  courseSeconds: 60
+  speed: 1.2
+  mouseSensitivity: 0.16
+  fieldsOfView:
+  - 60
+  - 40
+  - 25
+  idealDistances:
+  - 10
+  - 12
+  - 10
+  - 12
+  - 10
+  nearDistance: 3
+  farDistance: 35
+  activityPeriodTicks: 180
+  shutterVolume: 0.15
