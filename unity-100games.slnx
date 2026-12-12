@@ -503,6 +503,12 @@
     <Project Path="games/084-photography/dotnet/Core.Tests/G084.Core.Tests.csproj" />
     <Project Path="games/084-photography/dotnet/Core/G084.Core.csproj" />
   </Folder>
+  <Folder Name="/085-portal/">
+    <Project Path="games/085-portal/dotnet/App.Tests/G085.App.Tests.csproj" />
+    <Project Path="games/085-portal/dotnet/App/G085.App.csproj" />
+    <Project Path="games/085-portal/dotnet/Core.Tests/G085.Core.Tests.csproj" />
+    <Project Path="games/085-portal/dotnet/Core/G085.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
