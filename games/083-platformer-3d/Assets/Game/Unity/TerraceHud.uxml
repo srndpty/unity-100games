@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Label text="© Unity Technologies Japan/UCL" style="position: absolute; bottom: 12px; right: 16px; color: white; background-color: rgba(15,35,45,0.86); padding: 4px;" />
+    <ui:VisualElement style="position: absolute; left: 24px; top: 24px; padding: 16px; background-color: rgba(15,35,45,0.94); color: rgb(238,249,240);">
+        <ui:Label name="heading" style="font-size: 28px; -unity-font-style: bold;" />
+        <ui:Label name="stats" style="font-size: 22px; color: rgb(255,219,131);" />
+        <ui:Label name="help" style="font-size: 15px; margin-top: 8px;" />
+    </ui:VisualElement>
+</ui:UXML>
