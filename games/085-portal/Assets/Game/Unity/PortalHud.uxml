@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="PortalHud.uss" />
+    <ui:VisualElement name="course" class="screen" picking-mode="Ignore">
+        <ui:VisualElement class="room-panel" picking-mode="Ignore">
+            <ui:Label name="room" class="room" />
+            <ui:Label name="hint" class="hint" />
+        </ui:VisualElement>
+        <ui:VisualElement class="links" picking-mode="Ignore">
+            <ui:Label name="blue" class="link blue" />
+            <ui:Label name="orange" class="link orange" />
+        </ui:VisualElement>
+        <ui:VisualElement class="reticle-shell" picking-mode="Ignore">
+            <ui:VisualElement class="reticle" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="status" class="status" />
+    </ui:VisualElement>
+    <ui:VisualElement name="menu" class="screen menu">
+        <ui:VisualElement class="card">
+            <ui:Label name="title" class="title" />
+            <ui:Label name="description" class="description" />
+            <ui:VisualElement class="actions">
+                <ui:Button name="continue" class="activate" />
+                <ui:Button name="return-to-title" text="タイトルに戻る" class="activate secondary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
