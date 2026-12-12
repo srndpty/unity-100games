@@ -1,0 +1,40 @@
+{
+    "Product": "Alder Reserve",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "6500bcba100642bba94d66a3ac0b08bd",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-12T13:16:51.1378349Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "albumTotal",
+            "Value": "459"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "b63b9a649ba24ad65cb790b7837fd497f254d22658578cbd2989b1ce17c4a548",
+            "Note": "Title and controls"
+        },
+        {
+            "File": "02-course.jpg",
+            "Sha256": "e31a490c00cc227de6f069416ac1eadb7b80fe0cec4143512376294b04b96bf7",
+            "Note": "Rust Fox, tick 260"
+        },
+        {
+            "File": "03-album.jpg",
+            "Sha256": "5f80d4888d03e9a9cec4a9a02c48d9c11941ef4256511ac86a1c9cd44a2eb7da",
+            "Note": "Horizontal contact sheet with six photos of the same subject"
+        },
+        {
+            "File": "04-results.jpg",
+            "Sha256": "ebc6d421c5fdcef58fce889e22bf50b5d8b196b6662b6ce25dc2e703a1adb449",
+            "Note": "Five scores and the album total"
+        }
+    ]
+}

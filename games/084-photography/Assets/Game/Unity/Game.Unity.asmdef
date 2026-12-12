@@ -1,7 +1,7 @@
 {
   "name": "Game.Unity",
   "rootNamespace": "Game.Unity",
-  "references": ["Game.Core", "Game.App", "Unity.InputSystem"],
+  "references": ["Game.Core", "Game.App", "Unity.InputSystem", "Unity.RenderPipelines.Universal.Runtime"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
