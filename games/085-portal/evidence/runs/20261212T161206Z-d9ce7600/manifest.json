@@ -1,0 +1,72 @@
+{
+    "Product": "Gate Relay",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "5c2719ec6ab94e22a4053b3dd78c5f26",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-12T16:12:04.9398325Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "renderDepthLimit",
+            "Value": "2"
+        },
+        {
+            "Key": "linkedAperturesDepth",
+            "Value": "2"
+        },
+        {
+            "Key": "horizontalLaunchMetersPerSecond",
+            "Value": "17.400"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "ef14ee88b8c182fc1293ae8ccc36064b0583e106aac2bdc40de40aed62baed1e",
+            "Note": "タイトル"
+        },
+        {
+            "File": "room-intro.jpg",
+            "Sha256": "3981e4677a934fbcd3c372f6faca0a7e3f9c55faa48965835f9c09e497f4d139",
+            "Note": "Tick 0, room 1"
+        },
+        {
+            "File": "01-linked-apertures.jpg",
+            "Sha256": "8a302b5e447ca674b99454f47457015d077f07f5bef3a2ad3abdd8beb16c5fd7",
+            "Note": "Tick 2, room 1"
+        },
+        {
+            "File": "room-clear.jpg",
+            "Sha256": "75344a3eff6dca4659a39c5b560c93a861e7e30674f7380e53557357037958d7",
+            "Note": "Tick 141, room 1"
+        },
+        {
+            "File": "02-cargo-interlock.jpg",
+            "Sha256": "80506378e10ed7ae34bd06bf9ba7f29e89f0b1ce86e9ee683cee2c89569b3c31",
+            "Note": "Tick 299, room 2"
+        },
+        {
+            "File": "03-momentum.jpg",
+            "Sha256": "a14991e09517d5669ff5b2ad194f81ce686f170250eecade3b501926375cf73b",
+            "Note": "Tick 487, room 3"
+        },
+        {
+            "File": "04-dispatch.jpg",
+            "Sha256": "599b3fe05c13eb49a60c255256af2635956a733b49fc8d82f1a1429b08250398",
+            "Note": "Tick 1223, room 5"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "49d94b0c8e8409d04e236b09e571bc691e621cf9a695d6cf966844201888b9a5",
+            "Note": "Tick 1316, room 5"
+        }
+    ]
+}
