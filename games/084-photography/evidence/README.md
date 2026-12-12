@@ -10,4 +10,4 @@ Windows x64ビルドで、固定台本により5種を撮影して459点で提�
 - [5種の得点と合計](captures/9504ad6cd588dde7/04-results.jpg)
 - [現在の撮影記録](current.json)
 
-.NET Core 8件・App 2件、Unity EditMode 10件・PlayMode 24件が通過した。
+.NET Core 8件・App 2件、Unity EditMode 10件・PlayMode 25件が通過した。

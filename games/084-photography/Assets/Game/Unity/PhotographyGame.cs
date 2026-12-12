@@ -164,7 +164,7 @@ namespace Game.Unity
 
         private void OnHud(PanelRenderer renderer, VisualElement root, int version)
         {
-            hud = new PhotoHud(root, images, StartOrResume, ReturnToTitle, Select, Submit);
+            hud = new PhotoHud(root, images, AcceptHudInput, StartOrResume, ReturnToTitle, Select, Submit);
             Draw();
         }
 
@@ -277,6 +277,11 @@ namespace Game.Unity
 
         public void OnApplicationFocus(bool hasFocus)
         {
+            if (EvidenceCapture.IsRunning)
+            {
+                return;
+            }
+
             focused = hasFocus;
             ignoreUntilFrame = Time.frameCount + 1;
             if (!hasFocus && flow != null)
@@ -284,6 +289,8 @@ namespace Game.Unity
                 Pause();
             }
         }
+
+        private bool AcceptHudInput() => !EvidenceCapture.IsRunning && focused && Time.frameCount > ignoreUntilFrame;
 
         private void ReturnToTitle()
         {

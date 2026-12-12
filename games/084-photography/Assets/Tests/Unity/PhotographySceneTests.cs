@@ -110,6 +110,7 @@ namespace Game.Unity.Tests
             Assert.That(contact.horizontalScroller.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(contact.horizontalScroller.worldBound.yMin, Is.GreaterThan(caption.worldBound.yMax));
             Assert.That(contact.horizontalScroller.highValue, Is.GreaterThan(0));
+            yield return null;
             Click(ui.Q<Button>("species-1"));
             yield return null;
             Assert.That(ui.Q<Button>("species-1").ClassListContains("selected"), Is.True);
@@ -270,6 +271,41 @@ namespace Game.Unity.Tests
             {
                 InputSystem.RemoveDevice(mouse);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator FocusRestoringClicksCannotResumeOrSubmitInEitherOrder()
+        {
+            VisualElement ui = null;
+            Object.FindAnyObjectByType<PanelRenderer>().RegisterUIReloadCallback((_, root, _) => ui = root);
+            game.StartOrResume();
+            game.OnApplicationFocus(false);
+
+            var resume = ui.Query<Button>().ToList().Find(button => button.text == "Resume");
+            Click(resume);
+            game.OnApplicationFocus(true);
+            Assert.That(game.Flow.Screen, Is.EqualTo(PhotoScreen.Paused));
+            Click(resume);
+            Assert.That(game.Flow.Screen, Is.EqualTo(PhotoScreen.Paused));
+            yield return null;
+            yield return null;
+            Click(resume);
+            Assert.That(game.Flow.Screen, Is.EqualTo(PhotoScreen.Course));
+
+            game.AdvanceScript(game.CourseTicks);
+            var submit = ui.Q<Button>("submit-album");
+            game.OnApplicationFocus(false);
+            Click(submit);
+            game.OnApplicationFocus(true);
+            Assert.That(game.Flow.Screen, Is.EqualTo(PhotoScreen.Selection));
+            Click(ui.Q<Button>("species-1"));
+            Assert.That(ui.Q<Button>("species-0").ClassListContains("selected"), Is.True);
+            Click(submit);
+            Assert.That(game.Flow.Screen, Is.EqualTo(PhotoScreen.Selection));
+            yield return null;
+            yield return null;
+            Click(submit);
+            Assert.That(game.Flow.Screen, Is.EqualTo(PhotoScreen.Result));
         }
 
         [UnityTest]

@@ -16,6 +16,7 @@ namespace Game.Unity
             await capture.WaitUntilAsync(() => game.HudReady, 10);
             await capture.ShootAsync("01-title", "Title and controls");
             var surveyTicks = Enumerable.Range(0, PhotoAlbum.SpeciesCount).Select(game.SurveyTick).ToArray();
+            game.OnApplicationFocus(false);
             game.StartOrResume();
             for (var id = 0; id < PhotoAlbum.SpeciesCount; id++)
             {
@@ -23,6 +24,7 @@ namespace Game.Unity
                 if (id == 0)
                 {
                     await capture.ShootAsync("02-course", $"Rust Fox, tick {game.Flow.Tick}");
+                    game.OnApplicationFocus(false);
                     for (var extra = 1; extra <= 5; extra++)
                     {
                         game.AdvanceScript(surveyTicks[id] + extra * 10, id, true);

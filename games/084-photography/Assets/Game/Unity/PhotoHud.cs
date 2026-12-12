@@ -8,7 +8,7 @@ namespace Game.Unity
     internal sealed class PhotoHud
     {
         private static readonly string[] Names = { "Rust Fox", "Moss Hare", "Crest Finch", "River Turtle", "Amber Deer" };
-        private readonly VisualElement root;
+        private readonly Func<bool> acceptInput;
         private readonly PhotoImages images;
         private readonly Action start;
         private readonly Action exit;
@@ -22,9 +22,11 @@ namespace Game.Unity
         private PhotoScreen? drawn;
         private int species;
 
-        public PhotoHud(VisualElement root, PhotoImages images, Action start, Action exit, Action<int, int?> select, Action submit)
+        public PhotoHud(VisualElement root, PhotoImages images, Func<bool> acceptInput, Action start, Action exit,
+            Action<int, int?> select, Action submit)
         {
-            this.root = root;
+            this.acceptInput = acceptInput;
+            root.RegisterCallback<PointerDownEvent>(OnPointerDown, TrickleDown.TrickleDown);
             this.images = images;
             this.start = start;
             this.exit = exit;
@@ -182,9 +184,26 @@ namespace Game.Unity
             return label;
         }
 
-        private static Button Button(string title, Action action)
+        private void OnPointerDown(PointerDownEvent evt)
         {
-            var button = new Button(action) { text = title };
+            if (!acceptInput())
+            {
+                evt.StopImmediatePropagation();
+            }
+        }
+
+        private Button Button(string title, Action action)
+        {
+            var button = new Button(() =>
+            {
+                if (acceptInput())
+                {
+                    action();
+                }
+            })
+            {
+                text = title
+            };
             button.AddToClassList("action");
             return button;
         }
