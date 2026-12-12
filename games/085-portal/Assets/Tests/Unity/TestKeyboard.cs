@@ -33,6 +33,9 @@ namespace Game.Unity.Tests
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
         }
 
+        public void HoldAt(double time, params Key[] keys) =>
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys), time);
+
         /// <summary>1 フレーム押して離す。<c>yield return keyboard.Tap(Key.Enter);</c> のように使う。</summary>
         public IEnumerator Tap(Key key)
         {

@@ -2,9 +2,9 @@
     "Product": "Gate Relay",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "88066accadbe417d82fa43fe13aff4e1",
+    "BuildGuid": "5c2719ec6ab94e22a4053b3dd78c5f26",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-12T15:54:11.6688502Z",
+    "CapturedAtUtc": "2026-12-12T16:12:04.9398325Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -50,7 +50,7 @@
         },
         {
             "File": "02-cargo-interlock.jpg",
-            "Sha256": "89ec4e09315526c020efba1c84c95b1a2b15228d884802d4a7c7503d16aa6d4f",
+            "Sha256": "80506378e10ed7ae34bd06bf9ba7f29e89f0b1ce86e9ee683cee2c89569b3c31",
             "Note": "Tick 299, room 2"
         },
         {

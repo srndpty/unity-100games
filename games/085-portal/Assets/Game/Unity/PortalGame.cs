@@ -4,6 +4,8 @@ using Game.Core;
 using Game.Unity.Evidence;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UIElements;
 using Cursor = UnityEngine.Cursor;
 
@@ -11,10 +13,18 @@ namespace Game.Unity
 {
     public sealed class PortalGame : MonoBehaviour
     {
-        internal enum Action { Jump, Blue, Orange, Carry, Reset }
+        internal enum Action { Jump, Blue, Orange, Carry, Reset, Look }
         private const float Eye = 0.60f;
         private const float ShotRange = 40;
-        private readonly Queue<(Action Kind, Ray Aim)> actions = new();
+        private readonly Queue<(Action Kind, Ray Aim, Vector2 Look)> actions = new();
+        private readonly PortalInputTimeline<(Action Kind, Ray Aim, Vector2 Look)> timeline = new();
+        private System.Action<(Action Kind, Ray Aim, Vector2 Look)> queueTickInput;
+        private System.Action<(Action Kind, Ray Aim, Vector2 Look)> previewInput;
+        private System.Func<int, int, bool> playTick;
+        private Quaternion previewRotation;
+        private int inputEpoch;
+        private int frameEpoch;
+        private double droppedPlayTickTime;
         private readonly PlacedPortal?[] portals = new PlacedPortal?[2];
         private readonly PortalFlow flow = new();
         private readonly PortalMotion.Body player = new() { Upright = true };
@@ -54,7 +64,7 @@ namespace Game.Unity
         internal bool Manual { get; set; }
         internal PlacedPortal? Placement(int index) => portals[index];
         public int RejectedInputs { get; private set; }
-        public double DroppedTickTime => flow.DroppedTickTime;
+        public double DroppedTickTime => flow.DroppedTickTime + droppedPlayTickTime;
         internal bool DistinctRootImages => views.DistinctRootImages;
         internal RenderTexture PortalImage(int index) => views.Image(index);
         internal bool CargoOverlapsPlayer => Room.Crate &&
@@ -113,6 +123,9 @@ namespace Game.Unity
         private void Awake()
         {
             ValidateConfiguration();
+            queueTickInput = actions.Enqueue;
+            previewInput = input => previewRotation = LookRotation(previewRotation, input.Look);
+            playTick = PlayTick;
             var proxy = new GameObject("Player collision capsule") { layer = PortalMotion.PlayerLayer };
             proxy.transform.SetParent(transform);
             var capsule = proxy.AddComponent<CapsuleCollider>();
@@ -180,6 +193,7 @@ namespace Game.Unity
             {
                 TickCount = 0;
                 RejectedInputs = 0;
+                droppedPlayTickTime = 0;
                 ResetRoom();
                 LockPointer();
                 DrawHud();
@@ -192,6 +206,7 @@ namespace Game.Unity
             {
                 TickCount = 0;
                 RejectedInputs = 0;
+                droppedPlayTickTime = 0;
                 ResetRoom();
                 LockPointer();
             }
@@ -251,6 +266,68 @@ namespace Game.Unity
         {
             actions.Clear();
             flow.ResetClock();
+            var keyboard = Keyboard.current;
+            timeline.Reset(InputState.currentTime, keyboard?.dKey.isPressed == true,
+                keyboard?.aKey.isPressed == true, keyboard?.wKey.isPressed == true, keyboard?.sKey.isPressed == true);
+            inputEpoch++;
+        }
+
+        private void OnEnable() => InputSystem.onEvent += ReadInputEvent;
+        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
+        {
+            if (Manual || EvidenceCapture.IsRunning || !focused ||
+                Time.frameCount <= ignoreUntilFrame || flow.Screen != PortalScreen.Playing)
+            {
+                return;
+            }
+
+            if (device is Keyboard keyboard)
+            {
+                ReadMovement(keyboard.dKey, MovementKey.Right, inputEvent);
+                ReadMovement(keyboard.aKey, MovementKey.Left, inputEvent);
+                ReadMovement(keyboard.wKey, MovementKey.Forward, inputEvent);
+                ReadMovement(keyboard.sKey, MovementKey.Back, inputEvent);
+                ReadAction(keyboard.spaceKey, Action.Jump, inputEvent);
+                ReadAction(keyboard.eKey, Action.Carry, inputEvent);
+                ReadAction(keyboard.rKey, Action.Reset, inputEvent);
+            }
+            else if (device is Mouse mouse)
+            {
+                ReadAction(mouse.leftButton, Action.Blue, inputEvent);
+                ReadAction(mouse.rightButton, Action.Orange, inputEvent);
+                if (mouse.delta.ReadValueFromEvent(inputEvent, out var delta) && delta != Vector2.zero)
+                {
+                    timeline.Command(inputEvent.time, (Action.Look, default, delta * settings.MouseSensitivity),
+                        keepWhenSkipping: true);
+                }
+            }
+        }
+
+        private void ReadMovement(ButtonControl control, MovementKey key, InputEventPtr inputEvent)
+        {
+            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            {
+                timeline.Move(inputEvent.time, key, value >= 0.5f);
+            }
+        }
+
+        private void ReadAction(ButtonControl control, Action action, InputEventPtr inputEvent)
+        {
+            if (control.ReadValueFromEvent(inputEvent, out var value) && value >= 0.5f && !control.isPressed &&
+                !timeline.Command(inputEvent.time, (action, VisibleAim(), default)))
+            {
+                RejectedInputs++;
+            }
+        }
+
+        private Ray VisibleAim() => new(view.transform.position, view.transform.forward);
+
+        private bool PlayTick(int x, int y)
+        {
+            Step(new Vector2(x, y));
+            return flow.Screen == PortalScreen.Playing && inputEpoch == frameEpoch;
         }
 
         private void Update()
@@ -271,7 +348,6 @@ namespace Game.Unity
         private void ReadControls()
         {
             var keyboard = Keyboard.current;
-            var mouse = Mouse.current;
             if (keyboard == null)
             {
                 return;
@@ -315,45 +391,15 @@ namespace Game.Unity
                 return;
             }
 
-            if (mouse != null)
+            frameEpoch = inputEpoch;
+            var now = InputState.currentTime;
+            droppedPlayTickTime += timeline.Advance(now, queueTickInput, playTick);
+            if (flow.Screen == PortalScreen.Playing)
             {
-                QueueWhen(mouse.leftButton.wasPressedThisFrame, Action.Blue);
-                QueueWhen(mouse.rightButton.wasPressedThisFrame, Action.Orange);
+                previewRotation = player.Rotation;
+                timeline.Preview(now, previewInput);
+                view.transform.SetPositionAndRotation(EyePosition, previewRotation);
             }
-
-            QueueWhen(keyboard.spaceKey.wasPressedThisFrame, Action.Jump);
-            QueueWhen(keyboard.eKey.wasPressedThisFrame, Action.Carry);
-            QueueWhen(keyboard.rKey.wasPressedThisFrame, Action.Reset);
-            if (mouse != null)
-            {
-                ApplyLook(mouse.delta.ReadValue() * settings.MouseSensitivity);
-                UpdateCamera();
-            }
-
-            var x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
-            var y = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
-            var ticks = flow.Advance(Time.unscaledDeltaTime);
-            var room = flow.Room;
-            for (var i = 0; i < ticks && flow.Screen == PortalScreen.Playing && room == flow.Room; i++)
-            {
-                Step(new Vector2(x, y));
-            }
-        }
-
-        private void QueueWhen(bool pressed, Action action)
-        {
-            if (!pressed)
-            {
-                return;
-            }
-
-            if (actions.Count == 32)
-            {
-                RejectedInputs++;
-                return;
-            }
-
-            actions.Enqueue((action, new Ray(view.transform.position, view.transform.forward)));
         }
 
         public void OnApplicationFocus(bool value)
@@ -382,31 +428,26 @@ namespace Game.Unity
             UpdateCamera();
         }
 
-        internal void Command(Action action) => QueueWhen(true, action);
+        internal void Command(Action action) => actions.Enqueue((action, VisibleAim(), default));
 
         private Vector3 EyePosition => player.Position + Vector3.up * Eye;
 
-        private Vector3 Heading()
+        private static Vector3 Heading(Quaternion rotation)
         {
-            var forward = player.Rotation * Vector3.forward;
+            var forward = rotation * Vector3.forward;
             var flat = Vector3.ProjectOnPlane(forward, Vector3.up);
             return flat.sqrMagnitude >= 1e-6f
                 ? flat.normalized
-                : -Mathf.Sign(forward.y) * Vector3.ProjectOnPlane(player.Rotation * Vector3.up, Vector3.up).normalized;
+                : -Mathf.Sign(forward.y) * Vector3.ProjectOnPlane(rotation * Vector3.up, Vector3.up).normalized;
         }
 
-        private void ApplyLook(Vector2 look)
+        private static Quaternion LookRotation(Quaternion rotation, Vector2 look)
         {
-            if (look == Vector2.zero)
-            {
-                return;
-            }
-
-            var forward = player.Rotation * Vector3.forward;
-            var flat = Heading();
+            var forward = rotation * Vector3.forward;
+            var flat = Heading(rotation);
             var pitch = -Mathf.Asin(Mathf.Clamp(forward.y, -1, 1)) * Mathf.Rad2Deg;
             var yaw = Quaternion.AngleAxis(look.x, Vector3.up) * Quaternion.LookRotation(flat, Vector3.up);
-            player.Rotation = yaw * Quaternion.Euler(Mathf.Clamp(pitch - look.y, -88, 88), 0, 0);
+            return yaw * Quaternion.Euler(Mathf.Clamp(pitch - look.y, -88, 88), 0, 0);
         }
 
         internal void Step(Vector2 input)
@@ -442,12 +483,13 @@ namespace Game.Unity
                     case Action.Carry: ToggleCarry(command.Aim); break;
                     case Action.Jump: jump = true; break;
                     case Action.Reset: ResetRoom(); return;
+                    case Action.Look: player.Rotation = LookRotation(player.Rotation, command.Look); break;
                 }
             }
 
             var mask = holding ? PortalMotion.World : PortalMotion.WorldAndCrate;
             var grounded = player.Grounded || motion.Ground(player, mask);
-            var flat = Heading();
+            var flat = Heading(player.Rotation);
             var wish = Vector3.ClampMagnitude(flat * input.y + Vector3.Cross(Vector3.up, flat) * input.x, 1);
             var horizontal = Vector3.ProjectOnPlane(player.Velocity, Vector3.up);
             if (grounded)

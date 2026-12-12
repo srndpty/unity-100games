@@ -103,6 +103,30 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator PressAndReleaseQueuedTogetherStillMoveDuringTheirTicks()
+        {
+            using var keyboard = new TestKeyboard();
+            yield return SceneManager.LoadSceneAsync("GateRelay");
+            var game = Object.FindAnyObjectByType<PortalGame>();
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Screen == PortalScreen.Playing);
+
+            var initial = game.PlayerPosition;
+            var now = InputState.currentTime;
+            keyboard.HoldAt(now + 0.08, Key.W);
+            keyboard.HoldAt(now + 0.135);
+            yield return WaitFor(() => InputState.currentTime > now + 0.19);
+            var distance = game.PlayerPosition.z - initial.z;
+            Assert.That(distance, Is.InRange(0.17f, 0.33f));
+            var afterRelease = game.PlayerPosition;
+            yield return WaitFor(() => InputState.currentTime > now + 0.25);
+            Assert.That(game.PlayerPosition.z, Is.EqualTo(afterRelease.z).Within(0.001f));
+        }
+
+        [UnityTest]
         public IEnumerator TwoVisibleOpeningsUseDifferentRenderTargets()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
