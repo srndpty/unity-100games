@@ -1,0 +1,82 @@
+{
+    "Product": "Scale Atelier",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "271b76a47af0470591a67a750edb465f",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-13T07:23:05.6966333Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "unitsPerMeter",
+            "Value": "4096"
+        },
+        {
+            "Key": "totalTicks",
+            "Value": "1648"
+        },
+        {
+            "Key": "grabs",
+            "Value": "14"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "e80e364841fe9947c65fd53649d063103d3449dc862679b4da7f0067f9e382bd",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-intro.jpg",
+            "Sha256": "a599cc62f10c0ffaa90374f1c3f9f8fe7de3240bafb7745561feb03291a2ecab",
+            "Note": "Tick 0, room 1"
+        },
+        {
+            "File": "02-climb-aim.jpg",
+            "Sha256": "8238f188ae99ec869f4f9e621c849d6d13a04b155c1322bbad256b79d1e1d142",
+            "Note": "Tick 3, room 1, hold Ok edge 4576 distance 36830"
+        },
+        {
+            "File": "03-climb-step.jpg",
+            "Sha256": "3cbf25892ed1aa5537b8e48870bd574b0d3e31de8b9fb9265d52657ff22b1f04",
+            "Note": "Tick 136, room 1"
+        },
+        {
+            "File": "04-window-aim.jpg",
+            "Sha256": "e9fe931340abe2aa4dda981c49dc3ee682ef6c092c4308eb65d077533e88ce11",
+            "Note": "Tick 122, room 2, hold Ok edge 4868 distance 22497"
+        },
+        {
+            "File": "05-weight-aim.jpg",
+            "Sha256": "c6694f4b124859bff7871649de1c920045a4a86450743baac0442c3fe41a3e84",
+            "Note": "Tick 3, room 3, hold Ok edge 9312 distance 47985"
+        },
+        {
+            "File": "06-weight-door.jpg",
+            "Sha256": "1d27f5ed9b640db60de9f89615ece892131dc85da6abcd636c89fbb8879ea656",
+            "Note": "Tick 88, room 3"
+        },
+        {
+            "File": "07-bridge.jpg",
+            "Sha256": "699a9af1857be1d887894fdbf86353e9204de3d19612387d66d8419039537c4c",
+            "Note": "Tick 152, room 4"
+        },
+        {
+            "File": "08-finale.jpg",
+            "Sha256": "e9edbda85b61107893171c826f51eb20c58f2c54c46581aee5fb2405eb0c7b1e",
+            "Note": "Tick 368, room 5"
+        },
+        {
+            "File": "09-result.jpg",
+            "Sha256": "fe6831015667bc4580451cd30d8bb1c85cde19bdcf59b7c2e9c91f202aa410c6",
+            "Note": "room 5"
+        }
+    ]
+}

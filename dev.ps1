@@ -290,6 +290,12 @@ function Invoke-New {
         'ProjectSettings/Packages/com.unity.learn.iet-framework'
     )
     $unneeded | ForEach-Object { Join-Path $gameDir $_ } | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
+    # 3D の作品は垂直同期を有効にする（Unity の 3D テンプレートは全品質レベルで無効）。
+    if ($Template -eq '3d') {
+        $qualityPath = Join-Path $gameDir 'ProjectSettings/QualitySettings.asset'
+        [IO.File]::WriteAllText($qualityPath, ([IO.File]::ReadAllText($qualityPath) -replace 'vSyncCount: 0', 'vSyncCount: 1'))
+    }
+
     $manifestPath = Join-Path $gameDir 'Packages/manifest.json'
     $manifest = Get-Content $manifestPath | Where-Object { $_ -notmatch '"com\.unity\.learn\.iet-framework"' }
     [IO.File]::WriteAllText($manifestPath, ($manifest -join "`n") + "`n")
