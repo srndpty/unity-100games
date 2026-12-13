@@ -366,6 +366,24 @@ namespace Game.App.Tests
             Assert.That(flow.TickYaw, Is.EqualTo(flow.Yaw), "やり直しの前に溜まった変化を後から当てない");
         }
 
+        [Test]
+        public void ListsAreExposedAsReadOnlyViews()
+        {
+            List<RoomDefinition> rooms = new() { ExitAhead() };
+            PerspectiveFlow flow = new(new(), rooms);
+            rooms[0] = RoomCatalog.Rooms[0];
+            rooms.Add(RoomCatalog.Rooms[1]);
+            Assert.That(flow.RoomCount, Is.EqualTo(1), "検証した後に渡した一覧を変えても影響しない");
+            Assert.That(flow.CurrentDefinition.Id, Is.EqualTo("exit-ahead"));
+            flow.Start(0);
+            SkipIntro(flow);
+            Assert.That(flow.Records, Is.Not.InstanceOf<RoomRecord[]>(), "記録の配列そのものを渡さない");
+            Assert.That(flow.LastResults, Is.Not.InstanceOf<List<ActionResult>>());
+            Assert.That(flow.Room!.Results, Is.Not.InstanceOf<List<ActionResult>>());
+            Assert.That(new RoutePilot(flow).Failures, Is.Not.InstanceOf<List<string>>());
+            Assert.Throws<NotSupportedException>(() => ((IList<RoomRecord>)flow.Records)[0] = new RoomRecord());
+        }
+
         private static void SkipIntro(PerspectiveFlow flow)
         {
             while (flow.Screen == PerspectiveScreen.RoomIntro)

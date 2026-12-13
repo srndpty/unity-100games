@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using TileMotion;
 
 namespace Game.Core
@@ -105,11 +106,13 @@ namespace Game.Core
         private readonly bool[] _lost;
         private readonly bool[] _doorOpen;
         private readonly List<ActionResult> _results = new();
+        private readonly ReadOnlyCollection<ActionResult> _resultsView;
         private readonly List<Box3i> _obstacles = new();
         private readonly uint _fingerprint;
 
         public PuzzleRoom(RoomDefinition definition, PerspectiveConfig config)
         {
+            _resultsView = _results.AsReadOnly();
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
             if (config == null)
             {
@@ -144,6 +147,7 @@ namespace Game.Core
 
         private PuzzleRoom(PuzzleRoom source)
         {
+            _resultsView = _results.AsReadOnly();
             Definition = source.Definition;
             _config = source._config;
             _fingerprint = source._fingerprint;
@@ -198,7 +202,7 @@ namespace Game.Core
         public int BoxCount => _boxes.Length;
 
         /// <summary>直前の Step で処理した命令の結果。</summary>
-        public IReadOnlyList<ActionResult> Results => _results;
+        public IReadOnlyList<ActionResult> Results => _resultsView;
 
         public Box3i BoxAt(int index) => _boxes[index];
 

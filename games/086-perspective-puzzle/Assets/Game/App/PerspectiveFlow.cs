@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Game.Core;
 
 namespace Game.App
@@ -71,12 +72,14 @@ namespace Game.App
         public const int UnreadResultLimit = 64;
 
         private readonly PerspectiveConfig _config;
-        private readonly IReadOnlyList<RoomDefinition> _rooms;
+        private readonly ReadOnlyCollection<RoomDefinition> _rooms;
         private readonly InputTimeline<Intent> _timeline = new();
         private readonly List<Intent> _intents = new();
         private readonly List<ActionResult> _results = new();
         private readonly List<ActionResult> _unread = new();
         private readonly RoomRecord[] _records;
+        private readonly ReadOnlyCollection<RoomRecord> _recordsView;
+        private readonly ReadOnlyCollection<ActionResult> _resultsView;
         private int _transitionTicks;
 
         public PerspectiveFlow(PerspectiveConfig config, IReadOnlyList<RoomDefinition>? rooms = null)
@@ -88,7 +91,8 @@ namespace Game.App
 
             config.ThrowIfInvalid();
             _config = config.Clone();
-            _rooms = rooms ?? RoomCatalog.Rooms;
+            // 検証した後に呼び出し側が一覧を書き換えても影響しないよう、複製して持つ。
+            _rooms = Array.AsReadOnly(new List<RoomDefinition>(rooms ?? RoomCatalog.Rooms).ToArray());
             if (_rooms.Count == 0)
             {
                 throw new ArgumentException("区画がありません。", nameof(rooms));
@@ -104,6 +108,8 @@ namespace Game.App
             }
 
             _records = new RoomRecord[_rooms.Count];
+            _recordsView = Array.AsReadOnly(_records);
+            _resultsView = _results.AsReadOnly();
             ClearRecords();
         }
 
@@ -140,9 +146,9 @@ namespace Game.App
         public int Match { get; private set; }
 
         /// <summary>直前の Tick で処理した掴む・離すの結果。</summary>
-        public IReadOnlyList<ActionResult> LastResults => _results;
+        public IReadOnlyList<ActionResult> LastResults => _resultsView;
 
-        public IReadOnlyList<RoomRecord> Records => _records;
+        public IReadOnlyList<RoomRecord> Records => _recordsView;
 
         /// <summary>上限で飛ばした Tick の数の累計（診断用）。</summary>
         public double DroppedTicks { get; private set; }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Game.Core;
 
 namespace Game.App
@@ -43,6 +44,7 @@ namespace Game.App
         private readonly PerspectiveFlow _flow;
         private readonly Func<int, IReadOnlyList<RouteStep>> _routes;
         private readonly List<string> _failures = new();
+        private readonly ReadOnlyCollection<string> _failuresView;
         private readonly List<Intent> _intents = new();
         private IReadOnlyList<RouteStep> _steps = Array.Empty<RouteStep>();
         private int _match = -1;
@@ -57,13 +59,14 @@ namespace Game.App
         {
             _flow = flow ?? throw new ArgumentNullException(nameof(flow));
             _routes = routes ?? RouteBook.For;
+            _failuresView = _failures.AsReadOnly();
         }
 
         public PerspectiveFlow Flow => _flow;
 
         public PuzzleRoom Room => _flow.Room ?? throw new InvalidOperationException("区画がありません。");
 
-        public IReadOnlyList<string> Failures => _failures;
+        public IReadOnlyList<string> Failures => _failuresView;
 
         /// <summary>送った掴む・離すの数。</summary>
         public int Sent { get; private set; }
