@@ -1,8 +1,9 @@
 # 087. ルール書換パズル（RULEWRIGHT） — 動作証跡
 
-- **画像世代**：`fb035f1b24252bd5`（JPEG 品質 85、全 10 枚、SHA-256 の重複なし）
-- **撮影記録**：[manifest.json](runs/20261213T150101Z-1b71d230/manifest.json)
-- **ビルド GUID**：`6cabf3a2b88e43bb8397b48dea21fe0d`（Unity `6000.6.9f1` / `StandaloneWindows64`）
+- **画像世代**：`fb035f1b24252bd5`（JPEG 品質 85、全 10 枚、SHA-256 の重複なし、同じビルドの 2 回の撮影で全て一致）
+- **撮影記録**：[manifest.json](runs/20261213T150754Z-2b45d992/manifest.json)
+- **ビルド GUID**：`d75cac88288d483c819c9de93a4fdf9a`（Unity `6000.6.9f1` / `StandaloneWindows64`）
+- 再撮影の一致：撮影記録 `20261213T150743Z-0a126c6f` と `20261213T150754Z-2b45d992` は同じビルド GUID で、10 枚の SHA-256 と記録した値（`level1Hash` 3237215254 など）が全て一致した（1 回目の記録は次の公開で消える）。
 - 乱数は使わない。台本（`RuleCaptureScenario`）が解答手順と決めた手を Flow に送り、Tick で進めて撮る。各場面の条件（規則が成り立った・崩れた・変身した・行き詰まった）を確かめてから撮り、成り立たなければ撮影を失敗にする。
 
 ## スクリーンショット一覧

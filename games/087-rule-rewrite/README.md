@@ -145,6 +145,8 @@ dev capture 087  # 証跡を evidence/ に撮る
 |---|---|---|
 | Core（NUnit） | `Assets/Tests/Core/` | `dev test 087`（.NET）・`dev test 087 -Unity`（Mono） |
 | App（NUnit） | `Assets/Tests/App/` | 同上 |
+| ビルド前の検証（NUnit、Editor） | `Assets/Tests/Editor/` | `dev test 087 -Unity` |
+| 実シーン（PlayMode） | `Assets/Tests/Unity/` | `dev test 087 -Unity -Mode PlayMode` |
 
 ### 題材固有のテスト
 
@@ -152,7 +154,17 @@ dev capture 087  # 証跡を evidence/ に撮る
 - **相反する規則の優先度を固定**（`ConflictPriorityTests`）：上の表の各行。`X IS Y`／`X IS Z` は文の並びを入れ替えても同じ名詞に変身する。
 - **Undo で規則状態も復元**（`UndoTests`）：規則を崩した手・変身した手・沈んだ手・行き詰まった手の Undo で、盤・規則・性質・状態が 1 手前と一致し、戻した盤から読み直した規則・求め直した性質とも一致する。乱択の 400 手を全て Undo して、通った全ての状態を逆順にたどる。
 - **10 問を解ける**（`ProductionTests`）：解答手順がちょうど最後の手で勝つ。各問の要の規則が勝った時点で成り立つ（崩れている）。**文字を動かせない盤では探索し尽くしても勝てない**（規則の書き換えを使わずには解けない）。解答手順の最終ハッシュ 0x3A194D59 が .NET と Mono で一致する。
-- **データの追加で新しい規則**（`DataTests.NewRuleWordsCanBeAddedByDataOnly`）：語データに `noun LAMP` と `prop WARD = Stop + Defeat` を足すだけで、通れない・押せる・変身できる。
+- **データの追加で新しい規則**（`DataTests.NewRuleWordsCanBeAddedByDataOnly`）：語データに `noun LAMP` と `prop WARD = Stop + Defeat` を足すだけで、通れない・押せる・変身できる。画面の規則の一覧も語データから作る（`TextsTests`）。
+
+### 画面と入力のテスト
+
+- **App**（`FlowTests`）：タイトルから全問を操縦役で解いて結果まで進む（ビルド前の検証と同じ `Playability`）。長押しの待ちと繰り返し、最後に押した向きが勝つ、画面が変わった同じフレームの押下は効かず解放は残る、フォーカス喪失、24〜144 fps と不規則な間隔で同じ結果、1 フレームの Tick の上限、一時停止、勝った後の Undo の拒否、最後の問題の結果では「次」を選べない、操縦役が当たらなかった手・結果の画面の後の最後の手を照合する、設定の範囲の境界。
+- **PlayMode**（`RulePlayModeTests`）：仮想キーボードで 5 問目を解いて結果 → 一覧 → タイトルに戻った盤が起動直後と同じ、長押しの移動と Z が離すと止まる、同じ操作の 2 キー（→ と D）の片方を離しても繰り返す、規則ができると HUD の一覧に出て文字が明るくなり Undo で戻る、溶けて行き詰まると知らせが出て Z で消える、一時停止とフォーカス喪失、一覧で別の問題を選ぶと盤と HUD が描き直される、全ての問の始めの盤で全ての駒に絵があり盤の範囲に収まる。
+- **ビルド前の検証**（`BuildCheckTests`）：製品の設定は通り、解答手順の誤り（問題の番号付き）・語データの誤り（行番号付き）・壊れた地図・範囲外の値（NaN を含む）・絵のない語を拒否する。実際に 1 問目の解答手順を壊すと、`dev build 087` が `BuildFailedException`（「問題 1: 16 手目（D）が Blocked になった」）で止まることも確かめた。
+
+## 証跡
+
+[evidence/README.md](evidence/README.md)：タイトル・遊び方・一覧・規則ができる・崩れる・変身・行き詰まり・一時停止・クリアの 10 枚。同じビルドで 2 回撮って SHA-256 が全て一致する。
 
 ## 未実装範囲
 

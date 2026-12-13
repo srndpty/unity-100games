@@ -6,7 +6,6 @@ using Game.Core;
 using Game.Unity.Evidence;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -147,9 +146,10 @@ namespace Game.Unity
         private void OnKey(InputAction.CallbackContext ctx, Key key, FlowKey flowKey)
         {
             if (_flow == null || ExternalDriver || EvidenceCapture.IsRunning) { return; }
-            if (ctx.control is not KeyControl control) { return; }
+            // 取り消し（デバイスが外れた・無効にした）は値を読まずに離したとみなす。
+            bool pressed = ctx.phase == InputActionPhase.Performed && ctx.ReadValueAsButton();
             var set = _down[(int)flowKey];
-            if (control.isPressed)
+            if (pressed)
             {
                 if (set.Add(key) && set.Count == 1) { _flow.Key(ctx.time, flowKey, true); }
             }
