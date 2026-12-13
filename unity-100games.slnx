@@ -521,6 +521,12 @@
     <Project Path="games/087-rule-rewrite/dotnet/Core.Tests/G087.Core.Tests.csproj" />
     <Project Path="games/087-rule-rewrite/dotnet/Core/G087.Core.csproj" />
   </Folder>
+  <Folder Name="/088-time-rewind/">
+    <Project Path="games/088-time-rewind/dotnet/App.Tests/G088.App.Tests.csproj" />
+    <Project Path="games/088-time-rewind/dotnet/App/G088.App.csproj" />
+    <Project Path="games/088-time-rewind/dotnet/Core.Tests/G088.Core.Tests.csproj" />
+    <Project Path="games/088-time-rewind/dotnet/Core/G088.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
