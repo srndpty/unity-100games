@@ -92,12 +92,31 @@ dev capture 087  # 証跡を evidence/ に撮る
 
 - Undo は 1 手前の盤と、その盤から導いた規則・性質の写しを戻す。やり直しも Undo で戻せる。履歴は 4,096 手まで。
 
+### 10 問（[Data/Levels.txt](Assets/Game/Data/Levels.txt)・解答手順 [Data/Solutions.txt](Assets/Game/Data/Solutions.txt)）
+
+| # | 名前 | 要の規則（勝った時点） | 解答の手数 |
+|---|---|---|---|
+| 1 | 文をつくる | `STAR IS GOAL` を作る | 18（最短） |
+| 2 | 壁の言い分 | `WALL IS SOLID` を崩す | 16（最短） |
+| 3 | 池を渡る | `CRATE IS PUSH` を作り、木箱を池に沈める | 10（最短） |
+| 4 | 熱い床 | `EMBER IS HOT` を崩す | 12（最短） |
+| 5 | 乗り換え | `CRATE IS ME` を作る | 4（最短） |
+| 6 | ゴールを運ぶ | `CRATE IS PUSH` を `CRATE IS GOAL` に替える | 14（最短） |
+| 7 | 危ない星 | `BOT IS GOAL` を作る | 11（最短） |
+| 8 | 壁を星に | `WALL IS STAR` を作る | 9（最短） |
+| 9 | 変わらないもの | `STAR IS STAR` を作ってから `CRATE IS STAR` を作る | 41（手で書いた） |
+| 10 | 総まとめ | `WALL IS SOLID` を崩し、`CRATE IS PUSH` を作って池に沈める | 39（手で書いた） |
+
+- 変わらない規則は盤の角・端に置く（押す先が盤の外になるか、押す位置に立てない）。`GOAL` は最上段に置き、縦の文の終わりに使われないようにする。
+- 探索器（`Solver`、幅優先・遊ぶときと同じ段の列）で 1〜8 問の最短手順を求めた。9・10 問は局面が 300 万を超えるので、意図した手順を手で書いた。
+- 設計中に探索器が見つけた近道：9 問目（予備の `BOT` を空き枠に押し込んで `BOT IS GOAL`）と 10 問目（角の `GOAL` を縦の文の終わりに使って `WALL IS GOAL`）。`GOAL` を最上段に移し、9 問目を作り直した。
+
 ## 設計上の選択
 
 | 層 | 内容 |
 |---|---|
 | Core | 語データ `WordBook`、問題データ `LevelBook`、盤 `Board`（変更できない駒の一覧）、規則のパーサ `RuleParser`、性質の解決 `PropertyResolver`、段の列 `TurnPipeline` と各段、1 問の進行 `Puzzle`（移動・Undo・やり直し・勝敗・ハッシュ） |
-| App | （セッション 2） |
+| App | `RuleFlow`（タイトル・遊び方・一覧・遊ぶ・一時停止・結果。キーの押下・解放に時刻を付けて 60 Hz の Tick に当てる。長押しの繰り返し、画面が変わった後の押下を捨てる、フォーカス喪失、効果音の出来事、Flow が当てた操作の記録）、`Pilot`（解答手順をキーで送り、記録で 1 手ずつ照合する操縦役）、`Playability`（ビルド前の検証：タイトルから全問を操縦役で解いて結果の画面まで進める） |
 | Unity | （セッション 3） |
 
 - 共通パッケージ：tile-motion の `StateHash`（状態のハッシュ）。
@@ -107,12 +126,14 @@ dev capture 087  # 証跡を evidence/ に撮る
 | 種類 | 場所 | 実行 |
 |---|---|---|
 | Core（NUnit） | `Assets/Tests/Core/` | `dev test 087`（.NET）・`dev test 087 -Unity`（Mono） |
+| App（NUnit） | `Assets/Tests/App/` | 同上 |
 
 ### 題材固有のテスト
 
 - **規則を壊したら即座に無効化**（`ImmediateInvalidationTests`）：`WALL IS SOLID` を崩した次の手で壁を通れる。`EMBER IS HOT` を別の ME の物が崩した同じ手に、`MELT` の BOT が EMBER に乗っても溶けない（対照：崩さなければ溶ける）。`BOT IS ME` を崩すと行き詰まる。重なった文の片方だけを崩す。
 - **相反する規則の優先度を固定**（`ConflictPriorityTests`）：上の表の各行。`X IS Y`／`X IS Z` は文の並びを入れ替えても同じ名詞に変身する。
 - **Undo で規則状態も復元**（`UndoTests`）：規則を崩した手・変身した手・沈んだ手・行き詰まった手の Undo で、盤・規則・性質・状態が 1 手前と一致し、戻した盤から読み直した規則・求め直した性質とも一致する。乱択の 400 手を全て Undo して、通った全ての状態を逆順にたどる。
+- **10 問を解ける**（`ProductionTests`）：解答手順がちょうど最後の手で勝つ。各問の要の規則が勝った時点で成り立つ（崩れている）。**文字を動かせない盤では探索し尽くしても勝てない**（規則の書き換えを使わずには解けない）。解答手順の最終ハッシュ 0x3A194D59 が .NET と Mono で一致する。
 - **データの追加で新しい規則**（`DataTests.NewRuleWordsCanBeAddedByDataOnly`）：語データに `noun LAMP` と `prop WARD = Stop + Defeat` を足すだけで、通れない・押せる・変身できる。
 
 ## 未実装範囲
