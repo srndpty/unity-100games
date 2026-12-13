@@ -509,6 +509,12 @@
     <Project Path="games/085-portal/dotnet/Core.Tests/G085.Core.Tests.csproj" />
     <Project Path="games/085-portal/dotnet/Core/G085.Core.csproj" />
   </Folder>
+  <Folder Name="/086-perspective-puzzle/">
+    <Project Path="games/086-perspective-puzzle/dotnet/App.Tests/G086.App.Tests.csproj" />
+    <Project Path="games/086-perspective-puzzle/dotnet/App/G086.App.csproj" />
+    <Project Path="games/086-perspective-puzzle/dotnet/Core.Tests/G086.Core.Tests.csproj" />
+    <Project Path="games/086-perspective-puzzle/dotnet/Core/G086.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />

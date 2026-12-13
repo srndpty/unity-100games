@@ -1,0 +1,104 @@
+.screen {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    color: rgb(246, 240, 228);
+}
+.room-panel, .hold-panel {
+    position: absolute;
+    top: 26px;
+    padding: 12px 18px;
+    background-color: rgba(34, 28, 24, 0.88);
+    border-bottom-width: 2px;
+    border-bottom-color: rgb(196, 150, 92);
+}
+.room-panel { left: 26px; max-width: 560px; }
+.hold-panel { right: 26px; }
+.room { font-size: 21px; -unity-font-style: bold; }
+.lead { font-size: 14px; margin-top: 5px; color: rgb(214, 200, 178); white-space: normal; }
+.hint {
+    font-size: 14px;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top-width: 1px;
+    border-top-color: rgb(196, 150, 92);
+    color: rgb(250, 226, 186);
+    white-space: normal;
+}
+.hold { font-size: 15px; color: rgb(246, 222, 178); }
+.reticle-shell {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: center;
+}
+.reticle {
+    width: 10px;
+    height: 10px;
+    border-width: 2px;
+    border-color: rgb(250, 244, 232);
+    border-radius: 5px;
+    background-color: rgba(40, 30, 24, 0.5);
+}
+.reticle.target { width: 18px; height: 18px; border-radius: 9px; border-color: rgb(255, 196, 108); }
+.reticle.blocked { border-color: rgb(255, 112, 96); }
+.status {
+    position: absolute;
+    bottom: 58px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 6px 16px;
+    background-color: rgba(34, 28, 24, 0.82);
+    -unity-text-align: middle-center;
+    font-size: 18px;
+}
+.keys {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 5px 14px;
+    background-color: rgba(34, 28, 24, 0.72);
+    -unity-text-align: middle-center;
+    font-size: 13px;
+    color: rgb(222, 210, 192);
+    text-shadow: 1px 1px 2px rgb(20, 14, 10);
+}
+.menu { justify-content: center; align-items: center; background-color: rgba(20, 15, 12, 0.5); }
+.card {
+    min-width: 520px;
+    padding: 28px 34px;
+    background-color: rgb(40, 32, 27);
+    border-top-width: 4px;
+    border-top-color: rgb(232, 172, 98);
+}
+.title { font-size: 46px; -unity-font-style: bold; color: rgb(252, 240, 220); }
+.description { font-size: 17px; white-space: normal; margin-top: 14px; margin-bottom: 22px; }
+.records { margin-bottom: 20px; }
+.record-row { flex-direction: row; }
+.record-cell { font-size: 16px; width: 104px; }
+.record-cell.name { width: 170px; }
+.record-row.head .record-cell { color: rgb(214, 186, 140); }
+.activate {
+    width: 206px;
+    height: 42px;
+    margin: 0;
+    font-size: 19px;
+    color: rgb(40, 26, 14);
+    background-color: rgb(238, 184, 112);
+    border-width: 0;
+}
+.activate:hover { background-color: rgb(250, 210, 150); }
+.actions { flex-direction: row; }
+.secondary {
+    width: 164px;
+    margin-left: 12px;
+    color: rgb(246, 236, 220);
+    background-color: rgb(88, 70, 56);
+}
+.secondary:hover { background-color: rgb(110, 88, 70); }

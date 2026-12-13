@@ -1,0 +1,30 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="PerspectiveHud.uss" />
+    <ui:VisualElement name="course" class="screen" picking-mode="Ignore">
+        <ui:VisualElement class="room-panel" picking-mode="Ignore">
+            <ui:Label name="room" class="room" />
+            <ui:Label name="lead" class="lead" />
+            <ui:Label name="hint" class="hint" />
+        </ui:VisualElement>
+        <ui:VisualElement class="hold-panel" picking-mode="Ignore">
+            <ui:Label name="hold" class="hold" />
+        </ui:VisualElement>
+        <ui:VisualElement class="reticle-shell" picking-mode="Ignore">
+            <ui:VisualElement name="reticle" class="reticle" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:Label name="status" class="status" />
+        <ui:Label name="keys" class="keys" />
+    </ui:VisualElement>
+    <ui:VisualElement name="menu" class="screen menu">
+        <ui:VisualElement class="card">
+            <ui:Label name="title" class="title" />
+            <ui:Label name="description" class="description" />
+            <ui:VisualElement name="records" class="records" />
+            <ui:VisualElement class="actions">
+                <ui:Button name="continue" class="activate" />
+                <ui:Button name="hint-button" text="ヒント  [H]" class="activate secondary" />
+                <ui:Button name="return-to-title" text="タイトルに戻る" class="activate secondary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
