@@ -172,6 +172,36 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator OtherKeyOfTheSameMoveWorksWhileAStaleKeyIsHeld()
+        {
+            // → を押したまま Esc で一時停止し、Enter で再開してから D を押す（PR のレビューの手順）。
+            yield return StartLevel(0);
+            int x0 = BotX();
+            _keyboard.Hold(Key.RightArrow);
+            yield return WaitUntil(() => BotX() == x0 + 1, 2f, "→ の 1 手");
+            _keyboard.Hold(Key.RightArrow, Key.Escape);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Paused, 2f, "一時停止");
+            _keyboard.Hold(Key.RightArrow);
+            yield return null;
+            _keyboard.Hold(Key.RightArrow, Key.Enter);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Play, 2f, "続ける");
+            _keyboard.Hold(Key.RightArrow);
+            int x1 = BotX();
+            yield return WaitSeconds(0.5f);
+            Assert.That(BotX(), Is.EqualTo(x1), "一時停止の前から押したままの → は再開しても繰り返さない");
+
+            _keyboard.Hold(Key.RightArrow, Key.D);
+            yield return WaitUntil(() => BotX() == x1 + 1, 2f, "→ を押したままでも D は効く");
+            _keyboard.Hold(Key.D);
+            yield return WaitUntil(() => BotX() >= x1 + 3, 3f, "→ を離しても D の長押しは続く");
+            _keyboard.Hold();
+            yield return null;
+            int stopped = BotX();
+            yield return WaitSeconds(0.5f);
+            Assert.That(BotX(), Is.EqualTo(stopped), "両方離すと止まる");
+        }
+
+        [UnityTest]
         public IEnumerator RuleChangeUpdatesHudAndTextBrightness()
         {
             yield return StartLevel(0);

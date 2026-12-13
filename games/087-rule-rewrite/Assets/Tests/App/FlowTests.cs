@@ -222,6 +222,76 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void AnotherPhysicalKeyOfTheSameMoveWorksAfterTheHeldOneWentStale()
+        {
+            // → を押したまま一時停止して再開し、→ を押したまま D を押す。D は効き、→ を離しても D の繰り返しは続く。
+            const int arrow = 0, d = 1;
+            var flow = AppLab.PlayLevel(0, AppLab.OpenField);
+            int x = AppLab.BotX(flow);
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, true, arrow);
+            AppLab.Steps(flow, 1);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x + 1));
+            Playability.Press(flow, FlowKey.Back);
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            AppLab.Steps(flow, 40);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x + 1), "一時停止の前から押したままの → は繰り返さない");
+
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, true, d);
+            AppLab.Steps(flow, 1);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x + 2), "→ を押したままでも、新しく押した D は効く");
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, false, arrow);
+            AppLab.Steps(flow, flow.Settings.RepeatDelayTicks + 1);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x + 3), "→ を離しても D の長押しは続く");
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, false, d);
+            int stopped = AppLab.BotX(flow);
+            AppLab.Steps(flow, 40);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(stopped), "両方離すと止まる");
+        }
+
+        [Test]
+        public void DuplicatePressOfTheSamePhysicalKeyDoesNotActTwice()
+        {
+            var flow = AppLab.PlayLevel(0, AppLab.OpenField);
+            int x = AppLab.BotX(flow);
+            double t = flow.TimeOf(flow.Tick + 1);
+            flow.Key(t, FlowKey.Right, true, 3);
+            flow.Key(t + 0.001, FlowKey.Right, true, 3);
+            AppLab.Steps(flow, 1);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x + 1));
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, false, 4);
+            AppLab.Steps(flow, flow.Settings.RepeatDelayTicks + 1);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x + 2), "押していない別のキーの解放は、押しているキーの長押しを止めない");
+        }
+
+        [Test]
+        public void PauseFreezesTheBoardAnimation_AndResumeContinuesFromThere()
+        {
+            var settings = new FlowSettings { SlideTicks = 6 };
+            var flow = AppLab.PlayLevel(0, AppLab.OpenField, settings);
+            Playability.Press(flow, FlowKey.Right);
+            AppLab.Steps(flow, 2);
+            float atPause = flow.SlideProgress(null);
+            Assert.That(atPause, Is.GreaterThan(0f).And.LessThan(1f));
+
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Back, true);
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Back, false);
+            AppLab.Steps(flow, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            float paused = flow.SlideProgress(null);
+            AppLab.Steps(flow, 120);
+            Assert.That(flow.SlideProgress(null), Is.EqualTo(paused), "一時停止の間は滑る演出が進まない");
+            Assert.That(flow.SlideProgress(flow.TimeOf(flow.Tick) + 0.5), Is.EqualTo(paused), "実時間を渡しても進まない");
+            Assert.That(paused, Is.LessThan(1f));
+
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.SlideProgress(null), Is.GreaterThan(paused).And.LessThan(1f), "再開すると残りから進む");
+            AppLab.Steps(flow, settings.SlideTicks);
+            Assert.That(flow.SlideProgress(null), Is.EqualTo(1f));
+        }
+
+        [Test]
         public void ReleaseInSameFrameAsScreenChangeIsKept()
         {
             var settings = new FlowSettings();

@@ -35,8 +35,6 @@ namespace Game.Unity
 
         private readonly List<InputAction> _actions = new();
 
-        // 同じ操作に割り当てた物理キーのうち、押しているもの。全て離れたときだけ解放を送る。
-        private readonly HashSet<Key>[] _down = new HashSet<Key>[8];
         private Font? _font;
         private bool _focusLost;
 
@@ -71,17 +69,21 @@ namespace Game.Unity
             var (words, levels, _) = _settings.Load();
             _flow = new RuleFlow(levels, words, _settings.Flow);
             _flow.Start(Time.realtimeSinceStartupAsDouble);
-            for (int i = 0; i < _down.Length; i++) { _down[i] = new HashSet<Key>(); }
 
             _audio?.Initialize(_settings.Volume);
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Meiryo", "MS Gothic" }, 24);
             _panel?.RegisterUIReloadCallback(OnUiReload);
 
-            foreach (var (key, flowKey) in _bindings)
+            if (_bindings.Length > RuleFlow.MaxKeySources) { throw new InvalidOperationException("キーの割り当てが Flow の上限を超えています。"); }
+
+            // 物理キーごとに番号（割り当ての順）を付けて Flow に送る。同じ操作の別のキーの押下・解放を Flow が別々に数える。
+            for (int i = 0; i < _bindings.Length; i++)
             {
+                var (key, flowKey) = _bindings[i];
+                int source = i;
                 var action = new InputAction(key.ToString(), InputActionType.PassThrough, KeyPath(key));
-                action.performed += ctx => OnKey(ctx, key, flowKey);
-                action.canceled += ctx => OnKey(ctx, key, flowKey);
+                action.performed += ctx => OnKey(ctx, source, flowKey);
+                action.canceled += ctx => OnKey(ctx, source, flowKey);
                 action.Enable();
                 _actions.Add(action);
             }
@@ -122,7 +124,6 @@ namespace Game.Unity
 
             _focusLost = true;
             _flow.FocusLost();
-            foreach (var set in _down) { set.Clear(); }
         }
 
         private void Update()
@@ -181,23 +182,16 @@ namespace Game.Unity
             stage.Show(level.Start, null, 1f, start.Rules, start.Resolution, words);
         }
 
-        private void OnKey(InputAction.CallbackContext ctx, Key key, FlowKey flowKey)
+        private void OnKey(InputAction.CallbackContext ctx, int source, FlowKey flowKey)
         {
             if (_flow == null || ExternalDriver || EvidenceCapture.IsRunning) { return; }
             // 取り消し（デバイスが外れた・無効にした）は値を読まずに離したとみなす。
             bool pressed = ctx.phase == InputActionPhase.Performed && ctx.ReadValueAsButton();
-            var set = _down[(int)flowKey];
-            if (pressed)
-            {
-                // フォーカスを失っている間の押下と、その間に起きて復帰後に届いた押下は捨てる（押していないことにする）。
-                // 解放は捨てない：押していないキーの解放は何もしない。
-                if (_focusLost || ctx.time < _focusRegainedAt) { return; }
-                if (set.Add(key) && set.Count == 1) { _flow.Key(ctx.time, flowKey, true); }
-            }
-            else if (set.Remove(key) && set.Count == 0)
-            {
-                _flow.Key(ctx.time, flowKey, false);
-            }
+
+            // フォーカスを失っている間の押下と、その間に起きて復帰後に届いた押下は捨てる（押していないことにする）。
+            // 解放は捨てない：Flow は押していないキーの解放を何もしない。重ねて届いた押下も Flow が 1 回にする。
+            if (pressed && (_focusLost || ctx.time < _focusRegainedAt)) { return; }
+            _flow.Key(ctx.time, flowKey, pressed, source);
         }
 
         /// <summary>左ボタンの押下だけを拾う（離した時は見ない：画面が変わった後の離しで次の画面のボタンを押さない）。</summary>

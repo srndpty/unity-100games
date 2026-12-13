@@ -92,7 +92,8 @@ namespace Game.App
         private const int NoClick = -1;
 
         private readonly List<Input> _queue = new();
-        private readonly bool[] _held = new bool[KeyCount];
+        // 操作ごとに、押している物理キー（入力層が付けた番号）のビット。全て離れたら操作の解放。
+        private readonly uint[] _held = new uint[KeyCount];
         private readonly bool[] _stale = new bool[KeyCount];
         private readonly List<FlowKey> _repeatOrder = new();
         private readonly List<FlowEvent> _events = new();
@@ -134,7 +135,10 @@ namespace Game.App
 
         public long Tick { get; private set; }
 
-        /// <summary>盤が最後に変わった Tick と、その直前の盤（滑る演出用）。</summary>
+        /// <summary>盤の演出の時計。一時停止の間は進まない（停止画面の後ろで滑る・消える演出が進まず、再開すると残りから進む）。</summary>
+        public long BoardTick { get; private set; }
+
+        /// <summary>盤が最後に変わった盤の時計（<see cref="BoardTick"/>）と、その直前の盤（滑る演出用）。</summary>
         public long ChangeTick { get; private set; } = long.MinValue / 2;
 
         public Board? PreviousBoard { get; private set; }
@@ -168,22 +172,24 @@ namespace Game.App
             ClearHeld();
         }
 
+        /// <summary>1 つの操作に割り当てられる物理キーの数の上限（<see cref="Key"/> の <c>source</c> は 0 以上これ未満）。</summary>
+        public const int MaxKeySources = 32;
+
         /// <summary>
-        /// キーの押下・解放。時刻の順でなくてもよい（当てるときに並べる）。溜まりすぎた押下は捨てる。
+        /// 物理キー <paramref name="source"/>（入力層が付けた番号）の押下・解放。時刻の順でなくてもよい（当てるときに並べる）。溜まりすぎた押下は捨てる。
+        /// 同じ操作の物理キーは別々に押している状態を持ち、全て離れたときに操作を離したとみなす。画面が変わって押したままのキーが
+        /// 効かなくなっても、別の物理キーの新しい押下は効く。
         /// 押下は受け取った時点の画面の版を持ち、当てる時に画面が変わっていたら効かせない（押し直すまで繰り返さない）。
         /// どのフレームで当てても同じ結果になる。解放は画面に依らず必ず当てる。
         /// </summary>
-        public void Key(double time, FlowKey key, bool down) => Key(time, key, down, ScreenVersion);
-
-        /// <summary>押した画面の版を明示する押下（先の画面の入力をまとめて予約するテスト用）。</summary>
-        public void Key(double time, FlowKey key, bool down, int screenVersion)
+        public void Key(double time, FlowKey key, bool down, int source = 0)
         {
-            if (!double.IsFinite(time)) { return; }
+            if (!double.IsFinite(time) || source < 0 || source >= MaxKeySources) { return; }
             if (down && _queue.Count >= PendingLimit) { return; }
 
             int index = _queue.Count;
             while (index > 0 && time < _queue[index - 1].Time) { index--; }
-            _queue.Insert(index, new Input(time, key, down, NoClick, screenVersion));
+            _queue.Insert(index, new Input(time, key, down, NoClick, ScreenVersion, source));
         }
 
         /// <summary>
@@ -195,7 +201,7 @@ namespace Game.App
             if (!double.IsFinite(time) || item < 0 || _queue.Count >= PendingLimit) { return; }
             int index = _queue.Count;
             while (index > 0 && time < _queue[index - 1].Time) { index--; }
-            _queue.Insert(index, new Input(time, FlowKey.Confirm, false, item, screenVersion));
+            _queue.Insert(index, new Input(time, FlowKey.Confirm, false, item, screenVersion, 0));
         }
 
         /// <summary>まだ当てていないクリックを捨てる（フォーカスを取り戻すためのクリック）。キーの入力は残す。</summary>
@@ -225,7 +231,7 @@ namespace Game.App
                 if (deadline > now) { break; }
                 Consume(deadline, skipping: false);
                 StepTick();
-                Tick++;
+                EndTick();
             }
         }
 
@@ -234,7 +240,7 @@ namespace Game.App
         {
             Consume(_origin + ((Tick + 1) / (double)FlowSettings.TickRate), skipping: false);
             StepTick();
-            Tick++;
+            EndTick();
         }
 
         /// <summary>今の Tick の時刻（入力を Tick に合わせて送るテスト・撮影用）。</summary>
@@ -244,8 +250,11 @@ namespace Game.App
         public float SlideProgress(double? now)
         {
             if (Settings.SlideTicks == 0) { return 1f; }
-            double t = now.HasValue ? ((now.Value - _origin) * FlowSettings.TickRate) : Tick;
-            double p = (t - ChangeTick) / Settings.SlideTicks;
+            // Tick の間の端数は、盤の時計が進んでいる間だけ足す。
+            double fraction = now.HasValue && Screen != FlowScreen.Paused
+                ? Math.Min(1.0, Math.Max(0.0, ((now.Value - _origin) * FlowSettings.TickRate) - Tick))
+                : 0.0;
+            double p = (BoardTick + fraction - ChangeTick) / Settings.SlideTicks;
             return p <= 0 ? 0f : p >= 1 ? 1f : (float)p;
         }
 
@@ -269,19 +278,29 @@ namespace Game.App
                 }
 
                 int k = (int)input.Key;
+                uint bit = 1u << input.Source;
                 if (!input.Down)
                 {
-                    _held[k] = false;
+                    if ((_held[k] & bit) == 0) { continue; }
+                    _held[k] &= ~bit;
+                    if (_held[k] != 0) { continue; }
                     _stale[k] = false;
                     Released(input.Key);
                     continue;
                 }
 
-                if (_held[k]) { continue; }
-                _held[k] = true;
-                bool stale = skipping || input.ScreenVersion != ScreenVersion;
-                _stale[k] = stale;
-                if (!stale) { Pressed(input.Key); }
+                if ((_held[k] & bit) != 0) { continue; }
+                bool wasHeld = _held[k] != 0;
+                _held[k] |= bit;
+                if (skipping || input.ScreenVersion != ScreenVersion)
+                {
+                    // 前の画面の押下：効かせない。この操作を他のキーで押していなければ、押し直すまで繰り返さない。
+                    if (!wasHeld) { _stale[k] = true; }
+                    continue;
+                }
+
+                _stale[k] = false;
+                Pressed(input.Key);
             }
 
             _queue.RemoveRange(0, n);
@@ -338,6 +357,12 @@ namespace Game.App
             Array.Clear(_held, 0, _held.Length);
             Array.Clear(_stale, 0, _stale.Length);
             _repeatOrder.Clear();
+        }
+
+        private void EndTick()
+        {
+            Tick++;
+            if (Screen != FlowScreen.Paused) { BoardTick++; }
         }
 
         private void StepTick()
@@ -557,7 +582,7 @@ namespace Game.App
         private void Changed(Board before, FlowEvent e)
         {
             PreviousBoard = before;
-            ChangeTick = Tick;
+            ChangeTick = BoardTick;
             _events.Add(e);
         }
 
@@ -573,20 +598,24 @@ namespace Game.App
             // 画面が変わったら、押しているキーは押し直すまで繰り返さない（次の画面で勝手に動かない）。
             for (int i = 0; i < KeyCount; i++)
             {
-                if (_held[i]) { _stale[i] = true; }
+                if (_held[i] != 0) { _stale[i] = true; }
             }
         }
 
         private readonly struct Input
         {
-            public Input(double time, FlowKey key, bool down, int clickItem, int screenVersion)
+            public Input(double time, FlowKey key, bool down, int clickItem, int screenVersion, int source)
             {
                 Time = time;
                 Key = key;
                 Down = down;
                 ClickItem = clickItem;
                 ScreenVersion = screenVersion;
+                Source = source;
             }
+
+            /// <summary>物理キーの番号（クリックは 0）。</summary>
+            public int Source { get; }
 
             public double Time { get; }
             public FlowKey Key { get; }
