@@ -22,7 +22,11 @@ namespace Game.Unity.Editor
             if (problems.Count > 0) { throw new BuildFailedException("[RuleBuildCheck] " + string.Join(" / ", problems)); }
         }
 
-        public static IReadOnlyList<string> Check(RuleSettings? settings)
+        public static IReadOnlyList<string> Check(RuleSettings? settings) =>
+            Check(settings, AssetDatabase.LoadAssetAtPath<RuleStageView>(RuleSceneBuilder.StagePrefabPath));
+
+        /// <summary>Stage を差し替えて確かめる（壊した Prefab の複製を拒否するテスト用）。</summary>
+        public static IReadOnlyList<string> Check(RuleSettings? settings, RuleStageView? stage)
         {
             if (settings == null) { return new[] { "設定アセットがありません: " + RuleSceneBuilder.SettingsPath }; }
             string? invalid = settings.Validate();
@@ -30,13 +34,13 @@ namespace Game.Unity.Editor
 
             var (words, levels, solutions) = settings.Load();
             var problems = new List<string>(Playability.Check(levels, words, solutions, settings.Flow));
-            var stage = AssetDatabase.LoadAssetAtPath<RuleStageView>(RuleSceneBuilder.StagePrefabPath);
             if (stage == null)
             {
                 problems.Add("Stage Prefab がありません: " + RuleSceneBuilder.StagePrefabPath);
             }
             else
             {
+                foreach (string broken in stage.StructureProblems()) { problems.Add("Stage Prefab: " + broken); }
                 foreach (string missing in stage.MissingSprites(words)) { problems.Add("絵がありません: " + missing); }
             }
 

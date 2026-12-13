@@ -7,6 +7,7 @@ using Game.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -16,12 +17,14 @@ namespace Game.Unity.Tests
     public sealed class RulePlayModeTests
     {
         private TestKeyboard _keyboard;
+        private Mouse _mouse;
         private RuleGame _game;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _keyboard = new TestKeyboard();
+            _mouse = InputSystem.AddDevice<Mouse>();
             yield return SceneManager.LoadSceneAsync("Rulewright", LoadSceneMode.Single);
             _game = UnityEngine.Object.FindAnyObjectByType<RuleGame>();
             Assert.That(_game, Is.Not.Null);
@@ -34,6 +37,8 @@ namespace Game.Unity.Tests
         {
             _keyboard?.Dispose();
             _keyboard = null;
+            if (_mouse != null) { InputSystem.RemoveDevice(_mouse); }
+            _mouse = null;
         }
 
         [UnityTest]
@@ -60,6 +65,75 @@ namespace Game.Unity.Tests
             yield return WaitUntil(() => Flow.Screen == FlowScreen.Title, 2f, "タイトルへ戻る");
             yield return null;
             Assert.That(Snapshot(), Is.EqualTo(startup), "遊んだ後のタイトルの盤が起動直後と同じ");
+        }
+
+        [UnityTest]
+        public IEnumerator ClickingButtonsAndCardsWorksLikeKeys()
+        {
+            yield return ClickItem(1);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.HowTo, 2f, "遊び方のボタン");
+            yield return ClickItem(0);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Title, 2f, "タイトルへ戻るボタン");
+            yield return ClickItem(0);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Select, 2f, "問題をえらぶボタン");
+            yield return ClickItem(4);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Play && Flow.LevelIndex == 4, 2f, "5 問目の札");
+
+            yield return ClickItem(-1, anywhere: true);
+            yield return WaitSeconds(0.2f);
+            Assert.That(Flow.Puzzle.Moves, Is.EqualTo(0), "遊ぶ画面のクリックは何もしない");
+
+            yield return _keyboard.Tap(Key.Escape);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Paused, 2f, "一時停止");
+            yield return ClickItem(2);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Select, 2f, "一時停止の「問題の一覧へ」");
+        }
+
+        [UnityTest]
+        public IEnumerator ClickRightAfterRegainingFocusIsIgnored()
+        {
+            _game.SendMessage("OnApplicationFocus", false);
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return ClickItem(0);
+            yield return WaitSeconds(0.3f);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title), "ウィンドウを選び直すクリックはボタンを押さない");
+            yield return ClickItem(0);
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Select, 2f, "その後のクリックは効く");
+        }
+
+        [UnityTest]
+        public IEnumerator InputWhileFocusIsLostIsIgnored()
+        {
+            yield return StartLevel(0);
+            int x = BotX();
+            _game.SendMessage("OnApplicationFocus", false);
+            yield return _keyboard.Tap(Key.RightArrow);
+            _keyboard.Hold(Key.RightArrow);
+            yield return WaitSeconds(0.6f);
+            Assert.That(BotX(), Is.EqualTo(x), "フォーカスを失っている間に押したキーは動かさず、繰り返しもしない");
+            yield return _keyboard.Tap(Key.Escape);
+            yield return WaitSeconds(0.1f);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play), "Esc も効かない");
+
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return WaitSeconds(0.3f);
+            Assert.That(BotX(), Is.EqualTo(x), "失っている間から押したままのキーは、復帰しても動かさない");
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.RightArrow);
+            yield return WaitUntil(() => BotX() == x + 1, 2f, "復帰した後に押し直したキーは効く");
+
+            // 失っている間に起きて、復帰した後に届いた押下（イベントの時刻が復帰より前）も効かない。
+            _game.SendMessage("OnApplicationFocus", false);
+            double lostAt = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            var keyboard = Keyboard.current;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.RightArrow), lostAt);
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return WaitSeconds(0.3f);
+            Assert.That(BotX(), Is.EqualTo(x + 1), "復帰より前の時刻の押下は捨てる");
         }
 
         [UnityTest]
@@ -205,6 +279,31 @@ namespace Game.Unity.Tests
         }
 
         private RuleFlow Flow => _game.Flow;
+
+        /// <summary>画面を走査して HUD の項目の上の点を探し、左ボタンを押して離す（<paramref name="anywhere"/> なら項目の外）。</summary>
+        private IEnumerator ClickItem(int item, bool anywhere = false)
+        {
+            yield return null;
+            Vector2? found = null;
+            for (int y = 4; y < Screen.height && found == null; y += 6)
+            {
+                for (int x = 4; x < Screen.width; x += 6)
+                {
+                    var p = new Vector2(x, y);
+                    if (anywhere ? _game.Hud.HitTest(p) < 0 : _game.Hud.HitTest(p) == item)
+                    {
+                        found = p;
+                        break;
+                    }
+                }
+            }
+
+            Assert.That(found.HasValue, Is.True, $"項目 {item} が画面にない");
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = found.Value }.WithButton(MouseButton.Left));
+            yield return null;
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = found.Value });
+            yield return null;
+        }
 
         // 撮影と同じく、滑る演出を Tick で終えてから補間なしで描く。
         private void Settle()

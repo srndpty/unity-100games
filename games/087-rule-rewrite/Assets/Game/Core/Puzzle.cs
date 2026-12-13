@@ -109,7 +109,10 @@ namespace Game.Core
             return true;
         }
 
-        /// <summary>以後の動きを決める状態（盤・状態・手数・履歴の深さ）のハッシュ。</summary>
+        /// <summary>
+        /// 以後の動きを決める状態（盤・状態・手数・履歴の盤の並び）のハッシュ。履歴は深さだけでなく中身も混ぜる
+        /// （右 → 左と下 → 上は今の盤も深さも同じだが、Undo の行き先が違う）。撮影とテストでだけ呼ぶので、毎回全ての履歴を読む。
+        /// </summary>
         public uint Hash()
         {
             var h = new StateHash(_current.Board.Hash());
@@ -117,6 +120,7 @@ namespace Game.Core
             h.Mix(Moves);
             h.Mix(Undos);
             h.Mix(_history.Count);
+            foreach (var state in _history) { h.Mix(state.Board.Hash()); }
             h.Mix(Level.Index);
             return h.Value;
         }

@@ -54,6 +54,8 @@ namespace Game.App.Tests
         }
 
         public static int BotX(RuleFlow flow) => flow.Puzzle!.Board.Pieces.First(p => !p.Glyph.IsText).X;
+
+        public static int BotY(RuleFlow flow) => flow.Puzzle!.Board.Pieces.First(p => !p.Glyph.IsText).Y;
     }
 
     public sealed class FlowTests
@@ -145,6 +147,80 @@ namespace Game.App.Tests
             Assert.That(AppLab.BotX(flow), Is.EqualTo(x0 + 1), "押し直すと動く");
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void PressRightAfterScreenChangeDoesNotActWhicheverFrameAppliesIt(bool splitFrames)
+        {
+            // 一覧で Enter を押した 1 ms 後に右を押す。右が次の Tick に属し、次のフレームまで列に残っても、残らなくても動かない。
+            var flow = AppLab.Flow(AppLab.OpenField);
+            Playability.Press(flow, FlowKey.Confirm);
+            double t = flow.TimeOf(flow.Tick + 1);
+            flow.Key(t, FlowKey.Confirm, true);
+            flow.Key(t + 0.001, FlowKey.Right, true);
+            if (splitFrames)
+            {
+                flow.Advance(t + 0.005);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "最初のフレームで問題が始まる");
+            }
+
+            flow.Advance(t + 0.022);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            int x0 = AppLab.BotX(flow);
+            Assert.That(flow.Puzzle!.Moves, Is.EqualTo(0), "一覧で押した右は動かさない");
+            AppLab.Steps(flow, 60);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x0), "押し直すまで繰り返さない");
+
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, false);
+            AppLab.Steps(flow, 1);
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Right, true);
+            AppLab.Steps(flow, 1);
+            Assert.That(AppLab.BotX(flow), Is.EqualTo(x0 + 1), "始まった問題で押し直した右は効く");
+        }
+
+        [Test]
+        public void SplittingFramesAcrossAScreenChangeGivesTheSameState()
+        {
+            uint? expected = null;
+            foreach (double[] frames in new[] { new[] { 0.022 }, new[] { 0.005, 0.022 }, new[] { 0.0005, 0.0015, 0.016, 0.022 } })
+            {
+                var flow = AppLab.Flow(AppLab.OpenField);
+                Playability.Press(flow, FlowKey.Confirm);
+                double t = flow.TimeOf(flow.Tick + 1);
+                flow.Key(t, FlowKey.Confirm, true);
+                flow.Key(t + 0.001, FlowKey.Right, true);
+                flow.Key(t + 0.002, FlowKey.Confirm, false);
+                foreach (double f in frames) { flow.Advance(t + f); }
+                flow.Advance(t + 1);
+                uint hash = flow.Puzzle!.Hash();
+                expected ??= hash;
+                Assert.That(hash, Is.EqualTo(expected), string.Join(",", frames));
+                Assert.That(flow.Puzzle.Moves, Is.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public void ReleaseOfAKeyPressedOnAnEarlierScreenIsAlwaysApplied()
+        {
+            var flow = AppLab.PlayLevel(0, AppLab.OpenField);
+            int pausedVersion = flow.ScreenVersion + 1;
+            double t = flow.TimeOf(flow.Tick + 1);
+            flow.Key(t, FlowKey.Back, true);
+            flow.Key(t, FlowKey.Back, false);
+            flow.Key(t + 0.001, FlowKey.Up, true);
+            AppLab.Steps(flow, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(pausedVersion));
+
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "上は一時停止の前に押したので、メニューを動かさず「続ける」のまま");
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Up, false);
+            AppLab.Steps(flow, 1);
+            int y = AppLab.BotY(flow);
+            flow.Key(flow.TimeOf(flow.Tick + 1), FlowKey.Up, true);
+            AppLab.Steps(flow, 1);
+            Assert.That(AppLab.BotY(flow), Is.EqualTo(y - 1), "前の画面の押下の解放を当てたので、次の押下は新しい押下として効く");
+        }
+
         [Test]
         public void ReleaseInSameFrameAsScreenChangeIsKept()
         {
@@ -190,8 +266,18 @@ namespace Game.App.Tests
                     (t0 + 1.5, FlowKey.Right, true), (t0 + 2.9, FlowKey.Right, false),
                     (t0 + 3.0, FlowKey.Undo, true), (t0 + 3.05, FlowKey.Undo, false),
                 };
-                foreach (var (time, key, down) in keys) { flow.Key(time, key, down); }
-                for (double now = 0; now < 4; now += 1 / fps) { flow.Advance(now); }
+                // 実際の入力と同じく、そのフレームまでに起きたキーだけを Advance の前に渡す。
+                int next = 0;
+                for (double now = 0; now < 4; now += 1 / fps)
+                {
+                    while (next < keys.Length && keys[next].Item1 <= now)
+                    {
+                        var (time, key, down) = keys[next++];
+                        flow.Key(time, key, down);
+                    }
+
+                    flow.Advance(now);
+                }
 
                 uint hash = flow.Puzzle!.Hash();
                 expected ??= hash;
@@ -348,6 +434,102 @@ namespace Game.App.Tests
             Assert.That(flow.TakeEvents(), Is.EqualTo(new[] { FlowEvent.Moved, FlowEvent.Moved }));
             Playability.Press(flow, FlowKey.Up);
             Assert.That(flow.TakeEvents(), Is.EqualTo(new[] { FlowEvent.Moved, FlowEvent.RulesChanged }), "CRATE IS PUSH ができた");
+        }
+    }
+}
+
+namespace Game.App.Tests
+{
+    public sealed class ClickTests
+    {
+        private static void Click(RuleFlow flow, int item, int? version = null)
+        {
+            flow.Click(flow.TimeOf(flow.Tick + 1), version ?? flow.ScreenVersion, item);
+            flow.StepOneTick();
+        }
+
+        [Test]
+        public void ClickingTitleButtonsOpensSelectAndHowTo()
+        {
+            var flow = AppLab.Flow();
+            Click(flow, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.HowTo));
+            Click(flow, 0);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title), "遊び方の「タイトルへ戻る」");
+            Click(flow, 0);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+        }
+
+        [Test]
+        public void ClickingACardStartsThatLevel()
+        {
+            var flow = AppLab.Flow();
+            Click(flow, 0);
+            Click(flow, 6);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.LevelIndex, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void ClickPressedOnAnEarlierScreenIsDropped()
+        {
+            var flow = AppLab.Flow();
+            int titleVersion = flow.ScreenVersion;
+            double t = flow.TimeOf(flow.Tick + 1);
+            flow.Key(t, FlowKey.Confirm, true);
+            flow.Key(t, FlowKey.Confirm, false);
+            flow.Click(t + 0.001, titleVersion, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select), "タイトルで押したクリックは、Enter で移った一覧の 2 枚目の札にならない");
+            Assert.That(flow.Cursor, Is.EqualTo(0));
+
+            Click(flow, 3, titleVersion);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select), "古い版のクリックは後の Tick でも捨てる");
+        }
+
+        [Test]
+        public void ClicksDuringPlayAndOutOfRangeDoNothing()
+        {
+            var flow = AppLab.PlayLevel(0, AppLab.OpenField);
+            var board = flow.Puzzle!.Board;
+            Click(flow, 0);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Puzzle.Board, Is.SameAs(board));
+
+            Playability.Press(flow, FlowKey.Back);
+            Click(flow, RuleFlow.PauseItems);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Click(flow, 2);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select), "一時停止の「問題の一覧へ」");
+        }
+
+        [Test]
+        public void LastResultNextButtonIsNotClickable_OtherButtonsAre()
+        {
+            var flow = AppLab.PlayLevel(9);
+            var pilot = new Pilot(flow, AppLab.Solutions.Moves[9]);
+            while (pilot.SendNext(flow.TimeOf(flow.Tick + 1))) { flow.StepOneTick(); }
+            AppLab.Steps(flow, flow.Settings.WinDelayTicks + 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Click(flow, 0);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result), "最後の問題の「次の問題へ」は押せない");
+            Click(flow, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.LevelIndex, Is.EqualTo(9), "もう一度");
+        }
+
+        [Test]
+        public void DroppingPendingClicksKeepsKeys()
+        {
+            var flow = AppLab.Flow();
+            double t = flow.TimeOf(flow.Tick + 1);
+            flow.Click(t, flow.ScreenVersion, 1);
+            flow.Key(t, FlowKey.Down, true);
+            flow.Key(t, FlowKey.Down, false);
+            flow.DropPendingClicks();
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Cursor, Is.EqualTo(1), "キーは残る");
         }
     }
 }

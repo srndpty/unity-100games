@@ -71,6 +71,76 @@ namespace Game.Unity.Editor.Tests
             Assert.That(RuleBuildCheck.Check(_settings), Is.Not.Empty);
         }
 
+        private static RuleStageView BrokenStage(Action<SerializedObject> breakIt)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<RuleStageView>(RuleSceneBuilder.StagePrefabPath);
+            Assert.That(prefab, Is.Not.Null);
+            var copy = Object.Instantiate(prefab);
+            var serialized = new SerializedObject(copy);
+            breakIt(serialized);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return copy;
+        }
+
+        private System.Collections.Generic.IReadOnlyList<string> CheckWith(Action<SerializedObject> breakIt)
+        {
+            var copy = BrokenStage(breakIt);
+            try { return RuleBuildCheck.Check(_settings, copy); }
+            finally { Object.DestroyImmediate(copy.gameObject); }
+        }
+
+        [Test]
+        public void UnbrokenStageCopyPasses() => Assert.That(CheckWith(_ => { }), Is.Empty);
+
+        [Test]
+        public void StageWithoutBoardRootOrFloorIsRejected()
+        {
+            var problems = CheckWith(s =>
+            {
+                s.FindProperty("_boardRoot").objectReferenceValue = null;
+                s.FindProperty("_floor").objectReferenceValue = null;
+            });
+            Assert.That(problems, Has.Member("Stage Prefab: 盤の置き場（_boardRoot）がありません"));
+            Assert.That(problems, Has.Member("Stage Prefab: 床（_floor）がありません"));
+        }
+
+        [Test]
+        public void EmptyShortOrSharedPieceSlotsAreRejected()
+        {
+            var problems = CheckWith(s =>
+            {
+                var pieces = s.FindProperty("_pieces");
+                pieces.GetArrayElementAtIndex(0).objectReferenceValue = null;
+                pieces.GetArrayElementAtIndex(2).objectReferenceValue = pieces.GetArrayElementAtIndex(1).objectReferenceValue;
+            });
+            Assert.That(problems, Has.Member("Stage Prefab: 駒の置き場 0 が空です"));
+            Assert.That(problems.Any(p => p.StartsWith("Stage Prefab: 駒の置き場 2 が他と同じ Renderer", StringComparison.Ordinal)), Is.True, string.Join(" / ", problems));
+
+            problems = CheckWith(s => s.FindProperty("_pieces").arraySize = RuleStageView.PoolSize - 1);
+            Assert.That(problems, Has.Member($"Stage Prefab: 駒の置き場が {RuleStageView.PoolSize - 1} 個（{RuleStageView.PoolSize} 個必要）"));
+        }
+
+        [Test]
+        public void DuplicateOrMismatchedSpriteKeysAreRejected()
+        {
+            // 同じ鍵を 2 つにし、後の絵を空にする：前の絵があっても描くときは後の空の絵が勝つ。
+            string first = null;
+            var problems = CheckWith(s =>
+            {
+                var keys = s.FindProperty("_spriteKeys");
+                var sprites = s.FindProperty("_sprites");
+                first = keys.GetArrayElementAtIndex(0).stringValue;
+                keys.arraySize++;
+                sprites.arraySize++;
+                keys.GetArrayElementAtIndex(keys.arraySize - 1).stringValue = first;
+                sprites.GetArrayElementAtIndex(sprites.arraySize - 1).objectReferenceValue = null;
+            });
+            Assert.That(problems, Has.Member($"Stage Prefab: 絵の鍵 {first} が重複しています"));
+
+            problems = CheckWith(s => s.FindProperty("_sprites").arraySize--);
+            Assert.That(problems.Any(p => p.StartsWith("Stage Prefab: 絵の鍵が ", StringComparison.Ordinal)), Is.True, string.Join(" / ", problems));
+        }
+
         [Test]
         public void WordWithoutSpriteIsRejected()
         {

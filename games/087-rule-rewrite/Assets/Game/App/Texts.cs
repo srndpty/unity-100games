@@ -10,11 +10,12 @@ namespace Game.App
         public const string Title = "RULEWRIGHT";
         public const string Subtitle = "言葉のブロックを押して、ルールを書き換えるパズル";
         public const string KeyGuide = "矢印・WASD 移動　Z・Backspace 戻す　R やり直す　Esc 一時停止";
-        public const string MenuGuide = "矢印で選ぶ　Enter・Space 決定　Esc 戻る";
+        public const string MenuGuide = "矢印で選ぶ　Enter・Space・クリックで決定　Esc 戻る";
         public const string Stuck = "操作できる物がありません。Z で戻すか、R でやり直してください。";
         public const string Won = "クリア！";
 
         private static readonly string[] _titleItems = { "問題をえらぶ", "遊び方" };
+        private static readonly string[] _howToItems = { "タイトルへ戻る" };
         private static readonly string[] _pauseItems = { "続ける", "はじめからやり直す", "問題の一覧へ" };
         private static readonly string[] _resultItems = { "次の問題へ", "もう一度", "問題の一覧へ" };
 
@@ -30,6 +31,7 @@ namespace Game.App
         };
 
         public static IReadOnlyList<string> TitleItems => _titleItems;
+        public static IReadOnlyList<string> HowToItems => _howToItems;
         public static IReadOnlyList<string> PauseItems => _pauseItems;
         public static IReadOnlyList<string> ResultItems => _resultItems;
         public static IReadOnlyList<string> HowTo => _howTo;

@@ -162,12 +162,26 @@ namespace Game.Core.Tests
         [Test]
         public void HashDistinguishesStatesThatLookSameButDifferInHistory()
         {
-            var a = Lab.Puzzle("b=m..", ".....", ".B...");
-            var b = Lab.Puzzle("b=m..", ".....", ".B...");
-            b.Move(Direction.Right);
-            b.Move(Direction.Left);
+            // 今の盤・手数・Undo の回数・履歴の深さが同じで、履歴の中身だけが違う 2 つ。
+            var a = Lab.Puzzle("b=m..", ".....", "..B..", ".....");
+            var b = Lab.Puzzle("b=m..", ".....", "..B..", ".....");
+            a.Move(Direction.Right);
+            a.Move(Direction.Left);
+            b.Move(Direction.Down);
+            b.Move(Direction.Up);
             Assert.That(a.Board, Is.EqualTo(b.Board));
-            Assert.That(a.Hash(), Is.Not.EqualTo(b.Hash()), "手数と履歴が違えば以後（Undo の結果）が違う");
+            Assert.That((a.Moves, a.Undos, a.HistoryCount), Is.EqualTo((b.Moves, b.Undos, b.HistoryCount)));
+            Assert.That(a.Hash(), Is.Not.EqualTo(b.Hash()), "履歴の中身が違えば以後（Undo の結果）が違う");
+
+            a.Undo();
+            b.Undo();
+            Assert.That(a.Board, Is.Not.EqualTo(b.Board), "Undo の行き先が実際に違う");
+
+            var c = Lab.Puzzle("b=m..", ".....", "..B..", ".....");
+            c.Move(Direction.Right);
+            c.Move(Direction.Left);
+            c.Undo();
+            Assert.That(c.Hash(), Is.EqualTo(a.Hash()), "同じ履歴なら同じハッシュ");
         }
     }
 }

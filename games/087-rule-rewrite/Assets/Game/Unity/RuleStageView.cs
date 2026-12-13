@@ -57,8 +57,36 @@ namespace Game.Unity
                 if (!keys.Contains(key)) { missing.Add(key); }
             }
 
-            if (_pieces.Length < PoolSize) { missing.Add($"置き場が {_pieces.Length} 個（{PoolSize} 個必要）"); }
             return missing;
+        }
+
+        /// <summary>
+        /// Prefab の組み立ての誤り（ビルド前の検証）：盤の置き場・床がない、駒の置き場が足りない・空・重複している、
+        /// 絵の鍵が重複している（後の絵が前の絵を上書きする）、鍵と絵の数が違う。
+        /// </summary>
+        public IReadOnlyList<string> StructureProblems()
+        {
+            var problems = new List<string>();
+            if (_boardRoot == null) { problems.Add("盤の置き場（_boardRoot）がありません"); }
+            if (_floor == null) { problems.Add("床（_floor）がありません"); }
+            if (_pieces.Length < PoolSize) { problems.Add($"駒の置き場が {_pieces.Length} 個（{PoolSize} 個必要）"); }
+
+            var seen = new HashSet<SpriteRenderer>();
+            for (int i = 0; i < _pieces.Length; i++)
+            {
+                var piece = _pieces[i];
+                if (piece == null) { problems.Add($"駒の置き場 {i} が空です"); }
+                else if (piece == _floor || !seen.Add(piece)) { problems.Add($"駒の置き場 {i} が他と同じ Renderer（{piece.name}）です"); }
+            }
+
+            if (_spriteKeys.Length != _sprites.Length) { problems.Add($"絵の鍵が {_spriteKeys.Length} 個、絵が {_sprites.Length} 個で数が違います"); }
+            var keys = new HashSet<string>();
+            foreach (string key in _spriteKeys)
+            {
+                if (!keys.Add(key)) { problems.Add($"絵の鍵 {key} が重複しています"); }
+            }
+
+            return problems;
         }
 
         public static IEnumerable<string> RequiredKeys(WordBook words)
@@ -109,7 +137,7 @@ namespace Game.Unity
         public void Show(Board board, Board? previous, float progress, RuleSet rules, Resolution resolution, WordBook words)
         {
             if (board == null || rules == null || resolution == null || words == null) { throw new ArgumentNullException(nameof(board)); }
-            if (_boardRoot == null || _floor == null) { return; }
+            if (_boardRoot == null || _floor == null) { throw new InvalidOperationException("Stage の盤の置き場か床がありません（ビルド前の検証で拒否する組み立て）。"); }
 
             float size = CellSize(board);
             _boardRoot.localPosition = new Vector3(BoardArea.center.x, BoardArea.center.y, 0f);

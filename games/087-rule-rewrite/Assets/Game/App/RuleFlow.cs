@@ -89,6 +89,7 @@ namespace Game.App
         public const int SelectColumns = 5;
 
         private const int KeyCount = 8;
+        private const int NoClick = -1;
 
         private readonly List<Input> _queue = new();
         private readonly bool[] _held = new bool[KeyCount];
@@ -102,7 +103,6 @@ namespace Game.App
         private int _repeatCountdown;
         private bool _repeatFresh;
         private int _winTimer = -1;
-        private int _screenVersionAtFrame;
 
         public RuleFlow(LevelBook levels, WordBook words, FlowSettings settings)
         {
@@ -168,16 +168,38 @@ namespace Game.App
             ClearHeld();
         }
 
-        /// <summary>キーの押下・解放。時刻の順でなくてもよい（当てるときに並べる）。溜まりすぎた押下は捨てる。</summary>
-        public void Key(double time, FlowKey key, bool down)
+        /// <summary>
+        /// キーの押下・解放。時刻の順でなくてもよい（当てるときに並べる）。溜まりすぎた押下は捨てる。
+        /// 押下は受け取った時点の画面の版を持ち、当てる時に画面が変わっていたら効かせない（押し直すまで繰り返さない）。
+        /// どのフレームで当てても同じ結果になる。解放は画面に依らず必ず当てる。
+        /// </summary>
+        public void Key(double time, FlowKey key, bool down) => Key(time, key, down, ScreenVersion);
+
+        /// <summary>押した画面の版を明示する押下（先の画面の入力をまとめて予約するテスト用）。</summary>
+        public void Key(double time, FlowKey key, bool down, int screenVersion)
         {
             if (!double.IsFinite(time)) { return; }
             if (down && _queue.Count >= PendingLimit) { return; }
 
             int index = _queue.Count;
             while (index > 0 && time < _queue[index - 1].Time) { index--; }
-            _queue.Insert(index, new Input(time, key, down));
+            _queue.Insert(index, new Input(time, key, down, NoClick, screenVersion));
         }
+
+        /// <summary>
+        /// 画面の項目（タイトル・遊び方・一時停止・結果のボタン、一覧の札）のクリック。押した時刻と、押した時に描かれていた
+        /// 画面の版（<see cref="ScreenVersion"/>）を渡す。当てる時に画面が変わっていたら捨てる（前の画面で押したクリックを次の画面に当てない）。
+        /// </summary>
+        public void Click(double time, int screenVersion, int item)
+        {
+            if (!double.IsFinite(time) || item < 0 || _queue.Count >= PendingLimit) { return; }
+            int index = _queue.Count;
+            while (index > 0 && time < _queue[index - 1].Time) { index--; }
+            _queue.Insert(index, new Input(time, FlowKey.Confirm, false, item, screenVersion));
+        }
+
+        /// <summary>まだ当てていないクリックを捨てる（フォーカスを取り戻すためのクリック）。キーの入力は残す。</summary>
+        public void DropPendingClicks() => _queue.RemoveAll(input => input.IsClick);
 
         /// <summary>フォーカスを失った：まだ当てていない入力と、押している状態を全て捨てる。</summary>
         public void FocusLost()
@@ -190,7 +212,6 @@ namespace Game.App
         public void Advance(double now)
         {
             if (!double.IsFinite(now)) { return; }
-            _screenVersionAtFrame = ScreenVersion;
             double due = Math.Floor(((now - _origin) * FlowSettings.TickRate) - Tick);
             if (due > FrameTickLimit)
             {
@@ -211,7 +232,6 @@ namespace Game.App
         /// <summary>撮影・テスト用：入力を当てて 1 Tick だけ進める（実時間を使わない）。</summary>
         public void StepOneTick()
         {
-            _screenVersionAtFrame = ScreenVersion;
             Consume(_origin + ((Tick + 1) / (double)FlowSettings.TickRate), skipping: false);
             StepTick();
             Tick++;
@@ -242,6 +262,12 @@ namespace Game.App
             while (n < _queue.Count && _queue[n].Time <= until)
             {
                 var input = _queue[n++];
+                if (input.IsClick)
+                {
+                    if (!skipping && input.ScreenVersion == ScreenVersion) { Clicked(input.ClickItem); }
+                    continue;
+                }
+
                 int k = (int)input.Key;
                 if (!input.Down)
                 {
@@ -253,7 +279,7 @@ namespace Game.App
 
                 if (_held[k]) { continue; }
                 _held[k] = true;
-                bool stale = skipping || ScreenVersion != _screenVersionAtFrame;
+                bool stale = skipping || input.ScreenVersion != ScreenVersion;
                 _stale[k] = stale;
                 if (!stale) { Pressed(input.Key); }
             }
@@ -262,6 +288,24 @@ namespace Game.App
         }
 
         private static bool Repeats(FlowKey key) => key != FlowKey.Confirm && key != FlowKey.Back && key != FlowKey.Restart;
+
+        /// <summary>項目のクリック：その項目にカーソルを合わせて決定する。範囲外・選べない項目は何もしない。</summary>
+        private void Clicked(int item)
+        {
+            int items = Screen switch
+            {
+                FlowScreen.Title => TitleItems,
+                FlowScreen.HowTo => 1,
+                FlowScreen.Select => Levels.Count,
+                FlowScreen.Paused => PauseItems,
+                FlowScreen.Result => ResultItems,
+                _ => 0,
+            };
+            if (item >= items) { return; }
+            if (Screen == FlowScreen.Result && item == 0 && !HasNextLevel) { return; }
+            if (Screen != FlowScreen.HowTo) { Cursor = item; }
+            Act(FlowKey.Confirm);
+        }
 
         private void Pressed(FlowKey key)
         {
@@ -318,7 +362,7 @@ namespace Game.App
             if (--_repeatCountdown > 0) { return; }
             _repeatCountdown = Settings.RepeatIntervalTicks;
             var key = _repeatOrder[_repeatOrder.Count - 1];
-            if (!_stale[(int)key] && ScreenVersion == _screenVersionAtFrame) { Act(key); }
+            if (!_stale[(int)key]) { Act(key); }
         }
 
         private void Act(FlowKey key)
@@ -535,16 +579,26 @@ namespace Game.App
 
         private readonly struct Input
         {
-            public Input(double time, FlowKey key, bool down)
+            public Input(double time, FlowKey key, bool down, int clickItem, int screenVersion)
             {
                 Time = time;
                 Key = key;
                 Down = down;
+                ClickItem = clickItem;
+                ScreenVersion = screenVersion;
             }
 
             public double Time { get; }
             public FlowKey Key { get; }
             public bool Down { get; }
+
+            /// <summary>クリックした項目の番号（キーの入力なら <see cref="NoClick"/>）。</summary>
+            public int ClickItem { get; }
+
+            /// <summary>押した時の画面の版（キーは受け取った時点、クリックは押した時に描かれていた画面）。</summary>
+            public int ScreenVersion { get; }
+
+            public bool IsClick => ClickItem != NoClick;
         }
     }
 }

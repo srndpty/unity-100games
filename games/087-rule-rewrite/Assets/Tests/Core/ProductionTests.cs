@@ -94,7 +94,7 @@ namespace Game.Core.Tests
             Assert.That(h.Value, Is.EqualTo(ExpectedHash), $"0x{h.Value:X8}");
         }
 
-        private const uint ExpectedHash = 0x3A194D59u;
+        private const uint ExpectedHash = 0x019A16A6u;
 
         [Test]
         [Explicit("最短手数を求める（重い）。問題を変えたら流して Solutions.txt と README を見直す")]

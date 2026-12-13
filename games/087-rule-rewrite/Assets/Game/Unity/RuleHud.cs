@@ -18,6 +18,9 @@ namespace Game.Unity
         public const int ReferenceWidth = 1920;
         public const int ReferenceHeight = 1080;
 
+        /// <summary>右の一覧の幅（参照解像度の px）。盤の範囲（<see cref="RuleStageView.BoardArea"/>）と 16:10 でも重ならない。</summary>
+        public const int SideWidth = 440;
+
         private static readonly Color _panel = new(0.05f, 0.05f, 0.09f, 0.88f);
         private static readonly Color _dim = new(0.02f, 0.02f, 0.05f, 0.72f);
         private static readonly Color _selected = new(0.95f, 0.78f, 0.25f, 1f);
@@ -26,6 +29,7 @@ namespace Game.Unity
         private static readonly Color _disabled = new(0.40f, 0.40f, 0.45f);
         private static readonly Color _hint = new(1f, 0.93f, 0.70f);
 
+        private readonly VisualElement _root;
         private readonly VisualElement _topBar;
         private readonly Label _levelLabel;
         private readonly Label _counterLabel;
@@ -54,12 +58,15 @@ namespace Game.Unity
         public RuleHud(VisualElement root, Font? font, int levelCount)
         {
             if (root == null) { throw new ArgumentNullException(nameof(root)); }
+            _root = root;
             root.Clear();
             if (font != null) { root.style.unityFontDefinition = FontDefinition.FromFont(font); }
             root.pickingMode = PickingMode.Ignore;
             Fill(root);
 
+            // 横は画面の両端・右端にそろえる（パネルは高さで拡縮するので、16:10〜21:9 で横の長さが変わる）。
             _topBar = Box(root, 0, 0, ReferenceWidth, 104, new Color(0, 0, 0, 0));
+            Stretch(_topBar);
             _topBar.style.flexDirection = FlexDirection.Row;
             _topBar.style.justifyContent = Justify.SpaceBetween;
             _topBar.style.alignItems = Align.Center;
@@ -68,7 +75,9 @@ namespace Game.Unity
             _levelLabel = Text(_topBar, 34, Color.white, bold: true);
             _counterLabel = Text(_topBar, 28, _muted, bold: false);
 
-            _side = Box(root, 1400, 116, 480, 860, _panel);
+            _side = Box(root, 0, 116, SideWidth, 860, _panel);
+            _side.style.left = StyleKeyword.Auto;
+            _side.style.right = 32;
             Pad(_side, 28);
             _sideHeading = Text(_side, 26, _muted, bold: true);
             _sideHeading.style.marginBottom = 16;
@@ -81,8 +90,8 @@ namespace Game.Unity
             for (int i = 0; i < levelCount; i++)
             {
                 var card = Text(_grid, 22, Color.white, bold: true);
-                card.style.width = 72;
-                card.style.height = 72;
+                card.style.width = 64;
+                card.style.height = 64;
                 card.style.marginRight = 8;
                 card.style.marginBottom = 8;
                 card.style.flexShrink = 0;
@@ -97,6 +106,7 @@ namespace Game.Unity
             _sideDetail.style.whiteSpace = WhiteSpace.Normal;
 
             _bottomBar = Box(root, 0, 984, ReferenceWidth, 96, new Color(0, 0, 0, 0));
+            Stretch(_bottomBar);
             _bottomBar.style.paddingLeft = 48;
             _bottomBar.style.paddingRight = 48;
             _bottomBar.style.justifyContent = Justify.Center;
@@ -184,6 +194,39 @@ namespace Game.Unity
             }
         }
 
+        /// <summary>最後に描いた画面の版（クリックを押した時に描かれていた画面として Flow に渡す）。</summary>
+        public int ShownVersion => _shown.Version;
+
+        /// <summary>
+        /// 画面の座標（左下が原点）の下にある項目の番号：重ねる画面のボタン、または一覧の札。なければ -1。
+        /// 当たりは UI Toolkit のイベントではなく、描いた要素の <c>worldBound</c> で決める（バッチ実行の PlayMode でも同じ経路）。
+        /// </summary>
+        public int HitTest(Vector2 screen)
+        {
+            var panel = _root.panel;
+            if (panel == null) { return -1; }
+            var point = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(screen.x, UnityEngine.Screen.height - screen.y));
+            if (_overlay.style.display != DisplayStyle.None)
+            {
+                for (int i = 0; i < _menuItems.Count; i++)
+                {
+                    if (_menuItems[i].style.display != DisplayStyle.None && _menuItems[i].worldBound.Contains(point)) { return i; }
+                }
+
+                return -1;
+            }
+
+            if (_grid.style.display != DisplayStyle.None)
+            {
+                for (int i = 0; i < _cards.Count; i++)
+                {
+                    if (_cards[i].worldBound.Contains(point)) { return i; }
+                }
+            }
+
+            return -1;
+        }
+
         public void Sync(RuleFlow flow)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
@@ -225,7 +268,7 @@ namespace Game.Unity
                     Overlay(Texts.Title, Texts.Subtitle, $"クリアした問題　{flow.ClearedCount} / {flow.Levels.Count}", Texts.TitleItems, flow.Cursor, -1, Texts.MenuGuide);
                     break;
                 case FlowScreen.HowTo:
-                    Overlay("遊び方", "ルールは盤の上の言葉で決まる", string.Join("\n\n", Texts.HowTo), Array.Empty<string>(), -1, -1, "Enter・Esc で戻る");
+                    Overlay("遊び方", "ルールは盤の上の言葉で決まる", string.Join("\n\n", Texts.HowTo), Texts.HowToItems, 0, -1, "Enter・Esc・クリックで戻る");
                     break;
                 case FlowScreen.Paused:
                     Overlay("一時停止", Texts.LevelLabel(flow.Levels.Levels[flow.LevelIndex]), string.Empty, Texts.PauseItems, flow.Cursor, -1, Texts.MenuGuide);
@@ -357,6 +400,13 @@ namespace Game.Unity
             element.style.right = 0;
             element.style.top = 0;
             element.style.bottom = 0;
+        }
+
+        private static void Stretch(VisualElement e)
+        {
+            e.style.width = StyleKeyword.Auto;
+            e.style.left = 0;
+            e.style.right = 0;
         }
 
         private static VisualElement Box(VisualElement parent, float left, float top, float width, float height, Color color)

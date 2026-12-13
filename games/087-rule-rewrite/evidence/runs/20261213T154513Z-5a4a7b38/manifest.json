@@ -2,9 +2,9 @@
     "Product": "RULEWRIGHT",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "d75cac88288d483c819c9de93a4fdf9a",
+    "BuildGuid": "3e4421e107d142aeb9c2c65cced71a99",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-13T15:07:53.7011123Z",
+    "CapturedAtUtc": "2026-12-13T15:45:12.1485033Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -16,58 +16,58 @@
         },
         {
             "Key": "level1Hash",
-            "Value": "3237215254"
+            "Value": "46585981"
         }
     ],
     "Shots": [
         {
             "File": "01-title.jpg",
-            "Sha256": "b4e473613df62665bd28726e451c8e15576fbe890e78cc581369a0e1d37e43ab",
+            "Sha256": "659c10d4639692c89fde8d4cf716547cbf1e7ba687c1dc15ffeb03d773dbd5b3",
             "Note": "タイトル（後ろは 1 問目の始めの盤）"
         },
         {
             "File": "02-howto.jpg",
-            "Sha256": "e6010b28ddc0fb09ea0c51f15348bded47feb5fd84ea2f303d23fc79f5aa84a7",
+            "Sha256": "c10e2095da29aedaa30008ce50c9565d59d5c62954c86494e664103611b6d031",
             "Note": "遊び方"
         },
         {
             "File": "03-select.jpg",
-            "Sha256": "84fb457743d66d8902269d3c0bc4bbf13dcfc7742dc7598fa4287dcf3fa21728",
+            "Sha256": "c3e8b77f146c3d81924753298a8917d1f94e7ed5837aca7145186b5c5db96c7b",
             "Note": "問題の一覧（3 問目の始めの盤を左に描く）"
         },
         {
             "File": "04-level1-start.jpg",
-            "Sha256": "f39d07cd45f5bfc837ccaa1b85d73d56f3c58c9852af706ca6ee4e78d9f99367",
+            "Sha256": "4ed7ceb0a3f4a47d4d3319a0f8d9cbd1e5c3f74b2190eb8c5085960ab324fb4f",
             "Note": "1 問目の始め（STAR IS GOAL が欠けている）"
         },
         {
             "File": "05-rule-made.jpg",
-            "Sha256": "4947ea1e6bf11b24cc81aed628df13ea97beaf5fc61dcbfcf5b3fe1cba7b6201",
+            "Sha256": "2636cb23b8109783b83c26747af7d59349e4fbb3e9d90b2ba92232236e2c3ff0",
             "Note": "GOAL を押して STAR IS GOAL ができた（文字が明るくなり、一覧に出る）"
         },
         {
             "File": "06-result.jpg",
-            "Sha256": "9735d1eb36af931c56ed54aa8b00c3192495f38f9314265fbefb2c154a175c32",
+            "Sha256": "0479d48a5fd587e7d43cdd55d22139e590b5fcd2be07ad7269062ae9a2f3708c",
             "Note": "1 問目のクリア"
         },
         {
             "File": "07-rule-broken.jpg",
-            "Sha256": "c50859a2afd5f89200f4bc96e833814c0170ad6c2f39193c705dbdc7b1c78ceb",
+            "Sha256": "09a52588e9eafe1608672e24871ca8e22eea3faab46827382372b22a464072f2",
             "Note": "WALL IS SOLID を崩した（文字が暗くなり、一覧から消える）"
         },
         {
             "File": "08-transform.jpg",
-            "Sha256": "c4e0c21a770d66b0f6f9e9766f1b0714921567894c6b64093f77e81ad2257096",
+            "Sha256": "80410c3d3b3e86f65701979c1b6e01a219f89e60adb8200d633a4619dc727ec2",
             "Note": "WALL IS STAR で壁が星に変わった"
         },
         {
             "File": "09-stuck.jpg",
-            "Sha256": "78180f8106a9331b6ab72db6414a49fe77064a740eebc53041b322f95f5c1e04",
+            "Sha256": "432cec410cf742053bc02742c4c63a05041111f8dc0569f0b02bbadbcf3a011c",
             "Note": "BOT が溶けて行き詰まった（戻すかやり直す）"
         },
         {
             "File": "10-paused.jpg",
-            "Sha256": "131c7b6453b7df345dfd86786cc2a5bcc0fdfde74894e76fa51f7556bf51456a",
+            "Sha256": "f65b783c8ba23da1b9bc558dada01d58ee47efc6defc9845f6d2fc635894545d",
             "Note": "一時停止（戻した後の盤）"
         }
     ]
