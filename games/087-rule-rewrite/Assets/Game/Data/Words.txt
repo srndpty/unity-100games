@@ -1,0 +1,21 @@
+// 語データ。1 行に 1 語。
+//   noun 名前                 … 名詞（盤の物の種類）。この並びが変身先の優先度（先が優先）にもなる。
+//   prop 名前 = 特性 + 特性   … 性質の語。コードが知る基本の特性の組を指す。
+// 基本の特性：Controlled Win Stop Push Defeat Sink Hot Melt
+// 接続語 IS はコードが持つ（予約語）。
+
+noun BOT
+noun WALL
+noun CRATE
+noun STAR
+noun POOL
+noun EMBER
+
+prop ME = Controlled
+prop GOAL = Win
+prop SOLID = Stop
+prop PUSH = Push
+prop HARM = Defeat
+prop SINK = Sink
+prop HOT = Hot
+prop MELT = Melt
