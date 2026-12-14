@@ -13,6 +13,8 @@ namespace Game.App.Tests
         private static readonly bool[] _pressOnly = { true };
         private static ChartBook? _book;
 
+        private static readonly int[] _announcedMimicBars = { 8, 12, 16, 20 };
+
         private static ChartBook Book => _book ??= ChartBook.Parse(Data("Charts.txt")).Require();
 
         public static string Data(string name, [CallerFilePath] string source = "")
@@ -24,6 +26,23 @@ namespace Game.App.Tests
         private static RhythmFlow NewFlow(int offset = 0) => new(Book, new RhythmRules(), new FlowSettings(), offset);
 
         private static int IndexOf(GameKind kind) => Book.Charts.Select(c => c.Kind).ToList().IndexOf(kind);
+
+        [Test]
+        public void 製品の譜面は全てのテンポの変わり目と手本の長さの変わり目を案内する()
+        {
+            var book = Book;
+            foreach (var chart in book.Charts)
+            {
+                foreach (var change in chart.Tempo.Changes.Where(c => c.Bar > 0))
+                {
+                    Assert.That(chart.NoteAt(change.Bar - 1), Is.Not.Null, $"{chart.Title} の {change.Bar} 小節目");
+                }
+            }
+
+            var mimic = book.Find(GameKind.Mimic)!;
+            Assert.That(mimic.Phrases.Select(p => (p.CueBar, p.Bars)), Is.EqualTo(new[] { (1, 1), (3, 1), (5, 1), (7, 1), (9, 2), (13, 1), (15, 1), (17, 2), (21, 1) }));
+            Assert.That(_announcedMimicBars.Select(mimic.NoteAt), Is.All.Not.Null);
+        }
 
         [Test]
         public void 製品の譜面は五種を1つずつ持ち_長さは40秒から60秒()

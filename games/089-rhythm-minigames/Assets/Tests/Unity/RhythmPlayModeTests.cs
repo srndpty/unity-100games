@@ -186,6 +186,75 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator MimicAnnouncesChangesOneBarAhead_AndShowsTwoRowsForTwoBarPhrases()
+        {
+            _game.ExternalDriver = true;
+            var run = Pilot.Begin(Flow, 0, PilotStyle.Exact(), AudioSettings.dspTime + 1);
+            var chart = Flow.Chart;
+            Assert.That(chart.Kind, Is.EqualTo(GameKind.Mimic));
+            var view = _game.Stage.Views.Single(v => v.Kind == GameKind.Mimic);
+
+            // 小節の真ん中（と小節の頭の直後）まで進めて描く。
+            void At(int bar, double part)
+            {
+                var from = chart.SampleAt((long)bar * Clock.StepsPerBar);
+                var to = chart.SampleAt((long)(bar + 1) * Clock.StepsPerBar);
+                run.AdvanceToSong((from + ((to - from) * part)) / Clock.SampleRate);
+                _game.Draw();
+                Assert.That(chart.BarAt(Flow.Position), Is.EqualTo(bar), $"{bar} 小節目に居る");
+            }
+
+            int Shown(string prefix) => view.GetComponentsInChildren<SpriteRenderer>(true).Count(r => r.name.StartsWith(prefix, StringComparison.Ordinal) && r.enabled);
+            Color DotColor(string name) => view.GetComponentsInChildren<SpriteRenderer>(true).Single(r => r.name == name).color;
+
+            At(7, 0.5);
+            Assert.That(_game.Hud.NoteText, Is.Null, "7 小節目は案内なし");
+            Assert.That(Shown("TeacherDot"), Is.EqualTo(MimicView.Dots), "1 小節の手本は 1 段");
+            Assert.That(Shown("PlayerDot"), Is.EqualTo(MimicView.Dots));
+
+            At(8, 0.02);
+            Assert.That(_game.Hud.NoteText, Is.EqualTo(chart.NoteAt(8)), "2 小節の手本の直前の小節で案内する");
+            Assert.That(_game.Hud.NoteText, Does.Contain("2 小節"));
+            At(8, 0.95);
+            Assert.That(_game.Hud.NoteText, Is.EqualTo(chart.NoteAt(8)));
+
+            At(10, 0.6);
+            Assert.That(_game.Hud.NoteText, Is.Null, "手本が始まったら消える");
+            Assert.That(Shown("TeacherDot"), Is.EqualTo(MimicView.Dots * 2), "2 小節の手本は 2 段");
+            Assert.That(Shown("PlayerDot"), Is.EqualTo(MimicView.Dots * 2));
+            var accent = RhythmPalette.Accent(GameKind.Mimic);
+            foreach (var cue in chart.Cues.Where(c => c.Step / Clock.StepsPerBar is 9 or 10))
+            {
+                var row = (int)(cue.Step / Clock.StepsPerBar) - 9;
+                Assert.That(DotColor(MimicView.TeacherDot(MimicView.Dot(row, cue.Step))), Is.EqualTo(cue.Sample <= Flow.Position ? accent : RhythmPalette.Dim), $"{row + 1} 段目の {cue.Step % 16} の合図");
+            }
+
+            At(12, 0.5);
+            Assert.That(_game.Hud.NoteText, Is.EqualTo(chart.NoteAt(12)), "テンポアップの直前の小節で案内する");
+            Assert.That(_game.Hud.NoteText, Does.Contain("テンポアップ"));
+            Assert.That(Shown("TeacherDot"), Is.EqualTo(MimicView.Dots * 2), "真似ている間も 2 段");
+            foreach (var target in chart.Targets.Where(t => t.Step / Clock.StepsPerBar == 11))
+            {
+                Assert.That(DotColor(MimicView.PlayerDot(MimicView.Dot(0, target.Step))), Is.EqualTo(RhythmPalette.Of(Grade.Good)), $"1 段目（11 小節目）の {target.Step % 16} の判定");
+                Assert.That(chart.Cues.Any(c => c.Step == target.Step - (2 * Clock.StepsPerBar)), Is.True, "2 小節前の手本と同じ位置");
+            }
+
+            At(13, 0.5);
+            Assert.That(_game.Hud.NoteText, Is.Null);
+            Assert.That(Shown("TeacherDot"), Is.EqualTo(MimicView.Dots), "1 小節に戻る");
+
+            // 一時停止の間は案内を出さない。
+            At(16, 0.5);
+            Assert.That(_game.Hud.NoteText, Is.EqualTo(chart.NoteAt(16)));
+            var now = run.Now;
+            Pilot.Tap(Flow, FlowKey.Back, ref now);
+            _game.Draw();
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(_game.Hud.NoteText, Is.Null);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ApplyingTheMeasuredOffsetIsSaved_AndShownOnTheTitle()
         {
             // 曲を最後まで遊ぶのは操縦役（60 ms 遅れて押す人）で時刻を進め、結果の画面からは実際のキーで操作する。

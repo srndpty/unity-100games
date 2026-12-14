@@ -39,6 +39,7 @@ namespace Game.Unity
         private readonly Label _offset;
         private readonly Label _judgement;
         private readonly Label _countIn;
+        private readonly Label _note;
         private readonly VisualElement _bottomBar;
         private readonly Label _guide;
         private readonly VisualElement _overlay;
@@ -48,8 +49,8 @@ namespace Game.Unity
         private readonly List<Label> _menuItems = new();
         private readonly Label _overlayFooter;
 
-        private (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error, TapSound Sound) _shown =
-            (-1, -1, -1, int.MinValue, -1, -1, -1, -2, false, false, -1, string.Empty, null, TapSound.OnPress);
+        private (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error, TapSound Sound, string? Note) _shown =
+            (-1, -1, -1, int.MinValue, -1, -1, -1, -2, false, false, -1, string.Empty, null, TapSound.OnPress, null);
 
         public RhythmHud(VisualElement root, Font? font)
         {
@@ -84,6 +85,16 @@ namespace Game.Unity
             _countIn.style.right = 0;
             _countIn.style.top = 480;
             _countIn.style.unityTextAlign = TextAnchor.MiddleCenter;
+
+            // 切り替わりの前の案内（譜面の note）。その小節の間だけ出す。
+            _note = Text(root, 34, _selected, bold: true);
+            _note.style.position = Position.Absolute;
+            _note.style.left = 0;
+            _note.style.right = 0;
+            _note.style.top = 850;
+            _note.style.height = 72;
+            _note.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _note.style.backgroundColor = new Color(0f, 0f, 0f, 0.55f);
 
             _bottomBar = Bar(root, top: false);
             _guide = Text(_bottomBar, 24, _muted, bold: false);
@@ -180,9 +191,10 @@ namespace Game.Unity
             var last = playing ? LastJudged(performance!, flow.Position) : -1;
             var measuring = flow.Screen == FlowScreen.Measure;
             var counting = (measuring || (playing && flow.Screen == FlowScreen.Play)) && flow.Position < 0;
-            (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error, TapSound Sound) key =
+            var note = playing && flow.Screen == FlowScreen.Play ? NoteOf(performance!.Chart, flow.Position) : null;
+            (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error, TapSound Sound, string? Note) key =
                 ((int)flow.Screen, flow.ScreenVersion, flow.Cursor, flow.Offset, flow.Round, performance?.Score.Determined ?? -1,
-                performance?.Score.Strays ?? -1, last, counting, flow.CanApply, measuring ? flow.TapCount : -1, flow.EntryText, flow.EntryError, flow.TapSound);
+                performance?.Score.Strays ?? -1, last, counting, flow.CanApply, measuring ? flow.TapCount : -1, flow.EntryText, flow.EntryError, flow.TapSound, note);
             if (key == _shown) { return; }
             _shown = key;
 
@@ -190,6 +202,8 @@ namespace Game.Unity
             Show(_bottomBar, playing || measuring);
             Show(_judgement, playing && flow.Screen == FlowScreen.Play);
             Show(_countIn, key.Counting);
+            Show(_note, note != null);
+            _note.text = note ?? string.Empty;
             if (playing) { SyncPlay(flow, performance!, last); }
             if (measuring) { SyncMeasure(flow); }
 
@@ -230,6 +244,12 @@ namespace Game.Unity
                     break;
             }
         }
+
+        /// <summary>表示の位置 <paramref name="position"/> の小節に出す案内（なければ null）。</summary>
+        public static string? NoteOf(Chart chart, long position) => position < 0 ? null : chart.NoteAt(chart.BarAt(position));
+
+        /// <summary>今出している案内（テスト用。出していなければ null）。</summary>
+        public string? NoteText => _note.style.display.value == DisplayStyle.None ? null : _note.text;
 
         private void SyncMeasure(RhythmFlow flow)
         {

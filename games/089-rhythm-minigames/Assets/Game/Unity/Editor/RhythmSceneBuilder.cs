@@ -167,12 +167,17 @@ namespace Game.Unity.Editor
             var root = kit.Group(parent, "Mimic", Vector2.zero);
             Bird(kit, root, "Teacher", new Vector2(-4f, -1.4f), new Color(0.98f, 0.62f, 0.30f), false);
             Bird(kit, root, "Player", new Vector2(4f, -1.4f), new Color(0.96f, 0.96f, 0.92f), true);
-            for (var i = 0; i < MimicView.Dots; i++)
+            for (var row = 0; row < MimicView.Rows; row++)
             {
-                var x = (i - 7.5f) * 0.32f;
-                var size = i % 4 == 0 ? 0.24f : 0.16f;
-                kit.Part(root, "TeacherDot" + i, Shape.Circle, new Vector2(-4f + x, 1.9f), new Vector2(size, size), RhythmPalette.Dim, 2);
-                kit.Part(root, "PlayerDot" + i, Shape.Circle, new Vector2(4f + x, 1.9f), new Vector2(size, size), RhythmPalette.Dim, 2);
+                for (var i = 0; i < MimicView.Dots; i++)
+                {
+                    var x = (i - 7.5f) * 0.32f;
+                    var y = 1.9f - (row * 0.4f);
+                    var size = i % 4 == 0 ? 0.24f : 0.16f;
+                    var n = (row * MimicView.Dots) + i;
+                    kit.Part(root, "TeacherDot" + n, Shape.Circle, new Vector2(-4f + x, y), new Vector2(size, size), RhythmPalette.Dim, 2);
+                    kit.Part(root, "PlayerDot" + n, Shape.Circle, new Vector2(4f + x, y), new Vector2(size, size), RhythmPalette.Dim, 2);
+                }
             }
 
             return root.gameObject.AddComponent<MimicView>();
@@ -256,7 +261,7 @@ namespace Game.Unity.Editor
             var pendulum = kit.Group(root, "Pendulum", new Vector2(0, 2.7f));
             kit.Part(pendulum, "Rod", Shape.Square, new Vector2(0, -1.3f), new Vector2(0.1f, 2.6f), new Color(0.85f, 0.80f, 0.70f), 1);
             kit.Part(pendulum, "Bob", Shape.Circle, new Vector2(0, -2.6f), new Vector2(0.6f, 0.6f), RhythmPalette.Accent(GameKind.Offbeat), 2);
-            kit.Part(root, "Drum", Shape.Circle, new Vector2(0, -3.3f), new Vector2(3f, 1.2f), new Color(0.75f, 0.30f, 0.25f), 0);
+            kit.Part(root, "Drum", Shape.Circle, new Vector2(0, -2.55f), new Vector2(3f, 0.9f), new Color(0.75f, 0.30f, 0.25f), 0);
             kit.Part(root, "LeftPalm", Shape.Circle, new Vector2(-1.7f, -1.4f), new Vector2(0.9f, 1.3f), new Color(1f, 0.82f, 0.66f), 1);
             kit.Part(root, "RightPalm", Shape.Circle, new Vector2(1.7f, -1.4f), new Vector2(0.9f, 1.3f), new Color(1f, 0.82f, 0.66f), 1);
             var shade = kit.Part(root, "Shade", Shape.Square, Vector2.zero, new Vector2(20f, 11f), new Color(0f, 0f, 0f, 0.5f), 4);

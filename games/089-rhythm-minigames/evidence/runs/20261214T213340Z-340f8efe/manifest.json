@@ -2,9 +2,9 @@
     "Product": "BEAT POCKET",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "f47b0631d31e4bbda986b97b73316c45",
+    "BuildGuid": "e06f115bc46b43de9488271d16c8bba1",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-14T21:05:30.0795147Z",
+    "CapturedAtUtc": "2026-12-14T21:33:38.9490132Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -69,8 +69,18 @@
             "Note": "まねっこ　位置 434880 サンプル"
         },
         {
+            "File": "17-mimic-note.jpg",
+            "Sha256": "6b28646a1ecd5748b7d0e21914f2a4edd7ba10173945c40c2092fcd218f1be13",
+            "Note": "まねっこ：2 小節の手本の前の小節の案内"
+        },
+        {
+            "File": "18-mimic-two-bars.jpg",
+            "Sha256": "fc71599c2c40179fc971eb8e3e82c4889460c630085620d5814ee39119bed0e2",
+            "Note": "まねっこ：2 小節の手本を 2 段で出し、次のテンポアップを案内"
+        },
+        {
             "File": "05-result.jpg",
-            "Sha256": "82f946de1ad8f87972c6b26a8e9a9d7e28a323a8ff2b994d5191360616c8ed21",
+            "Sha256": "a48a32e0aff0e6dfd4dfc818c01cc827a46b4a03b3f6c77af78b3a463ad0b91b",
             "Note": "まねっこの結果（打鍵のずれ・配信の遅れ）"
         },
         {
@@ -90,12 +100,12 @@
         },
         {
             "File": "09-offbeat-rest.jpg",
-            "Sha256": "f7e4c02dc93c7ec114fb812d8817069fb10bcbd89152ec615ca1c47921309f43",
+            "Sha256": "c10bd7f4c16bad1c9370f6ff4f477c782d9e6b3ac0eba2373cda7b8075118407",
             "Note": "うらはく　位置 1344000 サンプル"
         },
         {
             "File": "10-paused.jpg",
-            "Sha256": "33aac34d318f4bba4bee956aec2070f6d962cbf9775960c399077c1c45ea06ea",
+            "Sha256": "4c507be129925569e8aac742846ca365133cb2046296b59d92ab9875528e266b",
             "Note": "一時停止"
         },
         {
@@ -110,12 +120,12 @@
         },
         {
             "File": "13-measure.jpg",
-            "Sha256": "fc2644130073f8aa19c06708b68aba6bff96bb2c8548979f4380a17426ceb70b",
+            "Sha256": "44f999709cae8c5b4bf6969efe98587afcd29223e0c45931bd947b4530cbd586",
             "Note": "ずれ測定　位置 379200 サンプル"
         },
         {
             "File": "14-measured.jpg",
-            "Sha256": "eca6317a135ab9b2cc0a3aeb6fcceb4d2c75fefedc960699f9975a1efdc0a733",
+            "Sha256": "35c7d748d77950fcb6d145032aa35aa2df275475182d11dbd0d3525bea02510c",
             "Note": "ずれ測定の結果"
         },
         {

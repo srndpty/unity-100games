@@ -8,11 +8,18 @@ namespace Game.Core
     /// <summary>
     /// 譜面集（Data/Charts.txt）。<c>game</c> から <c>end</c> までが 1 ゲーム。
     /// 誤りは止めずに全て集め、行番号付きで返す。
+    /// テンポの変わる小節と、まねっこの手本の長さが変わる組には、直前の小節に案内（<c>note</c>）を要る。
     /// </summary>
     public sealed class ChartBook
     {
         public const int MinBars = 4;
         public const int MaxBars = 64;
+
+        /// <summary>案内の文の最大の長さ（HUD の 1 行に収まる長さ）。</summary>
+        public const int MaxNoteLength = 40;
+
+        /// <summary>まねっこの手本の組の最大の小節数。</summary>
+        public const int MaxPhraseBars = 2;
 
         private ChartBook(Chart[] charts) => Charts = Array.AsReadOnly(charts);
 
@@ -134,7 +141,7 @@ namespace Game.Core
         /// <summary>種類ごとに、対象に使える文字・合図に使える文字・合図が対象の何ステップ前にあるか。</summary>
         private static (TargetKind[] Hits, TargetKind[] Cues, int[] Lead) RuleOf(GameKind kind) => kind switch
         {
-            GameKind.Mimic => (new[] { TargetKind.Tap }, new[] { TargetKind.Tap }, new[] { 16, 32 }),
+            GameKind.Mimic => (new[] { TargetKind.Tap }, new[] { TargetKind.Tap }, Array.Empty<int>()), // 前の位置は手本の組で決まる（CheckPhrases）
             GameKind.Hold => (new[] { TargetKind.Tap, TargetKind.Release }, new[] { TargetKind.Tap }, new[] { 4 }),
             GameKind.Side => (new[] { TargetKind.Left, TargetKind.Right }, new[] { TargetKind.Left, TargetKind.Right }, new[] { 4 }),
             GameKind.Pose => (
@@ -149,6 +156,7 @@ namespace Game.Core
             private readonly List<(int Line, int Bar, int Bpm)> _tempo = new();
             private readonly List<(int Line, int Bar, int Count)> _rests = new();
             private readonly List<(int Line, int Bar, string Row, bool Cue)> _rows = new();
+            private readonly List<(int Line, int Bar, string Text)> _notes = new();
             private readonly bool _valid;
             private string? _title;
             private int _bars;
@@ -205,6 +213,17 @@ namespace Game.Core
                         }
 
                         _rests.Add((line, from, count));
+                        return;
+                    case "note":
+                        if (words.Length < 3 || !DataText.TryInt(words[1], out var noteBar))
+                        {
+                            errors.Add(new DataError(line, "note には小節と案内の文を書きます。"));
+                            return;
+                        }
+
+                        var text = string.Join(" ", words, 2, words.Length - 2);
+                        if (text.Length > MaxNoteLength) { errors.Add(new DataError(line, $"note の文は {MaxNoteLength} 文字までです（{text.Length} 文字）。")); return; }
+                        _notes.Add((line, noteBar, text));
                         return;
                     case "cue":
                     case "hit":
@@ -269,14 +288,23 @@ namespace Game.Core
                 }
 
                 if (errors.Count == before && hits.Count == 0) { errors.Add(new DataError(Line, "対象がありません。")); }
-                if (errors.Count == before) { CheckRule(rule.Lead, cues, hits, errors); }
+                if (errors.Count == before)
+                {
+                    if (Kind == GameKind.Mimic) { CheckPhrases(cues, hits, errors); }
+                    else { CheckRule(rule.Lead, cues, hits, errors); }
+                }
+
+                var notes = ReadNotes(errors);
+                if (errors.Count == before) { CheckAnnounced(changes, cues, notes, errors); }
                 if (errors.Count != before || !_valid || changes == null) { return null; }
 
                 var cueList = new List<(long, TargetKind)>();
                 foreach (var pair in cues) { cueList.Add((pair.Key, pair.Value.Kind)); }
                 var hitList = new List<(long, TargetKind)>();
                 foreach (var pair in hits) { hitList.Add((pair.Key, pair.Value.Kind)); }
-                return new Chart(Kind, _title!, _bars, new TempoMap(changes), rest, cueList, hitList);
+                var noteList = new List<ChartNote>();
+                foreach (var pair in notes) { noteList.Add(new ChartNote(pair.Key, pair.Value)); }
+                return new Chart(Kind, _title!, _bars, new TempoMap(changes), rest, cueList, hitList, noteList);
             }
 
             private List<TempoChange>? ReadTempo(List<DataError> errors)
@@ -298,6 +326,128 @@ namespace Game.Core
                 }
 
                 return ok ? changes : null;
+            }
+
+            private SortedDictionary<int, string> ReadNotes(List<DataError> errors)
+            {
+                var notes = new SortedDictionary<int, string>();
+                foreach (var (line, bar, text) in _notes)
+                {
+                    if (bar < 0 || bar >= _bars) { errors.Add(new DataError(line, $"note の小節 {bar} は範囲外です（0〜{_bars - 1}）。")); continue; }
+                    if (notes.ContainsKey(bar)) { errors.Add(new DataError(line, $"{bar} 小節目の note が 2 回あります。")); continue; }
+                    notes[bar] = text;
+                }
+
+                return notes;
+            }
+
+            /// <summary>テンポの変わる小節と、手本の長さが変わる組の最初の小節には、直前の小節に案内が要る。</summary>
+            private void CheckAnnounced(
+                List<TempoChange>? changes, SortedDictionary<long, (int Line, TargetKind Kind)> cues,
+                SortedDictionary<int, string> notes, List<DataError> errors)
+            {
+                foreach (var change in changes ?? new List<TempoChange>())
+                {
+                    if (change.Bar > 0 && !notes.ContainsKey(change.Bar - 1))
+                    {
+                        errors.Add(new DataError(LineOfTempo(change.Bar), $"{change.Bar} 小節目でテンポが変わるので、{change.Bar - 1} 小節目に note（案内）を書きます。"));
+                    }
+                }
+
+                if (Kind != GameKind.Mimic) { return; }
+
+                var previous = 1;
+                foreach (var phrase in Chart.CueRuns(CueBars(cues)))
+                {
+                    if (phrase.Bars != previous && !notes.ContainsKey(phrase.CueBar - 1))
+                    {
+                        errors.Add(new DataError(LineOfCue(phrase.CueBar), $"{phrase.CueBar} 小節目から手本が {phrase.Bars} 小節になるので、{phrase.CueBar - 1} 小節目に note（案内）を書きます。"));
+                    }
+
+                    previous = phrase.Bars;
+                }
+            }
+
+            /// <summary>
+            /// まねっこ：続けて合図のある小節を 1 組の手本（1〜2 小節）とし、続く同じ小節数で同じ位置を押す。
+            /// 押す小節は手本の小節をそのまま写したものだけ。
+            /// </summary>
+            private void CheckPhrases(
+                SortedDictionary<long, (int Line, TargetKind Kind)> cues, SortedDictionary<long, (int Line, TargetKind Kind)> hits, List<DataError> errors)
+            {
+                var covered = new HashSet<long>();
+                var cueBars = CueBars(cues);
+                foreach (var phrase in Chart.CueRuns(cueBars))
+                {
+                    if (phrase.Bars > MaxPhraseBars)
+                    {
+                        errors.Add(new DataError(LineOfCue(phrase.CueBar), $"手本は {MaxPhraseBars} 小節までです（{phrase.CueBar} 小節目から {phrase.Bars} 小節）。"));
+                        continue;
+                    }
+
+                    var shift = (long)phrase.Bars * Clock.StepsPerBar;
+                    for (var bar = phrase.HitBar; bar < phrase.HitBar + phrase.Bars; bar++)
+                    {
+                        if (bar < cueBars.Length && cueBars[bar]) { errors.Add(new DataError(LineOfCue(bar), $"{bar} 小節目は {phrase.CueBar} 小節目からの手本を真似る小節なので合図を置けません。")); }
+                    }
+
+                    var from = (long)phrase.CueBar * Clock.StepsPerBar;
+                    for (var step = from; step < from + shift; step++)
+                    {
+                        var hasCue = cues.ContainsKey(step);
+                        var hasHit = hits.TryGetValue(step + shift, out var hit);
+                        if (hasHit) { covered.Add(step + shift); }
+                        if (hasCue && !hasHit) { errors.Add(new DataError(cues[step].Line, $"{Where(step)} の合図に対応する対象がありません（{phrase.Bars} 小節後）。")); }
+                        if (!hasCue && hasHit) { errors.Add(new DataError(hit.Line, $"{Where(step + shift)} の対象の前に合図がありません（{phrase.Bars} 小節前）。")); }
+                    }
+                }
+
+                foreach (var pair in hits)
+                {
+                    if (!covered.Contains(pair.Key) && !IsReported(pair.Key, cueBars))
+                    {
+                        errors.Add(new DataError(pair.Value.Line, $"{Where(pair.Key)} の対象の前に合図がありません。"));
+                    }
+                }
+            }
+
+            /// <summary>手本の組の写し先にあって既に報告した対象か。</summary>
+            private static bool IsReported(long step, bool[] cueBars)
+            {
+                var bar = (int)(step / Clock.StepsPerBar);
+                foreach (var phrase in Chart.CueRuns(cueBars))
+                {
+                    if (phrase.Bars <= MaxPhraseBars && bar >= phrase.HitBar && bar < phrase.HitBar + phrase.Bars) { return true; }
+                }
+
+                return false;
+            }
+
+            private bool[] CueBars(SortedDictionary<long, (int Line, TargetKind Kind)> cues)
+            {
+                var bars = new bool[_bars];
+                foreach (var pair in cues) { bars[pair.Key / Clock.StepsPerBar] = true; }
+                return bars;
+            }
+
+            private int LineOfTempo(int bar)
+            {
+                foreach (var t in _tempo)
+                {
+                    if (t.Bar == bar) { return t.Line; }
+                }
+
+                return Line;
+            }
+
+            private int LineOfCue(int bar)
+            {
+                foreach (var row in _rows)
+                {
+                    if (row.Cue && row.Bar == bar) { return row.Line; }
+                }
+
+                return Line;
             }
 
             private bool[] ReadRests(List<DataError> errors)

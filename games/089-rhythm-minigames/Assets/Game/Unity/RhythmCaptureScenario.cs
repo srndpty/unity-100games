@@ -52,6 +52,17 @@ namespace Game.Unity
             Expect(flow.Performance!.Score.GradeOf(6) != Grade.None, "まねっこの 7 つ目が判定済み");
             Draw(game);
             await capture.ShootAsync("04-mimic", Note(flow));
+
+            // まねっこ：2 小節の手本の直前の案内と、2 段の点でテンポアップを案内している小節（17・18 はここで撮る）。
+            SongBar(mimic, 8, 0.5);
+            Draw(game);
+            Expect(game.Hud!.NoteText == mimic.NoteAt(8) && mimic.NoteAt(8) != null, "8 小節目の案内");
+            await capture.ShootAsync("17-mimic-note", "まねっこ：2 小節の手本の前の小節の案内");
+            SongBar(mimic, 12, 0.6);
+            Draw(game);
+            Expect(game.Hud.NoteText == mimic.NoteAt(12) && mimic.NoteAt(12) != null, "12 小節目の案内");
+            Expect(mimic.Phrases[mimic.PhraseAt(12)].Bars == 2, "12 小節目は 2 小節の手本を真似ている");
+            await capture.ShootAsync("18-mimic-two-bars", "まねっこ：2 小節の手本を 2 段で出し、次のテンポアップを案内");
             _run!.Finish();
             _now = _run.Now;
             Draw(game);
@@ -160,6 +171,14 @@ namespace Game.Unity
         {
             _run!.AdvanceToSong(seconds);
             _now = _run.Now;
+        }
+
+        /// <summary>演奏を <paramref name="bar"/> 小節目の割合 <paramref name="part"/> の位置まで進める。</summary>
+        private void SongBar(Chart chart, int bar, double part)
+        {
+            var from = chart.SampleAt((long)bar * Clock.StepsPerBar);
+            var to = chart.SampleAt((long)(bar + 1) * Clock.StepsPerBar);
+            Song(Seconds(from + (long)((to - from) * part)));
         }
 
         private static int Index(RhythmFlow flow, GameKind kind)

@@ -69,16 +69,51 @@ namespace Game.Core
         public int Partner { get; }
     }
 
+    /// <summary>切り替わりの前に出す案内。<see cref="Bar"/> 小節目の間（その小節の頭から次の小節の頭まで）表示する。</summary>
+    public readonly struct ChartNote
+    {
+        public ChartNote(int bar, string text)
+        {
+            Bar = bar;
+            Text = text;
+        }
+
+        public int Bar { get; }
+        public string Text { get; }
+    }
+
+    /// <summary>
+    /// まねっこの手本の組：<see cref="CueBar"/> 小節目から <see cref="Bars"/> 小節の手本を聞き、
+    /// 続く <see cref="Bars"/> 小節で同じ位置を押す。
+    /// </summary>
+    public readonly struct Phrase
+    {
+        public Phrase(int cueBar, int bars)
+        {
+            CueBar = cueBar;
+            Bars = bars;
+        }
+
+        public int CueBar { get; }
+        public int Bars { get; }
+
+        /// <summary>押す側の最初の小節。</summary>
+        public int HitBar => CueBar + Bars;
+    }
+
     /// <summary>1 ゲームの譜面。検証済みの値だけを持ち、変更できない。</summary>
     public sealed class Chart
     {
         private readonly bool[] _rest;
         private readonly bool[] _barHasCue;
         private readonly bool[] _barHasTarget;
+        private readonly long[] _barStart;
+        private readonly string?[] _noteAt;
 
         internal Chart(
             GameKind kind, string title, int bars, TempoMap tempo, bool[] rest,
-            IReadOnlyList<(long Step, TargetKind Kind)> cues, IReadOnlyList<(long Step, TargetKind Kind)> targets)
+            IReadOnlyList<(long Step, TargetKind Kind)> cues, IReadOnlyList<(long Step, TargetKind Kind)> targets,
+            IReadOnlyList<ChartNote>? notes = null)
         {
             Kind = kind;
             Title = title;
@@ -88,6 +123,23 @@ namespace Game.Core
             _barHasCue = new bool[bars];
             _barHasTarget = new bool[bars];
             Length = tempo.SampleAt((long)bars * Clock.StepsPerBar);
+            _barStart = new long[bars];
+            for (var bar = 0; bar < bars; bar++) { _barStart[bar] = tempo.SampleAt((long)bar * Clock.StepsPerBar); }
+            _noteAt = new string?[bars];
+            var noteList = new List<ChartNote>();
+            foreach (var note in notes ?? Array.Empty<ChartNote>())
+            {
+                if (note.Bar < 0 || note.Bar >= bars || _noteAt[note.Bar] != null || string.IsNullOrWhiteSpace(note.Text))
+                {
+                    throw new ArgumentException($"案内は小節ごとに 1 つ、範囲内で空でない文にします（{note.Bar} 小節目）。", nameof(notes));
+                }
+
+                _noteAt[note.Bar] = note.Text;
+                noteList.Add(note);
+            }
+
+            noteList.Sort((a, b) => a.Bar.CompareTo(b.Bar));
+            Notes = Array.AsReadOnly(noteList.ToArray());
 
             var cueList = new Cue[cues.Count];
             for (var i = 0; i < cues.Count; i++)
@@ -119,6 +171,7 @@ namespace Game.Core
 
             Cues = Array.AsReadOnly(cueList);
             Targets = Array.AsReadOnly(targetList);
+            Phrases = Array.AsReadOnly(kind == GameKind.Mimic ? CueRuns(_barHasCue) : Array.Empty<Phrase>());
             Events = Array.AsReadOnly(BuildEvents());
         }
 
@@ -133,6 +186,12 @@ namespace Game.Core
         public ReadOnlyCollection<Cue> Cues { get; }
         public ReadOnlyCollection<Target> Targets { get; }
 
+        /// <summary>切り替わりの前の案内（小節の順）。</summary>
+        public ReadOnlyCollection<ChartNote> Notes { get; }
+
+        /// <summary>まねっこの手本の組（続けて合図のある小節を 1 組とする）。他のゲームでは空。</summary>
+        public ReadOnlyCollection<Phrase> Phrases { get; }
+
         /// <summary>サンプル順のイベント。最後は <see cref="TimelineKind.End"/>。</summary>
         public ReadOnlyCollection<TimelineEvent> Events { get; }
 
@@ -143,6 +202,51 @@ namespace Game.Core
         public bool BarHasTarget(int bar) => bar >= 0 && bar < Bars && _barHasTarget[bar];
 
         public long SampleAt(long step) => Tempo.SampleAt(step);
+
+        /// <summary>サンプル <paramref name="sample"/> を含む小節の番号。始まる前は -1、終わりの後は最後の小節。</summary>
+        public int BarAt(long sample)
+        {
+            if (sample < 0) { return -1; }
+
+            var lo = 0;
+            var hi = Bars - 1;
+            while (lo < hi)
+            {
+                var mid = (lo + hi + 1) / 2;
+                if (_barStart[mid] <= sample) { lo = mid; }
+                else { hi = mid - 1; }
+            }
+
+            return lo;
+        }
+
+        /// <summary><paramref name="bar"/> 小節目に出す案内（なければ null）。</summary>
+        public string? NoteAt(int bar) => bar >= 0 && bar < Bars ? _noteAt[bar] : null;
+
+        /// <summary><paramref name="bar"/> 小節目までに始まった最後の手本の組の番号（なければ -1）。</summary>
+        public int PhraseAt(int bar)
+        {
+            for (var i = Phrases.Count - 1; i >= 0; i--)
+            {
+                if (Phrases[i].CueBar <= bar) { return i; }
+            }
+
+            return -1;
+        }
+
+        internal static Phrase[] CueRuns(bool[] barHasCue)
+        {
+            var runs = new List<Phrase>();
+            for (var bar = 0; bar < barHasCue.Length; bar++)
+            {
+                if (!barHasCue[bar]) { continue; }
+                var start = bar;
+                while (bar + 1 < barHasCue.Length && barHasCue[bar + 1]) { bar++; }
+                runs.Add(new Phrase(start, bar - start + 1));
+            }
+
+            return runs.ToArray();
+        }
 
         private TimelineEvent[] BuildEvents()
         {

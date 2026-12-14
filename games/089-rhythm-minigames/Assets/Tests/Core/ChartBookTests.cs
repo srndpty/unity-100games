@@ -79,7 +79,7 @@ namespace Game.Core.Tests
         [Test]
         public void 裏拍の対象は拍の裏だけで_合図の行は書けない()
         {
-            AssertError(Lab.OffbeatText.Replace("hit 3 ..x...x.........", "hit 3 x.....x.........", StringComparison.Ordinal), 9, "拍の裏");
+            AssertError(Lab.OffbeatText.Replace("hit 3 ..x...x.........", "hit 3 x.....x.........", StringComparison.Ordinal), 10, "拍の裏");
             AssertError(Lab.OffbeatText.Replace("rest 2 1\n", "rest 2 1\ncue 1 ..x.............\n", StringComparison.Ordinal), 7, "合図の行");
         }
 
@@ -92,16 +92,78 @@ namespace Game.Core.Tests
             AssertError(Lab.HoldText.Replace("hit 1 x.......r...x...", "hit 1 x..r........x...", StringComparison.Ordinal), 6, "1〜3 拍後");
         }
 
+        private const string TwoBars =
+            "game mimic\ntitle 二\nbars 8\ntempo 0 120\nnote 0 次は 2 小節\n" +
+            "cue 1 x...x...........\ncue 2 ..x.....x.......\nhit 3 x...x...........\nhit 4 ..x.....x.......\nend\n";
+
         [Test]
-        public void 真似るは1小節か2小節前の合図を受け付ける()
+        public void 真似るは続けて合図のある小節を1組の手本にし_同じ小節数の後に写して押す()
         {
-            // 4 小節目の 15 文字目は、2 小節前（2 小節目の 15 文字目）の合図だけで受け付ける。
-            var noCue = Lab.MimicText.Replace("hit 4 x.......x.......", "hit 4 x.......x.....x.", StringComparison.Ordinal);
-            AssertError(noCue, 9, "前に合図");
-            var twoBars = noCue.Replace("end\n", "cue 2 ..............x.\nend\n", StringComparison.Ordinal);
-            Assert.That(ChartBook.Parse(twoBars).Errors, Is.Empty, string.Join("\n", ChartBook.Parse(twoBars).Errors));
-            var chart = Lab.Parse(twoBars);
-            Assert.That(chart.Targets.Count, Is.EqualTo(7));
+            var chart = Lab.Parse(TwoBars);
+            Assert.That(chart.Phrases.Select(p => (p.CueBar, p.Bars)), Is.EqualTo(new[] { (1, 2) }));
+            Assert.That(chart.Phrases[0].HitBar, Is.EqualTo(3));
+            Assert.That(chart.PhraseAt(0), Is.EqualTo(-1));
+            Assert.That(Enumerable.Range(1, 7).Select(chart.PhraseAt), Is.All.EqualTo(0));
+            Assert.That(Lab.Chart(GameKind.Mimic).Phrases.Select(p => (p.CueBar, p.Bars)), Is.EqualTo(new[] { (1, 1), (3, 1) }));
+            Assert.That(Lab.Chart(GameKind.Pose).Phrases, Is.Empty, "まねっこだけ");
+
+            // 写し先の違い・写し先の外の対象・3 小節の手本・真似る小節の合図を拒否する。
+            AssertError(TwoBars.Replace("hit 4 ..x.....x.......", "hit 4 ..x.....x.....x.", StringComparison.Ordinal), 9, "前に合図がありません（2 小節前）");
+            AssertError(TwoBars.Replace("hit 3 x...x...........", "hit 3 x...............", StringComparison.Ordinal), 6, "対応する対象がありません（2 小節後）");
+            AssertError(TwoBars.Replace("end\n", "hit 6 x...............\nend\n", StringComparison.Ordinal), 10, "前に合図がありません。");
+            AssertError(TwoBars.Replace("cue 2 ..x.....x.......\n", "cue 2 ..x.....x.......\ncue 3 x...............\n", StringComparison.Ordinal), 6, "2 小節まで");
+            AssertError(
+                TwoBars.Replace("hit 3 x...x...........\nhit 4 ..x.....x.......\n", "hit 2 x...x...........\n", StringComparison.Ordinal), 8,
+                "前に合図がありません");
+        }
+
+        [Test]
+        public void テンポの変わる小節と手本の長さが変わる組には直前の小節に案内が要る()
+        {
+            AssertError(Lab.MimicText.Replace("note 2 速くなる\n", string.Empty, StringComparison.Ordinal), 5, "2 小節目に note");
+            AssertError(Lab.MimicText.Replace("note 2 速くなる", "note 1 速くなる", StringComparison.Ordinal), 5, "2 小節目に note");
+            AssertError(TwoBars.Replace("note 0 次は 2 小節\n", string.Empty, StringComparison.Ordinal), 5, "手本が 2 小節になるので、0 小節目に note");
+
+            // 1 小節に戻る組にも要る。2 小節の組が続くなら要らない。
+            var back = TwoBars.Replace("bars 8", "bars 10", StringComparison.Ordinal)
+                .Replace("end\n", "cue 6 x...............\nhit 7 x...............\nend\n", StringComparison.Ordinal);
+            AssertError(back, 10, "手本が 1 小節になるので、5 小節目に note");
+            var announced = back.Replace("cue 6", "note 5 1 小節に戻る\ncue 6", StringComparison.Ordinal);
+            Assert.That(ChartBook.Parse(announced).Errors, Is.Empty, string.Join("\n", ChartBook.Parse(announced).Errors));
+            Assert.That(Lab.Parse(announced).Phrases.Select(p => (p.CueBar, p.Bars)), Is.EqualTo(new[] { (1, 2), (6, 1) }));
+        }
+
+        [TestCase("note 2 速くなる", "note 9 速くなる", "範囲外")]
+        [TestCase("note 2 速くなる", "note 2 速くなる\nnote 2 もう一度", "2 回")]
+        [TestCase("note 2 速くなる", "note 2", "小節と案内の文")]
+        [TestCase("note 2 速くなる", "note x 速くなる", "小節と案内の文")]
+        public void 案内の誤りを行番号付きで拒否する(string from, string to, string message)
+        {
+            var text = Lab.MimicText.Replace(from, to, StringComparison.Ordinal);
+            var result = ChartBook.Parse(text);
+            Assert.That(result.Errors.Any(e => e.Message.Contains(message, StringComparison.Ordinal)), Is.True, string.Join("\n", result.Errors));
+            AssertError(Lab.MimicText.Replace("note 2 速くなる", "note 2 " + new string('あ', ChartBook.MaxNoteLength + 1), StringComparison.Ordinal), 6, "40 文字まで");
+            Assert.That(ChartBook.Parse(Lab.MimicText.Replace("note 2 速くなる", "note 2 " + new string('あ', ChartBook.MaxNoteLength), StringComparison.Ordinal)).Ok, Is.True);
+        }
+
+        [Test]
+        public void 案内は小節で引き_小節は位置から決まる()
+        {
+            var chart = Lab.Chart(GameKind.Mimic);
+            Assert.That(chart.Notes.Select(n => (n.Bar, n.Text)), Is.EqualTo(new[] { (2, "速くなる") }));
+            Assert.That(chart.NoteAt(2), Is.EqualTo("速くなる"));
+            Assert.That(chart.NoteAt(1), Is.Null);
+            Assert.That(chart.NoteAt(-1), Is.Null);
+            Assert.That(chart.NoteAt(chart.Bars), Is.Null);
+            Assert.That(chart.BarAt(-1), Is.EqualTo(-1));
+            for (var bar = 0; bar < chart.Bars; bar++)
+            {
+                var start = chart.SampleAt((long)bar * Clock.StepsPerBar);
+                Assert.That(chart.BarAt(start), Is.EqualTo(bar), $"{bar} 小節目の頭");
+                if (bar > 0) { Assert.That(chart.BarAt(start - 1), Is.EqualTo(bar - 1), $"{bar} 小節目の頭の 1 サンプル前"); }
+            }
+
+            Assert.That(chart.BarAt(chart.Length + 100), Is.EqualTo(chart.Bars - 1));
         }
 
         [Test]
