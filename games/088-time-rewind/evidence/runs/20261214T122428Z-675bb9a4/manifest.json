@@ -1,0 +1,107 @@
+{
+    "Product": "BACKTICK",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "ac24a7e8d5aa46ea946d689b68b68190",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-14T12:24:27.3148498Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "levels",
+            "Value": "5"
+        },
+        {
+            "Key": "level1Hash",
+            "Value": "2447303030"
+        },
+        {
+            "Key": "audit1",
+            "Value": "OK 行 134・進む 79・巻き戻し 54・巻き戻しの一致 54・免疫の一致 134"
+        },
+        {
+            "Key": "audit2",
+            "Value": "OK 行 500・進む 301・巻き戻し 198・巻き戻しの一致 198・免疫の一致 500"
+        },
+        {
+            "Key": "audit3",
+            "Value": "OK 行 670・進む 389・巻き戻し 280・巻き戻しの一致 280・免疫の一致 670"
+        },
+        {
+            "Key": "audit4",
+            "Value": "OK 行 374・進む 197・巻き戻し 176・巻き戻しの一致 176・免疫の一致 374"
+        },
+        {
+            "Key": "audit5",
+            "Value": "OK 行 886・進む 479・巻き戻し 406・巻き戻しの一致 406・免疫の一致 886"
+        },
+        {
+            "Key": "totalWorldTicks",
+            "Value": "611"
+        },
+        {
+            "Key": "totalRewoundTicks",
+            "Value": "834"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "948079abd95122c6d2175e773693f25f7d4b30e9f913714b3fbbd78506a550b4",
+            "Note": "タイトル（後ろは 1 問目の始め）"
+        },
+        {
+            "File": "02-howto.jpg",
+            "Sha256": "96a904d1b4e1a300c269aa537047931eb1485f01db1d76ac6bb2ba93edcef76b",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03-select.jpg",
+            "Sha256": "d4965aca726482044689371baee44222ba6abc0648e3e9b7c650d227b47bbdf0",
+            "Note": "問題の一覧（後ろは 3 問目の始め）"
+        },
+        {
+            "File": "04-level1-start.jpg",
+            "Sha256": "2fe41d3686421dc779c2ee0100074123f91585c57d616e06632b26c3d82f3ec9",
+            "Note": "1 問目の始め"
+        },
+        {
+            "File": "05-green-pressed.jpg",
+            "Sha256": "df4ae82cd1ad5cd113f5e9b2d7a1994929a8ed8b577cc4dd70a2820301294acd",
+            "Note": "穴の底で緑のスイッチを押した（ゴールの扉が開くが、穴からは登れない）"
+        },
+        {
+            "File": "06-rewinding.jpg",
+            "Sha256": "2d02b7dab8140bdf66864ba0b844d7ec9628a30367efacb1cdecf9784e0c1271",
+            "Note": "巻き戻し中（時限物は青く、緑のスイッチとゴールは色を保つ）"
+        },
+        {
+            "File": "07-result.jpg",
+            "Sha256": "e8393e23d42ba259da87366a7d9f299eaa82dad5906a422a3cd0dd3cdbb6bdc6",
+            "Note": "1 問目のクリア（時間・巻き戻した Tick・やり直し）"
+        },
+        {
+            "File": "08-history-end.jpg",
+            "Sha256": "9c9f6d78002091c355ef9cab9d9cb3c7ff5543b462b553fffad85282408db069",
+            "Note": "これ以上戻れない（緑の足場は進み続ける）"
+        },
+        {
+            "File": "09-fallen.jpg",
+            "Sha256": "4ea7a148e52aaedaa03c34447dc92235cb5d35ae267d11f9cc410f27ba25123c",
+            "Note": "敵に触れて倒れた（時間が止まり、巻き戻すかやり直すかを選ぶ）"
+        },
+        {
+            "File": "10-door-open.jpg",
+            "Sha256": "8c8df471446e97d3b0e5e9dceabcb10bb0255837042ae15e74cb0fb34dac5bd7",
+            "Note": "時限スイッチで扉が開いた（巻き戻すと閉じる）"
+        },
+        {
+            "File": "11-paused.jpg",
+            "Sha256": "b72dac08c5abe4ac3978c25cfbffffcdb327d485a9d1c73739d4f226cfbd0ad2",
+            "Note": "一時停止"
+        }
+    ]
+}

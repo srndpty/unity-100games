@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3812de0d1829f8d4898c3d6664e0598f, type: 3}
+  m_Name: RewindSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.RewindSettings
+  Rules:
+    MoveSpeed: 32
+    GroundAccel: 6
+    AirAccel: 4
+    GroundDecel: 8
+    AirDecel: 3
+    Gravity: 4
+    MaxFallSpeed: 96
+    JumpSpeed: 80
+    JumpCutSpeed: 24
+    CoyoteTicks: 6
+    JumpBufferTicks: 6
+    CrumbleTicks: 30
+    DoorOpenTicks: 180
+    HistoryCapacity: 3600
+    RewindSpeed: 1
+  RepeatDelayTicks: 14
+  RepeatIntervalTicks: 7
+  WinDelayTicks: 45
+  Volume: 0.3
+  Levels: {fileID: 4900000, guid: c514452d05487654d9bc1ab5bdda9f83, type: 3}
+  Solutions: {fileID: 4900000, guid: 7eeb0a54a60d55d428689af03557e73c, type: 3}
