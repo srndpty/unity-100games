@@ -2,9 +2,9 @@
     "Product": "BEAT POCKET",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "3552baec390248c19f444a0254b71039",
+    "BuildGuid": "1a122fbfdcad4ca98b3b1db4fc8f804c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-14T17:52:11.6478846Z",
+    "CapturedAtUtc": "2026-12-14T20:31:52.3840738Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -21,6 +21,18 @@
         {
             "Key": "mimicPercent",
             "Value": "100"
+        },
+        {
+            "Key": "mimicTapOffset",
+            "Value": "48 件 平均 -3.9 ms 中央値 -3.5 ms 標準偏差 +15.2 ms はやい 0 おそい 0"
+        },
+        {
+            "Key": "mimicDispatchLag",
+            "Value": "最大 +22.0 ms・p95 +10.0 ms（171 件）"
+        },
+        {
+            "Key": "lateTapOffset",
+            "Value": "40 件 平均 +60.0 ms 中央値 +60.0 ms 標準偏差 0.0 ms はやい 0 おそい 40"
         },
         {
             "Key": "calibratedOffsetMs",

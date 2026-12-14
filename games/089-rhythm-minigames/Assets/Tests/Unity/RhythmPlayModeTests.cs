@@ -1,0 +1,309 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Game.App;
+using Game.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Game.Unity.Tests
+{
+    /// <summary>
+    /// 実シーンを読み、仮想キーボードと実際の DSP 時計で遊ぶ。DSP の時刻・フレームの間隔は実行ごとに違うので、
+    /// 判定は「良か可」、位置の照合はバッファの大きさの範囲で確かめる。曲の途中・終わりを見るテストは操縦役で時刻を直接進める。
+    /// </summary>
+    public sealed class RhythmPlayModeTests
+    {
+        private TestKeyboard _keyboard;
+        private RhythmGame _game;
+        private int _previousOffset;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _previousOffset = PlayerPrefs.GetInt(RhythmGame.OffsetKey, int.MinValue);
+            PlayerPrefs.SetInt(RhythmGame.OffsetKey, 0);
+            _keyboard = new TestKeyboard();
+            yield return SceneManager.LoadSceneAsync("BeatPocket", LoadSceneMode.Single);
+            _game = UnityEngine.Object.FindAnyObjectByType<RhythmGame>();
+            Assert.That(_game, Is.Not.Null);
+            yield return WaitUntil(() => _game.IsHudReady, 5f, "HUD がつながる");
+            yield return null;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _keyboard?.Dispose();
+            _keyboard = null;
+            if (_previousOffset == int.MinValue) { PlayerPrefs.DeleteKey(RhythmGame.OffsetKey); }
+            else { PlayerPrefs.SetInt(RhythmGame.OffsetKey, _previousOffset); }
+        }
+
+        private RhythmFlow Flow => _game.Flow;
+
+        [UnityTest]
+        public IEnumerator RealKeysPlayOnTheDspClock_PauseStopsMusic_AndTitleLooksLikeStartup()
+        {
+            var startup = Snapshot();
+            Assert.That(_game.Hud.OverlayTitle, Is.EqualTo(Texts.Title));
+            Assert.That(_game.Hud.TopBarVisible, Is.False);
+
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Select));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Intro));
+            Assert.That(Flow.Chart.Kind, Is.EqualTo(GameKind.Mimic));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(_game.Audio.SongChart, Is.SameAs(Flow.Chart), "演奏を始めると、その譜面の伴奏を予約する");
+            Assert.That(_game.Audio.MusicPlaying, Is.True);
+            Assert.That(Flow.Latency, Is.EqualTo(DspClock.OutputLatency), "出力のバッファの遅れを足す");
+
+            // 最初の対象が聞こえる DSP 時刻の少し前に、実際のキーで押す。
+            var chart = Flow.Chart;
+            var target = chart.Targets[0];
+            var heard = Flow.StartDsp + Flow.Latency + (target.Sample / (double)Clock.SampleRate);
+            yield return WaitForDsp(heard - 0.02);
+            yield return _keyboard.Tap(Key.Space);
+            yield return WaitForDsp(heard + ((RhythmFlow.HoldMs + 150) / 1000.0));
+            var grade = Flow.Performance.Score.GradeOf(0);
+            Assert.That(grade == Grade.Good || grade == Grade.Fair, Is.True, $"実際のキーで最初の対象を取る（{grade}）");
+            Assert.That(Flow.Records.Count(r => r.Down && r.Result == InputResult.Judged), Is.EqualTo(1));
+            Assert.That(Flow.Position, Is.GreaterThan(target.Sample));
+            yield return null;
+            Assert.That(_game.Hud.JudgementText, Is.Not.Empty, "判定の文字が出る");
+            Assert.That(_game.Stage.Shown, Is.EqualTo(GameKind.Mimic));
+            Assert.That(_game.Stage.LitLamp, Is.InRange(-1, RhythmStageView.Lamps - 1));
+
+            // 鳴っている伴奏の位置と、Flow の位置（補正前）が出力のバッファの範囲で合う。
+            yield return AssertMusicFollowsFlow();
+
+            yield return VerifyPause();
+            yield return WaitSeconds(0.3f);
+            yield return AssertMusicFollowsFlow();
+
+            yield return _keyboard.Tap(Key.Escape);
+            yield return _keyboard.Tap(Key.T);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Select));
+            Assert.That(_game.Audio.MusicPlaying, Is.False, "一覧へ戻ると伴奏を止める");
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            yield return null;
+            Assert.That(Snapshot(), Is.EqualTo(startup), "遊んだ後のタイトルの描画が起動直後と同じ");
+        }
+
+        [UnityTest]
+        public IEnumerator FocusLossPauses_AndOnlyAManualResumeContinues()
+        {
+            yield return StartGameWithKeys(0);
+            yield return WaitUntil(() => Flow.Position > 0, 5f, "曲が始まる");
+            _keyboard.Hold(Key.Space);
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", false);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(_game.Audio.MusicPlaying, Is.False, "フォーカスを失うと伴奏を止める");
+            var position = Flow.Position;
+            _keyboard.Hold();
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return WaitSeconds(0.3f);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused), "戻っても自動では再開しない");
+            Assert.That(Flow.Position, Is.EqualTo(position), "止まっている間は位置が進まない");
+            Assert.That(_game.Hud.OverlayTitle, Is.Not.Empty);
+
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            yield return WaitUntil(() => Flow.Position > position, 2f, "再開すると続きから進む");
+            Assert.That(Flow.Position - position, Is.LessThan(Clock.SampleRate), "止めていた時間のぶんは飛ばない");
+            Assert.That(_game.Audio.MusicPlaying, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingSpaceKeepsTheFrogChargingUntilRelease()
+        {
+            yield return StartGameWithKeys(1);
+            Assert.That(Flow.Chart.Kind, Is.EqualTo(GameKind.Hold));
+            yield return WaitUntil(() => Flow.Position > 0, 5f, "曲が始まる");
+            var view = _game.Stage.Views.Single(v => v.Kind == GameKind.Hold);
+            var fill = view.transform.Find("GaugeFill").GetComponent<SpriteRenderer>();
+            var frog = view.transform.Find("Frog");
+            var standing = frog.localScale.y;
+            Assert.That(fill.color, Is.EqualTo(RhythmPalette.Dim));
+
+            _keyboard.Hold(Key.Space);
+            yield return WaitUntil(() => fill.color == RhythmPalette.Accent(GameKind.Hold), 2f, "押すとゲージが溜まり始める");
+            Assert.That(frog.localScale.y, Is.LessThan(standing), "押している間はカエルが縮む");
+            var filled = fill.transform.localScale.x;
+            yield return WaitSeconds(0.3f);
+            Assert.That(fill.color, Is.EqualTo(RhythmPalette.Accent(GameKind.Hold)), "押している間は溜め続ける");
+            Assert.That(fill.transform.localScale.x, Is.GreaterThan(filled));
+
+            _keyboard.Hold();
+            yield return WaitUntil(() => fill.color == RhythmPalette.Dim, 2f, "離すと溜めが終わる");
+            Assert.That(frog.localScale.y, Is.EqualTo(standing).Within(1e-4f));
+        }
+
+        [UnityTest]
+        public IEnumerator EachGameShowsOnlyItsStage_AndReturningToAGameDrawsItTheSame()
+        {
+            _game.ExternalDriver = true;
+            var now = AudioSettings.dspTime + 1;
+            var first = new List<string>();
+            for (var game = 0; game < Flow.GameCount; game++)
+            {
+                var run = Pilot.Begin(Flow, game, PilotStyle.Exact(), now);
+                run.AdvanceToSong(6.0);
+                now = run.Now;
+                _game.Draw();
+                var kind = Flow.Chart.Kind;
+                Assert.That(_game.Stage.Shown, Is.EqualTo(kind));
+                foreach (var view in _game.Stage.Views)
+                {
+                    Assert.That(view.gameObject.activeSelf, Is.EqualTo(view.Kind == kind), $"{kind} を遊んでいる間の {view.Kind} の描画");
+                }
+
+                Assert.That(_game.Hud.HeadingText, Is.EqualTo(Flow.Chart.Title));
+                Assert.That(_game.Stage.LitLamp, Is.InRange(0, RhythmStageView.Lamps - 1), "6 秒の位置では拍のランプが光っている");
+                if (game == 0) { first = ViewState(kind); }
+                yield return null;
+            }
+
+            // 5 種を遊んだ後にまねっこを同じ時刻まで遊ぶと、最初と同じ絵になる（他のゲームの状態が残らない）。
+            var again = Pilot.Begin(Flow, 0, PilotStyle.Exact(), now);
+            again.AdvanceToSong(6.0);
+            _game.Draw();
+            Assert.That(ViewState(GameKind.Mimic), Is.EqualTo(first));
+        }
+
+        [UnityTest]
+        public IEnumerator ApplyingTheMeasuredOffsetIsSaved_AndShownOnTheTitle()
+        {
+            // 曲を最後まで遊ぶのは操縦役（60 ms 遅れて押す人）で時刻を進め、結果の画面からは実際のキーで操作する。
+            _game.ExternalDriver = true;
+            var run = Pilot.Begin(Flow, 0, PilotStyle.Exact(Playability.CalibrationLateMs), AudioSettings.dspTime + 1);
+            run.Finish();
+            _game.Draw();
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(Flow.CanApply, Is.True);
+            Assert.That(_game.Hud.Menu.Items.Any(i => i.StartsWith(Texts.ApplyOffset, StringComparison.Ordinal) && i.Contains(Texts.Offset(Playability.CalibrationLateMs), StringComparison.Ordinal)), Is.True, string.Join(" / ", _game.Hud.Menu.Items));
+            Assert.That(Flow.Suggestion, Is.EqualTo(Playability.CalibrationLateMs));
+
+            _game.ExternalDriver = false;
+            yield return _keyboard.Tap(Key.C);
+            Assert.That(Flow.Offset, Is.EqualTo(Playability.CalibrationLateMs));
+            yield return null;
+            Assert.That(PlayerPrefs.GetInt(RhythmGame.OffsetKey), Is.EqualTo(Playability.CalibrationLateMs), "補正値を保存する");
+            Assert.That(Flow.CanApply, Is.False, "1 回の結果で 2 回は反映しない");
+
+            yield return _keyboard.Tap(Key.T);
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            yield return null;
+            var shown = Texts.Offset(Playability.CalibrationLateMs);
+            Assert.That(_game.Hud.Menu.Items.Concat(new[] { _game.Hud.OffsetText, _game.Hud.OverlayBody, _game.Hud.OverlaySubtitle })
+                .Any(t => t.Contains(shown, StringComparison.Ordinal)), Is.True, "タイトルに補正値が出る");
+
+            yield return _keyboard.Tap(Key.RightArrow);
+            Assert.That(Flow.Offset, Is.EqualTo(Playability.CalibrationLateMs + Calibration.StepMs));
+            yield return null;
+            Assert.That(PlayerPrefs.GetInt(RhythmGame.OffsetKey), Is.EqualTo(Playability.CalibrationLateMs + Calibration.StepMs));
+        }
+
+        private IEnumerator StartGameWithKeys(int game)
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            for (var i = 0; i < game; i++) { yield return _keyboard.Tap(Key.DownArrow); }
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(Flow.GameIndex, Is.EqualTo(game));
+        }
+
+        private IEnumerator VerifyPause()
+        {
+            var start = Flow.StartDsp;
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(_game.Audio.MusicPlaying, Is.False, "一時停止で伴奏を止める");
+            var position = Flow.Position;
+            var dsp = AudioSettings.dspTime;
+            yield return WaitSeconds(0.3f);
+            Assert.That(Flow.Position, Is.EqualTo(position), "一時停止の間は位置が進まない");
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(Flow.StartDsp - start, Is.GreaterThan((AudioSettings.dspTime - dsp) * 0.5), "止めていた時間のぶん開始をずらす");
+            Assert.That(_game.Audio.MusicPlaying, Is.True, "再開で伴奏を予約し直す");
+        }
+
+        private IEnumerator AssertMusicFollowsFlow()
+        {
+            var music = _game.Audio.GetComponents<AudioSource>().Single(s => s.clip != null && s.clip.name == Flow.Chart.Title);
+            yield return WaitUntil(() => music.timeSamples > 0, 2f, "伴奏が鳴っている");
+            AudioSettings.GetDSPBufferSize(out var length, out var count);
+            var tolerance = (length * (count + 2) * (double)Clock.SampleRate / AudioSettings.outputSampleRate) + (0.05 * Clock.SampleRate);
+            var heard = music.timeSamples - (Flow.Latency * Clock.SampleRate);
+            Assert.That(heard, Is.EqualTo((double)Flow.Played).Within(tolerance), "伴奏の位置と Flow の位置（補正前）");
+        }
+
+        /// <summary>今の描画の要約（HUD の文・選んでいる項目・ステージの絵）。</summary>
+        private List<string> Snapshot()
+        {
+            var hud = _game.Hud;
+            var lines = new List<string>
+            {
+                hud.TopBarVisible.ToString(), hud.OverlayVisible.ToString(), hud.OverlayTitle, hud.OverlaySubtitle, hud.OverlayBody,
+                hud.Menu.Selected.ToString(CultureInfo.InvariantCulture), string.Join("|", hud.Menu.Items),
+                _game.Stage.Shown.ToString(), _game.Stage.LitLamp.ToString(CultureInfo.InvariantCulture),
+            };
+            if (hud.TopBarVisible) { lines.AddRange(new[] { hud.HeadingText, hud.ScoreText, hud.JudgementText, hud.OffsetText }); }
+            foreach (var view in _game.Stage.Views) { lines.Add(view.Kind + ":" + view.gameObject.activeSelf); }
+            lines.AddRange(ViewState(_game.Stage.Shown ?? GameKind.Mimic));
+            return lines;
+        }
+
+        private List<string> ViewState(GameKind kind)
+        {
+            var view = _game.Stage.Views.Single(v => v.Kind == kind);
+            var lines = new List<string>();
+            foreach (var renderer in view.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                var t = renderer.transform;
+                lines.Add(FormattableString.Invariant(
+                    $"{t.name} {renderer.enabled} {t.localPosition:F4} {t.localScale:F4} {t.localEulerAngles.z:F2} {renderer.color}"));
+            }
+
+            return lines;
+        }
+
+        private static IEnumerator WaitForDsp(double target)
+        {
+            var deadline = Time.realtimeSinceStartupAsDouble + 10;
+            while (AudioSettings.dspTime < target)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), "DSP 時計が進んでいません。");
+                yield return null;
+            }
+        }
+
+        private static IEnumerator WaitUntil(Func<bool> condition, float seconds, string what)
+        {
+            var deadline = Time.realtimeSinceStartupAsDouble + seconds;
+            while (!condition())
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), what + " まで待てませんでした。");
+                yield return null;
+            }
+        }
+
+        private static IEnumerator WaitSeconds(float seconds)
+        {
+            var until = Time.realtimeSinceStartupAsDouble + seconds;
+            while (Time.realtimeSinceStartupAsDouble < until) { yield return null; }
+        }
+    }
+}

@@ -1,0 +1,104 @@
+{
+    "Product": "BEAT POCKET",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "1a122fbfdcad4ca98b3b1db4fc8f804c",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-14T20:32:05.0720560Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "games",
+            "Value": "5"
+        },
+        {
+            "Key": "pilot",
+            "Value": "±25 ms のぶれ（シード 89）"
+        },
+        {
+            "Key": "mimicPercent",
+            "Value": "100"
+        },
+        {
+            "Key": "mimicTapOffset",
+            "Value": "48 件 平均 -3.9 ms 中央値 -3.5 ms 標準偏差 +15.2 ms はやい 0 おそい 0"
+        },
+        {
+            "Key": "mimicDispatchLag",
+            "Value": "最大 +22.0 ms・p95 +10.0 ms（171 件）"
+        },
+        {
+            "Key": "lateTapOffset",
+            "Value": "40 件 平均 +60.0 ms 中央値 +60.0 ms 標準偏差 0.0 ms はやい 0 おそい 40"
+        },
+        {
+            "Key": "calibratedOffsetMs",
+            "Value": "60"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "e1387ba70230ee5c9b5c113276e851f5f4defa9c9fa07a5a421cbad409ea6a7b",
+            "Note": "タイトル"
+        },
+        {
+            "File": "02-select.jpg",
+            "Sha256": "26b2a43e74e2ce394cce711381d38b4bf2d6595db504d5c14a5004d1a81e0d82",
+            "Note": "ゲームの一覧（後ろは選んでいるゲームの絵）"
+        },
+        {
+            "File": "03-intro.jpg",
+            "Sha256": "79b44470cd537d887e15dafbea37ea446d0d54408887a6e66a7a494426bf5692",
+            "Note": "操作の説明"
+        },
+        {
+            "File": "04-mimic.jpg",
+            "Sha256": "2b03b3b3ef89034a2edb6a83c4ae1fefe64b1abe8fd67ed93520cb40ff383163",
+            "Note": "まねっこ　位置 434880 サンプル"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "82f946de1ad8f87972c6b26a8e9a9d7e28a323a8ff2b994d5191360616c8ed21",
+            "Note": "まねっこの結果（打鍵のずれ・配信の遅れ）"
+        },
+        {
+            "File": "06-hold.jpg",
+            "Sha256": "a0245cb876d2528fbcc68ca6ff4b48080c65620293142038cd8069d79a38b03f",
+            "Note": "ためて はなす　位置 247200 サンプル"
+        },
+        {
+            "File": "07-side.jpg",
+            "Sha256": "100746fd4be262664eaea50465b38fdd55fec92d11a92dee2f7223b7a2789ac2",
+            "Note": "みぎ ひだり　位置 882240 サンプル"
+        },
+        {
+            "File": "08-pose.jpg",
+            "Sha256": "b9b1cea58c5eb5508292b75d13583a879633538a0fa56cc2a6ed0f33b5799eca",
+            "Note": "ポーズ　位置 1203840 サンプル"
+        },
+        {
+            "File": "09-offbeat-rest.jpg",
+            "Sha256": "f7e4c02dc93c7ec114fb812d8817069fb10bcbd89152ec615ca1c47921309f43",
+            "Note": "うらはく　位置 1344000 サンプル"
+        },
+        {
+            "File": "10-paused.jpg",
+            "Sha256": "cd60ec1fa03edf70b2b1555dd57859e9249c642ac182b554f7ea35ba97ab364e",
+            "Note": "一時停止"
+        },
+        {
+            "File": "11-calibrate.jpg",
+            "Sha256": "da4bf40ee859b8589fd8cbe0cd2daaa4fc4c910f45ca503fc6a3a5f73140d54a",
+            "Note": "60 ms 遅れて押した結果（ずれを補正に反映を選ぶ）"
+        },
+        {
+            "File": "12-calibrated.jpg",
+            "Sha256": "4e7f33b2e97d60e443894fe668301a1fe10078892eb53bf2523235c7c4d943e7",
+            "Note": "補正を反映した後の結果"
+        }
+    ]
+}

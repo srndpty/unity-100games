@@ -56,6 +56,8 @@ namespace Game.Unity
             _now = _run.Now;
             Draw(game);
             capture.Record("mimicPercent", flow.Performance.Score.Percent.ToString(CultureInfo.InvariantCulture));
+            capture.Record("mimicTapOffset", Sync(flow.Stats!));
+            capture.Record("mimicDispatchLag", FormattableString.Invariant($"最大 {Texts.Ms(flow.Stats!.MaxLag)}・p95 {Texts.Ms(flow.Stats.P95Lag)}（{flow.Stats.LagCount} 件）"));
             await capture.ShootAsync("05-result", "まねっこの結果（打鍵のずれ・配信の遅れ）");
 
             // ためて はなす：押して溜めている途中。
@@ -104,6 +106,7 @@ namespace Game.Unity
             late.Finish();
             _now = late.Now;
             Expect(flow.CanApply && flow.Suggestion == 60, "遅れて押した結果から +60 ms を提案");
+            capture.Record("lateTapOffset", Sync(flow.Stats!));
             Pilot.Tap(flow, FlowKey.Down, ref _now);
             Draw(game);
             await capture.ShootAsync("11-calibrate", "60 ms 遅れて押した結果（ずれを補正に反映を選ぶ）");
@@ -159,5 +162,9 @@ namespace Game.Unity
         {
             if (!condition) { throw new InvalidOperationException("撮影の場面になりませんでした: " + what); }
         }
+
+        // 打鍵のずれの要約（manifest 用）。
+        private static string Sync(SyncStats stats) => FormattableString.Invariant(
+            $"{stats.Count} 件 平均 {Texts.Ms(stats.Mean)} 中央値 {Texts.Ms(stats.Median)} 標準偏差 {Texts.Ms(stats.Deviation)} はやい {stats.Fast} おそい {stats.Slow}");
     }
 }
