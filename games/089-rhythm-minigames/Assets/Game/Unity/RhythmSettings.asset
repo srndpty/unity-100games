@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd800910993efe34c96ff710b7d2e560, type: 3}
+  m_Name: RhythmSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.RhythmSettings
+  Rules:
+    GoodMs: 40
+    FairMs: 90
+    GoodPoints: 100
+    FairPoints: 50
+    StrayPenalty: 50
+    PassPercent: 60
+    SuperbPercent: 85
+  LeadInSeconds: 1.2
+  MusicVolume: 0.35
+  EffectVolume: 0.25
+  Charts: {fileID: 4900000, guid: 0a67f023aeadd05448113be191d1c38f, type: 3}

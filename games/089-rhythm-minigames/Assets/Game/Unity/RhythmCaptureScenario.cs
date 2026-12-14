@@ -1,0 +1,163 @@
+#nullable enable
+using System;
+using System.Globalization;
+using Game.App;
+using Game.Core;
+using Game.Unity.Evidence;
+using UnityEngine;
+
+namespace Game.Unity
+{
+    /// <summary>
+    /// 撮影台本。DSP 時計を使わず、操縦役（<see cref="Pilot"/>）の時刻で Flow を進めて、曲の決まった位置で撮る（同じビルドなら同じ画像）。
+    /// 各場面の条件（判定が出た・溜めている・球が飛んでいる・休止の中・補正を反映した）を確かめてから撮り、成り立たなければ失敗にする。
+    /// </summary>
+    public sealed class RhythmCaptureScenario : MonoBehaviour, ICaptureScenario
+    {
+        private const int Jitter = 25;
+        private const int Seed = 89;
+
+        private double _now;
+        private PilotRun? _run;
+
+        public async Awaitable RunAsync(CaptureContext capture)
+        {
+            var game = FindAnyObjectByType<RhythmGame>();
+            if (game == null || game.Flow == null) { throw new InvalidOperationException("RhythmGame がシーンにありません。"); }
+            await capture.WaitUntilAsync(() => game.IsHudReady, 10f);
+            game.ExternalDriver = true;
+            var flow = game.Flow;
+            capture.Record("games", flow.GameCount.ToString(CultureInfo.InvariantCulture));
+            capture.Record("pilot", $"±{Jitter} ms のぶれ（シード {Seed}）");
+
+            Draw(game);
+            await capture.ShootAsync("01-title", "タイトル");
+
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.Down);
+            Tap(game, FlowKey.Down);
+            Expect(flow.Screen == FlowScreen.Select && flow.Cursor == 2, "一覧で 3 つ目を選ぶ");
+            await capture.ShootAsync("02-select", "ゲームの一覧（後ろは選んでいるゲームの絵）");
+            Tap(game, FlowKey.Up);
+            Tap(game, FlowKey.Up);
+            Tap(game, FlowKey.Confirm);
+            Expect(flow.Screen == FlowScreen.Intro && flow.Chart.Kind == GameKind.Mimic, "まねっこの説明");
+            await capture.ShootAsync("03-intro", "操作の説明");
+
+            // まねっこ：2 回目の手本の小節で、自分の鳥が真似て跳ねた直後。
+            Begin(game, GameKind.Mimic);
+            var mimic = flow.Chart;
+            var target = mimic.Targets[6];
+            Song(Seconds(target.Sample) + 0.06);
+            Expect(flow.Performance!.Score.GradeOf(6) != Grade.None, "まねっこの 7 つ目が判定済み");
+            Draw(game);
+            await capture.ShootAsync("04-mimic", Note(flow));
+            _run!.Finish();
+            _now = _run.Now;
+            Draw(game);
+            capture.Record("mimicPercent", flow.Performance.Score.Percent.ToString(CultureInfo.InvariantCulture));
+            await capture.ShootAsync("05-result", "まねっこの結果（打鍵のずれ・配信の遅れ）");
+
+            // ためて はなす：押して溜めている途中。
+            Begin(game, GameKind.Hold);
+            var press = flow.Chart.Targets[2];
+            Song(Seconds(press.Sample) + 0.35);
+            Expect(flow.Records.Count > 0 && flow.Records[flow.Records.Count - 1].Down, "溜めている（最後の入力が押下）");
+            Draw(game);
+            await capture.ShootAsync("06-hold", Note(flow));
+
+            // みぎ ひだり：球が手元へ飛んでいる途中。
+            Begin(game, GameKind.Side);
+            var side = flow.Chart.Targets[40];
+            Song(Seconds(side.Sample) - 0.12);
+            Draw(game);
+            Expect(game.Stage!.Shown == GameKind.Side, "みぎ ひだりを描いている");
+            await capture.ShootAsync("07-side", Note(flow));
+
+            // ポーズ：先生が向きを見せた直後に、自分も前の小節の向きを返している。
+            Begin(game, GameKind.Pose);
+            var pose = flow.Chart.Targets[12];
+            Song(Seconds(pose.Sample) + 0.08);
+            Expect(flow.Performance!.Score.GradeOf(12) != Grade.None, "ポーズの 13 個目が判定済み");
+            Draw(game);
+            await capture.ShootAsync("08-pose", Note(flow));
+
+            // うらはく：休止の小節（クリックが止まっても裏拍を打ち続ける）。
+            Begin(game, GameKind.Offbeat);
+            var chart = flow.Chart;
+            var rest = Seconds(chart.SampleAt((12 * Clock.StepsPerBar) + 6)) + 0.05;
+            Song(rest);
+            Draw(game);
+            Expect(game.Stage!.LitLamp == -1 && chart.IsRest(12), "休止の小節でランプが消えている");
+            await capture.ShootAsync("09-offbeat-rest", Note(flow));
+
+            // 一時停止。
+            Pilot.Tap(flow, FlowKey.Back, ref _now);
+            Expect(flow.Screen == FlowScreen.Paused, "一時停止");
+            Draw(game);
+            await capture.ShootAsync("10-paused", "一時停止");
+            Tap(game, FlowKey.List);
+            Expect(flow.Screen == FlowScreen.Select, "一時停止から一覧へ");
+
+            // 補正：60 ms 遅れて押した結果から、測ったずれを補正に反映する。
+            var late = Pilot.Begin(flow, Index(flow, GameKind.Hold), PilotStyle.Exact(60), _now);
+            late.Finish();
+            _now = late.Now;
+            Expect(flow.CanApply && flow.Suggestion == 60, "遅れて押した結果から +60 ms を提案");
+            Pilot.Tap(flow, FlowKey.Down, ref _now);
+            Draw(game);
+            await capture.ShootAsync("11-calibrate", "60 ms 遅れて押した結果（ずれを補正に反映を選ぶ）");
+            Tap(game, FlowKey.Confirm);
+            Expect(flow.Offset == 60 && !flow.CanApply, "補正が +60 ms になる");
+            capture.Record("calibratedOffsetMs", flow.Offset.ToString(CultureInfo.InvariantCulture));
+            await capture.ShootAsync("12-calibrated", "補正を反映した後の結果");
+        }
+
+        private void Begin(RhythmGame game, GameKind kind)
+        {
+            var flow = game.Flow!;
+            _run = Pilot.Begin(flow, Index(flow, kind), PilotStyle.Human(Jitter, Seed), _now);
+            _now = _run.Now;
+            flow.TakeEvents();
+        }
+
+        /// <summary>演奏を曲の <paramref name="seconds"/> 秒まで進める。</summary>
+        private void Song(double seconds)
+        {
+            _run!.AdvanceToSong(seconds);
+            _now = _run.Now;
+        }
+
+        private static int Index(RhythmFlow flow, GameKind kind)
+        {
+            for (var i = 0; i < flow.GameCount; i++)
+            {
+                if (flow.Book.Charts[i].Kind == kind) { return i; }
+            }
+
+            throw new InvalidOperationException(kind + " の譜面がありません。");
+        }
+
+        private void Tap(RhythmGame game, FlowKey key)
+        {
+            Pilot.Tap(game.Flow!, key, ref _now);
+            Draw(game);
+        }
+
+        private void Draw(RhythmGame game)
+        {
+            game.Flow!.TakeEvents();
+            game.Draw();
+        }
+
+        private static double Seconds(long sample) => sample / (double)Clock.SampleRate;
+
+        private static string Note(RhythmFlow flow) =>
+            string.Format(CultureInfo.InvariantCulture, "{0}　位置 {1} サンプル", flow.Chart.Title, flow.Position);
+
+        private static void Expect(bool condition, string what)
+        {
+            if (!condition) { throw new InvalidOperationException("撮影の場面になりませんでした: " + what); }
+        }
+    }
+}

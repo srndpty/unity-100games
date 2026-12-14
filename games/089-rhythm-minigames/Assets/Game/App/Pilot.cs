@@ -80,6 +80,15 @@ namespace Game.App
         /// </summary>
         public static PilotReport Play(RhythmFlow flow, int game, PilotStyle style, ref double now)
         {
+            var run = Begin(flow, game, style, now);
+            run.Finish();
+            now = run.Now;
+            return run.Report();
+        }
+
+        /// <summary>ゲーム <paramref name="game"/> の演奏を始める。以後は返した <see cref="PilotRun"/> で時刻まで進める（撮影・PlayMode で曲の途中を見る）。</summary>
+        public static PilotRun Begin(RhythmFlow flow, int game, PilotStyle style, double now)
+        {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             if (style == null) { throw new ArgumentNullException(nameof(style)); }
             if (game < 0 || game >= flow.GameCount) { throw new ArgumentOutOfRangeException(nameof(game)); }
@@ -88,29 +97,7 @@ namespace Game.App
             Tap(flow, FlowKey.Confirm, ref now);
             if (flow.Screen != FlowScreen.Play) { throw new InvalidOperationException("演奏が始まりませんでした。"); }
 
-            var chart = flow.Chart;
-            var round = flow.Round;
-            var inputs = Plan(flow, chart, style);
-            var sent = 0;
-            var next = 0;
-            while (flow.Screen == FlowScreen.Play)
-            {
-                now += Frame;
-                while (next < inputs.Count && inputs[next].Time <= now)
-                {
-                    var input = inputs[next++];
-                    flow.Key(input.Time, input.Key, input.Down);
-                    sent++;
-                }
-
-                flow.Advance(now);
-                if (now > flow.StartDsp + 600) { throw new InvalidOperationException("曲が終わりませんでした。"); }
-            }
-
-            var performance = flow.Performance!;
-            return new PilotReport(
-                performance.Score.Rank, performance.Score.Percent, performance.Hash(), sent,
-                style.SpamSteps == 0 && style.JitterMs == 0 ? Mismatches(flow, round) : 0, flow.Stats!);
+            return new PilotRun(flow, style, Plan(flow, flow.Chart, style), now);
         }
 
         /// <summary>タイトル・一覧・結果からゲームの説明の画面まで進める。</summary>
@@ -198,7 +185,7 @@ namespace Game.App
         }
 
         /// <summary>ちょうどの押し方で、全ての対象を良で取り、空打ち・遅れがないかを記録で確かめる。</summary>
-        private static int Mismatches(RhythmFlow flow, int round)
+        internal static int Mismatches(RhythmFlow flow, int round)
         {
             var performance = flow.Performance!;
             var mismatches = 0;
@@ -235,7 +222,7 @@ namespace Game.App
             _ => new[] { FlowKey.Space },
         };
 
-        private readonly struct Planned
+        internal readonly struct Planned
         {
             public Planned(double time, FlowKey key, bool down)
             {
@@ -247,6 +234,66 @@ namespace Game.App
             public double Time { get; }
             public FlowKey Key { get; }
             public bool Down { get; }
+        }
+    }
+
+    /// <summary>操縦役の 1 回の演奏。<see cref="AdvanceTo"/> で 1 フレームずつ、その時刻までの入力を送って Flow を進める。</summary>
+    public sealed class PilotRun
+    {
+        private readonly RhythmFlow _flow;
+        private readonly PilotStyle _style;
+        private readonly List<Pilot.Planned> _inputs;
+        private readonly int _round;
+        private int _next;
+
+        internal PilotRun(RhythmFlow flow, PilotStyle style, List<Pilot.Planned> inputs, double now)
+        {
+            _flow = flow;
+            _style = style;
+            _inputs = inputs;
+            _round = flow.Round;
+            Now = now;
+        }
+
+        public double Now { get; private set; }
+
+        /// <summary>送った押下・解放の数。</summary>
+        public int Sent { get; private set; }
+
+        /// <summary>曲の始まりから <paramref name="seconds"/> 秒（聞こえる時刻）まで進める。演奏が終わったらそこで止まる。</summary>
+        public void AdvanceToSong(double seconds) => AdvanceTo(_flow.StartDsp + _flow.Latency + seconds);
+
+        /// <summary>DSP 時刻 <paramref name="time"/> まで、1 フレームずつ進める。演奏の画面でなくなったら止まる。</summary>
+        public void AdvanceTo(double time)
+        {
+            while (Now < time && _flow.Screen == FlowScreen.Play && _flow.Round == _round)
+            {
+                Now = Math.Min(Now + Pilot.Frame, time);
+                while (_next < _inputs.Count && _inputs[_next].Time <= Now)
+                {
+                    var input = _inputs[_next++];
+                    _flow.Key(input.Time, input.Key, input.Down);
+                    Sent++;
+                }
+
+                _flow.Advance(Now);
+            }
+        }
+
+        /// <summary>結果の画面まで進める。</summary>
+        public void Finish()
+        {
+            AdvanceTo(_flow.StartDsp + _flow.Latency + (_flow.Chart.Length / (double)Clock.SampleRate) + 1);
+            if (_flow.Screen != FlowScreen.Result || _flow.Round != _round) { throw new InvalidOperationException($"曲が終わりませんでした（{_flow.Screen}）。"); }
+        }
+
+        public PilotReport Report()
+        {
+            if (_flow.Screen != FlowScreen.Result || _flow.Round != _round) { throw new InvalidOperationException("結果の画面ではありません。"); }
+            var performance = _flow.Performance!;
+            return new PilotReport(
+                performance.Score.Rank, performance.Score.Percent, performance.Hash(), Sent,
+                _style.SpamSteps == 0 && _style.JitterMs == 0 ? Pilot.Mismatches(_flow, _round) : 0, _flow.Stats!);
         }
     }
 }
