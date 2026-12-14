@@ -321,9 +321,9 @@ namespace Game.App.Tests
             var flow = NewFlow();
             var now = 0.0;
             var version = flow.ScreenVersion;
-            flow.Click(now, version, RhythmFlow.TitlePlus);
+            flow.Click(now, version, RhythmFlow.TitleTapSound);
             flow.Advance(now);
-            Assert.That(flow.Offset, Is.EqualTo(5), "タイトルの補正 +");
+            Assert.That(flow.TapSound, Is.EqualTo(TapSound.OnChart), "タイトルの打鍵音");
             flow.Click(now, version, 0);
             flow.Click(now, version, 0);
             flow.Advance(now);
@@ -614,10 +614,55 @@ namespace Game.App.Tests
             Pilot.Tap(flow, FlowKey.Confirm, ref now);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Measure));
             Pilot.Tap(flow, FlowKey.Back, ref now);
-            flow.Click(now, flow.ScreenVersion, RhythmFlow.TitleMinus);
-            flow.Advance(now);
-            Assert.That(flow.Offset, Is.EqualTo(-5));
+            foreach (var expected in new[] { TapSound.OnChart, TapSound.Off, TapSound.OnPress })
+            {
+                flow.Click(now, flow.ScreenVersion, RhythmFlow.TitleTapSound);
+                flow.Advance(now);
+                Assert.That(flow.TapSound, Is.EqualTo(expected), "打鍵音は押すたびに 押した時 → 譜面どおり → なし と回る");
+            }
+
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Offset, Is.EqualTo(0));
+            Pilot.Tap(flow, FlowKey.Left, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(-5), "補正の ±5 ms は ←→");
+        }
+
+        [TestCase(TapSound.OnPress, true, true)]
+        [TestCase(TapSound.OnChart, false, true)]
+        [TestCase(TapSound.Off, false, false)]
+        public void 押した時の音は押した時だけ_空打ちの音はなし以外で鳴らす(TapSound mode, bool tapped, bool stray)
+        {
+            var flow = NewFlow();
+            flow.SetTapSound(mode);
+            var now = 0.0;
+            Pilot.Play(flow, IndexOf(GameKind.Mimic), PilotStyle.Exact(), ref now);
+            Assert.That(flow.TakeEvents().Contains(FlowEvent.Tapped), Is.EqualTo(tapped));
+            Pilot.Play(flow, IndexOf(GameKind.Mimic), PilotStyle.Spam(1), ref now);
+            var events = flow.TakeEvents();
+            Assert.That(events.Contains(FlowEvent.Stray), Is.EqualTo(stray));
+            Assert.That(events.Contains(FlowEvent.Tapped), Is.EqualTo(tapped));
+        }
+
+        [Test]
+        public void 譜面どおりのときだけ演奏の曲に打鍵音を書き込み_ずれ測定には書き込まない()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.Begin(flow, 0, PilotStyle.Exact(), now);
+            Assert.That(flow.SongHasHits, Is.False);
+
+            flow = NewFlow();
+            flow.SetTapSound(TapSound.OnChart);
+            var run = Pilot.Begin(flow, 0, PilotStyle.Exact(), now);
+            Assert.That(flow.SongHasHits, Is.True);
+            run.Finish();
+            Assert.That(flow.SongHasHits, Is.True, "結果の画面でも同じ曲");
+
+            var measure = Pilot.BeginMeasure(flow, PilotStyle.Exact(), run.Now);
+            Assert.That(flow.SongHasHits, Is.False, "ずれ測定はクリックだけ");
+            measure.Finish();
+            Assert.That(flow.TakeEvents(), Has.No.Member(FlowEvent.Tapped), "ずれ測定では押した音を鳴らさない");
+            Assert.Throws<ArgumentOutOfRangeException>(() => flow.SetTapSound((TapSound)3));
         }
 
         private static void ToEntry(RhythmFlow flow, ref double now)

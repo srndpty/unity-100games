@@ -24,9 +24,13 @@ namespace Game.Unity
         private AudioSource? _effect;
         private AudioClip? _song;
         private Chart? _songChart;
+        private bool _songHits;
 
         /// <summary>今の伴奏の譜面（テスト用）。</summary>
         public Chart? SongChart => _songChart;
+
+        /// <summary>今の伴奏に譜面どおりの打鍵音を書き込んだか（テスト用）。</summary>
+        public bool SongHits => _songHits;
 
         public bool MusicPlaying => _music != null && _music.isPlaying;
 
@@ -57,19 +61,23 @@ namespace Game.Unity
             _effects[FlowEvent.Finished] = Tone("Finish", 0.25f, 523f, 1046f);
         }
 
-        /// <summary>譜面の伴奏を DSP 時刻 <paramref name="startDsp"/> から鳴らす。同じ譜面なら作った音を使い回す。</summary>
-        public void Schedule(Chart chart, double startDsp)
+        /// <summary>
+        /// 譜面の伴奏を DSP 時刻 <paramref name="startDsp"/> から鳴らす。<paramref name="hits"/> なら対象の時刻に打鍵音を書き込む。
+        /// 同じ譜面・同じ書き込みなら作った音を使い回す。
+        /// </summary>
+        public void Schedule(Chart chart, bool hits, double startDsp)
         {
             if (_music == null) { return; }
-            if (!ReferenceEquals(chart, _songChart))
+            if (!ReferenceEquals(chart, _songChart) || hits != _songHits)
             {
                 _music.Stop();
                 _music.clip = null;
                 if (_song != null) { Destroy(_song); }
-                var pcm = Synth.Render(chart);
+                var pcm = Synth.Render(chart, hits);
                 _song = AudioClip.Create(chart.Title, pcm.Length, 1, Clock.SampleRate, false);
                 _song.SetData(pcm, 0);
                 _songChart = chart;
+                _songHits = hits;
             }
 
             _music.Stop();

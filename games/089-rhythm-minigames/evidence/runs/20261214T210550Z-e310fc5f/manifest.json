@@ -2,9 +2,9 @@
     "Product": "BEAT POCKET",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "fc38069c17124b5c92b04d0a6cceb3f2",
+    "BuildGuid": "f47b0631d31e4bbda986b97b73316c45",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-14T20:51:06.1399891Z",
+    "CapturedAtUtc": "2026-12-14T21:05:49.3829046Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -50,17 +50,17 @@
     "Shots": [
         {
             "File": "01-title.jpg",
-            "Sha256": "cdf2304660f2be97752a6f3b7b8a4910f44f3ba7e09716f96ef2311cfeef98d1",
+            "Sha256": "0a12d4e423810f7d78f2a509190f769cb5fb8a696f348c11ae147dff8a059aa3",
             "Note": "タイトル"
         },
         {
             "File": "02-select.jpg",
-            "Sha256": "946bf2fb0cd7f274969a20977de4f530497563b41687717d36e200d79abc4185",
+            "Sha256": "ca7c984f453cc125c55f8e6cc668f2d376b3350459c238e6aca6fccded288efc",
             "Note": "ゲームの一覧（後ろは選んでいるゲームの絵）"
         },
         {
             "File": "03-intro.jpg",
-            "Sha256": "c668619d03ceff1188a292e9b38c8c4cc9a77bfc245da1566a0b17ae5a28615d",
+            "Sha256": "f80218cc8da54b0a685b4877603ec01df0d8a2b46799fe6dae688fc47945f51d",
             "Note": "操作の説明"
         },
         {
@@ -80,7 +80,7 @@
         },
         {
             "File": "07-side.jpg",
-            "Sha256": "100746fd4be262664eaea50465b38fdd55fec92d11a92dee2f7223b7a2789ac2",
+            "Sha256": "06e76c9c377d38276cf335ba8b8a9ac8206e4a24a1e51a2087a294731c668fe4",
             "Note": "みぎ ひだり　位置 882240 サンプル"
         },
         {
@@ -110,7 +110,7 @@
         },
         {
             "File": "13-measure.jpg",
-            "Sha256": "24bdffd3034db38881556e5b7c8d23405c3c28dd429c1889493db0abe997cb1e",
+            "Sha256": "fc2644130073f8aa19c06708b68aba6bff96bb2c8548979f4380a17426ceb70b",
             "Note": "ずれ測定　位置 379200 サンプル"
         },
         {
@@ -120,12 +120,12 @@
         },
         {
             "File": "15-entry.jpg",
-            "Sha256": "770cd9e3946784c3553d3c4875b537ce736f3e4cec4fa21a3ee7d24c397dbb07",
+            "Sha256": "b6805f951dbc189630375c1a5b86f7f25e1b53f028e18f3d92d076ee16c12092",
             "Note": "補正値の数値入力"
         },
         {
             "File": "16-title-entered.jpg",
-            "Sha256": "33d48c1c039461883cbfeb495ba15d46458b510ff461bc2875f5fe1f1990921d",
+            "Sha256": "299ac610fed12ba636c5a898e84a9cb640035bac24ba3aa1c0b114124acde476",
             "Note": "入力した補正のタイトル"
         }
     ]

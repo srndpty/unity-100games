@@ -21,6 +21,9 @@ namespace Game.Unity
         public const int ReferenceHeight = 1080;
         public const int MenuSlots = 5;
 
+        /// <summary>この補正値以上なら、測定の結果で打鍵音の「譜面どおり」を勧める。</summary>
+        public const int LargeOffsetMs = 80;
+
         private static readonly Color _panel = new(0.05f, 0.05f, 0.08f, 0.92f);
         private static readonly Color _dim = new(0.02f, 0.02f, 0.04f, 0.55f);
         private static readonly Color _selected = new(1f, 0.82f, 0.30f, 1f);
@@ -45,8 +48,8 @@ namespace Game.Unity
         private readonly List<Label> _menuItems = new();
         private readonly Label _overlayFooter;
 
-        private (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error) _shown =
-            (-1, -1, -1, int.MinValue, -1, -1, -1, -2, false, false, -1, string.Empty, null);
+        private (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error, TapSound Sound) _shown =
+            (-1, -1, -1, int.MinValue, -1, -1, -1, -2, false, false, -1, string.Empty, null, TapSound.OnPress);
 
         public RhythmHud(VisualElement root, Font? font)
         {
@@ -177,9 +180,9 @@ namespace Game.Unity
             var last = playing ? LastJudged(performance!, flow.Position) : -1;
             var measuring = flow.Screen == FlowScreen.Measure;
             var counting = (measuring || (playing && flow.Screen == FlowScreen.Play)) && flow.Position < 0;
-            (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error) key =
+            (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error, TapSound Sound) key =
                 ((int)flow.Screen, flow.ScreenVersion, flow.Cursor, flow.Offset, flow.Round, performance?.Score.Determined ?? -1,
-                performance?.Score.Strays ?? -1, last, counting, flow.CanApply, measuring ? flow.TapCount : -1, flow.EntryText, flow.EntryError);
+                performance?.Score.Strays ?? -1, last, counting, flow.CanApply, measuring ? flow.TapCount : -1, flow.EntryText, flow.EntryError, flow.TapSound);
             if (key == _shown) { return; }
             _shown = key;
 
@@ -194,7 +197,7 @@ namespace Game.Unity
             {
                 case FlowScreen.Title:
                     Overlay(Texts.Title, "5 つのリズムミニゲーム", $"音ずれ補正　{Texts.Offset(flow.Offset)}\n判定が厳しく早すぎると感じたら＋、遅すぎると感じたら−へ。「ずれを測る」で自動で求められる。",
-                        new[] { Texts.Start, Texts.Measure, Texts.Entry, Texts.OffsetMinus, Texts.OffsetPlus }, flow.Cursor, -1, "↑↓ 選ぶ　Enter 決定　←→ 補正　クリックでも選べる");
+                        new[] { Texts.Start, Texts.Measure, Texts.Entry, Texts.TapSoundItem(flow.TapSound) }, flow.Cursor, -1, "↑↓ 選ぶ　Enter 決定（打鍵音は切り替え）　←→ 補正 ±5 ms　クリックでも選べる");
                     break;
                 case FlowScreen.Measured:
                     SyncMeasured(flow);
@@ -250,6 +253,7 @@ namespace Game.Unity
                 body = string.Format(CultureInfo.InvariantCulture,
                     "クリック {0} 回のうち {1} 回に合わせて押せた（押した数 {2}）。ずれの中央値 {3}。\n補正を {4} から {5} にした（5 ms 単位）。",
                     measured.Clicks, measured.Matched, measured.Taps, Texts.Ms(measured.Median), Texts.Offset(flow.MeasuredFrom), Texts.Offset(offset));
+                if (offset >= LargeOffsetMs && flow.TapSound == TapSound.OnPress) { body += "\n" + Texts.TapSoundHint; }
             }
             else
             {

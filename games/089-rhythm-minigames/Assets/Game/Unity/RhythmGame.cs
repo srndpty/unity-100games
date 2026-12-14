@@ -17,6 +17,7 @@ namespace Game.Unity
     public sealed class RhythmGame : MonoBehaviour
     {
         public const string OffsetKey = "InputOffsetMs";
+        public const string TapSoundKey = "TapSound";
 
         /// <summary>フォーカスを取り戻してから、この秒数までに押したクリックは捨てる。</summary>
         public const double FocusClickGrace = 0.15;
@@ -59,6 +60,7 @@ namespace Game.Unity
         private double _ignoreClicksUntil = double.NegativeInfinity;
         private double _focusRegainedAt = double.NegativeInfinity;
         private int _savedOffset;
+        private TapSound _savedTapSound;
         private RhythmFlow? _flow;
         private RhythmHud? _hud;
 
@@ -82,6 +84,9 @@ namespace Game.Unity
             if (!Calibration.ValidOffset(_savedOffset)) { _savedOffset = 0; }
             _flow = new RhythmFlow(_settings.Load(), _settings.Rules, _settings.Flow, _savedOffset);
             if (!EvidenceCapture.IsRunning) { _flow.SetLatency(DspClock.OutputLatency); }
+            var tapSound = EvidenceCapture.IsRunning ? 0 : PlayerPrefs.GetInt(TapSoundKey, 0);
+            _savedTapSound = Enum.IsDefined(typeof(TapSound), tapSound) ? (TapSound)tapSound : TapSound.OnPress;
+            _flow.SetTapSound(_savedTapSound);
 
             _audio?.Initialize(_settings.MusicVolume, _settings.EffectVolume);
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Meiryo", "MS Gothic" }, 24);
@@ -152,6 +157,13 @@ namespace Game.Unity
                 PlayerPrefs.Save();
             }
 
+            if (_flow.TapSound != _savedTapSound)
+            {
+                _savedTapSound = _flow.TapSound;
+                PlayerPrefs.SetInt(TapSoundKey, (int)_savedTapSound);
+                PlayerPrefs.Save();
+            }
+
             Draw();
         }
 
@@ -164,7 +176,7 @@ namespace Game.Unity
                 switch (e)
                 {
                     case FlowEvent.PlayStarted:
-                        _audio.Schedule(_flow.SongChart, _flow.StartDsp);
+                        _audio.Schedule(_flow.SongChart, _flow.SongHasHits, _flow.StartDsp);
                         break;
                     case FlowEvent.Resumed:
                         _audio.Resume(now, _flow.StartDsp);

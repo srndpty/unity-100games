@@ -22,6 +22,12 @@ namespace Game.App
         Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Minus, Erase,
     }
 
+    /// <summary>
+    /// 打鍵音の鳴らし方。押した時に鳴らす音は、出力の遅れ（Bluetooth なら 150 ms 以上）だけ必ず遅れて聞こえる。
+    /// 譜面どおりは打鍵音を曲に書き込んで対象の時刻に鳴らす（遅れが大きくても曲とそろうが、押さなくても鳴る）。
+    /// </summary>
+    public enum TapSound { OnPress, OnChart, Off }
+
     /// <summary>効果音・音の制御のための出来事。描画側が <see cref="RhythmFlow.TakeEvents"/> で取り出す。</summary>
     public enum FlowEvent
     {
@@ -81,14 +87,13 @@ namespace Game.App
         public const int MaxKeySources = 64;
         public const int RecordLimit = 4096;
 
-        /// <summary>タイトルの項目：あそぶ・ずれを測る・補正値を入力・補正 −5・補正 +5。</summary>
-        public const int TitleItems = 5;
+        /// <summary>タイトルの項目：あそぶ・ずれを測る・補正値を入力・打鍵音。補正の ±5 ms は ←→。</summary>
+        public const int TitleItems = 4;
 
         public const int TitlePlay = 0;
         public const int TitleMeasure = 1;
         public const int TitleEntry = 2;
-        public const int TitleMinus = 3;
-        public const int TitlePlus = 4;
+        public const int TitleTapSound = 3;
         public const int PauseItems = 2;
         public const int ResultItems = 3;
 
@@ -170,6 +175,12 @@ namespace Game.App
         /// <summary>数値入力を決定できなかった理由（なければ null）。</summary>
         public string? EntryError { get; private set; }
 
+        /// <summary>打鍵音の鳴らし方。</summary>
+        public TapSound TapSound { get; private set; }
+
+        /// <summary>今鳴らす曲に打鍵音を書き込むか（演奏中で、譜面どおりのとき）。</summary>
+        public bool SongHasHits => TapSound == TapSound.OnChart && Screen is not (FlowScreen.Measure or FlowScreen.Measured);
+
         /// <summary>音ずれ補正（ms）。</summary>
         public int Offset { get; private set; }
 
@@ -208,6 +219,13 @@ namespace Game.App
 
         /// <summary>測ったずれから求めた補正値（結果の画面以外では今の値）。</summary>
         public int Suggestion => Stats is { Count: > 0 } stats ? Calibration.Suggest(Offset, stats.Median) : Offset;
+
+        /// <summary>保存していた打鍵音の鳴らし方を戻す。</summary>
+        public void SetTapSound(TapSound mode)
+        {
+            if (!Enum.IsDefined(typeof(TapSound), mode)) { throw new ArgumentOutOfRangeException(nameof(mode)); }
+            TapSound = mode;
+        }
 
         public void SetLatency(double seconds)
         {
@@ -341,7 +359,9 @@ namespace Game.App
 
             var result = performance.Input(key, down, sample);
             if (_records.Count < RecordLimit) { _records.Add(new InputRecord(Round, key, down, sample, result, late)); }
-            if (down && result != InputResult.Rejected) { _events.Add(result == InputResult.Stray ? FlowEvent.Stray : FlowEvent.Tapped); }
+            // 押した時の音は「押した時」だけ。空打ちの音は「なし」以外で鳴らす（遅れて聞こえても失敗の知らせには足りる）。
+            if (down && result == InputResult.Stray && TapSound != TapSound.Off) { _events.Add(FlowEvent.Stray); }
+            else if (down && result != InputResult.Rejected && result != InputResult.Stray && TapSound == TapSound.OnPress) { _events.Add(FlowEvent.Tapped); }
         }
 
         private static GameKey? GameKeyOf(FlowKey key) => key switch
@@ -457,7 +477,8 @@ namespace Game.App
                     Enter(FlowScreen.OffsetEntry, 0, FlowEvent.MenuConfirm);
                     break;
                 default:
-                    ChangeOffset(item == TitleMinus ? -Calibration.StepMs : Calibration.StepMs);
+                    TapSound = (TapSound)(((int)TapSound + 1) % 3);
+                    _events.Add(FlowEvent.MenuMove);
                     break;
             }
         }
@@ -533,8 +554,8 @@ namespace Game.App
         {
             var sample = PlayedAt(time);
             if (sample < 0 || sample > MeasureChart.Length || _taps.Count >= RecordLimit) { return; }
+            // 押した音は鳴らさない（出力の遅れだけ遅れて聞こえ、クリックに合わせる妨げになる）。
             _taps.Add(sample);
-            _events.Add(FlowEvent.Tapped);
         }
 
         private void StepMeasure(double now)

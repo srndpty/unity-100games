@@ -7,8 +7,6 @@ namespace Game.App
     {
         public const string Title = "ビート ポケット";
         public const string Start = "あそぶ";
-        public const string OffsetMinus = "補正 −5 ms";
-        public const string OffsetPlus = "補正 +5 ms";
         public const string Begin = "はじめる";
         public const string Resume = "つづける";
         public const string ToList = "一覧へ";
@@ -23,6 +21,17 @@ namespace Game.App
         public const string MeasureHowTo = "クリックに合わせて Space を押す（最初の 1 小節は数えるだけ）。押した時刻と音のずれの中央値を補正値にする。Esc でやめる。";
         public const string EntryEmpty = "数字を入力してください。";
         public const string EntryRange = "−200〜300 ms の範囲で入力してください。";
+
+        public static string TapSoundName(TapSound mode) => mode switch
+        {
+            TapSound.OnChart => "譜面どおり",
+            TapSound.Off => "なし",
+            _ => "押した時",
+        };
+
+        public static string TapSoundItem(TapSound mode) => "打鍵音：" + TapSoundName(mode);
+
+        public const string TapSoundHint = "Bluetooth など補正が大きい環境では、押した時に鳴らす音は必ずその分遅れて聞こえる。打鍵音を「譜面どおり」にすると、押す音を曲と同じ時刻に鳴らす（押さなくても鳴る）。";
 
         public static string Keys(GameKind kind) => kind switch
         {

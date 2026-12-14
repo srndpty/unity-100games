@@ -110,5 +110,33 @@ namespace Game.Core.Tests
 
             Assert.That(hash.Value, Is.EqualTo(0x57394FCBu));
         }
+        [Test]
+        public void 譜面どおりの打鍵音は対象の時刻からだけ足され_ほかは変わらない()
+        {
+            foreach (var kind in new[] { GameKind.Mimic, GameKind.Hold, GameKind.Side, GameKind.Pose, GameKind.Offbeat })
+            {
+                var chart = Lab.Chart(kind);
+                var plain = Synth.Render(chart);
+                var hits = Synth.Render(chart, hits: true);
+                Assert.That(hits.Length, Is.EqualTo(plain.Length));
+                var inHit = new bool[plain.Length];
+                foreach (var target in chart.Targets)
+                {
+                    for (var i = target.Sample; i < Math.Min(plain.Length, target.Sample + Clock.Ms(40)); i++) { inHit[i] = true; }
+                    var energy = 0.0;
+                    for (var i = target.Sample; i < target.Sample + Clock.Ms(10); i++) { energy += Math.Abs(hits[i] - plain[i]); }
+                    Assert.That(energy, Is.GreaterThan(1.0), $"{kind} の {target.Index} 番目の対象の時刻に鳴る");
+                }
+
+                for (var i = 0; i < plain.Length; i++)
+                {
+                    if (!inHit[i]) { Assert.That(hits[i], Is.EqualTo(plain[i]), $"{kind} の {i}"); }
+                }
+
+                Assert.That(hits.Max(Math.Abs), Is.LessThan(1f), "重なっても割れない");
+            }
+
+            Assert.That(Synth.HitPitch(TargetKind.Left), Is.LessThan(Synth.HitPitch(TargetKind.Right)));
+        }
     }
 }

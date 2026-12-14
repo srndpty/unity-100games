@@ -22,12 +22,15 @@ namespace Game.Unity.Tests
         private TestKeyboard _keyboard;
         private RhythmGame _game;
         private int _previousOffset;
+        private int _previousTapSound;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             _previousOffset = PlayerPrefs.GetInt(RhythmGame.OffsetKey, int.MinValue);
             PlayerPrefs.SetInt(RhythmGame.OffsetKey, 0);
+            _previousTapSound = PlayerPrefs.GetInt(RhythmGame.TapSoundKey, int.MinValue);
+            PlayerPrefs.SetInt(RhythmGame.TapSoundKey, 0);
             _keyboard = new TestKeyboard();
             yield return SceneManager.LoadSceneAsync("BeatPocket", LoadSceneMode.Single);
             _game = UnityEngine.Object.FindAnyObjectByType<RhythmGame>();
@@ -43,6 +46,8 @@ namespace Game.Unity.Tests
             _keyboard = null;
             if (_previousOffset == int.MinValue) { PlayerPrefs.DeleteKey(RhythmGame.OffsetKey); }
             else { PlayerPrefs.SetInt(RhythmGame.OffsetKey, _previousOffset); }
+            if (_previousTapSound == int.MinValue) { PlayerPrefs.DeleteKey(RhythmGame.TapSoundKey); }
+            else { PlayerPrefs.SetInt(RhythmGame.TapSoundKey, _previousTapSound); }
         }
 
         private RhythmFlow Flow => _game.Flow;
@@ -282,6 +287,38 @@ namespace Game.Unity.Tests
             Assert.That(_game.Hud.OverlayBody, Is.EqualTo(Texts.EntryRange));
             yield return _keyboard.Tap(Key.Escape);
             Assert.That(Flow.Offset, Is.EqualTo(-4));
+        }
+
+        [UnityTest]
+        public IEnumerator OnChartTapSoundIsSaved_AndWrittenIntoTheSong()
+        {
+            Assert.That(Flow.TapSound, Is.EqualTo(TapSound.OnPress));
+            Assert.That(_game.Hud.Menu.Items[RhythmFlow.TitleTapSound], Is.EqualTo(Texts.TapSoundItem(TapSound.OnPress)));
+            for (var i = 0; i < RhythmFlow.TitleTapSound; i++) { yield return _keyboard.Tap(Key.DownArrow); }
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.TapSound, Is.EqualTo(TapSound.OnChart));
+            yield return null;
+            Assert.That(PlayerPrefs.GetInt(RhythmGame.TapSoundKey), Is.EqualTo((int)TapSound.OnChart), "打鍵音の鳴らし方を保存する");
+            Assert.That(_game.Hud.Menu.Items[RhythmFlow.TitleTapSound], Is.EqualTo(Texts.TapSoundItem(TapSound.OnChart)));
+
+            // 演奏を始めると、打鍵音を書き込んだ曲を予約する。
+            for (var i = 0; i < RhythmFlow.TitleTapSound; i++) { yield return _keyboard.Tap(Key.UpArrow); }
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(_game.Audio.SongChart, Is.SameAs(Flow.Chart));
+            Assert.That(_game.Audio.SongHits, Is.True);
+
+            // ずれ測定はクリックだけ（打鍵音を書き込まない）。
+            yield return _keyboard.Tap(Key.Escape);
+            yield return _keyboard.Tap(Key.T);
+            yield return _keyboard.Tap(Key.Escape);
+            yield return _keyboard.Tap(Key.DownArrow);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Measure));
+            Assert.That(_game.Audio.SongChart, Is.SameAs(Flow.MeasureChart));
+            Assert.That(_game.Audio.SongHits, Is.False);
         }
 
         private IEnumerator StartGameWithKeys(int game)

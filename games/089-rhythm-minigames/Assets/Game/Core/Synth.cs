@@ -4,7 +4,8 @@ namespace Game.Core
 {
     /// <summary>
     /// 譜面から伴奏と合図の音を合成する（48 kHz・モノラル）。音と判定が同じ時刻表（<see cref="TempoMap"/>）から作られる。
-    /// 休止の小節では伴奏と合図を鳴らさない。押した音は Unity の効果音が出す。
+    /// 休止の小節では伴奏と合図を鳴らさない。押した音は、押した時に Unity の効果音が出すか、
+    /// <c>hits</c> を指定して対象の時刻に打鍵音を曲へ書き込む（出力の遅れが大きい環境でも曲とそろう）。
     /// 浮動小数点で合成するので、値は判定やハッシュに使わない。
     /// </summary>
     public static class Synth
@@ -15,11 +16,15 @@ namespace Game.Core
         public const float BassAmplitude = 0.2f;
         public const float CueAmplitude = 0.4f;
 
+        /// <summary>譜面どおりの打鍵音（押したかに依らず対象の時刻に鳴る）。</summary>
+        public const float HitAmplitude = 0.14f;
+
         private const int ClickMs = 30;
         private const int BassMs = 180;
         private const int CueMs = 70;
+        private const int HitMs = 40;
 
-        public static float[] Render(Chart chart)
+        public static float[] Render(Chart chart, bool hits = false)
         {
             if (chart.Length > int.MaxValue) { throw new ArgumentException("曲が長すぎます。", nameof(chart)); }
 
@@ -44,8 +49,26 @@ namespace Game.Core
                 }
             }
 
+            if (hits)
+            {
+                foreach (var target in chart.Targets) { Tone(pcm, target.Sample, HitPitch(target.Kind), HitMs, HitAmplitude); }
+            }
+
             return pcm;
         }
+
+        /// <summary>打鍵音の高さ（Hz）。離すは低く、左右・向きは合図と同じ並びで少し高い。</summary>
+        public static int HitPitch(TargetKind kind) => kind switch
+        {
+            TargetKind.Release => 330,
+            TargetKind.Left => 494,
+            TargetKind.Right => 988,
+            TargetKind.Up => 1175,
+            TargetKind.Down => 784,
+            TargetKind.PoseLeft => 880,
+            TargetKind.PoseRight => 1047,
+            _ => 1319,
+        };
 
         /// <summary>合図の音の高さ（Hz）。side は低い＝左・高い＝右、pose は向きごとに 4 つの高さ。</summary>
         public static int CuePitch(GameKind game, TargetKind cue) => (game, cue) switch
