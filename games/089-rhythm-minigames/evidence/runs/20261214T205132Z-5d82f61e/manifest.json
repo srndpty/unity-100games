@@ -2,9 +2,9 @@
     "Product": "BEAT POCKET",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "1a122fbfdcad4ca98b3b1db4fc8f804c",
+    "BuildGuid": "fc38069c17124b5c92b04d0a6cceb3f2",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-14T20:31:52.3840738Z",
+    "CapturedAtUtc": "2026-12-14T20:51:31.1068172Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -37,22 +37,30 @@
         {
             "Key": "calibratedOffsetMs",
             "Value": "60"
+        },
+        {
+            "Key": "measuredOffsetMs",
+            "Value": "35"
+        },
+        {
+            "Key": "measuredMedian",
+            "Value": "+34.0 ms"
         }
     ],
     "Shots": [
         {
             "File": "01-title.jpg",
-            "Sha256": "e1387ba70230ee5c9b5c113276e851f5f4defa9c9fa07a5a421cbad409ea6a7b",
+            "Sha256": "cdf2304660f2be97752a6f3b7b8a4910f44f3ba7e09716f96ef2311cfeef98d1",
             "Note": "タイトル"
         },
         {
             "File": "02-select.jpg",
-            "Sha256": "26b2a43e74e2ce394cce711381d38b4bf2d6595db504d5c14a5004d1a81e0d82",
+            "Sha256": "946bf2fb0cd7f274969a20977de4f530497563b41687717d36e200d79abc4185",
             "Note": "ゲームの一覧（後ろは選んでいるゲームの絵）"
         },
         {
             "File": "03-intro.jpg",
-            "Sha256": "79b44470cd537d887e15dafbea37ea446d0d54408887a6e66a7a494426bf5692",
+            "Sha256": "c668619d03ceff1188a292e9b38c8c4cc9a77bfc245da1566a0b17ae5a28615d",
             "Note": "操作の説明"
         },
         {
@@ -87,7 +95,7 @@
         },
         {
             "File": "10-paused.jpg",
-            "Sha256": "cd60ec1fa03edf70b2b1555dd57859e9249c642ac182b554f7ea35ba97ab364e",
+            "Sha256": "33aac34d318f4bba4bee956aec2070f6d962cbf9775960c399077c1c45ea06ea",
             "Note": "一時停止"
         },
         {
@@ -99,6 +107,26 @@
             "File": "12-calibrated.jpg",
             "Sha256": "4e7f33b2e97d60e443894fe668301a1fe10078892eb53bf2523235c7c4d943e7",
             "Note": "補正を反映した後の結果"
+        },
+        {
+            "File": "13-measure.jpg",
+            "Sha256": "24bdffd3034db38881556e5b7c8d23405c3c28dd429c1889493db0abe997cb1e",
+            "Note": "ずれ測定　位置 379200 サンプル"
+        },
+        {
+            "File": "14-measured.jpg",
+            "Sha256": "eca6317a135ab9b2cc0a3aeb6fcceb4d2c75fefedc960699f9975a1efdc0a733",
+            "Note": "ずれ測定の結果"
+        },
+        {
+            "File": "15-entry.jpg",
+            "Sha256": "770cd9e3946784c3553d3c4875b537ce736f3e4cec4fa21a3ee7d24c397dbb07",
+            "Note": "補正値の数値入力"
+        },
+        {
+            "File": "16-title-entered.jpg",
+            "Sha256": "33d48c1c039461883cbfeb495ba15d46458b510ff461bc2875f5fe1f1990921d",
+            "Note": "入力した補正のタイトル"
         }
     ]
 }

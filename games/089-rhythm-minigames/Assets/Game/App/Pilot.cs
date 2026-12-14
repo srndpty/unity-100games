@@ -100,6 +100,35 @@ namespace Game.App
             return new PilotRun(flow, style, Plan(flow, flow.Chart, style), now);
         }
 
+        /// <summary>どの画面からでも、ずれ測定を始める。以後は返した <see cref="PilotRun"/> で進める（<see cref="PilotRun.Finish"/> で結果の画面まで）。</summary>
+        public static PilotRun BeginMeasure(RhythmFlow flow, PilotStyle style, double now)
+        {
+            if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
+            if (style == null) { throw new ArgumentNullException(nameof(style)); }
+
+            for (var guard = 0; flow.Screen != FlowScreen.Title || flow.Cursor != RhythmFlow.TitleMeasure; guard++)
+            {
+                if (guard > 50) { throw new InvalidOperationException($"タイトルの「ずれを測る」に着きません（{flow.Screen}）。"); }
+                if (flow.Screen == FlowScreen.Title) { Tap(flow, flow.Cursor < RhythmFlow.TitleMeasure ? FlowKey.Down : FlowKey.Up, ref now); }
+                else if (flow.Screen is FlowScreen.Paused or FlowScreen.Result) { Tap(flow, FlowKey.List, ref now); }
+                else { Tap(flow, FlowKey.Back, ref now); }
+            }
+
+            Tap(flow, FlowKey.Confirm, ref now);
+            if (flow.Screen != FlowScreen.Measure) { throw new InvalidOperationException("ずれ測定が始まりませんでした。"); }
+
+            return new PilotRun(flow, style, Plan(flow, flow.MeasureChart, style), now);
+        }
+
+        /// <summary>どの画面からでも、ずれ測定を最後まで行い、結果を返す。終わりの時刻を <paramref name="now"/> に返す。</summary>
+        public static Measurement Measure(RhythmFlow flow, PilotStyle style, ref double now)
+        {
+            var run = BeginMeasure(flow, style, now);
+            run.Finish();
+            now = run.Now;
+            return flow.Measurement!.Value;
+        }
+
         /// <summary>タイトル・一覧・結果からゲームの説明の画面まで進める。</summary>
         public static void ToIntro(RhythmFlow flow, int game, ref double now)
         {
@@ -112,14 +141,13 @@ namespace Game.App
                 switch (flow.Screen)
                 {
                     case FlowScreen.Title:
-                        Tap(flow, FlowKey.Confirm, ref now);
+                        Tap(flow, flow.Cursor == RhythmFlow.TitlePlay ? FlowKey.Confirm : FlowKey.Up, ref now);
                         break;
                     case FlowScreen.Select:
                         Tap(flow, flow.Cursor == game ? FlowKey.Confirm : FlowKey.Down, ref now);
                         break;
                     case FlowScreen.Paused:
                     case FlowScreen.Result:
-                    case FlowScreen.Intro:
                         Tap(flow, FlowKey.List, ref now);
                         Tap(flow, FlowKey.Back, ref now);
                         break;
@@ -244,6 +272,7 @@ namespace Game.App
         private readonly PilotStyle _style;
         private readonly List<Pilot.Planned> _inputs;
         private readonly int _round;
+        private readonly FlowScreen _screen;
         private int _next;
 
         internal PilotRun(RhythmFlow flow, PilotStyle style, List<Pilot.Planned> inputs, double now)
@@ -252,6 +281,7 @@ namespace Game.App
             _style = style;
             _inputs = inputs;
             _round = flow.Round;
+            _screen = flow.Screen;
             Now = now;
         }
 
@@ -263,10 +293,10 @@ namespace Game.App
         /// <summary>曲の始まりから <paramref name="seconds"/> 秒（聞こえる時刻）まで進める。演奏が終わったらそこで止まる。</summary>
         public void AdvanceToSong(double seconds) => AdvanceTo(_flow.StartDsp + _flow.Latency + seconds);
 
-        /// <summary>DSP 時刻 <paramref name="time"/> まで、1 フレームずつ進める。演奏の画面でなくなったら止まる。</summary>
+        /// <summary>DSP 時刻 <paramref name="time"/> まで、1 フレームずつ進める。演奏（ずれ測定）の画面でなくなったら止まる。</summary>
         public void AdvanceTo(double time)
         {
-            while (Now < time && _flow.Screen == FlowScreen.Play && _flow.Round == _round)
+            while (Now < time && _flow.Screen == _screen && _flow.Round == _round)
             {
                 Now = Math.Min(Now + Pilot.Frame, time);
                 while (_next < _inputs.Count && _inputs[_next].Time <= Now)
@@ -283,8 +313,9 @@ namespace Game.App
         /// <summary>結果の画面まで進める。</summary>
         public void Finish()
         {
-            AdvanceTo(_flow.StartDsp + _flow.Latency + (_flow.Chart.Length / (double)Clock.SampleRate) + 1);
-            if (_flow.Screen != FlowScreen.Result || _flow.Round != _round) { throw new InvalidOperationException($"曲が終わりませんでした（{_flow.Screen}）。"); }
+            AdvanceTo(_flow.StartDsp + _flow.Latency + (_flow.SongChart.Length / (double)Clock.SampleRate) + 1);
+            var end = _screen == FlowScreen.Measure ? FlowScreen.Measured : FlowScreen.Result;
+            if (_flow.Screen != end || _flow.Round != _round) { throw new InvalidOperationException($"曲が終わりませんでした（{_flow.Screen}）。"); }
         }
 
         public PilotReport Report()

@@ -81,6 +81,15 @@ namespace Game.Unity.Editor.Tests
             Assert.That(RhythmBuildCheck.Check(_settings), Is.Not.Empty);
         }
 
+        [TestCase(12)]
+        [TestCase(18)]
+        [TestCase(36)]
+        public void MeasureClicksOutsideSixteenToThirtyTwoAreRejected(int clicks)
+        {
+            _settings.MeasureClicks = clicks;
+            Assert.That(RhythmBuildCheck.Check(_settings), Is.Not.Empty);
+        }
+
         [Test]
         public void OutOfRangeRulesAreRejected()
         {

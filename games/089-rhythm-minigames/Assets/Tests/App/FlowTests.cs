@@ -274,7 +274,8 @@ namespace Game.App.Tests
             Pilot.Tap(flow, FlowKey.Left, ref now);
             Assert.That(flow.Offset, Is.EqualTo(295), "説明の画面では変わらない");
             Assert.Throws<ArgumentOutOfRangeException>(() => NewFlow(301));
-            Assert.Throws<ArgumentOutOfRangeException>(() => NewFlow(3));
+            Assert.Throws<ArgumentOutOfRangeException>(() => NewFlow(-201));
+            Assert.That(NewFlow(3).Offset, Is.EqualTo(3), "数値入力の値は 1 ms 単位");
         }
 
         [TestCase(-200)]
@@ -320,7 +321,7 @@ namespace Game.App.Tests
             var flow = NewFlow();
             var now = 0.0;
             var version = flow.ScreenVersion;
-            flow.Click(now, version, 2);
+            flow.Click(now, version, RhythmFlow.TitlePlus);
             flow.Advance(now);
             Assert.That(flow.Offset, Is.EqualTo(5), "タイトルの補正 +");
             flow.Click(now, version, 0);
@@ -394,6 +395,241 @@ namespace Game.App.Tests
             }
 
             Assert.That(hash.Value, Is.EqualTo(0x37241758u));
+        }
+
+        [TestCase(0, 60)]
+        [TestCase(100, 60)]
+        [TestCase(-150, -40)]
+        [TestCase(47, 0)]
+        public void ずれ測定は補正をかけずに測り_遅れを補正値にする(int before, int late)
+        {
+            var flow = NewFlow(before);
+            var now = 0.0;
+            var run = Pilot.BeginMeasure(flow, PilotStyle.Exact(late), now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Measure));
+            Assert.That(flow.SongChart, Is.SameAs(flow.MeasureChart), "測定の譜面を鳴らす");
+            Assert.That(flow.MeasureChart.Targets.Count, Is.EqualTo(new FlowSettings().MeasureClicks));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.PlayStarted));
+            run.Finish();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Measured));
+            Assert.That(flow.TapCount, Is.EqualTo(flow.MeasureChart.Targets.Count));
+            var m = flow.Measurement!.Value;
+            Assert.That(m.Matched, Is.EqualTo(m.Clicks));
+            Assert.That(flow.Offset, Is.EqualTo(late), "前の補正に依らず、測った遅れがそのまま補正値になる");
+            Assert.That(flow.MeasuredFrom, Is.EqualTo(before));
+            var events = flow.TakeEvents();
+            Assert.That(events, Has.Member(FlowEvent.Finished));
+            Assert.That(events.Contains(FlowEvent.OffsetChanged), Is.EqualTo(before != late));
+        }
+
+        [Test]
+        public void ずれ測定は5回のぶれでも中央値で同じ補正になる()
+        {
+            foreach (var seed in new[] { 1, 2, 3, 4, 5 })
+            {
+                var flow = NewFlow();
+                var now = 0.0;
+                var m = Pilot.Measure(flow, PilotStyle.Human(25, seed, 80), ref now);
+                Assert.That(m.Matched, Is.EqualTo(m.Clicks));
+                Assert.That(flow.Offset, Is.InRange(70, 90), $"シード {seed}");
+            }
+        }
+
+        [Test]
+        public void 押さないで測ると補正は変わらず_もう一度測れる()
+        {
+            var flow = NewFlow(35);
+            var now = 0.0;
+            var m = Pilot.Measure(flow, PilotStyle.Silent(), ref now);
+            Assert.That(m.Offset, Is.Null);
+            Assert.That(m.Taps, Is.EqualTo(0));
+            Assert.That(flow.Offset, Is.EqualTo(35));
+            Assert.That(flow.TakeEvents(), Has.No.Member(FlowEvent.OffsetChanged));
+
+            var round = flow.Round;
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Measure), "もう一度測る");
+            Assert.That(flow.Round, Is.EqualTo(round + 1));
+            Assert.That(flow.TapCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 測定の結果からタイトルへ戻ると測る項目を選んでいる()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.Measure(flow, PilotStyle.Exact(20), ref now);
+            Pilot.Tap(flow, FlowKey.Down, ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Cursor, Is.EqualTo(RhythmFlow.TitleMeasure));
+            Assert.That(flow.SongChart, Is.SameAs(flow.Chart));
+        }
+
+        [Test]
+        public void 測定中のEscとフォーカス喪失はやめてタイトルへ戻り_補正を変えない()
+        {
+            var flow = NewFlow(10);
+            var run = Pilot.BeginMeasure(flow, PilotStyle.Exact(100), 0);
+            run.AdvanceToSong(5);
+            Assert.That(flow.TapCount, Is.GreaterThan(0));
+            var now = run.Now;
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Cursor, Is.EqualTo(RhythmFlow.TitleMeasure));
+            Assert.That(flow.Offset, Is.EqualTo(10));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Aborted));
+
+            run = Pilot.BeginMeasure(flow, PilotStyle.Exact(100), now);
+            run.AdvanceToSong(5);
+            flow.FocusLost();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Offset, Is.EqualTo(10));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Aborted));
+        }
+
+        [Test]
+        public void 測定ではSpaceだけを数え_他のキーと曲の前の押下は数えない()
+        {
+            var flow = NewFlow();
+            var run = Pilot.BeginMeasure(flow, PilotStyle.Silent(), 0);
+            var now = run.Now;
+            flow.Key(now, FlowKey.Space, true);
+            flow.Key(now + 0.01, FlowKey.Space, false);
+            flow.Advance(now + 0.02);
+            Assert.That(flow.TapCount, Is.EqualTo(0), "曲が始まる前（位置が負）は数えない");
+
+            run.AdvanceToSong(3);
+            now = run.Now;
+            foreach (var key in new[] { FlowKey.F, FlowKey.J, FlowKey.Up, FlowKey.Digit5, FlowKey.Confirm, FlowKey.Space })
+            {
+                flow.Key(now, key, true);
+                flow.Key(now + 0.01, key, false);
+                now += 0.02;
+            }
+
+            flow.Advance(now);
+            Assert.That(flow.TapCount, Is.EqualTo(1));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Measure));
+        }
+
+        [Test]
+        public void 補正値を数字で入力すると1ms単位で決まる()
+        {
+            var flow = NewFlow(20);
+            var now = 0.0;
+            ToEntry(flow, ref now);
+            Assert.That(flow.EntryText, Is.EqualTo("20"), "今の値から始める");
+            Type(flow, ref now, FlowKey.Digit4, FlowKey.Digit7);
+            Assert.That(flow.EntryText, Is.EqualTo("47"), "最初の数字は今の値を置き換える");
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(47));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Cursor, Is.EqualTo(RhythmFlow.TitleEntry));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.OffsetChanged));
+
+            Pilot.Tap(flow, FlowKey.Right, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(52), "←→ は 5 ms ずつ");
+        }
+
+        [Test]
+        public void 数値入力はマイナス_消す_3桁までを受け付ける()
+        {
+            var flow = NewFlow(20);
+            var now = 0.0;
+            ToEntry(flow, ref now);
+            Type(flow, ref now, FlowKey.Erase);
+            Assert.That(flow.EntryText, Is.EqualTo("2"), "消すは今の値の最後を消す");
+            Type(flow, ref now, FlowKey.Minus);
+            Assert.That(flow.EntryText, Is.EqualTo("-2"));
+            Type(flow, ref now, FlowKey.Digit0, FlowKey.Digit0, FlowKey.Digit9);
+            Assert.That(flow.EntryText, Is.EqualTo("-200"), "数字は 3 桁まで");
+            Type(flow, ref now, FlowKey.Minus);
+            Assert.That(flow.EntryText, Is.EqualTo("200"));
+            Type(flow, ref now, FlowKey.Minus);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(-200));
+        }
+
+        [TestCase(new[] { FlowKey.Digit3, FlowKey.Digit5, FlowKey.Digit0 }, "範囲")]
+        [TestCase(new[] { FlowKey.Minus, FlowKey.Digit2, FlowKey.Digit0, FlowKey.Digit1 }, "範囲")]
+        [TestCase(new[] { FlowKey.Minus }, "数字")]
+        [TestCase(new[] { FlowKey.Erase, FlowKey.Erase }, "数字")]
+        public void 範囲外や空の入力は理由を出して決定しない(FlowKey[] keys, string reason)
+        {
+            var flow = NewFlow(20);
+            var now = 0.0;
+            ToEntry(flow, ref now);
+            Type(flow, ref now, keys);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OffsetEntry));
+            Assert.That(flow.EntryError, Does.Contain(reason));
+            Assert.That(flow.Offset, Is.EqualTo(20));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Stray));
+
+            Type(flow, ref now, FlowKey.Erase);
+            Assert.That(flow.EntryError, Is.Null, "打ち直すと理由を消す");
+        }
+
+        [Test]
+        public void 数値入力はEscとやめるで変えずに戻り_数字は他の画面で効かない()
+        {
+            var flow = NewFlow(20);
+            var now = 0.0;
+            Type(flow, ref now, FlowKey.Digit5, FlowKey.Minus, FlowKey.Erase);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Offset, Is.EqualTo(20));
+
+            ToEntry(flow, ref now);
+            Type(flow, ref now, FlowKey.Digit9);
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Offset, Is.EqualTo(20));
+
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Type(flow, ref now, FlowKey.Digit9);
+            flow.Click(now, flow.ScreenVersion, 1);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title), "やめるのクリック");
+            Assert.That(flow.Offset, Is.EqualTo(20));
+
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Type(flow, ref now, FlowKey.Digit9);
+            flow.Click(now, flow.ScreenVersion, 0);
+            flow.Advance(now);
+            Assert.That(flow.Offset, Is.EqualTo(9), "決定のクリック");
+        }
+
+        [Test]
+        public void タイトルの項目はクリックと上下で選べる()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            flow.Click(now, flow.ScreenVersion, RhythmFlow.TitleEntry);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OffsetEntry));
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Pilot.Tap(flow, FlowKey.Up, ref now);
+            Assert.That(flow.Cursor, Is.EqualTo(RhythmFlow.TitleMeasure));
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Measure));
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            flow.Click(now, flow.ScreenVersion, RhythmFlow.TitleMinus);
+            flow.Advance(now);
+            Assert.That(flow.Offset, Is.EqualTo(-5));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+        }
+
+        private static void ToEntry(RhythmFlow flow, ref double now)
+        {
+            while (flow.Cursor != RhythmFlow.TitleEntry) { Pilot.Tap(flow, FlowKey.Down, ref now); }
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OffsetEntry));
+        }
+
+        private static void Type(RhythmFlow flow, ref double now, params FlowKey[] keys)
+        {
+            foreach (var key in keys) { Pilot.Tap(flow, key, ref now); }
         }
     }
 }

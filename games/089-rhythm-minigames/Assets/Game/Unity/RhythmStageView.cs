@@ -48,6 +48,13 @@ namespace Game.Unity
                 case FlowScreen.Intro:
                     Show(Idle(flow.Chart));
                     break;
+                case FlowScreen.Measure:
+                    // ずれ測定は拍のランプだけ（ミニゲームの絵は出さない）。
+                    Show(new StageMoment(flow.MeasureChart, null, flow.Position, null, null), views: false);
+                    break;
+                case FlowScreen.Measured:
+                    Show(Idle(flow.MeasureChart), views: false);
+                    break;
                 default:
                     Show(Idle(book.Charts[0]));
                     break;
@@ -56,19 +63,20 @@ namespace Game.Unity
 
         public static StageMoment Idle(Chart chart) => new(chart, null, -1, null, null);
 
-        public void Show(in StageMoment moment)
+        /// <summary>譜面の位置の絵を描く。<paramref name="views"/> が false ならミニゲームの絵を全て隠し、拍のランプだけを描く。</summary>
+        public void Show(in StageMoment moment, bool views = true)
         {
             var kind = moment.Chart.Kind;
-            Shown = kind;
+            Shown = views ? kind : null;
             foreach (var view in _views)
             {
-                var active = view.Kind == kind;
+                var active = views && view.Kind == kind;
                 if (view.gameObject.activeSelf != active) { view.gameObject.SetActive(active); }
                 if (active) { view.Show(moment); }
             }
 
-            if (_backdrop != null) { _backdrop.color = RhythmPalette.Backdrop(kind); }
-            if (_floor != null) { _floor.color = RhythmPalette.Floor(kind); }
+            if (_backdrop != null) { _backdrop.color = views ? RhythmPalette.Backdrop(kind) : RhythmPalette.Background; }
+            if (_floor != null) { _floor.color = views ? RhythmPalette.Floor(kind) : RhythmPalette.Background; }
 
             // 拍のランプ：今の拍を光らせる（休止の小節は全て消す）。
             var (beat, from, _) = moment.Playing ? moment.BeatAt() : (-1, 0L, 0L);

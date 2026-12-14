@@ -114,6 +114,37 @@ namespace Game.Unity
             Expect(flow.Offset == 60 && !flow.CanApply, "補正が +60 ms になる");
             capture.Record("calibratedOffsetMs", flow.Offset.ToString(CultureInfo.InvariantCulture));
             await capture.ShootAsync("12-calibrated", "補正を反映した後の結果");
+
+            // ずれ測定：40 ms 遅れて（±25 ms のぶれで）押すと、補正が +40 ms 前後になる。
+            var measure = Pilot.BeginMeasure(flow, PilotStyle.Human(Jitter, Seed, 40), _now);
+            _now = measure.Now;
+            var tenth = flow.MeasureChart.Targets[9];
+            measure.AdvanceToSong(Seconds(tenth.Sample) + 0.1);
+            _now = measure.Now;
+            Expect(flow.Screen == FlowScreen.Measure && flow.TapCount == 10, "ずれ測定で 10 回押した");
+            Draw(game);
+            Expect(game.Stage!.Shown == null, "ずれ測定はミニゲームの絵を出さない");
+            await capture.ShootAsync("13-measure", string.Format(CultureInfo.InvariantCulture, "ずれ測定　位置 {0} サンプル", flow.Position));
+            measure.Finish();
+            _now = measure.Now;
+            Draw(game);
+            var m = flow.Measurement;
+            Expect(m is { Offset: { } found } && found is >= 30 and <= 50 && m.Value.Matched == m.Value.Clicks, "40 ms 遅れて押した測定から補正 +30〜50 ms");
+            capture.Record("measuredOffsetMs", flow.Offset.ToString(CultureInfo.InvariantCulture));
+            capture.Record("measuredMedian", Texts.Ms(m!.Value.Median));
+            await capture.ShootAsync("14-measured", "ずれ測定の結果");
+
+            // 補正値の数値入力：47 と打つ。
+            Tap(game, FlowKey.Back);
+            Tap(game, FlowKey.Down);
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.Digit4);
+            Tap(game, FlowKey.Digit7);
+            Expect(flow.Screen == FlowScreen.OffsetEntry && flow.EntryText == "47", "数値入力に 47");
+            await capture.ShootAsync("15-entry", "補正値の数値入力");
+            Tap(game, FlowKey.Confirm);
+            Expect(flow.Screen == FlowScreen.Title && flow.Offset == 47, "補正が +47 ms になる");
+            await capture.ShootAsync("16-title-entered", "入力した補正のタイトル");
         }
 
         private void Begin(RhythmGame game, GameKind kind)

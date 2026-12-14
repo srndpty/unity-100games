@@ -54,10 +54,11 @@ namespace Game.Core.Tests
         }
 
         [Test]
-        public void 補正値は5ms刻みで範囲に収め_測った中央値を足す()
+        public void 補正値は1ms単位で範囲に収め_測った中央値を5ms刻みで足す()
         {
-            Assert.That(Calibration.ValidOffset(-200) && Calibration.ValidOffset(300) && Calibration.ValidOffset(0), Is.True);
-            Assert.That(Calibration.ValidOffset(-205) || Calibration.ValidOffset(305) || Calibration.ValidOffset(3), Is.False);
+            Assert.That(Calibration.ValidOffset(-200) && Calibration.ValidOffset(300) && Calibration.ValidOffset(0) && Calibration.ValidOffset(3), Is.True);
+            Assert.That(Calibration.ValidOffset(-201) || Calibration.ValidOffset(301), Is.False);
+            Assert.That(Calibration.Suggest(47, Clock.Ms(10)), Is.EqualTo(57));
             Assert.That(Calibration.Suggest(0, Clock.Ms(10)), Is.EqualTo(10));
             Assert.That(Calibration.Suggest(0, 120), Is.EqualTo(5), "2.5 ms は 0 から遠い方へ丸める");
             Assert.That(Calibration.Suggest(0, -120), Is.EqualTo(-5));
@@ -65,7 +66,7 @@ namespace Game.Core.Tests
             Assert.That(Calibration.Suggest(20, Clock.Ms(-37)), Is.EqualTo(-15));
             Assert.That(Calibration.Suggest(290, Clock.Ms(100)), Is.EqualTo(300));
             Assert.That(Calibration.Suggest(-150, long.MinValue / 2), Is.EqualTo(-200));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Calibration.Suggest(3, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Calibration.Suggest(301, 0));
         }
 
         [Test]

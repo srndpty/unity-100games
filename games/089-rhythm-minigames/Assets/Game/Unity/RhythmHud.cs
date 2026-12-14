@@ -11,7 +11,8 @@ namespace Game.Unity
 {
     /// <summary>
     /// PanelRenderer の HUD。演奏中は上の帯（ゲーム名・点・コンボ・補正）・判定の文字・下の帯（操作）、
-    /// ほかの画面は重ねる画面（タイトル・一覧・説明・一時停止・結果）。見た目を決める状態が変わったときだけ書き換える。
+    /// ずれ測定の間は上の帯（押した数・補正）と下の帯、
+    /// ほかの画面は重ねる画面（タイトル・一覧・説明・一時停止・結果・測定の結果・数値入力）。見た目を決める状態が変わったときだけ書き換える。
     /// 重ねる画面の項目の並びは Flow のクリックの番号と同じ。
     /// </summary>
     public sealed class RhythmHud
@@ -44,8 +45,8 @@ namespace Game.Unity
         private readonly List<Label> _menuItems = new();
         private readonly Label _overlayFooter;
 
-        private (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply) _shown =
-            (-1, -1, -1, int.MinValue, -1, -1, -1, -2, false, false);
+        private (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error) _shown =
+            (-1, -1, -1, int.MinValue, -1, -1, -1, -2, false, false, -1, string.Empty, null);
 
         public RhythmHud(VisualElement root, Font? font)
         {
@@ -174,24 +175,39 @@ namespace Game.Unity
             var performance = flow.Performance;
             var playing = performance != null && flow.Screen is FlowScreen.Play or FlowScreen.Paused or FlowScreen.Result;
             var last = playing ? LastJudged(performance!, flow.Position) : -1;
-            var counting = playing && flow.Screen == FlowScreen.Play && flow.Position < 0;
-            (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply) key =
+            var measuring = flow.Screen == FlowScreen.Measure;
+            var counting = (measuring || (playing && flow.Screen == FlowScreen.Play)) && flow.Position < 0;
+            (int Screen, int Version, int Cursor, int Offset, int Round, int Determined, int Strays, int Last, bool Counting, bool CanApply, int Taps, string Entry, string? Error) key =
                 ((int)flow.Screen, flow.ScreenVersion, flow.Cursor, flow.Offset, flow.Round, performance?.Score.Determined ?? -1,
-                performance?.Score.Strays ?? -1, last, counting, flow.CanApply);
+                performance?.Score.Strays ?? -1, last, counting, flow.CanApply, measuring ? flow.TapCount : -1, flow.EntryText, flow.EntryError);
             if (key == _shown) { return; }
             _shown = key;
 
-            Show(_topBar, playing);
-            Show(_bottomBar, playing);
+            Show(_topBar, playing || measuring);
+            Show(_bottomBar, playing || measuring);
             Show(_judgement, playing && flow.Screen == FlowScreen.Play);
             Show(_countIn, key.Counting);
             if (playing) { SyncPlay(flow, performance!, last); }
+            if (measuring) { SyncMeasure(flow); }
 
             switch (flow.Screen)
             {
                 case FlowScreen.Title:
-                    Overlay(Texts.Title, "5 つのリズムミニゲーム", $"音ずれ補正　{Texts.Offset(flow.Offset)}\n判定が厳しく早すぎると感じたら＋、遅すぎると感じたら−へ。",
-                        new[] { Texts.Start, Texts.OffsetMinus, Texts.OffsetPlus }, 0, -1, "Enter はじめる　←→ 補正　クリックでも選べる");
+                    Overlay(Texts.Title, "5 つのリズムミニゲーム", $"音ずれ補正　{Texts.Offset(flow.Offset)}\n判定が厳しく早すぎると感じたら＋、遅すぎると感じたら−へ。「ずれを測る」で自動で求められる。",
+                        new[] { Texts.Start, Texts.Measure, Texts.Entry, Texts.OffsetMinus, Texts.OffsetPlus }, flow.Cursor, -1, "↑↓ 選ぶ　Enter 決定　←→ 補正　クリックでも選べる");
+                    break;
+                case FlowScreen.Measured:
+                    SyncMeasured(flow);
+                    break;
+                case FlowScreen.OffsetEntry:
+                    Overlay(flow.EntryText + "_ ms", Texts.Entry + "（−200〜300 ms、1 ms 単位）",
+                        flow.EntryError ?? $"いまの補正 {Texts.Offset(flow.Offset)}。正の値は音が遅れて聞こえる環境向け（判定を遅らせる）。",
+                        new[] { Texts.Decide, Texts.Cancel }, flow.Cursor, -1, "数字キー 入力　− 符号　Backspace 消す　Enter 決定　Esc やめる");
+                    _overlayBody.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    if (flow.EntryError != null) { _overlayBody.style.color = RhythmPalette.Miss; }
+                    break;
+                case FlowScreen.Measure:
+                    Show(_overlay, false);
                     break;
                 case FlowScreen.Select:
                     SyncSelect(flow);
@@ -210,6 +226,42 @@ namespace Game.Unity
                     Show(_overlay, false);
                     break;
             }
+        }
+
+        private void SyncMeasure(RhythmFlow flow)
+        {
+            var clicks = flow.MeasureChart.Targets.Count;
+            _heading.text = flow.MeasureChart.Title;
+            _score.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1} 回", flow.TapCount, clicks);
+            _combo.text = string.Empty;
+            _offset.text = "補正なしで測る";
+            _guide.text = Texts.MeasureHowTo;
+            _countIn.text = "よーい";
+        }
+
+        private void SyncMeasured(RhythmFlow flow)
+        {
+            var m = flow.Measurement;
+            string title;
+            string body;
+            if (m is { Offset: { } offset } measured)
+            {
+                title = "補正 " + Texts.Offset(offset);
+                body = string.Format(CultureInfo.InvariantCulture,
+                    "クリック {0} 回のうち {1} 回に合わせて押せた（押した数 {2}）。ずれの中央値 {3}。\n補正を {4} から {5} にした（5 ms 単位）。",
+                    measured.Clicks, measured.Matched, measured.Taps, Texts.Ms(measured.Median), Texts.Offset(flow.MeasuredFrom), Texts.Offset(offset));
+            }
+            else
+            {
+                title = "測れませんでした";
+                body = string.Format(CultureInfo.InvariantCulture,
+                    "クリックに合わせて押せた回数が半分に届かなかった（{0} / {1} 回）。補正は {2} のまま。",
+                    m?.Matched ?? 0, m?.Clicks ?? flow.MeasureChart.Targets.Count, Texts.Offset(flow.Offset));
+            }
+
+            Overlay(title, Calibration.MeasureTitle, body, new[] { Texts.MeasureAgain, Texts.ToTitle }, flow.Cursor, -1, "Enter 決定　Esc タイトルへ");
+            _overlayBody.style.unityTextAlign = TextAnchor.MiddleCenter;
+            if (m?.Offset == null) { _overlayTitle.style.color = RhythmPalette.Miss; }
         }
 
         private static string RuleLine(RhythmFlow flow)
@@ -310,6 +362,7 @@ namespace Game.Unity
             _overlaySubtitle.text = subtitle;
             _overlayBody.text = body;
             _overlayBody.style.unityTextAlign = TextAnchor.MiddleLeft;
+            _overlayBody.style.color = Color.white;
             Show(_overlayBody, body.Length > 0);
             for (var i = 0; i < _menuItems.Count; i++)
             {

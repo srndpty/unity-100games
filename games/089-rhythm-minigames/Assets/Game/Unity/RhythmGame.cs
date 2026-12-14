@@ -37,6 +37,14 @@ namespace Game.Unity
             (Key.Escape, FlowKey.Back),
             (Key.T, FlowKey.List),
             (Key.C, FlowKey.Apply),
+            (Key.Digit0, FlowKey.Digit0), (Key.Digit1, FlowKey.Digit1), (Key.Digit2, FlowKey.Digit2), (Key.Digit3, FlowKey.Digit3),
+            (Key.Digit4, FlowKey.Digit4), (Key.Digit5, FlowKey.Digit5), (Key.Digit6, FlowKey.Digit6), (Key.Digit7, FlowKey.Digit7),
+            (Key.Digit8, FlowKey.Digit8), (Key.Digit9, FlowKey.Digit9),
+            (Key.Numpad0, FlowKey.Digit0), (Key.Numpad1, FlowKey.Digit1), (Key.Numpad2, FlowKey.Digit2), (Key.Numpad3, FlowKey.Digit3),
+            (Key.Numpad4, FlowKey.Digit4), (Key.Numpad5, FlowKey.Digit5), (Key.Numpad6, FlowKey.Digit6), (Key.Numpad7, FlowKey.Digit7),
+            (Key.Numpad8, FlowKey.Digit8), (Key.Numpad9, FlowKey.Digit9),
+            (Key.Minus, FlowKey.Minus), (Key.NumpadMinus, FlowKey.Minus),
+            (Key.Backspace, FlowKey.Erase),
         };
 
         [SerializeField] private RhythmSettings? _settings;
@@ -156,7 +164,7 @@ namespace Game.Unity
                 switch (e)
                 {
                     case FlowEvent.PlayStarted:
-                        _audio.Schedule(_flow.Chart, _flow.StartDsp);
+                        _audio.Schedule(_flow.SongChart, _flow.StartDsp);
                         break;
                     case FlowEvent.Resumed:
                         _audio.Resume(now, _flow.StartDsp);
@@ -221,6 +229,9 @@ namespace Game.Unity
             Key.LeftArrow => "<Keyboard>/leftArrow",
             Key.RightArrow => "<Keyboard>/rightArrow",
             Key.NumpadEnter => "<Keyboard>/numpadEnter",
+            Key.NumpadMinus => "<Keyboard>/numpadMinus",
+            >= Key.Digit1 and <= Key.Digit0 => "<Keyboard>/" + (key == Key.Digit0 ? 0 : key - Key.Digit1 + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            >= Key.Numpad0 and <= Key.Numpad9 => "<Keyboard>/numpad" + (key - Key.Numpad0).ToString(System.Globalization.CultureInfo.InvariantCulture),
             _ => "<Keyboard>/" + key.ToString().ToLowerInvariant(),
         };
     }

@@ -214,6 +214,76 @@ namespace Game.Unity.Tests
             Assert.That(PlayerPrefs.GetInt(RhythmGame.OffsetKey), Is.EqualTo(Playability.CalibrationLateMs + Calibration.StepMs));
         }
 
+        [UnityTest]
+        public IEnumerator MeasuringWithRealKeysSetsAndSavesTheOffset()
+        {
+            yield return _keyboard.Tap(Key.DownArrow);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Measure));
+            Assert.That(_game.Audio.SongChart, Is.SameAs(Flow.MeasureChart), "測定のクリックを鳴らす");
+            Assert.That(_game.Audio.MusicPlaying, Is.True);
+
+            // 実際のキーで、聞こえる時刻ちょうど（の直前のフレーム）にクリックごとに押す。
+            var targets = Flow.MeasureChart.Targets;
+            var lamps = new HashSet<int>();
+            foreach (var target in targets)
+            {
+                var heard = Flow.StartDsp + Flow.Latency + (target.Sample / (double)Clock.SampleRate);
+                yield return WaitForDsp(heard - 0.01);
+                yield return _keyboard.Tap(Key.Space);
+                Assert.That(_game.Stage.Shown, Is.Null, "測定中はミニゲームの絵を出さない");
+                lamps.Add(_game.Stage.LitLamp);
+            }
+
+            Assert.That(Flow.TapCount, Is.EqualTo(targets.Count));
+            Assert.That(lamps.Count, Is.GreaterThan(1), "拍のランプが進む");
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Measured, 5f, "測定の結果");
+            var m = Flow.Measurement.Value;
+            Assert.That(m.Matched, Is.EqualTo(targets.Count));
+            Assert.That(m.Offset, Is.Not.Null);
+            Assert.That(Math.Abs(m.Offset.Value), Is.LessThanOrEqualTo(60), "ちょうどで押せば補正は小さい（フレームの間隔の分だけずれる）");
+            Assert.That(Flow.Offset, Is.EqualTo(m.Offset.Value));
+            yield return null;
+            Assert.That(PlayerPrefs.GetInt(RhythmGame.OffsetKey), Is.EqualTo(Flow.Offset), "測った補正を保存する");
+            Assert.That(_game.Hud.OverlayTitle, Does.Contain(Texts.Offset(Flow.Offset)));
+            Assert.That(_game.Hud.Menu.Items, Is.EqualTo(new[] { Texts.MeasureAgain, Texts.ToTitle }));
+
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+        }
+
+        [UnityTest]
+        public IEnumerator DigitKeysEnterTheOffset_AndItIsSaved()
+        {
+            yield return _keyboard.Tap(Key.DownArrow);
+            yield return _keyboard.Tap(Key.DownArrow);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OffsetEntry));
+            yield return _keyboard.Tap(Key.Digit4);
+            yield return _keyboard.Tap(Key.Numpad7);
+            Assert.That(Flow.EntryText, Is.EqualTo("47"), "上の段とテンキーの数字");
+            Assert.That(_game.Hud.OverlayTitle, Does.StartWith("47"));
+            yield return _keyboard.Tap(Key.Backspace);
+            yield return _keyboard.Tap(Key.Minus);
+            Assert.That(Flow.EntryText, Is.EqualTo("-4"));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(Flow.Offset, Is.EqualTo(-4));
+            yield return null;
+            Assert.That(PlayerPrefs.GetInt(RhythmGame.OffsetKey), Is.EqualTo(-4));
+            Assert.That(_game.Hud.OverlayBody, Does.Contain(Texts.Offset(-4)));
+
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Digit9);
+            yield return _keyboard.Tap(Key.Digit9);
+            yield return _keyboard.Tap(Key.Digit9);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OffsetEntry), "範囲外は決定しない");
+            Assert.That(_game.Hud.OverlayBody, Is.EqualTo(Texts.EntryRange));
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(Flow.Offset, Is.EqualTo(-4));
+        }
+
         private IEnumerator StartGameWithKeys(int game)
         {
             yield return _keyboard.Tap(Key.Enter);

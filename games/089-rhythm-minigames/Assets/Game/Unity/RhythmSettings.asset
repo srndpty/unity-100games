@@ -23,4 +23,5 @@ MonoBehaviour:
   LeadInSeconds: 1.2
   MusicVolume: 0.35
   EffectVolume: 0.25
+  MeasureClicks: 24
   Charts: {fileID: 4900000, guid: 0a67f023aeadd05448113be191d1c38f, type: 3}

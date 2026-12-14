@@ -1,14 +1,26 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Game.Core;
 
 namespace Game.App
 {
-    public enum FlowScreen { Title, Select, Intro, Play, Paused, Result }
+    /// <summary>
+    /// 画面。<see cref="Measure"/> はずれ測定（クリックに合わせて押す）、<see cref="Measured"/> はその結果、
+    /// <see cref="OffsetEntry"/> は補正値の数値入力。
+    /// </summary>
+    public enum FlowScreen { Title, Select, Intro, Play, Paused, Result, Measure, Measured, OffsetEntry }
 
-    /// <summary>操作。入力層は物理キーごとに番号（<c>source</c>）を付けて送る。矢印はメニューの移動とポーズのゲームの操作を兼ねる。</summary>
-    public enum FlowKey { Up, Down, Left, Right, Space, F, J, Confirm, Back, List, Apply }
+    /// <summary>
+    /// 操作。入力層は物理キーごとに番号（<c>source</c>）を付けて送る。矢印はメニューの移動とポーズのゲームの操作を兼ねる。
+    /// 数字・マイナス・消すは補正値の数値入力だけで使う。
+    /// </summary>
+    public enum FlowKey
+    {
+        Up, Down, Left, Right, Space, F, J, Confirm, Back, List, Apply,
+        Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Minus, Erase,
+    }
 
     /// <summary>効果音・音の制御のための出来事。描画側が <see cref="RhythmFlow.TakeEvents"/> で取り出す。</summary>
     public enum FlowEvent
@@ -66,18 +78,36 @@ namespace Game.App
         public const int HoldMs = 50;
 
         public const int PendingLimit = 64;
-        public const int MaxKeySources = 32;
+        public const int MaxKeySources = 64;
         public const int RecordLimit = 4096;
-        public const int TitleItems = 3;
+
+        /// <summary>タイトルの項目：あそぶ・ずれを測る・補正値を入力・補正 −5・補正 +5。</summary>
+        public const int TitleItems = 5;
+
+        public const int TitlePlay = 0;
+        public const int TitleMeasure = 1;
+        public const int TitleEntry = 2;
+        public const int TitleMinus = 3;
+        public const int TitlePlus = 4;
         public const int PauseItems = 2;
         public const int ResultItems = 3;
 
-        private const int KeyCount = 11;
+        /// <summary>ずれ測定の結果の項目：もう一度測る・タイトルへ。</summary>
+        public const int MeasuredItems = 2;
+
+        /// <summary>数値入力の項目：決定・やめる。</summary>
+        public const int EntryItems = 2;
+
+        /// <summary>数値入力で打てる数字の桁数（符号を除く）。</summary>
+        public const int EntryDigits = 3;
+
+        private const int KeyCount = (int)FlowKey.Erase + 1;
         private const int NoClick = -1;
 
         private readonly List<Input> _queue = new();
-        private readonly uint[] _held = new uint[KeyCount];
-        private readonly uint[] _stale = new uint[KeyCount];
+        private readonly ulong[] _held = new ulong[KeyCount];
+        private readonly ulong[] _stale = new ulong[KeyCount];
+        private readonly List<long> _taps = new();
         private readonly List<FlowEvent> _events = new();
         private readonly List<InputRecord> _records = new();
         private readonly Rank[] _best;
@@ -85,6 +115,7 @@ namespace Game.App
         private double _now = double.NaN;
         private double _pausedAt;
         private bool _applied;
+        private bool _entryFresh;
 
         public RhythmFlow(ChartBook book, RhythmRules rules, FlowSettings settings, int offsetMs)
         {
@@ -95,6 +126,7 @@ namespace Game.App
             if (!Calibration.ValidOffset(offsetMs)) { throw new ArgumentOutOfRangeException(nameof(offsetMs)); }
 
             Offset = offsetMs;
+            MeasureChart = Calibration.MeasureChart(Settings.MeasureClicks);
             _best = new Rank[book.Charts.Count];
             Records = _records.AsReadOnly();
         }
@@ -116,6 +148,27 @@ namespace Game.App
         public int GameIndex { get; private set; }
 
         public Chart Chart => Book.Charts[GameIndex];
+
+        /// <summary>ずれ測定の譜面（単調なクリック）。</summary>
+        public Chart MeasureChart { get; }
+
+        /// <summary>今鳴らす曲の譜面（ずれ測定の画面では測定の譜面）。</summary>
+        public Chart SongChart => Screen is FlowScreen.Measure or FlowScreen.Measured ? MeasureChart : Chart;
+
+        /// <summary>ずれ測定で押した数。</summary>
+        public int TapCount => _taps.Count;
+
+        /// <summary>最後のずれ測定の結果（測定の結果の画面だけ）。</summary>
+        public Measurement? Measurement { get; private set; }
+
+        /// <summary>最後のずれ測定の前の補正値。</summary>
+        public int MeasuredFrom { get; private set; }
+
+        /// <summary>数値入力の画面で打った文字（符号と数字）。</summary>
+        public string EntryText { get; private set; } = string.Empty;
+
+        /// <summary>数値入力を決定できなかった理由（なければ null）。</summary>
+        public string? EntryError { get; private set; }
 
         /// <summary>音ずれ補正（ms）。</summary>
         public int Offset { get; private set; }
@@ -187,6 +240,7 @@ namespace Game.App
             Array.Clear(_held, 0, _held.Length);
             Array.Clear(_stale, 0, _stale.Length);
             if (Screen == FlowScreen.Play) { Pause(); }
+            else if (Screen == FlowScreen.Measure) { CancelMeasure(); }
         }
 
         /// <summary>今（DSP 時刻）までの入力を時刻順に当て、演奏を進める。</summary>
@@ -201,6 +255,7 @@ namespace Game.App
             _queue.RemoveRange(0, n);
 
             if (Screen == FlowScreen.Play) { StepPlay(now); }
+            else if (Screen == FlowScreen.Measure) { StepMeasure(now); }
         }
 
         public IReadOnlyList<FlowEvent> TakeEvents()
@@ -232,7 +287,7 @@ namespace Game.App
             }
 
             var k = (int)input.Key;
-            var bit = 1u << input.Source;
+            var bit = 1UL << input.Source;
             if (!input.Down)
             {
                 if ((_held[k] & bit) == 0) { return; }
@@ -256,6 +311,13 @@ namespace Game.App
             {
                 if (input.Key == FlowKey.Back) { Pause(); }
                 else if (GameKeyOf(input.Key) is { } pressed) { Play(pressed, true, input.Time); }
+                return;
+            }
+
+            if (Screen == FlowScreen.Measure)
+            {
+                if (input.Key == FlowKey.Back) { CancelMeasure(); }
+                else if (input.Key == FlowKey.Space) { MeasureTap(input.Time); }
                 return;
             }
 
@@ -319,15 +381,11 @@ namespace Game.App
                 FlowScreen.Intro => 1,
                 FlowScreen.Paused => PauseItems,
                 FlowScreen.Result => ResultItems,
+                FlowScreen.Measured => MeasuredItems,
+                FlowScreen.OffsetEntry => EntryItems,
                 _ => 0,
             };
             if (item >= items) { return; }
-            if (Screen == FlowScreen.Title && item > 0)
-            {
-                ChangeOffset(item == 1 ? -Calibration.StepMs : Calibration.StepMs);
-                return;
-            }
-
             if (Screen != FlowScreen.Intro) { Cursor = item; }
             Act(FlowKey.Confirm);
         }
@@ -337,7 +395,8 @@ namespace Game.App
             switch (Screen)
             {
                 case FlowScreen.Title:
-                    if (key == FlowKey.Confirm) { Enter(FlowScreen.Select, GameIndex, FlowEvent.MenuConfirm); }
+                    if (key is FlowKey.Up or FlowKey.Down) { Move(key, TitleItems); }
+                    else if (key == FlowKey.Confirm) { TitleChoose(Cursor); }
                     else if (key is FlowKey.Left or FlowKey.Right) { ChangeOffset(key == FlowKey.Left ? -Calibration.StepMs : Calibration.StepMs); }
                     break;
                 case FlowScreen.Select:
@@ -365,9 +424,141 @@ namespace Game.App
                     else if (key == FlowKey.Confirm && Cursor == 0) { Enter(FlowScreen.Intro, 0, FlowEvent.MenuConfirm); }
                     else if (key is FlowKey.List or FlowKey.Back || key == FlowKey.Confirm) { ToSelect(FlowEvent.MenuBack); }
                     break;
+                case FlowScreen.Measured:
+                    if (key is FlowKey.Up or FlowKey.Down) { Move(key, MeasuredItems); }
+                    else if (key == FlowKey.Confirm && Cursor == 0) { StartMeasure(); }
+                    else if (key is FlowKey.Confirm or FlowKey.Back or FlowKey.List) { Enter(FlowScreen.Title, TitleMeasure, FlowEvent.MenuBack); }
+                    break;
+                case FlowScreen.OffsetEntry:
+                    if (key is FlowKey.Up or FlowKey.Down) { Move(key, EntryItems); }
+                    else if (key == FlowKey.Confirm && Cursor == 0) { CommitEntry(); }
+                    else if (key is FlowKey.Confirm or FlowKey.Back) { Enter(FlowScreen.Title, TitleEntry, FlowEvent.MenuBack); }
+                    else if (key >= FlowKey.Digit0) { Edit(key); }
+                    break;
                 default:
                     break;
             }
+        }
+
+        private void TitleChoose(int item)
+        {
+            switch (item)
+            {
+                case TitlePlay:
+                    Enter(FlowScreen.Select, GameIndex, FlowEvent.MenuConfirm);
+                    break;
+                case TitleMeasure:
+                    StartMeasure();
+                    break;
+                case TitleEntry:
+                    EntryText = Offset.ToString(CultureInfo.InvariantCulture);
+                    EntryError = null;
+                    _entryFresh = true;
+                    Enter(FlowScreen.OffsetEntry, 0, FlowEvent.MenuConfirm);
+                    break;
+                default:
+                    ChangeOffset(item == TitleMinus ? -Calibration.StepMs : Calibration.StepMs);
+                    break;
+            }
+        }
+
+        /// <summary>数値入力の 1 打。最初の数字・マイナスは今の値を置き換える。</summary>
+        private void Edit(FlowKey key)
+        {
+            var text = _entryFresh && key != FlowKey.Erase ? string.Empty : EntryText;
+            _entryFresh = false;
+            if (key == FlowKey.Erase)
+            {
+                if (text.Length > 0) { text = text.Substring(0, text.Length - 1); }
+            }
+            else if (key == FlowKey.Minus)
+            {
+                text = (text.Length > 0 && text[0] == '-') ? text.Substring(1) : "-" + text;
+            }
+            else
+            {
+                var digits = (text.Length > 0 && text[0] == '-') ? text.Length - 1 : text.Length;
+                if (digits >= EntryDigits) { return; }
+                text += (char)('0' + (key - FlowKey.Digit0));
+            }
+
+            EntryText = text;
+            EntryError = null;
+            _events.Add(FlowEvent.MenuMove);
+        }
+
+        private void CommitEntry()
+        {
+            if (!int.TryParse(EntryText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+            {
+                EntryError = Texts.EntryEmpty;
+                _events.Add(FlowEvent.Stray);
+                return;
+            }
+
+            if (!Calibration.ValidOffset(value))
+            {
+                EntryError = Texts.EntryRange;
+                _events.Add(FlowEvent.Stray);
+                return;
+            }
+
+            if (value != Offset)
+            {
+                Offset = value;
+                _events.Add(FlowEvent.OffsetChanged);
+            }
+
+            Enter(FlowScreen.Title, TitleEntry, FlowEvent.MenuConfirm);
+        }
+
+        private void StartMeasure()
+        {
+            Round++;
+            Performance = null;
+            Stats = null;
+            Measurement = null;
+            MeasuredFrom = Offset;
+            _taps.Clear();
+            _records.Clear();
+            LateInputs = 0;
+            StartDsp = _now + Settings.LeadInSeconds;
+            Played = PlayedAt(_now);
+            Position = Played;
+            Enter(FlowScreen.Measure, 0, FlowEvent.PlayStarted);
+        }
+
+        /// <summary>ずれ測定の押下。補正をかけない再生位置で記録する。</summary>
+        private void MeasureTap(double time)
+        {
+            var sample = PlayedAt(time);
+            if (sample < 0 || sample > MeasureChart.Length || _taps.Count >= RecordLimit) { return; }
+            _taps.Add(sample);
+            _events.Add(FlowEvent.Tapped);
+        }
+
+        private void StepMeasure(double now)
+        {
+            // ずれ測定は補正をかけずに進める（測った値がそのまま補正値になる）。
+            Played = PlayedAt(now);
+            Position = Played;
+            if (Played < MeasureChart.Length) { return; }
+
+            var measurement = Calibration.Measure(MeasureChart, _taps);
+            Measurement = measurement;
+            if (measurement.Offset is { } offset && offset != Offset)
+            {
+                Offset = offset;
+                _events.Add(FlowEvent.OffsetChanged);
+            }
+
+            Enter(FlowScreen.Measured, 0, FlowEvent.Finished);
+        }
+
+        private void CancelMeasure()
+        {
+            _taps.Clear();
+            Enter(FlowScreen.Title, TitleMeasure, FlowEvent.Aborted);
         }
 
         private void Move(FlowKey key, int count)

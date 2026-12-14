@@ -24,9 +24,12 @@ namespace Game.Unity
         [Range(0f, 1f)]
         public float EffectVolume = 0.25f;
 
+        [Tooltip("ずれ測定で鳴らすクリック（押す回数）の数。16〜32 の 4 の倍数")]
+        public int MeasureClicks = 24;
+
         public TextAsset? Charts;
 
-        public FlowSettings Flow => new() { LeadInSeconds = LeadInSeconds };
+        public FlowSettings Flow => new() { LeadInSeconds = LeadInSeconds, MeasureClicks = MeasureClicks };
 
         /// <summary>範囲外の値・読めない譜面を理由付きで返す（null なら正しい）。</summary>
         public string? Validate()

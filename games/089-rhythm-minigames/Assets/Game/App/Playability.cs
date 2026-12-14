@@ -58,7 +58,36 @@ namespace Game.App
                 if (calibrated != null) { problems.Add($"{title}：{calibrated}"); }
             }
 
+            var measured = Measured(book, rules, settings);
+            if (measured != null) { problems.Add("ずれ測定：" + measured); }
+
             return problems;
+        }
+
+        /// <summary>
+        /// ずれ測定：60 ms 遅れて押す人は補正が +60 ms になり、その補正のままゲームを 60 ms 遅れて押すと全て良になる。
+        /// 押さない人は測れず、補正を変えない。なれば null。
+        /// </summary>
+        private static string? Measured(ChartBook book, RhythmRules rules, FlowSettings settings)
+        {
+            var flow = new RhythmFlow(book, rules, settings, 0);
+            var now = 0.0;
+            var late = PilotStyle.Exact(CalibrationLateMs);
+            var measurement = Pilot.Measure(flow, late, ref now);
+            if (measurement.Matched != measurement.Clicks || flow.Offset != CalibrationLateMs)
+            {
+                return string.Format(CultureInfo.InvariantCulture, "{0} ms 遅れて押した後の補正値が {1} ms（対応した押下 {2} / {3}）。",
+                    CalibrationLateMs, flow.Offset, measurement.Matched, measurement.Clicks);
+            }
+
+            for (var game = 0; game < book.Charts.Count; game++)
+            {
+                var report = Pilot.Play(flow, game, late, ref now);
+                if (report.Mismatches != 0 || report.Percent != 100) { return $"測った補正で {book.Charts[game].Title} が全て良になりません（{report.Percent} 点）。"; }
+            }
+
+            var silent = Pilot.Measure(flow, PilotStyle.Silent(), ref now);
+            return silent.Offset == null && flow.Offset == CalibrationLateMs ? null : "押さないで測ると補正が変わります。";
         }
 
         /// <summary>遅れて押す人が、測ったずれを反映した後に全て良になるか。なれば null。</summary>

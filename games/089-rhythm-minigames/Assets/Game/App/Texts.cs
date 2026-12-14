@@ -14,6 +14,15 @@ namespace Game.App
         public const string ToList = "一覧へ";
         public const string Retry = "もう一度";
         public const string ApplyOffset = "ずれを補正に反映";
+        public const string Measure = "ずれを測る";
+        public const string Entry = "補正値を入力";
+        public const string MeasureAgain = "もう一度測る";
+        public const string ToTitle = "タイトルへ";
+        public const string Decide = "決定";
+        public const string Cancel = "やめる";
+        public const string MeasureHowTo = "クリックに合わせて Space を押す（最初の 1 小節は数えるだけ）。押した時刻と音のずれの中央値を補正値にする。Esc でやめる。";
+        public const string EntryEmpty = "数字を入力してください。";
+        public const string EntryRange = "−200〜300 ms の範囲で入力してください。";
 
         public static string Keys(GameKind kind) => kind switch
         {
