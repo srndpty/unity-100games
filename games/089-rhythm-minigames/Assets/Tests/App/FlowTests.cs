@@ -1,0 +1,399 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Game.Core;
+using NUnit.Framework;
+
+namespace Game.App.Tests
+{
+    public sealed class FlowTests
+    {
+        private static readonly GameKind[] _kinds = { GameKind.Mimic, GameKind.Hold, GameKind.Side, GameKind.Pose, GameKind.Offbeat };
+        private static readonly bool[] _pressOnly = { true };
+        private static ChartBook? _book;
+
+        private static ChartBook Book => _book ??= ChartBook.Parse(Data("Charts.txt")).Require();
+
+        public static string Data(string name, [CallerFilePath] string source = "")
+        {
+            var dir = Path.GetDirectoryName(source) ?? ".";
+            return File.ReadAllText(Path.GetFullPath(Path.Combine(dir, "..", "..", "Game", "Data", name)));
+        }
+
+        private static RhythmFlow NewFlow(int offset = 0) => new(Book, new RhythmRules(), new FlowSettings(), offset);
+
+        private static int IndexOf(GameKind kind) => Book.Charts.Select(c => c.Kind).ToList().IndexOf(kind);
+
+        [Test]
+        public void 製品の譜面は五種を1つずつ持ち_長さは40秒から60秒()
+        {
+            Assert.That(Book.Charts.Select(c => c.Kind).OrderBy(k => k), Is.EqualTo(_kinds));
+            foreach (var chart in Book.Charts)
+            {
+                var seconds = chart.Length / (double)Clock.SampleRate;
+                Assert.That(seconds, Is.InRange(40.0, 60.0), chart.Title);
+                Assert.That(chart.Tempo.Changes.Count, Is.GreaterThanOrEqualTo(2), $"{chart.Title} はテンポが変わる");
+            }
+
+            Assert.That(Book.Find(GameKind.Offbeat)!.IsRest(12), Is.True, "裏拍には休止がある");
+        }
+
+        [Test]
+        public void 製品の譜面は遊べる_ちょうどで見事_ぶれで合格_連打と無入力は不合格_補正で全て良()
+        {
+            var problems = Playability.Check(Book, new RhythmRules(), new FlowSettings());
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        [Test]
+        public void タイトルから一覧_説明_演奏_結果_もう一度の順に進む()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+            Pilot.Tap(flow, FlowKey.Down, ref now);
+            Pilot.Tap(flow, FlowKey.Up, ref now);
+            Pilot.Tap(flow, FlowKey.Up, ref now);
+            Assert.That(flow.Cursor, Is.EqualTo(flow.GameCount - 1), "上の端から下の端へ回る");
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Intro));
+            Assert.That(flow.GameIndex, Is.EqualTo(flow.GameCount - 1));
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+
+            var report = Pilot.Play(flow, 0, PilotStyle.Exact(), ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(report.Rank, Is.EqualTo(Rank.Superb));
+            Assert.That(flow.BestRank(0), Is.EqualTo(Rank.Superb));
+            Assert.That(flow.Stats!.Count, Is.EqualTo(flow.Chart.Targets.Count));
+            var round = flow.Round;
+
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Intro), "もう一度は説明から");
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Round, Is.EqualTo(round + 1));
+            Assert.That(flow.Records, Is.Empty);
+            Assert.That(flow.Performance!.Score.Determined, Is.EqualTo(0), "新しい演奏");
+            Assert.That(flow.BestRank(0), Is.EqualTo(Rank.Superb), "最高の評価は残す");
+        }
+
+        [Test]
+        public void 結果の後の操作キーは演奏を変えない()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.Play(flow, IndexOf(GameKind.Pose), PilotStyle.Human(30, 9), ref now);
+            var hash = flow.Performance!.Hash();
+            foreach (var key in new[] { FlowKey.Space, FlowKey.F, FlowKey.J, FlowKey.Left, FlowKey.Right })
+            {
+                flow.Key(now, key, true);
+                flow.Key(now + 0.01, key, false);
+                now += 0.05;
+                flow.Advance(now);
+            }
+
+            Assert.That(flow.Performance.Hash(), Is.EqualTo(hash));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+        }
+
+        [Test]
+        public void 今のゲームで使わないキーは記録にも音にも出ない()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Mimic), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            flow.TakeEvents();
+            now = flow.StartDsp + 2;
+            flow.Key(now, FlowKey.F, true);
+            flow.Key(now, FlowKey.J, true);
+            flow.Advance(now + 0.01);
+            Assert.That(flow.Records, Is.Empty);
+            Assert.That(flow.TakeEvents(), Is.Empty);
+            flow.Key(now + 0.02, FlowKey.Space, true);
+            flow.Advance(now + 0.03);
+            Assert.That(flow.Records.Single().Key, Is.EqualTo(GameKey.Space));
+        }
+
+        [Test]
+        public void 曲の始まりより前の押下は捨てて空打ちにしない()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Offbeat), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            flow.Key(flow.StartDsp - 0.5, FlowKey.Space, true);
+            flow.Key(flow.StartDsp - 0.4, FlowKey.Space, false);
+            flow.Advance(flow.StartDsp - 0.3);
+            flow.Advance(flow.StartDsp + 0.5);
+            Assert.That(flow.Records, Is.Empty);
+            Assert.That(flow.Performance!.Score.Strays, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 保留の幅までに届いた入力は押した時刻で当てる()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Offbeat), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            var target = flow.Chart.Targets[0];
+            var at = flow.StartDsp + (target.Sample / (double)Clock.SampleRate);
+
+            // 良の窓（40 ms）を過ぎた後に、窓の中の時刻の押下が届く。
+            flow.Advance(at + 0.045);
+            flow.Key(at + 0.005, FlowKey.Space, true);
+            flow.Advance(at + 0.046);
+            var record = flow.Records.Single();
+            Assert.That(record.Late, Is.False);
+            Assert.That(record.Sample, Is.EqualTo(flow.SampleAt(at + 0.005)));
+            Assert.That(flow.Performance!.Score.GradeOf(0), Is.EqualTo(Grade.Good));
+        }
+
+        [Test]
+        public void 保留の幅より遅れて届いた入力は判定の位置に当てて数える()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Offbeat), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            var target = flow.Chart.Targets[0];
+            var at = flow.StartDsp + (target.Sample / (double)Clock.SampleRate);
+            flow.Advance(at + 0.08);
+            flow.Key(at, FlowKey.Space, true);
+            flow.Advance(at + 0.081);
+            var record = flow.Records.Single();
+            Assert.That(record.Late, Is.True);
+            Assert.That(record.Sample, Is.EqualTo(flow.SampleAt(at + 0.08) - Clock.Ms(RhythmFlow.HoldMs)));
+            Assert.That(flow.LateInputs, Is.EqualTo(1));
+            Assert.That(flow.Performance!.Score.GradeOf(0), Is.EqualTo(Grade.Good), "ずれ 30 ms");
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 一時停止の間は位置が進まず_再開すると続きから(bool dspRuns)
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Mimic), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            now = flow.StartDsp + 3;
+            flow.Advance(now);
+            var position = flow.Position;
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            var paused = flow.Position;
+            Assert.That(paused, Is.GreaterThanOrEqualTo(position));
+
+            // 一時停止の間に押したキーは演奏に当てない。
+            if (dspRuns) { now += 10; }
+            flow.Key(now, FlowKey.Space, true);
+            flow.Key(now + 0.001, FlowKey.Space, false);
+            flow.Advance(now + 0.002);
+            Assert.That(flow.Records, Is.Empty);
+            Assert.That(flow.Position, Is.EqualTo(paused));
+
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Position - paused, Is.InRange(0, Clock.Ms(40)), "再開した位置は止めた位置の続き");
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Paused).And.Member(FlowEvent.Resumed));
+        }
+
+        [Test]
+        public void フォーカスを失うと一時停止し_溜まった入力と押している状態を捨てる()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Hold), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            var press = flow.Chart.Targets[0];
+            var at = flow.StartDsp + (press.Sample / (double)Clock.SampleRate);
+            flow.Key(at, FlowKey.Space, true);
+            flow.Advance(at + 0.01);
+            Assert.That(((HoldGame)flow.Performance!.Game).Holding, Is.True);
+
+            flow.Key(at + 0.05, FlowKey.Space, false);
+            flow.FocusLost();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            flow.Advance(at + 0.1);
+            Assert.That(flow.Records.Count, Is.EqualTo(1), "失う前に溜まっていた離しは捨てる");
+        }
+
+        [Test]
+        public void 画面が変わる前から押していたキーは押し直すまで効かない()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Hold), ref now);
+
+            // 説明の画面で Space を押したまま演奏を始める。
+            flow.Key(now, FlowKey.Space, true);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            var press = flow.Chart.Targets[0];
+            var at = flow.StartDsp + (press.Sample / (double)Clock.SampleRate);
+            flow.Key(at - 0.2, FlowKey.Space, false);
+            flow.Key(at - 0.1, FlowKey.Space, true);
+            flow.Advance(at - 0.05);
+            Assert.That(flow.Records.Select(r => r.Down), Is.EqualTo(_pressOnly), "離しは当てず、押し直しだけ当てる");
+
+            // 溜めたまま一時停止 → 一覧 → 別のゲームへ。押したままの Space の離しは次のゲームに届かない。
+            flow.Advance(at + 0.01);
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            now = Math.Max(now, at + 0.02);
+            Pilot.Tap(flow, FlowKey.List, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+            Assert.That(flow.Performance, Is.Null);
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Aborted));
+            Pilot.ToIntro(flow, IndexOf(GameKind.Mimic), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            var mimic = flow.Chart.Targets[0];
+            var hit = flow.StartDsp + (mimic.Sample / (double)Clock.SampleRate);
+            flow.Key(hit - 0.3, FlowKey.Space, false);
+            flow.Key(hit, FlowKey.Space, true);
+            flow.Advance(hit + 0.01);
+            Assert.That(flow.Records.Count, Is.EqualTo(1));
+            Assert.That(flow.Performance!.Score.GradeOf(0), Is.EqualTo(Grade.Good));
+        }
+
+        [Test]
+        public void 補正値はタイトルと一覧でだけ5ms刻みで変わり_範囲に収まる()
+        {
+            var flow = NewFlow(295);
+            var now = 0.0;
+            Pilot.Tap(flow, FlowKey.Right, ref now);
+            Pilot.Tap(flow, FlowKey.Right, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(300));
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Pilot.Tap(flow, FlowKey.Left, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(295));
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Pilot.Tap(flow, FlowKey.Left, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(295), "説明の画面では変わらない");
+            Assert.Throws<ArgumentOutOfRangeException>(() => NewFlow(301));
+            Assert.Throws<ArgumentOutOfRangeException>(() => NewFlow(3));
+        }
+
+        [TestCase(-200)]
+        [TestCase(0)]
+        [TestCase(300)]
+        public void 補正値だけ遅れて押せば全て良で_曲の終わりは補正に依らない(int offset)
+        {
+            var flow = NewFlow(offset);
+            var now = 0.0;
+            var report = Pilot.Play(flow, IndexOf(GameKind.Side), PilotStyle.Exact(offset), ref now);
+            Assert.That(report.Mismatches, Is.EqualTo(0));
+            Assert.That(report.Percent, Is.EqualTo(100));
+            var end = flow.StartDsp + (flow.Chart.Length / (double)Clock.SampleRate);
+            Assert.That(now - end, Is.InRange(-1e-9, Pilot.Frame + 1e-9), "補正前の位置が曲の終わりに着いたフレームで結果へ");
+        }
+
+        [Test]
+        public void 測ったずれを1回だけ補正に反映できる()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            var game = IndexOf(GameKind.Mimic);
+            Pilot.Play(flow, game, PilotStyle.Exact(-25), ref now);
+            Assert.That(flow.Stats!.Median, Is.EqualTo(Clock.Ms(-25)));
+            Assert.That(flow.Suggestion, Is.EqualTo(-25));
+            Assert.That(flow.CanApply, Is.True);
+            flow.TakeEvents();
+            Pilot.Tap(flow, FlowKey.Apply, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(-25));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.OffsetChanged));
+            Assert.That(flow.CanApply, Is.False);
+            Pilot.Tap(flow, FlowKey.Apply, ref now);
+            Assert.That(flow.Offset, Is.EqualTo(-25), "2 回目は効かない");
+
+            // 押さなかった演奏は測れないので反映できない。
+            Pilot.Play(flow, game, PilotStyle.Silent(), ref now);
+            Assert.That(flow.CanApply, Is.False);
+        }
+
+        [Test]
+        public void クリックは押した画面の版でだけ効く()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            var version = flow.ScreenVersion;
+            flow.Click(now, version, 2);
+            flow.Advance(now);
+            Assert.That(flow.Offset, Is.EqualTo(5), "タイトルの補正 +");
+            flow.Click(now, version, 0);
+            flow.Click(now, version, 0);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+            flow.Click(now, version, 3);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select), "前の画面の版のクリックは捨てる");
+            flow.Click(now, flow.ScreenVersion, 3);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Intro));
+            Assert.That(flow.GameIndex, Is.EqualTo(3));
+            flow.Click(now, flow.ScreenVersion, 99);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Intro), "範囲外の項目は無視");
+        }
+
+        [Test]
+        public void 同じ操作の物理キーは別々に押している状態を持つ()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            flow.Key(now, FlowKey.Confirm, true, 0);
+            flow.Advance(now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+
+            // キー 0 を押したままでも、別の物理キー 1 の押下は効く。
+            flow.Key(now + 0.1, FlowKey.Confirm, true, 1);
+            flow.Advance(now + 0.1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Intro));
+
+            // 押したままのキー 0 の重複した押下は効かない。離して押し直すと効く。
+            flow.Key(now + 0.2, FlowKey.Confirm, true, 0);
+            flow.Advance(now + 0.2);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Intro));
+            flow.Key(now + 0.3, FlowKey.Confirm, false, 0);
+            flow.Key(now + 0.4, FlowKey.Confirm, true, 0);
+            flow.Advance(now + 0.4);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        [Test]
+        public void 一時停止の一覧へで演奏をやめる()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            Pilot.ToIntro(flow, 1, ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Pilot.Tap(flow, FlowKey.Back, ref now);
+            Pilot.Tap(flow, FlowKey.Down, ref now);
+            flow.TakeEvents();
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            Assert.That(flow.TakeEvents(), Is.EqualTo(new[] { FlowEvent.Aborted }));
+            Assert.That(flow.BestRank(1), Is.EqualTo(Rank.None));
+        }
+
+        [Test]
+        public void 操縦役の5種の演奏のハッシュは固定値で_MonoとNETで一致する()
+        {
+            var flow = NewFlow();
+            var now = 0.0;
+            var hash = TileMotion.StateHash.Start();
+            for (var game = 0; game < flow.GameCount; game++)
+            {
+                var report = Pilot.Play(flow, game, PilotStyle.Human(40, 100 + game, -10), ref now);
+                hash.Mix(report.Hash);
+                hash.Mix(report.Percent);
+            }
+
+            Assert.That(hash.Value, Is.EqualTo(0x37241758u));
+        }
+    }
+}

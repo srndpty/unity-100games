@@ -1,0 +1,59 @@
+using Game.Core;
+
+namespace Game.App
+{
+    /// <summary>画面の文言。ゲームの名前は譜面の title を使う。</summary>
+    public static class Texts
+    {
+        public const string Title = "ビート ポケット";
+        public const string Start = "あそぶ";
+        public const string OffsetMinus = "補正 −5 ms";
+        public const string OffsetPlus = "補正 +5 ms";
+        public const string Begin = "はじめる";
+        public const string Resume = "つづける";
+        public const string ToList = "一覧へ";
+        public const string Retry = "もう一度";
+        public const string ApplyOffset = "ずれを補正に反映";
+
+        public static string Keys(GameKind kind) => kind switch
+        {
+            GameKind.Mimic => "Space",
+            GameKind.Hold => "Space（押して、離す）",
+            GameKind.Side => "F（左）／ J（右）",
+            GameKind.Pose => "← ↑ ↓ →",
+            _ => "Space",
+        };
+
+        public static string HowTo(GameKind kind) => kind switch
+        {
+            GameKind.Mimic => "手本のリズムが鳴ったら、次の小節で同じリズムを Space でまねる。",
+            GameKind.Hold => "合図の 1 拍後に Space を押して溜め、離す合図の拍で離す。早く離すと失敗。",
+            GameKind.Side => "1 拍前の合図の音で来る側が分かる。低い音は左（F）、高い音は右（J）。",
+            GameKind.Pose => "1 小節かけて見せる向きを覚えて、次の小節の同じ拍で矢印キーで返す。",
+            _ => "クリックの間（8 分の裏）で Space を押す。クリックが止まっても数え続ける。",
+        };
+
+        public static string RankName(Rank rank) => rank switch
+        {
+            Rank.Superb => "見事",
+            Rank.Pass => "合格",
+            Rank.Retry => "もう一度",
+            _ => "―",
+        };
+
+        public static string Grade(Grade grade) => grade switch
+        {
+            Game.Core.Grade.Good => "良",
+            Game.Core.Grade.Fair => "可",
+            Game.Core.Grade.Miss => "ミス",
+            _ => string.Empty,
+        };
+
+        /// <summary>サンプルを ms の文字列にする（符号付き、小数 1 桁）。</summary>
+        public static string Ms(long samples) =>
+            (samples / (double)Clock.SamplesPerMs).ToString("+0.0;-0.0;0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms";
+
+        public static string Offset(int ms) =>
+            (ms > 0 ? "+" : string.Empty) + ms.ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms";
+    }
+}
