@@ -527,6 +527,12 @@
     <Project Path="games/088-time-rewind/dotnet/Core.Tests/G088.Core.Tests.csproj" />
     <Project Path="games/088-time-rewind/dotnet/Core/G088.Core.csproj" />
   </Folder>
+  <Folder Name="/089-rhythm-minigames/">
+    <Project Path="games/089-rhythm-minigames/dotnet/App.Tests/G089.App.Tests.csproj" />
+    <Project Path="games/089-rhythm-minigames/dotnet/App/G089.App.csproj" />
+    <Project Path="games/089-rhythm-minigames/dotnet/Core.Tests/G089.Core.Tests.csproj" />
+    <Project Path="games/089-rhythm-minigames/dotnet/Core/G089.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
