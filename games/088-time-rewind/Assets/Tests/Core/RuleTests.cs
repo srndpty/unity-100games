@@ -264,6 +264,22 @@ namespace Game.Core.Tests
             Assert.That(string.Concat(level.Platforms.Select(m => m.Letter)), Is.EqualTo("PQ"));
         }
 
+        [Test]
+        public void 押したままのジャンプでも_押下の印があれば跳び_なければ跳ばない()
+        {
+            var run = Lab.Run(Lab.Map("......\nS....G\n######"));
+            Lab.Forward(run, Lab.Idle, 3);
+            Lab.Forward(run, Lab.Jump, 1);
+            Assert.That(run.Player.VelocityY, Is.GreaterThan(0));
+            for (var t = 0; t < 120 && !(run.Player.Grounded && t > 2); t++) { run.Tick(Lab.Jump, false); }
+            Assert.That(run.Player.Grounded, Is.True);
+
+            run.Tick(Lab.Jump, false);
+            Assert.That(run.Player.VelocityY, Is.LessThanOrEqualTo(0), "押したままでは跳ばない");
+            run.Tick(new PlayerInput(0, true, true), false);
+            Assert.That(run.Player.VelocityY, Is.GreaterThan(0), "押下の印があれば跳ぶ");
+        }
+
         /// <summary>
         /// 周期 2 の足場は 1 Tick で 5 マス運ぶ。運ばれる途中でだけ通る物（トゲ・敵・スイッチ）にも触れる
         /// （自分で動いた経路だけで掃引すると、運ばれた後の位置からしか見ないので通り抜ける）。

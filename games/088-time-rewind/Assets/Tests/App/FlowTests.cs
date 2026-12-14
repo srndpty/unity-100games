@@ -198,6 +198,26 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void 押したまま着地して_同じTickの中で離して押し直したジャンプも効く()
+        {
+            var flow = Begin(0);
+            Steps(flow, 3);
+            Hold(flow, FlowKey.Jump, true);
+            flow.StepOneTick();
+            Assert.That(flow.TakeEvents(), Does.Contain(FlowEvent.Jumped));
+            var run = flow.Run!;
+            for (var t = 0; t < 120 && !(run.Player.Grounded && run.Player.VelocityY == 0 && t > 2); t++) { flow.StepOneTick(); }
+            Assert.That(run.Player.Grounded, Is.True, "押したまま着地した");
+            flow.TakeEvents();
+
+            var at = flow.TimeOf(flow.Tick);
+            flow.Key(at + (0.3 / FlowSettings.TickRate), FlowKey.Jump, false);
+            flow.Key(at + (0.6 / FlowSettings.TickRate), FlowKey.Jump, true);
+            flow.StepOneTick();
+            Assert.That(flow.TakeEvents(), Does.Contain(FlowEvent.Jumped), "離して押し直した押下で跳ぶ");
+        }
+
+        [Test]
         public void 一覧で押したままの巻き戻しは_遊ぶ画面で押し直すまで効かない()
         {
             var flow = NewFlow();

@@ -17,6 +17,9 @@ namespace Game.App
         private readonly int _round;
         private readonly bool[] _holding = new bool[_holdKeys.Length];
         private readonly List<string> _failures = new();
+
+        /// <summary>送った Tick ごとの狙いの入力（照合に使う）。</summary>
+        private readonly List<PlayerInput> _targets = new();
         private int _sent;
         private int _checked;
         private int _recordMark;
@@ -58,9 +61,14 @@ namespace Game.App
             else
             {
                 var rewind = step.Action == RouteAction.Rewind;
-                Hold(time, rewind ? 0 : step.Input.Horizontal, !rewind && step.Input.Jump, rewind);
+                var jump = !rewind && step.Input.Jump;
+
+                // Flow はこの Tick に起きたジャンプの押下を印にして渡すので、キーを押し始めた Tick の狙いには印を付ける。
+                _targets.Add(new PlayerInput(step.Input.Horizontal, step.Input.Jump, jump && !_holding[2]));
+                Hold(time, rewind ? 0 : step.Input.Horizontal, jump, rewind);
             }
 
+            if (step.Action == RouteAction.Restart) { _targets.Add(PlayerInput.None); }
             _sent++;
             return true;
         }
@@ -118,7 +126,7 @@ namespace Game.App
                 if (r.Round != _round) { _failures.Add($"{_checked + 1} Tick 目が別の問題（{r.Round}）に当たった"); }
                 else if (r.Kind == TickKind.Wait && expected == TickKind.Forward) { _failures.Add($"{_checked + 1} Tick 目は倒れていて進めなかった"); }
                 else if (r.Kind != expected) { _failures.Add($"{_checked + 1} Tick 目が {expected} ではなく {r.Kind} になった"); }
-                else if (expected == TickKind.Forward && r.Input != step.Input) { _failures.Add($"{_checked + 1} Tick 目の入力が {r.Input}（狙いは {step.Input}）"); }
+                else if (expected == TickKind.Forward && r.Input != _targets[_checked]) { _failures.Add($"{_checked + 1} Tick 目の入力が {r.Input}（狙いは {_targets[_checked]}）"); }
 
                 // やり直しの記録の後には、同じ Tick の進む記録が続く（やり直しは 1 Tick を使う操作として送っている）。
                 if (expected == TickKind.Restart && _recordMark < records.Count && records[_recordMark].Tick == r.Tick)

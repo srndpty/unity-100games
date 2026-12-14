@@ -410,7 +410,9 @@ namespace Game.App
             if (run.Status == RunStatus.Cleared) { return; }
             var rewind = Held(FlowKey.Rewind);
             var horizontal = (Held(FlowKey.Right) ? 1 : 0) - (Held(FlowKey.Left) ? 1 : 0);
-            var input = new PlayerInput(horizontal, Held(FlowKey.Up) || Held(FlowKey.Jump));
+            // 押している状態とは別に、この Tick の間に起きた押下を渡す（押したまま着地して離し、同じ Tick に押し直したジャンプも効く）。
+            var jumpPressed = _tapped[(int)FlowKey.Up] || _tapped[(int)FlowKey.Jump];
+            var input = new PlayerInput(horizontal, Held(FlowKey.Up) || Held(FlowKey.Jump), jumpPressed);
             var kind = run.Tick(rewind ? PlayerInput.None : input, rewind);
             Record(kind, rewind ? PlayerInput.None : input);
 

@@ -3,10 +3,13 @@ using TileMotion;
 
 namespace Game.Core
 {
-    /// <summary>1 Tick 分の入力。押している状態で、ジャンプの押し始めは自機が前の Tick との差で見分ける。</summary>
+    /// <summary>
+    /// 1 Tick 分の入力。ジャンプの押し始めは、前の Tick との差（押していなかった → 押している）か、
+    /// この Tick の間に押下が起きた印 <see cref="JumpPressed"/> で見分ける（押したまま着地し、同じ Tick の中で離して押し直しても消えない）。
+    /// </summary>
     public readonly struct PlayerInput : IEquatable<PlayerInput>
     {
-        public PlayerInput(int horizontal, bool jump)
+        public PlayerInput(int horizontal, bool jump, bool jumpPressed = false)
         {
             if (horizontal < -1 || horizontal > 1)
             {
@@ -15,6 +18,7 @@ namespace Game.Core
 
             Horizontal = horizontal;
             Jump = jump;
+            JumpPressed = jumpPressed;
         }
 
         public static PlayerInput None => default;
@@ -22,15 +26,19 @@ namespace Game.Core
         /// <summary>左 -1・なし 0・右 1。</summary>
         public int Horizontal { get; }
 
+        /// <summary>この Tick にジャンプを押している（この Tick の間に押して離した場合も含む）。</summary>
         public bool Jump { get; }
 
-        public bool Equals(PlayerInput other) => Horizontal == other.Horizontal && Jump == other.Jump;
+        /// <summary>この Tick の間にジャンプの押下が起きた（押したままのキーを離して押し直した場合も含む）。</summary>
+        public bool JumpPressed { get; }
+
+        public bool Equals(PlayerInput other) => Horizontal == other.Horizontal && Jump == other.Jump && JumpPressed == other.JumpPressed;
 
         public override bool Equals(object? obj) => obj is PlayerInput other && Equals(other);
 
-        public override int GetHashCode() => (Horizontal * 2) + (Jump ? 1 : 0);
+        public override int GetHashCode() => (Horizontal * 4) + (Jump ? 1 : 0) + (JumpPressed ? 2 : 0);
 
-        public override string ToString() => $"Input({Horizontal}{(Jump ? ", J" : string.Empty)})";
+        public override string ToString() => $"Input({Horizontal}{(Jump ? ", J" : string.Empty)}{(JumpPressed ? ", P" : string.Empty)})";
 
         public static bool operator ==(PlayerInput left, PlayerInput right) => left.Equals(right);
 
@@ -161,7 +169,7 @@ namespace Game.Core
             if (ledges == null) { throw new ArgumentNullException(nameof(ledges)); }
 
             Grounded = VelocityY <= 0 && IsGrounded(grid, Body, ledges);
-            var jumpPressed = input.Jump && !_jumpWasHeld;
+            var jumpPressed = input.JumpPressed || (input.Jump && !_jumpWasHeld);
             _jumpWasHeld = input.Jump;
             if (jumpPressed)
             {
