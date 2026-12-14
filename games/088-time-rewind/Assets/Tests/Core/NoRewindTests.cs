@@ -84,24 +84,17 @@ namespace Game.Core.Tests
 
         /// <summary>
         /// 3 問目：崩れる床の島（トゲの上）で、巻き戻さずに生き延びられる時間には上限がある。その間に緑の足場は跳び移れる所まで来ない。
-        /// 上限：島の床は乗ってから <c>CrumbleTicks</c> で消え、空中にいられるのは最長の滞空 A まで（島より下へ落ちたら戻れない）。
-        /// 床 i に初めて乗る時刻は、前の床の消える時刻 + A 以内なので、生きていられるのは (床の数 + 1) × (CrumbleTicks + A) まで。
-        /// その間に届く右端は、島の右端 + 自機の幅 + A × 最高速。
+        /// 上限：島の床は乗ってから <c>CrumbleTicks</c> で消え、床を離れて島の高さ以上にいられるのは A' = 最長の滞空 + 接地猶予
+        /// （床を離れてから猶予の最後の Tick に跳んでも、それより長くは島の高さに戻れない）まで。
+        /// 床 i に初めて乗る時刻は、前の床の消える時刻 + A' 以内なので、生きていられるのは (床の数 + 1) × (CrumbleTicks + A') まで。
+        /// その間に届く右端は、島の右端 + 自機の幅 + A' × 最高速。
         /// </summary>
         [Test]
         public void 動く足場の問は_巻き戻さずに足場まで生き延びられない()
         {
             var level = Book.Levels[2];
-            var config = new RewindConfig();
             Assert.That(level.Platforms.Count, Is.EqualTo(1));
             Assert.That(level.GreenCount, Is.EqualTo(0));
-
-            var islandRow = level.StartBox.Y / Units.Tile - 1;
-            var islandRight = 0;
-            for (var c = 0; c < level.Width; c++)
-            {
-                if (level.TileAt(c, islandRow) == TileKind.Crumble) { islandRight = Math.Max(islandRight, (c + 1) * Units.Tile); }
-            }
 
             // 足場より左の列は、最も上の物が崩れる床かトゲで、崩れる床の下はトゲ（他に立てる所がない）。
             for (var c = 0; c * Units.Tile < level.Platforms[0].End.Left; c++)
@@ -111,14 +104,88 @@ namespace Game.Core.Tests
                 if (top == TileKind.Crumble) { Assert.That(TopKind(level, c, row - 1, out _), Is.EqualTo(TileKind.Spike), $"列 {c} の崩れる床の下"); }
             }
 
-            var airtime = Airtime(level, config, level.StartBox);
-            var alive = (level.CrumbleCount + 1L) * (config.CrumbleTicks + airtime);
-            var reach = islandRight + Player.Width + (airtime * config.MoveSpeed);
+            var bound = IslandBound(level, new RewindConfig());
+            TestContext.WriteLine(
+                $"滞空 + 接地猶予 {bound.OffFloor} Tick、生きていられる {bound.Alive} Tick、届く右端 {bound.Reach / (double)Units.Tile:0.00}、" +
+                $"足場の左端の最小 {bound.Nearest / (double)Units.Tile:0.00}");
+            Assert.That(bound.Nearest, Is.GreaterThan(bound.Reach));
+        }
+
+        /// <summary>上限の A' は、床を離れて接地猶予の最後の Tick に跳んだ実際の動きを含む（どの時機に跳んでも、島の高さ以上にいるのは A' まで）。</summary>
+        [Test]
+        public void 接地猶予の最後に跳んでも_島の高さ以上にいるのは上限の時間まで()
+        {
+            var level = Book.Levels[2];
+            var config = new RewindConfig();
+            var bound = IslandBound(level, config);
+            var longest = 0;
+            for (var wait = 0; wait <= config.CoyoteTicks; wait++)
+            {
+                var (above, jumped) = WalkOffAndJump(level, config, wait);
+                TestContext.WriteLine($"待ち {wait}: 跳べた {jumped}、島の高さ以上 {above} Tick");
+                if (wait < config.CoyoteTicks) { Assert.That(jumped, Is.True, $"離れてから {wait + 1} Tick 目（猶予の中）に跳べる"); }
+                else { Assert.That(jumped, Is.False, "猶予を過ぎると跳べない"); }
+                longest = Math.Max(longest, above);
+            }
+
+            TestContext.WriteLine($"床を離れて島の高さ以上にいた最長 {longest} Tick、上限 {bound.OffFloor} Tick");
+            Assert.That(longest, Is.LessThanOrEqualTo(bound.OffFloor));
+            Assert.That(longest, Is.GreaterThan(Airtime(level, config, level.StartBox)), "猶予の後に跳ぶと、床から跳ぶより長くいられる（上限に猶予が要る）");
+        }
+
+        /// <summary>接地猶予を長くすると、上の証明は成り立たなくなる（検証が設定の変化に追従していることの確認）。</summary>
+        [Test]
+        public void 接地猶予を最大にすると_生き延びの上限の証明は成り立たない()
+        {
+            var bound = IslandBound(Book.Levels[2], new RewindConfig { CoyoteTicks = RewindConfig.MaxGraceTicks });
+            Assert.That(bound.Nearest, Is.LessThanOrEqualTo(bound.Reach));
+        }
+
+        private static (int OffFloor, long Alive, int Reach, int Nearest) IslandBound(Level level, RewindConfig config)
+        {
+            var islandRow = level.StartBox.Y / Units.Tile - 1;
+            var islandRight = 0;
+            for (var c = 0; c < level.Width; c++)
+            {
+                if (level.TileAt(c, islandRow) == TileKind.Crumble) { islandRight = Math.Max(islandRight, (c + 1) * Units.Tile); }
+            }
+
+            var offFloor = Airtime(level, config, level.StartBox) + config.CoyoteTicks;
+            var alive = (level.CrumbleCount + 1L) * (config.CrumbleTicks + offFloor);
+            var reach = islandRight + Player.Width + (offFloor * config.MoveSpeed);
             var nearest = int.MaxValue;
             for (long t = 0; t <= alive; t++) { nearest = Math.Min(nearest, level.Platforms[0].At(t).Left); }
+            return (offFloor, alive, reach, nearest);
+        }
 
-            TestContext.WriteLine($"滞空 {airtime} Tick、生きていられる {alive} Tick、届く右端 {reach / (double)Units.Tile:0.00}、足場の左端の最小 {nearest / (double)Units.Tile:0.00}");
-            Assert.That(nearest, Is.GreaterThan(reach));
+        /// <summary>
+        /// 島の右端から右へ歩いて床を離れ、離れてから <paramref name="wait"/> Tick 目に跳ぶ。
+        /// 床を離れてから、足が島の高さ以上にいた最後の Tick までの長さと、跳べたかを返す（地形だけ。崩れる床は消えない）。
+        /// </summary>
+        private static (int Above, bool Jumped) WalkOffAndJump(Level level, RewindConfig config, int wait)
+        {
+            var terrain = new Terrain(level, new TimedState(level));
+            var player = new Player(level.StartBox);
+            var ledges = Array.Empty<Ledge>();
+            var floor = level.StartBox.Bottom;
+            var right = new PlayerInput(1, false);
+            for (var t = 0; t < 600 && player.Grounded | t == 0; t++) { player.Step(terrain, config, right, ledges); }
+            Assert.That(player.Grounded, Is.False, "床を離れない");
+
+            var off = 1;
+            var jumped = false;
+            var last = player.Body.Bottom >= floor ? off : 0;
+            for (var t = 0; t < 600; t++)
+            {
+                var jump = off - 1 >= wait;
+                player.Step(terrain, config, new PlayerInput(1, jump), ledges);
+                off++;
+                if (jump && player.VelocityY > 0) { jumped = true; }
+                if (player.Body.Bottom >= floor) { last = off; }
+                if (player.Grounded) { break; }
+            }
+
+            return (last, jumped);
         }
 
         /// <summary>巻き戻しを使わない乱択の入力では、どの問もクリアできない（上の証明の取りこぼしを見張る）。</summary>

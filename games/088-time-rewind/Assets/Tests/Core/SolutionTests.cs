@@ -8,7 +8,7 @@ namespace Game.Core.Tests
     public sealed class SolutionTests
     {
         // 解答を最後まで再生した進行のハッシュ（.NET と Mono の両方で一致することを確かめる）。
-        private static readonly uint[] _finalHashes = { 0xB28571CFu, 0x0468EC72u, 0x9BF255CCu, 0xE85C94EBu, 0xF36C39B1u };
+        private static readonly uint[] _finalHashes = { 0x91DEE176u, 0xF4478AD2u, 0xB16CF249u, 0xDDB9FE8Du, 0xDB7182E7u };
 
         private static LevelBook Book => LevelBook.Parse(Lab.DataText("Levels.txt")).Require();
 

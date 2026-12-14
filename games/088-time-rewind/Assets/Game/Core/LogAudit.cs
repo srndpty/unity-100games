@@ -58,6 +58,9 @@ namespace Game.Core
             AuditReport Fail(int index, string message) =>
                 new($"{index.ToString(CultureInfo.InvariantCulture)} 行目: {message}", log.Count, forwards, rewinds, rewindMatches, immuneMatches);
 
+            if (log.Schema != TimeLog.CurrentSchema) { return Fail(0, $"ログの形式の版が {log.Schema} です（{TimeLog.CurrentSchema} が必要）。"); }
+            if (log.LevelFingerprint != level.Fingerprint) { return Fail(0, "違う問題のログです（問題の指紋が一致しません）。"); }
+            if (log.ConfigFingerprint != config.Fingerprint()) { return Fail(0, "違う設定のログです（設定の指紋が一致しません）。"); }
             if (log.Overflowed) { return Fail(log.Count, "ログが上限であふれています。"); }
             if (log.Count == 0 || log[0].Kind != TickKind.Restart) { return Fail(0, "最初の行が始めの状態ではありません。"); }
 

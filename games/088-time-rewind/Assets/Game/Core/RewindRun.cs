@@ -74,6 +74,9 @@ namespace Game.Core
         private ImmuneState _immune;
         private RunEvents _events;
 
+        /// <summary>この進む Tick に足場で運ばれた経路（運ばれなければ動かない経路）。Tick の中だけで使い、状態には含めない。</summary>
+        private Motion _carry;
+
         public RewindRun(Level level, RewindConfig config, TimeLog? log = null)
         {
             Level = level ?? throw new ArgumentNullException(nameof(level));
@@ -86,6 +89,7 @@ namespace Game.Core
             _immune = new ImmuneState(level);
             _history = new History(_config.HistoryCapacity, _state.Clone());
             _terrain = new Terrain(level, _state);
+            _log?.Begin(level.Fingerprint, _config.Fingerprint());
             Record(TickKind.Restart, PlayerInput.None, 0);
         }
 
@@ -208,6 +212,7 @@ namespace Game.Core
         {
             var hash = StateHash.Start();
             hash.Mix(Level.Index);
+            hash.Mix(Level.Fingerprint);
             _config.MixInto(ref hash);
             hash.Mix((int)Status);
             hash.Mix(RewindTicks);
@@ -280,6 +285,7 @@ namespace Game.Core
             var before = _immune.ImmuneTick;
             _immune.ImmuneTick++;
             var carried = false;
+            _carry = new Motion(player.Body, player.Body, player.Body);
             for (var i = 0; i < _ledges.Length; i++)
             {
                 var mover = Level.Platforms[i];
@@ -289,7 +295,7 @@ namespace Game.Core
                 // 乗っている足場に運ばれる（重なった足場が 2 つあっても運ぶのは番号の小さい方だけ）。
                 if (!carried && player.VelocityY <= 0 && Ledge.Supports(ledge.Before, player.Body))
                 {
-                    player.Carry(_terrain, ledge.After.X - ledge.Before.X, ledge.After.Y - ledge.Before.Y);
+                    _carry = player.Carry(_terrain, ledge.After.X - ledge.Before.X, ledge.After.Y - ledge.Before.Y);
                     carried = true;
                 }
             }
@@ -326,7 +332,8 @@ namespace Game.Core
         {
             var player = _state.Player;
             var motion = player.LastMotion;
-            if (TouchesPath(motion, TileKind.Spike, TileBoxKind.Spike))
+            var carry = _carry;
+            if (TouchesPath(carry, TileKind.Spike, TileBoxKind.Spike) || TouchesPath(motion, TileKind.Spike, TileBoxKind.Spike))
             {
                 Fall(DeathCause.Spike);
                 return 0;
@@ -334,12 +341,15 @@ namespace Game.Core
 
             for (var i = 0; i < Level.Walkers.Count; i++)
             {
-                // 敵が先に動き（Timed の段）、自機が後に動く（Move の段）。
-                // 敵が通った範囲が自機の動く前に重なるか、自機の経路が敵の動いた後に重なれば当たり。
+                // 段の順：足場に運ばれる（Immune）→ 敵が動く（Timed）→ 自機が動く（Move）。
+                // 運ばれた経路が動く前の敵に重なる、敵が通った範囲が運ばれた後（動く前）の自機に重なる、
+                // 自機の経路が動いた後の敵に重なる、のどれかなら当たり。
                 var mover = Level.Walkers[i];
+                var before = mover.At(_state.WorldTick - 1);
                 var after = mover.At(_state.WorldTick);
-                var swept = Box.Span(mover.At(_state.WorldTick - 1), after);
-                if (swept.Overlaps(motion.Start) || after.Overlaps(motion.HorizontalSweep) || after.Overlaps(motion.VerticalSweep))
+                var swept = Box.Span(before, after);
+                if (before.Overlaps(carry.HorizontalSweep) || before.Overlaps(carry.VerticalSweep) ||
+                    swept.Overlaps(motion.Start) || after.Overlaps(motion.HorizontalSweep) || after.Overlaps(motion.VerticalSweep))
                 {
                     Fall(DeathCause.Walker);
                     return 0;
@@ -352,21 +362,25 @@ namespace Game.Core
                 return 0;
             }
 
-            if (TouchesPath(motion, TileKind.TimedSwitch, TileBoxKind.Plate))
+            if (TouchesPath(carry, TileKind.TimedSwitch, TileBoxKind.Plate) || TouchesPath(motion, TileKind.TimedSwitch, TileBoxKind.Plate))
             {
                 if (!_state.DoorOpen) { _events |= RunEvents.DoorOpened; }
                 _state.DoorTimer = _config.DoorOpenTicks;
             }
 
             var pressed = 0;
-            ForEachTile(motion, TileKind.GreenSwitch, TileBoxKind.Plate, (col, row) =>
+            void Press(int col, int row)
             {
                 var index = Level.IndexAt(col, row);
                 if (_immune.Press(index))
                 {
                     pressed |= 1 << index;
                 }
-            });
+            }
+
+            // 運ばれた経路と自分で動いた経路の両方で触れたスイッチも、押されるのは 1 回だけ（2 回目の Press は false）。
+            ForEachTile(carry, TileKind.GreenSwitch, TileBoxKind.Plate, Press);
+            ForEachTile(motion, TileKind.GreenSwitch, TileBoxKind.Plate, Press);
             if (pressed != 0) { _events |= RunEvents.GreenPressed; }
 
             if (player.Grounded)

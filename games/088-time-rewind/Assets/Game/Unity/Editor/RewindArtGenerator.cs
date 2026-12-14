@@ -103,14 +103,21 @@ namespace Game.Unity.Editor
             return RewindPalette.Stone;
         }
 
-        // トゲは下半分（Core の当たりは下半分の箱）。
+        // トゲは下半分（Core の当たりは下半分の箱）。1 マスに 2 本の三角の刃で、刃先は赤く、根元に暗い台を置く。
         private static Color Spike(int x, int y)
         {
-            if (y < Tile / 2) { return _clear; }
-            var cx = (x % 4) + 0.5f;
-            var height = (Tile - 1 - y) / 2f;
-            if (Math.Abs(cx - 2f) > height / 2f + 0.3f) { return _clear; }
-            return x % 4 == 1 ? RewindPalette.Spike : Color.Lerp(RewindPalette.Spike, Color.black, 0.35f);
+            const int top = Tile / 2;
+            if (y < top) { return _clear; }
+            if (y >= Tile - 2) { return y == Tile - 2 ? RewindPalette.SpikeDanger : Color.Lerp(RewindPalette.SpikeDanger, Color.black, 0.55f); }
+
+            // 刃：幅 8 px、高さ 6 px（top〜top+5）。中心は 3.5 と 11.5。
+            var cx = (x % 8) - 3.5f;
+            var row = y - top;
+            var half = (row + 1) * 4f / 6f;
+            if (Math.Abs(cx) > half) { return _clear; }
+            if (row <= 1) { return RewindPalette.SpikeDanger; }
+            if (Math.Abs(cx) > half - 1f) { return Color.Lerp(RewindPalette.Spike, Color.black, 0.45f); }
+            return cx < 0 ? RewindPalette.Spike : Color.Lerp(RewindPalette.Spike, Color.black, 0.2f);
         }
 
         private static Color Crumble(int x, int y, bool armed)

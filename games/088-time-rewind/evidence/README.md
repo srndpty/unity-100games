@@ -1,9 +1,9 @@
 # 088. 時間巻き戻しパズル（BACKTICK） — 動作証跡
 
-- **画像世代**：`de4127d7caa87ed3`（JPEG 品質 85、全 11 枚、SHA-256 の重複なし、同じビルドの 2 回の撮影で全て一致）
-- **撮影記録**：[manifest.json](runs/20261213T202458Z-94b232bd/manifest.json)
-- **ビルド GUID**：`bef6bd760cad4450ac89a5b179136eb6`（Unity `6000.6.9f1` / `StandaloneWindows64`）
-- 再撮影の一致：撮影記録 `20261213T201109Z-b320b7a6` と `20261213T202458Z-94b232bd` は同じビルド GUID で、11 枚の SHA-256 と記録した値（`level1Hash` 2995089871 = 0xB28571CF、5 問のログの検算）が全て一致した（1 回目の記録は次の公開で消える）。
+- **画像世代**：`2b0177d512ed1c74`（JPEG 品質 85、全 11 枚、SHA-256 の重複なし、同じビルドの 2 回の撮影で全て一致）
+- **撮影記録**：[manifest.json](runs/20261214T115002Z-1e97e0b3/manifest.json)
+- **ビルド GUID**：`d3e8a6a07bc84e3bbf5fbb5f458e32ce`（Unity `6000.6.9f1` / `StandaloneWindows64`）
+- 再撮影の一致：撮影記録 `20261214T114947Z-41012f3e` と `20261214T115002Z-1e97e0b3` は同じビルド GUID で、11 枚の SHA-256 と記録した値（`level1Hash` 2447303030 = 0x91DEE176、5 問のログの検算）が全て一致した。画像はレビュー対応（状態のハッシュに問題の指紋を混ぜた）の前と同じ世代（1 回目の記録は次の公開で消える）。
 - 乱数は使わない。台本（`RewindCaptureScenario`）が解答の入力の列を操縦役（`Pilot`）で Flow に送り、Tick で進めて撮る。各場面の条件（緑が押された・巻き戻している・最古の時点で止まった・倒れた・扉が開いた）を確かめてから撮り、成り立たなければ撮影を失敗にする。
 
 ## 状態の整合性（ログの検算）
@@ -27,14 +27,14 @@
 
 | # | 場面 | 画像 |
 |---|---|---|
-| 01 | タイトル（後ろは 1 問目の始め） | ![01-title](captures/de4127d7caa87ed3/01-title.jpg) |
-| 02 | 遊び方 | ![02-howto](captures/de4127d7caa87ed3/02-howto.jpg) |
-| 03 | 問題の一覧（後ろは 3 問目の始め） | ![03-select](captures/de4127d7caa87ed3/03-select.jpg) |
-| 04 | 1 問目の始め | ![04-level1-start](captures/de4127d7caa87ed3/04-level1-start.jpg) |
-| 05 | 穴の底で緑のスイッチを押した（ゴールの扉が開くが、穴からは登れない） | ![05-green-pressed](captures/de4127d7caa87ed3/05-green-pressed.jpg) |
-| 06 | 巻き戻し中（時限物は青く、緑のスイッチとゴールは色を保つ） | ![06-rewinding](captures/de4127d7caa87ed3/06-rewinding.jpg) |
-| 07 | 1 問目のクリア（時間・巻き戻した Tick・やり直し） | ![07-result](captures/de4127d7caa87ed3/07-result.jpg) |
-| 08 | 3 問目で始めから巻き戻し続け、これ以上戻れない（緑の足場は進み続ける） | ![08-history-end](captures/de4127d7caa87ed3/08-history-end.jpg) |
-| 09 | 4 問目で右へ歩き続けて敵に触れ、倒れた（時間が止まる） | ![09-fallen](captures/de4127d7caa87ed3/09-fallen.jpg) |
-| 10 | 4 問目で時限スイッチを踏み、扉が開いた（巻き戻すと閉じる） | ![10-door-open](captures/de4127d7caa87ed3/10-door-open.jpg) |
-| 11 | 一時停止 | ![11-paused](captures/de4127d7caa87ed3/11-paused.jpg) |
+| 01 | タイトル（後ろは 1 問目の始め） | ![01-title](captures/2b0177d512ed1c74/01-title.jpg) |
+| 02 | 遊び方 | ![02-howto](captures/2b0177d512ed1c74/02-howto.jpg) |
+| 03 | 問題の一覧（後ろは 3 問目の始め） | ![03-select](captures/2b0177d512ed1c74/03-select.jpg) |
+| 04 | 1 問目の始め | ![04-level1-start](captures/2b0177d512ed1c74/04-level1-start.jpg) |
+| 05 | 穴の底で緑のスイッチを押した（ゴールの扉が開くが、穴からは登れない） | ![05-green-pressed](captures/2b0177d512ed1c74/05-green-pressed.jpg) |
+| 06 | 巻き戻し中（時限物は青く、緑のスイッチとゴールは色を保つ） | ![06-rewinding](captures/2b0177d512ed1c74/06-rewinding.jpg) |
+| 07 | 1 問目のクリア（時間・巻き戻した Tick・やり直し） | ![07-result](captures/2b0177d512ed1c74/07-result.jpg) |
+| 08 | 3 問目で始めから巻き戻し続け、これ以上戻れない（緑の足場は進み続ける） | ![08-history-end](captures/2b0177d512ed1c74/08-history-end.jpg) |
+| 09 | 4 問目で右へ歩き続けて敵に触れ、倒れた（時間が止まる） | ![09-fallen](captures/2b0177d512ed1c74/09-fallen.jpg) |
+| 10 | 4 問目で時限スイッチを踏み、扉が開いた（巻き戻すと閉じる） | ![10-door-open](captures/2b0177d512ed1c74/10-door-open.jpg) |
+| 11 | 一時停止 | ![11-paused](captures/2b0177d512ed1c74/11-paused.jpg) |

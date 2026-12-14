@@ -76,6 +76,14 @@ namespace Game.Core
         /// <summary>進行中の問題が設定の書き換えの影響を受けないよう複製する。</summary>
         public RewindConfig Copy() => (RewindConfig)MemberwiseClone();
 
+        /// <summary>規則を決める全ての値の指紋（ログが同じ設定のものかを確かめる）。</summary>
+        public uint Fingerprint()
+        {
+            var hash = StateHash.Start();
+            MixInto(ref hash);
+            return hash.Value;
+        }
+
         /// <summary>規則を決める値の指紋（状態のハッシュに混ぜる。設定が違えば以後の動きも違う）。</summary>
         public void MixInto(ref StateHash hash)
         {

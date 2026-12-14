@@ -2,9 +2,9 @@
     "Product": "BACKTICK",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "bef6bd760cad4450ac89a5b179136eb6",
+    "BuildGuid": "d3e8a6a07bc84e3bbf5fbb5f458e32ce",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-13T20:24:56.5368974Z",
+    "CapturedAtUtc": "2026-12-14T11:50:01.0906838Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -16,7 +16,7 @@
         },
         {
             "Key": "level1Hash",
-            "Value": "2995089871"
+            "Value": "2447303030"
         },
         {
             "Key": "audit1",
@@ -60,7 +60,7 @@
         },
         {
             "File": "03-select.jpg",
-            "Sha256": "3ccc0b50408922fbe1fbb78ae165e1cc33e2efd328c777271465b64f6ace3f4e",
+            "Sha256": "d4965aca726482044689371baee44222ba6abc0648e3e9b7c650d227b47bbdf0",
             "Note": "問題の一覧（後ろは 3 問目の始め）"
         },
         {
@@ -85,7 +85,7 @@
         },
         {
             "File": "08-history-end.jpg",
-            "Sha256": "db966a2dd15ce5176b04ec259a0319464a0a94720178c75282d84e4543e48568",
+            "Sha256": "9c9f6d78002091c355ef9cab9d9cb3c7ff5543b462b553fffad85282408db069",
             "Note": "これ以上戻れない（緑の足場は進み続ける）"
         },
         {

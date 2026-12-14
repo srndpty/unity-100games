@@ -12,7 +12,7 @@ namespace Game.App.Tests
     public sealed class FlowTests
     {
         // Core の SolutionTests と同じ値：Flow を通して再生しても同じ進行になる。
-        private static readonly uint[] _finalHashes = { 0xB28571CFu, 0x0468EC72u, 0x9BF255CCu, 0xE85C94EBu, 0xF36C39B1u };
+        private static readonly uint[] _finalHashes = { 0x91DEE176u, 0xF4478AD2u, 0xB16CF249u, 0xDDB9FE8Du, 0xDB7182E7u };
 
         private static LevelBook Book => LevelBook.Parse(Data("Levels.txt")).Require();
 
@@ -223,6 +223,79 @@ namespace Game.App.Tests
             Hold(flow, FlowKey.Right, false, 1);
             Steps(flow, 20);
             Assert.That(flow.Run.Player.VelocityX, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 一時停止をまたいで押したままのキーは_同じ操作の別のキーを離しても復活しない()
+        {
+            var flow = Begin(0);
+            Hold(flow, FlowKey.Right, true, 0);
+            Steps(flow, 5);
+            Playability.Press(flow, FlowKey.Back);
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Steps(flow, 30);
+            Assert.That(flow.Run!.Player.VelocityX, Is.EqualTo(0), "押したままの → は効かない");
+
+            Hold(flow, FlowKey.Right, true, 1);
+            Steps(flow, 20);
+            Assert.That(flow.Run.Player.VelocityX, Is.EqualTo(flow.Config.MoveSpeed), "D を押している間は進む");
+            Hold(flow, FlowKey.Right, false, 1);
+            Steps(flow, 20);
+            Assert.That(flow.Run.Player.VelocityX, Is.EqualTo(0), "D を離すと止まる（→ は押したままでも効かない）");
+
+            // → を押し直すと効く。
+            Hold(flow, FlowKey.Right, false, 0);
+            Hold(flow, FlowKey.Right, true, 0);
+            Steps(flow, 20);
+            Assert.That(flow.Run.Player.VelocityX, Is.EqualTo(flow.Config.MoveSpeed));
+        }
+
+        [Test]
+        public void 一時停止をまたいだ左Shiftは_右Shiftを離した後に巻き戻しを続けない()
+        {
+            var flow = Begin(0);
+            Hold(flow, FlowKey.Right, true, 2);
+            Steps(flow, 30);
+            Hold(flow, FlowKey.Right, false, 2);
+            Hold(flow, FlowKey.Rewind, true, 0);
+            Steps(flow, 3);
+            Assert.That(flow.Rewinding, Is.True);
+            Playability.Press(flow, FlowKey.Back);
+            Playability.Press(flow, FlowKey.Confirm);
+            Steps(flow, 3);
+            Assert.That(flow.Rewinding, Is.False, "押したままの左 Shift は効かない");
+
+            Hold(flow, FlowKey.Rewind, true, 1);
+            Steps(flow, 3);
+            Assert.That(flow.Rewinding, Is.True, "右 Shift を押している間は巻き戻す");
+            Hold(flow, FlowKey.Rewind, false, 1);
+            var world = flow.Run!.WorldTick;
+            Steps(flow, 5);
+            Assert.That(flow.Rewinding, Is.False, "右 Shift を離すと止まる");
+            Assert.That(flow.Run.WorldTick, Is.EqualTo(world + 5));
+        }
+
+        [Test]
+        public void 無効なキーを押したまま別のキーで押すと_メニューは1回だけ動く()
+        {
+            var flow = NewFlow();
+            Hold(flow, FlowKey.Down, true, 0);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1), "タイトルで ↓ を押す");
+            Playability.Press(flow, FlowKey.Up);
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Select));
+            Assert.That(flow.Cursor, Is.EqualTo(0));
+            Steps(flow, 60);
+            Assert.That(flow.Cursor, Is.EqualTo(0), "前の画面から押したままの ↓ は繰り返さない");
+
+            Hold(flow, FlowKey.Down, true, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1), "S の押下で 1 回だけ動く");
+            Hold(flow, FlowKey.Down, false, 1);
+            Steps(flow, 60);
+            Assert.That(flow.Cursor, Is.EqualTo(1), "S を離した後、押したままの ↓ で繰り返さない");
         }
 
         [Test]

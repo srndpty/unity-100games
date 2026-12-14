@@ -11,6 +11,9 @@ namespace Game.Unity
         public static readonly Color Stone = new(0.36f, 0.37f, 0.46f);
         public static readonly Color StoneDark = new(0.20f, 0.20f, 0.27f);
         public static readonly Color Spike = new(0.86f, 0.88f, 0.92f);
+
+        /// <summary>トゲの刃先と台の色（触れると倒れることを示す）。</summary>
+        public static readonly Color SpikeDanger = new(0.95f, 0.28f, 0.30f);
         public static readonly Color Crumble = new(0.66f, 0.50f, 0.32f);
         public static readonly Color Timed = new(0.96f, 0.66f, 0.22f);
         public static readonly Color Immune = new(0.30f, 0.95f, 0.52f);

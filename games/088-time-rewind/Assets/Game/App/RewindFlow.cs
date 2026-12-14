@@ -92,7 +92,8 @@ namespace Game.App
 
         private readonly List<Input> _queue = new();
         private readonly uint[] _held = new uint[KeyCount];
-        private readonly bool[] _stale = new bool[KeyCount];
+        /// <summary>押しているが、前の画面から押したままなので効かせない物理キー（操作ごとのビット集合）。</summary>
+        private readonly uint[] _stale = new uint[KeyCount];
         private readonly bool[] _tapped = new bool[KeyCount];
         private readonly List<FlowKey> _repeatOrder = new();
         private readonly List<FlowEvent> _events = new();
@@ -276,35 +277,38 @@ namespace Game.App
 
                 var k = (int)input.Key;
                 var bit = 1u << input.Source;
+                // 押している・効かせないは物理キーごとに持ち、操作の押下・解放は「効くキーの集合」が空かどうかの変化で決める。
+                var wasActive = ActiveMask(k) != 0;
                 if (!input.Down)
                 {
                     if ((_held[k] & bit) == 0) { continue; }
                     _held[k] &= ~bit;
-                    if (_held[k] != 0) { continue; }
-                    _stale[k] = false;
-                    Released(input.Key);
+                    _stale[k] &= ~bit;
+                    if (wasActive && ActiveMask(k) == 0) { Released(input.Key); }
                     continue;
                 }
 
                 if ((_held[k] & bit) != 0) { continue; }
-                var wasHeld = _held[k] != 0;
                 _held[k] |= bit;
                 if (skipping || input.ScreenVersion != ScreenVersion)
                 {
-                    // 前の画面の押下：効かせない。この操作を他のキーで押していなければ、押し直すまで押したことにしない。
-                    if (!wasHeld) { _stale[k] = true; }
+                    // 前の画面の押下：このキーは押し直すまで効かせない（同じ操作の他のキーには影響しない）。
+                    _stale[k] |= bit;
                     continue;
                 }
 
-                _stale[k] = false;
-                if (!wasHeld) { Pressed(input.Key); }
+                _stale[k] &= ~bit;
+                if (!wasActive) { Pressed(input.Key); }
             }
 
             _queue.RemoveRange(0, n);
         }
 
         /// <summary>押していて、今の画面で効く（前の画面から押したままではない）か。</summary>
-        private bool Active(FlowKey key) => _held[(int)key] != 0 && !_stale[(int)key];
+        private bool Active(FlowKey key) => ActiveMask((int)key) != 0;
+
+        /// <summary>その操作で、今の画面で効いている物理キーの集合。</summary>
+        private uint ActiveMask(int key) => _held[key] & ~_stale[key];
 
         private static bool Repeats(FlowKey key) => key == FlowKey.Left || key == FlowKey.Right || key == FlowKey.Up || key == FlowKey.Down;
 
@@ -396,7 +400,7 @@ namespace Game.App
             if (--_repeatCountdown > 0) { return; }
             _repeatCountdown = Settings.RepeatIntervalTicks;
             var key = _repeatOrder[_repeatOrder.Count - 1];
-            if (!_stale[(int)key]) { Act(key); }
+            if (Active(key)) { Act(key); }
         }
 
         /// <summary>遊ぶ画面の 1 Tick：押している状態から入力を作り、巻き戻すか進める。</summary>
@@ -603,10 +607,7 @@ namespace Game.App
             ScreenVersion++;
 
             // 画面が変わったら、押しているキーは押し直すまで効かせない（次の画面で勝手に動かない・巻き戻らない）。
-            for (var i = 0; i < KeyCount; i++)
-            {
-                if (_held[i] != 0) { _stale[i] = true; }
-            }
+            Array.Copy(_held, _stale, KeyCount);
 
             Array.Clear(_tapped, 0, _tapped.Length);
             _repeatOrder.Clear();

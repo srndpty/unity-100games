@@ -117,7 +117,14 @@ namespace Game.Core
 
             CrumbleCount = crumbles;
             GreenCount = greens;
+            Fingerprint = ComputeFingerprint();
         }
+
+        /// <summary>
+        /// 動きを決める内容（大きさ・全てのマス・開始の箱・敵と足場の経路と周期）の指紋。名前と案内は含まない。
+        /// ログが同じ問題のものかを確かめ、状態のハッシュにも混ぜる。
+        /// </summary>
+        public uint Fingerprint { get; }
 
         /// <summary>0 から数えた問題の番号。</summary>
         public int Index { get; }
@@ -150,5 +157,36 @@ namespace Game.Core
 
         /// <summary>スイッチの当たり（マスの下 1/4）。</summary>
         public static Box PlateBox(int column, int row) => new(column * Units.Tile, row * Units.Tile, Units.Tile, Units.Tile / 4);
+
+        private uint ComputeFingerprint()
+        {
+            var hash = StateHash.Start();
+            hash.Mix(Width);
+            hash.Mix(Height);
+            foreach (var tile in _tiles) { hash.Mix((int)tile); }
+            Mix(ref hash, StartBox);
+            foreach (var mover in Walkers) { Mix(ref hash, mover); }
+            hash.Mix(-1);
+            foreach (var mover in Platforms) { Mix(ref hash, mover); }
+            return hash.Value;
+        }
+
+        private static void Mix(ref StateHash hash, Mover mover)
+        {
+            hash.Mix((int)mover.Kind);
+            hash.Mix(mover.Letter);
+            Mix(ref hash, mover.Start);
+            Mix(ref hash, mover.End);
+            hash.Mix(mover.Period);
+            hash.Mix(mover.Phase);
+        }
+
+        private static void Mix(ref StateHash hash, Box box)
+        {
+            hash.Mix(box.X);
+            hash.Mix(box.Y);
+            hash.Mix(box.Width);
+            hash.Mix(box.Height);
+        }
     }
 }

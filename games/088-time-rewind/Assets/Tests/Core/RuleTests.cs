@@ -263,5 +263,55 @@ namespace Game.Core.Tests
             Assert.That(string.Concat(level.Walkers.Select(m => m.Letter)), Is.EqualTo("EF"));
             Assert.That(string.Concat(level.Platforms.Select(m => m.Letter)), Is.EqualTo("PQ"));
         }
+
+        /// <summary>
+        /// 周期 2 の足場は 1 Tick で 5 マス運ぶ。運ばれる途中でだけ通る物（トゲ・敵・スイッチ）にも触れる
+        /// （自分で動いた経路だけで掃引すると、運ばれた後の位置からしか見ないので通り抜ける）。
+        /// </summary>
+        private static Level Ferry(char thing, string moves = "") => Lab.Map(
+            "..........\n" +
+            ".S..." + thing + "...G\n" +
+            ".PP.......\n" +
+            "..........\n" +
+            "##########",
+            "move P 6 2 2 0\n" + moves);
+
+        [Test]
+        public void 足場に運ばれる途中で通ったトゲに倒れる()
+        {
+            var run = Lab.Run(Ferry('^'));
+            Lab.Forward(run, Lab.Idle, 1);
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Fallen));
+            Assert.That(run.State.Cause, Is.EqualTo(DeathCause.Spike));
+        }
+
+        [Test]
+        public void 足場に運ばれる途中で_動く前の敵に触れると倒れる()
+        {
+            // 敵は同じ Tick に上へ 1 マス動く（動いた後の位置と、敵が通った範囲は運ばれた後の自機に重ならない）。
+            var run = Lab.Run(Ferry('E', "move E 5 0 2 0\n"));
+            Lab.Forward(run, Lab.Idle, 1);
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Fallen));
+            Assert.That(run.State.Cause, Is.EqualTo(DeathCause.Walker));
+        }
+
+        [Test]
+        public void 足場に運ばれる途中で通った緑のスイッチは1回だけ押される()
+        {
+            var run = Lab.Run(Ferry('g'));
+            Lab.Forward(run, Lab.Idle, 1);
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Playing));
+            Assert.That(run.Immune.IsPressed(0), Is.True);
+            Assert.That(run.TakeEvents() & RunEvents.GreenPressed, Is.EqualTo(RunEvents.GreenPressed));
+        }
+
+        [Test]
+        public void 足場に運ばれても何にも触れなければ_倒れずに往復する()
+        {
+            var run = Lab.Run(Ferry('.'));
+            Lab.Forward(run, Lab.Idle, 10);
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Playing));
+            Assert.That(run.Player.Body, Is.EqualTo(run.Level.StartBox), "偶数の Tick で元の位置に戻る");
+        }
     }
 }

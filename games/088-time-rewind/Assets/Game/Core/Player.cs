@@ -138,17 +138,23 @@ namespace Game.Core
             hash.Mix(_buffer.Remaining);
         }
 
-        /// <summary>足場に運ばれる。地形にぶつかればそこで止まる（速度は変えない）。</summary>
-        public void Carry(ISolidGrid grid, int dx, int dy)
+        /// <summary>
+        /// 足場に運ばれる。地形にぶつかればそこで止まる（速度は変えない）。
+        /// 運ばれた経路（横 → 縦）を返す。トゲ・スイッチ・敵の掃引は、この経路と <see cref="LastMotion"/> の両方で行う。
+        /// </summary>
+        internal Motion Carry(ISolidGrid grid, int dx, int dy)
         {
+            var start = Body;
             var body = Body;
             BodyMotion.MoveX(grid, ref body, dx);
+            var corner = body;
             BodyMotion.MoveY(grid, ref body, dy);
             Body = body;
+            return new Motion(start, corner, body);
         }
 
         /// <summary>1 Tick 進めて、跳んだら true。<paramref name="ledges"/> は動いた後の足場（この Tick の前後の箱）。</summary>
-        public bool Step(ISolidGrid grid, RewindConfig config, PlayerInput input, Ledge[] ledges)
+        internal bool Step(ISolidGrid grid, RewindConfig config, PlayerInput input, Ledge[] ledges)
         {
             if (grid == null) { throw new ArgumentNullException(nameof(grid)); }
             if (config == null) { throw new ArgumentNullException(nameof(config)); }

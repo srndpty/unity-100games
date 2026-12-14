@@ -91,6 +91,75 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void まだ挙動に差が出ていない設定の違いも_見出しで拒否する()
+        {
+            // 100 Tick 進むだけでは、履歴の容量 3600 と 7200 の違いは状態に現れない。
+            var a = new RewindConfig { HistoryCapacity = 3600 };
+            var b = new RewindConfig { HistoryCapacity = 7200 };
+            var log = new TimeLog();
+            var run = Lab.Run(RewindTests.Mixed, a, log);
+            Lab.Forward(run, Lab.Right, 100);
+            var other = Lab.Run(RewindTests.Mixed, b);
+            Lab.Forward(other, Lab.Right, 100);
+            Assert.That(other.State.Hash(), Is.EqualTo(run.State.Hash()), "前提：状態は同じ");
+
+            Assert.That(LogAudit.Check(RewindTests.Mixed, a, log).Ok, Is.True);
+            var report = LogAudit.Check(RewindTests.Mixed, b, log);
+            Assert.That(report.Ok, Is.False);
+            Assert.That(report.Error, Does.Contain("設定"));
+        }
+
+        [Test]
+        public void 届いていない所だけが違う地図のログも_見出しで拒否する()
+        {
+            var near = Lab.Map("......\nS....G\n######");
+            var far = Lab.Map(".....#\nS....G\n######");
+            var log = new TimeLog();
+            var run = Lab.Run(near, null, log);
+            Lab.Forward(run, Lab.Idle, 30);
+            var other = Lab.Run(far);
+            Lab.Forward(other, Lab.Idle, 30);
+            Assert.That(other.State.Hash(), Is.EqualTo(run.State.Hash()), "前提：状態は同じ");
+            Assert.That(far.Fingerprint, Is.Not.EqualTo(near.Fingerprint));
+
+            Assert.That(LogAudit.Check(near, new RewindConfig(), log).Ok, Is.True);
+            var report = LogAudit.Check(far, new RewindConfig(), log);
+            Assert.That(report.Ok, Is.False);
+            Assert.That(report.Error, Does.Contain("問題"));
+        }
+
+        [Test]
+        public void 見出しを書き換えたログは拒否する()
+        {
+            var (log, config) = Played(15);
+            Assert.That(LogAudit.Check(RewindTests.Mixed, config, log).Ok, Is.True);
+            Assert.That(LogAudit.Check(RewindTests.Mixed, config, log.WithHeader(schema: TimeLog.CurrentSchema + 1)).Ok, Is.False);
+            Assert.That(LogAudit.Check(RewindTests.Mixed, config, log.WithHeader(schema: 0)).Ok, Is.False);
+            Assert.That(LogAudit.Check(RewindTests.Mixed, config, log.WithHeader(level: log.LevelFingerprint ^ 1)).Ok, Is.False);
+            Assert.That(LogAudit.Check(RewindTests.Mixed, config, log.WithHeader(config: log.ConfigFingerprint ^ 1)).Ok, Is.False);
+        }
+
+        [Test]
+        public void 違う問題の進行で同じログを使い回すと例外()
+        {
+            var log = new TimeLog();
+            Lab.Run(RewindTests.Mixed, null, log);
+            Assert.Throws<System.InvalidOperationException>(() => Lab.Run(RewindTests.Timed, null, log));
+            Assert.Throws<System.InvalidOperationException>(() => Lab.Run(RewindTests.Mixed, new RewindConfig { Gravity = 5 }, log));
+        }
+
+        [Test]
+        public void 問題の指紋は動きを決める内容だけで決まる()
+        {
+            var a = Lab.Level("level あ\nhint 一\nmap\n....\nS..G\n####\nend\n");
+            var b = Lab.Level("level い\nhint 二\nmap\n....\nS..G\n####\nend\n");
+            var c = Lab.Level("level あ\nmap\n....\nS.G.\n####\nend\n");
+            Assert.That(b.Fingerprint, Is.EqualTo(a.Fingerprint), "名前と案内は含まない");
+            Assert.That(c.Fingerprint, Is.Not.EqualTo(a.Fingerprint));
+            Assert.That(new RewindConfig { JumpSpeed = 75 }.Fingerprint(), Is.Not.EqualTo(new RewindConfig().Fingerprint()));
+        }
+
+        [Test]
         public void あふれたログは検算しない()
         {
             var log = new TimeLog(10);
@@ -121,7 +190,7 @@ namespace Game.Core.Tests
         {
             var run = Lab.Run(RewindTests.Mixed);
             Mix(run, 2026, 3000);
-            Assert.That(run.Hash(), Is.EqualTo(0xDA0F01C2u), $"0x{run.Hash():X8}");
+            Assert.That(run.Hash(), Is.EqualTo(0xC395B037u), $"0x{run.Hash():X8}");
         }
 
         private static int First(TimeLog log, TickKind kind)
