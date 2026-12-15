@@ -179,6 +179,12 @@ namespace Game.App.Tests
             Assert.That(flow.Run.LastRefusal, Is.EqualTo(TurnOutcome.Airborne));
             Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.TurnRefused));
             Assert.That(Texts.Refusal(flow.Run.LastRefusal), Is.Not.Empty);
+            Assert.That(flow.Refusal, Is.EqualTo(TurnOutcome.Airborne));
+            Assert.That(flow.RefusalShown, Is.True);
+            Steps(flow, GravityFlow.RefusalNoticeTicks - 2);
+            Assert.That(flow.RefusalShown, Is.True);
+            flow.StepOneTick();
+            Assert.That(flow.RefusalShown, Is.False, "知らせは決まった Tick だけ出す");
         }
 
         [Test]

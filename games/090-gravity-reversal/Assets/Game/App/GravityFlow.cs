@@ -98,6 +98,7 @@ namespace Game.App
         public const int PauseItems = 3;
         public const int ResultItems = 3;
         public const int RecordLimit = 60 * 60 * 30;
+        public const int RefusalNoticeTicks = 90;
 
         private const int KeyCount = 10;
         private const double BoundarySlack = 1e-6;
@@ -178,6 +179,15 @@ namespace Game.App
         }
 
         public bool HasNextRoom => RoomIndex + 1 < RoomCount;
+
+        /// <summary>最後に断られた切り替えの理由（切り替え・倒れる・やり直し・部屋を始めると消える）。</summary>
+        public TurnOutcome Refusal { get; private set; }
+
+        /// <summary><see cref="Refusal"/> が起きた Flow の Tick。</summary>
+        public long RefusedAt { get; private set; }
+
+        /// <summary>断った理由を画面に出している間か（起きてから <see cref="RefusalNoticeTicks"/> の間）。</summary>
+        public bool RefusalShown => Refusal != TurnOutcome.None && Tick - RefusedAt < RefusalNoticeTicks;
 
         /// <summary>時計を <paramref name="now"/> から始める。溜まった入力と押している状態は捨てる。</summary>
         public void Start(double now)
@@ -435,7 +445,18 @@ namespace Game.App
             var waiting = run.Status == RunStatus.Fallen;
             run.Tick(input);
             Record(waiting ? RecordKind.Waiting : RecordKind.Step, waiting ? PlayerInput.None : input);
-            Collect(run.TakeEvents());
+            var events = run.TakeEvents();
+            if ((events & RunEvents.TurnRefused) != 0)
+            {
+                Refusal = run.LastRefusal;
+                RefusedAt = Tick;
+            }
+            else if ((events & (RunEvents.Turned | RunEvents.Fell | RunEvents.Restarted)) != 0)
+            {
+                Refusal = TurnOutcome.None;
+            }
+
+            Collect(events);
 
             if (run.Status == RunStatus.Cleared)
             {
@@ -599,6 +620,7 @@ namespace Game.App
             Round++;
             _records.Clear();
             _winTimer = -1;
+            Refusal = TurnOutcome.None;
             Enter(FlowScreen.Play, 0);
         }
 

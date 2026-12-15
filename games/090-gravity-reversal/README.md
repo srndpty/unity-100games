@@ -126,12 +126,28 @@ dev capture 090  # 証跡を evidence/ に撮る（画像は captures/<画像世
 - 共通パッケージ tile-motion の `Box`・`Units`・`ISolidGrid`・`BodyMotion`・`Countdown`・`StateHash` を使う。`GroundProbe` は下向き専用なので使わず、4 方向の接地は `Player.IsGrounded` に書いた（3 題で使われるまでパッケージに入れない）。
 - 規則はローカルの座標だけで書き、押し出しの候補の順もローカルで決めるので、**部屋を回しても全く同じ動きになる**。これを「操作が一貫している」の証明に使う（テスト参照）。
 
+### Unity 層
+
+| 部品 | 内容 |
+|---|---|
+| `GravityGame` | 統括。物理キーごとの押下・解放を時刻付きで Flow へ送り、部屋・カメラ・HUD・音を Flow の状態から描く |
+| `GravityCamera` | カメラの z の回転。`GravityFrame.CameraDegrees`（重力の番号 × 90 度）で重力がいつも画面の下になる。切り替えてから `TurnTicks`（既定 15）の間は前の向きから近い回り方で回る（半回転は反時計回り）。角度は Core の「切り替えてからの Tick」だけで決まる |
+| `GravityStageView` | 部屋の描画。部屋の中心をワールドの原点（カメラの回転の中心）に置き、一辺 12.2 の正方形に収める。自機は箱の中心に置いて重力の向きだけ回す。その Tick の状態をそのまま描き、補間しない |
+| `GravityHud` | PanelRenderer の HUD（回さない）。上の帯に部屋・切り替えた回数・時間、下の帯に案内・断った理由（1.5 秒）・倒れた知らせと操作 |
+| `GravityAudio` | 手続きで作る効果音（控えめ、バッチ実行・撮影では消音） |
+| `GravitySettings`（アセット） | 規則・画面・音量の値と、部屋・解答のデータ。ビルド前の検証（`GravityBuildCheck`）も同じ値で、タイトルから全ての部屋を操縦役で解く |
+| Editor | `GravityArtGenerator`（ドット絵）・`GravitySceneBuilder`（設定アセット・Stage Prefab（1 部屋目を焼いてプレイ前から見える）・UI・シーン）・`GravityBuildCheck` |
+
+- 物理エンジンは使わない（衝突は全て Core の整数の箱で解く）。
+- カメラが回る間も Core の物理は止めない。入力はローカルの座標で読むので、回っている途中に押した ← も新しい重力から見た左になる。
+
 ## テスト
 
 | 種類 | 場所 | 実行 | 件数 |
 |---|---|---|---|
 | Core（EditMode・dotnet） | `Assets/Tests/Core/` | `dev test 090`・`dev test 090 -Unity` | 59 |
 | App（EditMode・dotnet） | `Assets/Tests/App/` | `dev test 090`・`dev test 090 -Unity` | 30 |
+| ビルド前の検証（EditMode・Unity） | `Assets/Tests/Editor/` | `dev test 090 -Unity` | 15 |
 
 - 題材固有：
   - **重力を変えた直後の速度**（`TurnTests`）：4 つの重力 × 3 つの切り替えの全ての組で、走っている状態から切り替えると速度が 0 になり、その Tick は動かず、次の Tick から新しい重力で落ちる。空中の切り替えは拒否して動きを続ける。
