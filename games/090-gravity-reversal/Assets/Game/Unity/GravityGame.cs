@@ -147,6 +147,18 @@ namespace Game.Unity
         public static float OrthographicSize(float aspect) =>
             Mathf.Max(MinHalfHeight, MinHalfWidth / Mathf.Max(aspect, 0.1f));
 
+        /// <summary>
+        /// カメラを <paramref name="degrees"/> 回したときの正投影の大きさ。回した盤（一辺 <see cref="GravityStageView.BoardSide"/>、中心が原点）の
+        /// 縦の広がりが上下の HUD の帯に掛からないよう、回転の途中（45 度で最大）だけ引く。軸に沿った向きでは <see cref="OrthographicSize"/> のまま。
+        /// </summary>
+        public static float CameraSize(float aspect, float degrees)
+        {
+            var rad = degrees * Mathf.Deg2Rad;
+            var extent = GravityStageView.BoardSide * 0.5f * (Mathf.Abs(Mathf.Cos(rad)) + Mathf.Abs(Mathf.Sin(rad)));
+            var bar = Mathf.Max(GravityHud.TopBarHeight, GravityHud.BottomBarHeight) / (float)GravityHud.ReferenceHeight;
+            return Mathf.Max(OrthographicSize(aspect), extent / (1f - (2f * bar)));
+        }
+
         /// <summary>今の Flow の状態を描く。部屋を遊んでいない画面では、カーソルの部屋（タイトルは 1 部屋目）の始めを描く。</summary>
         public void Draw()
         {
@@ -179,7 +191,7 @@ namespace Game.Unity
             var camera = Camera.main;
             if (camera != null)
             {
-                camera.orthographicSize = OrthographicSize(camera.aspect);
+                camera.orthographicSize = CameraSize(camera.aspect, CameraDegrees);
                 camera.transform.rotation = Quaternion.Euler(0f, 0f, CameraDegrees);
             }
 

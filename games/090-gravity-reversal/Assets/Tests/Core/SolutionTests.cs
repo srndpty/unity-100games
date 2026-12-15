@@ -7,7 +7,7 @@ namespace Game.Core.Tests
     public sealed class SolutionTests
     {
         // 解答を最後まで再生した進行のハッシュ（.NET と Mono の両方で一致することを確かめる）。
-        private static readonly uint[] _finalHashes = { 0x76F4583Au, 0x2F3BC160u, 0xFADC62F3u, 0x29D994A9u, 0x4C316A4Au };
+        private static readonly uint[] _finalHashes = { 0x88B7D3CAu, 0x9C6A1060u, 0x1BC5D57Bu, 0x1A688351u, 0x9D7FDC5Au };
 
         [Test]
         public void 部屋は5つで全て一辺16()

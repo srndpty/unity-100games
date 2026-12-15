@@ -166,6 +166,7 @@ namespace Game.Unity.Tests
                     var z = camera.transform.eulerAngles.z;
                     Assert.That(Mathf.DeltaAngle(z, GravityCamera.Degrees(from, expected, t, TurnTicks)), Is.EqualTo(0f).Within(0.01f), $"{at}：カメラは Tick から決まる角度");
                     Assert.That(Mathf.Abs(Mathf.DeltaAngle(z, previous)), Is.LessThanOrEqualTo(maxStep), $"{at}：カメラが飛ばない");
+                    AssertBoardBetweenBars(camera, _game.Stage.BoardRoot, Run.Room.Size, at);
                     previous = z;
                 }
 
@@ -311,15 +312,16 @@ namespace Game.Unity.Tests
             yield return WaitUntil(() => Flow.Screen == FlowScreen.Select, 2f, "その後のクリックは効く");
         }
 
-        /// <summary>どの部屋も、どの向きに回しても、上下の HUD の帯に掛からない正方形に収まる。</summary>
+        /// <summary>
+        /// どの部屋も、回転の途中のどの角度でも、上下の HUD の帯に掛からず画面に収まる（カメラの大きさは <see cref="GravityGame.CameraSize"/>）。
+        /// 盤の中心は原点（カメラの回転の中心）。
+        /// </summary>
         [UnityTest]
-        public IEnumerator EveryRoomFitsBetweenTheBars()
+        public IEnumerator EveryRoomFitsBetweenTheBarsAtEveryAngle()
         {
             yield return null;
             Assert.That(_game.Stage.StructureProblems(), Is.Empty);
             var camera = Camera.main;
-            var half = camera.orthographicSize;
-            var bar = 96f / GravityHud.ReferenceHeight * 2f * half;
             foreach (var room in Flow.Rooms.Rooms)
             {
                 GravityGame.ShowStart(_game.Stage, room);
@@ -328,8 +330,27 @@ namespace Game.Unity.Tests
                 var high = root.TransformPoint(new Vector3(room.Size, room.Size, 0f));
                 Assert.That(low.x, Is.EqualTo(-high.x).Within(0.001f), $"{room.Name}: 中心が原点（カメラの回転の中心）");
                 Assert.That(low.y, Is.EqualTo(-high.y).Within(0.001f));
-                Assert.That(high.y, Is.LessThanOrEqualTo(half - bar + 0.001f), $"{room.Name}: 上端 {high.y}");
-                Assert.That(high.x, Is.LessThanOrEqualTo(half - bar + 0.001f), $"{room.Name}: 回すと横が縦になる");
+                for (var degrees = 0; degrees < 360; degrees += 3)
+                {
+                    camera.transform.rotation = Quaternion.Euler(0f, 0f, degrees);
+                    camera.orthographicSize = GravityGame.CameraSize(camera.aspect, degrees);
+                    AssertBoardBetweenBars(camera, root, room.Size, $"{room.Name} の {degrees} 度");
+                }
+
+                Assert.That(GravityGame.CameraSize(camera.aspect, 90f), Is.EqualTo(GravityGame.OrthographicSize(camera.aspect)).Within(0.0001f), "軸に沿った向きでは引かない");
+            }
+        }
+
+        /// <summary>盤の 4 隅が画面の中で、上下の HUD の帯の間にある。</summary>
+        private static void AssertBoardBetweenBars(Camera camera, Transform root, int size, string at)
+        {
+            var bottom = (float)GravityHud.BottomBarHeight / GravityHud.ReferenceHeight;
+            var top = 1f - ((float)GravityHud.TopBarHeight / GravityHud.ReferenceHeight);
+            foreach (var corner in new[] { Vector3.zero, new Vector3(size, 0f, 0f), new Vector3(0f, size, 0f), new Vector3(size, size, 0f) })
+            {
+                var v = camera.WorldToViewportPoint(root.TransformPoint(corner));
+                Assert.That(v.y, Is.InRange(bottom - 0.001f, top + 0.001f), $"{at}: 隅 {corner} の縦 {v.y}");
+                Assert.That(v.x, Is.InRange(-0.001f, 1.001f), $"{at}: 隅 {corner} の横 {v.x}");
             }
         }
 

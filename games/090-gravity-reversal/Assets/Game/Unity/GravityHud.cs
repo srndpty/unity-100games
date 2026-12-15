@@ -17,6 +17,10 @@ namespace Game.Unity
         public const int ReferenceWidth = 1920;
         public const int ReferenceHeight = 1080;
 
+        /// <summary>上・下の帯の高さ（基準の解像度の px）。盤はこの間に収める。</summary>
+        public const int TopBarHeight = 84;
+        public const int BottomBarHeight = 96;
+
         private static readonly Color _panel = new(0.05f, 0.06f, 0.10f, 0.90f);
         private static readonly Color _dim = new(0.02f, 0.02f, 0.05f, 0.62f);
         private static readonly Color _selected = new(0.95f, 0.78f, 0.25f, 1f);
@@ -269,7 +273,7 @@ namespace Game.Unity
             bar.style.right = 0;
             if (top) { bar.style.top = 0; }
             else { bar.style.bottom = 0; }
-            bar.style.height = top ? 84 : 96;
+            bar.style.height = top ? TopBarHeight : BottomBarHeight;
             bar.style.flexDirection = FlexDirection.Row;
             bar.style.alignItems = Align.Center;
             bar.style.justifyContent = Justify.Center;

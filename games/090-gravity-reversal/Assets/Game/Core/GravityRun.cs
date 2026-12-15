@@ -105,7 +105,8 @@ namespace Game.Core
                 _respawn--;
                 if (_respawn <= 0)
                 {
-                    _player = NewPlayer();
+                    // 倒れる前から押していた移動で同じ危険へ歩き戻らないよう、移動を一度離すまで横に動かさない。
+                    _player = NewPlayer(blockMove: true);
                     Status = RunStatus.Playing;
                     _events |= RunEvents.Respawned;
                 }
@@ -169,7 +170,7 @@ namespace Game.Core
             return hash.Value;
         }
 
-        private Player NewPlayer() => new(Room.StartGravity, Room.StartBox, _config.TurnTicks);
+        private Player NewPlayer(bool blockMove = false) => new(Room.StartGravity, Room.StartBox, _config.TurnTicks, blockMove);
 
         private void Contact()
         {

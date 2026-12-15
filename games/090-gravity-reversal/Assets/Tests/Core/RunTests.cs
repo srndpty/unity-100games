@@ -63,6 +63,58 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void RespawnWaitsForTheMoveKeyToBeReleased()
+        {
+            var config = new GravityConfig();
+            var run = Lab.Run(_spikes);
+            Lab.Settle(run);
+            for (var i = 0; i < 200 && run.Status == RunStatus.Playing; i++) { run.Tick(new PlayerInput(1, false)); }
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Fallen));
+            for (var i = 0; i < config.RespawnTicks; i++) { run.Tick(new PlayerInput(1, false)); }
+            Assert.That(run.Status, Is.EqualTo(RunStatus.Playing));
+            for (var i = 0; i < 10; i++) { run.Tick(new PlayerInput(1, false)); }
+            Assert.That(run.Player.Grounded, Is.True);
+            var settled = run.Player.Body;
+
+            // → を押したまま戻っても、トゲへ歩き戻らない（数十 Tick 押し続けても倒れない）。
+            for (var i = 0; i < 60; i++)
+            {
+                run.Tick(new PlayerInput(1, false));
+                Assert.That(run.Player.Body, Is.EqualTo(settled), $"{i} Tick 目：押したままの → では動かない");
+            }
+
+            Assert.That(run.Falls, Is.EqualTo(1));
+
+            // 印はハッシュにも出る（同じ状態で、離した後とは以後が分かれる）。
+            var released = run.Clone();
+            released.Tick(PlayerInput.None);
+            var held = run.Clone();
+            held.Tick(new PlayerInput(1, false));
+            Assert.That(held.Player.Body, Is.EqualTo(released.Player.Body));
+            Assert.That(held.Hash(), Is.Not.EqualTo(released.Hash()));
+
+            // 離した Tick から解け、押し直すと歩く。
+            run.Tick(PlayerInput.None);
+            run.Tick(new PlayerInput(1, false));
+            Assert.That(run.Player.Body.X, Is.GreaterThan(settled.X), "離して押し直すと歩く");
+        }
+
+        [Test]
+        public void ClonedRespawnKeepsTheMoveBlock()
+        {
+            var config = new GravityConfig();
+            var run = Lab.Run(_spikes);
+            Lab.Settle(run);
+            for (var i = 0; i < 200 && run.Status == RunStatus.Playing; i++) { run.Tick(new PlayerInput(1, false)); }
+            for (var i = 0; i < config.RespawnTicks; i++) { run.Tick(new PlayerInput(1, false)); }
+            var copy = run.Clone();
+            run.Tick(new PlayerInput(1, false));
+            copy.Tick(new PlayerInput(1, false));
+            Assert.That(copy.Hash(), Is.EqualTo(run.Hash()));
+            Assert.That(copy.Player.Body, Is.EqualTo(run.Room.StartBox));
+        }
+
+        [Test]
         public void LeavingTheRoomFells()
         {
             var run = Lab.Run(_hole);

@@ -2,9 +2,9 @@
     "Product": "TILTROOM",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "49a081c44634435db5d18f92e7f8519c",
+    "BuildGuid": "6da81984a34041c891e4af52507c1293",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T11:48:43.8115087Z",
+    "CapturedAtUtc": "2026-12-15T12:09:49.4798315Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -16,27 +16,27 @@
         },
         {
             "Key": "room1Hash",
-            "Value": "1995724858"
+            "Value": "2293748682"
         },
         {
             "Key": "hash1",
-            "Value": "1995724858"
+            "Value": "2293748682"
         },
         {
             "Key": "hash2",
-            "Value": "792445280"
+            "Value": "2624196704"
         },
         {
             "Key": "hash3",
-            "Value": "4208747251"
+            "Value": "465950075"
         },
         {
             "Key": "hash4",
-            "Value": "702125225"
+            "Value": "443056977"
         },
         {
             "Key": "hash5",
-            "Value": "1278306890"
+            "Value": "2642402394"
         },
         {
             "Key": "totalTicks",
@@ -66,7 +66,7 @@
         },
         {
             "File": "05-turning.jpg",
-            "Sha256": "0814cff232da67aa8f259cdf3888822119403a4f6023ce1e1ac8276d5b79baf6",
+            "Sha256": "3d528123944a6f903b0b6671d7170ce6372bd51eeb3ad8e40004291c347add02",
             "Note": "重力を上へ切り替えた直後（カメラが回っている途中）"
         },
         {

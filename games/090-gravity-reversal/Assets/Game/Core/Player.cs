@@ -114,11 +114,14 @@ namespace Game.Core
         public const int Height = 14 * Units.Pixel;
 
         private bool _jumpWasHeld;
+
+        /// <summary>倒れて戻った自機は、移動を一度離すまで横に動かない（押したままのキーで同じトゲへ歩き戻らない）。</summary>
+        private bool _moveBlocked;
         private bool _rising;
         private Countdown _coyote;
         private Countdown _buffer;
 
-        public Player(Gravity gravity, Box box, int turnTicks)
+        public Player(Gravity gravity, Box box, int turnTicks, bool blockMove = false)
         {
             var (w, h) = GravityFrame.BodySize(gravity, Width, Height);
             if (box.Width != w || box.Height != h)
@@ -135,6 +138,7 @@ namespace Game.Core
 
             // 押したままのキーで、始めた直後に跳ばない（一度離すまで受け付けない）。
             _jumpWasHeld = true;
+            _moveBlocked = blockMove;
         }
 
         public Gravity Gravity { get; private set; }
@@ -179,6 +183,7 @@ namespace Game.Core
             hash.Mix(Facing);
             hash.Mix(SinceTurn);
             hash.Mix(_jumpWasHeld);
+            hash.Mix(_moveBlocked);
             hash.Mix(_rising);
             hash.Mix(_coyote.Remaining);
             hash.Mix(_buffer.Remaining);
@@ -216,6 +221,14 @@ namespace Game.Core
         {
             if (room == null) { throw new ArgumentNullException(nameof(room)); }
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
+
+            // 移動を離すまで横の入力を使わない（離した Tick から解く）。
+            var horizontal = input.Horizontal;
+            if (_moveBlocked)
+            {
+                if (horizontal == 0) { _moveBlocked = false; }
+                else { horizontal = 0; }
+            }
 
             if (SinceTurn < config.TurnTicks)
             {
@@ -267,7 +280,7 @@ namespace Game.Core
             }
 
             _buffer.Tick();
-            Steer(config, input.Horizontal);
+            Steer(config, horizontal);
             if (_rising && !input.Jump && VelocityUp > config.JumpCutSpeed)
             {
                 VelocityUp = config.JumpCutSpeed;

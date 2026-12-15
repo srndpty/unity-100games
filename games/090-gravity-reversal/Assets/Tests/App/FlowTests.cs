@@ -11,7 +11,7 @@ namespace Game.App.Tests
     public sealed class FlowTests
     {
         // Core の SolutionTests と同じ値：Flow を通して再生しても同じ進行になる。
-        private static readonly uint[] _finalHashes = { 0x76F4583Au, 0x2F3BC160u, 0xFADC62F3u, 0x29D994A9u, 0x4C316A4Au };
+        private static readonly uint[] _finalHashes = { 0x88B7D3CAu, 0x9C6A1060u, 0x1BC5D57Bu, 0x1A688351u, 0x9D7FDC5Au };
 
         private static RoomBook Book => RoomBook.Parse(Data("Rooms.txt")).Require();
 
@@ -258,6 +258,39 @@ namespace Game.App.Tests
             Hold(flow, FlowKey.Right, true);
             flow.StepOneTick();
             Assert.That(LastStep(flow).Input.Horizontal, Is.EqualTo(1));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 一時停止の間は断った理由の期限が進まない(bool byFocus)
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            Tap(flow, FlowKey.Jump);
+            Steps(flow, 3);
+            Tap(flow, FlowKey.TurnRight);
+            flow.StepOneTick();
+            Assert.That(flow.RefusalShown, Is.True);
+            Steps(flow, 10);
+            var shownTicks = flow.Run!.Ticks - flow.RefusedAt;
+
+            if (byFocus) { flow.FocusLost(); }
+            else { Playability.Press(flow, FlowKey.Back); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Steps(flow, GravityFlow.RefusalNoticeTicks * 3);
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.RefusalShown, Is.True, "戻っても理由が残っている");
+
+            // 遊んでいる画面で、残りの Tick だけ出す。
+            var left = 0;
+            while (flow.RefusalShown && left < 1000)
+            {
+                flow.StepOneTick();
+                left++;
+            }
+
+            Assert.That(left, Is.EqualTo(GravityFlow.RefusalNoticeTicks - shownTicks));
         }
 
         [Test]

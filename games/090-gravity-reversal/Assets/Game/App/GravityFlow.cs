@@ -193,11 +193,11 @@ namespace Game.App
         /// <summary>最後に断られた切り替えの理由（切り替え・倒れる・やり直し・部屋を始めると消える）。</summary>
         public TurnOutcome Refusal { get; private set; }
 
-        /// <summary><see cref="Refusal"/> が起きた Flow の Tick。</summary>
+        /// <summary><see cref="Refusal"/> が起きた部屋の Tick（<see cref="GravityRun.Ticks"/>）。一時停止の間は進まないので、戻っても残りの間だけ出す。</summary>
         public long RefusedAt { get; private set; }
 
         /// <summary>断った理由を画面に出している間か（起きてから <see cref="RefusalNoticeTicks"/> の間）。</summary>
-        public bool RefusalShown => Refusal != TurnOutcome.None && Tick - RefusedAt < RefusalNoticeTicks;
+        public bool RefusalShown => Refusal != TurnOutcome.None && Run != null && Run.Ticks - RefusedAt < RefusalNoticeTicks;
 
         /// <summary>時計を <paramref name="now"/> から始める。溜まった入力と押している状態は捨てる。</summary>
         public void Start(double now)
@@ -476,13 +476,14 @@ namespace Game.App
             // 押している状態とは別に、この Tick の間に起きた押下を渡す（同じ Tick の中で離して押し直したジャンプも効く）。
             var input = restarted ? PlayerInput.None : new PlayerInput(horizontal, Held(FlowKey.Jump), _tapped[(int)FlowKey.Jump], _turnTap);
             var waiting = run.Status == RunStatus.Fallen;
+            var at = run.Ticks;
             run.Tick(input);
             Record(waiting ? RecordKind.Waiting : RecordKind.Step, waiting ? PlayerInput.None : input);
             var events = run.TakeEvents();
             if ((events & RunEvents.TurnRefused) != 0)
             {
                 Refusal = run.LastRefusal;
-                RefusedAt = Tick;
+                RefusedAt = at;
             }
             else if ((events & (RunEvents.Turned | RunEvents.Fell)) != 0)
             {
