@@ -34,6 +34,8 @@ namespace Game.App
         private int _fills;
         private int _lastPlaced;
         private int _stuckTicks;
+        private int _sinceLastPlace;
+        private bool _jumpHeld;
         private int _menuStep;
         private uint _hashBeforeSave;
         private int _placedBeforeSave;
@@ -146,44 +148,63 @@ namespace Game.App
 
                     break;
                 case PilotPhase.FillHole:
-                    // 穴の中で跳んで足元に置く（柱登り）。3 回で地面に戻る。
+                    // 穴の中で跳んで、空中で足元に置けるようになったら置く（柱登り）。3 個で地面に戻る。
                     // スポーンの列 x=32 はチャンク境界なので、境界への設置もここで果たす。
-                    if (_phaseTicks % 20 == 1 && _fills < 3)
-                    {
-                        _flow.Key(time, FlowKey.Jump, true);
-                    }
-                    else if (_phaseTicks % 20 == 10 && _fills < 3)
-                    {
-                        Tap(time, FlowKey.Place);
-                        _fills++;
-                    }
-                    else if (_phaseTicks % 20 == 15)
+                    var run = _flow.Run!;
+                    // 押している長さで高く跳ぶので、空中では押したままにし、着地したら離して押し直す。
+                    if (run.PlayerGrounded && _jumpHeld)
                     {
                         _flow.Key(time, FlowKey.Jump, false);
+                        _jumpHeld = false;
+                    }
+                    else if (run.PlayerGrounded && _fills < 3)
+                    {
+                        _flow.Key(time, FlowKey.Jump, true);
+                        _jumpHeld = true;
                     }
 
-                    Advance();
-                    if (_fills >= 3 && _phaseTicks > 20 * 3)
+                    if (_fills < 3 && !run.PlayerGrounded && run.PlaceRefusal(out _, out _, out _) == EditRefusal.None)
                     {
-                        if (!_flow.Run!.Goal.PlacedAcrossChunk)
+                        PlaceAndCheck(time);
+                        _fills++;
+                    }
+                    else
+                    {
+                        Advance();
+                    }
+
+                    if (_fills >= 3 && run.PlayerGrounded)
+                    {
+                        if (!run.Goal.PlacedAcrossChunk)
                         {
                             Fail("チャンク境界への設置が果たせていない");
                         }
 
+                        // 並べる列は地面（草・砂）と見分けられるよう原木にする。
+                        Tap(_flow.TimeOf(_flow.Tick) + 0.001, FlowKey.Digit4);
+                        Advance();
+                        time = _flow.TimeOf(_flow.Tick) + 0.001;
                         _flow.Look(time, 0, -230);
                         _flow.Key(time, FlowKey.Down, true);
-                        _lastPlaced = _flow.Run.PlacedCount;
+                        _lastPlaced = run.PlacedCount;
+                        _sinceLastPlace = 0;
                         Next(PilotPhase.PlaceLine);
                     }
 
                     break;
                 case PilotPhase.PlaceLine:
-                    if (_phaseTicks % 14 == 1)
+                    // 後ろへ歩きながら、置けるときだけ 14 Tick 以上空けて置く。
+                    _sinceLastPlace++;
+                    if (_sinceLastPlace >= 14 && _flow.Run!.PlaceRefusal(out _, out _, out _) == EditRefusal.None)
                     {
-                        Tap(time, FlowKey.Place);
+                        PlaceAndCheck(time);
+                        _sinceLastPlace = 0;
+                    }
+                    else
+                    {
+                        Advance();
                     }
 
-                    Advance();
                     var placed = _flow.Run!.PlacedCount;
                     if (placed > _lastPlaced)
                     {
@@ -259,7 +280,32 @@ namespace Game.App
             }
         }
 
-        private void Advance() => _flow.StepOneTick();
+        /// <summary>1 Tick 進め、その Tick に断られた操作があれば失敗にする（操縦役は断られる操作を送らない）。</summary>
+        private void Advance()
+        {
+            _flow.StepOneTick();
+            var run = _flow.Run;
+            if (run == null) { return; }
+            foreach (var runEvent in run.Events)
+            {
+                if (runEvent.Kind == RunEventKind.Refused)
+                {
+                    Fail($"断られた：{runEvent.Refusal}（{runEvent.X},{runEvent.Y},{runEvent.Z}）");
+                }
+            }
+        }
+
+        /// <summary>置けると予告された Tick に置き、実際に 1 個増えたことを確かめる。</summary>
+        private void PlaceAndCheck(double time)
+        {
+            var before = _flow.Run!.PlacedCount;
+            Tap(time, FlowKey.Place);
+            Advance();
+            if (_flow.Run.PlacedCount != before + 1)
+            {
+                Fail($"置けるはずの Tick で置けなかった（{before} → {_flow.Run.PlacedCount}）");
+            }
+        }
 
         private void Tap(double time, FlowKey key)
         {

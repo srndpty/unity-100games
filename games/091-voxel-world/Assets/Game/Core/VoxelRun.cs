@@ -454,30 +454,30 @@ namespace Game.Core
             _events.Add(new RunEvent(RunEventKind.Mined, kind, EditRefusal.None, hit.X, hit.Y, hit.Z));
         }
 
-        private void Place()
+        /// <summary>
+        /// 今の状態で置く操作が受け付けられるか（<see cref="Step"/> は向きを変えた後、移動の前に同じ判定で置く）。
+        /// 拒否なら理由と、対象のセル（照準がなければ 0）を返す。
+        /// </summary>
+        public EditRefusal PlaceRefusal(out int x, out int y, out int z)
         {
             if (!TryTarget(out var hit))
             {
-                Refuse(EditRefusal.NoTarget, 0, 0, 0);
-                return;
+                x = y = z = 0;
+                return EditRefusal.NoTarget;
             }
 
-            hit.Adjacent(out var x, out var y, out var z);
-            if (!VoxelWorld.Contains(x, y, z))
-            {
-                Refuse(EditRefusal.OutsideWorld, x, y, z);
-                return;
-            }
+            hit.Adjacent(out x, out y, out z);
+            if (!VoxelWorld.Contains(x, y, z)) { return EditRefusal.OutsideWorld; }
+            if (_world.IsSolid(x, y, z)) { return EditRefusal.OccupiedByBlock; }
+            return _player.OverlapsBlock(x, y, z) ? EditRefusal.OccupiedByPlayer : EditRefusal.None;
+        }
 
-            if (_world.IsSolid(x, y, z))
+        private void Place()
+        {
+            var refusal = PlaceRefusal(out var x, out var y, out var z);
+            if (refusal != EditRefusal.None)
             {
-                Refuse(EditRefusal.OccupiedByBlock, x, y, z);
-                return;
-            }
-
-            if (_player.OverlapsBlock(x, y, z))
-            {
-                Refuse(EditRefusal.OccupiedByPlayer, x, y, z);
+                Refuse(refusal, x, y, z);
                 return;
             }
 

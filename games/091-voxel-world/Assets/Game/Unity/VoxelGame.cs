@@ -16,7 +16,8 @@ namespace Game.Unity
     /// <summary>
     /// Flow を時計と入力で進め、Core の整数の状態をそのまま描く。
     /// 編集で汚れたチャンクだけメッシュを作り直す。当たり判定は Core が正で、Unity の物理は使わない。
-    /// エディタでは生成関数のプレビュー（既定シードの地形）を Scene ビューに出す。
+    /// エディタでは、タイトルと同じ世界（最初のシードの地形）を Scene ビューに出す（メッシュは保存しない。
+    /// 可視面 1 万 6 千の焼き込みはファイルの上限を超えるため）。アトラスはシーン生成が PNG に焼いてマテリアルに付ける。
     /// </summary>
     [ExecuteAlways]
     public sealed class VoxelGame : MonoBehaviour
@@ -33,12 +34,13 @@ namespace Game.Unity
 
         private VoxelFlow flow;
         private VoxelHud display;
-        private Texture2D atlas;
         private AudioClip tone;
         private FontAsset font;
         private bool focused = true;
         private int ignoreUntilFrame;
         private VoxelRun shownRun;
+        private VoxelWorld titleWorld;
+        private bool titleShown;
         private bool previewShown;
 
         internal VoxelFlow Flow => flow;
@@ -71,7 +73,7 @@ namespace Game.Unity
         public void ValidateConfiguration()
         {
             if (!settings || !view || !panel || !panel.panelSettings || !panel.visualTreeAsset || !audioSource ||
-                !blockMaterial || !targetBox || chunks == null || chunks.Length != VoxelWorld.ChunkCount)
+                !blockMaterial || !blockMaterial.mainTexture || !targetBox || chunks == null || chunks.Length != VoxelWorld.ChunkCount)
             {
                 throw new System.InvalidOperationException("CHUNKFIELD のシーン参照が不足しています。");
             }
@@ -96,8 +98,6 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            atlas = AtlasTexture.Create();
-            blockMaterial.mainTexture = atlas;
             var store = new FileSaveStore(
                 System.IO.Path.Combine(Application.persistentDataPath, "chunkfield-save.txt"));
             flow = new VoxelFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
@@ -126,7 +126,7 @@ namespace Game.Unity
             Render();
         }
 
-        /// <summary>エディタ用：既定シードの地形を生成関数そのもので描く（保存はしない）。</summary>
+        /// <summary>エディタ用：タイトルと同じ世界を描く（保存はしない）。</summary>
         private void ShowPreview()
         {
             if (previewShown || !settings || chunks == null)
@@ -135,18 +135,7 @@ namespace Game.Unity
             }
 
             previewShown = true;
-            if (!atlas)
-            {
-                atlas = AtlasTexture.Create();
-                atlas.hideFlags = HideFlags.DontSave;
-            }
-
-            if (blockMaterial)
-            {
-                blockMaterial.mainTexture = atlas;
-            }
-
-            var world = TerrainGenerator.Generate(settings.FirstSeed);
+            var world = TitleWorld(settings);
             foreach (var chunk in chunks)
             {
                 if (chunk)
@@ -163,6 +152,7 @@ namespace Game.Unity
             flow = new VoxelFlow(settings.Rules, settings.Flow, store, seed);
             flow.Start(0);
             shownRun = null;
+            titleShown = false;
             Render();
         }
 
@@ -318,12 +308,22 @@ namespace Game.Unity
             }
 
             var run = flow.Run;
-            if (run != shownRun)
+            if (run != shownRun || (run == null && !titleShown))
             {
                 shownRun = run;
+                titleShown = run == null;
                 if (run != null)
                 {
                     run.MarkAllChunksDirty();
+                }
+                else
+                {
+                    // タイトルは最初のシードの地形（シーン生成が焼いた見た目と同じ）。試合から戻っても同じに描き直す。
+                    titleWorld ??= TitleWorld(settings);
+                    foreach (var chunk in chunks)
+                    {
+                        chunk.Rebuild(titleWorld);
+                    }
                 }
             }
 
@@ -340,6 +340,9 @@ namespace Game.Unity
             display?.Show(flow);
             LockPointer();
         }
+
+        /// <summary>タイトルとプレイ前の Scene ビューに見せる世界。シーン生成もこれを焼く。</summary>
+        internal static VoxelWorld TitleWorld(VoxelSettings tuning) => TerrainGenerator.Generate(tuning.FirstSeed);
 
         private ChunkView ChunkAt(ChunkCoord coord)
         {
@@ -446,18 +449,6 @@ namespace Game.Unity
             if (font)
             {
                 Destroy(font);
-            }
-
-            if (atlas)
-            {
-                if (Application.isPlaying)
-                {
-                    Destroy(atlas);
-                }
-                else
-                {
-                    DestroyImmediate(atlas);
-                }
             }
 
             Cursor.lockState = CursorLockMode.None;

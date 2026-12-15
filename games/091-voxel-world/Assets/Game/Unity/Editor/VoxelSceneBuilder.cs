@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using Game.Core;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -10,13 +11,16 @@ namespace Game.Unity.Editor
 {
     /// <summary>
     /// CHUNKFIELD のシーンを作る。チャンクの描画オブジェクトは空のまま置き、
-    /// メッシュは実行時（エディタではプレビュー）に生成関数で作る。
+    /// メッシュは実行時（エディタではプレビュー）に生成関数で作る。アトラスは生成関数から PNG に焼いてマテリアルに付ける
+    /// （実行時にアセットのマテリアルへテクスチャを差し込むと、エディタで遊んだ後に参照が切れて保存される）。
     /// </summary>
     public static class VoxelSceneBuilder
     {
         private const string Root = "Assets/Game/Unity/";
         internal const string ScenePath = "Assets/Scenes/Chunkfield.unity";
         internal const string SettingsPath = Root + "VoxelSettings.asset";
+        internal const string AtlasPath = Root + "BlockAtlas.png";
+        internal const string MaterialPath = Root + "BlockMaterial.mat";
 
         [MenuItem("Game/Build Chunkfield")]
         public static void Build()
@@ -112,17 +116,44 @@ namespace Game.Unity.Editor
 
         private static Material BlockMaterial()
         {
-            var path = Root + "BlockMaterial.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (!material)
             {
                 material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 material.SetFloat("_Smoothness", 0.05f);
-                AssetDatabase.CreateAsset(material, path);
+                AssetDatabase.CreateAsset(material, MaterialPath);
             }
 
-            // アトラスは実行時に手続き生成して差し込む（素材ファイルを持たない）。
+            material.mainTexture = BakeAtlas();
+            EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>アトラスを生成関数から PNG に書き、点補間・無圧縮で取り込む。</summary>
+        private static Texture2D BakeAtlas()
+        {
+            var texture = AtlasTexture.Create();
+            try
+            {
+                File.WriteAllBytes(AtlasPath, texture.EncodeToPNG());
+            }
+            finally
+            {
+                Object.DestroyImmediate(texture);
+            }
+
+            AssetDatabase.ImportAsset(AtlasPath, ImportAssetOptions.ForceUpdate);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(AtlasPath);
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = true;
+            importer.filterMode = FilterMode.Point;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.mipmapEnabled = true;
+            importer.anisoLevel = 4;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(AtlasPath);
         }
 
         private static T Asset<T>(string path) where T : ScriptableObject

@@ -58,10 +58,8 @@ namespace Game.Unity
                 {
                     if (pilot.Phase == PilotPhase.SaveAndReload)
                     {
-                        // 置いた列が見えるよう全景から撮る。
-                        game.CameraOverride = (
-                            new Vector3(VoxelWorld.SizeX / 2f, 30f, -10f),
-                            Quaternion.Euler(42f, 0f, 0f));
+                        // 置いた列（スポーンの穴から今の位置まで）を、列の横の斜め上から撮る。
+                        game.CameraOverride = LineView(game.Flow.Run!);
                     }
 
                     game.Render();
@@ -86,6 +84,19 @@ namespace Game.Unity
             capture.Record("placed", run.PlacedCount.ToString(CultureInfo.InvariantCulture));
             capture.Record("worldHash", run.WorldHash().ToString("x8", CultureInfo.InvariantCulture));
             capture.Record("faces", ChunkMesher.CountAllFaces(run.World).ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static (Vector3 Position, Quaternion Rotation) LineView(VoxelRun run)
+        {
+            var unit = (float)VoxelConfig.UnitsPerBlock;
+            TerrainGenerator.SpawnPoint(run.World, out var sx, out _, out var sz);
+            run.PlayerPosition(out var px, out var py, out var pz);
+            var middle = new Vector3((sx + px) / 2f / unit, py / unit, (sz + pz) / 2f / unit);
+            var along = new Vector3(px - sx, 0, pz - sz);
+            along = along.sqrMagnitude > 0 ? along.normalized : Vector3.forward;
+            var side = new Vector3(-along.z, 0, along.x);
+            var position = middle + (side * 14f) + (Vector3.up * 12f);
+            return (position, Quaternion.LookRotation(middle - position));
         }
 
         private static void Tap(VoxelGame game, FlowKey key)

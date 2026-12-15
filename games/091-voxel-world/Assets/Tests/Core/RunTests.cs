@@ -157,6 +157,43 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void PlaceRefusalPredictsTheStep()
+        {
+            // 乱数で歩く・跳ぶ・向きを変える・掘る間の全ての Tick で、予告と実際の結果を照合する。
+            var random = new SeededRandom(91);
+            var run = SettledRun();
+            var seen = new bool[(int)EditRefusal.OccupiedByBlock + 1];
+            for (var i = 0; i < 1000; i++)
+            {
+                var probe = run.Clone();
+                var predicted = probe.PlaceRefusal(out var x, out var y, out var z);
+                probe.Step(Input(placePressed: true));
+                seen[(int)predicted] = true;
+                if (predicted == EditRefusal.None)
+                {
+                    Assert.That(probe.PlacedCount, Is.EqualTo(run.PlacedCount + 1), $"Tick {i}");
+                    Assert.That(probe.BlockAt(x, y, z), Is.Not.EqualTo(BlockKind.Air), $"Tick {i}");
+                }
+                else
+                {
+                    Assert.That(probe.PlacedCount, Is.EqualTo(run.PlacedCount), $"Tick {i}");
+                    Assert.That(probe.Events[0].Kind, Is.EqualTo(RunEventKind.Refused), $"Tick {i}");
+                    Assert.That(probe.Events[0].Refusal, Is.EqualTo(predicted), $"Tick {i}");
+                }
+
+                run.Step(Input(
+                    strafe: random.Range(-1, 2), forward: random.Range(-1, 2),
+                    jumpHeld: random.Next(4) == 0, jumpPressed: random.Next(8) == 0,
+                    minePressed: random.Next(10) == 0, placePressed: random.Next(10) == 0,
+                    yawDelta: random.Range(-300, 301), pitchDelta: random.Range(-200, 201)));
+            }
+
+            Assert.That(seen[(int)EditRefusal.None], Is.True, "置ける場面を通った");
+            Assert.That(seen[(int)EditRefusal.OccupiedByPlayer], Is.True, "体と重なる場面を通った");
+            Assert.That(seen[(int)EditRefusal.NoTarget], Is.True, "照準がない場面を通った");
+        }
+
+        [Test]
         public void MiningSkyIsRefused()
         {
             var run = SettledRun();

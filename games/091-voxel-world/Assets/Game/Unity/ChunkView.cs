@@ -29,22 +29,30 @@ namespace Game.Unity
             GetComponent<MeshRenderer>().sharedMaterial = material;
         }
 
-        /// <summary>世界の現在値からこのチャンクを作り直す。編集で汚れたチャンクだけ呼ぶ。</summary>
+        /// <summary>
+        /// 世界の現在値からこのチャンクを作り直す。編集で汚れたチャンクだけ呼ぶ。
+        /// </summary>
         internal void Rebuild(VoxelWorld world)
         {
-            var data = ChunkMesher.Build(world, Coord);
             if (!mesh)
             {
                 mesh = new Mesh { name = $"Chunk {chunkX},{chunkY},{chunkZ}" };
                 if (!Application.isPlaying)
                 {
-                    // エディタのプレビューは保存しない（シーンを開くたびに生成関数で作り直す）。
+                    // エディタのプレビューは保存しない（シーンを開くたびにタイトルと同じ世界で作り直す）。
                     mesh.hideFlags = HideFlags.DontSave;
                 }
 
                 GetComponent<MeshFilter>().sharedMesh = mesh;
             }
 
+            Fill(mesh, world, Coord);
+        }
+
+        /// <summary>Core の可視面をそのまま Mesh に写す。</summary>
+        private static void Fill(Mesh target, VoxelWorld world, ChunkCoord coord)
+        {
+            var data = ChunkMesher.Build(world, coord);
             var unit = (float)VoxelConfig.UnitsPerBlock;
             var positions = new Vector3[data.VertexCount];
             var normals = new Vector3[data.VertexCount];
@@ -71,15 +79,15 @@ namespace Game.Unity
                 indices[i] = data.Indices[i];
             }
 
-            mesh.Clear();
-            mesh.vertices = positions;
-            mesh.normals = normals;
-            mesh.uv = uvs;
-            mesh.colors = colors;
-            mesh.triangles = indices;
+            target.Clear();
+            target.vertices = positions;
+            target.normals = normals;
+            target.uv = uvs;
+            target.colors = colors;
+            target.triangles = indices;
             var size = VoxelWorld.ChunkSize;
-            mesh.bounds = new Bounds(
-                new Vector3((chunkX + 0.5f) * size, (chunkY + 0.5f) * size, (chunkZ + 0.5f) * size),
+            target.bounds = new Bounds(
+                new Vector3((coord.X + 0.5f) * size, (coord.Y + 0.5f) * size, (coord.Z + 0.5f) * size),
                 new Vector3(size, size, size));
         }
 

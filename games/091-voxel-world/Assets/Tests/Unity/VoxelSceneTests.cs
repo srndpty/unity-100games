@@ -64,8 +64,8 @@ namespace Game.Unity.Tests
             // 面の数は掘る場所によって変わらないことがあるので、頂点の並びで更新を確かめる。
             var leftBefore = Vertices(left);
             var rightBefore = Vertices(right);
-            Assert.That(leftBefore, Is.EqualTo(Expected(game, left.Coord)), "掘る前の左は Core と一致");
-            Assert.That(rightBefore, Is.EqualTo(Expected(game, right.Coord)), "掘る前の右は Core と一致");
+            Assert.That(leftBefore, Is.EqualTo(Expected(game.Flow.Run.World, left.Coord)), "掘る前の左は Core と一致");
+            Assert.That(rightBefore, Is.EqualTo(Expected(game.Flow.Run.World, right.Coord)), "掘る前の右は Core と一致");
             var time = game.Flow.TimeOf(game.Flow.Tick) + 0.001;
             game.Flow.Look(time, 0, 460);
             game.Flow.StepOneTick();
@@ -75,8 +75,8 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Run.MinedCount, Is.EqualTo(1));
             Assert.That(Vertices(left), Is.Not.EqualTo(leftBefore), "左のチャンクも更新される");
             Assert.That(Vertices(right), Is.Not.EqualTo(rightBefore), "右のチャンクも更新される");
-            Assert.That(Vertices(left), Is.EqualTo(Expected(game, left.Coord)), "掘った後の左は Core と一致");
-            Assert.That(Vertices(right), Is.EqualTo(Expected(game, right.Coord)), "掘った後の右は Core と一致");
+            Assert.That(Vertices(left), Is.EqualTo(Expected(game.Flow.Run.World, left.Coord)), "掘った後の左は Core と一致");
+            Assert.That(Vertices(right), Is.EqualTo(Expected(game.Flow.Run.World, right.Coord)), "掘った後の右は Core と一致");
             Assert.That(
                 left.FaceCount,
                 Is.EqualTo(ChunkMesher.Build(game.Flow.Run.World, left.Coord).FaceCount));
@@ -88,9 +88,9 @@ namespace Game.Unity.Tests
         private static Vector3[] Vertices(ChunkView chunk) =>
             chunk.GetComponent<MeshFilter>().sharedMesh.vertices;
 
-        private static Vector3[] Expected(VoxelGame game, ChunkCoord coord)
+        private static Vector3[] Expected(VoxelWorld world, ChunkCoord coord)
         {
-            var data = ChunkMesher.Build(game.Flow.Run.World, coord);
+            var data = ChunkMesher.Build(world, coord);
             var unit = (float)VoxelConfig.UnitsPerBlock;
             var result = new Vector3[data.VertexCount];
             for (var i = 0; i < result.Length; i++)
@@ -149,8 +149,20 @@ namespace Game.Unity.Tests
             var game = Find();
             game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
             Assert.That(game.Hud.Title.text, Is.EqualTo(Texts.Title));
+            var titleWorld = TerrainGenerator.Generate(game.Settings.FirstSeed);
+            AssertShows(game, titleWorld, "起動直後のタイトルは最初のシードの世界");
             Tap(game, FlowKey.Confirm);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            for (var i = 0; i < 180 && !game.Flow.Run.PlayerGrounded; i++)
+            {
+                game.Flow.StepOneTick();
+            }
+
+            // 足元を掘って、タイトルの世界と違う世界にしてから戻る。
+            game.Flow.Look(game.Flow.TimeOf(game.Flow.Tick) + 0.001, 0, 460);
+            game.Flow.StepOneTick();
+            Tap(game, FlowKey.Mine);
+            Assert.That(game.Flow.Run.MinedCount, Is.EqualTo(1));
             Tap(game, FlowKey.Back);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
             Tap(game, FlowKey.Down);
@@ -162,6 +174,15 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.HasSave, Is.True);
             Assert.That(game.Hud.Title.text, Is.EqualTo(Texts.Title));
             Assert.That(game.Hud.Items.childCount, Is.EqualTo(3), "つづきからが増える");
+            AssertShows(game, titleWorld, "遊んでから戻ったタイトルも起動直後と同じ世界");
+        }
+
+        private static void AssertShows(VoxelGame game, VoxelWorld world, string message)
+        {
+            foreach (var chunk in game.Chunks)
+            {
+                Assert.That(Vertices(chunk), Is.EqualTo(Expected(world, chunk.Coord)), $"{message}：{chunk.Coord}");
+            }
         }
 
         private static ChunkView ChunkAt(VoxelGame game, ChunkCoord coord)
