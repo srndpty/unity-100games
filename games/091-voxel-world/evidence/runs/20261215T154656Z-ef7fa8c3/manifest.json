@@ -2,9 +2,9 @@
     "Product": "Chunkfield",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "39d9b86cee0e4ca1aaf7bb51441cba39",
+    "BuildGuid": "565b33aec7504d5b8999f2bb2524fbf1",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T15:29:09.9964876Z",
+    "CapturedAtUtc": "2026-12-15T15:46:55.6890789Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -36,27 +36,27 @@
         },
         {
             "Key": "worldHash",
-            "Value": "eda56ec6"
+            "Value": "a0b032e3"
         },
         {
             "Key": "faces",
-            "Value": "16254"
+            "Value": "16246"
         }
     ],
     "Shots": [
         {
             "File": "00-title.jpg",
-            "Sha256": "179482ad6055204d07f167e30c80bbf97c743818577bc784d4b9ade25e41accc",
+            "Sha256": "0cb40e4e560f2ad24ba11ba4f174382fa5a4dd1585c783da3183c9b55c57c09a",
             "Note": "タイトル（世界の全景）"
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "4a19d9c867b308531c8c576aceb23a7a2b43392dbb050fbaa7f25fec20a6710d",
+            "Sha256": "2c805a4e9ad568adfd48c3c66476aad21f238cd2f9233133c2dc9a3e850fae12",
             "Note": "あそびかた"
         },
         {
             "File": "02-spawn.jpg",
-            "Sha256": "b904694cfedc8000147149ea549e4324a4cde9281d77315a72f907e8757004cf",
+            "Sha256": "edbe9e456d120dab65ddaa37341aa5c2119a05e96bf06cf6d8b872d9b17c7084",
             "Note": "スポーン地点"
         },
         {
@@ -66,22 +66,22 @@
         },
         {
             "File": "04-boundary-place.jpg",
-            "Sha256": "ccf56ab52734050594a3dde1b02d814285fa6b612e97273dabf2c61d75e4d5ba",
+            "Sha256": "19eb8ff88e98c459e902dba8b1f0a0075b70118e1b836b861c7a58b881af2f0f",
             "Note": "チャンク境界の列に置いて穴から出た"
         },
         {
             "File": "05-place-line.jpg",
-            "Sha256": "0933889cc2e9158a521b9568b4926b93531309dcb2682e074e7564635056183c",
+            "Sha256": "51619c3b7624844650f1e0ab6e47870a88bb03965600775bba2360b894167fde",
             "Note": "後ろへ歩きながら 20 個置いた"
         },
         {
             "File": "06-reloaded.jpg",
-            "Sha256": "f42de7016d1327c7094bdf3abfe78e44e0afa04a43405d1c568603e68732e9cd",
+            "Sha256": "33081790a8240d2ef1cf50baf55ce8ee682447e0e92fb60563325ddcd921716e",
             "Note": "保存して読み込み直した世界"
         },
         {
             "File": "07-pause.jpg",
-            "Sha256": "ba5859a82d2686e5f7c74db040cf7db8c8ba2827f1835f310740e6033753266e",
+            "Sha256": "bc33755b8e76bdca0577cb49ec697e53cc154c35924ff85b61d02de56b0c2045",
             "Note": "一時停止（保存メニュー）"
         }
     ]
