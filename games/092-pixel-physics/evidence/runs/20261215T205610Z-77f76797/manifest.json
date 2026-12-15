@@ -1,0 +1,80 @@
+{
+    "Product": "Sandlab",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "72193ef798e348249de042b2beebbbe0",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-15T20:56:09.0677085Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "grid",
+            "Value": "256x144"
+        },
+        {
+            "Key": "seed",
+            "Value": "2026"
+        },
+        {
+            "Key": "edited",
+            "Value": "1188"
+        },
+        {
+            "Key": "burned",
+            "Value": "130"
+        },
+        {
+            "Key": "worldHash",
+            "Value": "32f8274e"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "2dfb667553a09b4686bf540e243ab9c284e1150c547c8045e85cd6f94084134c",
+            "Note": "タイトル（初期地形）"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "4f357587cda4ccc33533b4696d1b78b46e379577a8df10ea163eaf8aeda3cf85",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-pool-water.jpg",
+            "Sha256": "6f2760e17b55304c7696ea53a913adb05b494054a1355d73d25d955bbd4ea5fe",
+            "Note": "水をためた"
+        },
+        {
+            "File": "03-burn-wood.jpg",
+            "Sha256": "3fe6a4c4a62ae3d67bd0810b76a7c3fff46f17d6da4fcf6f52f107fc12b8c191",
+            "Note": "木を燃やし切った"
+        },
+        {
+            "File": "04-pile-sand.jpg",
+            "Sha256": "14fc255a56f55c008f33fec149b7d39305d2911a2a47fb21b6d78ff43d340b36",
+            "Note": "砂山を積んだ"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "2f984563f9d9a8981cd2ec7a8b5741cb3e548b55902c7e073773cef77ee5c861",
+            "Note": "目標をすべて達成した結果"
+        },
+        {
+            "File": "06-reloaded.jpg",
+            "Sha256": "579887dc1d008cfaa30b36a21643731019f84980f6f191298b30b235bf76a16e",
+            "Note": "保存して読み込み直した世界"
+        },
+        {
+            "File": "07-pause.jpg",
+            "Sha256": "0e3e7975b0232fcc63e7ae4b5e9c7e06c1973d397a1c49a0493eb4d98c20eb3e",
+            "Note": "一時停止（保存メニュー）"
+        }
+    ]
+}

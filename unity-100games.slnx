@@ -545,6 +545,12 @@
     <Project Path="games/091-voxel-world/dotnet/Core.Tests/G091.Core.Tests.csproj" />
     <Project Path="games/091-voxel-world/dotnet/Core/G091.Core.csproj" />
   </Folder>
+  <Folder Name="/092-pixel-physics/">
+    <Project Path="games/092-pixel-physics/dotnet/App.Tests/G092.App.Tests.csproj" />
+    <Project Path="games/092-pixel-physics/dotnet/App/G092.App.csproj" />
+    <Project Path="games/092-pixel-physics/dotnet/Core.Tests/G092.Core.Tests.csproj" />
+    <Project Path="games/092-pixel-physics/dotnet/Core/G092.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
