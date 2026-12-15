@@ -1,0 +1,110 @@
+.screen {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    color: rgb(246, 240, 228);
+}
+.goal-panel {
+    position: absolute;
+    top: 22px;
+    left: 22px;
+    padding: 10px 16px;
+    background-color: rgba(24, 32, 20, 0.82);
+    border-left-width: 3px;
+    border-left-color: rgb(140, 200, 96);
+}
+.goals { font-size: 16px; white-space: normal; }
+.reticle-shell {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: center;
+}
+.reticle {
+    width: 8px;
+    height: 8px;
+    border-width: 2px;
+    border-color: rgb(250, 244, 232);
+    border-radius: 4px;
+    background-color: rgba(20, 26, 18, 0.45);
+}
+.reticle.target { width: 16px; height: 16px; border-radius: 8px; border-color: rgb(255, 220, 130); }
+.notice {
+    position: absolute;
+    bottom: 132px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 6px 16px;
+    background-color: rgba(24, 32, 20, 0.85);
+    -unity-text-align: middle-center;
+    font-size: 18px;
+}
+.hotbar {
+    position: absolute;
+    bottom: 52px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+}
+.slot {
+    width: 58px;
+    height: 58px;
+    margin-left: 4px;
+    margin-right: 4px;
+    border-width: 2px;
+    border-color: rgba(20, 26, 18, 0.9);
+    align-items: center;
+    justify-content: flex-end;
+}
+.slot.selected { border-color: rgb(255, 220, 130); border-width: 3px; }
+.slot-label {
+    font-size: 13px;
+    color: rgb(250, 246, 236);
+    background-color: rgba(20, 26, 18, 0.65);
+    padding-left: 5px;
+    padding-right: 5px;
+}
+.keys {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 5px 14px;
+    background-color: rgba(24, 32, 20, 0.72);
+    -unity-text-align: middle-center;
+    font-size: 13px;
+    color: rgb(226, 232, 210);
+}
+.menu { justify-content: center; align-items: center; background-color: rgba(14, 20, 12, 0.45); }
+.card {
+    min-width: 540px;
+    max-width: 760px;
+    padding: 28px 36px;
+    background-color: rgb(30, 40, 26);
+    border-top-width: 4px;
+    border-top-color: rgb(140, 200, 96);
+}
+.title { font-size: 48px; -unity-font-style: bold; color: rgb(240, 248, 224); }
+.subtitle { font-size: 16px; color: rgb(196, 216, 170); margin-top: 4px; }
+.body { font-size: 17px; white-space: normal; margin-top: 16px; margin-bottom: 18px; }
+.items { flex-direction: column; }
+.item {
+    height: 44px;
+    margin-top: 6px;
+    margin-bottom: 0;
+    font-size: 20px;
+    -unity-text-align: middle-left;
+    padding-left: 18px;
+    color: rgb(240, 246, 228);
+    background-color: rgb(52, 68, 44);
+    border-width: 0;
+}
+.item:hover { background-color: rgb(72, 92, 58); }
+.item.cursor { background-color: rgb(140, 200, 96); color: rgb(24, 36, 18); -unity-font-style: bold; }
+.menu-notice { font-size: 16px; color: rgb(255, 220, 130); margin-top: 14px; white-space: normal; }
+.menu-guide { font-size: 13px; color: rgb(196, 216, 170); margin-top: 10px; }

@@ -1,0 +1,461 @@
+using System.Collections.Generic;
+using Game.App;
+using Game.Core;
+using Game.Unity.Evidence;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
+
+namespace Game.Unity
+{
+    /// <summary>
+    /// Flow を時計と入力で進め、Core の整数の状態をそのまま描く。
+    /// 編集で汚れたチャンクだけメッシュを作り直す。当たり判定は Core が正で、Unity の物理は使わない。
+    /// エディタでは、タイトルと同じ世界（最初のシードの地形）を Scene ビューに出す（メッシュは保存しない。
+    /// 可視面 1 万 6 千の焼き込みはファイルの上限を超えるため）。アトラスはシーン生成が PNG に焼いてマテリアルに付ける。
+    /// </summary>
+    [ExecuteAlways]
+    public sealed class VoxelGame : MonoBehaviour
+    {
+        internal const string FontFamily = "BIZ UDPGothic";
+
+        [SerializeField] private VoxelSettings settings;
+        [SerializeField] private ChunkView[] chunks;
+        [SerializeField] private Camera view;
+        [SerializeField] private PanelRenderer panel;
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private Material blockMaterial;
+        [SerializeField] private LineRenderer targetBox;
+
+        private VoxelFlow flow;
+        private VoxelHud display;
+        private AudioClip tone;
+        private FontAsset font;
+        private bool focused = true;
+        private int ignoreUntilFrame;
+        private VoxelRun shownRun;
+        private VoxelWorld titleWorld;
+        private bool titleShown;
+        private bool previewShown;
+
+        internal VoxelFlow Flow => flow;
+
+        internal VoxelHud Hud => display;
+
+        internal VoxelSettings Settings => settings;
+
+        internal ChunkView[] Chunks => chunks;
+
+        /// <summary>撮影・テストが Tick を直接進めるとき、時計と人の入力を止める。</summary>
+        internal bool Manual { get; set; }
+
+        /// <summary>撮影用のカメラ上書き（全景など）。null で通常の一人称。</summary>
+        internal (Vector3 Position, Quaternion Rotation)? CameraOverride { get; set; }
+
+        public void Configure(VoxelSettings tuning, ChunkView[] views, Camera camera, PanelRenderer renderer,
+            AudioSource sound, Material material, LineRenderer box)
+        {
+            settings = tuning;
+            chunks = views;
+            view = camera;
+            panel = renderer;
+            audioSource = sound;
+            blockMaterial = material;
+            targetBox = box;
+        }
+
+        /// <summary>シーンの参照を照合する（ビルド前検証と起動時）。</summary>
+        public void ValidateConfiguration()
+        {
+            if (!settings || !view || !panel || !panel.panelSettings || !panel.visualTreeAsset || !audioSource ||
+                !blockMaterial || !blockMaterial.mainTexture || !targetBox || chunks == null || chunks.Length != VoxelWorld.ChunkCount)
+            {
+                throw new System.InvalidOperationException("CHUNKFIELD のシーン参照が不足しています。");
+            }
+
+            settings.Validate();
+            var seen = new HashSet<ChunkCoord>();
+            foreach (var chunk in chunks)
+            {
+                if (!chunk || !seen.Add(chunk.Coord) || !VoxelWorld.ContainsChunk(chunk.Coord))
+                {
+                    throw new System.InvalidOperationException("チャンクの割り当てが不正です。");
+                }
+            }
+        }
+
+        private void Awake()
+        {
+            if (!Application.isPlaying)
+            {
+                ShowPreview();
+                return;
+            }
+
+            ValidateConfiguration();
+            var store = new FileSaveStore(
+                System.IO.Path.Combine(Application.persistentDataPath, "chunkfield-save.txt"));
+            flow = new VoxelFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
+            flow.Start(InputState.currentTime);
+            view.fieldOfView = settings.FieldOfView;
+            if (!AudioPolicy.ShouldMute)
+            {
+                tone = AudioClip.Create("Chunkfield tone", 4800, 1, 48000, false);
+                var samples = new float[tone.samples];
+                for (var i = 0; i < samples.Length; i++)
+                {
+                    var fade = 1f - ((float)i / samples.Length);
+                    samples[i] = 0.12f * Mathf.Sin(i * (2 * Mathf.PI * 520 / 48000)) * fade * fade;
+                }
+
+                tone.SetData(samples, 0);
+            }
+
+            font = FontAsset.CreateFontAsset(FontFamily, "Regular");
+            if (!font)
+            {
+                Debug.LogWarning($"字体 {FontFamily} が見つからないため、既定の字体で表示します。");
+            }
+
+            panel.RegisterUIReloadCallback(OnHudReload);
+            Render();
+        }
+
+        /// <summary>エディタ用：タイトルと同じ世界を描く（保存はしない）。</summary>
+        private void ShowPreview()
+        {
+            if (previewShown || !settings || chunks == null)
+            {
+                return;
+            }
+
+            previewShown = true;
+            var world = TitleWorld(settings);
+            foreach (var chunk in chunks)
+            {
+                if (chunk)
+                {
+                    chunk.Rebuild(world);
+                }
+            }
+        }
+
+        /// <summary>撮影・テスト用：保存領域とシードを差し替えてタイトルから始める（実時間・人の入力は止める）。</summary>
+        internal void ReinitializeForCaptureOrTests(SaveText.ISaveStore store, int seed)
+        {
+            Manual = true;
+            flow = new VoxelFlow(settings.Rules, settings.Flow, store, seed);
+            flow.Start(0);
+            shownRun = null;
+            titleShown = false;
+            Render();
+        }
+
+        private void OnHudReload(PanelRenderer renderer, VisualElement root, int version)
+        {
+            if (font)
+            {
+                root.style.unityFontDefinition = FontDefinition.FromSDFFont(font);
+            }
+
+            display = new VoxelHud(root, ClickItem);
+            Render();
+        }
+
+        private void ClickItem(int item)
+        {
+            if (!AcceptInput)
+            {
+                return;
+            }
+
+            flow.Click(InputState.currentTime, flow.ScreenVersion, item);
+        }
+
+        private void OnEnable()
+        {
+            if (Application.isPlaying)
+            {
+                InputSystem.onEvent += ReadInputEvent;
+            }
+        }
+
+        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+
+        private bool AcceptInput =>
+            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && focused &&
+            Time.frameCount > ignoreUntilFrame && flow != null;
+
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
+        {
+            if (!AcceptInput)
+            {
+                return;
+            }
+
+            if (device is Keyboard keyboard)
+            {
+                // 物理キーごとに source を分ける（W と ↑ を同時に離しても片方が残る）。
+                ReadKey(keyboard.wKey, FlowKey.Up, 0, inputEvent);
+                ReadKey(keyboard.upArrowKey, FlowKey.Up, 1, inputEvent);
+                ReadKey(keyboard.sKey, FlowKey.Down, 2, inputEvent);
+                ReadKey(keyboard.downArrowKey, FlowKey.Down, 3, inputEvent);
+                ReadKey(keyboard.aKey, FlowKey.Left, 4, inputEvent);
+                ReadKey(keyboard.leftArrowKey, FlowKey.Left, 5, inputEvent);
+                ReadKey(keyboard.dKey, FlowKey.Right, 6, inputEvent);
+                ReadKey(keyboard.rightArrowKey, FlowKey.Right, 7, inputEvent);
+                ReadKey(keyboard.spaceKey, FlowKey.Jump, 8, inputEvent);
+                ReadKey(keyboard.rKey, FlowKey.Respawn, 9, inputEvent);
+                ReadKey(keyboard.enterKey, FlowKey.Confirm, 10, inputEvent);
+                ReadKey(keyboard.numpadEnterKey, FlowKey.Confirm, 11, inputEvent);
+                ReadKey(keyboard.escapeKey, FlowKey.Back, 12, inputEvent);
+                ReadKey(keyboard.digit1Key, FlowKey.Digit1, 13, inputEvent);
+                ReadKey(keyboard.digit2Key, FlowKey.Digit2, 14, inputEvent);
+                ReadKey(keyboard.digit3Key, FlowKey.Digit3, 15, inputEvent);
+                ReadKey(keyboard.digit4Key, FlowKey.Digit4, 16, inputEvent);
+                ReadKey(keyboard.digit5Key, FlowKey.Digit5, 17, inputEvent);
+                ReadKey(keyboard.digit6Key, FlowKey.Digit6, 18, inputEvent);
+            }
+            else if (device is Mouse mouse)
+            {
+                // ボタンの押下・解放は画面に関係なく渡す。一時停止の間に離したことが Flow に届かないと、
+                // 再開した後の最初の押下を「押したまま」とみなして捨ててしまう。
+                ReadKey(mouse.leftButton, FlowKey.Mine, 19, inputEvent);
+                ReadKey(mouse.rightButton, FlowKey.Place, 20, inputEvent);
+                if (flow.Screen == FlowScreen.Play)
+                {
+                    if (mouse.delta.ReadValueFromEvent(inputEvent, out var delta) && delta != Vector2.zero)
+                    {
+                        flow.Look(inputEvent.time, Mathf.RoundToInt(delta.x), Mathf.RoundToInt(delta.y));
+                    }
+
+                    if (mouse.scroll.ReadValueFromEvent(inputEvent, out var scroll) && scroll.y != 0)
+                    {
+                        // 奥へ回すと前（左）のブロック、手前へ回すと次（右）のブロック。
+                        flow.Wheel(inputEvent.time, scroll.y > 0 ? -1 : 1);
+                    }
+                }
+            }
+        }
+
+        private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
+        {
+            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            {
+                flow.Key(inputEvent.time, key, value >= 0.5f, source);
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying)
+            {
+                ShowPreview();
+                return;
+            }
+
+            if (AcceptInput)
+            {
+                flow.Advance(InputState.currentTime);
+            }
+
+            Render();
+        }
+
+        public void OnApplicationFocus(bool value)
+        {
+            if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
+            {
+                return;
+            }
+
+            focused = value;
+            ignoreUntilFrame = Time.frameCount + 1;
+            if (!value)
+            {
+                flow?.FocusLost();
+            }
+            else
+            {
+                // フォーカスを取り戻すクリックでメニューが動かないよう、溜まったクリックを捨てる。
+                flow?.DropPendingClicks();
+            }
+
+            LockPointer();
+        }
+
+        private void LockPointer()
+        {
+            var locked = flow != null && flow.Screen == FlowScreen.Play && focused && !Manual &&
+                !Application.isBatchMode && !EvidenceCapture.IsRunning;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        /// <summary>Core の状態を描く。撮影とテストは Tick を進めた後に直接呼ぶ。</summary>
+        internal void Render()
+        {
+            if (flow == null)
+            {
+                return;
+            }
+
+            foreach (var flowEvent in flow.TakeEvents())
+            {
+                Play(flowEvent);
+            }
+
+            var run = flow.Run;
+            if (run != shownRun || (run == null && !titleShown))
+            {
+                shownRun = run;
+                titleShown = run == null;
+                if (run != null)
+                {
+                    run.MarkAllChunksDirty();
+                }
+                else
+                {
+                    // タイトルは最初のシードの地形（シーン生成が焼いた見た目と同じ）。試合から戻っても同じに描き直す。
+                    titleWorld ??= TitleWorld(settings);
+                    foreach (var chunk in chunks)
+                    {
+                        chunk.Rebuild(titleWorld);
+                    }
+                }
+            }
+
+            if (run != null)
+            {
+                foreach (var coord in run.TakeDirtyChunks())
+                {
+                    ChunkAt(coord).Rebuild(run.World);
+                }
+            }
+
+            UpdateCamera(run);
+            UpdateTargetBox(run);
+            display?.Show(flow);
+            LockPointer();
+        }
+
+        /// <summary>タイトルとプレイ前の Scene ビューに見せる世界。シーン生成もこれを焼く。</summary>
+        internal static VoxelWorld TitleWorld(VoxelSettings tuning) => TerrainGenerator.Generate(tuning.FirstSeed);
+
+        private ChunkView ChunkAt(ChunkCoord coord)
+        {
+            foreach (var chunk in chunks)
+            {
+                if (chunk.Coord == coord)
+                {
+                    return chunk;
+                }
+            }
+
+            throw new System.InvalidOperationException($"チャンク {coord} の描画がありません。");
+        }
+
+        private void UpdateCamera(VoxelRun run)
+        {
+            if (CameraOverride.HasValue)
+            {
+                view.transform.SetPositionAndRotation(CameraOverride.Value.Position, CameraOverride.Value.Rotation);
+                return;
+            }
+
+            if (run == null)
+            {
+                // タイトルは世界の全景。
+                view.transform.SetPositionAndRotation(
+                    new Vector3(VoxelWorld.SizeX / 2f, 34f, -16f),
+                    Quaternion.Euler(38f, 0f, 0f));
+                return;
+            }
+
+            run.PlayerPosition(out var x, out var y, out var z);
+            var unit = (float)VoxelConfig.UnitsPerBlock;
+            var eye = new Vector3(x / unit, (y + PlayerBody.EyeHeight) / unit, z / unit);
+            // Core は Unity と同じ左手系：Yaw 0 は +Z、増えると右（+X）を向く。Pitch は正で上。
+            var yawDegrees = run.Yaw * 360f / 65536f;
+            var pitchDegrees = run.Pitch * 360f / 65536f;
+            view.transform.SetPositionAndRotation(eye, Quaternion.Euler(-pitchDegrees, yawDegrees, 0f));
+        }
+
+        private void UpdateTargetBox(VoxelRun run)
+        {
+            var show = run != null && flow.Screen == FlowScreen.Play && run.TryTarget(out var hit);
+            targetBox.gameObject.SetActive(show);
+            if (!show)
+            {
+                return;
+            }
+
+            run.TryTarget(out hit);
+            const float pad = 0.002f;
+            var min = new Vector3(hit.X - pad, hit.Y - pad, hit.Z - pad);
+            var max = new Vector3(hit.X + 1 + pad, hit.Y + 1 + pad, hit.Z + 1 + pad);
+            // 立方体の 12 辺を一筆書きで描く。
+            var corners = new[]
+            {
+                new Vector3(min.x, min.y, min.z), new Vector3(max.x, min.y, min.z),
+                new Vector3(max.x, min.y, max.z), new Vector3(min.x, min.y, max.z),
+                new Vector3(min.x, max.y, min.z), new Vector3(max.x, max.y, min.z),
+                new Vector3(max.x, max.y, max.z), new Vector3(min.x, max.y, max.z),
+            };
+            var path = new[] { 0, 1, 2, 3, 0, 4, 5, 1, 5, 6, 2, 6, 7, 3, 7, 4 };
+            targetBox.positionCount = path.Length;
+            for (var i = 0; i < path.Length; i++)
+            {
+                targetBox.SetPosition(i, corners[path[i]]);
+            }
+        }
+
+        private void Play(FlowEvent flowEvent)
+        {
+            if (!tone)
+            {
+                return;
+            }
+
+            var pitch = flowEvent switch
+            {
+                FlowEvent.Mined => 0.8f,
+                FlowEvent.Placed => 1.1f,
+                FlowEvent.Refused => 0.5f,
+                FlowEvent.GoalAchieved => 1.6f,
+                FlowEvent.MenuMove => 1.3f,
+                FlowEvent.MenuConfirm => 1.45f,
+                FlowEvent.MenuBack => 0.9f,
+                FlowEvent.Landed => 0.65f,
+                FlowEvent.Respawned => 1.2f,
+                FlowEvent.Saved => 1.5f,
+                FlowEvent.SaveFailed => 0.45f,
+                FlowEvent.Loaded => 1.35f,
+                _ => 1f,
+            };
+            audioSource.pitch = pitch;
+            audioSource.PlayOneShot(tone, settings.Volume);
+        }
+
+        private void OnDestroy()
+        {
+            if (tone)
+            {
+                Destroy(tone);
+            }
+
+            if (font)
+            {
+                Destroy(font);
+            }
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+}
