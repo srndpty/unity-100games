@@ -8,14 +8,11 @@ namespace Game.Unity
 {
     /// <summary>
     /// 伴奏（譜面から <see cref="Synth"/> で合成した 1 曲）と効果音。伴奏は DSP 時刻に予約して鳴らし、一時停止で止め、
-    /// 再開では Flow がずらした開始時刻に合わせて途中から予約し直す。バッチ実行・撮影では消音する（<see cref="AudioPolicy"/>）。
+    /// 再開では Flow が決めた時刻に、止めた位置から予約し直す。バッチ実行・撮影では消音する（<see cref="AudioPolicy"/>）。
     /// 作った AudioClip は破棄時に解放する。
     /// </summary>
     public sealed class RhythmAudio : MonoBehaviour
     {
-        /// <summary>再開のとき、今から予約するまでの余裕（秒）。</summary>
-        public const double ResumeLead = 0.1;
-
         private const int EffectRate = 32000;
 
         private readonly Dictionary<FlowEvent, AudioClip> _effects = new();
@@ -25,6 +22,8 @@ namespace Game.Unity
         private AudioClip? _song;
         private Chart? _songChart;
         private bool _songHits;
+        private float _musicVolume;
+        private float _effectVolume;
 
         /// <summary>今の伴奏の譜面（テスト用）。</summary>
         public Chart? SongChart => _songChart;
@@ -34,8 +33,13 @@ namespace Game.Unity
 
         public bool MusicPlaying => _music != null && _music.isPlaying;
 
+        /// <summary>最後に再開したときの予約（DSP 時刻と曲のサンプル。テスト用）。</summary>
+        public (double At, int Sample) LastResume { get; private set; }
+
         public void Initialize(float musicVolume, float effectVolume)
         {
+            _musicVolume = musicVolume;
+            _effectVolume = effectVolume;
             if (_music == null)
             {
                 _music = gameObject.AddComponent<AudioSource>();
@@ -86,28 +90,48 @@ namespace Game.Unity
             _music.PlayScheduled(startDsp);
         }
 
-        /// <summary>止めていた伴奏を、開始時刻 <paramref name="startDsp"/> の曲として今（<paramref name="now"/>）から鳴らし直す。</summary>
-        public void Resume(double now, double startDsp)
+        /// <summary>
+        /// 止めていた伴奏を、DSP 時刻 <paramref name="at"/> に曲のサンプル <paramref name="sample"/> から鳴らし直す
+        /// （<see cref="RhythmFlow.MusicResumeDsp"/>・<see cref="RhythmFlow.MusicResumeSample"/>）。
+        /// 曲の前で止めていたら、曲の始まり（<paramref name="startDsp"/>）に予約する。
+        /// </summary>
+        public void Resume(double at, long sample, double startDsp)
         {
             if (_music == null || _song == null) { return; }
             _music.Stop();
-            var at = now + ResumeLead;
-            var offset = (long)System.Math.Round((at - startDsp) * Clock.SampleRate);
-            if (offset >= _song.samples) { return; }
-            if (offset <= 0)
+            if (sample >= _song.samples) { return; }
+            if (sample <= 0)
             {
+                LastResume = (startDsp, 0);
                 _music.timeSamples = 0;
                 _music.PlayScheduled(startDsp);
                 return;
             }
 
-            _music.timeSamples = (int)offset;
+            LastResume = (at, (int)sample);
+            _music.timeSamples = (int)sample;
             _music.PlayScheduled(at);
         }
 
         public void StopMusic()
         {
             if (_music != null) { _music.Stop(); }
+        }
+
+        /// <summary>
+        /// 音声の再初期化の後：作った音は使えなくなるので、伴奏を止めて捨て（次の予約で作り直す）、効果音を作り直す。
+        /// </summary>
+        public void ResetAudio()
+        {
+            if (_music == null) { return; }
+            _music.Stop();
+            _music.clip = null;
+            if (_song != null) { Destroy(_song); }
+            _song = null;
+            _songChart = null;
+            foreach (var clip in _effects.Values) { Destroy(clip); }
+            _effects.Clear();
+            Initialize(_musicVolume, _effectVolume);
         }
 
         /// <summary>出来事の効果音。1 フレームに同じ音が重なったら 1 回だけ鳴らす。</summary>

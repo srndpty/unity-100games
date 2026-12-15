@@ -83,6 +83,9 @@ namespace Game.App
         /// <summary>判定の位置を表示の位置より遅らせる量。これより遅れて届いた入力も、押した時刻で当てられる。</summary>
         public const int HoldMs = 50;
 
+        /// <summary>再開のとき、今から曲を予約するまでの余裕（秒）。この間と出力の遅れの間は、表示と判定を止めた位置に置く。</summary>
+        public const double ResumeLeadSeconds = 0.1;
+
         public const int PendingLimit = 64;
         public const int MaxKeySources = 64;
         public const int RecordLimit = 4096;
@@ -112,13 +115,14 @@ namespace Game.App
         private readonly List<Input> _queue = new();
         private readonly ulong[] _held = new ulong[KeyCount];
         private readonly ulong[] _stale = new ulong[KeyCount];
+        private readonly ulong[] _pausedHeld = new ulong[KeyCount];
         private readonly List<long> _taps = new();
         private readonly List<FlowEvent> _events = new();
         private readonly List<InputRecord> _records = new();
         private readonly Rank[] _best;
         private readonly RhythmRules _rules;
         private double _now = double.NaN;
-        private double _pausedAt;
+        private double _resumeAt = double.NegativeInfinity;
         private bool _applied;
         private bool _entryFresh;
 
@@ -196,6 +200,12 @@ namespace Game.App
         /// <summary>曲の始まりを予約する DSP 時刻。</summary>
         public double StartDsp { get; private set; }
 
+        /// <summary>最後に再開したとき、曲を鳴らし直す DSP 時刻。</summary>
+        public double MusicResumeDsp { get; private set; }
+
+        /// <summary>最後に再開したとき、曲を鳴らし直すサンプル（止めた時の補正前の再生位置。負なら曲の前）。</summary>
+        public long MusicResumeSample { get; private set; }
+
         /// <summary>補正前の再生位置（サンプル）。</summary>
         public long Played { get; private set; }
 
@@ -251,13 +261,39 @@ namespace Game.App
             Insert(new Input(time, FlowKey.Confirm, false, item, screenVersion, 0));
         }
 
-        /// <summary>フォーカスを失った：溜まった入力と押している状態を捨て、遊んでいたら一時停止にする。</summary>
+        /// <summary>
+        /// フォーカスを失った：溜まった入力と押している状態を捨て、遊んでいたら一時停止にする。
+        /// 押していた操作キーは、止めた位置（表示の位置）で離したとみなす（溜めの途中なら早く離したことになる）。
+        /// </summary>
         public void FocusLost()
         {
             _queue.Clear();
+            if (Screen == FlowScreen.Play)
+            {
+                for (var k = 0; k < KeyCount; k++) { ReleaseAtStop(k, _held[k] & ~_stale[k]); }
+            }
+            else if (Screen == FlowScreen.Paused)
+            {
+                for (var k = 0; k < KeyCount; k++) { ReleaseAtStop(k, _pausedHeld[k]); }
+            }
+
+            Array.Clear(_pausedHeld, 0, _pausedHeld.Length);
             Array.Clear(_held, 0, _held.Length);
             Array.Clear(_stale, 0, _stale.Length);
             if (Screen == FlowScreen.Play) { Pause(); }
+            else if (Screen == FlowScreen.Measure) { CancelMeasure(); }
+        }
+
+        /// <summary>
+        /// 音声の構成が変わった（出力の機器・バッファ・DSP 時計の巻き戻り）。時刻の対応が切れるので、溜まった入力を捨て、
+        /// 出力の遅れを測り直し、演奏中なら一覧へ戻し、ずれ測定中なら補正値を変えずにやめる。
+        /// </summary>
+        public void AudioReset(double latency)
+        {
+            SetLatency(latency);
+            _queue.Clear();
+            _now = double.NaN;
+            if (Screen is FlowScreen.Play or FlowScreen.Paused) { ToSelect(FlowEvent.Aborted); }
             else if (Screen == FlowScreen.Measure) { CancelMeasure(); }
         }
 
@@ -310,6 +346,7 @@ namespace Game.App
             {
                 if ((_held[k] & bit) == 0) { return; }
                 var live = (_stale[k] & bit) == 0;
+                if (Screen == FlowScreen.Paused) { ReleaseAtStop(k, _pausedHeld[k] & bit); }
                 _held[k] &= ~bit;
                 _stale[k] &= ~bit;
                 if (live && Screen == FlowScreen.Play && GameKeyOf(input.Key) is { } released) { Play(released, false, input.Time); }
@@ -342,12 +379,21 @@ namespace Game.App
             Act(input.Key);
         }
 
-        private void Play(GameKey key, bool down, double time)
+        /// <summary>押下・解放を時刻で当てる。再開の直後で曲がまだ鳴っていない間の時刻は、止めた位置に寄せる。</summary>
+        private void Play(GameKey key, bool down, double time) => Hit(key, down, SampleAt(Math.Max(time, _resumeAt)));
+
+        /// <summary>一時停止の前から押していたキー（<paramref name="bits"/>）を、止めた位置で離したとして当てる。</summary>
+        private void ReleaseAtStop(int k, ulong bits)
+        {
+            if (bits == 0 || Performance == null || GameKeyOf((FlowKey)k) is not { } key) { return; }
+            _pausedHeld[k] &= ~bits;
+            Hit(key, false, Position);
+        }
+
+        private void Hit(GameKey key, bool down, long sample)
         {
             var performance = Performance!;
             if (performance.Game.Map(key, down) == null) { return; }
-
-            var sample = SampleAt(time);
             if (sample < 0) { return; }
 
             var late = sample < performance.Position;
@@ -379,8 +425,9 @@ namespace Game.App
         private void StepPlay(double now)
         {
             var performance = Performance!;
-            Played = PlayedAt(now);
-            Position = SampleAt(now);
+            var at = Math.Max(now, _resumeAt);
+            Played = PlayedAt(at);
+            Position = SampleAt(at);
             performance.AdvanceTo(Position - Clock.Ms(HoldMs));
             if (Played < performance.Chart.Length) { return; }
 
@@ -612,26 +659,44 @@ namespace Game.App
             LateInputs = 0;
             Stats = null;
             _records.Clear();
+            _resumeAt = double.NegativeInfinity;
             Played = PlayedAt(_now);
             Position = SampleAt(_now);
             Enter(FlowScreen.Play, 0, FlowEvent.PlayStarted);
         }
 
+        /// <summary>一時停止。押していた操作キーを覚え、再開したときに押したままなら離しを効かせる（溜めを続けられる）。</summary>
         private void Pause()
         {
-            _pausedAt = _now;
+            for (var k = 0; k < KeyCount; k++)
+            {
+                _pausedHeld[k] = GameKeyOf((FlowKey)k) != null ? _held[k] & ~_stale[k] : 0;
+            }
+
             Enter(FlowScreen.Paused, 0, FlowEvent.Paused);
         }
 
+        /// <summary>
+        /// 再開。止めた時の再生位置（<see cref="Played"/>）の音を、今から <see cref="ResumeLeadSeconds"/> 後に鳴らし直す。
+        /// その音が聞こえる（出力の遅れの後）まで、表示と判定は止めた位置に置くので、止めた位置からの音を飛ばさない。
+        /// </summary>
         private void Resume()
         {
-            // 止まっていた DSP 時間のぶん開始をずらす（DSP 時計ごと止まっていれば 0）。
-            StartDsp += _now - _pausedAt;
+            var at = _now + ResumeLeadSeconds;
+            MusicResumeDsp = at;
+            MusicResumeSample = Played;
+            StartDsp = at - (Played / (double)Clock.SampleRate);
+            _resumeAt = at + Latency;
             Enter(FlowScreen.Play, 0, FlowEvent.Resumed);
+
+            // 一時停止の前から押したままの操作キーは、押し直さなくても離しを効かせる。
+            for (var k = 0; k < KeyCount; k++) { _stale[k] &= ~(_pausedHeld[k] & _held[k]); }
+            Array.Clear(_pausedHeld, 0, _pausedHeld.Length);
         }
 
         private void ToSelect(FlowEvent sound)
         {
+            Array.Clear(_pausedHeld, 0, _pausedHeld.Length);
             Performance = null;
             Stats = null;
             Enter(FlowScreen.Select, GameIndex, sound);

@@ -57,6 +57,7 @@ namespace Game.Unity
         private readonly DspClock _clock = new();
         private Font? _font;
         private bool _focusLost;
+        private bool _audioChanged;
         private double _ignoreClicksUntil = double.NegativeInfinity;
         private double _focusRegainedAt = double.NegativeInfinity;
         private int _savedOffset;
@@ -106,6 +107,8 @@ namespace Game.Unity
                 _actions.Add(action);
             }
 
+            AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+
             var click = new InputAction("Click", InputActionType.PassThrough, "<Mouse>/leftButton");
             click.performed += OnClick;
             click.Enable();
@@ -116,6 +119,7 @@ namespace Game.Unity
 
         private void OnDestroy()
         {
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
             foreach (var action in _actions)
             {
                 action.Disable();
@@ -141,15 +145,24 @@ namespace Game.Unity
 
             _focusLost = true;
             _flow.FocusLost();
-            Handle(_flow.TakeEvents(), _clock.Now());
+            Handle(_flow.TakeEvents());
         }
 
         private void Update()
         {
             if (_flow == null || ExternalDriver || EvidenceCapture.IsRunning) { return; }
+            if (_audioChanged) { _clock.Reset(); }
             var now = _clock.Now();
+            if (_clock.TakeRestarted() || _audioChanged)
+            {
+                // 時刻の対応が切れた：出力の遅れを測り直し、演奏・ずれ測定はやめる（伴奏も止める）。
+                _audioChanged = false;
+                _flow.AudioReset(DspClock.OutputLatency);
+                _audio?.ResetAudio();
+            }
+
             _flow.Advance(now);
-            Handle(_flow.TakeEvents(), now);
+            Handle(_flow.TakeEvents());
             if (_flow.Offset != _savedOffset)
             {
                 _savedOffset = _flow.Offset;
@@ -168,7 +181,7 @@ namespace Game.Unity
         }
 
         /// <summary>出来事で伴奏を予約・停止し、効果音を鳴らす。</summary>
-        private void Handle(IReadOnlyList<FlowEvent> events, double now)
+        private void Handle(IReadOnlyList<FlowEvent> events)
         {
             if (_audio == null || _flow == null) { return; }
             foreach (var e in events)
@@ -179,7 +192,7 @@ namespace Game.Unity
                         _audio.Schedule(_flow.SongChart, _flow.SongHasHits, _flow.StartDsp);
                         break;
                     case FlowEvent.Resumed:
-                        _audio.Resume(now, _flow.StartDsp);
+                        _audio.Resume(_flow.MusicResumeDsp, _flow.MusicResumeSample, _flow.StartDsp);
                         break;
                     case FlowEvent.Paused:
                     case FlowEvent.Aborted:
@@ -192,6 +205,9 @@ namespace Game.Unity
 
             _audio.Play(events);
         }
+
+        /// <summary>出力の機器・バッファが変わった（音声の再初期化）。次の Update で Flow に知らせる。</summary>
+        private void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
 
         /// <summary>縦 10.8・横 19.2（16:9）の範囲が必ず入る正投影の大きさ。</summary>
         public static float OrthographicSize(float aspect) =>

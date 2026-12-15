@@ -390,6 +390,27 @@ namespace Game.Unity.Tests
             Assert.That(_game.Audio.SongHits, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator AudioConfigurationChangeAbortsThePlay_AndTheGameCanBePlayedAgain()
+        {
+            yield return StartGameWithKeys(0);
+            yield return WaitSeconds(0.3f);
+            AudioSettings.Reset(AudioSettings.GetConfiguration());
+            yield return WaitUntil(() => Flow.Screen == FlowScreen.Select, 3f, "音声の構成が変わったら一覧へ戻る");
+            Assert.That(_game.Audio.MusicPlaying, Is.False, "伴奏を止める");
+            Assert.That(Flow.Performance, Is.Null);
+            Assert.That(Flow.Latency, Is.EqualTo(DspClock.OutputLatency), "出力の遅れを測り直す");
+
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(_game.Audio.MusicPlaying, Is.True);
+            yield return WaitForDsp(Flow.StartDsp + Flow.Latency + 0.3);
+            yield return null;
+            Assert.That(Flow.Played, Is.GreaterThan(0), "新しい時計で曲が進む");
+            yield return AssertMusicFollowsFlow();
+        }
+
         private IEnumerator StartGameWithKeys(int game)
         {
             yield return _keyboard.Tap(Key.Enter);
@@ -407,6 +428,7 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
             Assert.That(_game.Audio.MusicPlaying, Is.False, "一時停止で伴奏を止める");
             var position = Flow.Position;
+            var played = Flow.Played;
             var dsp = AudioSettings.dspTime;
             yield return WaitSeconds(0.3f);
             Assert.That(Flow.Position, Is.EqualTo(position), "一時停止の間は位置が進まない");
@@ -414,6 +436,12 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Play));
             Assert.That(Flow.StartDsp - start, Is.GreaterThan((AudioSettings.dspTime - dsp) * 0.5), "止めていた時間のぶん開始をずらす");
             Assert.That(_game.Audio.MusicPlaying, Is.True, "再開で伴奏を予約し直す");
+
+            // 伴奏は止めた時の再生位置から鳴らし直し、予約の余裕の分を飛ばさない。聞こえるまで表示は止めた位置のまま。
+            Assert.That(Flow.MusicResumeSample, Is.EqualTo(played));
+            Assert.That(_game.Audio.LastResume, Is.EqualTo((Flow.MusicResumeDsp, (int)played)));
+            Assert.That(Flow.MusicResumeDsp, Is.GreaterThan(AudioSettings.dspTime), "再開の音はこれから鳴る");
+            if (AudioSettings.dspTime < Flow.MusicResumeDsp) { Assert.That(Flow.Position, Is.EqualTo(position), "曲が鳴り直す前は止めた位置"); }
         }
 
         private IEnumerator AssertMusicFollowsFlow()
