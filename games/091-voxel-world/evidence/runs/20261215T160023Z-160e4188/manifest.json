@@ -2,9 +2,9 @@
     "Product": "Chunkfield",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "565b33aec7504d5b8999f2bb2524fbf1",
+    "BuildGuid": "7aaa0dd0592645a980989808e7b85e5b",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T15:47:22.7161850Z",
+    "CapturedAtUtc": "2026-12-15T16:00:22.0254551Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -36,11 +36,11 @@
         },
         {
             "Key": "worldHash",
-            "Value": "a0b032e3"
+            "Value": "538b5ce3"
         },
         {
             "Key": "faces",
-            "Value": "16246"
+            "Value": "16268"
         }
     ],
     "Shots": [
@@ -71,17 +71,17 @@
         },
         {
             "File": "05-place-line.jpg",
-            "Sha256": "51619c3b7624844650f1e0ab6e47870a88bb03965600775bba2360b894167fde",
+            "Sha256": "205c37a177426ffdfa62ae3df2ba834630ecde9e6a09bc06f0faa97b952be500",
             "Note": "後ろへ歩きながら 20 個置いた"
         },
         {
             "File": "06-reloaded.jpg",
-            "Sha256": "33081790a8240d2ef1cf50baf55ce8ee682447e0e92fb60563325ddcd921716e",
+            "Sha256": "3a6c75edcd03175ec188ce54f7e46357d87e13143f1ef6d19462d67abbe9be28",
             "Note": "保存して読み込み直した世界"
         },
         {
             "File": "07-pause.jpg",
-            "Sha256": "bc33755b8e76bdca0577cb49ec697e53cc154c35924ff85b61d02de56b0c2045",
+            "Sha256": "3c6279018f2482afa93fd0271ac77b2e27d53e26228cb659032c210ec02a22a1",
             "Note": "一時停止（保存メニュー）"
         }
     ]
