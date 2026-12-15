@@ -1,0 +1,108 @@
+{
+    "Product": "TILTROOM",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "9c1d9db29d2d42d8a725749cfd3d3109",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-15T11:04:35.2232163Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "rooms",
+            "Value": "5"
+        },
+        {
+            "Key": "room1Hash",
+            "Value": "546462391"
+        },
+        {
+            "Key": "hash1",
+            "Value": "546462391"
+        },
+        {
+            "Key": "hash2",
+            "Value": "2309961998"
+        },
+        {
+            "Key": "hash3",
+            "Value": "3887601754"
+        },
+        {
+            "Key": "hash4",
+            "Value": "1033145199"
+        },
+        {
+            "Key": "hash5",
+            "Value": "2847305144"
+        },
+        {
+            "Key": "totalTicks",
+            "Value": "818"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "2fd2147787f5112625292a710e1fe51489434e9f6126df5ec1f70db54aff75e7",
+            "Note": "タイトル（後ろは 1 部屋目の始め）"
+        },
+        {
+            "File": "02-howto.jpg",
+            "Sha256": "922ae2cb421caeedec7c0259a566ba573b2650ef8819c38983542de492e1793c",
+            "Note": "遊び方"
+        },
+        {
+            "File": "03-select.jpg",
+            "Sha256": "572892cc790030cb8b284b2dec2f1af840e753621bd2f8f429cd6bb45eeac905",
+            "Note": "部屋の一覧（後ろは 3 部屋目の始め）"
+        },
+        {
+            "File": "04-room1-start.jpg",
+            "Sha256": "b74f00ed46a6f68a5b42cc021e215c80f62f097a5c8c77f2afa35435d0421622",
+            "Note": "1 部屋目の始め（床はトゲ）"
+        },
+        {
+            "File": "05-turning.jpg",
+            "Sha256": "1d18a2863803bc3b5a36238a9195fd44d5e73b550f3c98c370502ebbf5f9360f",
+            "Note": "重力を上へ切り替えた直後（カメラが回っている途中）"
+        },
+        {
+            "File": "06-ceiling.jpg",
+            "Sha256": "edc776b39b965a0230392d972154f767128e67af81c5b35055943453ce800f76",
+            "Note": "天井に立った（重力がいつも画面の下になる）"
+        },
+        {
+            "File": "07-result.jpg",
+            "Sha256": "45dcfe2aa81a054871ead77f5cc72610eee54464121904f0066e231cfac3912c",
+            "Note": "1 部屋目のクリア（時間・切り替えた回数・倒れた回数）"
+        },
+        {
+            "File": "08-wall.jpg",
+            "Sha256": "13bcb8699f18c9cfdd568b76fa9c92dd4c6c52f5daae8b2fffe52b35127a6c27",
+            "Note": "右の壁を床にして立つ（天井はトゲ）"
+        },
+        {
+            "File": "09-inverted-jump.jpg",
+            "Sha256": "b243fac0f6630c2cd69b75a3733a30d3233d91ad2055ceb3257485096e7c912d",
+            "Note": "天井から跳んでトゲを越える（逆さのジャンプ）"
+        },
+        {
+            "File": "10-locked.jpg",
+            "Sha256": "1024f440c2eccce0f5130afd51823aa6d8551152d5a74a1b49babe92fff3705e",
+            "Note": "灰色の床の上では重力を切り替えられない"
+        },
+        {
+            "File": "11-fallen.jpg",
+            "Sha256": "13ea21d722bae92f80cb336f6c62ac61ca919b42af7b3bbc50eeb9ad182195ab",
+            "Note": "トゲに触れて倒れた（少しして部屋の始めに戻る）"
+        },
+        {
+            "File": "12-paused.jpg",
+            "Sha256": "e80d84115125e86a3cff4b66e16e392d60629f1d8e18b78d4ea058b5c1e77f5e",
+            "Note": "一時停止"
+        }
+    ]
+}
