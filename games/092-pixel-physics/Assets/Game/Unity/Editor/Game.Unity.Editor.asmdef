@@ -1,8 +1,14 @@
 {
   "name": "Game.Unity.Editor",
   "rootNamespace": "Game.Unity.Editor",
-  "references": ["Game.Core", "Game.Unity"],
-  "includePlatforms": ["Editor"],
+  "references": [
+    "Game.Core",
+    "Game.App",
+    "Game.Unity"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": false,
