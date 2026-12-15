@@ -31,6 +31,7 @@ namespace Game.Core
     public sealed class Performance
     {
         private readonly List<Judgement> _judged = new();
+        private readonly uint _fingerprint;
 
         public Performance(Chart chart, RhythmRules rules)
         {
@@ -39,6 +40,12 @@ namespace Game.Core
             Score = new Scorecard(chart, rules);
             Game = Minigame.Create(chart);
             Conductor.Subscribe(Game);
+
+            // 譜面と規則の指紋は始めに 1 回だけ求める（位置・判定が同じでも、規則が違えば以後の判定が分かれる）。
+            var fingerprint = StateHash.Start();
+            fingerprint.Mix(chart.Fingerprint);
+            fingerprint.Mix(rules.Fingerprint());
+            _fingerprint = fingerprint.Value;
         }
 
         public Chart Chart { get; }
@@ -93,11 +100,11 @@ namespace Game.Core
 
         public SyncStats Stats() => SyncStats.Of(Score, Chart.Targets.Count, Conductor.Lags);
 
-        /// <summary>以後の判定を決める状態のハッシュ（位置・判定・空打ち・コンボ・規則の状態・配ったイベントの数）。</summary>
+        /// <summary>以後の判定を決める状態のハッシュ（譜面と規則の指紋・位置・判定・空打ち・コンボ・規則の状態・配ったイベントの数）。</summary>
         public uint Hash()
         {
             var hash = StateHash.Start();
-            hash.Mix((int)Chart.Kind);
+            hash.Mix(_fingerprint);
             hash.Mix(Position);
             hash.Mix(Conductor.Delivered);
             Score.MixInto(ref hash);

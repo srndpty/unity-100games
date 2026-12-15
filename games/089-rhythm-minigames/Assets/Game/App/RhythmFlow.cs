@@ -121,8 +121,10 @@ namespace Game.App
         private readonly List<InputRecord> _records = new();
         private readonly Rank[] _best;
         private readonly RhythmRules _rules;
+        private readonly FlowSettings _settings;
         private double _now = double.NaN;
         private double _resumeAt = double.NegativeInfinity;
+        private double _steppedTo = double.NegativeInfinity;
         private bool _applied;
         private bool _entryFresh;
 
@@ -131,17 +133,18 @@ namespace Game.App
             Book = book ?? throw new ArgumentNullException(nameof(book));
             _rules = (rules ?? throw new ArgumentNullException(nameof(rules))).Clone();
             _rules.Validate();
-            Settings = (settings ?? throw new ArgumentNullException(nameof(settings))).Copy().Validated();
+            _settings = (settings ?? throw new ArgumentNullException(nameof(settings))).Copy().Validated();
             if (!Calibration.ValidOffset(offsetMs)) { throw new ArgumentOutOfRangeException(nameof(offsetMs)); }
 
             Offset = offsetMs;
-            MeasureChart = Calibration.MeasureChart(Settings.MeasureClicks);
+            MeasureChart = Calibration.MeasureChart(_settings.MeasureClicks);
             _best = new Rank[book.Charts.Count];
             Records = _records.AsReadOnly();
         }
 
         public ChartBook Book { get; }
-        public FlowSettings Settings { get; }
+        /// <summary>検証済みの設定の複製（書き換えても演奏には効かない）。</summary>
+        public FlowSettings Settings => _settings.Copy();
         public RhythmRules Rules => _rules.Clone();
         public int GameCount => _best.Length;
 
@@ -308,7 +311,7 @@ namespace Game.App
             while (n < _queue.Count && _queue[n].Time <= now) { Apply(_queue[n++]); }
             _queue.RemoveRange(0, n);
 
-            if (Screen == FlowScreen.Play) { StepPlay(now); }
+            if (Screen == FlowScreen.Play) { StepPlayTo(now); }
             else if (Screen == FlowScreen.Measure) { StepMeasure(now); }
         }
 
@@ -364,7 +367,12 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play)
             {
-                if (input.Key == FlowKey.Back) { Pause(); }
+                if (input.Key == FlowKey.Back)
+                {
+                    // 止める前に押した時刻まで進める（フレームの分け方によらず同じ位置で止まる）。曲が終われば止めない。
+                    StepPlayTo(input.Time);
+                    if (Screen == FlowScreen.Play) { Pause(); }
+                }
                 else if (GameKeyOf(input.Key) is { } pressed) { Play(pressed, true, input.Time); }
                 return;
             }
@@ -422,8 +430,11 @@ namespace Game.App
             _ => null,
         };
 
-        private void StepPlay(double now)
+        /// <summary>演奏を時刻まで進める。前に進めた時刻より前の時刻（遅れて届いた入力）では戻さない。</summary>
+        private void StepPlayTo(double now)
         {
+            if (now <= _steppedTo) { return; }
+            _steppedTo = now;
             var performance = Performance!;
             var at = Math.Max(now, _resumeAt);
             Played = PlayedAt(at);
@@ -590,7 +601,7 @@ namespace Game.App
             _taps.Clear();
             _records.Clear();
             LateInputs = 0;
-            StartDsp = _now + Settings.LeadInSeconds;
+            StartDsp = _now + _settings.LeadInSeconds;
             Played = PlayedAt(_now);
             Position = Played;
             Enter(FlowScreen.Measure, 0, FlowEvent.PlayStarted);
@@ -655,11 +666,12 @@ namespace Game.App
         {
             Round++;
             Performance = new Performance(Chart, _rules);
-            StartDsp = _now + Settings.LeadInSeconds;
+            StartDsp = _now + _settings.LeadInSeconds;
             LateInputs = 0;
             Stats = null;
             _records.Clear();
             _resumeAt = double.NegativeInfinity;
+            _steppedTo = _now;
             Played = PlayedAt(_now);
             Position = SampleAt(_now);
             Enter(FlowScreen.Play, 0, FlowEvent.PlayStarted);
@@ -687,6 +699,7 @@ namespace Game.App
             MusicResumeSample = Played;
             StartDsp = at - (Played / (double)Clock.SampleRate);
             _resumeAt = at + Latency;
+            _steppedTo = _now;
             Enter(FlowScreen.Play, 0, FlowEvent.Resumed);
 
             // 一時停止の前から押したままの操作キーは、押し直さなくても離しを効かせる。

@@ -79,7 +79,7 @@ namespace Game.Core.Tests
         [Test]
         public void 裏拍の対象は拍の裏だけで_合図の行は書けない()
         {
-            AssertError(Lab.OffbeatText.Replace("hit 3 ..x...x.........", "hit 3 x.....x.........", StringComparison.Ordinal), 10, "拍の裏");
+            AssertError(Lab.OffbeatText.Replace("hit 3 ..x...x.........", "hit 3 x.....x.........", StringComparison.Ordinal), 11, "拍の裏");
             AssertError(Lab.OffbeatText.Replace("rest 2 1\n", "rest 2 1\ncue 1 ..x.............\n", StringComparison.Ordinal), 7, "合図の行");
         }
 
@@ -131,6 +131,18 @@ namespace Game.Core.Tests
             var announced = back.Replace("cue 6", "note 5 1 小節に戻る\ncue 6", StringComparison.Ordinal);
             Assert.That(ChartBook.Parse(announced).Errors, Is.Empty, string.Join("\n", ChartBook.Parse(announced).Errors));
             Assert.That(Lab.Parse(announced).Phrases.Select(p => (p.CueBar, p.Bars)), Is.EqualTo(new[] { (1, 2), (6, 1) }));
+        }
+
+        [Test]
+        public void 休止の始まる小節にも直前の小節に案内が要る()
+        {
+            // OffbeatText の 6 行目が rest 2 1。
+            AssertError(Lab.OffbeatText.Replace("note 1 次は音が消える\n", string.Empty, StringComparison.Ordinal), 6, "2 小節目から休止になるので、1 小節目に note");
+            Assert.That(ChartBook.Parse(Lab.OffbeatText).Errors, Is.Empty);
+
+            // 0 小節目から始まる休止には直前の小節がないので要らない。
+            var fromStart = Lab.OffbeatText.Replace("rest 2 1", "rest 0 1", StringComparison.Ordinal);
+            Assert.That(ChartBook.Parse(fromStart).Errors, Is.Empty, string.Join("\n", ChartBook.Parse(fromStart).Errors));
         }
 
         [TestCase("note 2 速くなる", "note 9 速くなる", "範囲外")]

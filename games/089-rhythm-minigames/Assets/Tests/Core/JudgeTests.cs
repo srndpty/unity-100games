@@ -259,5 +259,36 @@ namespace Game.Core.Tests
             var press = performance.Chart.Targets[target.Partner];
             performance.Input(GameKey.Space, true, press.Sample);
         }
+
+        [Test]
+        public void 状態のハッシュは譜面と規則の指紋を含み_表示だけの違いは含めない()
+        {
+            var chart = Lab.Chart(GameKind.Pose);
+            var looser = _rules.Clone();
+            looser.GoodMs++;
+            Assert.That(new Performance(chart, looser).Hash(), Is.Not.EqualTo(new Performance(chart, _rules).Hash()), "判定窓の違い");
+
+            // 同じ種類・同じ対象の数で、対象の位置だけが違う譜面。
+            var moved = Lab.Parse(Lab.PoseText.Replace("^...v...", "^.....v.", System.StringComparison.Ordinal));
+            Assert.That(moved.Targets.Count, Is.EqualTo(chart.Targets.Count));
+            Assert.That(new Performance(moved, _rules).Hash(), Is.Not.EqualTo(new Performance(chart, _rules).Hash()), "対象の位置の違い");
+
+            // 題名は表示だけなので指紋に含めない。
+            var renamed = Lab.Parse(Lab.PoseText.Replace("title 型", "title 別の名前", System.StringComparison.Ordinal));
+            Assert.That(renamed.Fingerprint, Is.EqualTo(chart.Fingerprint));
+            Assert.That(new Performance(renamed, _rules).Hash(), Is.EqualTo(new Performance(chart, _rules).Hash()));
+        }
+
+        [Test]
+        public void 配信の遅れの一覧は書き換えられない()
+        {
+            var chart = Lab.Chart(GameKind.Pose);
+            var performance = Lab.Play(chart, Lab.Perfect(chart));
+            var lags = performance.Conductor.Lags;
+            Assert.That(lags.Count, Is.EqualTo(chart.Events.Count));
+            Assert.That(lags, Is.Not.InstanceOf<List<long>>());
+            Assert.Throws<System.NotSupportedException>(() => ((IList<long>)lags).Clear());
+            Assert.That(performance.Stats().LagCount, Is.EqualTo(chart.Events.Count));
+        }
     }
 }

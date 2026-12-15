@@ -108,7 +108,7 @@ namespace Game.Core.Tests
                 hash.Mix(performance.Score.Percent);
             }
 
-            Assert.That(hash.Value, Is.EqualTo(0x57394FCBu));
+            Assert.That(hash.Value, Is.EqualTo(0x4B473C36u));
         }
         [Test]
         public void 譜面どおりの打鍵音は対象の時刻からだけ足され_ほかは変わらない()

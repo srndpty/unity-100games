@@ -341,7 +341,7 @@ namespace Game.Core
                 return notes;
             }
 
-            /// <summary>テンポの変わる小節と、手本の長さが変わる組の最初の小節には、直前の小節に案内が要る。</summary>
+            /// <summary>テンポの変わる小節・休止の始まる小節と、手本の長さが変わる組の最初の小節には、直前の小節に案内が要る。</summary>
             private void CheckAnnounced(
                 List<TempoChange>? changes, SortedDictionary<long, (int Line, TargetKind Kind)> cues,
                 SortedDictionary<int, string> notes, List<DataError> errors)
@@ -351,6 +351,14 @@ namespace Game.Core
                     if (change.Bar > 0 && !notes.ContainsKey(change.Bar - 1))
                     {
                         errors.Add(new DataError(LineOfTempo(change.Bar), $"{change.Bar} 小節目でテンポが変わるので、{change.Bar - 1} 小節目に note（案内）を書きます。"));
+                    }
+                }
+
+                foreach (var (line, from, _) in _rests)
+                {
+                    if (from > 0 && !notes.ContainsKey(from - 1))
+                    {
+                        errors.Add(new DataError(line, $"{from} 小節目から休止になるので、{from - 1} 小節目に note（案内）を書きます。"));
                     }
                 }
 

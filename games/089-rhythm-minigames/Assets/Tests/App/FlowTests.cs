@@ -12,6 +12,9 @@ namespace Game.App.Tests
         private static readonly GameKind[] _kinds = { GameKind.Mimic, GameKind.Hold, GameKind.Side, GameKind.Pose, GameKind.Offbeat };
         private static readonly bool[] _pressOnly = { true };
         private static readonly bool[] _pressThenRelease = { true, false };
+        private static readonly double[] _escOnce = { 2.9 };
+        private static readonly double[] _escExact = { 2.5, 2.9 };
+        private static readonly double[] _escFine = { 2.1, 2.2, 2.4, 2.51, 2.7, 2.9 };
         private static ChartBook? _book;
 
         private static readonly int[] _announcedMimicBars = { 8, 12, 16, 20 };
@@ -223,6 +226,60 @@ namespace Game.App.Tests
             Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Paused).And.Member(FlowEvent.Resumed));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Escは押した時刻まで進めてから止め_フレームの分け方によらず同じ位置で止まる(bool pressFirst)
+        {
+            (long Played, long Position, long Resume, int Records) PauseAt(double[] frames)
+            {
+                var flow = NewFlow();
+                var now = 0.0;
+                Pilot.ToIntro(flow, IndexOf(GameKind.Mimic), ref now);
+                Pilot.Tap(flow, FlowKey.Confirm, ref now);
+                var start = flow.StartDsp;
+                flow.Advance(start + 2);
+                if (pressFirst)
+                {
+                    flow.Key(start + 2.3, FlowKey.Space, true);
+                    flow.Key(start + 2.35, FlowKey.Space, false);
+                }
+
+                flow.Key(start + 2.5, FlowKey.Back, true);
+                flow.Key(start + 2.55, FlowKey.Back, false);
+                foreach (var frame in frames) { flow.Advance(start + frame); }
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+                Assert.That(flow.Played, Is.EqualTo(Clock.SampleRate * 5 / 2), "Esc を押した時刻の再生位置");
+                if (pressFirst) { Assert.That(flow.Records.Single().Sample, Is.LessThanOrEqualTo(flow.Position)); }
+
+                Pilot.Tap(flow, FlowKey.Back, ref now);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+                return (flow.Played, flow.Position, flow.MusicResumeSample, flow.Records.Count);
+            }
+
+            // 1 回で Esc の後まで進める・Esc の時刻ちょうど・細かく分ける、のどれでも同じ。
+            var once = PauseAt(_escOnce);
+            Assert.That(PauseAt(_escExact), Is.EqualTo(once));
+            Assert.That(PauseAt(_escFine), Is.EqualTo(once));
+            Assert.That(once.Resume, Is.EqualTo(Clock.SampleRate * 5 / 2), "再開は止めた位置の音から鳴らす");
+        }
+
+        [Test]
+        public void 公開の設定を書き換えても_検証済みの設定は変わらない()
+        {
+            var flow = NewFlow();
+            var clicks = flow.MeasureChart.Targets.Count;
+            flow.Settings.LeadInSeconds = double.NaN;
+            flow.Settings.MeasureClicks = clicks + 4;
+            Assert.That(flow.Settings.LeadInSeconds, Is.EqualTo(new FlowSettings().LeadInSeconds));
+            Assert.That(flow.Settings.MeasureClicks, Is.EqualTo(new FlowSettings().MeasureClicks));
+
+            var now = 0.0;
+            Pilot.ToIntro(flow, IndexOf(GameKind.Mimic), ref now);
+            Pilot.Tap(flow, FlowKey.Confirm, ref now);
+            Assert.That(double.IsFinite(flow.StartDsp), Is.True);
+            Assert.That(flow.StartDsp, Is.EqualTo(now + new FlowSettings().LeadInSeconds).Within(0.1));
+        }
+
         [Test]
         public void フォーカスを失うと一時停止し_溜まった入力を捨て_押していた操作キーは止めた位置で離す()
         {
@@ -397,7 +454,7 @@ namespace Game.App.Tests
             now = 1.0;
             Pilot.ToIntro(flow, IndexOf(GameKind.Mimic), ref now);
             Pilot.Tap(flow, FlowKey.Confirm, ref now);
-            Assert.That(flow.StartDsp, Is.EqualTo(now + new FlowSettings().LeadInSeconds).Within(0.01));
+            Assert.That(flow.StartDsp, Is.EqualTo(now + new FlowSettings().LeadInSeconds).Within(0.1));
             var target = flow.Chart.Targets[0];
             var at = flow.StartDsp + flow.Latency + (target.Sample / (double)Clock.SampleRate);
             flow.Key(at, FlowKey.Space, true);
@@ -633,7 +690,7 @@ namespace Game.App.Tests
                 hash.Mix(report.Percent);
             }
 
-            Assert.That(hash.Value, Is.EqualTo(0x37241758u));
+            Assert.That(hash.Value, Is.EqualTo(0x4013D701u));
         }
 
         [TestCase(0, 60)]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace Game.Core
 {
@@ -27,6 +28,7 @@ namespace Game.Core
         {
             Chart = chart;
             _events = chart.Events;
+            Lags = _lags.AsReadOnly();
         }
 
         public Chart Chart { get; }
@@ -41,7 +43,7 @@ namespace Game.Core
         public long NextSample => Delivered < _events.Count ? _events[Delivered].Sample : long.MaxValue;
 
         /// <summary>配ったイベントごとの配信の遅れ（サンプル）。</summary>
-        public IReadOnlyList<long> Lags => _lags;
+        public ReadOnlyCollection<long> Lags { get; }
 
         public void Subscribe(IBeatListener listener)
         {

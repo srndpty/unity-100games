@@ -173,7 +173,13 @@ namespace Game.Core
             Targets = Array.AsReadOnly(targetList);
             Phrases = Array.AsReadOnly(kind == GameKind.Mimic ? CueRuns(_barHasCue) : Array.Empty<Phrase>());
             Events = Array.AsReadOnly(BuildEvents());
+            Fingerprint = ComputeFingerprint();
         }
+
+        /// <summary>
+        /// 判定と配るイベントを決める内容（種類・長さ・タイムライン・対象）の指紋。題名・案内の文のような表示だけの値は含めない。
+        /// </summary>
+        public uint Fingerprint { get; }
 
         public GameKind Kind { get; }
         public string Title { get; }
@@ -246,6 +252,33 @@ namespace Game.Core
             }
 
             return runs.ToArray();
+        }
+
+        private uint ComputeFingerprint()
+        {
+            var hash = TileMotion.StateHash.Start();
+            hash.Mix((int)Kind);
+            hash.Mix(Bars);
+            hash.Mix(Length);
+            hash.Mix(Events.Count);
+            foreach (var e in Events)
+            {
+                hash.Mix((int)e.Kind);
+                hash.Mix(e.Step);
+                hash.Mix(e.Sample);
+                hash.Mix(e.Value);
+            }
+
+            hash.Mix(Targets.Count);
+            foreach (var target in Targets)
+            {
+                hash.Mix(target.Step);
+                hash.Mix(target.Sample);
+                hash.Mix((int)target.Kind);
+                hash.Mix(target.Partner);
+            }
+
+            return hash.Value;
         }
 
         private TimelineEvent[] BuildEvents()

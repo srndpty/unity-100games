@@ -2,9 +2,9 @@
     "Product": "BEAT POCKET",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "681818eb831b4974aafd97b1c04f2a0c",
+    "BuildGuid": "cf9fd9622f7c41b3938b599e88b52e7c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T00:05:20.9293552Z",
+    "CapturedAtUtc": "2026-12-15T03:30:08.6119869Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -105,7 +105,7 @@
         },
         {
             "File": "10-paused.jpg",
-            "Sha256": "4c507be129925569e8aac742846ca365133cb2046296b59d92ab9875528e266b",
+            "Sha256": "66179dc51f31c3811e65003cf4345290f7a94b4916aa2d05b699759c056bfa2d",
             "Note": "一時停止"
         },
         {

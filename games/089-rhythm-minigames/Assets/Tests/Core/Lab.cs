@@ -28,7 +28,7 @@ namespace Game.Core.Tests
             "cue 1 ^...v...<...>...\nhit 2 ^...v...<...>...\nend\n";
 
         public const string OffbeatText =
-            "game offbeat\ntitle 裏\nbars 6\ntempo 0 100\ntempo 3 150\nrest 2 1\nnote 2 速くなる\n" +
+            "game offbeat\ntitle 裏\nbars 6\ntempo 0 100\ntempo 3 150\nrest 2 1\nnote 1 次は音が消える\nnote 2 速くなる\n" +
             "hit 1 ..x...x...x...x.\nhit 2 ..x...x...x...x.\nhit 3 ..x...x.........\nhit 4 ..x...x...x...x.\nend\n";
 
         public static string BookText => MimicText + HoldText + SideText + PoseText + OffbeatText;

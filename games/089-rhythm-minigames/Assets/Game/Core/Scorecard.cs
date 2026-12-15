@@ -55,6 +55,20 @@ namespace Game.Core
         }
 
         public RhythmRules Clone() => (RhythmRules)MemberwiseClone();
+
+        /// <summary>判定と採点を決める全ての値の指紋。</summary>
+        public uint Fingerprint()
+        {
+            var hash = TileMotion.StateHash.Start();
+            hash.Mix(GoodMs);
+            hash.Mix(FairMs);
+            hash.Mix(GoodPoints);
+            hash.Mix(FairPoints);
+            hash.Mix(StrayPenalty);
+            hash.Mix(PassPercent);
+            hash.Mix(SuperbPercent);
+            return hash.Value;
+        }
     }
 
     /// <summary>5 種で共通の判定。窓の両端を含み、整数のサンプルで比べる。</summary>
