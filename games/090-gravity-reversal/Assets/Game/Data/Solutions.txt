@@ -1,8 +1,8 @@
 // 5 部屋の解答（RouteScript の書式）。R・L・N は右・左・なしを Tick 数だけ（向きは画面＝ローカル）、J を付けるとジャンプを押したまま、
 // TU・TL・TR は重力を画面の上・左・右へ切り替える 1 Tick。テストの探索器（Explorer）が見つけた、行動の数が最少の列。
 // テスト・操縦役・撮影がこの列を再生する。地図や設定の既定値を変えたら作り直す。
-1 N1 TU N47 TL N47 TL N44
-2 N1 TR N47 TR N44
-3 N1 TU N47 L6 N4 L16 LJ12 L23 N4 L48 N1
-4 N1 R64 N4 TU N47 L64 TU N26
-5 N1 RJ12 R23 N4 TU N47 L8 LJ12 L23 N4 L32 N4 TU N39
+1 N1 TU N62 TL N62 TL N59
+2 N1 TR N62 TR N59
+3 N1 TU N62 L6 N4 L16 LJ12 L23 N4 L48 N1
+4 N1 R64 N4 TU N62 L64 TU N41
+5 N1 RJ12 R23 N4 TU N62 L8 LJ12 L23 N4 L32 N4 TU N54

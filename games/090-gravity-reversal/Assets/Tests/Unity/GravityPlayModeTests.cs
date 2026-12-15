@@ -103,7 +103,8 @@ namespace Game.Unity.Tests
 
         /// <summary>
         /// 完了判定「重力の向きを変えても操作が一貫している」：4 つの重力それぞれで、回り終えたカメラでは重力が画面の下を向き、
-        /// ← は画面の左・→ は画面の右へ動かす。キーは実際の入力の経路（仮想キーボード）で送る。
+        /// ← は画面の左・→ は画面の右へ動かす。カメラが回っている間（180 度・90 度とも）は ← も別の切り替えも効かず、自機は動かない
+        /// （画面の向きと操作の向きが食い違う Tick がない）。キーは実際の入力の経路（仮想キーボード）で送る。
         /// </summary>
         [UnityTest]
         public IEnumerator CameraAndArrowKeysAgreeInAllFourGravities()
@@ -273,25 +274,47 @@ namespace Game.Unity.Tests
             }
         }
 
-        /// <summary>切り替えのキーを押し、回っている途中を 1 度は描き、回り終えて接地するまで待つ。</summary>
+        /// <summary>
+        /// 切り替えのキーを押し、回っている間（カメラが新しい向きに着くまで）は ← を押したまま・E（別の切り替え）を押しても、
+        /// 自機が動かず重力もカメラの回転の始めも変わらないことを毎フレーム確かめる。回っている途中の角度を経て回り終え、接地して止まるまで待つ。
+        /// </summary>
         private IEnumerator TurnWith(Key key, Gravity expected)
         {
             var before = _game.CameraDegrees;
+            var from = Player.Gravity;
             yield return _keyboard.Tap(key);
             yield return WaitUntil(() => Player.Gravity == expected, 2f, $"{key} で {expected} へ切り替わる");
+            var turned = Player.Body;
             var sawMiddle = false;
-            yield return WaitUntil(
-                () =>
+            var tappedOther = false;
+            var end = Time.realtimeSinceStartupAsDouble + 3f;
+            _keyboard.Hold(Key.LeftArrow);
+            while (Player.SinceTurn < TurnTicks)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(end), "時間内に回り終えない");
+                Assert.That(Player.Body, Is.EqualTo(turned), $"{from} → {expected}：回っている間は ← を押しても動かない（{Player.SinceTurn} Tick 目）");
+                Assert.That((Player.Gravity, Player.PreviousGravity), Is.EqualTo((expected, from)), "回っている間の切り替えは断る（カメラの回転の始めも変わらない）");
+                var d = _game.CameraDegrees;
+                if (Mathf.Abs(Mathf.DeltaAngle(d, before)) > 1f && Mathf.Abs(Mathf.DeltaAngle(d, GravityFrame.CameraDegrees(expected))) > 1f) { sawMiddle = true; }
+                if (!tappedOther && Player.SinceTurn >= 2)
                 {
-                    var d = _game.CameraDegrees;
-                    if (Player.SinceTurn < TurnTicks && Mathf.Abs(Mathf.DeltaAngle(d, before)) > 1f && Mathf.Abs(Mathf.DeltaAngle(d, GravityFrame.CameraDegrees(expected))) > 1f) { sawMiddle = true; }
-                    return Player.SinceTurn >= TurnTicks && Player.Grounded && Player.VelocityRight == 0;
-                },
-                5f,
-                $"{expected} の面に立ち、カメラが回り終える");
+                    _keyboard.Hold(Key.LeftArrow, Key.E);
+                    tappedOther = true;
+                    yield return null;
+                    _keyboard.Hold(Key.LeftArrow);
+                    continue;
+                }
+
+                yield return null;
+            }
+
+            _keyboard.Hold();
+            Assert.That(tappedOther, Is.True, "回っている間に E を押せた");
+            Assert.That(Flow.Refusal, Is.EqualTo(TurnOutcome.Turning), "回っている間の E は断られる");
+            yield return WaitUntil(() => Player.Grounded && Player.VelocityRight == 0, 5f, $"{expected} の面に立って止まる");
             yield return null;
 
-            // 実時間で進むので、回っている途中の Tick を描いたフレームがなければ Tick を止めて確かめる。
+            // 実時間で進むので、回っている途中の Tick を描いたフレームがなければ Tick から角度を求めて確かめる。
             if (!sawMiddle)
             {
                 var d = GravityCamera.Degrees(Player.PreviousGravity, Player.Gravity, TurnTicks / 2, TurnTicks);

@@ -62,7 +62,18 @@ namespace Game.Core.Tests
                     Assert.That(player.LastMotion.Start, Is.EqualTo(turned));
                     Assert.That(player.LastMotion.End, Is.EqualTo(turned));
 
-                    // 次の Tick から新しい重力で落ち始める（横は押していないので 0 のまま）。ジャンプは押したままでも跳ばない。
+                    // 回転の途中（TurnTicks の間）は、横・ジャンプ・切り替えを押しても動かない。
+                    for (var t = 1; t <= config.TurnTicks; t++)
+                    {
+                        run.Tick(new PlayerInput(1, true, true, Turn.Up));
+                        Assert.That(player.Body, Is.EqualTo(turned), $"{from} → {to}：回転の {t} Tick 目");
+                        Assert.That((player.VelocityRight, player.VelocityUp, player.SinceTurn), Is.EqualTo((0, 0, t)));
+                        Assert.That((player.Gravity, player.PreviousGravity), Is.EqualTo((to, from)), "回転の途中の切り替えは断る（カメラの回転の始めも変わらない）");
+                        Assert.That(run.LastRefusal, Is.EqualTo(TurnOutcome.Turning));
+                        Assert.That(run.TakeEvents() & (RunEvents.Jumped | RunEvents.Turned | RunEvents.TurnRefused), Is.EqualTo(RunEvents.TurnRefused));
+                    }
+
+                    // 回り終えた次の Tick から新しい重力で落ち始める（横は押していないので 0 のまま）。押したままのジャンプでは跳ばない。
                     run.Tick(new PlayerInput(0, true));
                     Assert.That(player.VelocityUp, Is.EqualTo(-config.Fall));
                     Assert.That(player.VelocityRight, Is.Zero);

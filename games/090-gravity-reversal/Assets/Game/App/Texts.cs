@@ -59,6 +59,7 @@ namespace Game.App
             TurnOutcome.Airborne => "宙にいる間は切り替えられない",
             TurnOutcome.Locked => "灰色の面の上では切り替えられない",
             TurnOutcome.Cramped => "狭くて体が回らない",
+            TurnOutcome.Turning => "回り終えるまで切り替えられない",
             _ => string.Empty,
         };
 

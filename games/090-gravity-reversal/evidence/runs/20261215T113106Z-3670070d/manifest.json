@@ -2,9 +2,9 @@
     "Product": "TILTROOM",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "9c1d9db29d2d42d8a725749cfd3d3109",
+    "BuildGuid": "91a7b05aaf7f4d719f5a60feb0d97fc2",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T11:04:10.0621722Z",
+    "CapturedAtUtc": "2026-12-15T11:31:05.6358463Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -16,31 +16,31 @@
         },
         {
             "Key": "room1Hash",
-            "Value": "546462391"
+            "Value": "1995724858"
         },
         {
             "Key": "hash1",
-            "Value": "546462391"
+            "Value": "1995724858"
         },
         {
             "Key": "hash2",
-            "Value": "2309961998"
+            "Value": "792445280"
         },
         {
             "Key": "hash3",
-            "Value": "3887601754"
+            "Value": "4208747251"
         },
         {
             "Key": "hash4",
-            "Value": "1033145199"
+            "Value": "702125225"
         },
         {
             "Key": "hash5",
-            "Value": "2847305144"
+            "Value": "1278306890"
         },
         {
             "Key": "totalTicks",
-            "Value": "818"
+            "Value": "968"
         }
     ],
     "Shots": [
@@ -66,27 +66,27 @@
         },
         {
             "File": "05-turning.jpg",
-            "Sha256": "1d18a2863803bc3b5a36238a9195fd44d5e73b550f3c98c370502ebbf5f9360f",
+            "Sha256": "0814cff232da67aa8f259cdf3888822119403a4f6023ce1e1ac8276d5b79baf6",
             "Note": "重力を上へ切り替えた直後（カメラが回っている途中）"
         },
         {
             "File": "06-ceiling.jpg",
-            "Sha256": "edc776b39b965a0230392d972154f767128e67af81c5b35055943453ce800f76",
+            "Sha256": "b1f6b81bf8e92a8696916f6b04f0adc09d88555fb64b8f85a9f927e5886718ff",
             "Note": "天井に立った（重力がいつも画面の下になる）"
         },
         {
             "File": "07-result.jpg",
-            "Sha256": "45dcfe2aa81a054871ead77f5cc72610eee54464121904f0066e231cfac3912c",
+            "Sha256": "29f8af152e9589d81c416ce22110fb1274ba98d206fa3f65640b83101320a0a5",
             "Note": "1 部屋目のクリア（時間・切り替えた回数・倒れた回数）"
         },
         {
             "File": "08-wall.jpg",
-            "Sha256": "13bcb8699f18c9cfdd568b76fa9c92dd4c6c52f5daae8b2fffe52b35127a6c27",
+            "Sha256": "65c720246cc8d9cef875cfda3736d7a4b66dda51516579d81c971658c43eac92",
             "Note": "右の壁を床にして立つ（天井はトゲ）"
         },
         {
             "File": "09-inverted-jump.jpg",
-            "Sha256": "b243fac0f6630c2cd69b75a3733a30d3233d91ad2055ceb3257485096e7c912d",
+            "Sha256": "7eb3ee90f52988f0fca692c88b42899d52e7bc3bb0f0731aef7be1e3de0f383c",
             "Note": "天井から跳んでトゲを越える（逆さのジャンプ）"
         },
         {

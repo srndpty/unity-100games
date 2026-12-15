@@ -6,7 +6,10 @@ namespace Game.App
 {
     /// <summary>
     /// 解答の入力の列を再生する操縦役。遊ぶときと同じくキーの押下・解放を Flow に送り、送った 1 Tick ぶんの操作が
-    /// 狙いどおりに当たった（同じ部屋・同じ種類・同じ入力）ことを Flow の記録で確かめる。撮影・App テスト・ビルド前の検証で共有する。
+    /// 狙いどおりに当たったことを Flow の記録で確かめる。撮影・App テスト・ビルド前の検証で共有する。
+    /// 照合は fail-closed：作った時の部屋の進行（Round）の記録だけを、送った操作と 1 対 1 で、送った時刻が当たる Tick・種類・入力まで比べる。
+    /// やり直しは「やり直しの記録」と「同じ Tick の何も押さない進む記録」の対でなければならない。送っていない記録（余分な Tick）・
+    /// 別の進行が始まったこと・最後に照合していない記録が残ることは、全て失敗にする。
     /// </summary>
     public sealed class Pilot
     {
@@ -18,11 +21,13 @@ namespace Game.App
         private readonly bool[] _holding = new bool[_holdKeys.Length];
         private readonly List<string> _failures = new();
 
-        /// <summary>送った Tick ごとの狙いの入力（照合に使う）。</summary>
+        /// <summary>送った Tick ごとの狙いの入力と、当たるはずの Tick（照合に使う）。</summary>
         private readonly List<PlayerInput> _targets = new();
+        private readonly List<long> _ticks = new();
         private int _sent;
         private int _checked;
         private int _recordMark;
+        private bool _roundLost;
 
         public Pilot(GravityFlow flow, RouteScript route)
         {
@@ -45,12 +50,18 @@ namespace Game.App
 
         /// <summary>
         /// まだ照合していない操作を照合し、次の 1 Tick ぶんの操作を <paramref name="time"/> に送る（押している状態を合わせる）。
-        /// 送ったら true。クリアした後は送らない。
+        /// 送ったら true。クリアした後・別の進行になった後は送らない。
         /// </summary>
         public bool SendNext(double time)
         {
             Verify();
-            if (Done || _flow.Run?.Status == RunStatus.Cleared) { return false; }
+            if (Done || _roundLost || _flow.Run?.Status == RunStatus.Cleared) { return false; }
+            var tick = _flow.TickAt(time);
+            if (_ticks.Count > 0 && tick != _ticks[_ticks.Count - 1] + 1)
+            {
+                _failures.Add($"{_sent + 1} Tick 目を Tick {tick} に送った（前の操作の次の Tick {_ticks[_ticks.Count - 1] + 1} ではない）");
+            }
+
             var step = _steps[_sent];
             if (step.Restart)
             {
@@ -72,6 +83,7 @@ namespace Game.App
                 }
             }
 
+            _ticks.Add(tick);
             _sent++;
             return true;
         }
@@ -80,13 +92,19 @@ namespace Game.App
         public void Release(double time) => Hold(time, 0, false);
 
         /// <summary>
-        /// 送った操作を全て照合し、クリアしたかを確かめる。クリアで残りを送らなかった操作は数えない。
-        /// 送った数と照合した数が一致し、失敗がなければ true。
+        /// 送った操作を全て照合し、送った操作でクリアしたかを確かめる。クリアで残りを送らなかった操作は数えない。
+        /// 送った数と照合した数が一致し、照合していない記録が残らず、失敗がなければ true。
         /// </summary>
         public bool Finish()
         {
             Verify();
             if (_checked != _sent) { _failures.Add($"送った {_sent} Tick のうち {_checked} Tick しか当たっていない"); }
+            if (!_roundLost && _recordMark < _flow.Records.Count)
+            {
+                var extra = _flow.Records[_recordMark];
+                _failures.Add($"送っていない記録が残っている（Tick {extra.Tick} の {extra.Kind} {extra.Input}）");
+            }
+
             if (_flow.Run?.Status != RunStatus.Cleared) { _failures.Add($"クリアしていない（{_sent}/{_steps.Length} Tick を送った）"); }
             return _failures.Count == 0;
         }
@@ -113,31 +131,42 @@ namespace Game.App
 
         private void Verify()
         {
-            var records = _flow.Records;
+            if (_roundLost) { return; }
             if (_flow.Round != _round)
             {
-                if (_checked < _sent) { _failures.Add($"{_checked + 1} Tick 目の前に別の部屋が始まった"); }
-                _checked = _sent;
+                // 別の進行（部屋を始め直した・別の部屋）になったら、何を照合し終えていても失敗にする。そちらでのクリアを成功に数えない。
+                _roundLost = true;
+                _failures.Add($"{_checked + 1} Tick 目の前に別の部屋の進行（{_flow.Round}）が始まった");
                 return;
             }
 
+            var records = _flow.Records;
             while (_recordMark < records.Count && _checked < _sent)
             {
-                var r = records[_recordMark++];
+                var r = records[_recordMark];
                 var step = _steps[_checked];
-                var expected = step.Restart ? RecordKind.Restart : RecordKind.Step;
-                if (r.Round != _round) { _failures.Add($"{_checked + 1} Tick 目が別の部屋（{r.Round}）に当たった"); }
-                else if (r.Kind == RecordKind.Waiting && expected == RecordKind.Step) { _failures.Add($"{_checked + 1} Tick 目は倒れていて進めなかった"); }
-                else if (r.Kind != expected) { _failures.Add($"{_checked + 1} Tick 目が {expected} ではなく {r.Kind} になった"); }
-                else if (expected == RecordKind.Step && r.Input != _targets[_checked]) { _failures.Add($"{_checked + 1} Tick 目の入力が {r.Input}（狙いは {_targets[_checked]}）"); }
-
-                // やり直しの記録の後には、同じ Tick の何も押さない進む記録が続く（やり直しは 1 Tick を使う操作として送っている）。
-                if (expected == RecordKind.Restart && _recordMark < records.Count && records[_recordMark].Tick == r.Tick)
+                var at = $"{_checked + 1} Tick 目（Tick {_ticks[_checked]}）";
+                if (r.Round != _round) { _failures.Add($"{at}が別の進行（{r.Round}）に当たった"); }
+                else if (r.Tick != _ticks[_checked]) { _failures.Add($"{at}が Tick {r.Tick} に当たった"); }
+                else if (step.Restart)
                 {
-                    var next = records[_recordMark++];
-                    if (next.Kind != RecordKind.Step || next.Input != PlayerInput.None) { _failures.Add($"{_checked + 1} Tick 目のやり直しの後が {next.Kind} {next.Input}"); }
+                    // やり直しは、やり直しの記録と同じ Tick の何も押さない進む記録の対。
+                    if (r.Kind != RecordKind.Restart) { _failures.Add($"{at}がやり直しではなく {r.Kind} になった"); }
+                    else if (_recordMark + 1 >= records.Count) { return; } // 対の後半はまだ記録されていない（その Tick を進めていない）。
+                    else
+                    {
+                        var next = records[++_recordMark];
+                        if (next.Round != _round || next.Tick != r.Tick || next.Kind != RecordKind.Step || next.Input != PlayerInput.None)
+                        {
+                            _failures.Add($"{at}のやり直しの後が Tick {next.Tick} の {next.Kind} {next.Input}（同じ Tick の何も押さない進む記録ではない）");
+                        }
+                    }
                 }
+                else if (r.Kind == RecordKind.Waiting) { _failures.Add($"{at}は倒れていて進めなかった"); }
+                else if (r.Kind != RecordKind.Step) { _failures.Add($"{at}が進む操作ではなく {r.Kind} になった"); }
+                else if (r.Input != _targets[_checked]) { _failures.Add($"{at}の入力が {r.Input}（狙いは {_targets[_checked]}）"); }
 
+                _recordMark++;
                 _checked++;
             }
         }

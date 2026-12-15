@@ -11,7 +11,7 @@ namespace Game.App.Tests
     public sealed class FlowTests
     {
         // Core の SolutionTests と同じ値：Flow を通して再生しても同じ進行になる。
-        private static readonly uint[] _finalHashes = { 0x20925AB7u, 0x89AF390Eu, 0xE7B8185Au, 0x3D948B6Fu, 0xA9B66DB8u };
+        private static readonly uint[] _finalHashes = { 0x76F4583Au, 0x2F3BC160u, 0xFADC62F3u, 0x29D994A9u, 0x4C316A4Au };
 
         private static RoomBook Book => RoomBook.Parse(Data("Rooms.txt")).Require();
 
@@ -57,10 +57,11 @@ namespace Game.App.Tests
             for (var i = 0; i < ticks; i++) { flow.StepOneTick(); }
         }
 
-        /// <summary>止まって接地するまで何も押さずに進める。</summary>
+        /// <summary>回り終えて、止まって接地するまで何も押さずに進める。</summary>
         private static void Settle(GravityFlow flow)
         {
-            for (var i = 0; i < 200 && !(flow.Run!.Player.Grounded && flow.Run.Player.VelocityRight == 0); i++) { flow.StepOneTick(); }
+            var turnTicks = flow.Config.TurnTicks;
+            for (var i = 0; i < 200 && !(flow.Run!.Player.Grounded && flow.Run.Player.VelocityRight == 0 && flow.Run.Player.SinceTurn >= turnTicks); i++) { flow.StepOneTick(); }
             Assert.That(flow.Run!.Player.Grounded, Is.True);
         }
 
@@ -291,6 +292,21 @@ namespace Game.App.Tests
             Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Respawned));
         }
 
+        /// <summary>この Tick の途中の時刻に、<paramref name="keys"/> を順に押して離す（同じ時刻なら送った順に当たる）。</summary>
+        private static void TapInOrder(GravityFlow flow, params FlowKey[] keys)
+        {
+            foreach (var key in keys) { Tap(flow, key); }
+        }
+
+        /// <summary>やり直した Tick の記録は「やり直し」と「同じ Tick の何も押さない進む記録」の 1 対だけ。</summary>
+        private static void AssertRestartTick(GravityFlow flow)
+        {
+            var tick = flow.Tick - 1;
+            var records = flow.Records.Where(r => r.Tick == tick).ToArray();
+            Assert.That(records.Select(r => r.Kind), Is.EqualTo(new[] { RecordKind.Restart, RecordKind.Step }));
+            Assert.That(records[1].Input, Is.EqualTo(PlayerInput.None));
+        }
+
         [Test]
         public void Rでやり直すと同じTickを何も押さずに進める()
         {
@@ -300,12 +316,176 @@ namespace Game.App.Tests
             Steps(flow, 10);
             Tap(flow, FlowKey.Restart);
             flow.StepOneTick();
-            var last = flow.Records.Skip(flow.Records.Count - 2).ToArray();
-            Assert.That(last[0].Kind, Is.EqualTo(RecordKind.Restart));
-            Assert.That(last[1].Kind, Is.EqualTo(RecordKind.Step));
-            Assert.That(last[1].Tick, Is.EqualTo(last[0].Tick));
+            AssertRestartTick(flow);
             Assert.That(flow.Run!.Restarts, Is.EqualTo(1));
             Assert.That(flow.Run.Player.Gravity, Is.EqualTo(Book.Rooms[1].StartGravity));
+        }
+
+        [Test]
+        public void Dを押したままRでやり直すと_押し直すまで動かない()
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            Hold(flow, FlowKey.Right, true);
+            Steps(flow, 6);
+            Assert.That(flow.Run!.Player.VelocityRight, Is.GreaterThan(0));
+
+            Tap(flow, FlowKey.Restart);
+            flow.StepOneTick();
+            AssertRestartTick(flow);
+            var start = flow.Run.Room.StartBox;
+            Assert.That(flow.Run.Player.Body.X, Is.EqualTo(start.X), "やり直した Tick は横に動かない");
+            Steps(flow, 5);
+            Assert.That(flow.Run.Player.VelocityRight, Is.Zero, "やり直す前から押したままの D は効かない");
+            Assert.That(LastStep(flow).Input.Horizontal, Is.Zero);
+
+            Hold(flow, FlowKey.Right, false);
+            Hold(flow, FlowKey.Right, true);
+            flow.StepOneTick();
+            Assert.That(LastStep(flow).Input.Horizontal, Is.EqualTo(1), "押し直すと効く");
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 同じTickにWとRを押しても重力は始めのまま(bool turnFirst)
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            if (turnFirst) { TapInOrder(flow, FlowKey.Up, FlowKey.Restart); }
+            else { TapInOrder(flow, FlowKey.Restart, FlowKey.Up); }
+            flow.StepOneTick();
+            AssertRestartTick(flow);
+            Assert.That(flow.Run!.Player.Gravity, Is.EqualTo(Book.Rooms[1].StartGravity));
+            Assert.That(flow.Run.Turns, Is.Zero);
+            Assert.That(flow.TakeEvents(), Has.No.Member(FlowEvent.Turned));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 同じTickにSpaceとRを押してもやり直した直後に跳ばない(bool jumpFirst)
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            if (jumpFirst) { TapInOrder(flow, FlowKey.Jump, FlowKey.Restart); }
+            else { TapInOrder(flow, FlowKey.Restart, FlowKey.Jump); }
+            flow.StepOneTick();
+            AssertRestartTick(flow);
+            Assert.That(flow.Run!.Player.VelocityUp, Is.LessThanOrEqualTo(0));
+            Assert.That(flow.TakeEvents(), Has.No.Member(FlowEvent.Jumped));
+            Steps(flow, 3);
+            Assert.That(flow.Run.Player.VelocityUp, Is.LessThanOrEqualTo(0), "次の Tick にも持ち越さない");
+        }
+
+        [Test]
+        public void 断った理由を出している間にRでやり直すと理由が消える()
+        {
+            var flow = Begin(3);
+            Settle(flow);
+            Tap(flow, FlowKey.Up);
+            flow.StepOneTick();
+            Assert.That(flow.Refusal, Is.EqualTo(TurnOutcome.Locked));
+            Assert.That(flow.RefusalShown, Is.True);
+
+            Tap(flow, FlowKey.Restart);
+            flow.StepOneTick();
+            Assert.That(flow.Refusal, Is.EqualTo(TurnOutcome.None));
+            Assert.That(flow.RefusalShown, Is.False);
+        }
+
+        [Test]
+        public void 回転の途中の切り替えは断られて_回り終えるまで動かない()
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            Tap(flow, FlowKey.TurnRight);
+            flow.StepOneTick();
+            var run = flow.Run!;
+            Assert.That(run.Player.Gravity, Is.EqualTo(Gravity.Right));
+            var body = run.Player.Body;
+            Hold(flow, FlowKey.Left, true);
+            Tap(flow, FlowKey.Up);
+            flow.StepOneTick();
+            Assert.That(run.Player.Gravity, Is.EqualTo(Gravity.Right), "回転の途中の切り替えは断る");
+            Assert.That(flow.Refusal, Is.EqualTo(TurnOutcome.Turning));
+            Assert.That(Texts.Refusal(TurnOutcome.Turning), Is.Not.Empty);
+            for (var t = run.Player.SinceTurn; t < flow.Config.TurnTicks; t++)
+            {
+                flow.StepOneTick();
+                Assert.That(run.Player.Body, Is.EqualTo(body), "回り終えるまで動かない");
+            }
+
+            flow.StepOneTick();
+            Assert.That(run.Player.Body, Is.Not.EqualTo(body), "回り終えた次の Tick から押している ← が効く");
+        }
+
+        [Test]
+        public void 操縦役は作った後に別の進行でクリアしても失敗にする()
+        {
+            var flow = Begin(1);
+            var pilot = new Pilot(flow, Solutions.Routes[1]);
+
+            // 一時停止から「やり直す」を選ぶと、新しい進行（Round）になる。そちらを別の操縦役で解く。
+            Playability.Press(flow, FlowKey.Back);
+            Playability.Press(flow, FlowKey.Down);
+            Playability.Press(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(Playability.Solve(flow, Solutions.Routes[1], out _), Is.True);
+            Assert.That(flow.Run!.Status, Is.EqualTo(RunStatus.Cleared));
+
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Some.Contains("別の部屋の進行"));
+        }
+
+        [Test]
+        public void 操縦役はやり直しの対の進む記録が欠けたら失敗にする()
+        {
+            var flow = Begin(1);
+            var pilot = new Pilot(flow, RouteScript.Parse("X N1"));
+            var time = flow.TimeOf(flow.Tick + 1);
+            Assert.That(pilot.SendNext(time), Is.True);
+
+            // 同じ時刻に Esc：やり直しの後に一時停止に移り、この Tick の部屋は進まない。
+            flow.Key(time, FlowKey.Back, true);
+            flow.Key(time, FlowKey.Back, false);
+            flow.StepOneTick();
+            Assert.That(flow.Records.Last().Kind, Is.EqualTo(RecordKind.Restart));
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Some.Contains("しか当たっていない"), "やり直しの対がそろわない操作は当たったと数えない");
+        }
+
+        [Test]
+        public void 操縦役は余分なTickと当たるTickのずれと送っていない入力でのクリアを失敗にする()
+        {
+            // 余分な Tick：送らずに 1 Tick 進めると、次の操作は前の操作の次の Tick ではない。
+            var flow = Begin(1);
+            var pilot = new Pilot(flow, Solutions.Routes[1]);
+            Assert.That(pilot.SendNext(flow.TimeOf(flow.Tick + 1)), Is.True);
+            flow.StepOneTick();
+            flow.StepOneTick();
+            while (pilot.SendNext(flow.TimeOf(flow.Tick + 1))) { flow.StepOneTick(); }
+            pilot.Release(flow.TimeOf(flow.Tick + 1));
+            flow.StepOneTick();
+            Assert.That(pilot.Finish(), Is.False, string.Join(" / ", pilot.Failures));
+
+            // 当たる Tick のずれ：2 Tick 先の時刻に送ると、先に進めた Tick の記録は狙いの Tick ではない。
+            flow = Begin(1);
+            pilot = new Pilot(flow, RouteScript.Parse("N1"));
+            Assert.That(pilot.SendNext(flow.TimeOf(flow.Tick + 2)), Is.True);
+            flow.StepOneTick();
+            flow.StepOneTick();
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Some.Contains("に当たった"));
+
+            // 送っていない入力でのクリア：解答の最初の 1 Tick（N1）だけ送った後、残り（2 部屋目の解答の N1 より後）を別の操縦役が同じ進行で解く。
+            var other = Begin(1);
+            pilot = new Pilot(other, RouteScript.Parse("N1"));
+            Assert.That(pilot.SendNext(other.TimeOf(other.Tick + 1)), Is.True);
+            other.StepOneTick();
+            Assert.That(Solutions.Routes[1].Ticks().First(), Is.EqualTo(new RouteStep(false, PlayerInput.None, 1)));
+            Assert.That(Playability.Solve(other, RouteScript.Parse("TR N62 TR N59"), out var restFailures), Is.True, string.Join(" / ", restFailures));
+            Assert.That(other.Run!.Status, Is.EqualTo(RunStatus.Cleared));
+            Assert.That(pilot.Finish(), Is.False, "送っていない操作でのクリアを成功に数えない");
+            Assert.That(pilot.Failures, Has.Some.Contains("送っていない記録"));
         }
 
         [Test]

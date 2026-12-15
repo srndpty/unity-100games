@@ -71,13 +71,13 @@ namespace Game.Core.Tests
             for (var i = 0; i < ticks; i++) { run.Tick(input); }
         }
 
-        /// <summary>接地するまで何も押さずに進める（上限付き）。</summary>
+        /// <summary>回転を終えて接地するまで何も押さずに進める（上限付き）。</summary>
         public static void Settle(GravityRun run, int limit = 600)
         {
             for (var i = 0; i < limit; i++)
             {
                 run.Tick(PlayerInput.None);
-                if (run.Player.Grounded && run.Player.VelocityRight == 0) { return; }
+                if (run.Player.Grounded && run.Player.VelocityRight == 0 && run.Player.SinceTurn >= run.Config.TurnTicks) { return; }
             }
 
             throw new InvalidOperationException("接地しませんでした。");

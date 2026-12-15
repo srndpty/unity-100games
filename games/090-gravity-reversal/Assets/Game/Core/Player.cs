@@ -93,10 +93,15 @@ namespace Game.Core
 
         /// <summary>回した体を押し出せる位置がないので切り替えない（壁へのめり込みを防ぐ）。</summary>
         Cramped,
+
+        /// <summary>前の切り替えの回転の途中なので切り替えない。</summary>
+        Turning,
     }
 
     /// <summary>
     /// 自機の制御。速度はローカル（右・上）の成分で持ち、重力の座標系 <see cref="GravityFrame"/> で世界に写して動かす。
+    /// 重力を切り替えてから設定の TurnTicks の間は回転の途中で、自機は動かず入力も受けない（カメラが回り終えるまで、
+    /// 画面の向きと操作の向きが食い違う Tick を作らない）。
     /// 1 Tick の順序は「接地の確認 → 重力の切り替え（成り立てばこの Tick はここで終わる）→ 押し始めの検出 → 接地猶予 →
     /// ジャンプ → 横の加減速 → 可変ジャンプ → 落下の加速 → ローカルの横に移動 → ローカルの縦に移動 → 接地の確認」。
     /// </summary>
@@ -152,7 +157,7 @@ namespace Game.Core
         /// <summary>ローカルの向き（右 1・左 -1）。</summary>
         public int Facing { get; private set; }
 
-        /// <summary>最後に重力を切り替えてからの Tick 数（設定の TurnTicks で止まる。カメラの回転の進み）。</summary>
+        /// <summary>最後に重力を切り替えてからの Tick 数（設定の TurnTicks で止まる。カメラの回転の進み）。TurnTicks 未満の間は回転の途中。</summary>
         public int SinceTurn { get; private set; }
 
         /// <summary>切り替える前の重力（カメラの回転の始め）。切り替えたことがなければ今の重力。</summary>
@@ -212,7 +217,15 @@ namespace Game.Core
             if (room == null) { throw new ArgumentNullException(nameof(room)); }
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
 
-            SinceTurn = Math.Min(SinceTurn + 1, config.TurnTicks);
+            if (SinceTurn < config.TurnTicks)
+            {
+                // 回転の途中：動かず、入力も受けない。押したままのジャンプは、回り終えた後に押し直すまで跳ばない。
+                SinceTurn++;
+                _jumpWasHeld = input.Jump;
+                LastMotion = Motion.Still(Body);
+                return (false, input.Turn != Turn.None ? TurnOutcome.Turning : TurnOutcome.None);
+            }
+
             Grounded = VelocityUp <= 0 && IsGrounded(room, Body, Gravity);
             var turn = TurnOutcome.None;
             if (input.Turn != Turn.None)

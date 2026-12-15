@@ -38,7 +38,7 @@ namespace Game.Unity.Editor.Tests
         public void SolutionWithoutTurnsIsRejectedWithItsRoom()
         {
             // 2 部屋目の解答から切り替えを抜くと、床を歩くだけでゴールに届かない。
-            var text = _settings.Solutions.text.Replace("2 N1 TR N47 TR N44", "2 N1 R47 N44", StringComparison.Ordinal);
+            var text = _settings.Solutions.text.Replace("2 N1 TR N62 TR N59", "2 N1 R62 N59", StringComparison.Ordinal);
             Assert.That(text, Is.Not.EqualTo(_settings.Solutions.text));
             _settings.Solutions = new TextAsset(text);
             var problems = GravityBuildCheck.Check(_settings);

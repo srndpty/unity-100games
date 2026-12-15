@@ -160,11 +160,13 @@ namespace Game.Core.Tests
             return true;
         }
 
-        /// <summary>横を <paramref name="dir"/> に押したまま接地するまで、その後は何も押さずに止まるまで進める。</summary>
+        /// <summary>横を <paramref name="dir"/> に押したまま回り終えて接地するまで、その後は何も押さずに止まるまで進める。</summary>
         private static bool Settle(GravityRun run, int dir, List<string> tokens)
         {
+            // 回転の途中は止まったとみなさない（回り終えた後と同じ位置の節点を、回転の途中で先に取らない）。
+            var turnTicks = run.Config.TurnTicks;
             var air = 0;
-            while (!run.Player.Grounded || run.Player.VelocityUp > 0)
+            while (!run.Player.Grounded || run.Player.VelocityUp > 0 || run.Player.SinceTurn < turnTicks)
             {
                 run.Tick(new PlayerInput(dir, false));
                 air++;

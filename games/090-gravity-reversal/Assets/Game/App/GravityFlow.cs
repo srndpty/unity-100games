@@ -123,6 +123,9 @@ namespace Game.App
         private int _tickVersion;
         private Turn _turnTap;
 
+        /// <summary>この Tick にやり直した。この Tick の部屋には、押下の順序に依らず何も押していない入力を当てる。</summary>
+        private bool _restarted;
+
         public GravityFlow(RoomBook rooms, GravityConfig config, FlowSettings settings)
         {
             Rooms = rooms ?? throw new ArgumentNullException(nameof(rooms));
@@ -263,6 +266,16 @@ namespace Game.App
         /// <summary>Tick の時刻（入力を Tick に合わせて送るテスト・撮影用）。</summary>
         public double TimeOf(long tick) => _origin + (tick / (double)FlowSettings.TickRate);
 
+        /// <summary>
+        /// 時刻 <paramref name="time"/> の入力が当たる Tick（その Tick の記録の番号）。Tick n は (n, n + 1] の時刻の入力を当てる。
+        /// もう過ぎた時刻の入力は、次に進める Tick に当たる。処理落ちで飛ばした区間の押下は当たらない（照合では失敗になる）。
+        /// </summary>
+        public long TickAt(double time)
+        {
+            var tick = (long)Math.Ceiling(((time - _origin) * FlowSettings.TickRate) - BoundarySlack) - 1;
+            return Math.Max(tick, Tick);
+        }
+
         public IReadOnlyList<FlowEvent> TakeEvents()
         {
             var copy = _events.ToArray();
@@ -320,7 +333,7 @@ namespace Game.App
             _queue.RemoveRange(0, n);
         }
 
-        /// <summary>押していて、今の画面で効く（前の画面から押したままではない）か。</summary>
+        /// <summary>押していて、今の画面・今の進行で効く（前の画面・やり直す前から押したままではない）か。</summary>
         private bool Active(FlowKey key) => ActiveMask((int)key) != 0;
 
         /// <summary>その操作で、今の画面で効いている物理キーの集合。</summary>
@@ -414,6 +427,7 @@ namespace Game.App
             }
 
             ClearTaps();
+            _restarted = false;
             StepRepeat();
             Tick++;
         }
@@ -441,7 +455,7 @@ namespace Game.App
             var horizontal = (Held(FlowKey.Right) ? 1 : 0) - (Held(FlowKey.Left) ? 1 : 0);
 
             // 押している状態とは別に、この Tick の間に起きた押下を渡す（同じ Tick の中で離して押し直したジャンプも効く）。
-            var input = new PlayerInput(horizontal, Held(FlowKey.Jump), _tapped[(int)FlowKey.Jump], _turnTap);
+            var input = _restarted ? PlayerInput.None : new PlayerInput(horizontal, Held(FlowKey.Jump), _tapped[(int)FlowKey.Jump], _turnTap);
             var waiting = run.Status == RunStatus.Fallen;
             run.Tick(input);
             Record(waiting ? RecordKind.Waiting : RecordKind.Step, waiting ? PlayerInput.None : input);
@@ -451,7 +465,7 @@ namespace Game.App
                 Refusal = run.LastRefusal;
                 RefusedAt = Tick;
             }
-            else if ((events & (RunEvents.Turned | RunEvents.Fell | RunEvents.Restarted)) != 0)
+            else if ((events & (RunEvents.Turned | RunEvents.Fell)) != 0)
             {
                 Refusal = TurnOutcome.None;
             }
@@ -488,6 +502,13 @@ namespace Game.App
             if (!run.Restart()) { return; }
             Record(RecordKind.Restart, PlayerInput.None);
             Collect(run.TakeEvents());
+
+            // やり直した進行には、前の進行の操作を持ち込まない：押しているキーは押し直すまで効かせず、この Tick の押下と断った理由も捨てる。
+            // この Tick の後から届いた押下も、この Tick の部屋には当てない（StepRun）。押したままなら次の Tick から効く。
+            Array.Copy(_held, _stale, KeyCount);
+            ClearTaps();
+            Refusal = TurnOutcome.None;
+            _restarted = true;
         }
 
         private void PauseRun()
