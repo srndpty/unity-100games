@@ -533,6 +533,12 @@
     <Project Path="games/089-rhythm-minigames/dotnet/Core.Tests/G089.Core.Tests.csproj" />
     <Project Path="games/089-rhythm-minigames/dotnet/Core/G089.Core.csproj" />
   </Folder>
+  <Folder Name="/090-gravity-reversal/">
+    <Project Path="games/090-gravity-reversal/dotnet/App.Tests/G090.App.Tests.csproj" />
+    <Project Path="games/090-gravity-reversal/dotnet/App/G090.App.csproj" />
+    <Project Path="games/090-gravity-reversal/dotnet/Core.Tests/G090.Core.Tests.csproj" />
+    <Project Path="games/090-gravity-reversal/dotnet/Core/G090.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
