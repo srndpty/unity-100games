@@ -539,6 +539,12 @@
     <Project Path="games/090-gravity-reversal/dotnet/Core.Tests/G090.Core.Tests.csproj" />
     <Project Path="games/090-gravity-reversal/dotnet/Core/G090.Core.csproj" />
   </Folder>
+  <Folder Name="/091-voxel-world/">
+    <Project Path="games/091-voxel-world/dotnet/App.Tests/G091.App.Tests.csproj" />
+    <Project Path="games/091-voxel-world/dotnet/App/G091.App.csproj" />
+    <Project Path="games/091-voxel-world/dotnet/Core.Tests/G091.Core.Tests.csproj" />
+    <Project Path="games/091-voxel-world/dotnet/Core/G091.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
