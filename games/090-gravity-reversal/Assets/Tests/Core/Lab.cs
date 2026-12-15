@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using TileMotion;
 
@@ -157,5 +159,16 @@ namespace Game.Core.Tests
         }
 
         public static bool Overlaps(Room room, Box box) => SolidQuery.Overlaps(room, box);
+
+        /// <summary>製品のデータ（Assets/Game/Data）の本文。</summary>
+        public static string DataText(string name, [CallerFilePath] string source = "")
+        {
+            var dir = Path.GetDirectoryName(source) ?? ".";
+            return File.ReadAllText(Path.GetFullPath(Path.Combine(dir, "..", "..", "Game", "Data", name)));
+        }
+
+        public static RoomBook Book => RoomBook.Parse(DataText("Rooms.txt")).Require();
+
+        public static SolutionBook Solutions => SolutionBook.Parse(DataText("Solutions.txt"), Book.Count).Require();
     }
 }
