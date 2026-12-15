@@ -96,6 +96,83 @@ namespace Game.App.Tests
             Assert.That(SaveCodec.TryDecode("hello\n", config, out _, out _), Is.False);
         }
 
+        /// <summary>保存の文の 1 行を書き換え、チェックサムを付け直す（壊れたデータではなく、意味の検査で拒否されるかを見るため）。</summary>
+        private static string Resigned(string text, params (string Key, string Value)[] changes)
+        {
+            var lines = new List<string>(text.Split('\n'));
+            lines.RemoveAll(line => line.Length == 0 || line.StartsWith("checksum=", System.StringComparison.Ordinal));
+            foreach (var (key, value) in changes)
+            {
+                var index = lines.FindIndex(line => line.StartsWith(key + "=", System.StringComparison.Ordinal));
+                Assert.That(index, Is.GreaterThanOrEqualTo(0), key);
+                lines[index] = key + "=" + value;
+            }
+
+            return SaveText.SaveLines.Sign(string.Join("\n", lines) + "\n");
+        }
+
+        [Test]
+        public void ResignedUnchangedTextStillLoads()
+        {
+            var config = new VoxelConfig();
+            var text = SaveCodec.Encode(EditedRun(), config);
+            Assert.That(Resigned(text), Is.EqualTo(text), "書き換えの補助は元の文を変えない");
+            Assert.That(SaveCodec.TryDecode(Resigned(text), config, out _, out var error), Is.True, error);
+        }
+
+        /// <summary>チェックサムが正しくても、体が世界の外・ブロックの中にある自機の位置は拒否する。</summary>
+        [TestCase("playerX", 0)]
+        [TestCase("playerZ", 0)]
+        [TestCase("playerX", 64 * 4096)]
+        [TestCase("playerY", 0)]
+        [TestCase("playerY", 32 * 4096)]
+        [TestCase("playerY", (32 * 4096) - 7372)]
+        public void ResignedPlayerOutsideWorldIsRejected(string key, int value)
+        {
+            var config = new VoxelConfig();
+            var text = Resigned(SaveCodec.Encode(EditedRun(), config), (key, value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Assert.That(SaveCodec.TryDecode(text, config, out var run, out var error), Is.False);
+            Assert.That(run, Is.Null);
+            Assert.That(error, Is.Not.Empty);
+        }
+
+        [Test]
+        public void ResignedPlayerInsideBlockIsRejected()
+        {
+            var config = new VoxelConfig();
+            var source = EditedRun();
+            source.PlayerPosition(out _, out var y, out _);
+            // 地面の中（3 ブロック下）に埋める。世界は変えないので世界ハッシュは一致する。
+            var text = Resigned(SaveCodec.Encode(source, config), ("playerY", (y - (3 * VoxelConfig.UnitsPerBlock)).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Assert.That(SaveCodec.TryDecode(text, config, out _, out var error), Is.False);
+            Assert.That(error, Does.Contain("重な"));
+        }
+
+        /// <summary>目標の記録が互いに矛盾する保存は、チェックサムが正しくても拒否する。</summary>
+        [TestCase("mined", "0", "minedKinds", "100000")]
+        [TestCase("placed", "0", "across", "1")]
+        [TestCase("goalTick", "5", "goalTick", "5")]
+        public void ResignedInconsistentGoalsAreRejected(string key1, string value1, string key2, string value2)
+        {
+            var config = new VoxelConfig();
+            var text = Resigned(SaveCodec.Encode(EditedRun(), config), (key1, value1), (key2, value2));
+            Assert.That(SaveCodec.TryDecode(text, config, out _, out var error), Is.False, $"{key1}={value1} {key2}={value2}");
+            Assert.That(error, Is.Not.Empty);
+        }
+
+        [Test]
+        public void ResignedAchievedGoalWithoutGoalTickIsRejected()
+        {
+            var config = new VoxelConfig();
+            var text = Resigned(
+                SaveCodec.Encode(EditedRun(), config),
+                ("mined", "6"), ("minedKinds", "111111"), ("placed", "20"), ("across", "1"));
+            Assert.That(SaveCodec.TryDecode(text, config, out _, out var error), Is.False);
+            Assert.That(error, Does.Contain("達成"));
+            var fixedText = Resigned(text, ("goalTick", "3"));
+            Assert.That(SaveCodec.TryDecode(fixedText, config, out _, out error), Is.True, "達成 Tick もそろえれば読める：" + error);
+        }
+
         [Test]
         public void FreshWorldRoundTripsWithNoEdits()
         {

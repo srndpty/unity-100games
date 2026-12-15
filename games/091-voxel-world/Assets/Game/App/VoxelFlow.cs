@@ -111,6 +111,7 @@ namespace Game.App
         private double _origin;
         private int _repeatCountdown;
         private bool _repeatFresh;
+        /// <summary>目標を達成してから結果へ移るまでの残り Tick（待っていなければ -1）。遊ぶ画面の間だけ減る。</summary>
         private int _goalTimer = -1;
         private int _tickVersion;
         private int _pendingYaw;
@@ -152,6 +153,9 @@ namespace Game.App
 
         /// <summary>この世界の Tick の記録（世界を始めるたびに空にする。上限を超えたら記録しない）。</summary>
         public ReadOnlyCollection<TickRecord> Records { get; }
+
+        /// <summary>目標を達成して結果の画面へ移るのを待っているか。</summary>
+        public bool ResultPending => _goalTimer > 0;
 
         /// <summary>読み込める保存データがあるか（中身の正しさは読み込むときに判定する）。</summary>
         public bool HasSave { get; private set; }
@@ -462,13 +466,12 @@ namespace Game.App
                 }
             }
 
-            if (_goalTimer > 0 && --_goalTimer == 0)
+            // 結果への待ちは遊ぶ画面の間だけ数える。一時停止・フォーカス喪失の間は止まり、戻ってから残りを数える
+            // （画面が Play 以外のときに満了させると、達成の判定はもう起きないので結果へ移れなくなる）。
+            if (Screen == FlowScreen.Play && _goalTimer > 0 && --_goalTimer == 0)
             {
                 _goalTimer = -1;
-                if (Screen == FlowScreen.Play)
-                {
-                    Enter(FlowScreen.Result, 0);
-                }
+                Enter(FlowScreen.Result, 0);
             }
 
             ClearTaps();
@@ -545,8 +548,12 @@ namespace Game.App
             if (goalBefore < 0 && run.GoalTick >= 0)
             {
                 // 達成した世界は自動で保存し、少し待って結果へ。
-                SaveNow();
-                ShowNotice(Texts.GoalAchieved);
+                // 保存に失敗したら、その理由の案内を残す（達成の案内で上書きしない）。
+                if (SaveNow())
+                {
+                    ShowNotice(Texts.GoalAchieved);
+                }
+
                 if (Settings.GoalDelayTicks == 0)
                 {
                     Enter(FlowScreen.Result, 0);

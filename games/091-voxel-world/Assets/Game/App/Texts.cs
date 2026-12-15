@@ -87,6 +87,7 @@ namespace Game.App
             EditRefusal.OutsideWorld => "世界の外には置けない",
             EditRefusal.OccupiedByPlayer => "自分の体と重なる場所には置けない",
             EditRefusal.OccupiedByBlock => "そこにはもうブロックがある",
+            EditRefusal.NoSafeSpawn => "スポーンへ戻れる場所がない",
             _ => string.Empty,
         };
 

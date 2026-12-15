@@ -67,13 +67,41 @@ namespace Game.Core
             return MinHeight + ((value * (MaxHeight - MinHeight + 1)) / 256);
         }
 
-        /// <summary>スポーン位置（足元の単位座標）。地表の上に立つ。</summary>
-        public static void SpawnPoint(VoxelWorld world, out int x, out int y, out int z)
+        /// <summary>
+        /// 安全なスポーン位置（足元の単位座標）。編集した世界でも、体が世界の中に収まり、固体と重ならず、
+        /// 足元に固体がある所だけを返す。スポーンの列から近い順（チェビシェフ距離の輪、輪の中は z → x の昇順）に
+        /// 列を調べ、列の一番上の固体の上に体が入る最初の列の中央に立たせる。体の幅は 1 ブロックより狭いので、
+        /// 列の上が空気なら他の列とは重ならない。どの列も天井まで埋まっていたら false（位置は 0）。
+        /// </summary>
+        public static bool TryFindSafeSpawn(VoxelWorld world, out int x, out int y, out int z)
         {
             if (world == null) { throw new ArgumentNullException(nameof(world)); }
-            x = (SpawnX * VoxelConfig.UnitsPerBlock) + (VoxelConfig.UnitsPerBlock / 2);
-            z = (SpawnZ * VoxelConfig.UnitsPerBlock) + (VoxelConfig.UnitsPerBlock / 2);
-            y = (world.SurfaceY(SpawnX, SpawnZ) + 1) * VoxelConfig.UnitsPerBlock;
+            var unit = VoxelConfig.UnitsPerBlock;
+            var radiusLimit = Math.Max(VoxelWorld.SizeX, VoxelWorld.SizeZ);
+            for (var radius = 0; radius <= radiusLimit; radius++)
+            {
+                for (var dz = -radius; dz <= radius; dz++)
+                {
+                    for (var dx = -radius; dx <= radius; dx++)
+                    {
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != radius) { continue; }
+                        var column = SpawnX + dx;
+                        var row = SpawnZ + dz;
+                        if (!VoxelWorld.Contains(column, 0, row)) { continue; }
+                        var feet = (world.SurfaceY(column, row) + 1) * unit;
+                        if (feet <= 0 || feet + PlayerBody.Height > VoxelWorld.SizeY * unit) { continue; }
+                        x = (column * unit) + (unit / 2);
+                        y = feet;
+                        z = (row * unit) + (unit / 2);
+                        return true;
+                    }
+                }
+            }
+
+            x = 0;
+            y = 0;
+            z = 0;
+            return false;
         }
 
         private static BlockKind LayerKind(int height, int y)

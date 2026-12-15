@@ -83,7 +83,9 @@ namespace Game.Core.Tests
             for (var seed = 1; seed <= 20; seed++)
             {
                 var world = TerrainGenerator.Generate(seed);
-                TerrainGenerator.SpawnPoint(world, out var x, out var y, out var z);
+                Assert.That(TerrainGenerator.TryFindSafeSpawn(world, out var x, out var y, out var z), Is.True);
+                Assert.That(x / VoxelConfig.UnitsPerBlock, Is.EqualTo(TerrainGenerator.SpawnX), "生成した世界ではスポーンの列に立つ");
+                Assert.That(z / VoxelConfig.UnitsPerBlock, Is.EqualTo(TerrainGenerator.SpawnZ));
                 var body = new PlayerBody(x, y, z);
                 Assert.That(body.OverlapsSolid(world), Is.False, $"seed={seed}");
                 var surface = world.Get(TerrainGenerator.SpawnX, (y / VoxelConfig.UnitsPerBlock) - 1, TerrainGenerator.SpawnZ);

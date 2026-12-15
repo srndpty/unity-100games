@@ -70,6 +70,9 @@ namespace Game.Core
         OutsideWorld,
         OccupiedByPlayer,
         OccupiedByBlock,
+
+        /// <summary>スポーンへ戻れる安全な場所がない（全ての列が天井まで埋まっている）。</summary>
+        NoSafeSpawn,
     }
 
     /// <summary>1 Tick の間に起きたこと（音と案内用）。</summary>
@@ -153,7 +156,11 @@ namespace Game.Core
         public VoxelRun(VoxelConfig config, int seed)
             : this(config, seed, TerrainGenerator.Generate(seed))
         {
-            TerrainGenerator.SpawnPoint(_world, out var x, out var y, out var z);
+            if (!TerrainGenerator.TryFindSafeSpawn(_world, out var x, out var y, out var z))
+            {
+                throw new InvalidOperationException("生成した世界にスポーンできる場所がありません。");
+            }
+
             _player.Teleport(x, y, z);
         }
 
@@ -278,9 +285,7 @@ namespace Game.Core
 
             if (input.RespawnPressed)
             {
-                TerrainGenerator.SpawnPoint(_world, out var x, out var y, out var z);
-                _player.Teleport(x, y, z);
-                _events.Add(new RunEvent(RunEventKind.Respawned, BlockKind.Air, EditRefusal.None, 0, 0, 0));
+                Respawn();
             }
 
             _mineCooldown = Math.Max(0, _mineCooldown - 1);
@@ -333,6 +338,7 @@ namespace Game.Core
             hash.Mix(_jumpBufferTicks);
             hash.Mix(_mineCooldown);
             hash.Mix(_placeCooldown);
+            hash.Mix(_wasGrounded);
             for (var kind = 1; kind <= BlockTiles.KindCount; kind++)
             {
                 hash.Mix(_minedKinds[kind]);
@@ -401,12 +407,31 @@ namespace Game.Core
             return run;
         }
 
+        /// <summary>
+        /// 保存から戻した進行が、遊んで作れる状態かを確かめる（なければ null）。
+        /// 自機が世界の中に収まって固体と重ならないこと、目標の記録が互いに矛盾しないことを見る。
+        /// </summary>
+        public string? Inconsistency()
+        {
+            if (!_player.InsideWorld()) { return "自機の体が世界の外にはみ出しています。"; }
+            if (_player.OverlapsSolid(_world)) { return "自機がブロックと重なっています。"; }
+            var minedKinds = 0;
+            for (var kind = 1; kind <= BlockTiles.KindCount; kind++)
+            {
+                if (_minedKinds[kind]) { minedKinds++; }
+            }
+
+            if (minedKinds > MinedCount) { return "掘った種類が掘った数より多くなっています。"; }
+            if (_placedAcrossChunk && PlacedCount == 0) { return "置いていないのにチャンク境界へ置いたことになっています。"; }
+            if ((GoalTick >= 0) != Goal.All) { return "目標を達成した Tick と目標の状態が合いません。"; }
+            if (GoalTick >= Tick) { return "目標を達成した Tick が今の Tick より後です。"; }
+            return null;
+        }
+
         private void RestoreFrom(VoxelRun other)
         {
-            _player.Teleport(other._player.X, other._player.Y, other._player.Z);
-            _player.VelocityX = other._player.VelocityX;
-            _player.VelocityY = other._player.VelocityY;
-            _player.VelocityZ = other._player.VelocityZ;
+            _player.CopyFrom(other._player);
+            _wasGrounded = other._wasGrounded;
             Yaw = other.Yaw;
             Pitch = other.Pitch;
             Selected = other.Selected;
@@ -512,6 +537,25 @@ namespace Game.Core
             }
         }
 
+        /// <summary>
+        /// 安全な場所へ戻す。移動の猶予（コヨーテ・ジャンプの先行入力・直前の接地）も消し、
+        /// 戻る前の空中の状態を持ち越さない。安全な場所が無ければ理由付きで断り、動かさない。
+        /// </summary>
+        private void Respawn()
+        {
+            if (!TerrainGenerator.TryFindSafeSpawn(_world, out var x, out var y, out var z))
+            {
+                Refuse(EditRefusal.NoSafeSpawn, 0, 0, 0);
+                return;
+            }
+
+            _player.Teleport(x, y, z);
+            _coyoteTicks = 0;
+            _jumpBufferTicks = 0;
+            _wasGrounded = false;
+            _events.Add(new RunEvent(RunEventKind.Respawned, BlockKind.Air, EditRefusal.None, 0, 0, 0));
+        }
+
         private void Refuse(EditRefusal refusal, int x, int y, int z) =>
             _events.Add(new RunEvent(RunEventKind.Refused, BlockKind.Air, refusal, x, y, z));
 
@@ -557,7 +601,9 @@ namespace Game.Core
                 _jumpBufferTicks--;
             }
 
-            if (_jumpBufferTicks > 0 && (grounded || _coyoteTicks > 0))
+            // 押した Tick は先行入力の長さに依らず跳べる（先行入力 0 でジャンプ自体を無くさない）。
+            var jumpRequested = input.JumpPressed || _jumpBufferTicks > 0;
+            if (jumpRequested && (grounded || _coyoteTicks > 0))
             {
                 _player.VelocityY = _config.JumpSpeed;
                 _jumpBufferTicks = 0;

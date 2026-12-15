@@ -151,6 +151,28 @@ namespace Game.Core
             Y = MoveAxis(world, 1, Y, -unit, out _);
         }
 
+        /// <summary>位置・速度・接地をそのまま写す（進行の複製用）。</summary>
+        public void CopyFrom(PlayerBody other)
+        {
+            if (other == null) { throw new ArgumentNullException(nameof(other)); }
+            X = other.X;
+            Y = other.Y;
+            Z = other.Z;
+            VelocityX = other.VelocityX;
+            VelocityY = other.VelocityY;
+            VelocityZ = other.VelocityZ;
+            Grounded = other.Grounded;
+        }
+
+        /// <summary>体が世界の中に収まっているか（側面・床・天井）。</summary>
+        public bool InsideWorld()
+        {
+            var unit = VoxelConfig.UnitsPerBlock;
+            return X >= HalfWidth && X <= (VoxelWorld.SizeX * unit) - HalfWidth &&
+                Y >= 0 && Y <= (VoxelWorld.SizeY * unit) - Height &&
+                Z >= HalfWidth && Z <= (VoxelWorld.SizeZ * unit) - HalfWidth;
+        }
+
         public PlayerBody Clone()
         {
             var copy = new PlayerBody(X, Y, Z)

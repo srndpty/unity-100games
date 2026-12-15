@@ -26,7 +26,7 @@ namespace Game.Unity.Tests
             var guard = 0;
             while (!pilot.Done)
             {
-                Assert.That(++guard, Is.LessThan(60 * 120), "操縦が長すぎる");
+                Assert.That(++guard, Is.LessThan(60 * 600), "操縦が長すぎる");
                 pilot.Step();
                 game.Render();
                 yield return null;
@@ -36,6 +36,7 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
             Assert.That(game.Flow.Run.PlacedCount, Is.GreaterThanOrEqualTo(20));
             Assert.That(game.Flow.Run.Goal.PlacedAcrossChunk, Is.True);
+            Assert.That(game.Flow.Run.Goal.All, Is.True, "6 種を掘って全ての目標を達成した");
             // 描いている面の合計が、Core の可視面の合計と一致する。
             var drawn = 0;
             foreach (var chunk in game.Chunks)

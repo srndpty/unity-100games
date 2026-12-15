@@ -121,18 +121,9 @@ namespace Game.App
                 return false;
             }
 
-            var unit = VoxelConfig.UnitsPerBlock;
             if (tick < 0 || goalTick < -1 || goalTick > tick)
             {
                 error = "Tick の値が不正です。";
-                return false;
-            }
-
-            if (playerX < 0 || playerX > VoxelWorld.SizeX * unit ||
-                playerY < 0 || playerY > VoxelWorld.SizeY * unit ||
-                playerZ < 0 || playerZ > VoxelWorld.SizeZ * unit)
-            {
-                error = "自機の位置がワールドの外です。";
                 return false;
             }
 
@@ -172,6 +163,14 @@ namespace Game.App
             if (restored.WorldHash() != worldHash)
             {
                 error = "世界が保存したときと一致しません（データが壊れています）。";
+                return false;
+            }
+
+            // 世界を戻した後で、自機の体（世界の外・ブロックとの重なり）と目標の記録の矛盾を見る。
+            var inconsistency = restored.Inconsistency();
+            if (inconsistency != null)
+            {
+                error = inconsistency;
                 return false;
             }
 

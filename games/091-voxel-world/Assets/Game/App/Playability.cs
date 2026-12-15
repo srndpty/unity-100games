@@ -4,8 +4,11 @@ using Game.Core;
 namespace Game.App
 {
     /// <summary>
-    /// 目標が達成可能かの検査。6 種すべてに「空気に接していて掘れる」ブロックがあり、
+    /// 生成した地形が目標の必要条件を満たすかの静的な検査。6 種すべてが最下層（掘れない）より上にあり、
     /// スポーンが安全で、チャンク境界の列にも置ける場所があることを、シードごとに確かめる。
+    /// 最下層より上のブロックは、手前を掘り進めればどれも照準に入る（石は地表に出ず、掘って届く）。
+    /// これは届く・狙えることの証明ではない。実際に全ての目標を達成できることは、製品の既定シードで
+    /// 操縦役（<see cref="Pilot"/>）が入力の経路を通して確かめる。
     /// </summary>
     public static class Playability
     {
@@ -13,41 +16,30 @@ namespace Game.App
         {
             var failures = new List<string>();
             var world = TerrainGenerator.Generate(seed);
-            var exposed = new bool[BlockTiles.KindCount + 1];
+            var present = new bool[BlockTiles.KindCount + 1];
             for (var y = 1; y < VoxelWorld.SizeY; y++)
             {
                 for (var z = 0; z < VoxelWorld.SizeZ; z++)
                 {
                     for (var x = 0; x < VoxelWorld.SizeX; x++)
                     {
-                        var kind = world.Get(x, y, z);
-                        if (kind == BlockKind.Air || exposed[(int)kind]) { continue; }
-                        for (var face = 0; face < 6; face++)
-                        {
-                            BlockTiles.Normal((FaceDirection)face, out var nx, out var ny, out var nz);
-                            if (!world.IsSolid(x + nx, y + ny, z + nz))
-                            {
-                                exposed[(int)kind] = true;
-                                break;
-                            }
-                        }
+                        present[(int)world.Get(x, y, z)] = true;
                     }
                 }
             }
 
             for (var kind = 1; kind <= BlockTiles.KindCount; kind++)
             {
-                if (!exposed[kind])
+                if (!present[kind])
                 {
                     failures.Add($"seed={seed}: {Texts.BlockName((BlockKind)kind)} に掘れるブロックがない");
                 }
             }
 
-            TerrainGenerator.SpawnPoint(world, out var spawnX, out var spawnY, out var spawnZ);
-            var body = new PlayerBody(spawnX, spawnY, spawnZ);
-            if (body.OverlapsSolid(world))
+            if (!TerrainGenerator.TryFindSafeSpawn(world, out var spawnX, out var spawnY, out var spawnZ) ||
+                new PlayerBody(spawnX, spawnY, spawnZ).OverlapsSolid(world))
             {
-                failures.Add($"seed={seed}: スポーンが固体と重なる");
+                failures.Add($"seed={seed}: 安全なスポーンがない");
             }
 
             // チャンク境界の列（x が 16 の倍数）の地表に、置ける空きがあるか。

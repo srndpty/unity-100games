@@ -202,7 +202,7 @@ namespace Game.Core.Tests
             // 乱数で歩く・跳ぶ・向きを変える・掘る間の全ての Tick で、予告と実際の結果を照合する。
             var random = new SeededRandom(91);
             var run = SettledRun();
-            var seen = new bool[(int)EditRefusal.OccupiedByBlock + 1];
+            var seen = new bool[(int)EditRefusal.NoSafeSpawn + 1];
             for (var i = 0; i < 1000; i++)
             {
                 var probe = run.Clone();
