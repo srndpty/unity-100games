@@ -107,7 +107,7 @@ namespace Game.Core
             var goal = new GoalState(
                 Goal.WaterPooled || World.CountOf(Material.Water) >= config.WaterGoalCount,
                 Goal.WoodBurned || (InitialWood > 0 && World.BurnedWood >= InitialWood),
-                Goal.SandPiled || World.MaxSandHeight() >= config.SandGoalHeight);
+                Goal.SandPiled || World.SandPileHeight() >= config.SandGoalHeight);
             Goal = goal;
             if (goal.All && GoalTick < 0)
             {

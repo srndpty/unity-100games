@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 30
-  productGUID: a01a4c1936510904d9c714882895d204
+  productGUID: ead2bef66e524059800fdb4bf2e7007a
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
@@ -613,14 +613,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: 090-gravity-reversal
+  metroPackageName: 092-pixel-physics
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: 090-gravity-reversal
+  metroApplicationDescription: 092-pixel-physics
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

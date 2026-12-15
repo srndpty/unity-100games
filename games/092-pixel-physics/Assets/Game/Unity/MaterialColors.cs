@@ -1,5 +1,6 @@
 using Game.Core;
 using UnityEngine;
+using Material = Game.Core.Material;
 
 namespace Game.Unity
 {

@@ -32,7 +32,6 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var shotAtPhase = new Dictionary<Pilot.PilotPhase, (string Name, string Note)>

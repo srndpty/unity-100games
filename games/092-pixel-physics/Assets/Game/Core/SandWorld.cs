@@ -103,21 +103,27 @@ namespace Game.Core
         }
 
         /// <summary>砂が積み上がった最大の高さ（列ごとの砂の最上段＋1）。</summary>
-        public int MaxSandHeight()
+        /// <summary>
+        /// 砂山の高さ。各列で床（y = 0）から空気をはさまずに続く部分のうち、
+        /// 止まっている（真下にも斜め下にも落ちられない）一番上の砂の y + 1。
+        /// 落下中の砂・途切れずに流れ落ちる砂の柱は数えない。
+        /// </summary>
+        public int SandPileHeight()
         {
             var best = 0;
             for (var x = 0; x < Width; x++)
             {
-                for (var y = Height - 1; y >= 0; y--)
+                for (var y = 0; y < Height; y++)
                 {
-                    if (_cells[Index(x, y)] == (byte)Material.Sand)
+                    var cell = _cells[Index(x, y)];
+                    if (cell == (byte)Material.Air)
                     {
-                        if (y + 1 > best)
-                        {
-                            best = y + 1;
-                        }
-
                         break;
+                    }
+
+                    if (cell == (byte)Material.Sand && y + 1 > best && SandRests(x, y))
+                    {
+                        best = y + 1;
                     }
                 }
             }
@@ -315,17 +321,26 @@ namespace Game.Core
             }
         }
 
-        private bool TryFall(int x, int y, int dx)
+        /// <summary>砂の移動規則（<see cref="TryFall"/>）で、どこにも落ちられないか。</summary>
+        private bool SandRests(int x, int y) =>
+            !CanFallInto(x, y - 1) && !CanFallInto(x - 1, y - 1) && !CanFallInto(x + 1, y - 1);
+
+        private bool CanFallInto(int x, int y)
         {
-            var nx = x + dx;
-            var ny = y - 1;
-            if (!Contains(nx, ny))
+            if (!Contains(x, y))
             {
                 return false;
             }
 
-            var target = At(nx, ny);
-            if (Materials.IsSolid(target) || target == Material.Sand)
+            var target = At(x, y);
+            return !Materials.IsSolid(target) && target != Material.Sand;
+        }
+
+        private bool TryFall(int x, int y, int dx)
+        {
+            var nx = x + dx;
+            var ny = y - 1;
+            if (!CanFallInto(nx, ny))
             {
                 return false;
             }

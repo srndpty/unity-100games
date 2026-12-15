@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Material = Game.Core.Material;
 using Object = UnityEngine.Object;
 
 namespace Game.Unity.Tests
@@ -73,20 +74,38 @@ namespace Game.Unity.Tests
                 yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
                 Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "Enter で始まる");
 
+                yield return keyboard.Tap(Key.Digit5);
+                yield return WaitFor(() => game.Flow.Selected == Material.Stone);
+                Assert.That(game.Flow.Selected, Is.EqualTo(Material.Stone), "5 で石を選ぶ");
+
                 var edited = game.Flow.Run!.World.EditedCells;
+                var hover = new Vector2(Screen.width * 0.3f, Screen.height * 0.9f);
                 var center = new Vector2(Screen.width / 2f, Screen.height * 0.9f);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = center });
+                var (cx, cy) = game.CellAt(center);
+                var (hx, hy) = game.CellAt(hover);
+                Assert.That(game.Flow.Run.World.At(cx, cy), Is.EqualTo(Material.Air), "押す位置は空気");
+                Assert.That(game.Flow.Run.World.At(hx, hy), Is.EqualTo(Material.Air), "移動前の位置は空気");
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = hover });
                 yield return null;
+                // 移動と押下が同じイベントで届いても、押した位置に塗る。
                 InputSystem.QueueStateEvent(
                     mouse, new MouseState { position = center, buttons = 1 });
                 yield return null;
                 yield return null;
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = center });
-                yield return null;
+                yield return WaitFor(() => game.Flow.Run.World.EditedCells > edited);
                 Assert.That(
                     game.Flow.Run.World.EditedCells,
                     Is.GreaterThan(edited),
                     "マウスのクリックでブラシが効く");
+                Assert.That(
+                    game.Flow.Run.World.At(cx, cy),
+                    Is.EqualTo(Material.Stone),
+                    "押したイベントの位置に塗る");
+                Assert.That(
+                    game.Flow.Run.World.At(hx, hy),
+                    Is.EqualTo(Material.Air),
+                    "押す前の位置には塗らない");
             }
             finally
             {

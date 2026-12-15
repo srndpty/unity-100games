@@ -78,7 +78,13 @@ namespace Game.App
             {
                 case PilotPhase.StartNewWorld:
                     Tap(FlowKey.Confirm);
-                    Expect(_flow.Screen == FlowScreen.Play, "新しい世界が始まらない");
+                    if (_flow.Screen != FlowScreen.Play)
+                    {
+                        Fail("新しい世界が始まらない");
+                        Next(PilotPhase.Done);
+                        break;
+                    }
+
                     Next(PilotPhase.PoolWater);
                     break;
                 case PilotPhase.PoolWater:
@@ -195,7 +201,7 @@ namespace Game.App
 
             if (_phaseTicks > 60 * 60)
             {
-                Fail($"砂山が積めない（高さ {run.World.MaxSandHeight()}）");
+                Fail($"砂山が積めない（高さ {run.World.SandPileHeight()}）");
                 Next(PilotPhase.WaitResult);
                 return;
             }

@@ -282,6 +282,73 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void SandPileHeightIgnoresFallingGrains()
+        {
+            var world = Empty();
+            Floor(world);
+            for (var y = 1; y <= 5; y++)
+            {
+                world.SetGenerated(99, y, Material.Stone);
+                world.SetGenerated(100, y, Material.Sand);
+                world.SetGenerated(101, y, Material.Stone);
+            }
+
+            Assert.That(world.SandPileHeight(), Is.EqualTo(6), "床から続く止まった砂の一番上");
+
+            world.SetGenerated(100, 6, Material.Sand);
+            world.SetGenerated(100, 7, Material.Sand);
+            world.SetGenerated(100, 8, Material.Sand);
+            Assert.That(world.SandPileHeight(), Is.EqualTo(7), "両脇の石で止まる砂は数え、斜め下に落ちられる砂の柱は数えない");
+
+            world.SetGenerated(100, 50, Material.Sand);
+            world.SetGenerated(140, 120, Material.Sand);
+            Assert.That(world.SandPileHeight(), Is.EqualTo(7), "下に空気がある砂は数えない");
+
+            for (var y = 1; y <= 8; y++)
+            {
+                world.SetGenerated(59, y, Material.Stone);
+                world.SetGenerated(61, y, Material.Stone);
+            }
+
+            world.SetGenerated(60, 1, Material.Water);
+            world.SetGenerated(60, 2, Material.Sand);
+            world.SetGenerated(60, 3, Material.Stone);
+            world.SetGenerated(60, 4, Material.Sand);
+            world.SetGenerated(60, 5, Material.Sand);
+            world.SetGenerated(60, 6, Material.Sand);
+            world.SetGenerated(60, 7, Material.Sand);
+            world.SetGenerated(60, 8, Material.Wood);
+            Assert.That(world.SandPileHeight(), Is.EqualTo(8), "水や石をはさんでも続き、砂より上の物質は高さに数えない");
+        }
+
+        [Test]
+        public void SandGoalNeedsAPileNotAGrainInTheAir()
+        {
+            var config = new SandConfig();
+            var run = new SandRun(config, 2026);
+            var x = 0;
+            while (run.World.At(x, SandWorld.Height - 1) != Material.Air)
+            {
+                x++;
+            }
+
+            run.Paint(x, SandWorld.Height - 1, 0, Material.Sand);
+            Assert.That(run.World.At(x, SandWorld.Height - 1), Is.EqualTo(Material.Sand));
+            Assert.That(run.World.SandPileHeight(), Is.LessThan(config.SandGoalHeight));
+            Assert.That(run.Goal.SandPiled, Is.False, "宙に塗った砂粒では砂山にならない");
+            var before = run.World.SandPileHeight();
+            for (var i = 0; i < 150; i++)
+            {
+                run.Paint(x, SandWorld.Height - 1, 0, Material.Sand);
+                run.Step();
+                Assert.That(run.Goal.SandPiled, Is.False, $"流れ落ちる砂の柱では砂山にならない（{i} Tick）");
+            }
+
+            Assert.That(run.World.At(x, SandWorld.Height / 2), Is.EqualTo(Material.Sand), "途切れない砂の柱がある");
+            Assert.That(run.World.SandPileHeight(), Is.LessThanOrEqualTo(before), "柱の下の小さな山は初めの砂山より低い");
+        }
+
+        [Test]
         public void PaintOutsideAndRadiusValidation()
         {
             var world = Empty();

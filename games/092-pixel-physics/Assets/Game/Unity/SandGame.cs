@@ -233,14 +233,17 @@ namespace Game.Unity
             }
             else if (device is Mouse mouse)
             {
-                // 解放は画面に関係なく渡す（091 の教訓）。
-                ReadMouseButton(mouse.leftButton, 0, inputEvent);
-                ReadMouseButton(mouse.rightButton, 1, inputEvent);
-                if (mouse.position.ReadValueFromEvent(inputEvent, out var position))
+                // 位置はこのイベントの値を読む（Mouse.current はイベントを当てる前の値）。
+                var moved = mouse.position.ReadValueFromEvent(inputEvent, out var position);
+                var (x, y) = CellAt(moved ? position : mouse.position.ReadValue());
+                if (moved)
                 {
-                    var (x, y) = CellAt(position);
                     _flow.BrushPointer(inputEvent.time, x, y, 0, false, isMove: true);
                 }
+
+                // 解放は画面に関係なく渡す（091 の教訓）。
+                ReadMouseButton(mouse.leftButton, 0, x, y, inputEvent);
+                ReadMouseButton(mouse.rightButton, 1, x, y, inputEvent);
 
                 if (_flow.Screen == FlowScreen.Play &&
                     mouse.scroll.ReadValueFromEvent(inputEvent, out var scroll) && scroll.y != 0)
@@ -258,12 +261,10 @@ namespace Game.Unity
             }
         }
 
-        private void ReadMouseButton(ButtonControl control, int button, InputEventPtr inputEvent)
+        private void ReadMouseButton(ButtonControl control, int button, int x, int y, InputEventPtr inputEvent)
         {
             if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
             {
-                var position = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
-                var (x, y) = CellAt(position);
                 _flow.BrushPointer(inputEvent.time, x, y, button, value >= 0.5f);
             }
         }

@@ -230,6 +230,24 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PilotFailsWithoutExceptionWhenTheWorldDoesNotStart()
+        {
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), new MemorySaveStore(), 2026);
+            flow.Start(0);
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(time, FlowKey.Down, true, 1);
+            flow.Key(time, FlowKey.Down, false, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1), "カーソルを「あそびかた」に置く");
+
+            var pilot = new Pilot(flow);
+            Assert.DoesNotThrow(pilot.RunToEnd);
+            Assert.That(pilot.Done, Is.True);
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Member("新しい世界が始まらない"));
+        }
+
+        [Test]
         public void PlayabilitySeeds()
         {
             var failures = Playability.CheckSeeds(1, 30, new SandConfig());
