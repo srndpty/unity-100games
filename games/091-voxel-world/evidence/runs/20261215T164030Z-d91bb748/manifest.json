@@ -2,9 +2,9 @@
     "Product": "Chunkfield",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "7aaa0dd0592645a980989808e7b85e5b",
+    "BuildGuid": "d87bf7b36ad1499a91695ba12e3b45d9",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T16:00:41.5232645Z",
+    "CapturedAtUtc": "2026-12-15T16:40:29.4040746Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -28,7 +28,7 @@
         },
         {
             "Key": "mined",
-            "Value": "3"
+            "Value": "9"
         },
         {
             "Key": "placed",
@@ -36,7 +36,7 @@
         },
         {
             "Key": "worldHash",
-            "Value": "538b5ce3"
+            "Value": "3c75cfa3"
         },
         {
             "Key": "faces",
@@ -46,12 +46,12 @@
     "Shots": [
         {
             "File": "00-title.jpg",
-            "Sha256": "0cb40e4e560f2ad24ba11ba4f174382fa5a4dd1585c783da3183c9b55c57c09a",
+            "Sha256": "4cfc849c5eb5f93bcb24d1a2a6e2df76ae17ad006f4e043c80a8075af25597ec",
             "Note": "タイトル（世界の全景）"
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "2c805a4e9ad568adfd48c3c66476aad21f238cd2f9233133c2dc9a3e850fae12",
+            "Sha256": "00b55f719b462e7f739923581ad0326fa22e64f78ce3fe150c4d42114d0bbddd",
             "Note": "あそびかた"
         },
         {
@@ -61,28 +61,33 @@
         },
         {
             "File": "03-mine-down.jpg",
-            "Sha256": "dd079ee58c500767070be4b2c3e96b505d3940b85f40fd3a4c71549217bf44aa",
+            "Sha256": "07a32e78271908ace2c1f7faee0afca2bb170cf1b03ee3b67cb64a5c8fd69103",
             "Note": "真下を掘った穴"
         },
         {
             "File": "04-boundary-place.jpg",
-            "Sha256": "19eb8ff88e98c459e902dba8b1f0a0075b70118e1b836b861c7a58b881af2f0f",
+            "Sha256": "4df1444ebaf17bd48c9e551594ffc14c6ac639f8cbe7373040019c3d952b2f7b",
             "Note": "チャンク境界の列に置いて穴から出た"
         },
         {
             "File": "05-place-line.jpg",
-            "Sha256": "205c37a177426ffdfa62ae3df2ba834630ecde9e6a09bc06f0faa97b952be500",
+            "Sha256": "0af349ec26d3d11aa579afc4bc50706057c2eb7f1168d1534e6b529018cadc6f",
             "Note": "後ろへ歩きながら 20 個置いた"
         },
         {
             "File": "06-reloaded.jpg",
-            "Sha256": "3a6c75edcd03175ec188ce54f7e46357d87e13143f1ef6d19462d67abbe9be28",
+            "Sha256": "f95f87d3ddba6d6c279049b0704cb66cd99f18ac17f7344d86510363f4c52982",
             "Note": "保存して読み込み直した世界"
         },
         {
-            "File": "07-pause.jpg",
-            "Sha256": "3c6279018f2482afa93fd0271ac77b2e27d53e26228cb659032c210ec02a22a1",
-            "Note": "一時停止（保存メニュー）"
+            "File": "07-result.jpg",
+            "Sha256": "a683759d7b9db87a85c8fd834faa72952329c5b130d370248238f6facf7f07ec",
+            "Note": "6 種を掘って全ての目標を達成した結果"
+        },
+        {
+            "File": "08-pause.jpg",
+            "Sha256": "c596b47d1603da0d913a395cc50914e042956983e488c4a96d54dd9ed5031f34",
+            "Note": "続けて建築に戻って一時停止（保存メニュー）"
         }
     ]
 }
