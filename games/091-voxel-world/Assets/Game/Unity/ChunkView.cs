@@ -19,7 +19,7 @@ namespace Game.Unity
         public ChunkCoord Coord => new(chunkX, chunkY, chunkZ);
 
         /// <summary>今描いている面の数（テストと記録用）。</summary>
-        internal int FaceCount => mesh ? mesh.triangles.Length / 2 : 0;
+        internal int FaceCount => mesh ? mesh.triangles.Length / 6 : 0;
 
         internal void Configure(ChunkCoord coord, Material material)
         {

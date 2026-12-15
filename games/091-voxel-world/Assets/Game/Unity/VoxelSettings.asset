@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8167c9c4b47f3432e222722456448c51, type: 3}
+  m_Name: VoxelSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.VoxelSettings
+  rules:
+    WalkSpeed: 294
+    GroundAccel: 60
+    AirAccel: 18
+    GroundDecel: 70
+    AirDecel: 6
+    Gravity: 32
+    MaxFallSpeed: 2400
+    JumpSpeed: 620
+    JumpCutSpeed: 220
+    CoyoteTicks: 6
+    JumpBufferTicks: 6
+    ReachUnits: 24576
+    EditRepeatTicks: 10
+    PlaceGoalCount: 20
+  mouseSensitivity: 32
+  invertY: 0
+  fieldOfView: 75
+  volume: 0.2
+  firstSeed: 2026

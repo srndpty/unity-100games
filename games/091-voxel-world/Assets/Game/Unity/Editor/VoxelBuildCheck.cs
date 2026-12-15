@@ -60,7 +60,15 @@ namespace Game.Unity.Editor
         /// <summary>設定の規則で操縦役が通しを完走でき、目標が達成可能で、保存往復が同世界でなければ例外にする。</summary>
         internal static void Check(VoxelSettings settings)
         {
-            settings.Validate();
+            try
+            {
+                settings.Validate();
+            }
+            catch (Exception invalid) when (invalid is ArgumentException or InvalidOperationException)
+            {
+                throw new BuildFailedException("設定が不正です：" + invalid.Message);
+            }
+
             var flow = new VoxelFlow(settings.Rules, settings.Flow, new MemorySaveStore(), settings.FirstSeed);
             flow.Start(0);
             var pilot = new Pilot(flow);

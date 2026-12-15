@@ -3,7 +3,7 @@ using Game.Core;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Build;
+using UnityEditor.Build;
 
 namespace Game.Unity.Editor.Tests
 {

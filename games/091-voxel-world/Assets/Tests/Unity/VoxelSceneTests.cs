@@ -61,8 +61,11 @@ namespace Game.Unity.Tests
             // スポーンの列 x=32 はチャンク cx=1 と cx=2 の境界。真下を掘ると両側が変わる。
             var left = ChunkAt(game, new ChunkCoord(1, 0, 2));
             var right = ChunkAt(game, new ChunkCoord(2, 0, 2));
-            var leftBefore = left.FaceCount;
-            var rightBefore = right.FaceCount;
+            // 面の数は掘る場所によって変わらないことがあるので、頂点の並びで更新を確かめる。
+            var leftBefore = Vertices(left);
+            var rightBefore = Vertices(right);
+            Assert.That(leftBefore, Is.EqualTo(Expected(game, left.Coord)), "掘る前の左は Core と一致");
+            Assert.That(rightBefore, Is.EqualTo(Expected(game, right.Coord)), "掘る前の右は Core と一致");
             var time = game.Flow.TimeOf(game.Flow.Tick) + 0.001;
             game.Flow.Look(time, 0, 460);
             game.Flow.StepOneTick();
@@ -70,14 +73,35 @@ namespace Game.Unity.Tests
             game.Render();
             yield return null;
             Assert.That(game.Flow.Run.MinedCount, Is.EqualTo(1));
-            Assert.That(left.FaceCount, Is.Not.EqualTo(leftBefore), "左のチャンクも更新される");
-            Assert.That(right.FaceCount, Is.Not.EqualTo(rightBefore), "右のチャンクも更新される");
+            Assert.That(Vertices(left), Is.Not.EqualTo(leftBefore), "左のチャンクも更新される");
+            Assert.That(Vertices(right), Is.Not.EqualTo(rightBefore), "右のチャンクも更新される");
+            Assert.That(Vertices(left), Is.EqualTo(Expected(game, left.Coord)), "掘った後の左は Core と一致");
+            Assert.That(Vertices(right), Is.EqualTo(Expected(game, right.Coord)), "掘った後の右は Core と一致");
             Assert.That(
                 left.FaceCount,
                 Is.EqualTo(ChunkMesher.Build(game.Flow.Run.World, left.Coord).FaceCount));
             Assert.That(
                 right.FaceCount,
                 Is.EqualTo(ChunkMesher.Build(game.Flow.Run.World, right.Coord).FaceCount));
+        }
+
+        private static Vector3[] Vertices(ChunkView chunk) =>
+            chunk.GetComponent<MeshFilter>().sharedMesh.vertices;
+
+        private static Vector3[] Expected(VoxelGame game, ChunkCoord coord)
+        {
+            var data = ChunkMesher.Build(game.Flow.Run.World, coord);
+            var unit = (float)VoxelConfig.UnitsPerBlock;
+            var result = new Vector3[data.VertexCount];
+            for (var i = 0; i < result.Length; i++)
+            {
+                result[i] = new Vector3(
+                    data.Positions[i * 3] / unit,
+                    data.Positions[(i * 3) + 1] / unit,
+                    data.Positions[(i * 3) + 2] / unit);
+            }
+
+            return result;
         }
 
         [UnityTest]

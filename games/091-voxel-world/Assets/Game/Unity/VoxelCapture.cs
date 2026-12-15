@@ -33,6 +33,8 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
+            // 戻るとカーソルは「あそびかた」に残るので、操縦役が選ぶ「あたらしい世界」へ戻す。
+            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var shotAtPhase = new System.Collections.Generic.Dictionary<PilotPhase, (string Name, string Note)>
