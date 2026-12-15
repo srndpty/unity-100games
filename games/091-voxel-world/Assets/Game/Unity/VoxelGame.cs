@@ -223,10 +223,12 @@ namespace Game.Unity
             }
             else if (device is Mouse mouse)
             {
+                // ボタンの押下・解放は画面に関係なく渡す。一時停止の間に離したことが Flow に届かないと、
+                // 再開した後の最初の押下を「押したまま」とみなして捨ててしまう。
+                ReadKey(mouse.leftButton, FlowKey.Mine, 19, inputEvent);
+                ReadKey(mouse.rightButton, FlowKey.Place, 20, inputEvent);
                 if (flow.Screen == FlowScreen.Play)
                 {
-                    ReadKey(mouse.leftButton, FlowKey.Mine, 19, inputEvent);
-                    ReadKey(mouse.rightButton, FlowKey.Place, 20, inputEvent);
                     if (mouse.delta.ReadValueFromEvent(inputEvent, out var delta) && delta != Vector2.zero)
                     {
                         flow.Look(inputEvent.time, Mathf.RoundToInt(delta.x), Mathf.RoundToInt(delta.y));

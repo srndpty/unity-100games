@@ -345,7 +345,8 @@ namespace Game.App
                 {
                     if (!skipping && Screen == FlowScreen.Play && input.ScreenVersion == ScreenVersion && Run != null)
                     {
-                        var current = (int)Run.Selected;
+                        // 同じ Tick に何回回しても全て数える（保留した選択があればそれを基準にする）。
+                        var current = _pendingSelect != 0 ? _pendingSelect : (int)Run.Selected;
                         _pendingSelect = ((current - 1 + input.DeltaY + BlockTiles.KindCount) % BlockTiles.KindCount) + 1;
                     }
 

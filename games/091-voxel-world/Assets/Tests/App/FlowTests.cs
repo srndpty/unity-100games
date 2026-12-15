@@ -159,6 +159,30 @@ namespace Game.App.Tests
             Assert.That(flow.Run.Selected, Is.EqualTo(BlockKind.Log));
         }
 
+        /// <summary>同じ Tick に届いたホイールは全て数える（最後の 1 回だけにしない）。</summary>
+        [Test]
+        public void WheelEventsInOneTickAccumulate()
+        {
+            var flow = PlayingFlow();
+            Assert.That(flow.Run!.Selected, Is.EqualTo(BlockKind.Grass));
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Wheel(time, 1);
+            flow.Wheel(time + 0.001, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Run.Selected, Is.EqualTo(BlockKind.Stone), "2 回回すと 2 つ先");
+
+            time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Wheel(time, 1);
+            flow.Wheel(time + 0.001, -1);
+            flow.StepOneTick();
+            Assert.That(flow.Run.Selected, Is.EqualTo(BlockKind.Stone), "前後に 1 回ずつ回すと元のまま");
+
+            time = flow.TimeOf(flow.Tick) + 0.001;
+            for (var i = 0; i < 5; i++) { flow.Wheel(time + (i * 0.001), -1); }
+            flow.StepOneTick();
+            Assert.That(flow.Run.Selected, Is.EqualTo(BlockKind.Log), "先頭をまたいで 5 つ前（石 → 土 → 草 → 砂 → 葉 → 原木）");
+        }
+
         [Test]
         public void FrameSplitDoesNotChangeOutcome()
         {

@@ -233,6 +233,56 @@ namespace Game.Unity.Tests
             }
         }
 
+        /// <summary>
+        /// 実際のマウス：左ボタンを押したまま一時停止し、停止中に離してキーボードで再開すると、
+        /// 再開した後の最初の押下で掘れる（停止中の解放が Flow に届く）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator MouseReleaseWhilePausedLetsNextPressMine()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Find(manual: false);
+                game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+                game.Manual = false;
+                game.OnApplicationFocus(true);
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+                yield return WaitFor(() => game.Flow.Run.PlayerGrounded);
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(0, -460) });
+                yield return WaitFor(() => game.Flow.Run.Pitch < -9000);
+                Assert.That(game.Flow.Run.TryTarget(out _), Is.True, "足元を狙っている");
+
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                yield return WaitFor(() => game.Flow.Run.MinedCount == 1);
+                Assert.That(game.Flow.Run.MinedCount, Is.EqualTo(1), "押すと掘る");
+
+                yield return keyboard.Tap(Key.Escape);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+                yield return WaitFor(() => game.Flow.Run.PlayerGrounded && game.Flow.Run.TryTarget(out _));
+
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                yield return WaitFor(() => game.Flow.Run.MinedCount == 2);
+                Assert.That(game.Flow.Run.MinedCount, Is.EqualTo(2), "停止中に離したので、再開後の最初の押下で掘る");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                yield return null;
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
         [UnityTest]
         public IEnumerator TitleAfterPlayingShowsMenu()
         {
