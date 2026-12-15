@@ -48,15 +48,20 @@ namespace Game.App
     /// <summary>操縦役の照合用に、遊びの Tick ごとに残す記録。</summary>
     public readonly struct TickRecord
     {
-        public TickRecord(long tick, int paintedCells, uint hash)
+        public TickRecord(long tick, int brushApplied, int paintedCells, uint hash)
         {
             Tick = tick;
+            BrushApplied = brushApplied;
             PaintedCells = paintedCells;
             Hash = hash;
         }
 
         public long Tick { get; }
 
+        /// <summary>その Tick にブラシを当てた回数（押下と押したままの塗り）。変わったセルの数とは別。</summary>
+        public int BrushApplied { get; }
+
+        /// <summary>その Tick のブラシで変わったセルの数。</summary>
         public int PaintedCells { get; }
 
         public uint Hash { get; }
@@ -95,6 +100,7 @@ namespace Game.App
         private int _pointerX;
         private int _pointerY;
         private int _paintedThisTick;
+        private int _brushAppliedThisTick;
         private long _inputSeq;
 
         public SandFlow(SandConfig config, FlowSettings settings, ISaveStore store, int firstSeed)
@@ -250,6 +256,7 @@ namespace Game.App
         public void StepOneTick()
         {
             _paintedThisTick = 0;
+            _brushAppliedThisTick = 0;
             var tickEnd = TimeOf(_tick + 1);
             while (_queue.Count > 0 && _queue[0].Time < tickEnd)
             {
@@ -275,7 +282,7 @@ namespace Game.App
                     }
                 }
 
-                _records.Add(new TickRecord(Run.World.Tick, _paintedThisTick, Run.Hash()));
+                _records.Add(new TickRecord(Run.World.Tick, _brushAppliedThisTick, _paintedThisTick, Run.Hash()));
                 if (_goalWaitTicks > 0)
                 {
                     _goalWaitTicks--;
@@ -462,7 +469,12 @@ namespace Game.App
             }
             else
             {
-                _menuHeldBit = bit;
+                // 長押しのリピートを持つのは上下のキーだけ。他のキーの押下・解放でリピートの持ち主を替えない。
+                if (input.Key is FlowKey.Up or FlowKey.Down)
+                {
+                    _menuHeldBit = bit;
+                }
+
                 ApplyMenuKey(input.Key);
             }
         }
@@ -703,6 +715,7 @@ namespace Game.App
                 return;
             }
 
+            _brushAppliedThisTick++;
             var material = _activeButton == 1 ? Material.Air : Selected;
             var wasAll = Run.Goal.All;
             var changed = Run.Paint(_pointerX, _pointerY, BrushRadius, material);

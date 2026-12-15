@@ -280,6 +280,88 @@ namespace Game.App.Tests
             Assert.That(flow.Run.World.EditedCells, Is.EqualTo(edited), "両方離すと止まる");
         }
 
+        [Test]
+        public void RecordsCountBrushApplicationsSeparatelyFromChangedCells()
+        {
+            var flow = PlayingFlow();
+            flow.BrushPointer(In(flow), 128, 130, 0, true);
+            flow.BrushPointer(In(flow, 0.002), 128, 130, 0, false);
+            flow.BrushPointer(In(flow, 0.003), 128, 130, 0, true);
+            flow.BrushPointer(In(flow, 0.004), 128, 130, 0, false);
+            flow.BrushPointer(In(flow, 0.005), 60, 130, 0, true);
+            flow.BrushPointer(In(flow, 0.006), 60, 130, 0, false);
+            flow.StepOneTick();
+            var record = flow.Records[flow.Records.Count - 1];
+            Assert.That(record.BrushApplied, Is.EqualTo(3), "当てた回数は 3");
+            Assert.That(record.PaintedCells, Is.GreaterThan(0));
+
+            flow.Key(In(flow), FlowKey.Digit5, true, 9);
+            flow.Key(In(flow, 0.002), FlowKey.Digit5, false, 9);
+            flow.StepOneTick();
+            flow.BrushPointer(In(flow), 200, 130, 0, true);
+            flow.StepOneTick();
+            flow.BrushPointer(In(flow), 200, 130, 0, false);
+            flow.BrushPointer(In(flow, 0.002), 200, 130, 0, true);
+            flow.BrushPointer(In(flow, 0.003), 200, 130, 0, false);
+            flow.StepOneTick();
+            record = flow.Records[flow.Records.Count - 1];
+            Assert.That(record.BrushApplied, Is.EqualTo(1), "置いた石の上に塗り重ねても当てた回数に数える");
+            Assert.That(record.PaintedCells, Is.Zero, "変わったセルは 0");
+        }
+
+        [Test]
+        public void UnrelatedKeysDoNotChangeTheMenuRepeat()
+        {
+            var held = PausedFlow();
+            var withQ = PausedFlow();
+            Press(held, FlowKey.Down, true, 3);
+            Press(withQ, FlowKey.Down, true, 3);
+            for (var i = 0; i < 40; i++)
+            {
+                if (i == 20)
+                {
+                    Press(withQ, FlowKey.BrushSmaller, true, 13);
+                }
+
+                if (i == 25)
+                {
+                    Press(withQ, FlowKey.BrushSmaller, false, 13);
+                }
+
+                held.StepOneTick();
+                withQ.StepOneTick();
+                Assert.That(withQ.Cursor, Is.EqualTo(held.Cursor), $"{i} Tick 目：Q を押して離しても Down のリピートは続く");
+            }
+
+            var flow = PausedFlow();
+            Press(flow, FlowKey.Down, true, 3);
+            flow.StepOneTick();
+            Press(flow, FlowKey.BrushSmaller, true, 13);
+            flow.StepOneTick();
+            Press(flow, FlowKey.Down, false, 3);
+            flow.StepOneTick();
+            var cursor = flow.Cursor;
+            for (var i = 0; i < 40; i++)
+            {
+                flow.StepOneTick();
+            }
+
+            Assert.That(flow.Cursor, Is.EqualTo(cursor), "Down を離せば Q を押したままでもリピートしない");
+        }
+
+        private static SandFlow PausedFlow()
+        {
+            var flow = PlayingFlow();
+            Press(flow, FlowKey.Back, true, 7);
+            Press(flow, FlowKey.Back, false, 7, 0.002);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            return flow;
+        }
+
+        private static void Press(SandFlow flow, FlowKey key, bool down, int source, double offset = 0.001) =>
+            flow.Key(In(flow, offset), key, down, source);
+
         private static uint Untouched(SandFlow flow)
         {
             var run = new SandRun(new SandConfig(), flow.Run!.World.Seed);
@@ -417,6 +499,65 @@ namespace Game.App.Tests
             pilot.RunToEnd();
             Assert.That(pilot.Finish(), Is.False);
             Assert.That(pilot.Failures, Has.Some.StartsWith("操縦役の外で Tick が進んだ"));
+        }
+
+        [Test]
+        public void FailedAutoSaveFailsThePilotEvenIfLaterSavesWork()
+        {
+            var store = new FailFirstWriteStore();
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), store, 2026);
+            flow.Start(0);
+            var pilot = new Pilot(flow);
+            pilot.RunToEnd();
+            Assert.That(store.Writes, Is.GreaterThan(1), "自動保存の後に手動保存もした");
+            Assert.That(flow.HasSave, Is.True, "手動保存は成功した");
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Member("達成時の自動保存がない"));
+        }
+
+        [Test]
+        public void BrushInputsOutsideThePilotAreDetected()
+        {
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), new MemorySaveStore(), 2026);
+            flow.Start(0);
+            var pilot = new Pilot(flow);
+            while (pilot.Phase != Pilot.PilotPhase.BurnWood)
+            {
+                pilot.Step();
+            }
+
+            pilot.Step();
+            var time = flow.TimeOf(flow.Tick) + 0.0005;
+            flow.BrushPointer(time, 20, 130, 0, true);
+            flow.BrushPointer(time, 20, 130, 0, false);
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Some.StartsWith("送ったブラシの操作が当たらない"));
+        }
+
+        /// <summary>最初の書き込みだけ失敗する保存領域。</summary>
+        private sealed class FailFirstWriteStore : ISaveStore
+        {
+            private readonly MemorySaveStore _inner = new();
+
+            public int Writes { get; private set; }
+
+            public SaveReadStatus TryRead(out string content, out string failure) =>
+                _inner.TryRead(out content, out failure);
+
+            public bool TryWrite(string content, out string failure)
+            {
+                Writes++;
+                if (Writes == 1)
+                {
+                    failure = "書き込めません（テスト）";
+                    return false;
+                }
+
+                return _inner.TryWrite(content, out failure);
+            }
+
+            public bool TryDelete(out string failure) => _inner.TryDelete(out failure);
         }
 
         [Test]

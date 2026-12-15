@@ -119,6 +119,9 @@ namespace Game.App
                 case PilotPhase.WaitResult:
                     if (_flow.Screen == FlowScreen.Result)
                     {
+                        // セーブのないタイトルから始めたので、ここで保存があれば達成時の自動保存が成功した。
+                        // 後の手動保存で上書きされる前に確かめる。
+                        Expect(_flow.HasSave, "達成時の自動保存がない");
                         Next(PilotPhase.ContinueAndSave);
                     }
                     else if (_phaseTicks > 600)
@@ -338,7 +341,8 @@ namespace Game.App
             var before = _flow.Records.Count;
             _flow.StepOneTick();
             _steps++;
-            if (wasPlay && _flow.Screen == FlowScreen.Play)
+            // 結果へ移る Tick も、移る前に記録を残すので照合する（一時停止へ移る Tick は記録を残さない）。
+            if (wasPlay && _flow.Screen is FlowScreen.Play or FlowScreen.Result)
             {
                 if (_flow.Records.Count != before + 1)
                 {
@@ -349,7 +353,12 @@ namespace Game.App
                     var record = _flow.Records[_flow.Records.Count - 1];
                     Expect(record.Tick == _flow.Run!.World.Tick, "記録の Tick が世界と合わない");
                     Expect(record.Hash == _flow.Run.Hash(), "記録のハッシュが世界と合わない");
-                    Expect(_pendingPaints == 0 || record.PaintedCells > 0, $"送ったブラシが塗らない（{Phase}・{_phaseTicks}）");
+                    // 送ったブラシの操作が全て当たったか（数で照合）と、何かが変わったかは分けて見る。
+                    // 塗り重ねでは当たっても変わらないことがあるので、変化は 1 セル以上だけを求める。
+                    Expect(
+                        record.BrushApplied == _pendingPaints,
+                        $"送ったブラシの操作が当たらない（送った {_pendingPaints}・当たった {record.BrushApplied}、{Phase}・{_phaseTicks}）");
+                    Expect(_pendingPaints == 0 || record.PaintedCells > 0, $"送ったブラシが何も変えない（{Phase}・{_phaseTicks}）");
                 }
 
                 Expect(_pendingSelect == null || _flow.Selected == _pendingSelect, "選んだ物質に替わらない");
