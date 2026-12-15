@@ -6,6 +6,7 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -67,7 +68,7 @@ namespace Game.Unity.Tests
             Assert.That(leftBefore, Is.EqualTo(Expected(game.Flow.Run.World, left.Coord)), "掘る前の左は Core と一致");
             Assert.That(rightBefore, Is.EqualTo(Expected(game.Flow.Run.World, right.Coord)), "掘る前の右は Core と一致");
             var time = game.Flow.TimeOf(game.Flow.Tick) + 0.001;
-            game.Flow.Look(time, 0, 460);
+            game.Flow.Look(time, 0, -460);
             game.Flow.StepOneTick();
             Tap(game, FlowKey.Mine);
             game.Render();
@@ -119,7 +120,8 @@ namespace Game.Unity.Tests
             yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
             yield return WaitFor(() => game.Flow.Run.PlayerGrounded);
-            game.Flow.Run.PlayerPosition(out _, out _, out var startZ);
+            game.Flow.Run.PlayerPosition(out var startX, out _, out var startZ);
+            var cameraForward = Camera.main.transform.forward;
             keyboard.Hold(Key.W);
             yield return WaitFor(() =>
             {
@@ -127,8 +129,12 @@ namespace Game.Unity.Tests
                 return Math.Abs(z - startZ) > VoxelConfig.UnitsPerBlock / 2;
             });
             keyboard.Hold();
-            game.Flow.Run.PlayerPosition(out _, out _, out var walkedZ);
+            game.Flow.Run.PlayerPosition(out var walkedX, out _, out var walkedZ);
             Assert.That(Math.Abs(walkedZ - startZ), Is.GreaterThan(VoxelConfig.UnitsPerBlock / 2), "W で歩く");
+            Assert.That(
+                ((walkedX - startX) * cameraForward.x) + ((walkedZ - startZ) * cameraForward.z),
+                Is.GreaterThan(0),
+                "W で画面の奥（カメラの前方）へ進む");
 
             yield return keyboard.Tap(Key.Escape);
             yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
@@ -140,6 +146,90 @@ namespace Game.Unity.Tests
             yield return keyboard.Tap(Key.Enter);
             yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        /// <summary>
+        /// カメラの前方は Core の視線と一致し、画面中央のレイは照準の枠のブロックを通る（いろいろな向きで）。
+        /// 枠の角は Core が返したブロックの位置にある。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CameraAndTargetBoxFollowTheCoreRay()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            for (var i = 0; i < 180 && !game.Flow.Run.PlayerGrounded; i++)
+            {
+                game.Flow.StepOneTick();
+            }
+
+            var camera = Camera.main;
+            var box = Object.FindAnyObjectByType<LineRenderer>(FindObjectsInactive.Include);
+            var targeted = 0;
+            foreach (var (dx, dy) in new[] { (0, -300), (400, -100), (-900, -80), (1500, -250), (300, 200), (0, -460) })
+            {
+                game.Flow.Look(game.Flow.TimeOf(game.Flow.Tick) + 0.001, dx, dy);
+                game.Flow.StepOneTick();
+                game.Render();
+                var run = game.Flow.Run;
+                run.LookDirection(out var lx, out var ly, out var lz);
+                var look = new Vector3(lx, ly, lz).normalized;
+                Assert.That(Vector3.Dot(camera.transform.forward, look), Is.GreaterThan(0.9999f), $"視線 ({dx},{dy})");
+                if (!run.TryTarget(out var hit))
+                {
+                    Assert.That(box.gameObject.activeSelf, Is.False, $"照準なしなら枠を出さない ({dx},{dy})");
+                    continue;
+                }
+
+                targeted++;
+                var block = new Bounds(new Vector3(hit.X + 0.5f, hit.Y + 0.5f, hit.Z + 0.5f), Vector3.one * 1.01f);
+                Assert.That(block.IntersectRay(camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0))), Is.True,
+                    $"画面中央のレイが照準のブロック ({hit.X},{hit.Y},{hit.Z}) を通る ({dx},{dy})");
+                Assert.That(box.gameObject.activeSelf, Is.True);
+                Assert.That(Vector3.Distance(box.GetPosition(0), new Vector3(hit.X, hit.Y, hit.Z)), Is.LessThan(0.01f),
+                    $"枠の角が照準のブロックにある ({dx},{dy})");
+            }
+
+            Assert.That(targeted, Is.GreaterThanOrEqualTo(3), "照準のある向きを確かめた");
+        }
+
+        /// <summary>実際のマウス：上へ動かすと上を向き、ホイールを奥へ回すと前のブロック、手前へ回すと次のブロック。</summary>
+        [UnityTest]
+        public IEnumerator MouseLooksUpAndWheelSelectsInScreenOrder()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Find(manual: false);
+                game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+                game.Manual = false;
+                game.OnApplicationFocus(true);
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+                Assert.That(game.Flow.Run.Selected, Is.EqualTo(BlockKind.Grass));
+
+                var pitch = game.Flow.Run.Pitch;
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(0, 30) });
+                yield return WaitFor(() => game.Flow.Run.Pitch != pitch);
+                Assert.That(game.Flow.Run.Pitch, Is.GreaterThan(pitch), "マウスを上へ動かすと上を向く");
+
+                InputSystem.QueueStateEvent(mouse, new MouseState { scroll = new Vector2(0, 120) });
+                yield return WaitFor(() => game.Flow.Run.Selected != BlockKind.Grass);
+                Assert.That(game.Flow.Run.Selected, Is.EqualTo(BlockKind.Sand), "奥へ回すと前（左）へ。先頭からは末尾へ回る");
+
+                InputSystem.QueueStateEvent(mouse, new MouseState { scroll = new Vector2(0, -120) });
+                yield return WaitFor(() => game.Flow.Run.Selected != BlockKind.Sand);
+                Assert.That(game.Flow.Run.Selected, Is.EqualTo(BlockKind.Grass), "手前へ回すと次（右）へ");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
         }
 
         [UnityTest]
@@ -159,7 +249,7 @@ namespace Game.Unity.Tests
             }
 
             // 足元を掘って、タイトルの世界と違う世界にしてから戻る。
-            game.Flow.Look(game.Flow.TimeOf(game.Flow.Tick) + 0.001, 0, 460);
+            game.Flow.Look(game.Flow.TimeOf(game.Flow.Tick) + 0.001, 0, -460);
             game.Flow.StepOneTick();
             Tap(game, FlowKey.Mine);
             Assert.That(game.Flow.Run.MinedCount, Is.EqualTo(1));

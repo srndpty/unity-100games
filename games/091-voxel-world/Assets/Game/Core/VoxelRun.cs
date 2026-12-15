@@ -173,7 +173,10 @@ namespace Game.Core
 
         public long Tick { get; private set; }
 
-        /// <summary>視点の向き（角度単位）。0 は -Z（北）、右回りに増える。</summary>
+        /// <summary>
+        /// 視点の向き（角度単位）。0 は +Z、右回り（+X の側）に増える。描画する Unity と同じ左手系
+        /// （前 +Z・右 +X・上 +Y）にして、視線・移動・照準とカメラが同じ向きになるようにする。
+        /// </summary>
         public int Yaw { get; private set; }
 
         /// <summary>視点の上下（角度単位）。上を向くのが正、±90° 未満。</summary>
@@ -259,7 +262,7 @@ namespace Game.Core
             var cosPitch = Trig.Cos(Pitch);
             x = (Trig.Sin(Yaw) * cosPitch) / Trig.One;
             y = Trig.Sin(Pitch);
-            z = (-Trig.Cos(Yaw) * cosPitch) / Trig.One;
+            z = (Trig.Cos(Yaw) * cosPitch) / Trig.One;
         }
 
         public void Step(VoxelInput input)
@@ -516,9 +519,9 @@ namespace Game.Core
         {
             // 望む水平速度（視点の向きに合わせる）。斜めは速くならないよう縮める。
             var forwardX = Trig.Sin(Yaw);
-            var forwardZ = -Trig.Cos(Yaw);
+            var forwardZ = Trig.Cos(Yaw);
             var rightX = Trig.Cos(Yaw);
-            var rightZ = Trig.Sin(Yaw);
+            var rightZ = -Trig.Sin(Yaw);
             var wishX = (rightX * input.Strafe) + (forwardX * input.Forward);
             var wishZ = (rightZ * input.Strafe) + (forwardZ * input.Forward);
             if (input.Strafe != 0 && input.Forward != 0)

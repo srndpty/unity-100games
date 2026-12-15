@@ -234,7 +234,8 @@ namespace Game.Unity
 
                     if (mouse.scroll.ReadValueFromEvent(inputEvent, out var scroll) && scroll.y != 0)
                     {
-                        flow.Wheel(inputEvent.time, scroll.y > 0 ? 1 : -1);
+                        // 奥へ回すと前（左）のブロック、手前へ回すと次（右）のブロック。
+                        flow.Wheel(inputEvent.time, scroll.y > 0 ? -1 : 1);
                     }
                 }
             }
@@ -377,7 +378,7 @@ namespace Game.Unity
             run.PlayerPosition(out var x, out var y, out var z);
             var unit = (float)VoxelConfig.UnitsPerBlock;
             var eye = new Vector3(x / unit, (y + PlayerBody.EyeHeight) / unit, z / unit);
-            // Yaw 0 は -Z（北）、増えると右を向く。Pitch は正で上。
+            // Core は Unity と同じ左手系：Yaw 0 は +Z、増えると右（+X）を向く。Pitch は正で上。
             var yawDegrees = run.Yaw * 360f / 65536f;
             var pitchDegrees = run.Pitch * 360f / 65536f;
             view.transform.SetPositionAndRotation(eye, Quaternion.Euler(-pitchDegrees, yawDegrees, 0f));

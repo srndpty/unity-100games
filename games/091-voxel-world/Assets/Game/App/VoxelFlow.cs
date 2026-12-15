@@ -330,7 +330,8 @@ namespace Game.App
                     if (!skipping && Screen == FlowScreen.Play && input.ScreenVersion == ScreenVersion)
                     {
                         _pendingYaw += input.DeltaX * Settings.MouseSensitivity;
-                        _pendingPitch += (Settings.InvertY ? input.DeltaY : -input.DeltaY) * Settings.MouseSensitivity;
+                        // マウスを上へ動かす（DeltaY が正）と上を向く。InvertY で逆にする。
+                        _pendingPitch += (Settings.InvertY ? -input.DeltaY : input.DeltaY) * Settings.MouseSensitivity;
                     }
 
                     continue;

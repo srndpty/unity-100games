@@ -141,6 +141,12 @@ namespace Game.App.Tests
             flow.Look(time, 100, 0);
             flow.StepOneTick();
             Assert.That(flow.Run.Yaw, Is.EqualTo(yaw + (100 * flow.Settings.MouseSensitivity)));
+            // マウスを上へ動かす（DeltaY が正）と上を向く。
+            var pitch = flow.Run.Pitch;
+            time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Look(time, 0, 20);
+            flow.StepOneTick();
+            Assert.That(flow.Run.Pitch, Is.EqualTo(pitch + (20 * flow.Settings.MouseSensitivity)), "上へ動かすと上を向く");
             time = flow.TimeOf(flow.Tick) + 0.001;
             flow.Wheel(time, 1);
             flow.StepOneTick();

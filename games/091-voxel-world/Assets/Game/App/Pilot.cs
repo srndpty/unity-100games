@@ -124,7 +124,7 @@ namespace Game.App
 
                     break;
                 case PilotPhase.LookDown:
-                    _flow.Look(time, 0, 460);
+                    _flow.Look(time, 0, -460); // マウスを下へ動かして真下を向く
                     Advance();
                     Next(PilotPhase.MineDown);
                     break;
@@ -184,7 +184,7 @@ namespace Game.App
                         Tap(_flow.TimeOf(_flow.Tick) + 0.001, FlowKey.Digit4);
                         Advance();
                         time = _flow.TimeOf(_flow.Tick) + 0.001;
-                        _flow.Look(time, 0, -230);
+                        _flow.Look(time, 0, 230); // 少し上げて斜め前の足元を見る
                         _flow.Key(time, FlowKey.Down, true);
                         _lastPlaced = run.PlacedCount;
                         _sinceLastPlace = 0;

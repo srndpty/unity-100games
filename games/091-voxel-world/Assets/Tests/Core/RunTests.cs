@@ -39,8 +39,8 @@ namespace Game.Core.Tests
             }
 
             run.PlayerPosition(out var x, out _, out var z);
-            // 既定の向きは北（-Z）。1 秒で約 4 m 進む（地形の段差で多少変わる）。
-            Assert.That(startZ - z, Is.InRange(2 * VoxelConfig.UnitsPerBlock, 6 * VoxelConfig.UnitsPerBlock));
+            // 既定の向きは +Z。1 秒で約 4 m 進む（地形の段差で多少変わる）。
+            Assert.That(z - startZ, Is.InRange(2 * VoxelConfig.UnitsPerBlock, 6 * VoxelConfig.UnitsPerBlock));
             Assert.That(Math.Abs(x - startX), Is.LessThan(VoxelConfig.UnitsPerBlock));
             var stoppedZ = z;
             for (var i = 0; i < 60; i++)
@@ -50,6 +50,46 @@ namespace Game.Core.Tests
 
             run.PlayerPosition(out _, out _, out var afterZ);
             Assert.That(Math.Abs(afterZ - stoppedZ), Is.LessThan(VoxelConfig.UnitsPerBlock));
+        }
+
+        /// <summary>
+        /// 向きは描画する Unity と同じ左手系：Yaw 0 で +Z、Yaw を増やすと +X（右）へ回る。
+        /// 前へ歩くと視線の水平の向きへ、右へ歩くと Unity の右（Cross(上, 前)）へ進む。
+        /// </summary>
+        [TestCase(0)]
+        [TestCase(4096)]
+        [TestCase(8192)]
+        [TestCase(-5000)]
+        public void DirectionsMatchUnityLeftHandedAxes(int yaw)
+        {
+            var run = SettledRun();
+            run.Step(Input(yawDelta: yaw - run.Yaw));
+            run.LookDirection(out var lookX, out _, out var lookZ);
+            if (yaw == 0)
+            {
+                Assert.That((lookX, lookZ), Is.EqualTo((0, Trig.One)), "Yaw 0 は +Z");
+            }
+
+            var forward = Walk(run.Clone(), forward: 1, strafe: 0);
+            var right = Walk(run.Clone(), forward: 0, strafe: 1);
+            // 進んだ向きと視線の水平成分が同じ向き（内積が正で、外積がほぼ 0）。
+            Assert.That((forward.X * (long)lookX) + (forward.Z * (long)lookZ), Is.GreaterThan(0), "前");
+            Assert.That(Math.Abs((forward.X * (long)lookZ) - (forward.Z * (long)lookX)),
+                Is.LessThan(Math.Abs((forward.X * (long)lookX) + (forward.Z * (long)lookZ)) / 20), "前は視線の向き");
+            // Unity の右 = Cross(上, 前) = (前.z, 0, -前.x)。
+            Assert.That((right.X * (long)lookZ) - (right.Z * (long)lookX), Is.GreaterThan(0), "右");
+        }
+
+        private static (int X, int Z) Walk(VoxelRun run, int forward, int strafe)
+        {
+            run.PlayerPosition(out var startX, out _, out var startZ);
+            for (var i = 0; i < 20; i++)
+            {
+                run.Step(Input(forward: forward, strafe: strafe));
+            }
+
+            run.PlayerPosition(out var x, out _, out var z);
+            return (x - startX, z - startZ);
         }
 
         [Test]
