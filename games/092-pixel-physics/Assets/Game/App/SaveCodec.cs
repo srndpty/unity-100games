@@ -161,8 +161,23 @@ namespace Game.App
             }
 
             var life = new short[SandWorld.CellCount];
-            if (!TryParseLives(livesText, cells, life, out reason))
+            if (!TryParseLives(livesText, cells, life, out reason) ||
+                !CheckLives(cells, life, config, out reason))
             {
+                return false;
+            }
+
+            // 初めの木の数は同じシードの初期地形から決まる。木の目標はその数を燃やしたら達成する（達成は保持する）。
+            var generated = TerrainGenerator.Generate(config, seed);
+            if (initialWood != generated.CountOf(Material.Wood))
+            {
+                reason = "初めの木の数が地形と合いません。";
+                return false;
+            }
+
+            if (goal.WoodBurned != (initialWood > 0 && burned >= initialWood))
+            {
+                reason = "木の目標と燃えた木の数が合いません。";
                 return false;
             }
 
@@ -193,7 +208,7 @@ namespace Game.App
                     !TryStrictInt(pair[0], out var value) ||
                     !TryStrictInt(pair[1], out var length) ||
                     value < 0 || value > (int)Material.Stone ||
-                    length < 1 || position + length > cells.Length)
+                    length < 1 || length > cells.Length - position)
                 {
                     reason = "セルの記録が壊れています。";
                     return false;
@@ -239,6 +254,26 @@ namespace Game.App
 
                 previous = index;
                 life[index] = (short)value;
+            }
+
+            return true;
+        }
+
+        /// <summary>火には 1 以上・設定の最大以下の寿命があり、火以外の寿命は 0。</summary>
+        private static bool CheckLives(byte[] cells, short[] life, SandConfig config, out string reason)
+        {
+            reason = string.Empty;
+            var max = config.MaxFireLife;
+            for (var i = 0; i < cells.Length; i++)
+            {
+                var ok = cells[i] == (byte)Material.Fire
+                    ? life[i] >= 1 && life[i] <= max
+                    : life[i] == 0;
+                if (!ok)
+                {
+                    reason = "火の寿命の記録が壊れています。";
+                    return false;
+                }
             }
 
             return true;

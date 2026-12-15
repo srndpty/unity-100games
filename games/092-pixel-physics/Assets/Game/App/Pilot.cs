@@ -23,8 +23,12 @@ namespace Game.App
 
         private readonly SandFlow _flow;
         private readonly List<string> _failures = new();
+        private readonly long _startTick;
         private int _phaseTicks;
         private long _recordsAtSave;
+        private long _steps;
+        private int _pendingPaints;
+        private Material? _pendingSelect;
 
         public Pilot(SandFlow flow)
         {
@@ -33,6 +37,8 @@ namespace Game.App
             {
                 throw new InvalidOperationException("操縦役はセーブのないタイトルから始める。");
             }
+
+            _startTick = flow.Tick;
         }
 
         public PilotPhase Phase { get; private set; } = PilotPhase.StartNewWorld;
@@ -57,8 +63,22 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 最後まで操縦して、目標を達成し、Flow の Tick を操縦役だけが進めたか。
+        /// 途中（目標を達成しただけで、結果・保存・再読込の前）で呼んでも失敗にする。
+        /// </summary>
         public bool Finish()
         {
+            if (!Done)
+            {
+                _failures.Add("操縦が完了していない");
+            }
+
+            if (_flow.Tick - _startTick != _steps)
+            {
+                _failures.Add($"操縦役の外で Tick が進んだ（操縦 {_steps}・Flow {_flow.Tick - _startTick}）");
+            }
+
             if (_flow.Run == null)
             {
                 _failures.Add("世界がない");
@@ -108,7 +128,7 @@ namespace Game.App
                     }
                     else
                     {
-                        _flow.StepOneTick();
+                        StepAndCheck();
                     }
 
                     break;
@@ -140,8 +160,13 @@ namespace Game.App
             // 水の器の上から水を注ぐ。器の位置は既存の水の重心から探す。
             Select(Material.Water);
             var (x, y) = FindMaterialCenter(Material.Water);
-            PointerPaint(x, y + 30);
-            _flow.StepOneTick();
+            var top = Math.Min(y + 30, SandWorld.Height - 1);
+            if (_flow.Run!.World.At(x, top) == Material.Air)
+            {
+                // 注ぐ位置がまだ水で満ちている Tick は塗らない（塗っても変わらない操作は送らない）。
+                PointerPaint(x, top);
+            }
+            StepAndCheck();
         }
 
         private void BurnWood()
@@ -186,7 +211,7 @@ namespace Game.App
                 }
             }
 
-            _flow.StepOneTick();
+            StepAndCheck();
         }
 
         private void PileSand()
@@ -209,7 +234,7 @@ namespace Game.App
             Select(Material.Sand);
             var (x, _) = FindMaterialCenter(Material.Sand);
             PointerPaint(x, SandWorld.Height - 10);
-            _flow.StepOneTick();
+            StepAndCheck();
         }
 
         private void ContinueAndSave()
@@ -292,6 +317,7 @@ namespace Game.App
 
             var key = (FlowKey)((int)FlowKey.Digit1 + (int)material - 1);
             Tap(key, advance: false);
+            _pendingSelect = material;
         }
 
         private void PointerPaint(int x, int y)
@@ -299,6 +325,38 @@ namespace Game.App
             var time = _flow.TimeOf(_flow.Tick) + 0.001;
             _flow.BrushPointer(time, x, Math.Min(y, SandWorld.Height - 1), 0, true);
             _flow.BrushPointer(time, x, Math.Min(y, SandWorld.Height - 1), 0, false);
+            _pendingPaints++;
+        }
+
+        /// <summary>
+        /// 1 Tick 進め、遊ぶ Tick なら記録が 1 件増えたこと・記録の Tick が世界と合うこと・
+        /// 送ったブラシが塗ったこと・選んだ物質に替わったことを照合する。
+        /// </summary>
+        private void StepAndCheck()
+        {
+            var wasPlay = _flow.Screen == FlowScreen.Play;
+            var before = _flow.Records.Count;
+            _flow.StepOneTick();
+            _steps++;
+            if (wasPlay && _flow.Screen == FlowScreen.Play)
+            {
+                if (_flow.Records.Count != before + 1)
+                {
+                    Fail($"遊ぶ Tick の記録が 1 件増えない（{before} → {_flow.Records.Count}）");
+                }
+                else
+                {
+                    var record = _flow.Records[_flow.Records.Count - 1];
+                    Expect(record.Tick == _flow.Run!.World.Tick, "記録の Tick が世界と合わない");
+                    Expect(record.Hash == _flow.Run.Hash(), "記録のハッシュが世界と合わない");
+                    Expect(_pendingPaints == 0 || record.PaintedCells > 0, $"送ったブラシが塗らない（{Phase}・{_phaseTicks}）");
+                }
+
+                Expect(_pendingSelect == null || _flow.Selected == _pendingSelect, "選んだ物質に替わらない");
+            }
+
+            _pendingPaints = 0;
+            _pendingSelect = null;
         }
 
         private void ReleasePointer()
@@ -314,7 +372,7 @@ namespace Game.App
             _flow.Key(time, key, false, (int)key + 1);
             if (advance)
             {
-                _flow.StepOneTick();
+                StepAndCheck();
             }
         }
 

@@ -363,8 +363,10 @@ namespace Game.Core
                 return;
             }
 
-            // 横へ分散する。途中で落ちられる場所があればそこで止まる。
+            // 横へ分散する。WaterDispersion は最大の距離で、壁に当たったら手前の空きまで進む。
+            // 途中で落ちられる場所があればそこで止まる。
             var dir = Chance(x, y, 3, 500) ? 1 : -1;
+            var destination = x;
             for (var step = 1; step <= Config.WaterDispersion; step++)
             {
                 var nx = x + (dir * step);
@@ -373,16 +375,16 @@ namespace Game.Core
                     break;
                 }
 
+                destination = nx;
                 if (Contains(nx, y - 1) && At(nx, y - 1) == Material.Air)
                 {
-                    Swap(x, y, nx, y);
-                    return;
+                    break;
                 }
+            }
 
-                if (step == Config.WaterDispersion)
-                {
-                    Swap(x, y, nx, y);
-                }
+            if (destination != x)
+            {
+                Swap(x, y, destination, y);
             }
         }
 
@@ -408,37 +410,19 @@ namespace Game.Core
         private void UpdateFire(int x, int y)
         {
             var index = Index(x, y);
-            // 反応を先に見る。隣の走査順はハッシュで回して偏りを消す。
-            var start = (int)(Hash01(x, y, 4) % 4);
-            for (var i = 0; i < 4; i++)
+            if (TryReact(x, y))
             {
-                var dir = (start + i) % 4;
-                var nx = x + (dir == 0 ? 1 : dir == 1 ? -1 : 0);
-                var ny = y + (dir == 2 ? 1 : dir == 3 ? -1 : 0);
-                if (!Contains(nx, ny))
+                // 火と水では火が消える。燃え移ったときは元の火も寿命を使い、その Tick は動かない。
+                if (At(x, y) == Material.Fire)
                 {
-                    continue;
+                    BurnDown(index, x, y);
                 }
 
-                var neighbor = At(nx, ny);
-                if (!ReactionTable.TryFind(Material.Fire, neighbor, out var reaction, out _))
-                {
-                    continue;
-                }
-
-                if (!Chance(x, y, 5 + dir, reaction.ChancePermille))
-                {
-                    continue;
-                }
-
-                ApplyReaction(x, y, nx, ny, reaction);
                 return;
             }
 
-            _life[index]--;
-            if (_life[index] <= 0)
+            if (BurnDown(index, x, y))
             {
-                SetCell(x, y, Material.Air, 0);
                 return;
             }
 
@@ -462,6 +446,51 @@ namespace Game.Core
             }
         }
 
+        /// <summary>寿命を 1 減らし、尽きたら空気にする。尽きたら true。</summary>
+        private bool BurnDown(int index, int x, int y)
+        {
+            _life[index]--;
+            if (_life[index] > 0)
+            {
+                return false;
+            }
+
+            SetCell(x, y, Material.Air, 0);
+            return true;
+        }
+
+        /// <summary>隣との反応を 1 つだけ起こす。隣の走査順はハッシュで回して偏りを消す。</summary>
+        private bool TryReact(int x, int y)
+        {
+            var start = (int)(Hash01(x, y, 4) % 4);
+            for (var i = 0; i < 4; i++)
+            {
+                var dir = (start + i) % 4;
+                var nx = x + (dir == 0 ? 1 : dir == 1 ? -1 : 0);
+                var ny = y + (dir == 2 ? 1 : dir == 3 ? -1 : 0);
+                if (!Contains(nx, ny))
+                {
+                    continue;
+                }
+
+                var neighbor = At(nx, ny);
+                if (!ReactionTable.TryFind(Material.Fire, neighbor, out var reaction, out _))
+                {
+                    continue;
+                }
+
+                if (!Chance(x, y, 5 + dir, reaction.ChancePermille))
+                {
+                    continue;
+                }
+
+                ApplyReaction(x, y, nx, ny, reaction);
+                return true;
+            }
+
+            return false;
+        }
+
         private bool TryRise(int x, int y, int dx)
         {
             var nx = x + dx;
@@ -480,9 +509,7 @@ namespace Game.Core
             // 反応表は A=火 の行だけを持つ。火のセルが A、隣が B。
             var neighborBefore = At(nx, ny);
             SetCell(x, y, reaction.AfterA, reaction.AfterA == Material.Fire ? _life[Index(x, y)] : (short)0);
-            var life = reaction.AfterB == Material.Fire
-                ? (short)Math.Min(Config.WoodBurnLife, short.MaxValue)
-                : (short)0;
+            var life = reaction.AfterB == Material.Fire ? (short)Config.WoodBurnLife : (short)0;
             SetCell(nx, ny, reaction.AfterB, life);
             if (neighborBefore == Material.Wood && reaction.AfterB == Material.Fire)
             {

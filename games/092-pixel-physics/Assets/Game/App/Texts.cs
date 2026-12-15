@@ -62,7 +62,7 @@ namespace Game.App
         public static string[] GoalLines(GoalState goal, SandConfig config) => new[]
         {
             $"{Mark(goal.WaterPooled)} 水を {config.WaterGoalCount} セルためる",
-            $"{Mark(goal.WoodBurned)} 初めの木をすべて燃やす",
+            $"{Mark(goal.WoodBurned)} 初めの木と同じ数の木を燃やす",
             $"{Mark(goal.SandPiled)} 砂山を高さ {config.SandGoalHeight} まで積む",
         };
 

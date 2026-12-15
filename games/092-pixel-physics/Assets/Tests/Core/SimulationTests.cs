@@ -120,6 +120,95 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void FireUsesLifeEvenWhenItSpreads()
+        {
+            var world = Empty();
+            Floor(world);
+            world.SetGenerated(128, 1, Material.Fire);
+            world.SetGenerated(127, 1, Material.Wood);
+            world.SetGenerated(129, 1, Material.Wood);
+            world.SetGenerated(128, 2, Material.Wood);
+            world.SetGenerated(127, 2, Material.Stone);
+            world.SetGenerated(129, 2, Material.Stone);
+            var spreadTicks = 0;
+            for (var i = 0; i < 20 && world.LifeAt(128, 1) > 1; i++)
+            {
+                var life = world.LifeAt(128, 1);
+                var burned = world.BurnedWood;
+                world.Step();
+                Assert.That(world.At(128, 1), Is.EqualTo(Material.Fire), "周りが木と石なので動かない");
+                Assert.That(world.LifeAt(128, 1), Is.EqualTo(life - 1), $"{i} Tick 目も寿命を使う");
+                if (world.BurnedWood > burned)
+                {
+                    spreadTicks++;
+                }
+            }
+
+            Assert.That(spreadTicks, Is.GreaterThan(0), "燃え移った Tick を含めて確かめた");
+        }
+
+        [Test]
+        public void SpreadFireGetsExactlyTheConfiguredLife()
+        {
+            var world = new SandWorld(new SandConfig { WoodBurnLife = short.MaxValue }, 1);
+            Floor(world);
+            world.SetGenerated(128, 1, Material.Fire);
+            world.SetGenerated(129, 1, Material.Wood);
+            world.SetGenerated(128, 2, Material.Wood);
+            world.SetGenerated(127, 1, Material.Stone);
+            world.SetGenerated(127, 2, Material.Stone);
+            world.SetGenerated(129, 2, Material.Stone);
+            for (var i = 0; i < 20 && world.BurnedWood == 0; i++)
+            {
+                world.Step();
+            }
+
+            Assert.That(world.BurnedWood, Is.GreaterThan(0));
+            foreach (var (x, y) in new[] { (129, 1), (128, 2) })
+            {
+                if (world.At(x, y) == Material.Fire)
+                {
+                    Assert.That(world.LifeAt(x, y), Is.EqualTo(short.MaxValue), $"({x}, {y}) に燃え移った火");
+                }
+            }
+            Assert.That(
+                () => new SandConfig { WoodBurnLife = short.MaxValue + 1 }.Validate(),
+                Throws.TypeOf<ArgumentOutOfRangeException>(),
+                "short に入らない寿命は設定で拒否する（切り詰めない）");
+        }
+
+        [Test]
+        public void WaterSpreadsIntoGapsNarrowerThanTheDispersion()
+        {
+            var config = new SandConfig();
+            Assert.That(config.WaterDispersion, Is.GreaterThan(2), "既定の分散距離より狭い隙間で確かめる");
+            var world = new SandWorld(config, 1);
+            Floor(world);
+            world.SetGenerated(99, 1, Material.Stone);
+            world.SetGenerated(100, 1, Material.Water);
+            world.SetGenerated(103, 1, Material.Stone);
+            var visited = new bool[3];
+            for (var i = 0; i < 20; i++)
+            {
+                world.Step();
+                var found = 0;
+                for (var x = 100; x <= 102; x++)
+                {
+                    if (world.At(x, 1) == Material.Water)
+                    {
+                        visited[x - 100] = true;
+                        found++;
+                    }
+                }
+
+                Assert.That(found, Is.EqualTo(1), "水は隙間の中に 1 セル");
+            }
+
+            Assert.That(visited[2], Is.True, "壁の手前（2 セル先）まで流れる");
+            Assert.That(visited[0], Is.True, "戻ることもある");
+        }
+
+        [Test]
         public void FireAndWaterCancel()
         {
             var world = Empty();

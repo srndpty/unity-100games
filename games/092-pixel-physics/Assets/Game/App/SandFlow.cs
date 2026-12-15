@@ -88,8 +88,10 @@ namespace Game.App
         private uint _menuHeldBit;
         private int _goalWaitTicks = -1;
         private bool _timeFrozen;
-        private bool _pointerDown;
-        private bool _pointerErase;
+
+        // 押しているマウスボタン（ビット 0 = 左、1 = 右）。最後に押したボタンが効き、離すと残りのボタンに戻る。
+        private int _pointerHeld;
+        private int _activeButton = -1;
         private int _pointerX;
         private int _pointerY;
         private int _paintedThisTick;
@@ -210,7 +212,7 @@ namespace Game.App
             _queue.Clear();
             _heldSources = 0;
             _staleSources = 0;
-            _pointerDown = false;
+            ReleaseAllButtons();
             if (Screen == FlowScreen.Play)
             {
                 SetScreen(FlowScreen.Paused);
@@ -221,25 +223,27 @@ namespace Game.App
         public void DropPendingClicks()
         {
             _queue.RemoveAll(input => input.Kind == InputKind.PointerButton && input.Down);
-            _pointerDown = false;
+            ReleaseAllButtons();
         }
 
+        /// <summary>
+        /// now までの Tick を進める。1 フレームに進めるのは MaxTicksPerFrame までで、超えた分（処理落ち・
+        /// フォーカスを失っていた間）は時計の原点だけを後ろへずらして飛ばす。Tick の番号は実際に進めた数だけ増える。
+        /// 飛ばした区間の入力は、解放と移動だけを当てて押下は捨てる（押したままの状態は押し直すまで効かない）。
+        /// </summary>
         public void Advance(double now)
         {
-            var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
-            var steps = 0;
-            while (_tick < target && steps < _settings.MaxTicksPerFrame)
+            var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
+            if (due > _settings.MaxTicksPerFrame)
             {
-                StepOneTick();
-                steps++;
+                _startTime += (due - _settings.MaxTicksPerFrame) / (double)_settings.TickRate;
+                SkipInputsBefore(TimeOf(_tick));
+                due = _settings.MaxTicksPerFrame;
             }
 
-            if (_tick < target)
+            for (var i = 0; i < due; i++)
             {
-                // 処理落ちでは時刻を飛ばし、入力の時刻も同じだけずらす。
-                var skip = target - _tick;
-                _tick = target;
-                _startTime += skip / (double)_settings.TickRate;
+                StepOneTick();
             }
         }
 
@@ -256,7 +260,7 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play && Run != null)
             {
-                if (_pointerDown)
+                if (_pointerHeld != 0)
                 {
                     PaintAtPointer();
                 }
@@ -346,12 +350,12 @@ namespace Game.App
                     // 解放は画面によらず渡す（091 の教訓）。押下は今の画面のものだけ。
                     if (!input.Down)
                     {
-                        _pointerDown = false;
+                        ReleaseButton(input.Button);
                     }
                     else if (Screen == FlowScreen.Play && input.Version == _screenVersion)
                     {
-                        _pointerDown = true;
-                        _pointerErase = input.Button == 1;
+                        _pointerHeld |= ButtonBit(input.Button);
+                        _activeButton = input.Button;
                         _pointerX = input.X;
                         _pointerY = input.Y;
                         PaintAtPointer();
@@ -380,6 +384,48 @@ namespace Game.App
 
                     break;
             }
+        }
+
+        /// <summary>処理落ちで飛ばした区間の入力。解放・移動だけを当て、押下は押したままの印だけ付けて効かせない。</summary>
+        private void SkipInputsBefore(double until)
+        {
+            while (_queue.Count > 0 && _queue[0].Time < until)
+            {
+                var input = _queue[0];
+                _queue.RemoveAt(0);
+                switch (input.Kind)
+                {
+                    case InputKind.Key when input.Down:
+                        var bit = 1u << (input.Source & 31);
+                        _heldSources |= bit;
+                        _staleSources |= bit;
+                        break;
+                    case InputKind.Key:
+                    case InputKind.PointerMove:
+                        Apply(input);
+                        break;
+                    case InputKind.PointerButton when !input.Down:
+                        ReleaseButton(input.Button);
+                        break;
+                }
+            }
+        }
+
+        private static int ButtonBit(int button) => 1 << (button & 1);
+
+        private void ReleaseButton(int button)
+        {
+            _pointerHeld &= ~ButtonBit(button);
+            if (_activeButton == button)
+            {
+                _activeButton = (_pointerHeld & 1) != 0 ? 0 : (_pointerHeld & 2) != 0 ? 1 : -1;
+            }
+        }
+
+        private void ReleaseAllButtons()
+        {
+            _pointerHeld = 0;
+            _activeButton = -1;
         }
 
         private void ApplyKey(Input input)
@@ -460,12 +506,15 @@ namespace Game.App
                 case FlowKey.Reset:
                     if (Run != null)
                     {
+                        // やり直しは画面の遷移と同じ入力の境目にする：ブラシを離し、押しているキーは押し直すまで
+                        // 効かせず、やり直す前に受け取った押下（同じ Tick の 2 回目の C も）を新しい世界に当てない。
                         var seed = Run.World.Seed;
                         Run = new SandRun(_config, seed);
                         _records.Clear();
                         _goalWaitTicks = -1;
                         Notice = "初期の地形に戻しました。";
                         _events.Add(FlowEvent.Reset);
+                        BeginInputEpoch();
                     }
 
                     break;
@@ -654,7 +703,7 @@ namespace Game.App
                 return;
             }
 
-            var material = _pointerErase ? Material.Air : Selected;
+            var material = _activeButton == 1 ? Material.Air : Selected;
             var wasAll = Run.Goal.All;
             var changed = Run.Paint(_pointerX, _pointerY, BrushRadius, material);
             if (!wasAll && Run.Goal.All)
@@ -672,10 +721,16 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = 0;
+            _menuRepeatTick = 0;
+            BeginInputEpoch();
+        }
+
+        /// <summary>入力の境目。版を進めて古い押下を捨て、押しているキー・ボタンは押し直すまで効かせない。</summary>
+        private void BeginInputEpoch()
+        {
             _screenVersion++;
             _staleSources = _heldSources;
-            _pointerDown = false;
-            _menuRepeatTick = 0;
+            ReleaseAllButtons();
         }
 
         private enum InputKind

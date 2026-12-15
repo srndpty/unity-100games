@@ -153,6 +153,145 @@ namespace Game.App.Tests
         }
     }
 
+    public sealed class FlowClockAndInputTests
+    {
+        private static SandFlow PlayingFlow()
+        {
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), new MemorySaveStore(), 2026);
+            flow.Start(0);
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(time, FlowKey.Confirm, true, 1);
+            flow.Key(time, FlowKey.Confirm, false, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            return flow;
+        }
+
+        private static double In(SandFlow flow, double offset = 0.001) => flow.TimeOf(flow.Tick) + offset;
+
+        [Test]
+        public void TicksKeepAdvancingAfterAOneSecondStall()
+        {
+            var settings = new FlowSettings();
+            var flow = new SandFlow(new SandConfig(), settings, new MemorySaveStore(), 1);
+            flow.Start(0);
+            flow.Advance(1.0);
+            Assert.That(flow.Tick, Is.EqualTo(settings.MaxTicksPerFrame), "1 フレームに進めるのは上限まで");
+            var frame = 1.0 / settings.TickRate;
+            for (var i = 1; i <= 5; i++)
+            {
+                flow.Advance(1.0 + (i * frame) + 1e-6);
+                Assert.That(flow.Tick, Is.EqualTo(settings.MaxTicksPerFrame + i), $"処理落ちの後の {i} フレーム目も 1 Tick 進む");
+            }
+
+            Assert.That(flow.TimeOf(flow.Tick), Is.EqualTo(1.0 + (5 * frame)).Within(1e-5), "時計は実時間と合う");
+        }
+
+        [Test]
+        public void TicksKeepAdvancingAfterALongFocusLoss()
+        {
+            var flow = PlayingFlow();
+            flow.Advance(0.5);
+            flow.FocusLost();
+            var tick = flow.Tick;
+            flow.Advance(120.0);
+            Assert.That(flow.Tick - tick, Is.EqualTo(new FlowSettings().MaxTicksPerFrame));
+            flow.Advance(120.0 + (2.0 / 60) + 1e-6);
+            Assert.That(flow.Tick - tick, Is.EqualTo(new FlowSettings().MaxTicksPerFrame + 2), "復帰した後も止まらない");
+        }
+
+        [Test]
+        public void PressesInTheSkippedSpanDoNotApplyButReleasesDo()
+        {
+            var flow = PlayingFlow();
+            flow.Key(0.3, FlowKey.Digit5, true, 9);
+            flow.BrushPointer(0.3, 128, 130, 0, true);
+            flow.Advance(1.0);
+            Assert.That(flow.Selected, Is.EqualTo(Material.Sand), "飛ばした区間の押下は効かない");
+            Assert.That(flow.Run!.World.EditedCells, Is.Zero, "飛ばした区間のクリックは塗らない");
+
+            var now = flow.TimeOf(flow.Tick);
+            flow.Key(now + 0.001, FlowKey.Digit5, false, 9);
+            flow.Key(now + 0.002, FlowKey.Digit5, true, 9);
+            flow.Advance(now + (1.0 / 60) + 1e-6);
+            Assert.That(flow.Selected, Is.EqualTo(Material.Stone), "離して押し直せば効く");
+            Assert.That(flow.Run.World.EditedCells, Is.Zero, "飛ばした区間のクリックは後からまとめて当たらない");
+        }
+
+        [Test]
+        public void HoldingTheBrushThroughResetDoesNotPaintTheNewWorld()
+        {
+            var flow = PlayingFlow();
+            flow.BrushPointer(In(flow), 128, 130, 0, true);
+            flow.StepOneTick();
+            Assert.That(flow.Run!.World.EditedCells, Is.GreaterThan(0));
+
+            flow.Key(In(flow), FlowKey.Reset, true, 17);
+            flow.Key(In(flow, 0.002), FlowKey.Reset, false, 17);
+            flow.Key(In(flow, 0.003), FlowKey.Reset, true, 17);
+            flow.BrushPointer(In(flow, 0.004), 60, 130, 0, true);
+            flow.StepOneTick();
+            var events = flow.TakeEvents();
+            Assert.That(events.FindAll(e => e == FlowEvent.Reset), Has.Count.EqualTo(1), "同じ Tick の C は 1 回だけ");
+            for (var i = 0; i < 10; i++)
+            {
+                flow.StepOneTick();
+            }
+
+            Assert.That(flow.Run!.World.EditedCells, Is.Zero, "押したままのブラシ・同じ Tick の後のクリックは新しい世界を塗らない");
+            Assert.That(flow.Run.Hash(), Is.EqualTo(Untouched(flow)), "初期の地形を汚さない");
+
+            flow.BrushPointer(In(flow), 0, 0, 0, false);
+            flow.BrushPointer(In(flow, 0.002), 128, 130, 0, true);
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.EditedCells, Is.GreaterThan(0), "押し直せば塗れる");
+        }
+
+        [Test]
+        public void ReleasingOneButtonReturnsToTheOtherHeldButton()
+        {
+            var flow = PlayingFlow();
+            flow.Key(In(flow), FlowKey.Digit5, true, 9);
+            flow.Key(In(flow, 0.002), FlowKey.Digit5, false, 9);
+            flow.StepOneTick();
+            Assert.That(flow.Selected, Is.EqualTo(Material.Stone));
+
+            flow.BrushPointer(In(flow), 128, 130, 0, true);
+            flow.StepOneTick();
+            Assert.That(flow.Run!.World.At(128, 130), Is.EqualTo(Material.Stone), "左で置く");
+
+            flow.BrushPointer(In(flow), 128, 130, 1, true);
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.At(128, 130), Is.EqualTo(Material.Air), "後から押した右で消す");
+
+            flow.BrushPointer(In(flow), 128, 130, 1, false);
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.At(128, 130), Is.EqualTo(Material.Stone), "右を離すと押したままの左に戻る");
+
+            flow.BrushPointer(In(flow), 128, 130, 1, true);
+            flow.BrushPointer(In(flow, 0.002), 128, 130, 0, false);
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.At(128, 130), Is.EqualTo(Material.Air), "左を離しても右は消し続ける");
+
+            flow.BrushPointer(In(flow), 128, 130, 1, false);
+            var edited = flow.Run.World.EditedCells;
+            flow.StepOneTick();
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.EditedCells, Is.EqualTo(edited), "両方離すと止まる");
+        }
+
+        private static uint Untouched(SandFlow flow)
+        {
+            var run = new SandRun(new SandConfig(), flow.Run!.World.Seed);
+            while (run.World.Tick < flow.Run.World.Tick)
+            {
+                run.Step();
+            }
+
+            return run.Hash();
+        }
+    }
+
     public sealed class SaveTests
     {
         [Test]
@@ -245,6 +384,39 @@ namespace Game.App.Tests
             Assert.That(pilot.Done, Is.True);
             Assert.That(pilot.Finish(), Is.False);
             Assert.That(pilot.Failures, Has.Member("新しい世界が始まらない"));
+        }
+
+        [Test]
+        public void FinishBeforeTheEndFailsEvenWithAllGoals()
+        {
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), new MemorySaveStore(), 2026);
+            flow.Start(0);
+            var pilot = new Pilot(flow);
+            for (var i = 0; i < 60 * 300 && pilot.Phase != Pilot.PilotPhase.WaitResult; i++)
+            {
+                pilot.Step();
+            }
+
+            Assert.That(flow.Run!.Goal.All, Is.True, "目標は達成した");
+            Assert.That(pilot.Finish(), Is.False, "結果・保存・再読込の前は成功にしない");
+            Assert.That(pilot.Failures, Has.Member("操縦が完了していない"));
+        }
+
+        [Test]
+        public void TicksOutsideThePilotAreDetected()
+        {
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), new MemorySaveStore(), 2026);
+            flow.Start(0);
+            var pilot = new Pilot(flow);
+            for (var i = 0; i < 30; i++)
+            {
+                pilot.Step();
+            }
+
+            flow.StepOneTick();
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.False);
+            Assert.That(pilot.Failures, Has.Some.StartsWith("操縦役の外で Tick が進んだ"));
         }
 
         [Test]
