@@ -123,8 +123,15 @@ namespace Game.App
         private int _tickVersion;
         private Turn _turnTap;
 
-        /// <summary>この Tick にやり直した。この Tick の部屋には、押下の順序に依らず何も押していない入力を当てる。</summary>
-        private bool _restarted;
+        /// <summary>
+        /// この Tick に押された制御の操作（やり直し・一時停止）。押した時に実行せず、Tick を進める直前に 1 回だけ解決する：
+        /// やり直しが成り立てば一時停止はしない（やり直しが先）。同じ Tick に何度押してもやり直しは 1 回。
+        /// </summary>
+        private bool _restartRequested;
+        private bool _pauseRequested;
+
+        /// <summary>やり直しを押した時点で押していた物理キー（やり直した後は押し直すまで効かせない）。</summary>
+        private readonly uint[] _restartHeld = new uint[KeyCount];
 
         public GravityFlow(RoomBook rooms, GravityConfig config, FlowSettings settings)
         {
@@ -313,6 +320,7 @@ namespace Game.App
                     if ((_held[k] & bit) == 0) { continue; }
                     _held[k] &= ~bit;
                     _stale[k] &= ~bit;
+                    _restartHeld[k] &= ~bit;
                     if (wasActive && ActiveMask(k) == 0) { Released(input.Key); }
                     continue;
                 }
@@ -372,8 +380,12 @@ namespace Game.App
                     _ => Turn.None,
                 };
                 if (turn != Turn.None && _turnTap == Turn.None) { _turnTap = turn; }
-                if (key == FlowKey.Restart) { RestartRun(); }
-                else if (key == FlowKey.Back) { PauseRun(); }
+                if (key == FlowKey.Restart && !_restartRequested)
+                {
+                    _restartRequested = true;
+                    Array.Copy(_held, _restartHeld, KeyCount);
+                }
+                else if (key == FlowKey.Back) { _pauseRequested = true; }
                 return;
             }
 
@@ -413,12 +425,20 @@ namespace Game.App
         {
             Array.Clear(_tapped, 0, _tapped.Length);
             _turnTap = Turn.None;
+            _restartRequested = false;
+            _pauseRequested = false;
         }
 
         private void StepTick()
         {
             // 遊ぶ画面に入った Tick（部屋を始めた・一時停止から戻った）は、部屋を進めない。
-            if (Screen == FlowScreen.Play && ScreenVersion == _tickVersion) { StepRun(); }
+            if (Screen == FlowScreen.Play && ScreenVersion == _tickVersion)
+            {
+                // 制御の操作を先に解決する。やり直したらこの Tick は何も押さない入力で 1 回だけ進める（記録は「やり直し」と「進む」の 1 対）。
+                var restarted = _restartRequested && RestartRun();
+                if (!restarted && _pauseRequested) { PauseRun(); }
+                if (Screen == FlowScreen.Play) { StepRun(restarted); }
+            }
 
             if (_winTimer > 0 && --_winTimer == 0)
             {
@@ -427,7 +447,6 @@ namespace Game.App
             }
 
             ClearTaps();
-            _restarted = false;
             StepRepeat();
             Tick++;
         }
@@ -448,14 +467,14 @@ namespace Game.App
         }
 
         /// <summary>遊ぶ画面の 1 Tick：押している状態とこの Tick の押下から入力を作って進める。</summary>
-        private void StepRun()
+        private void StepRun(bool restarted)
         {
             var run = Run!;
             if (run.Status == RunStatus.Cleared) { return; }
             var horizontal = (Held(FlowKey.Right) ? 1 : 0) - (Held(FlowKey.Left) ? 1 : 0);
 
             // 押している状態とは別に、この Tick の間に起きた押下を渡す（同じ Tick の中で離して押し直したジャンプも効く）。
-            var input = _restarted ? PlayerInput.None : new PlayerInput(horizontal, Held(FlowKey.Jump), _tapped[(int)FlowKey.Jump], _turnTap);
+            var input = restarted ? PlayerInput.None : new PlayerInput(horizontal, Held(FlowKey.Jump), _tapped[(int)FlowKey.Jump], _turnTap);
             var waiting = run.Status == RunStatus.Fallen;
             run.Tick(input);
             Record(waiting ? RecordKind.Waiting : RecordKind.Step, waiting ? PlayerInput.None : input);
@@ -496,19 +515,19 @@ namespace Game.App
             if ((events & RunEvents.Cleared) != 0) { _events.Add(FlowEvent.Cleared); }
         }
 
-        private void RestartRun()
+        /// <summary>部屋を始めからやり直す。クリアの後は成り立たない。</summary>
+        private bool RestartRun()
         {
             var run = Run!;
-            if (!run.Restart()) { return; }
+            if (!run.Restart()) { return false; }
             Record(RecordKind.Restart, PlayerInput.None);
             Collect(run.TakeEvents());
 
-            // やり直した進行には、前の進行の操作を持ち込まない：押しているキーは押し直すまで効かせず、この Tick の押下と断った理由も捨てる。
-            // この Tick の後から届いた押下も、この Tick の部屋には当てない（StepRun）。押したままなら次の Tick から効く。
-            Array.Copy(_held, _stale, KeyCount);
-            ClearTaps();
+            // やり直した進行には、前の進行の操作を持ち込まない：やり直しを押した時点で押していたキーは押し直すまで効かせず、
+            // 断った理由も消す。この Tick の部屋には何も押さない入力を当てる（StepRun）。R の後に押し始めたキーは次の Tick から効く。
+            for (var k = 0; k < KeyCount; k++) { _stale[k] |= _restartHeld[k] & _held[k]; }
             Refusal = TurnOutcome.None;
-            _restarted = true;
+            return true;
         }
 
         private void PauseRun()

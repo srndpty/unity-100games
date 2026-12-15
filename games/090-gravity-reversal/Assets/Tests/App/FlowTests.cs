@@ -436,21 +436,57 @@ namespace Game.App.Tests
             Assert.That(pilot.Failures, Has.Some.Contains("別の部屋の進行"));
         }
 
-        [Test]
-        public void 操縦役はやり直しの対の進む記録が欠けたら失敗にする()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void 同じTickにRとEscを押すとやり直しだけが成り立つ(bool restartFirst)
         {
             var flow = Begin(1);
-            var pilot = new Pilot(flow, RouteScript.Parse("X N1"));
-            var time = flow.TimeOf(flow.Tick + 1);
-            Assert.That(pilot.SendNext(time), Is.True);
-
-            // 同じ時刻に Esc：やり直しの後に一時停止に移り、この Tick の部屋は進まない。
-            flow.Key(time, FlowKey.Back, true);
-            flow.Key(time, FlowKey.Back, false);
+            Settle(flow);
+            if (restartFirst) { TapInOrder(flow, FlowKey.Restart, FlowKey.Back); }
+            else { TapInOrder(flow, FlowKey.Back, FlowKey.Restart); }
             flow.StepOneTick();
-            Assert.That(flow.Records.Last().Kind, Is.EqualTo(RecordKind.Restart));
-            Assert.That(pilot.Finish(), Is.False);
-            Assert.That(pilot.Failures, Has.Some.Contains("しか当たっていない"), "やり直しの対がそろわない操作は当たったと数えない");
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "やり直しが先で、一時停止はしない");
+            Assert.That(flow.Run!.Restarts, Is.EqualTo(1));
+            AssertRestartTick(flow);
+            flow.StepOneTick();
+            Assert.That(flow.Records.Last().Kind, Is.EqualTo(RecordKind.Step), "次の Tick も普通に進む");
+        }
+
+        [Test]
+        public void 同じTickにRを2回押してもやり直しは1回で_記録は1対()
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            TapInOrder(flow, FlowKey.Restart, FlowKey.Restart);
+            flow.StepOneTick();
+            Assert.That(flow.Run!.Restarts, Is.EqualTo(1));
+            AssertRestartTick(flow);
+        }
+
+        [Test]
+        public void Rの後に押し始めたキーは次のTickから効く()
+        {
+            var flow = Begin(1);
+            Settle(flow);
+            Tap(flow, FlowKey.Restart);
+            Hold(flow, FlowKey.Right, true);
+            flow.StepOneTick();
+            AssertRestartTick(flow);
+            flow.StepOneTick();
+            Assert.That(LastStep(flow).Input.Horizontal, Is.EqualTo(1), "やり直した Tick だけ何も押さない");
+        }
+
+        [Test]
+        public void クリアした後のRは成り立たず_Escも受け付けない()
+        {
+            var flow = Begin(1);
+            Assert.That(Playability.Solve(flow, Solutions.Routes[1], out _), Is.True);
+            var records = flow.Records.Count;
+            TapInOrder(flow, FlowKey.Restart, FlowKey.Back);
+            flow.StepOneTick();
+            Assert.That(flow.Run!.Restarts, Is.Zero);
+            Assert.That(flow.Records.Count, Is.EqualTo(records));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
         }
 
         [Test]

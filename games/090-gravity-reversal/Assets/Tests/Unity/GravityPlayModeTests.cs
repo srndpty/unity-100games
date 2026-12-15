@@ -128,6 +128,65 @@ namespace Game.Unity.Tests
             Assert.That(Run.Falls, Is.Zero);
         }
 
+        /// <summary>
+        /// 回転の途中の境界を、Tick を手で進めて決定的に確かめる（実時間のフレームに依らない）。180 度（下 → 上）と 90 度（上 → 右）で、
+        /// 回転の Tick ごとに ← を押したまま別の切り替えを押しても自機は動かず、切り替えは断られ、カメラは Tick から決まる角度で
+        /// 途切れずに回る。回り終えた次の Tick から、押したままの ← が画面の左へ効く。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TurningTicksFreezeThePlayerAndTheCameraTurnsSmoothly()
+        {
+            yield return StartRoom(0);
+            yield return WaitUntil(() => Player.Grounded && Player.VelocityRight == 0, 3f, "床に立つ");
+            _game.ExternalDriver = true;
+            yield return null;
+            var camera = Camera.main;
+            var maxStep = (180f * 1.5f / TurnTicks) + 0.5f;
+            foreach (var (key, expected) in new[] { (FlowKey.Up, Gravity.Up), (FlowKey.TurnLeft, Gravity.Right) })
+            {
+                var from = Player.Gravity;
+                Send(key, true);
+                Send(key, false);
+                _game.StepTick();
+                Assert.That(Player.Gravity, Is.EqualTo(expected), $"{key} で {expected} へ");
+                var body = Player.Body;
+                var previous = camera.transform.eulerAngles.z;
+                Assert.That(Mathf.DeltaAngle(previous, GravityFrame.CameraDegrees(from)), Is.EqualTo(0f).Within(0.01f), "切り替えた Tick のカメラは前の向き");
+
+                Send(FlowKey.Left, true);
+                for (var t = 1; t <= TurnTicks; t++)
+                {
+                    Send(FlowKey.TurnRight, true);
+                    Send(FlowKey.TurnRight, false);
+                    _game.StepTick();
+                    var at = $"{from} → {expected} の回転の {t} Tick 目";
+                    Assert.That(Player.Body, Is.EqualTo(body), $"{at}：← を押しても動かない");
+                    Assert.That((Player.Gravity, Player.PreviousGravity), Is.EqualTo((expected, from)), $"{at}：切り替えは断る");
+                    Assert.That(Flow.Refusal, Is.EqualTo(TurnOutcome.Turning));
+                    var z = camera.transform.eulerAngles.z;
+                    Assert.That(Mathf.DeltaAngle(z, GravityCamera.Degrees(from, expected, t, TurnTicks)), Is.EqualTo(0f).Within(0.01f), $"{at}：カメラは Tick から決まる角度");
+                    Assert.That(Mathf.Abs(Mathf.DeltaAngle(z, previous)), Is.LessThanOrEqualTo(maxStep), $"{at}：カメラが飛ばない");
+                    previous = z;
+                }
+
+                Assert.That(Mathf.DeltaAngle(previous, GravityFrame.CameraDegrees(expected)), Is.EqualTo(0f).Within(0.01f), "回り終えた");
+                var start = camera.WorldToScreenPoint(_game.Stage.PlayerRenderer.transform.position);
+                for (var t = 0; t < 4; t++) { _game.StepTick(); }
+                var moved = camera.WorldToScreenPoint(_game.Stage.PlayerRenderer.transform.position) - start;
+                Assert.That(moved.x, Is.LessThan(-1f), $"回り終えた後は ← で画面の左へ（{moved}）");
+
+                Send(FlowKey.Left, false);
+                for (var t = 0; t < 400 && !(Player.Grounded && Player.VelocityRight == 0 && Player.SinceTurn >= TurnTicks); t++) { _game.StepTick(); }
+                Assert.That(Player.Grounded, Is.True, $"{expected} の面に立つ");
+                Assert.That(Run.Status, Is.EqualTo(RunStatus.Playing));
+            }
+
+            yield return null;
+        }
+
+        /// <summary>Tick を手で進めるテスト用：次の Tick の時刻に Flow へキーを送る。</summary>
+        private void Send(FlowKey key, bool down) => Flow.Key(Flow.TimeOf(Flow.Tick + 1), key, down);
+
         [UnityTest]
         public IEnumerator FallingShowsFallenAndRespawnsAtTheStart()
         {
@@ -275,8 +334,9 @@ namespace Game.Unity.Tests
         }
 
         /// <summary>
-        /// 切り替えのキーを押し、回っている間（カメラが新しい向きに着くまで）は ← を押したまま・E（別の切り替え）を押しても、
-        /// 自機が動かず重力もカメラの回転の始めも変わらないことを毎フレーム確かめる。回っている途中の角度を経て回り終え、接地して止まるまで待つ。
+        /// 切り替えのキーを押し、回っている間（カメラが新しい向きに着くまで）は ← を押したままでも、見えたフレームでは自機が動かず
+        /// 重力もカメラの回転の始めも変わらないことを確かめる（実時間なので、どの Tick が見えるかはフレームしだい。
+        /// 回転の途中の Tick ごとの境界は <see cref="TurningTicksFreezeThePlayerAndTheCameraTurnsSmoothly"/> で Tick を手で進めて確かめる）。回っている途中の角度を経て回り終え、接地して止まるまで待つ。
         /// </summary>
         private IEnumerator TurnWith(Key key, Gravity expected)
         {
@@ -286,7 +346,6 @@ namespace Game.Unity.Tests
             yield return WaitUntil(() => Player.Gravity == expected, 2f, $"{key} で {expected} へ切り替わる");
             var turned = Player.Body;
             var sawMiddle = false;
-            var tappedOther = false;
             var end = Time.realtimeSinceStartupAsDouble + 3f;
             _keyboard.Hold(Key.LeftArrow);
             while (Player.SinceTurn < TurnTicks)
@@ -296,21 +355,10 @@ namespace Game.Unity.Tests
                 Assert.That((Player.Gravity, Player.PreviousGravity), Is.EqualTo((expected, from)), "回っている間の切り替えは断る（カメラの回転の始めも変わらない）");
                 var d = _game.CameraDegrees;
                 if (Mathf.Abs(Mathf.DeltaAngle(d, before)) > 1f && Mathf.Abs(Mathf.DeltaAngle(d, GravityFrame.CameraDegrees(expected))) > 1f) { sawMiddle = true; }
-                if (!tappedOther && Player.SinceTurn >= 2)
-                {
-                    _keyboard.Hold(Key.LeftArrow, Key.E);
-                    tappedOther = true;
-                    yield return null;
-                    _keyboard.Hold(Key.LeftArrow);
-                    continue;
-                }
-
                 yield return null;
             }
 
             _keyboard.Hold();
-            Assert.That(tappedOther, Is.True, "回っている間に E を押せた");
-            Assert.That(Flow.Refusal, Is.EqualTo(TurnOutcome.Turning), "回っている間の E は断られる");
             yield return WaitUntil(() => Player.Grounded && Player.VelocityRight == 0, 5f, $"{expected} の面に立って止まる");
             yield return null;
 
