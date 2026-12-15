@@ -120,6 +120,25 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void WorldConfigIsACopy()
+        {
+            var world = new SandWorld(new SandConfig(), 1);
+            world.Config.FireLifeMax = -1;
+            world.Config.WaterDispersion = 0;
+            Assert.That(world.Config.FireLifeMax, Is.EqualTo(new SandConfig().FireLifeMax));
+            Assert.That(world.Config.WaterDispersion, Is.EqualTo(new SandConfig().WaterDispersion));
+        }
+
+        [Test]
+        public void ReactionTableCannotBeCastAndChanged()
+        {
+            Assert.That(ReactionTable.All, Is.Not.InstanceOf<Reaction[]>());
+            Assert.That(ReactionTable.All, Is.Not.InstanceOf<System.Collections.Generic.List<Reaction>>());
+            Assert.Throws<System.NotSupportedException>(() =>
+                ((System.Collections.Generic.IList<Reaction>)ReactionTable.All)[0] = ReactionTable.All[1]);
+        }
+
+        [Test]
         public void FireUsesLifeEvenWhenItSpreads()
         {
             var world = Empty();

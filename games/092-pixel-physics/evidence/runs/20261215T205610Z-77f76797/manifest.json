@@ -2,9 +2,9 @@
     "Product": "Sandlab",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "ce1c6f955e434020a91817f5c441a828",
+    "BuildGuid": "72193ef798e348249de042b2beebbbe0",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T20:00:43.0404716Z",
+    "CapturedAtUtc": "2026-12-15T20:56:09.0677085Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -38,42 +38,42 @@
     "Shots": [
         {
             "File": "00-title.jpg",
-            "Sha256": "c90cd00742da3c0910825645134000bf8621c4f712fff0ad0ea9c415dd465540",
+            "Sha256": "2dfb667553a09b4686bf540e243ab9c284e1150c547c8045e85cd6f94084134c",
             "Note": "タイトル（初期地形）"
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "e433b886ba11d5fefb6de3ee70bc6c941116512c9afd4f445a4c96517ef46771",
+            "Sha256": "4f357587cda4ccc33533b4696d1b78b46e379577a8df10ea163eaf8aeda3cf85",
             "Note": "あそびかた"
         },
         {
             "File": "02-pool-water.jpg",
-            "Sha256": "d9453cc91e724e4e0c7fb5f651d09711108b497397ea2e214d13eb46c8cae887",
+            "Sha256": "6f2760e17b55304c7696ea53a913adb05b494054a1355d73d25d955bbd4ea5fe",
             "Note": "水をためた"
         },
         {
             "File": "03-burn-wood.jpg",
-            "Sha256": "0ab0f32009027466325c583c2babbd0b4eab3341f9e6d654c688bff178108700",
+            "Sha256": "3fe6a4c4a62ae3d67bd0810b76a7c3fff46f17d6da4fcf6f52f107fc12b8c191",
             "Note": "木を燃やし切った"
         },
         {
             "File": "04-pile-sand.jpg",
-            "Sha256": "31a9fb9d5c921e46c852776a983fc02b89c07462184b9a74989bb87c5834e37e",
+            "Sha256": "14fc255a56f55c008f33fec149b7d39305d2911a2a47fb21b6d78ff43d340b36",
             "Note": "砂山を積んだ"
         },
         {
             "File": "05-result.jpg",
-            "Sha256": "2621ad2fc1ab8be1b4d855df137576e749af721e56ee9ab4f980fdb3ad50fb58",
+            "Sha256": "2f984563f9d9a8981cd2ec7a8b5741cb3e548b55902c7e073773cef77ee5c861",
             "Note": "目標をすべて達成した結果"
         },
         {
             "File": "06-reloaded.jpg",
-            "Sha256": "dfb6c4030a429ba19249285a2974c2243ed67d84ff12b20bd89fad9c0924dfb1",
+            "Sha256": "579887dc1d008cfaa30b36a21643731019f84980f6f191298b30b235bf76a16e",
             "Note": "保存して読み込み直した世界"
         },
         {
             "File": "07-pause.jpg",
-            "Sha256": "e89b866e8b4ce26d9ed58d08f7d6262945cc3c998f748ad445e4d1f71cf52bea",
+            "Sha256": "0e3e7975b0232fcc63e7ae4b5e9c7e06c1973d397a1c49a0493eb4d98c20eb3e",
             "Note": "一時停止（保存メニュー）"
         }
     ]

@@ -62,12 +62,15 @@ namespace Game.Core
         public SandWorld(SandConfig config, int seed)
         {
             config.Validate();
-            Config = config.Copy();
+            _config = config.Copy();
             Seed = seed;
             Ledger = new ReactionLedger();
         }
 
-        public SandConfig Config { get; }
+        private readonly SandConfig _config;
+
+        /// <summary>検証済みの設定の複製。内部は <c>_config</c> を読み、外から書き換えられない。</summary>
+        public SandConfig Config => _config.Copy();
 
         public int Seed { get; }
 
@@ -202,7 +205,7 @@ namespace Game.Core
         public uint Hash()
         {
             var hash = StateHash.Start();
-            Config.MixInto(ref hash);
+            _config.MixInto(ref hash);
             hash.Mix(Seed);
             hash.Mix(Tick);
             hash.Mix(BurnedWood);
@@ -216,7 +219,7 @@ namespace Game.Core
 
         public SandWorld Clone()
         {
-            var clone = new SandWorld(Config, Seed)
+            var clone = new SandWorld(_config, Seed)
             {
                 Tick = Tick,
                 EditedCells = EditedCells,
@@ -259,8 +262,8 @@ namespace Game.Core
 
         private int FireLife(int x, int y)
         {
-            var span = Config.FireLifeMax - Config.FireLifeMin + 1;
-            return Config.FireLifeMin + (int)(Hash01(x, y, 7) % (uint)span);
+            var span = _config.FireLifeMax - _config.FireLifeMin + 1;
+            return _config.FireLifeMin + (int)(Hash01(x, y, 7) % (uint)span);
         }
 
         /// <summary>(シード, Tick, x, y, 用途) のハッシュ。走査順に依らない乱択。</summary>
@@ -367,7 +370,7 @@ namespace Game.Core
             // 途中で落ちられる場所があればそこで止まる。
             var dir = Chance(x, y, 3, 500) ? 1 : -1;
             var destination = x;
-            for (var step = 1; step <= Config.WaterDispersion; step++)
+            for (var step = 1; step <= _config.WaterDispersion; step++)
             {
                 var nx = x + (dir * step);
                 if (!Contains(nx, y) || At(nx, y) != Material.Air)
@@ -426,7 +429,7 @@ namespace Game.Core
                 return;
             }
 
-            if (_life[index] > Config.FireLifeMax)
+            if (_life[index] > _config.FireLifeMax)
             {
                 // 木が燃えている火はその場にとどまる（立ち上るのは自由な火だけ）。
                 return;
@@ -509,7 +512,7 @@ namespace Game.Core
             // 反応表は A=火 の行だけを持つ。火のセルが A、隣が B。
             var neighborBefore = At(nx, ny);
             SetCell(x, y, reaction.AfterA, reaction.AfterA == Material.Fire ? _life[Index(x, y)] : (short)0);
-            var life = reaction.AfterB == Material.Fire ? (short)Config.WoodBurnLife : (short)0;
+            var life = reaction.AfterB == Material.Fire ? (short)_config.WoodBurnLife : (short)0;
             SetCell(nx, ny, reaction.AfterB, life);
             if (neighborBefore == Material.Wood && reaction.AfterB == Material.Fire)
             {

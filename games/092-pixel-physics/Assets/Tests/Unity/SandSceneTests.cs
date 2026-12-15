@@ -133,6 +133,54 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "つづきから");
         }
 
+        [UnityTest]
+        public IEnumerator HudChecksTheSandGoalEvenWhenWaterAndWoodDoNotChange()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.Digit1);
+            var flow = game.Flow;
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Selected, Is.EqualTo(Material.Sand));
+            var run = flow.Run!;
+            var water = run.World.CountOf(Material.Water);
+            var burned = run.World.BurnedWood;
+            game.Render();
+            Assert.That(game.Hud.GoalsText, Does.Contain("□ 砂山"));
+            var sum = 0L;
+            var count = 0;
+            for (var y = 0; y < SandWorld.Height; y++)
+            {
+                for (var x = 0; x < SandWorld.Width; x++)
+                {
+                    if (run.World.At(x, y) == Material.Sand)
+                    {
+                        sum += x;
+                        count++;
+                    }
+                }
+            }
+
+            var center = (int)(sum / count);
+            for (var i = 0; i < 3600 && !run.Goal.SandPiled; i++)
+            {
+                var time = flow.TimeOf(flow.Tick) + 0.001;
+                flow.BrushPointer(time, center, SandWorld.Height - 10, 0, true);
+                flow.BrushPointer(time, center, SandWorld.Height - 10, 0, false);
+                flow.StepOneTick();
+                game.Render();
+            }
+
+            Assert.That(run.Goal.SandPiled, Is.True, "砂山の目標だけ達成した");
+            Assert.That(run.World.CountOf(Material.Water), Is.EqualTo(water), "水の数は変わらない");
+            Assert.That(run.World.BurnedWood, Is.EqualTo(burned), "燃えた木の数も変わらない");
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(game.Hud.GoalsText, Does.Contain("✓ 砂山"), "HUD が達成の印に替わる");
+            yield return null;
+        }
+
         private static void Tap(SandGame game, FlowKey key)
         {
             var flow = game.Flow;

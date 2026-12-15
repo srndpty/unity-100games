@@ -99,6 +99,9 @@ namespace Game.App
         private int _activeButton = -1;
         private int _pointerX;
         private int _pointerY;
+
+        // 押している間に動いて、まだその位置を塗っていないか。離すときに最後の位置まで塗る。
+        private bool _pointerMovedSincePaint;
         private int _paintedThisTick;
         private int _brushAppliedThisTick;
         private long _inputSeq;
@@ -357,6 +360,13 @@ namespace Game.App
                     // 解放は画面によらず渡す（091 の教訓）。押下は今の画面のものだけ。
                     if (!input.Down)
                     {
+                        // 最後の移動と解放が同じ Tick に届いても、離した位置まで塗ってから離す。
+                        if ((_pointerHeld & ButtonBit(input.Button)) != 0 && _activeButton == input.Button &&
+                            _pointerMovedSincePaint && Screen == FlowScreen.Play)
+                        {
+                            PaintAtPointer();
+                        }
+
                         ReleaseButton(input.Button);
                     }
                     else if (Screen == FlowScreen.Play && input.Version == _screenVersion)
@@ -370,6 +380,11 @@ namespace Game.App
 
                     break;
                 case InputKind.PointerMove:
+                    if (input.X != _pointerX || input.Y != _pointerY)
+                    {
+                        _pointerMovedSincePaint = true;
+                    }
+
                     _pointerX = input.X;
                     _pointerY = input.Y;
                     break;
@@ -716,6 +731,7 @@ namespace Game.App
             }
 
             _brushAppliedThisTick++;
+            _pointerMovedSincePaint = false;
             var material = _activeButton == 1 ? Material.Air : Selected;
             var wasAll = Run.Goal.All;
             var changed = Run.Paint(_pointerX, _pointerY, BrushRadius, material);

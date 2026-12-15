@@ -54,6 +54,9 @@ namespace Game.Unity
 
         public VisualElement Items => _items;
 
+        /// <summary>遊ぶ画面の目標の表示（テスト用）。</summary>
+        public string GoalsText => _goals.text;
+
         public void Show(SandFlow flow)
         {
             var run = flow.Run;
@@ -66,9 +69,11 @@ namespace Game.Unity
                 flow.Selected,
                 flow.BrushRadius,
                 flow.TimeFrozen,
-                run?.Goal,
-                run?.World.CountOf(Material.Water),
-                run?.World.BurnedWood);
+                run?.World.Seed,
+                run?.GoalTick,
+                run?.Goal.WaterPooled,
+                run?.Goal.WoodBurned,
+                run?.Goal.SandPiled);
             if (key == _shownKey)
             {
                 return;

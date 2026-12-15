@@ -78,7 +78,10 @@ namespace Game.Core
             new(Material.Fire, Material.Wood, Material.Fire, Material.Fire, 500, "火は木に燃え移る"),
         };
 
-        public static IReadOnlyList<Reaction> All => _table;
+        private static readonly IReadOnlyList<Reaction> _readOnly = Array.AsReadOnly(_table);
+
+        /// <summary>反応表（読み取り専用。配列へキャストして書き換えられない）。</summary>
+        public static IReadOnlyList<Reaction> All => _readOnly;
 
         /// <summary>順序によらず反応を探す。見つかれば A 側がどちらかも返す。</summary>
         public static bool TryFind(Material x, Material y, out Reaction reaction, out bool swapped)

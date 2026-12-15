@@ -349,6 +349,30 @@ namespace Game.App.Tests
             Assert.That(flow.Cursor, Is.EqualTo(cursor), "Down を離せば Q を押したままでもリピートしない");
         }
 
+        [Test]
+        public void ReleasingInTheSameTickAsTheLastMovePaintsTheReleasePosition()
+        {
+            var flow = PlayingFlow();
+            flow.Key(In(flow), FlowKey.Digit5, true, 9);
+            flow.Key(In(flow, 0.002), FlowKey.Digit5, false, 9);
+            flow.StepOneTick();
+            Assert.That(flow.Run!.World.At(40, 130), Is.EqualTo(Material.Air));
+            Assert.That(flow.Run!.World.At(200, 130), Is.EqualTo(Material.Air));
+            flow.BrushPointer(In(flow), 40, 130, 0, true);
+            flow.BrushPointer(In(flow, 0.002), 200, 130, 0, false, isMove: true);
+            flow.BrushPointer(In(flow, 0.002), 200, 130, 0, false);
+            flow.StepOneTick();
+            var world = flow.Run!.World;
+            Assert.That(world.At(40, 130), Is.EqualTo(Material.Stone), "押した位置");
+            Assert.That(world.At(200, 130), Is.EqualTo(Material.Stone), "離した位置まで塗る");
+            Assert.That(flow.Records[flow.Records.Count - 1].BrushApplied, Is.EqualTo(2));
+
+            flow.BrushPointer(In(flow), 100, 130, 0, true);
+            flow.BrushPointer(In(flow, 0.002), 100, 130, 0, false);
+            flow.StepOneTick();
+            Assert.That(flow.Records[flow.Records.Count - 1].BrushApplied, Is.EqualTo(1), "動かずに離したら塗り直さない");
+        }
+
         private static SandFlow PausedFlow()
         {
             var flow = PlayingFlow();
