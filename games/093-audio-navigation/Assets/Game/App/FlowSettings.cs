@@ -15,7 +15,8 @@ namespace Game.App
 
         public void Validate()
         {
-            if (TickRate is < 1 or > 240)
+            // Core の歩く速さ（1 Tick に速さ / 60）は 60Hz を前提にしているので、他の値は受け付けない。
+            if (TickRate != 60)
             {
                 throw new ArgumentOutOfRangeException(nameof(TickRate));
             }

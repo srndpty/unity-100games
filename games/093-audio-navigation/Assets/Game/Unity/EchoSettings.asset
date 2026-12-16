@@ -21,6 +21,8 @@ MonoBehaviour:
     OpenCutoffHz: 12000
     OcclusionCutoffPermille: 450
     PingCooldownTicks: 45
+    MinGainPermille: 60
+    MinCutoffHz: 800
   mouseSensitivity: 32
   volume: 0.5
   firstSeed: 2026

@@ -95,7 +95,8 @@ namespace Game.Core
                 cutoff = cutoff * config.OcclusionCutoffPermille / 1000;
             }
 
-            cutoff = Math.Max(cutoff, 200);
+            gain = Math.Max(gain, config.MinGainPermille);
+            cutoff = Math.Max(cutoff, config.MinCutoffHz);
             return new SoundCue(pan, gain, cutoff, occlusions, distance);
         }
 

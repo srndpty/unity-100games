@@ -21,12 +21,13 @@ namespace Game.Unity.Tests
         {
             yield return Load();
             var game = Find();
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
-            var pilot = new Pilot(game.Flow);
+            var store = new MemorySaveStore();
+            game.ReinitializeForCaptureOrTests(store, game.Settings.FirstSeed);
+            var pilot = new Pilot(game.Flow, store);
             var guard = 0;
             while (!pilot.Done)
             {
-                Assert.That(++guard, Is.LessThan(60 * 900), "操縦が長すぎる");
+                Assert.That(++guard, Is.LessThan(Pilot.MaxTicks), "操縦が長すぎる");
                 pilot.Step();
                 if (guard % 60 == 0)
                 {
@@ -201,6 +202,110 @@ namespace Game.Unity.Tests
             game.Render();
             Assert.That(game.PingsPlayed, Is.EqualTo(before + 1));
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ScheduledEchoIsCancelledByPauseAndStageChange()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            game.Render();
+
+            // 鳴らした直後に一時停止すると、返りを鳴らす前に取り消す。
+            Tap(game, FlowKey.Ping);
+            game.Render();
+            Assert.That(game.EchoScheduled, Is.True, "返りを予約した");
+            var cancelled = game.EchoesCancelled;
+            Tap(game, FlowKey.Back);
+            game.Render();
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(game.EchoScheduled, Is.False, "一時停止で取り消す");
+            Assert.That(game.EchoesCancelled, Is.EqualTo(cancelled + 1));
+
+            // フォーカス喪失（一時停止になる）でも取り消す。
+            Tap(game, FlowKey.Confirm);
+            for (var i = 0; i < game.Settings.Rules.PingCooldownTicks; i++)
+            {
+                game.Flow.StepOneTick();
+            }
+
+            Tap(game, FlowKey.Ping);
+            game.Render();
+            Assert.That(game.EchoScheduled, Is.True);
+            game.Flow.FocusLost();
+            game.Render();
+            Assert.That(game.EchoScheduled, Is.False, "フォーカス喪失で取り消す");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ScheduledEchoIsCancelledWhenTheStageChanges()
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore();
+            game.ReinitializeForCaptureOrTests(store, game.Settings.FirstSeed);
+            var pilot = new Pilot(game.Flow, store);
+
+            // 実時間を進めずに操縦する（DSP 時計がほぼ止まり、最後のピンの返りは予約のまま残る）。
+            var guard = 0;
+            var pendingBeforeClear = false;
+            while (game.Flow.Run == null || game.Flow.Run.Stage == 0)
+            {
+                Assert.That(++guard, Is.LessThan(Pilot.MaxTicks), "第 1 問が解けない");
+                pendingBeforeClear = game.EchoScheduled;
+                pilot.Step();
+                if (game.Flow.Run is { Stage: 0 })
+                {
+                    game.Render();
+                }
+            }
+
+            Assume.That(pendingBeforeClear, Is.True, "解く直前に返りを予約していた");
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "クリアの待ちの間");
+            var cancelled = game.EchoesCancelled;
+            game.Render();
+            Assert.That(game.EchoScheduled, Is.False, "次の問へ移ったら前の問の返りを鳴らさない");
+            Assert.That(game.EchoesCancelled, Is.EqualTo(cancelled + 1));
+            yield return null;
+        }
+
+        [Test]
+        public void BoxTopFaceCoversItsOwnCell()
+        {
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var normals = new System.Collections.Generic.List<Vector3>();
+            var colors = new System.Collections.Generic.List<Color>();
+            var indices = new System.Collections.Generic.List<int>();
+            EchoGame.AddBox(vertices, normals, colors, indices, 4f, 6f, 2f, 3f, Color.gray);
+            Assert.That(vertices.Count, Is.EqualTo(20), "5 面 × 4 頂点");
+            var top = 0;
+            for (var i = 0; i < vertices.Count; i++)
+            {
+                var v = vertices[i];
+                Assert.That(v.x, Is.InRange(4f, 6f), $"頂点 {i} の x");
+                Assert.That(v.z, Is.InRange(6f, 8f), $"頂点 {i} の z（1 セル手前へはみ出さない）");
+                Assert.That(v.y, Is.InRange(0f, 3f), $"頂点 {i} の y");
+                if (normals[i] == Vector3.up)
+                {
+                    Assert.That(v.y, Is.EqualTo(3f));
+                    top++;
+                }
+            }
+
+            Assert.That(top, Is.EqualTo(4));
+
+            // 各三角形は面の法線の側を向く（他の面と同じ巻き方）。
+            for (var t = 0; t < indices.Count; t += 3)
+            {
+                var a = vertices[indices[t]];
+                var b = vertices[indices[t + 1]];
+                var c = vertices[indices[t + 2]];
+                var normal = normals[indices[t]];
+                Assert.That(Vector3.Dot(Vector3.Cross(b - a, c - a), normal), Is.GreaterThan(0f), $"三角形 {t / 3}");
+            }
         }
 
         private static void Tap(EchoGame game, FlowKey key)

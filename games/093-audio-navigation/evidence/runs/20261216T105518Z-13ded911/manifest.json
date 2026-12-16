@@ -2,9 +2,9 @@
     "Product": "Echowalk",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "b0f894cddd914cf1aff96827e7dce6c7",
+    "BuildGuid": "20df2947a52148468c65e8d15f7c6b9c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-16T10:26:04.2586541Z",
+    "CapturedAtUtc": "2026-12-16T10:55:17.2798384Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -28,22 +28,22 @@
         },
         {
             "Key": "ticks",
-            "Value": "14099"
+            "Value": "39494"
         },
         {
             "Key": "runHash",
-            "Value": "3e417270"
+            "Value": "1e6da661"
         }
     ],
     "Shots": [
         {
             "File": "00-title.jpg",
-            "Sha256": "fe9a48498063655da7aa12dacb61b9023ff1c981948dacca63e43fcbc2170af9",
+            "Sha256": "6de75b14cbcfbf77d427805725017ac2ae48487e7ff6e126c002a6fe693f191f",
             "Note": "タイトル（迷路の全景）"
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "4d2d9f8a15092f5002077f26efab87382e5d5714fd6fdb10b1c0fba4a38ca8a1",
+            "Sha256": "67b82097988fdfef0f8e4751d6a3ad3fe718a62e74031ececfb42f8a4c2d4a0f",
             "Note": "あそびかた"
         },
         {
@@ -53,7 +53,7 @@
         },
         {
             "File": "07-assist.jpg",
-            "Sha256": "1ec7b485ba69ddaec3bb58f163cc9e73ea50deb40cf9f31966a5bff49c377bab",
+            "Sha256": "29b29dc4232de6fec1ef8f73b4bd5f7f694ec72d1fcb8e7e0b72caac2a59edda",
             "Note": "補助表示と音響表示"
         },
         {
@@ -78,7 +78,7 @@
         },
         {
             "File": "08-result.jpg",
-            "Sha256": "0e709f49d9589855f9c8a30b82688cd6002bdb598c2d050bf49e15bdaa1c263e",
+            "Sha256": "5a7610e82cd5941d35ed1be6074e8f6d72c711f2b00fdaa209672479ed3da61f",
             "Note": "5 問を解いた結果"
         }
     ]

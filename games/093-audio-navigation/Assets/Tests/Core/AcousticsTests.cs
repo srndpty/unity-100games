@@ -96,6 +96,46 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void BellNeverFallsSilentInsideTheMazeAndKeepsItsPitch()
+        {
+            // 全ての問の全ての床のセルの中心から鐘を聞く。遮蔽を何枚重ねても下限より小さくならず、
+            // カットオフは鐘の基音（660Hz）より上に残る。分布を記録する（以前は第 5 問の 7 割のセルで音量 0）。
+            var config = new EchoConfig();
+            for (var stage = 0; stage < config.StageCount; stage++)
+            {
+                var maze = Maze.Generate(2026, stage);
+                var goalX = Maze.CenterOf(maze.GoalX);
+                var goalZ = Maze.CenterOf(maze.GoalZ);
+                var cells = 0;
+                var atFloor = 0;
+                var minGain = int.MaxValue;
+                var maxOcclusions = 0;
+                for (var x = 0; x < maze.Size; x++)
+                {
+                    for (var z = 0; z < maze.Size; z++)
+                    {
+                        if (maze.IsWall(x, z))
+                        {
+                            continue;
+                        }
+
+                        var cue = Acoustics.Cue(config, maze, Maze.CenterOf(x), Maze.CenterOf(z), 0, goalX, goalZ);
+                        Assert.That(cue.GainPermille, Is.GreaterThanOrEqualTo(config.MinGainPermille));
+                        Assert.That(cue.CutoffHz, Is.GreaterThanOrEqualTo(config.MinCutoffHz));
+                        Assert.That(cue.CutoffHz, Is.GreaterThan(660));
+                        cells++;
+                        atFloor += cue.GainPermille == config.MinGainPermille ? 1 : 0;
+                        minGain = Math.Min(minGain, cue.GainPermille);
+                        maxOcclusions = Math.Max(maxOcclusions, cue.Occlusions);
+                    }
+                }
+
+                TestContext.Progress.WriteLine(
+                    $"stage {stage + 1}: cells {cells}, at floor {atFloor} ({atFloor * 100 / cells}%), min gain {minGain}, max walls {maxOcclusions}");
+            }
+        }
+
+        [Test]
         public void MazesAreSolvableAndGrow()
         {
             for (var stage = 0; stage < 5; stage++)

@@ -47,6 +47,26 @@ namespace Game.App
     /// その時刻を含む Tick に当てる。押下・解放は画面が変わっても渡し、
     /// 単発の操作だけを古い画面のものとして捨てる。同時刻の入力は投入順に当てる。
     /// </summary>
+    /// <summary>受け付けた反響ピン 1 回の記録：鳴らした Tick・問・向きと、返りの音（遅れと大きさ）。</summary>
+    public readonly struct PingRecord
+    {
+        public PingRecord(long tick, int stage, int yaw, EchoReturn echo)
+        {
+            Tick = tick;
+            Stage = stage;
+            Yaw = yaw;
+            Echo = echo;
+        }
+
+        public long Tick { get; }
+
+        public int Stage { get; }
+
+        public int Yaw { get; }
+
+        public EchoReturn Echo { get; }
+    }
+
     public sealed class EchoFlow
     {
         private readonly EchoConfig _config;
@@ -54,6 +74,8 @@ namespace Game.App
         private readonly ISaveStore _store;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
+        private readonly List<int> _pingDistances = new();
+        private readonly List<PingRecord> _pingLog = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
         private int _nextSeed;
@@ -95,6 +117,19 @@ namespace Game.App
         public bool DebugCues { get; private set; }
 
         public long Tick => _tick;
+
+        public int TickRate => _settings.TickRate;
+
+        /// <summary>ゆっくり歩くキーを押しているか（足音を小さくする）。</summary>
+        public bool Slow => IsHeld(FlowKey.Slow);
+
+        /// <summary>受け付けた反響ピンの記録（試合ごとに 0 から）。操縦役が返りの音を「聞く」ために読む。</summary>
+        public IReadOnlyList<PingRecord> PingLog => _pingLog;
+
+        /// <summary>問をクリアしたときの自動保存の成功数・失敗数（試合ごとに 0 から）。</summary>
+        public int AutoSaves { get; private set; }
+
+        public int AutoSaveFailures { get; private set; }
 
         public EchoConfig Config => _config.Copy();
 
@@ -173,21 +208,24 @@ namespace Game.App
         public void DropPendingClicks() =>
             _queue.RemoveAll(input => input.Kind == InputKind.MenuClick);
 
+        /// <summary>
+        /// 時刻まで Tick を進める。1 フレームに進めるのは上限まで。超えた区間は時計の原点だけを
+        /// ずらして飛ばし（Tick の番号は実際に進めた分だけ）、飛ばした区間の押下・視点・クリックは当てず、
+        /// 解放は当てて押している状態を保つ（092 の SandFlow と同じ）。
+        /// </summary>
         public void Advance(double now)
         {
-            var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
-            var steps = 0;
-            while (_tick < target && steps < _settings.MaxTicksPerFrame)
+            var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
+            if (due > _settings.MaxTicksPerFrame)
             {
-                StepOneTick();
-                steps++;
+                _startTime += (due - _settings.MaxTicksPerFrame) / (double)_settings.TickRate;
+                SkipInputsBefore(TimeOf(_tick));
+                due = _settings.MaxTicksPerFrame;
             }
 
-            if (_tick < target)
+            for (var i = 0; i < due; i++)
             {
-                var skip = target - _tick;
-                _tick = target;
-                _startTime += skip / (double)_settings.TickRate;
+                StepOneTick();
             }
         }
 
@@ -204,36 +242,14 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play && Run != null)
             {
-                // クリアした Tick に Core は次の問の開始位置へ移る。クリア画面までの待ちでは
-                // 押しているキーと視点で次の問を歩かせない（開始位置・向き・衝突 0 のまま渡す）。
-                var waiting = _stageClearWait > 0;
-                var intent = waiting
-                    ? new MoveIntent(0, 0, 0, false, false)
-                    : new MoveIntent(
-                        Axis(FlowKey.Up, FlowKey.Down),
-                        Axis(FlowKey.Right, FlowKey.Left),
-                        _pendingYaw,
-                        IsHeld(FlowKey.Slow),
-                        ping);
+                // クリアした Tick に Core は次の問の開始位置へ移る。クリア画面までの待ちでは Core を進めない
+                // （押しているキーで歩かせず、次の問の時計も進めない。自動保存と同じ状態のまま渡す）。
+                if (_stageClearWait <= 0)
+                {
+                    StepRun(ping);
+                }
+
                 _pendingYaw = 0;
-                Run.Step(intent);
-                if (Run.TotalCollisions > _lastCollisions)
-                {
-                    _lastCollisions = Run.TotalCollisions;
-                    _events.Add(FlowEvent.Collision);
-                }
-
-                if (Run.JustPinged)
-                {
-                    _events.Add(FlowEvent.Ping);
-                }
-
-                if (Run.JustClearedStage)
-                {
-                    _events.Add(FlowEvent.StageClear);
-                    SaveNow();
-                    _stageClearWait = Math.Max(1, _settings.StageClearDelayTicks);
-                }
 
                 if (_stageClearWait > 0)
                 {
@@ -258,6 +274,83 @@ namespace Game.App
             var taken = new List<FlowEvent>(_events);
             _events.Clear();
             return taken;
+        }
+
+        /// <summary>
+        /// 前に取り出してから受け付けた反響ピンの壁までの距離（Ping の出来事と同じ順）。
+        /// 1 フレームに数回鳴っても、それぞれの返りを鳴らせるようにする。
+        /// </summary>
+        public List<int> TakePingDistances()
+        {
+            var taken = new List<int>(_pingDistances);
+            _pingDistances.Clear();
+            return taken;
+        }
+
+        private void StepRun(bool ping)
+        {
+            var run = Run!;
+            var intent = new MoveIntent(
+                Axis(FlowKey.Up, FlowKey.Down),
+                Axis(FlowKey.Right, FlowKey.Left),
+                _pendingYaw,
+                IsHeld(FlowKey.Slow),
+                ping);
+            run.Step(intent);
+            if (run.TotalCollisions > _lastCollisions)
+            {
+                _lastCollisions = run.TotalCollisions;
+                _events.Add(FlowEvent.Collision);
+            }
+
+            if (run.JustPinged)
+            {
+                _events.Add(FlowEvent.Ping);
+                _pingDistances.Add(run.LastPingDistance);
+                _pingLog.Add(new PingRecord(_tick, run.Stage, run.Yaw, Acoustics.ReturnOf(run.LastPingDistance)));
+            }
+
+            if (run.JustClearedStage)
+            {
+                _events.Add(FlowEvent.StageClear);
+                if (SaveNow())
+                {
+                    AutoSaves++;
+                }
+                else
+                {
+                    AutoSaveFailures++;
+                }
+
+                _stageClearWait = Math.Max(1, _settings.StageClearDelayTicks);
+            }
+        }
+
+        private void SkipInputsBefore(double until)
+        {
+            while (_queue.Count > 0 && _queue[0].Time < until)
+            {
+                var input = _queue[0];
+                _queue.RemoveAt(0);
+                if (input.Kind != InputKind.Key)
+                {
+                    // 視点とクリックは飛ばした区間の分を当てない。
+                    continue;
+                }
+
+                var id = (input.Key, input.Source);
+                if (input.Down)
+                {
+                    // 押したことは覚えるが、離して押し直すまで効かせない。
+                    _held.Add(id);
+                    _stale.Add(id);
+                }
+                else
+                {
+                    _held.Remove(id);
+                    _stale.Remove(id);
+                }
+            }
         }
 
         public bool SaveNow()
@@ -496,8 +589,17 @@ namespace Game.App
             }
         }
 
+        private void ResetRecords()
+        {
+            _pingLog.Clear();
+            _pingDistances.Clear();
+            AutoSaves = 0;
+            AutoSaveFailures = 0;
+        }
+
         private void NewWorld()
         {
+            ResetRecords();
             Run = new EchoRun(_config, _nextSeed);
             _nextSeed++;
             _lastCollisions = 0;
@@ -524,6 +626,7 @@ namespace Game.App
                 return;
             }
 
+            ResetRecords();
             Run = run;
             _lastCollisions = run!.TotalCollisions;
             _stageClearWait = -1;

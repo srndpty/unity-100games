@@ -81,6 +81,17 @@ namespace Game.Unity
         /// <summary>反響ピンを鳴らした回数（返りの音の予約を数えるテスト用）。</summary>
         internal int PingsPlayed { get; private set; }
 
+        /// <summary>予約した返りを鳴らす前に取り消した回数（テスト用）。</summary>
+        internal int EchoesCancelled { get; private set; }
+
+        /// <summary>返りの音を予約していて、まだ取り消していないか（テスト用）。</summary>
+        internal bool EchoScheduled => _echoPending;
+
+        private bool _echoPending;
+        private double _echoEndsAt;
+        private int _echoStage = -1;
+        private readonly Queue<int> _pingDistances = new();
+
         public void Configure(
             EchoSettings tuning, Camera camera, PanelRenderer renderer, AudioSource sound,
             MeshFilter filter, MeshRenderer meshRenderer, Transform marker)
@@ -121,9 +132,29 @@ namespace Game.Unity
                 return;
             }
 
+            foreach (var distance in _flow.TakePingDistances())
+            {
+                _pingDistances.Enqueue(distance);
+            }
+
             foreach (var flowEvent in _flow.TakeEvents())
             {
                 PlayEvent(flowEvent);
+            }
+
+            _pingDistances.Clear();
+
+            // 予約した返りは、迷路で遊んでいる画面の同じ問の間だけ鳴らす
+            // （一時停止・フォーカス喪失・タイトル・問の切り替えで取り消す）。
+            if (_echoPending && AudioSettings.dspTime >= _echoEndsAt)
+            {
+                _echoPending = false;
+            }
+
+            if (_echoPending &&
+                (_flow.Screen != FlowScreen.Play || _flow.Run == null || _flow.Run.Stage != _echoStage))
+            {
+                CancelEcho();
             }
 
             // タイトル・あそびかたと結果は、起動直後と同じく最初の問の全景を霧なしで見せる。
@@ -418,7 +449,8 @@ namespace Game.Unity
             if (_stepTimer <= 0 && moved > 0)
             {
                 _stepTimer = 1.6f;
-                _stepSource.volume = Loudness * 0.35f;
+                // Shift でゆっくり歩くと足音も小さくする。
+                _stepSource.volume = Loudness * (_flow.Slow ? 0.18f : 0.35f);
                 _stepSource.PlayOneShot(_stepClip);
             }
         }
@@ -514,7 +546,8 @@ namespace Game.Unity
             indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
         }
 
-        private static void AddBox(
+        /// <summary>箱の 5 面（底面は描かない）。上面は外積の向き（−Z）に合わせ、原点を奥の辺（z + size）に置く。</summary>
+        internal static void AddBox(
             List<Vector3> vertices, List<Vector3> normals, List<Color> colors,
             List<int> indices, float x, float z, float size, float height, Color color)
         {
@@ -524,7 +557,7 @@ namespace Game.Unity
                 (new Vector3(0, 0, -1), new Vector3(x + size, 0, z)),
                 (new Vector3(1, 0, 0), new Vector3(x + size, 0, z + size)),
                 (new Vector3(-1, 0, 0), new Vector3(x, 0, z)),
-                (new Vector3(0, 1, 0), new Vector3(x, height, z)),
+                (new Vector3(0, 1, 0), new Vector3(x, height, z + size)),
             };
             foreach (var (normal, origin) in faces)
             {
@@ -583,20 +616,40 @@ namespace Game.Unity
         /// <summary>
         /// 反響ピン：鳴らした音に続けて、壁までの距離で決まる遅れと大きさで返りの音を予約する。
         /// </summary>
+        /// <remarks>
+        /// 返りの音源は 1 つで、新しいピンは前の返りを打ち切る。既定の再使用待ち（45 Tick = 750ms）は
+        /// 最も遅い返り（80 + 60 × 10m = 680ms と音の長さ）より長いので、遊んでいる間に打ち切ることはない。
+        /// 再使用待ちを短くした設定でだけ前の返りが途中で切れる。
+        /// </remarks>
         private void PlayPing()
         {
             audioSource.PlayOneShot(_pingClip);
             PingsPlayed++;
-            var run = _flow.Run;
-            LastEchoReturn = Acoustics.ReturnOf(run?.LastPingDistance ?? -1);
+            var distance = _pingDistances.Count > 0 ? _pingDistances.Dequeue() : -1;
+            LastEchoReturn = Acoustics.ReturnOf(distance);
+            if (_echoPending)
+            {
+                CancelEcho();
+            }
+
             if (!LastEchoReturn.Audible)
             {
                 return;
             }
 
-            _echoSource.Stop();
             _echoSource.volume = Loudness * 0.7f * LastEchoReturn.GainPermille / 1000f;
-            _echoSource.PlayScheduled(AudioSettings.dspTime + (LastEchoReturn.DelayMs / 1000.0));
+            var at = AudioSettings.dspTime + (LastEchoReturn.DelayMs / 1000.0);
+            _echoSource.PlayScheduled(at);
+            _echoEndsAt = at + _pingClip.length;
+            _echoPending = true;
+            _echoStage = _flow.Run?.Stage ?? -1;
+        }
+
+        private void CancelEcho()
+        {
+            _echoSource.Stop();
+            _echoPending = false;
+            EchoesCancelled++;
         }
 
         private void OnDestroy()

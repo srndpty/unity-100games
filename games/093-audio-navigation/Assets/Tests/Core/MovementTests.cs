@@ -11,7 +11,7 @@ namespace Game.Core.Tests
         {
             var config = new EchoConfig();
             var fresh = new EchoRun(config, 2026);
-            return EchoRun.Restore(config, 2026, 0, fresh.PlayerX, fresh.PlayerZ, yaw, 0, 0, 0, 0, 0);
+            return EchoRun.Restore(config, 2026, 0, fresh.PlayerX, fresh.PlayerZ, yaw, 0, 0, 0, 0, 0, false, 0, -1);
         }
 
         [TestCase(0)]
@@ -76,6 +76,58 @@ namespace Game.Core.Tests
             Assert.That(run.TouchingWall, Is.False, "止まれば離れたことになる");
             run.Step(new MoveIntent(1, 0, 0, false, false));
             Assert.That(run.Collisions, Is.EqualTo(2), "もう一度ぶつかれば数える");
+        }
+
+        [Test]
+        public void BodyBoxIsHalfOpenAgainstTheWallCells()
+        {
+            // 体は [中心 − 半径, 中心 + 半径) の箱。床のセルの中で、壁の側の端がちょうどセルの境界に
+            // 着く位置は置け、1 単位でも越えたら置けない。両側の向きで確かめる。
+            var config = new EchoConfig();
+            var run = new EchoRun(config, 2026);
+            var maze = run.Maze;
+            var r = config.BodyRadius;
+            var checkedSides = 0;
+            for (var x = 0; x < maze.Size; x++)
+            {
+                for (var z = 0; z < maze.Size; z++)
+                {
+                    if (maze.IsWall(x, z))
+                    {
+                        continue;
+                    }
+
+                    var cz = Maze.CenterOf(z);
+                    if (maze.IsWall(x + 1, z) && !maze.IsWall(x, z + 1) && !maze.IsWall(x, z - 1))
+                    {
+                        var edge = (x + 1) * Maze.CellUnits;
+                        Assert.That(run.CanOccupy(edge - r, cz), Is.True, "右の壁に接するだけ");
+                        Assert.That(run.CanOccupy(edge - r + 1, cz), Is.False, "右の壁に 1 単位重なる");
+                        checkedSides++;
+                    }
+
+                    if (maze.IsWall(x - 1, z) && !maze.IsWall(x, z + 1) && !maze.IsWall(x, z - 1))
+                    {
+                        var edge = x * Maze.CellUnits;
+                        Assert.That(run.CanOccupy(edge + r, cz), Is.True, "左の壁に接するだけ");
+                        Assert.That(run.CanOccupy(edge + r - 1, cz), Is.False, "左の壁に 1 単位重なる");
+                        checkedSides++;
+                    }
+                }
+            }
+
+            Assert.That(checkedSides, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void StartPositionCanBeOccupiedAtTheLargestRadius()
+        {
+            var config = new EchoConfig { BodyRadius = EchoConfig.MaxBodyRadius };
+            for (var stage = 0; stage < config.StageCount; stage++)
+            {
+                var run = new EchoRun(config, 2026 + stage);
+                Assert.That(run.CanOccupy(run.PlayerX, run.PlayerZ), Is.True);
+            }
         }
     }
 }

@@ -31,6 +31,21 @@ namespace Game.Core
         /// <summary>反響ピンの再使用待ち（Tick）。</summary>
         public int PingCooldownTicks = 45;
 
+        /// <summary>
+        /// 遮蔽と距離で減った後の音量の下限（千分率）。壁越しでも鐘が手掛かりとして残るようにする
+        /// （0.55 倍を 8 枚重ねると整数演算で 0 になっていた）。
+        /// </summary>
+        public int MinGainPermille = 60;
+
+        /// <summary>カットオフの下限（Hz）。鐘の基音 660Hz が残るように、それより少し上に置く。</summary>
+        public int MinCutoffHz = 800;
+
+        /// <summary>
+        /// 体の半径の上限。操縦役はセルの中心から 512 単位以内で曲がるので、
+        /// 幅 1 セル（8192）の通路で曲がれるよう、半径 + 512 がセルの半分（4096）を超えないようにする。
+        /// </summary>
+        public const int MaxBodyRadius = 3584;
+
         public EchoConfig Copy() => (EchoConfig)MemberwiseClone();
 
         public void Validate()
@@ -38,11 +53,13 @@ namespace Game.Core
             Check(StageCount is >= 1 and <= 20, nameof(StageCount));
             Check(WalkSpeed is >= 1024 and <= 65536, nameof(WalkSpeed));
             Check(SlowSpeed >= 512 && SlowSpeed <= WalkSpeed, nameof(SlowSpeed));
-            Check(BodyRadius is >= 256 and <= 4096, nameof(BodyRadius));
+            Check(BodyRadius >= 256 && BodyRadius <= MaxBodyRadius, nameof(BodyRadius));
             Check(OcclusionGainPermille is >= 1 and <= 1000, nameof(OcclusionGainPermille));
             Check(OpenCutoffHz is >= 1000 and <= 20000, nameof(OpenCutoffHz));
             Check(OcclusionCutoffPermille is >= 1 and <= 1000, nameof(OcclusionCutoffPermille));
             Check(PingCooldownTicks is >= 0 and <= 600, nameof(PingCooldownTicks));
+            Check(MinGainPermille is >= 0 and <= 1000, nameof(MinGainPermille));
+            Check(MinCutoffHz >= 200 && MinCutoffHz <= OpenCutoffHz, nameof(MinCutoffHz));
         }
 
         public void MixInto(ref StateHash hash)
@@ -55,6 +72,8 @@ namespace Game.Core
             hash.Mix(OpenCutoffHz);
             hash.Mix(OcclusionCutoffPermille);
             hash.Mix(PingCooldownTicks);
+            hash.Mix(MinGainPermille);
+            hash.Mix(MinCutoffHz);
         }
 
         private static void Check(bool ok, string name)

@@ -20,7 +20,8 @@ namespace Game.Unity
             capture.Record("tickRate", "60 Hz");
             capture.Record("stages", game.Settings.Rules.StageCount.ToString(CultureInfo.InvariantCulture));
             await capture.WaitUntilAsync(() => game.Hud != null, 10);
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            var store = new MemorySaveStore();
+            game.ReinitializeForCaptureOrTests(store, game.Settings.FirstSeed);
             capture.Record("seed", game.Settings.FirstSeed.ToString(CultureInfo.InvariantCulture));
 
             game.Render();
@@ -36,13 +37,13 @@ namespace Game.Unity
                 throw new InvalidOperationException("あそびかたから「最初から」を選んだタイトルへ戻れない");
             }
 
-            var pilot = new Pilot(game.Flow);
+            var pilot = new Pilot(game.Flow, store);
             var shotStages = new System.Collections.Generic.HashSet<int>();
             var assistShot = false;
             var guard = 0;
             while (!pilot.Done)
             {
-                if (++guard > 60 * 900)
+                if (++guard > Pilot.MaxTicks)
                 {
                     throw new InvalidOperationException(
                         "撮影の操縦が長すぎます：" + string.Join(" / ", pilot.Failures));

@@ -213,9 +213,12 @@ namespace Game.Core
             hash.Mix(Yaw);
             hash.Mix(Tick);
             hash.Mix(TotalTicks);
+            hash.Mix(StageTick);
+            hash.Mix(Collisions);
             hash.Mix(TotalCollisions);
             hash.Mix(TouchingWall ? 1 : 0);
             hash.Mix(PingCooldown);
+            hash.Mix(LastPingDistance);
             return hash.Value;
         }
 
@@ -245,10 +248,14 @@ namespace Game.Core
             return clone;
         }
 
-        /// <summary>保存からの復元。検証は App 側で行う。</summary>
+        /// <summary>
+        /// 保存からの復元。以後の動きを決める状態（ハッシュに混ぜる全て）を受け取る。
+        /// 値の範囲と位置の検証は App 側で <see cref="CanOccupy"/> などを使って行う。
+        /// </summary>
         public static EchoRun Restore(
             EchoConfig config, int seed, int stage, int playerX, int playerZ, int yaw,
-            long tick, long stageTick, int collisions, int totalCollisions, long totalTicks)
+            long tick, long stageTick, int collisions, int totalCollisions, long totalTicks,
+            bool touchingWall, int pingCooldown, int lastPingDistance)
         {
             if (stage < 0 || stage > config.StageCount)
             {
@@ -266,6 +273,9 @@ namespace Game.Core
                 Collisions = collisions,
                 TotalCollisions = totalCollisions,
                 TotalTicks = totalTicks,
+                TouchingWall = touchingWall,
+                PingCooldown = pingCooldown,
+                LastPingDistance = lastPingDistance,
             };
             if (stage < config.StageCount)
             {
@@ -286,26 +296,35 @@ namespace Game.Core
             PingCooldown = 0;
         }
 
-        private int MoveAxis(int candidate, int other, bool isX)
+        /// <summary>
+        /// 体（中心 ± 半径の正方形、上端は含まない半開区間）が壁に重ならずに置けるか。
+        /// 移動・開始位置・セーブの復元で同じ判定を使う。
+        /// </summary>
+        public bool CanOccupy(int x, int z)
         {
             var radius = Config.BodyRadius;
-            var minCell = Maze.CellOf(candidate - radius);
-            var maxCell = Maze.CellOf(candidate + radius);
-            var otherMin = Maze.CellOf(other - radius);
-            var otherMax = Maze.CellOf(other + radius);
-            for (var a = minCell; a <= maxCell; a++)
+            var minX = Maze.CellOf(x - radius);
+            var maxX = Maze.CellOf(x + radius - 1);
+            var minZ = Maze.CellOf(z - radius);
+            var maxZ = Maze.CellOf(z + radius - 1);
+            for (var cellX = minX; cellX <= maxX; cellX++)
             {
-                for (var b = otherMin; b <= otherMax; b++)
+                for (var cellZ = minZ; cellZ <= maxZ; cellZ++)
                 {
-                    var wall = isX ? Maze.IsWall(a, b) : Maze.IsWall(b, a);
-                    if (wall)
+                    if (Maze.IsWall(cellX, cellZ))
                     {
-                        return isX ? PlayerX : PlayerZ;
+                        return false;
                     }
                 }
             }
 
-            return candidate;
+            return true;
+        }
+
+        private int MoveAxis(int candidate, int other, bool isX)
+        {
+            var free = isX ? CanOccupy(candidate, other) : CanOccupy(other, candidate);
+            return free ? candidate : isX ? PlayerX : PlayerZ;
         }
 
         private static Landmark[] MakeLandmarks(Maze maze)

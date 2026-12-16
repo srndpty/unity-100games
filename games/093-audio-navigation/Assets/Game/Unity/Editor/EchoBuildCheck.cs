@@ -66,9 +66,11 @@ namespace Game.Unity.Editor
                 throw new BuildFailedException("設定が不正です：" + invalid.Message);
             }
 
-            var flow = new EchoFlow(settings.Rules, settings.Flow, new MemorySaveStore(), settings.FirstSeed);
+            // 操縦役は反響ピンの入力だけで進路を決め、各問の自動保存を保存領域から読み戻して照合する。
+            var store = new MemorySaveStore();
+            var flow = new EchoFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
             flow.Start(0);
-            var pilot = new Pilot(flow);
+            var pilot = new Pilot(flow, store);
             pilot.RunToEnd();
             if (!pilot.Finish())
             {
@@ -82,12 +84,6 @@ namespace Game.Unity.Editor
                 throw new BuildFailedException("解けないシードがあります：" + string.Join(" / ", failures));
             }
 
-            var text = SaveCodec.Encode(flow.Run!, settings.Rules);
-            if (!SaveCodec.TryDecode(text, settings.Rules, out var loaded, out var reason) ||
-                loaded!.Hash() != flow.Run!.Hash())
-            {
-                throw new BuildFailedException("保存往復で状態が一致しません：" + reason);
-            }
         }
     }
 }
