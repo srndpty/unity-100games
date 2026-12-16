@@ -204,12 +204,17 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play && Run != null)
             {
-                var intent = new MoveIntent(
-                    Axis(FlowKey.Up, FlowKey.Down),
-                    Axis(FlowKey.Right, FlowKey.Left),
-                    _pendingYaw,
-                    IsHeld(FlowKey.Slow),
-                    ping);
+                // クリアした Tick に Core は次の問の開始位置へ移る。クリア画面までの待ちでは
+                // 押しているキーと視点で次の問を歩かせない（開始位置・向き・衝突 0 のまま渡す）。
+                var waiting = _stageClearWait > 0;
+                var intent = waiting
+                    ? new MoveIntent(0, 0, 0, false, false)
+                    : new MoveIntent(
+                        Axis(FlowKey.Up, FlowKey.Down),
+                        Axis(FlowKey.Right, FlowKey.Left),
+                        _pendingYaw,
+                        IsHeld(FlowKey.Slow),
+                        ping);
                 _pendingYaw = 0;
                 Run.Step(intent);
                 if (Run.TotalCollisions > _lastCollisions)

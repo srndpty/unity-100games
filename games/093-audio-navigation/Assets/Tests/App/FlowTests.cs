@@ -62,6 +62,38 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void HeldKeysDoNotMoveTheNextStageDuringTheClearWait()
+        {
+            var flow = NewFlow();
+            var pilot = new Pilot(flow);
+            var guard = 0;
+            while (flow.Run == null || flow.Run.Stage == 0)
+            {
+                Assert.That(++guard, Is.LessThan(60 * 300), "第 1 問が解けない");
+                pilot.Step();
+            }
+
+            // クリアした Tick に次の問の開始位置へ移る。クリア画面までの待ちで歩き続けない。
+            var run = flow.Run;
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "待ちの間");
+            var startX = run.PlayerX;
+            var startZ = run.PlayerZ;
+            flow.Key(flow.TimeOf(flow.Tick) + 0.001, FlowKey.Up, true, 90);
+            flow.Look(flow.TimeOf(flow.Tick) + 0.001, 4000);
+            while (flow.Screen == FlowScreen.Play)
+            {
+                Assert.That(++guard, Is.LessThan(60 * 310));
+                flow.StepOneTick();
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.StageClear));
+            Assert.That(run.PlayerX, Is.EqualTo(startX));
+            Assert.That(run.PlayerZ, Is.EqualTo(startZ));
+            Assert.That(run.Yaw, Is.Zero, "向きも始めのまま");
+            Assert.That(run.Collisions, Is.Zero, "次の問の衝突は 0");
+        }
+
+        [Test]
         public void PingDuringCooldownMakesNoSoundEvent()
         {
             var flow = NewFlow();

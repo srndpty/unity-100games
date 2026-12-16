@@ -418,7 +418,7 @@ namespace Game.Unity
             if (_stepTimer <= 0 && moved > 0)
             {
                 _stepTimer = 1.6f;
-                _stepSource.volume = Loudness * 0.5f;
+                _stepSource.volume = Loudness * 0.35f;
                 _stepSource.PlayOneShot(_stepClip);
             }
         }

@@ -75,14 +75,23 @@ namespace Game.Unity
             return Make("Thud", samples);
         }
 
+        /// <summary>
+        /// 足音。立ち上がりを約 25ms の山なりにし、高い成分を 2 段の平滑で削って柔らかくする
+        /// （最大音量から始めると「ザッ」と硬く聞こえる）。
+        /// </summary>
         public static AudioClip Step()
         {
-            var samples = Noise(Rate / 8, 24680);
+            var samples = Noise(Rate / 6, 24680);
+            const float attack = Rate * 0.025f;
             var low = 0f;
+            var lower = 0f;
             for (var i = 0; i < samples.Length; i++)
             {
-                low += (samples[i] - low) * 0.25f;
-                samples[i] = low * Mathf.Exp(-i / (float)Rate * 30f) * 0.5f;
+                low += (samples[i] - low) * 0.1f;
+                lower += (low - lower) * 0.1f;
+                var rise = i < attack ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * i / attack)) : 1f;
+                var fall = Mathf.Exp(-Mathf.Max(0, i - attack) / Rate * 22f);
+                samples[i] = lower * rise * fall * 0.5f;
             }
 
             return Make("Step", samples);
