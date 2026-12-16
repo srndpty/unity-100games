@@ -97,6 +97,9 @@ namespace Game.Core
 
         public int TotalCollisions { get; private set; }
 
+        /// <summary>前の Tick に移動が壁で止められたか。衝突は触れ始めた Tick だけ数える。</summary>
+        public bool TouchingWall { get; private set; }
+
         public long TotalTicks { get; private set; }
 
         public bool Finished => Stage >= Config.StageCount;
@@ -159,23 +162,30 @@ namespace Game.Core
             var forwardZ = Trig.Cos(Yaw);
             var rightX = Trig.Cos(Yaw);
             var rightZ = -Trig.Sin(Yaw);
-            var moveX = ((forwardX * intent.Forward) + (rightX * intent.Strafe)) / Trig.One;
-            var moveZ = ((forwardZ * intent.Forward) + (rightZ * intent.Strafe)) / Trig.One;
-            var length = Math.Sqrt(((long)moveX * moveX) + ((long)moveZ * moveZ));
+            // 向きの成分は Trig.One 倍のまま合成する（先に割ると軸に沿った向き以外で 0 に切り捨てられる）。
+            var moveX = ((long)forwardX * intent.Forward) + ((long)rightX * intent.Strafe);
+            var moveZ = ((long)forwardZ * intent.Forward) + ((long)rightZ * intent.Strafe);
+            var length = (long)Math.Sqrt((double)((moveX * moveX) + (moveZ * moveZ)));
+            var blocked = false;
             if (length > 0)
             {
-                var stepX = (int)((long)moveX * speed / (60L * (long)length));
-                var stepZ = (int)((long)moveZ * speed / (60L * (long)length));
+                var stepX = (int)(moveX * speed / (60L * length));
+                var stepZ = (int)(moveZ * speed / (60L * length));
                 var beforeX = PlayerX;
                 var beforeZ = PlayerZ;
                 PlayerX = MoveAxis(PlayerX + stepX, PlayerZ, true);
                 PlayerZ = MoveAxis(PlayerZ + stepZ, PlayerX, false);
-                if ((stepX != 0 && PlayerX == beforeX) || (stepZ != 0 && PlayerZ == beforeZ))
-                {
-                    Collisions++;
-                    TotalCollisions++;
-                }
+                blocked = (stepX != 0 && PlayerX == beforeX) || (stepZ != 0 && PlayerZ == beforeZ);
             }
+
+            // 壁沿いに歩き続けても、押し続けても、触れ始めの 1 回だけ数える。
+            if (blocked && !TouchingWall)
+            {
+                Collisions++;
+                TotalCollisions++;
+            }
+
+            TouchingWall = blocked;
 
             if (Maze.CellOf(PlayerX) == Maze.GoalX && Maze.CellOf(PlayerZ) == Maze.GoalZ)
             {
@@ -204,6 +214,7 @@ namespace Game.Core
             hash.Mix(Tick);
             hash.Mix(TotalTicks);
             hash.Mix(TotalCollisions);
+            hash.Mix(TouchingWall ? 1 : 0);
             hash.Mix(PingCooldown);
             return hash.Value;
         }
@@ -220,6 +231,7 @@ namespace Game.Core
                 StageTick = StageTick,
                 Collisions = Collisions,
                 TotalCollisions = TotalCollisions,
+                TouchingWall = TouchingWall,
                 TotalTicks = TotalTicks,
                 PingCooldown = PingCooldown,
                 LastPingDistance = LastPingDistance,
@@ -269,6 +281,7 @@ namespace Game.Core
             PlayerX = Maze.CenterOf(Maze.StartX);
             PlayerZ = Maze.CenterOf(Maze.StartZ);
             Yaw = 0;
+            TouchingWall = false;
             LastPingDistance = -1;
             PingCooldown = 0;
         }

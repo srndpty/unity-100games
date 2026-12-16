@@ -2,9 +2,9 @@
     "Product": "Echowalk",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "084551447b0245a39abf5c91a9d8d97a",
+    "BuildGuid": "e4e25560f3ef421e823bf558ec875048",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-16T09:49:48.6247806Z",
+    "CapturedAtUtc": "2026-12-16T10:07:25.0972842Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -32,7 +32,7 @@
         },
         {
             "Key": "runHash",
-            "Value": "0b7630d0"
+            "Value": "485d2550"
         }
     ],
     "Shots": [

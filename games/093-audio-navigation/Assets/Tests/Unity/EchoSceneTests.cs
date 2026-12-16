@@ -6,6 +6,7 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -76,6 +77,48 @@ namespace Game.Unity.Tests
             }
 
             Assert.That(run.PlayerZ, Is.EqualTo(stoppedZ), "離すと止まる");
+        }
+
+        [UnityTest]
+        public IEnumerator WalksAfterTurningWithTheMouse()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Find(manual: false);
+                game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+                game.Manual = false;
+                game.OnApplicationFocus(true);
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+                var run = game.Flow.Run!;
+
+                // 軸に沿わない向き（約 10 度）まで回す。
+                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(57, 0) });
+                yield return WaitFor(() => run.Yaw != 0);
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                yield return null;
+                Assert.That(run.Yaw % (65536 / 4), Is.Not.Zero, "軸からずれた向き");
+
+                foreach (var key in new[] { Key.W, Key.S, Key.A, Key.D })
+                {
+                    var x = run.PlayerX;
+                    var z = run.PlayerZ;
+                    keyboard.Hold(key);
+                    yield return WaitFor(() => run.PlayerX != x || run.PlayerZ != z);
+                    keyboard.Hold();
+                    yield return null;
+                    Assert.That(run.PlayerX != x || run.PlayerZ != z, Is.True, $"{key} で動く");
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
         }
 
         [UnityTest]
