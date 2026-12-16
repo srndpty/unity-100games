@@ -101,6 +101,91 @@ namespace Game.Unity.Tests
             }
         }
 
+        /// <summary>
+        /// 一時停止の画面で、ウィンドウを選び直すクリックが「つづける」の上でも再開しない。
+        /// フォーカスの通知が先・押下が先の両方の順序で確かめ、その後の押下は効くことも確かめる。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator MenuClickThatRefocusesTheWindowIsIgnored()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Find(manual: false);
+                game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                game.Manual = false;
+                game.OnApplicationFocus(true);
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
+                yield return keyboard.Tap(Key.Escape);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+                yield return null;
+                yield return null;
+                var resume = game.Hud.ScreenCenterOfItem(0);
+                Assert.That(game.Hud.MenuItemAt(resume), Is.EqualTo(0), "「つづける」の中心");
+
+                // フォーカスの通知が先：同じフレームの押下は捨てる。
+                game.OnApplicationFocus(false);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume }.WithButton(MouseButton.Left));
+                game.OnApplicationFocus(true);
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
+                for (var i = 0; i < 10; i++)
+                {
+                    yield return null;
+                }
+
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "通知が先：再開しない");
+
+                // 押下が先：フォーカスを失っている間の押下は捨て、その後の通知で効かせない。
+                game.OnApplicationFocus(false);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume }.WithButton(MouseButton.Left));
+                yield return null;
+                game.OnApplicationFocus(true);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
+                for (var i = 0; i < 10; i++)
+                {
+                    yield return null;
+                }
+
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "押下が先：再開しない");
+
+                // 落ち着いた後の押下は効く（同じ経路で押せることの確認）。
+                yield return Click(mouse, resume);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit), "「つづける」で再開する");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        /// <summary>音声の構成が変わったら、実行時に作った操作音を破棄して作り直す。</summary>
+        [UnityTest]
+        public IEnumerator AudioConfigurationChangeRebuildsTone()
+        {
+            yield return Load();
+            var game = Find();
+            var old = game.Tone;
+            Assert.That(old != null, Is.True, "消音中も音は作る");
+            var rebuilds = game.AudioRebuilds;
+            game.OnAudioConfigurationChanged(true);
+            yield return WaitFor(() => game.AudioRebuilds > rebuilds);
+            yield return null;
+            Assert.That(game.AudioRebuilds, Is.EqualTo(rebuilds + 1), "1 回だけ作り直す");
+            Assert.That(old == null, Is.True, "前の音は破棄した");
+            Assert.That(game.Tone != null, Is.True);
+            Assert.That(game.Tone.samples, Is.EqualTo(4800));
+        }
+
         [UnityTest]
         public IEnumerator CellCoordinatesMatchScreen()
         {

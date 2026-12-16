@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Game.App;
 using Game.Core;
@@ -22,12 +21,10 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
-        private readonly Action<int> _clickItem;
         private string _shownKey = string.Empty;
 
-        public ContraptionHud(VisualElement root, Action<int> clickItem)
+        public ContraptionHud(VisualElement root)
         {
-            _clickItem = clickItem;
             _play = root.Q("play");
             _menu = root.Q("menu");
             _challenge = root.Q<Label>("challenge");
@@ -76,11 +73,42 @@ namespace Game.Unity
             return Part.Empty;
         }
 
-        /// <summary>パレットの部品の札の中心（画面座標、左下が原点）。テスト用。</summary>
-        internal Vector2 ScreenCenterOf(Part part)
+        /// <summary>
+        /// 画面座標（左下が原点）の下にあるメニューの項目の番号。なければ -1。
+        /// ボタンの clicked（離したとき）ではなく押下の位置で読むので、メニューのクリックもセル・パレットと
+        /// 同じ入力の受付（フォーカス復帰直後は捨てる）を通る。
+        /// </summary>
+        public int MenuItemAt(Vector2 screen)
         {
-            var center = _slots[(int)part - 1].worldBound.center;
-            var scale = Screen.height / _palette.panel.visualTree.worldBound.height;
+            var panel = _items.panel;
+            if (panel == null || _menu.style.display.value == DisplayStyle.None)
+            {
+                return -1;
+            }
+
+            var point = RuntimePanelUtils.ScreenToPanel(
+                panel, new Vector2(screen.x, Screen.height - screen.y));
+            for (var i = 0; i < _items.childCount; i++)
+            {
+                if (_items[i].worldBound.Contains(point))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>パレットの部品の札の中心（画面座標、左下が原点）。テスト用。</summary>
+        internal Vector2 ScreenCenterOf(Part part) => ScreenCenter(_slots[(int)part - 1]);
+
+        /// <summary>メニューの項目の中心（画面座標、左下が原点）。テスト用。</summary>
+        internal Vector2 ScreenCenterOfItem(int index) => ScreenCenter(_items[index]);
+
+        private static Vector2 ScreenCenter(VisualElement element)
+        {
+            var center = element.worldBound.center;
+            var scale = Screen.height / element.panel.visualTree.worldBound.height;
             return new Vector2(center.x * scale, Screen.height - (center.y * scale));
         }
 
@@ -144,8 +172,8 @@ namespace Game.Unity
             var items = flow.CurrentItems;
             for (var i = 0; i < items.Length; i++)
             {
-                var index = i;
-                var button = new Button(() => _clickItem(index)) { text = items[i] };
+                // クリックは ContraptionGame が押下の位置で読む（MenuItemAt）。ボタンには処理を持たせない。
+                var button = new Button { text = items[i], focusable = false };
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 _items.Add(button);

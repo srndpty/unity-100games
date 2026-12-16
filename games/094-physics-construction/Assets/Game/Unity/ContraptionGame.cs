@@ -37,6 +37,7 @@ namespace Game.Unity
         private int _ignoreUntilFrame;
         private Mesh _mesh;
         private AudioClip _tone;
+        private bool _audioChanged;
         private bool _previewShown;
 
         internal ContraptionFlow Flow => _flow;
@@ -157,18 +158,7 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            if (!AudioPolicy.ShouldMute)
-            {
-                var samples = new float[4800];
-                for (var i = 0; i < samples.Length; i++)
-                {
-                    samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 660 / 48000f) *
-                        (1f - (i / (float)samples.Length));
-                }
-
-                _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
-                _tone.SetData(samples, 0);
-            }
+            BuildAudio();
 
             var store = new FileSaveStore(
                 Path.Combine(Application.persistentDataPath, "contraption-save.txt"));
@@ -191,13 +181,7 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new ContraptionHud(root, item =>
-            {
-                if (_flow != null && !Manual)
-                {
-                    _flow.MenuClick(InputState.currentTime, item);
-                }
-            });
+            _hud = new ContraptionHud(root);
             Render();
         }
 
@@ -206,10 +190,15 @@ namespace Game.Unity
             if (Application.isPlaying)
             {
                 InputSystem.onEvent += ReadInputEvent;
+                AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             }
         }
 
-        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+        }
 
         private bool AcceptInput =>
             Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
@@ -248,6 +237,17 @@ namespace Game.Unity
             }
             else if (device is Mouse mouse)
             {
+                if (mouse.leftButton.ReadValueFromEvent(inputEvent, out var menuPress) &&
+                    menuPress >= 0.5f && !mouse.leftButton.isPressed &&
+                    _flow.Screen is not (FlowScreen.Edit or FlowScreen.Run))
+                {
+                    var item = _hud?.MenuItemAt(PointerOf(mouse, inputEvent)) ?? -1;
+                    if (item >= 0)
+                    {
+                        _flow.MenuClick(inputEvent.time, item);
+                    }
+                }
+
                 if (mouse.leftButton.ReadValueFromEvent(inputEvent, out var left) && left >= 0.5f &&
                     !mouse.leftButton.isPressed && _flow.Screen == FlowScreen.Edit)
                 {
@@ -298,6 +298,12 @@ namespace Game.Unity
             {
                 ShowPreview();
                 return;
+            }
+
+            if (_audioChanged)
+            {
+                _audioChanged = false;
+                BuildAudio();
             }
 
             if (AcceptInput)
@@ -413,9 +419,45 @@ namespace Game.Unity
             }
         }
 
+        /// <summary>
+        /// 実行時に作る音（操作音の元の音）を作る。音声の構成が変わると前に作った AudioClip は鳴らなくなるので、
+        /// 構成の変更の通知の後にも作り直す（093）。消音中も作り、鳴らすときに消音を見る。
+        /// </summary>
+        private void BuildAudio()
+        {
+            if (audioSource != null)
+            {
+                audioSource.Stop();
+            }
+
+            if (_tone != null)
+            {
+                Destroy(_tone);
+            }
+
+            var samples = new float[4800];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 660 / 48000f) *
+                    (1f - (i / (float)samples.Length));
+            }
+
+            _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
+            _tone.SetData(samples, 0);
+            AudioRebuilds++;
+        }
+
+        /// <summary>音声の構成が変わった通知（Unity が呼ぶのと同じ口）。次の Update で作り直す。</summary>
+        internal void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
+
+        /// <summary>音を作った回数（テスト用）。</summary>
+        internal int AudioRebuilds { get; private set; }
+
+        internal AudioClip Tone => _tone;
+
         private void PlayEvent(FlowEvent flowEvent)
         {
-            if (audioSource == null || _tone == null)
+            if (audioSource == null || _tone == null || AudioPolicy.ShouldMute)
             {
                 return;
             }
