@@ -2,9 +2,9 @@
     "Product": "Echowalk",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "20df2947a52148468c65e8d15f7c6b9c",
+    "BuildGuid": "f43fe0d095c846aeb4f367d44970ab6b",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-16T10:55:17.2798384Z",
+    "CapturedAtUtc": "2026-12-16T13:50:10.7547187Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -28,11 +28,11 @@
         },
         {
             "Key": "ticks",
-            "Value": "39494"
+            "Value": "44906"
         },
         {
             "Key": "runHash",
-            "Value": "1e6da661"
+            "Value": "86aca626"
         }
     ],
     "Shots": [
@@ -78,7 +78,7 @@
         },
         {
             "File": "08-result.jpg",
-            "Sha256": "5a7610e82cd5941d35ed1be6074e8f6d72c711f2b00fdaa209672479ed3da61f",
+            "Sha256": "bc7b6658d7530dabf3d490373caf00880a03d8ddd0a0552b2c444d4858ef80d8",
             "Note": "5 問を解いた結果"
         }
     ]

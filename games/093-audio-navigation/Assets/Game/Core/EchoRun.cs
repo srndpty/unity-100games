@@ -106,8 +106,11 @@ namespace Game.Core
 
         public bool JustClearedStage { get; private set; }
 
-        /// <summary>この Tick に反響ピンを受け付けたか（クールダウン中の押下は false）。</summary>
-        public bool JustPinged { get; private set; }
+        /// <summary>この Tick に受け付けた反響ピン（クールダウン中の押下・受け付けなかった Tick は null）。</summary>
+        public PingEvent? PingThisTick { get; private set; }
+
+        /// <summary>この Tick に反響ピンを受け付けたか。</summary>
+        public bool JustPinged => PingThisTick.HasValue;
 
         public int PingCooldown { get; private set; }
 
@@ -135,7 +138,7 @@ namespace Game.Core
         public void Step(MoveIntent intent)
         {
             JustClearedStage = false;
-            JustPinged = false;
+            PingThisTick = null;
             if (Finished)
             {
                 return;
@@ -154,7 +157,7 @@ namespace Game.Core
             {
                 LastPingDistance = Echo(Yaw);
                 PingCooldown = Config.PingCooldownTicks;
-                JustPinged = true;
+                PingThisTick = new PingEvent(Stage, Yaw, LastPingDistance);
             }
 
             var speed = intent.Slow ? Config.SlowSpeed : Config.WalkSpeed;
@@ -303,6 +306,14 @@ namespace Game.Core
         public bool CanOccupy(int x, int z)
         {
             var radius = Config.BodyRadius;
+
+            // 先に盤の中に収まるかを見る（セーブの極端な座標で、後の加減算があふれないように）。
+            var extent = Maze.Size * Maze.CellUnits;
+            if (x < radius || x > extent - radius || z < radius || z > extent - radius)
+            {
+                return false;
+            }
+
             var minX = Maze.CellOf(x - radius);
             var maxX = Maze.CellOf(x + radius - 1);
             var minZ = Maze.CellOf(z - radius);

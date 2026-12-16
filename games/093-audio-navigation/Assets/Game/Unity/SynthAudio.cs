@@ -1,3 +1,4 @@
+using Game.Core;
 using UnityEngine;
 
 namespace Game.Unity
@@ -53,7 +54,7 @@ namespace Game.Unity
 
         public static AudioClip Ping()
         {
-            var samples = new float[Rate / 4];
+            var samples = new float[Rate * Acoustics.PingSoundMs / 1000];
             for (var i = 0; i < samples.Length; i++)
             {
                 var t = i / (float)Rate;

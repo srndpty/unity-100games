@@ -20,7 +20,7 @@ MonoBehaviour:
     OcclusionGainPermille: 550
     OpenCutoffHz: 12000
     OcclusionCutoffPermille: 450
-    PingCooldownTicks: 45
+    PingCooldownTicks: 60
     MinGainPermille: 60
     MinCutoffHz: 800
   mouseSensitivity: 32

@@ -272,6 +272,46 @@ namespace Game.Unity.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator EchoReturnFitsInsideThePingCooldown()
+        {
+            yield return Load();
+            var game = Find();
+
+            // 最も遅い返りが鳴り終わってから次のピンを鳴らせる（次のピンが前の返りを打ち切らない）。
+            Assert.That(game.PingClipSeconds * 1000f, Is.EqualTo(Acoustics.PingSoundMs).Within(1f), "合成音の長さ");
+            var longest = (Acoustics.ReturnOf(Acoustics.PingRangeUnits - 1).DelayMs / 1000f) + game.PingClipSeconds;
+            var cooldown = game.Settings.Rules.PingCooldownTicks / (float)game.Flow.TickRate;
+            Assert.That(longest, Is.LessThanOrEqualTo(cooldown), "設定アセットの再使用待ち");
+        }
+
+        [UnityTest]
+        public IEnumerator PingOnTheGoalTickDoesNotScheduleAnEchoInTheNextStage()
+        {
+            yield return Load();
+            var game = Find();
+            var config = game.Settings.Rules;
+            var (beforeGoal, yaw) = GoalStepScene.BeforeGoal(config, game.Settings.FirstSeed);
+            var store = new MemorySaveStore { Content = SaveCodec.Encode(beforeGoal, config) };
+            game.ReinitializeForCaptureOrTests(store, game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            game.Render();
+            Assert.That(game.Flow.Run!.Stage, Is.Zero);
+
+            var flow = game.Flow;
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            var played = game.PingsPlayed;
+            flow.Key(time, FlowKey.Up, true, 1);
+            flow.Key(time, FlowKey.Ping, true, 2);
+            flow.StepOneTick();
+            game.Render();
+            Assert.That(flow.Run!.Stage, Is.EqualTo(1), "同じ Tick にゴールした");
+            Assert.That(game.PingsPlayed, Is.EqualTo(played + 1), "ピンの音は鳴らす");
+            Assert.That(game.LastEchoReturn.Audible, Is.True, "前の問で測った返り");
+            Assert.That(game.LastEchoReturn.DelayMs, Is.EqualTo(Acoustics.ReturnOf(beforeGoal.Echo(yaw)).DelayMs));
+            Assert.That(game.EchoScheduled, Is.False, "前の問の返りを次の問で鳴らさない");
+        }
+
         [Test]
         public void BoxTopFaceCoversItsOwnCell()
         {
@@ -340,6 +380,38 @@ namespace Game.Unity.Tests
             {
                 yield return null;
             }
+        }
+    }
+
+    /// <summary>ゴールのセルの 1 歩手前で、向いた先に返る壁がある場面（App テストの GoalStep と同じ作り方）。</summary>
+    internal static class GoalStepScene
+    {
+        public static (EchoRun Run, int Yaw) BeforeGoal(EchoConfig config, int seed)
+        {
+            var fresh = new EchoRun(config, seed);
+            var maze = fresh.Maze;
+            var step = config.WalkSpeed / 60;
+            for (var heading = 0; heading < 4; heading++)
+            {
+                var dx = heading == 1 ? 1 : heading == 3 ? -1 : 0;
+                var dz = heading == 0 ? 1 : heading == 2 ? -1 : 0;
+                if (maze.IsWall(maze.GoalX - dx, maze.GoalZ - dz))
+                {
+                    continue;
+                }
+
+                var back = (Maze.CellUnits / 2) + (step / 2);
+                var x = fresh.GoalX - (dx * back);
+                var z = fresh.GoalZ - (dz * back);
+                var yaw = heading * 16384;
+                var run = EchoRun.Restore(config, seed, 0, x, z, yaw, 0, 0, 0, 0, 0, false, 0, -1);
+                if (run.CanOccupy(x, z) && Acoustics.ReturnOf(run.Echo(yaw)).Audible)
+                {
+                    return (run, yaw);
+                }
+            }
+
+            throw new InvalidOperationException("ゴールの手前の場面が見つからない");
         }
     }
 }

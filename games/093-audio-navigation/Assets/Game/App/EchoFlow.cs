@@ -74,7 +74,7 @@ namespace Game.App
         private readonly ISaveStore _store;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
-        private readonly List<int> _pingDistances = new();
+        private readonly List<PingRecord> _pingsForSound = new();
         private readonly List<PingRecord> _pingLog = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
@@ -277,13 +277,13 @@ namespace Game.App
         }
 
         /// <summary>
-        /// 前に取り出してから受け付けた反響ピンの壁までの距離（Ping の出来事と同じ順）。
-        /// 1 フレームに数回鳴っても、それぞれの返りを鳴らせるようにする。
+        /// 前に取り出してから受け付けた反響ピン（Ping の出来事と同じ順）。受け付けた時点の問・向き・返りを持つので、
+        /// 1 フレームに数回鳴っても、同じ Tick に次の問へ移っても、それぞれの返りを正しく扱える。
         /// </summary>
-        public List<int> TakePingDistances()
+        public List<PingRecord> TakePings()
         {
-            var taken = new List<int>(_pingDistances);
-            _pingDistances.Clear();
+            var taken = new List<PingRecord>(_pingsForSound);
+            _pingsForSound.Clear();
             return taken;
         }
 
@@ -303,11 +303,13 @@ namespace Game.App
                 _events.Add(FlowEvent.Collision);
             }
 
-            if (run.JustPinged)
+            if (run.PingThisTick is { } accepted)
             {
+                // Step の後の Run は、同じ Tick にゴールへ着くと次の問の初期状態になっている。受け付けた時点の値を使う。
+                var record = new PingRecord(_tick, accepted.Stage, accepted.Yaw, accepted.Echo);
                 _events.Add(FlowEvent.Ping);
-                _pingDistances.Add(run.LastPingDistance);
-                _pingLog.Add(new PingRecord(_tick, run.Stage, run.Yaw, Acoustics.ReturnOf(run.LastPingDistance)));
+                _pingsForSound.Add(record);
+                _pingLog.Add(record);
             }
 
             if (run.JustClearedStage)
@@ -592,7 +594,7 @@ namespace Game.App
         private void ResetRecords()
         {
             _pingLog.Clear();
-            _pingDistances.Clear();
+            _pingsForSound.Clear();
             AutoSaves = 0;
             AutoSaveFailures = 0;
         }

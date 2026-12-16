@@ -104,6 +104,36 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PingOnTheGoalTickIsRecordedWithTheStageItWasAcceptedOn()
+        {
+            // ゴールの手前のセーブから続け、W と Space を同じ Tick に押す（ピンを受け付けた Tick にゴールへ入る）。
+            var config = new EchoConfig();
+            var (beforeGoal, yaw) = GoalStep.BeforeGoal(config, 2026);
+            var expected = Acoustics.ReturnOf(beforeGoal.Echo(yaw));
+            Assert.That(expected.Audible, Is.True);
+            var store = new MemorySaveStore { Content = SaveCodec.Encode(beforeGoal, config) };
+            var flow = NewFlow(store);
+            Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Run!.Stage, Is.Zero);
+            flow.TakeEvents();
+            flow.TakePings();
+
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(time, FlowKey.Up, true, 1);
+            flow.Key(time, FlowKey.Ping, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Run.Stage, Is.EqualTo(1), "同じ Tick にゴールした");
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Ping));
+            var pings = flow.TakePings();
+            Assert.That(pings.Count, Is.EqualTo(1));
+            Assert.That(pings[0].Stage, Is.Zero, "受け付けた問");
+            Assert.That(pings[0].Yaw, Is.EqualTo(yaw));
+            Assert.That(pings[0].Echo.Audible, Is.True, "前の問で測った返り（次の問の -1 ではない）");
+            Assert.That(pings[0].Echo.DelayMs, Is.EqualTo(expected.DelayMs));
+        }
+
+        [Test]
         public void TicksKeepAdvancingAfterAOneSecondStall()
         {
             var settings = new FlowSettings();
@@ -348,6 +378,10 @@ namespace Game.App.Tests
                 ("再使用待ちが設定より長い", EncodeRestored(x, z, pingCooldown: config.PingCooldownTicks + 1)),
                 ("届く範囲より遠い反響", EncodeRestored(x, z, lastPing: Acoustics.PingRangeUnits + 1)),
                 ("全問の後なのにゴールにいない", EncodeRestored(x, z, stage: config.StageCount)),
+                ("X が int の最大", EncodeRestored(int.MaxValue, z)),
+                ("X が int の最小", EncodeRestored(int.MinValue, z)),
+                ("Z が int の最大", EncodeRestored(x, int.MaxValue)),
+                ("Z が int の最小", EncodeRestored(x, int.MinValue)),
             };
             foreach (var (label, text) in cases)
             {
@@ -383,6 +417,38 @@ namespace Game.App.Tests
                     Is.False,
                     $"index {i}");
             }
+        }
+    }
+
+    /// <summary>ゴールのセルの 1 歩手前（W を 1 Tick 押すとゴールに入る）で、向いた先に返る壁がある場面。</summary>
+    public static class GoalStep
+    {
+        public static (EchoRun Run, int Yaw) BeforeGoal(EchoConfig config, int seed)
+        {
+            var fresh = new EchoRun(config, seed);
+            var maze = fresh.Maze;
+            var step = config.WalkSpeed / 60;
+            for (var heading = 0; heading < 4; heading++)
+            {
+                var (dx, dz) = heading switch { 0 => (0, 1), 1 => (1, 0), 2 => (0, -1), _ => (-1, 0) };
+                if (maze.IsWall(maze.GoalX - dx, maze.GoalZ - dz))
+                {
+                    continue;
+                }
+
+                // ゴールのセルの境界から、1 歩より少し内側の手前。
+                var back = (Maze.CellUnits / 2) + (step / 2);
+                var x = fresh.GoalX - (dx * back);
+                var z = fresh.GoalZ - (dz * back);
+                var yaw = heading * 16384;
+                var run = EchoRun.Restore(config, seed, 0, x, z, yaw, 0, 0, 0, 0, 0, false, 0, -1);
+                if (run.CanOccupy(x, z) && Acoustics.ReturnOf(run.Echo(yaw)).Audible)
+                {
+                    return (run, yaw);
+                }
+            }
+
+            throw new System.InvalidOperationException("ゴールの手前の場面が見つからない");
         }
     }
 

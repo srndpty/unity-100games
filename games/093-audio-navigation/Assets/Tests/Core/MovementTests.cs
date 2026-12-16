@@ -129,5 +129,57 @@ namespace Game.Core.Tests
                 Assert.That(run.CanOccupy(run.PlayerX, run.PlayerZ), Is.True);
             }
         }
+
+        [Test]
+        public void ExtremeCoordinatesCannotBeOccupied()
+        {
+            // 半径を足し引きすると int があふれる座標。盤の範囲を先に見るので、あふれた範囲で検査を素通りしない。
+            var run = new EchoRun(new EchoConfig(), 2026);
+            var x = run.PlayerX;
+            var z = run.PlayerZ;
+            Assert.That(run.CanOccupy(x, z), Is.True);
+            Assert.That(run.CanOccupy(int.MaxValue, z), Is.False);
+            Assert.That(run.CanOccupy(int.MinValue, z), Is.False);
+            Assert.That(run.CanOccupy(x, int.MaxValue), Is.False);
+            Assert.That(run.CanOccupy(x, int.MinValue), Is.False);
+        }
+
+        [Test]
+        public void PingOnTheGoalTickKeepsTheStageItWasAcceptedOn()
+        {
+            // ゴールのセルの中で Space を押した Tick に、ピンを受け付けてから次の問へ移る。
+            var config = new EchoConfig();
+            var fresh = new EchoRun(config, 2026);
+            var run = EchoRun.Restore(config, 2026, 0, fresh.GoalX, fresh.GoalZ, 16384, 0, 0, 0, 0, 0, false, 0, -1);
+            var expected = run.Echo(16384);
+            Assert.That(expected, Is.GreaterThan(0), "ゴールの右には 10m 以内に壁がある");
+            run.Step(new MoveIntent(0, 0, 0, false, true));
+            Assert.That(run.JustClearedStage, Is.True);
+            Assert.That(run.Stage, Is.EqualTo(1));
+            Assert.That(run.LastPingDistance, Is.EqualTo(-1), "次の問の初期状態");
+            Assert.That(run.PingThisTick.HasValue, Is.True);
+            var ping = run.PingThisTick!.Value;
+            Assert.That(ping.Stage, Is.Zero, "受け付けた問");
+            Assert.That(ping.Yaw, Is.EqualTo(16384), "受け付けた向き");
+            Assert.That(ping.Distance, Is.EqualTo(expected), "前の問で測った距離");
+
+            run.Step(new MoveIntent(0, 0, 0, false, false));
+            Assert.That(run.PingThisTick.HasValue, Is.False, "次の Tick には残らない");
+        }
+
+        [Test]
+        public void PingCooldownMustOutlastTheLongestEcho()
+        {
+            // 最も遅い返り（680ms 未満）＋ 音の長さ（250ms）→ 56 Tick。既定は 60 Tick（1 秒）。
+            Assert.That(Acoustics.LongestEchoMs, Is.EqualTo(929), "届く範囲の端の手前 1 単位で 679ms");
+            Assert.That(EchoConfig.MinPingCooldownTicks, Is.EqualTo(56));
+            Assert.That(new EchoConfig().PingCooldownTicks, Is.EqualTo(60));
+            Assert.That(
+                () => new EchoConfig { PingCooldownTicks = 56 }.Validate(),
+                Throws.Nothing);
+            Assert.That(
+                () => new EchoConfig { PingCooldownTicks = 55 }.Validate(),
+                Throws.TypeOf<ArgumentOutOfRangeException>());
+        }
     }
 }

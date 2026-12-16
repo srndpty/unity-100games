@@ -28,6 +28,28 @@ namespace Game.Core
         public int DistanceUnits { get; }
     }
 
+    /// <summary>
+    /// 受け付けた反響ピン 1 回：受け付けた時点の問・向きと、そこで測った壁までの距離。
+    /// 同じ Tick にゴールへ着いて次の問へ移っても、この値は受け付けた時点のまま残る。
+    /// </summary>
+    public readonly struct PingEvent
+    {
+        public PingEvent(int stage, int yaw, int distance)
+        {
+            Stage = stage;
+            Yaw = yaw;
+            Distance = distance;
+        }
+
+        public int Stage { get; }
+
+        public int Yaw { get; }
+
+        public int Distance { get; }
+
+        public EchoReturn Echo => Acoustics.ReturnOf(Distance);
+    }
+
     /// <summary>反響ピンの返りの音。届く壁がなければ鳴らない（音量 0）。</summary>
     public readonly struct EchoReturn
     {
@@ -62,6 +84,12 @@ namespace Game.Core
 
         /// <summary>壁が 1m 遠いごとに増える遅れ（ミリ秒）。実際の音速より大きく誇張して聞き分けやすくする。</summary>
         public const int EchoDelayPerMeterMs = 60;
+
+        /// <summary>反響ピンの音（返りも同じ音）の長さ（ミリ秒）。Unity の合成音はこの長さで作る。</summary>
+        public const int PingSoundMs = 250;
+
+        /// <summary>最も遅い返り（届く範囲の端の壁）が鳴り終わるまで（ミリ秒）。</summary>
+        public static int LongestEchoMs => ReturnOf(PingRangeUnits - 1).DelayMs + PingSoundMs;
 
         /// <summary>
         /// 聞き手（位置と向き yaw。0 = +Z、右回り）から見た音源の聞こえ方。

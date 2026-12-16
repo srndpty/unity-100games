@@ -87,10 +87,13 @@ namespace Game.Unity
         /// <summary>返りの音を予約していて、まだ取り消していないか（テスト用）。</summary>
         internal bool EchoScheduled => _echoPending;
 
+        /// <summary>反響ピン（と返り）の音の長さ（秒、テスト用）。</summary>
+        internal float PingClipSeconds => _pingClip != null ? _pingClip.length : 0f;
+
         private bool _echoPending;
         private double _echoEndsAt;
         private int _echoStage = -1;
-        private readonly Queue<int> _pingDistances = new();
+        private readonly Queue<PingRecord> _pings = new();
 
         public void Configure(
             EchoSettings tuning, Camera camera, PanelRenderer renderer, AudioSource sound,
@@ -132,9 +135,9 @@ namespace Game.Unity
                 return;
             }
 
-            foreach (var distance in _flow.TakePingDistances())
+            foreach (var ping in _flow.TakePings())
             {
-                _pingDistances.Enqueue(distance);
+                _pings.Enqueue(ping);
             }
 
             foreach (var flowEvent in _flow.TakeEvents())
@@ -142,7 +145,7 @@ namespace Game.Unity
                 PlayEvent(flowEvent);
             }
 
-            _pingDistances.Clear();
+            _pings.Clear();
 
             // 予約した返りは、迷路で遊んでいる画面の同じ問の間だけ鳴らす
             // （一時停止・フォーカス喪失・タイトル・問の切り替えで取り消す）。
@@ -617,22 +620,23 @@ namespace Game.Unity
         /// 反響ピン：鳴らした音に続けて、壁までの距離で決まる遅れと大きさで返りの音を予約する。
         /// </summary>
         /// <remarks>
-        /// 返りの音源は 1 つで、新しいピンは前の返りを打ち切る。既定の再使用待ち（45 Tick = 750ms）は
-        /// 最も遅い返り（80 + 60 × 10m = 680ms と音の長さ）より長いので、遊んでいる間に打ち切ることはない。
-        /// 再使用待ちを短くした設定でだけ前の返りが途中で切れる。
+        /// 返りの音源は 1 つ。設定の検証で、再使用待ちは最も遅い返りが鳴り終わるまで
+        /// （80 + 60 × 10m = 680ms ＋ 音の長さ 250ms = 930ms → 56 Tick 以上。既定 60 Tick = 1 秒）に限るので、
+        /// 次のピンが前の返りを打ち切ることはない。
+        /// 同じ Tick にゴールへ着いたピンは前の問のものなので、返りを予約しない（ピンの音だけ鳴らす）。
         /// </remarks>
         private void PlayPing()
         {
             audioSource.PlayOneShot(_pingClip);
             PingsPlayed++;
-            var distance = _pingDistances.Count > 0 ? _pingDistances.Dequeue() : -1;
-            LastEchoReturn = Acoustics.ReturnOf(distance);
-            if (_echoPending)
+            if (_pings.Count == 0)
             {
-                CancelEcho();
+                return;
             }
 
-            if (!LastEchoReturn.Audible)
+            var ping = _pings.Dequeue();
+            LastEchoReturn = ping.Echo;
+            if (!LastEchoReturn.Audible || _flow.Run == null || _flow.Run.Stage != ping.Stage)
             {
                 return;
             }
@@ -642,7 +646,7 @@ namespace Game.Unity
             _echoSource.PlayScheduled(at);
             _echoEndsAt = at + _pingClip.length;
             _echoPending = true;
-            _echoStage = _flow.Run?.Stage ?? -1;
+            _echoStage = ping.Stage;
         }
 
         private void CancelEcho()

@@ -28,8 +28,11 @@ namespace Game.Core
         /// <summary>遮蔽 1 枚ごとのカットオフ倍率（千分率）。</summary>
         public int OcclusionCutoffPermille = 450;
 
-        /// <summary>反響ピンの再使用待ち（Tick）。</summary>
-        public int PingCooldownTicks = 45;
+        /// <summary>
+        /// 反響ピンの再使用待ち（Tick）。前の返り（最も遅い 680ms ＋ 音の長さ 250ms）が鳴り終わるまで
+        /// 次を鳴らせないよう、<see cref="MinPingCooldownTicks"/> 以上にする（返りの音が攻略の手掛かりなので打ち切らない）。
+        /// </summary>
+        public int PingCooldownTicks = 60;
 
         /// <summary>
         /// 遮蔽と距離で減った後の音量の下限（千分率）。壁越しでも鐘が手掛かりとして残るようにする
@@ -46,6 +49,9 @@ namespace Game.Core
         /// </summary>
         public const int MaxBodyRadius = 3584;
 
+        /// <summary>最も遅い返りが鳴り終わるまでの Tick（60 Tick/秒で切り上げ）。</summary>
+        public static int MinPingCooldownTicks => ((Acoustics.LongestEchoMs * 60) + 999) / 1000;
+
         public EchoConfig Copy() => (EchoConfig)MemberwiseClone();
 
         public void Validate()
@@ -57,7 +63,7 @@ namespace Game.Core
             Check(OcclusionGainPermille is >= 1 and <= 1000, nameof(OcclusionGainPermille));
             Check(OpenCutoffHz is >= 1000 and <= 20000, nameof(OpenCutoffHz));
             Check(OcclusionCutoffPermille is >= 1 and <= 1000, nameof(OcclusionCutoffPermille));
-            Check(PingCooldownTicks is >= 0 and <= 600, nameof(PingCooldownTicks));
+            Check(PingCooldownTicks >= MinPingCooldownTicks && PingCooldownTicks <= 600, nameof(PingCooldownTicks));
             Check(MinGainPermille is >= 0 and <= 1000, nameof(MinGainPermille));
             Check(MinCutoffHz >= 200 && MinCutoffHz <= OpenCutoffHz, nameof(MinCutoffHz));
         }
