@@ -6,14 +6,21 @@ namespace Game.Core
     /// <summary>音源 1 つの聞こえ方。パン・音量は千分率、カットオフは Hz。</summary>
     public readonly struct SoundCue
     {
-        public SoundCue(int panPermille, int gainPermille, int cutoffHz, int occlusions, int distanceUnits)
+        public SoundCue(int panPermille, int gainPermille, int cutoffHz, int occlusions, int distanceUnits, int relativeYaw)
         {
+            RelativeYaw = relativeYaw;
             PanPermille = panPermille;
             GainPermille = gainPermille;
             CutoffHz = cutoffHz;
             Occlusions = occlusions;
             DistanceUnits = distanceUnits;
         }
+
+        /// <summary>
+        /// 聞き手の正面から見た音源の方位（65536 で 1 周、右回りが正、−32768〜32767）。
+        /// パン（その sin）は前後の区別を失うので、方向を指す表示はこちらを使う。
+        /// </summary>
+        public int RelativeYaw { get; }
 
         /// <summary>-1000 = 左端、0 = 中央、1000 = 右端。</summary>
         public int PanPermille { get; }
@@ -125,7 +132,7 @@ namespace Game.Core
 
             gain = Math.Max(gain, config.MinGainPermille);
             cutoff = Math.Max(cutoff, config.MinCutoffHz);
-            return new SoundCue(pan, gain, cutoff, occlusions, distance);
+            return new SoundCue(pan, gain, cutoff, occlusions, distance, relative);
         }
 
         /// <summary>

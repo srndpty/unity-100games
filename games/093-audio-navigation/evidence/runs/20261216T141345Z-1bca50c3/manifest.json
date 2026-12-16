@@ -2,9 +2,9 @@
     "Product": "Echowalk",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "f43fe0d095c846aeb4f367d44970ab6b",
+    "BuildGuid": "5942216a191d47529919dd6364a90f47",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-16T13:49:59.1370489Z",
+    "CapturedAtUtc": "2026-12-16T14:13:44.1216978Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -53,7 +53,7 @@
         },
         {
             "File": "07-assist.jpg",
-            "Sha256": "29b29dc4232de6fec1ef8f73b4bd5f7f694ec72d1fcb8e7e0b72caac2a59edda",
+            "Sha256": "8fb69acbdea1612c9bfe2c5e0b75c949f0b25269c6abc749e71f3aa0e77644a3",
             "Note": "補助表示と音響表示"
         },
         {

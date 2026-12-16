@@ -205,6 +205,20 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 音声の出力が作り直された。音を手掛かりに進むので、遊んでいる間なら一時停止にして知らせる
+        /// （ためた入力・押している状態はフォーカス喪失と同じく捨てる）。
+        /// </summary>
+        public void AudioReset()
+        {
+            var playing = Screen == FlowScreen.Play;
+            FocusLost();
+            if (playing)
+            {
+                Notice = "音声の出力が変わったので一時停止しました。";
+            }
+        }
+
         public void DropPendingClicks() =>
             _queue.RemoveAll(input => input.Kind == InputKind.MenuClick);
 

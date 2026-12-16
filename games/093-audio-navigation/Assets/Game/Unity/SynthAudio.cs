@@ -32,7 +32,7 @@ namespace Game.Unity
             {
                 low += (samples[i] - low) * 0.08f;
                 var swell = 0.7f + (0.3f * Mathf.Sin(2 * Mathf.PI * 0.5f * i / Rate));
-                samples[i] = low * swell * 0.8f;
+                samples[i] = low * swell * 0.4f;
             }
 
             return Make("Water", samples);
@@ -46,7 +46,7 @@ namespace Game.Unity
             {
                 low += (samples[i] - low) * 0.015f;
                 var swell = 0.6f + (0.4f * Mathf.Sin(2 * Mathf.PI * 0.23f * i / Rate));
-                samples[i] = low * swell * 1.2f;
+                samples[i] = low * swell * 0.6f;
             }
 
             return Make("Wind", samples);
@@ -92,7 +92,7 @@ namespace Game.Unity
                 lower += (low - lower) * 0.1f;
                 var rise = i < attack ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * i / attack)) : 1f;
                 var fall = Mathf.Exp(-Mathf.Max(0, i - attack) / Rate * 22f);
-                samples[i] = lower * rise * fall * 0.5f;
+                samples[i] = lower * rise * fall * 0.25f;
             }
 
             return Make("Step", samples);
@@ -110,6 +110,10 @@ namespace Game.Unity
             return Make(name, samples);
         }
 
+        /// <summary>
+        /// 平均 0 の一様ノイズ（−1〜1）。以前は −1〜0 で、平滑化の後に大きな直流成分が残っていた。
+        /// 揺らぎの幅が 2 倍になったので、使う側の倍率を半分にして聞こえる大きさを保っている。
+        /// </summary>
         private static float[] Noise(int length, int seed)
         {
             var samples = new float[length];
@@ -117,7 +121,8 @@ namespace Game.Unity
             for (var i = 0; i < length; i++)
             {
                 state = (state * 1664525u) + 1013904223u;
-                samples[i] = ((state >> 9) / 8388608f) - 1f;
+                // 上位 24 ビット（0〜16777215）を −1〜1 に写す（平均 0。直流成分を残さない）。
+                samples[i] = ((state >> 8) / 8388608f) - 1f;
             }
 
             return samples;

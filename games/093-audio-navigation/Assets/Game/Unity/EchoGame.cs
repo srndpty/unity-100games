@@ -91,6 +91,7 @@ namespace Game.Unity
         internal float PingClipSeconds => _pingClip != null ? _pingClip.length : 0f;
 
         private bool _echoPending;
+        private bool _audioChanged;
         private double _echoEndsAt;
         private int _echoStage = -1;
         private readonly Queue<PingRecord> _pings = new();
@@ -254,14 +255,24 @@ namespace Game.Unity
         private void SetupAudio()
         {
             _muted = AudioPolicy.ShouldMute;
-            _bell = MakeLoop("Bell", SynthAudio.Bell(), out _bellFilter);
-            _landmarkSources.Add(MakeLoop("Water", SynthAudio.Water(), out var waterFilter));
+            _bell = MakeLoop("Bell", out _bellFilter);
+            _landmarkSources.Add(MakeLoop("Water", out var waterFilter));
             _landmarkFilters.Add(waterFilter);
-            _landmarkSources.Add(MakeLoop("Wind", SynthAudio.Wind(), out var windFilter));
+            _landmarkSources.Add(MakeLoop("Wind", out var windFilter));
             _landmarkFilters.Add(windFilter);
             _echoSource = MakeSource("Echo return");
             _echoSource.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency = 2400;
             _stepSource = MakeSource("Footsteps");
+            CreateClips();
+            AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+        }
+
+        /// <summary>実行時に作る音を全て作り、音源に付けてループを鳴らし始める。音声の再初期化の後にも呼ぶ。</summary>
+        private void CreateClips()
+        {
+            _bell.clip = Track(SynthAudio.Bell());
+            _landmarkSources[0].clip = Track(SynthAudio.Water());
+            _landmarkSources[1].clip = Track(SynthAudio.Wind());
             _pingClip = Track(SynthAudio.Ping());
             _thudClip = Track(SynthAudio.Thud());
             _stepClip = Track(SynthAudio.Step());
@@ -269,6 +280,60 @@ namespace Game.Unity
             _backClip = Track(SynthAudio.Tone("Back", 462));
             _clearClip = Track(SynthAudio.Tone("Clear", 1056));
             _echoSource.clip = _pingClip;
+            _bell.Play();
+            foreach (var source in _landmarkSources)
+            {
+                source.Play();
+            }
+        }
+
+        /// <summary>
+        /// 出力の機器・バッファが変わった（音声の再初期化）。前に作った音は予約しても鳴らなくなるので（089）、
+        /// 次の Update で作り直す。音を手掛かりに進む作品なので、遊んでいる間なら一時停止にする。
+        /// </summary>
+        internal void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
+
+        /// <summary>音声を作り直した回数（テスト用）。</summary>
+        internal int AudioRebuilds { get; private set; }
+
+        internal AudioClip PingClip => _pingClip;
+
+        private void RebuildAudioIfChanged()
+        {
+            if (!_audioChanged)
+            {
+                return;
+            }
+
+            _audioChanged = false;
+            AudioRebuilds++;
+            if (_echoPending)
+            {
+                CancelEcho();
+            }
+
+            _pings.Clear();
+            _bell.Stop();
+            _echoSource.Stop();
+            _stepSource.Stop();
+            audioSource.Stop();
+            foreach (var source in _landmarkSources)
+            {
+                source.Stop();
+            }
+
+            foreach (var clip in _clips)
+            {
+                if (clip != null)
+                {
+                    Destroy(clip);
+                }
+            }
+
+            _clips.Clear();
+            CreateClips();
+            SilenceLoops();
+            _flow?.AudioReset();
         }
 
         private float Loudness => _muted ? 0 : settings.Volume;
@@ -290,14 +355,11 @@ namespace Game.Unity
             return source;
         }
 
-        private AudioSource MakeLoop(string sourceName, AudioClip clip, out AudioLowPassFilter filter)
+        private AudioSource MakeLoop(string sourceName, out AudioLowPassFilter filter)
         {
-            Track(clip);
             var source = MakeSource(sourceName);
-            source.clip = clip;
             source.loop = true;
             filter = source.gameObject.AddComponent<AudioLowPassFilter>();
-            source.Play();
             return source;
         }
 
@@ -419,6 +481,7 @@ namespace Game.Unity
                 return;
             }
 
+            RebuildAudioIfChanged();
             if (AcceptInput)
             {
                 _flow.Advance(InputState.currentTime);
@@ -658,6 +721,7 @@ namespace Game.Unity
 
         private void OnDestroy()
         {
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
             foreach (var clip in _clips)
             {
                 if (clip != null)

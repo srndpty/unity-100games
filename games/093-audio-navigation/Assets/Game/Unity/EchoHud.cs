@@ -80,8 +80,8 @@ namespace Game.Unity
                 _assist.style.display = flow.Assist ? DisplayStyle.Flex : DisplayStyle.None;
                 if (flow.Assist)
                 {
-                    var angle = Mathf.Asin(Mathf.Clamp(cue.Value.PanPermille / 1000f, -1, 1)) * Mathf.Rad2Deg;
-                    _arrow.style.rotate = new Rotate(angle);
+                    // パンは前後を区別しないので、相対方位から全周の角度で指す（真後ろは下向き）。
+                    _arrow.style.rotate = new Rotate(ArrowDegrees(cue.Value));
                     var closeness = Mathf.Clamp01(1f - (cue.Value.DistanceUnits / 81920f));
                     _distanceBar.style.width = 280 * closeness;
                     _distanceBar.style.backgroundColor = cue.Value.Occlusions > 0
@@ -134,5 +134,11 @@ namespace Game.Unity
                 _items.Add(button);
             }
         }
+
+        /// <summary>補助矢印の回転（度、右回りが正）。上向き = 正面。</summary>
+        internal static float ArrowDegrees(SoundCue cue) => cue.RelativeYaw * 360f / 65536f;
+
+        /// <summary>今の矢印の回転（度、テスト用）。</summary>
+        internal float ArrowAngle => _arrow.style.rotate.value.angle.ToDegrees();
     }
 }

@@ -312,6 +312,91 @@ namespace Game.Unity.Tests
             Assert.That(game.EchoScheduled, Is.False, "前の問の返りを次の問で鳴らさない");
         }
 
+        [UnityTest]
+        public IEnumerator AudioConfigurationChangeRebuildsClipsAndPauses()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.Ping);
+            game.Render();
+            Assert.That(game.EchoScheduled, Is.True);
+            var oldPing = game.PingClip;
+            var oldBell = game.BellSource.clip;
+            var rebuilds = game.AudioRebuilds;
+
+            // 出力の機器が変わった通知（Unity が呼ぶのと同じ口）。次の Update で作り直す。
+            game.OnAudioConfigurationChanged(true);
+            yield return WaitFor(() => game.AudioRebuilds > rebuilds);
+            yield return null;
+            Assert.That(game.AudioRebuilds, Is.EqualTo(rebuilds + 1));
+            Assert.That(oldPing == null, Is.True, "前の音は破棄した");
+            Assert.That(oldBell == null, Is.True);
+            Assert.That(game.PingClip != null, Is.True);
+            Assert.That(game.BellSource.clip != null, Is.True, "鐘のループを作り直した");
+            Assert.That(game.BellSource.loop, Is.True);
+            Assert.That(game.EchoScheduled, Is.False, "予約した返りを取り消した");
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "遊んでいる間なら一時停止");
+            Assert.That(game.Flow.Notice, Does.Contain("音声の出力"));
+
+            // 再開すると作り直した音で反響が鳴る。
+            Tap(game, FlowKey.Confirm);
+            for (var i = 0; i < game.Settings.Rules.PingCooldownTicks; i++)
+            {
+                game.Flow.StepOneTick();
+            }
+
+            var played = game.PingsPlayed;
+            Tap(game, FlowKey.Ping);
+            game.Render();
+            Assert.That(game.PingsPlayed, Is.EqualTo(played + 1));
+        }
+
+        [UnityTest]
+        public IEnumerator AssistArrowPointsBackWhenTheGoalIsBehind()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.Assist);
+            var run = game.Flow.Run!;
+
+            // ゴールを真後ろに置くよう向きを変える（ゴールの方位 + 半周）。
+            var toGoal = Mathf.Atan2(run.GoalX - run.PlayerX, run.GoalZ - run.PlayerZ) * 65536f / (2 * Mathf.PI);
+            var target = Mathf.RoundToInt(toGoal + 32768f);
+            var delta = (((target - run.Yaw) % 65536) + 65536) % 65536;
+            game.Flow.Look(game.Flow.TimeOf(game.Flow.Tick) + 0.001, delta > 32768 ? delta - 65536 : delta);
+            game.Flow.StepOneTick();
+            game.Render();
+            var cue = run.GoalCue();
+            Assert.That(Mathf.Abs(cue.PanPermille), Is.LessThan(30), "パンはほぼ中央（前と区別できない）");
+            Assert.That(Mathf.Abs(game.Hud.ArrowAngle), Is.EqualTo(180f).Within(1f), "矢印は下（真後ろ）を指す");
+            yield return null;
+        }
+
+        [Test]
+        public void NoiseLoopsHaveNoDcOffset()
+        {
+            foreach (var clip in new[] { SynthAudio.Water(), SynthAudio.Wind(), SynthAudio.Step() })
+            {
+                var samples = new float[clip.samples];
+                clip.GetData(samples, 0);
+                double sum = 0;
+                var peak = 0f;
+                foreach (var sample in samples)
+                {
+                    sum += sample;
+                    peak = Mathf.Max(peak, Mathf.Abs(sample));
+                }
+
+                var mean = sum / samples.Length;
+                Assert.That(Math.Abs(mean), Is.LessThan(peak * 0.05f), $"{clip.name} の平均（直流成分）");
+                Object.DestroyImmediate(clip);
+            }
+        }
+
         [Test]
         public void BoxTopFaceCoversItsOwnCell()
         {

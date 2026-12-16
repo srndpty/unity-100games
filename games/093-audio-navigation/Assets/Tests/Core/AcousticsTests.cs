@@ -220,5 +220,28 @@ namespace Game.Core.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => new EchoRun(new EchoConfig { OcclusionGainPermille = 0 }, 1));
         }
+
+        [Test]
+        public void RelativeYawKeepsFrontAndBackApart()
+        {
+            // パンは正面と真後ろで同じ 0 になるが、相対方位は 0 と半周で分かれる（補助矢印はこちらを使う）。
+            var config = new EchoConfig();
+            var maze = OpenMaze();
+            var x = Maze.CenterOf(maze.StartX);
+            var z = Maze.CenterOf(maze.StartZ);
+            var front = Acoustics.Cue(config, maze, x, z, 0, x, z + 8192);
+            var back = Acoustics.Cue(config, maze, x, z, 0, x, z - 8192);
+            var right = Acoustics.Cue(config, maze, x, z, 0, x + 8192, z);
+            var left = Acoustics.Cue(config, maze, x, z, 0, x - 8192, z);
+            Assert.That(front.PanPermille, Is.EqualTo(back.PanPermille).Within(1), "パンだけでは前後が分からない");
+            Assert.That(front.RelativeYaw, Is.EqualTo(0).Within(16));
+            Assert.That(Math.Abs(back.RelativeYaw), Is.EqualTo(32768).Within(16));
+            Assert.That(right.RelativeYaw, Is.EqualTo(16384).Within(16));
+            Assert.That(left.RelativeYaw, Is.EqualTo(-16384).Within(16));
+
+            // 聞き手が向きを変えると、同じ音源の相対方位もその分ずれる。
+            var turned = Acoustics.Cue(config, maze, x, z, 16384, x, z - 8192);
+            Assert.That(turned.RelativeYaw, Is.EqualTo(16384).Within(16), "右を向くと真後ろの音源は右手");
+        }
     }
 }

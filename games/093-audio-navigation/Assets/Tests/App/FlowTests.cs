@@ -209,6 +209,34 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void AudioResetPausesPlayAndTellsWhy()
+        {
+            var flow = NewFlow();
+            Tap(flow, FlowKey.Confirm);
+            flow.Key(flow.TimeOf(flow.Tick) + 0.001, FlowKey.Up, true, 1);
+            flow.AudioReset();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(flow.Notice, Does.Contain("音声の出力"));
+
+            // ためていた W は捨てる（再開しても歩かない）。
+            var run = flow.Run!;
+            var z = run.PlayerZ;
+            Tap(flow, FlowKey.Confirm);
+            for (var i = 0; i < 10; i++)
+            {
+                flow.StepOneTick();
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(run.PlayerZ, Is.EqualTo(z));
+
+            // タイトルでは画面を変えない。
+            var title = NewFlow();
+            title.AudioReset();
+            Assert.That(title.Screen, Is.EqualTo(FlowScreen.Title));
+        }
+
+        [Test]
         public void FocusLostPauses()
         {
             var flow = NewFlow();
