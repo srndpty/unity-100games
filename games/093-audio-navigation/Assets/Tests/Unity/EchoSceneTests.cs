@@ -56,6 +56,26 @@ namespace Game.Unity.Tests
             yield return keyboard.Tap(Key.H);
             yield return WaitFor(() => game.Flow.Assist);
             Assert.That(game.Flow.Assist, Is.True, "H で補助表示");
+
+            // W を押している間は向いている方（yaw 0 = +Z）へ進み、壁に着けば衝突に数える。離すと止まる。
+            var run = game.Flow.Run!;
+            var startX = run.PlayerX;
+            var startZ = run.PlayerZ;
+            var startHits = run.TotalCollisions;
+            keyboard.Hold(Key.W);
+            yield return WaitFor(() => run.PlayerZ > startZ + 2048 || run.TotalCollisions > startHits);
+            keyboard.Hold();
+            Assert.That(run.PlayerZ > startZ || run.TotalCollisions > startHits, Is.True, "W で前へ進む");
+            Assert.That(run.PlayerX, Is.EqualTo(startX), "前へ進むだけで横にずれない");
+            yield return null;
+            yield return null;
+            var stoppedZ = run.PlayerZ;
+            for (var i = 0; i < 10; i++)
+            {
+                yield return null;
+            }
+
+            Assert.That(run.PlayerZ, Is.EqualTo(stoppedZ), "離すと止まる");
         }
 
         [UnityTest]
@@ -64,8 +84,16 @@ namespace Game.Unity.Tests
             yield return Load();
             var game = Find();
             game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            var camera = Camera.main!.transform;
+            var titlePosition = camera.position;
+            var titleRotation = camera.rotation;
+            Assert.That(RenderSettings.fog, Is.False, "タイトルは全景を霧なしで見せる");
             Tap(game, FlowKey.Confirm);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Tap(game, FlowKey.Up);
+            game.Render();
+            Assert.That(RenderSettings.fog, Is.True, "迷路の中は暗い");
+            Assert.That(camera.position, Is.Not.EqualTo(titlePosition));
             Tap(game, FlowKey.Back);
             Tap(game, FlowKey.Down);
             Tap(game, FlowKey.Down);
@@ -73,9 +101,63 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Title), "保存してタイトル");
             Assert.That(game.Flow.HasSave, Is.True);
             game.Render();
+            Assert.That(camera.position, Is.EqualTo(titlePosition), "タイトルへ戻った表示は起動直後と同じ");
+            Assert.That(camera.rotation, Is.EqualTo(titleRotation));
+            Assert.That(RenderSettings.fog, Is.False);
             yield return null;
             Tap(game, FlowKey.Confirm);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "つづきから");
+        }
+
+        [UnityTest]
+        public IEnumerator EachSourceHasItsOwnFilterAndFollowsTheCue()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.Up);
+            game.Render();
+
+            // ローパスは同じ GameObject の全ての音源にかかるので、ループ音源は 1 つずつ別の GameObject に置く。
+            var filters = game.GetComponentsInChildren<AudioLowPassFilter>();
+            Assert.That(filters.Length, Is.GreaterThanOrEqualTo(3), "鐘・水音・風音");
+            foreach (var filter in filters)
+            {
+                Assert.That(filter.GetComponents<AudioSource>().Length, Is.EqualTo(1), filter.name);
+                Assert.That(filter.GetComponents<AudioLowPassFilter>().Length, Is.EqualTo(1), filter.name);
+            }
+
+            Assert.That(game.GetComponents<AudioLowPassFilter>(), Is.Empty, "効果音の音源はこもらせない");
+            var cue = game.Flow.Run!.GoalCue();
+            Assert.That(game.BellFilter.gameObject, Is.SameAs(game.BellSource.gameObject));
+            Assert.That(game.BellFilter.cutoffFrequency, Is.EqualTo(cue.CutoffHz));
+            Assert.That(game.BellSource.panStereo, Is.EqualTo(cue.PanPermille / 1000f).Within(1e-4));
+            Assert.That(game.BellSource.volume, Is.Zero, "バッチ実行では消音");
+        }
+
+        [UnityTest]
+        public IEnumerator PingSchedulesTheEchoReturnFromTheWallDistance()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            Tap(game, FlowKey.Confirm);
+            game.Render();
+            var before = game.PingsPlayed;
+            Tap(game, FlowKey.Ping);
+            game.Render();
+            Assert.That(game.PingsPlayed, Is.EqualTo(before + 1));
+            var expected = Acoustics.ReturnOf(game.Flow.Run!.LastPingDistance);
+            Assert.That(expected.Audible, Is.True, "開始位置の前には 10m 以内に壁がある");
+            Assert.That(game.LastEchoReturn.DelayMs, Is.EqualTo(expected.DelayMs));
+            Assert.That(game.LastEchoReturn.GainPermille, Is.EqualTo(expected.GainPermille));
+
+            // クールダウン中の押下は鳴らさない。
+            Tap(game, FlowKey.Ping);
+            game.Render();
+            Assert.That(game.PingsPlayed, Is.EqualTo(before + 1));
+            yield return null;
         }
 
         private static void Tap(EchoGame game, FlowKey key)

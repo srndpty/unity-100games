@@ -10,6 +10,22 @@ namespace Game.Core.Tests
         private static Maze OpenMaze() => Maze.Generate(2026, 0);
 
         [Test]
+        public void EchoReturnIsEarlierAndLouderForNearerWalls()
+        {
+            var near = Acoustics.ReturnOf(Acoustics.UnitsPerMeter);
+            var far = Acoustics.ReturnOf(Acoustics.UnitsPerMeter * 6);
+            Assert.That(near.DelayMs, Is.EqualTo(Acoustics.EchoBaseDelayMs + Acoustics.EchoDelayPerMeterMs));
+            Assert.That(far.DelayMs, Is.EqualTo(Acoustics.EchoBaseDelayMs + (6 * Acoustics.EchoDelayPerMeterMs)));
+            Assert.That(near.GainPermille, Is.GreaterThan(far.GainPermille));
+            Assert.That(far.Audible, Is.True);
+
+            // 届く範囲の直前は鳴り、範囲ちょうど（壁なし）・まだ鳴らしていない（-1）は鳴らない。
+            Assert.That(Acoustics.ReturnOf(Acoustics.PingRangeUnits - 1).Audible, Is.True);
+            Assert.That(Acoustics.ReturnOf(Acoustics.PingRangeUnits).Audible, Is.False);
+            Assert.That(Acoustics.ReturnOf(-1).Audible, Is.False);
+        }
+
+        [Test]
         public void PanMovesWithSourceSide()
         {
             var config = new EchoConfig();

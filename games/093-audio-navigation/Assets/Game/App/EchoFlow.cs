@@ -218,7 +218,7 @@ namespace Game.App
                     _events.Add(FlowEvent.Collision);
                 }
 
-                if (ping)
+                if (Run.JustPinged)
                 {
                     _events.Add(FlowEvent.Ping);
                 }

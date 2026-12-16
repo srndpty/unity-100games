@@ -88,15 +88,16 @@ namespace Game.Unity
             return Make("Step", samples);
         }
 
-        public static AudioClip Tone()
+        /// <summary>メニュー・クリアの短い音。高さごとに別の音にする（再生中にピッチを変えない）。</summary>
+        public static AudioClip Tone(string name, float hertz)
         {
             var samples = new float[4800];
             for (var i = 0; i < samples.Length; i++)
             {
-                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 660 / Rate) * (1f - (i / (float)samples.Length));
+                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * hertz / Rate) * (1f - (i / (float)samples.Length));
             }
 
-            return Make("Tone", samples);
+            return Make(name, samples);
         }
 
         private static float[] Noise(int length, int seed)

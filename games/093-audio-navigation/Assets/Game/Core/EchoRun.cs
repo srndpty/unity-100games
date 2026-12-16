@@ -103,6 +103,9 @@ namespace Game.Core
 
         public bool JustClearedStage { get; private set; }
 
+        /// <summary>この Tick に反響ピンを受け付けたか（クールダウン中の押下は false）。</summary>
+        public bool JustPinged { get; private set; }
+
         public int PingCooldown { get; private set; }
 
         /// <summary>直近の反響ピンの壁までの距離（-1 = まだ）。</summary>
@@ -124,11 +127,12 @@ namespace Game.Core
         }
 
         /// <summary>指定した向きの反響距離（操縦役と補助表示が使う）。</summary>
-        public int Echo(int yaw) => Acoustics.EchoDistance(Maze, PlayerX, PlayerZ, yaw, 40960);
+        public int Echo(int yaw) => Acoustics.EchoDistance(Maze, PlayerX, PlayerZ, yaw, Acoustics.PingRangeUnits);
 
         public void Step(MoveIntent intent)
         {
             JustClearedStage = false;
+            JustPinged = false;
             if (Finished)
             {
                 return;
@@ -147,6 +151,7 @@ namespace Game.Core
             {
                 LastPingDistance = Echo(Yaw);
                 PingCooldown = Config.PingCooldownTicks;
+                JustPinged = true;
             }
 
             var speed = intent.Slow ? Config.SlowSpeed : Config.WalkSpeed;

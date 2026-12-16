@@ -44,14 +44,19 @@ namespace Game.Unity
         private Mesh _mazeMesh;
         private Material _mazeMaterial;
         private bool _previewShown;
+        private bool _muted;
         private AudioSource _bell;
         private AudioLowPassFilter _bellFilter;
         private readonly List<AudioSource> _landmarkSources = new();
         private readonly List<AudioLowPassFilter> _landmarkFilters = new();
+        private AudioSource _echoSource;
+        private AudioSource _stepSource;
         private AudioClip _pingClip;
         private AudioClip _thudClip;
         private AudioClip _stepClip;
-        private AudioClip _toneClip;
+        private AudioClip _confirmClip;
+        private AudioClip _backClip;
+        private AudioClip _clearClip;
         private readonly List<AudioClip> _clips = new();
         private float _stepTimer;
         private int _lastX;
@@ -64,6 +69,17 @@ namespace Game.Unity
         internal EchoSettings Settings => settings;
 
         internal bool Manual { get; set; }
+
+        /// <summary>鐘・目印の音源とそのローパス（音源ごとに別の GameObject。テストが写し方を確かめる）。</summary>
+        internal AudioSource BellSource => _bell;
+
+        internal AudioLowPassFilter BellFilter => _bellFilter;
+
+        /// <summary>直近の反響ピンで予約した返りの音（鳴らさなかったら Audible が false）。</summary>
+        internal EchoReturn LastEchoReturn { get; private set; }
+
+        /// <summary>反響ピンを鳴らした回数（返りの音の予約を数えるテスト用）。</summary>
+        internal int PingsPlayed { get; private set; }
 
         public void Configure(
             EchoSettings tuning, Camera camera, PanelRenderer renderer, AudioSource sound,
@@ -110,8 +126,12 @@ namespace Game.Unity
                 PlayEvent(flowEvent);
             }
 
+            // タイトル・あそびかたと結果は、起動直後と同じく最初の問の全景を霧なしで見せる。
             var run = _flow.Run;
-            if (run != null && !run.Finished)
+            var inMaze = run != null && !run.Finished &&
+                _flow.Screen is not (FlowScreen.Title or FlowScreen.HowTo);
+            RenderSettings.fog = inMaze;
+            if (inMaze)
             {
                 if (run.Stage != _shownStage || run.Seed != _shownSeed)
                 {
@@ -143,10 +163,7 @@ namespace Game.Unity
                 view.transform.SetPositionAndRotation(
                     new Vector3(center, maze.Size * 1.6f, center - (maze.Size * 0.9f)),
                     Quaternion.Euler(52f, 0, 0));
-                if (_bell != null)
-                {
-                    _bell.volume = 0;
-                }
+                SilenceLoops();
             }
 
             _hud?.Show(_flow);
@@ -196,23 +213,31 @@ namespace Game.Unity
             Render();
         }
 
+        /// <summary>
+        /// 音源を作る。ローパスは同じ GameObject の全ての AudioSource にかかるので、
+        /// 音源ごとに子の GameObject を分ける。消音のとき（バッチ実行・撮影）も作り、音量を 0 にする。
+        /// </summary>
         private void SetupAudio()
         {
-            if (AudioPolicy.ShouldMute)
-            {
-                return;
-            }
-
-            _bell = MakeLoop(SynthAudio.Bell(), out _bellFilter);
-            _landmarkSources.Add(MakeLoop(SynthAudio.Water(), out var waterFilter));
+            _muted = AudioPolicy.ShouldMute;
+            _bell = MakeLoop("Bell", SynthAudio.Bell(), out _bellFilter);
+            _landmarkSources.Add(MakeLoop("Water", SynthAudio.Water(), out var waterFilter));
             _landmarkFilters.Add(waterFilter);
-            _landmarkSources.Add(MakeLoop(SynthAudio.Wind(), out var windFilter));
+            _landmarkSources.Add(MakeLoop("Wind", SynthAudio.Wind(), out var windFilter));
             _landmarkFilters.Add(windFilter);
+            _echoSource = MakeSource("Echo return");
+            _echoSource.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency = 2400;
+            _stepSource = MakeSource("Footsteps");
             _pingClip = Track(SynthAudio.Ping());
             _thudClip = Track(SynthAudio.Thud());
             _stepClip = Track(SynthAudio.Step());
-            _toneClip = Track(SynthAudio.Tone());
+            _confirmClip = Track(SynthAudio.Tone("Confirm", 792));
+            _backClip = Track(SynthAudio.Tone("Back", 462));
+            _clearClip = Track(SynthAudio.Tone("Clear", 1056));
+            _echoSource.clip = _pingClip;
         }
+
+        private float Loudness => _muted ? 0 : settings.Volume;
 
         private AudioClip Track(AudioClip clip)
         {
@@ -220,15 +245,24 @@ namespace Game.Unity
             return clip;
         }
 
-        private AudioSource MakeLoop(AudioClip clip, out AudioLowPassFilter filter)
+        private AudioSource MakeSource(string sourceName)
+        {
+            var child = new GameObject(sourceName);
+            child.transform.SetParent(transform, false);
+            var source = child.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0;
+            source.volume = 0;
+            return source;
+        }
+
+        private AudioSource MakeLoop(string sourceName, AudioClip clip, out AudioLowPassFilter filter)
         {
             Track(clip);
-            var source = gameObject.AddComponent<AudioSource>();
+            var source = MakeSource(sourceName);
             source.clip = clip;
             source.loop = true;
-            source.playOnAwake = false;
-            source.volume = 0;
-            filter = gameObject.AddComponent<AudioLowPassFilter>();
+            filter = source.gameObject.AddComponent<AudioLowPassFilter>();
             source.Play();
             return source;
         }
@@ -248,9 +282,22 @@ namespace Game.Unity
             }
         }
 
+        private void SilenceLoops()
+        {
+            if (_bell != null)
+            {
+                _bell.volume = 0;
+            }
+
+            foreach (var source in _landmarkSources)
+            {
+                source.volume = 0;
+            }
+        }
+
         private void ApplyCue(AudioSource source, AudioLowPassFilter filter, SoundCue cue, bool playing)
         {
-            source.volume = playing ? settings.Volume * cue.GainPermille / 1000f : 0;
+            source.volume = playing ? Loudness * cue.GainPermille / 1000f : 0;
             source.panStereo = cue.PanPermille / 1000f;
             filter.cutoffFrequency = cue.CutoffHz;
         }
@@ -360,12 +407,19 @@ namespace Game.Unity
             var dz = run.PlayerZ - _lastZ;
             _lastX = run.PlayerX;
             _lastZ = run.PlayerZ;
-            _stepTimer -= Mathf.Sqrt((dx * dx) + (dz * dz)) / 4096f;
-            if (_stepTimer <= 0 && (dx != 0 || dz != 0))
+            var moved = Mathf.Sqrt(((float)dx * dx) + ((float)dz * dz)) / Acoustics.UnitsPerMeter;
+            if (moved > 2f)
+            {
+                // 問の切り替え・読み込みで位置が飛んだ。歩いた距離に数えない。
+                return;
+            }
+
+            _stepTimer -= moved;
+            if (_stepTimer <= 0 && moved > 0)
             {
                 _stepTimer = 1.6f;
-                audioSource.volume = settings.Volume * 0.5f;
-                audioSource.PlayOneShot(_stepClip);
+                _stepSource.volume = Loudness * 0.5f;
+                _stepSource.PlayOneShot(_stepClip);
             }
         }
 
@@ -500,36 +554,49 @@ namespace Game.Unity
 
         private void PlayEvent(FlowEvent flowEvent)
         {
-            if (audioSource == null)
+            if (audioSource == null || _pingClip == null)
             {
                 return;
             }
 
-            audioSource.volume = settings.Volume;
+            audioSource.volume = Loudness;
             switch (flowEvent)
             {
-                case FlowEvent.Collision when _thudClip != null:
+                case FlowEvent.Collision:
                     audioSource.PlayOneShot(_thudClip);
                     break;
-                case FlowEvent.Ping when _pingClip != null:
-                    audioSource.PlayOneShot(_pingClip);
+                case FlowEvent.Ping:
+                    PlayPing();
                     break;
-                case FlowEvent.StageClear when _toneClip != null:
-                    audioSource.pitch = 1.6f;
-                    audioSource.PlayOneShot(_toneClip);
-                    audioSource.pitch = 1f;
+                case FlowEvent.StageClear:
+                    audioSource.PlayOneShot(_clearClip);
                     break;
-                case FlowEvent.MenuConfirm when _toneClip != null:
-                    audioSource.pitch = 1.2f;
-                    audioSource.PlayOneShot(_toneClip);
-                    audioSource.pitch = 1f;
+                case FlowEvent.MenuConfirm:
+                    audioSource.PlayOneShot(_confirmClip);
                     break;
-                case FlowEvent.MenuBack when _toneClip != null:
-                    audioSource.pitch = 0.7f;
-                    audioSource.PlayOneShot(_toneClip);
-                    audioSource.pitch = 1f;
+                case FlowEvent.MenuBack:
+                    audioSource.PlayOneShot(_backClip);
                     break;
             }
+        }
+
+        /// <summary>
+        /// 反響ピン：鳴らした音に続けて、壁までの距離で決まる遅れと大きさで返りの音を予約する。
+        /// </summary>
+        private void PlayPing()
+        {
+            audioSource.PlayOneShot(_pingClip);
+            PingsPlayed++;
+            var run = _flow.Run;
+            LastEchoReturn = Acoustics.ReturnOf(run?.LastPingDistance ?? -1);
+            if (!LastEchoReturn.Audible)
+            {
+                return;
+            }
+
+            _echoSource.Stop();
+            _echoSource.volume = Loudness * 0.7f * LastEchoReturn.GainPermille / 1000f;
+            _echoSource.PlayScheduled(AudioSettings.dspTime + (LastEchoReturn.DelayMs / 1000.0));
         }
 
         private void OnDestroy()

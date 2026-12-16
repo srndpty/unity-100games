@@ -28,12 +28,41 @@ namespace Game.Core
         public int DistanceUnits { get; }
     }
 
+    /// <summary>反響ピンの返りの音。届く壁がなければ鳴らない（音量 0）。</summary>
+    public readonly struct EchoReturn
+    {
+        public EchoReturn(int delayMs, int gainPermille)
+        {
+            DelayMs = delayMs;
+            GainPermille = gainPermille;
+        }
+
+        /// <summary>ピンを鳴らしてから返りの音が鳴るまで（ミリ秒）。</summary>
+        public int DelayMs { get; }
+
+        public int GainPermille { get; }
+
+        public bool Audible => GainPermille > 0;
+    }
+
     /// <summary>
     /// 空間音響の抽象化。距離減衰・定位（パン）・遮蔽による減衰と帯域を
     /// Core の純粋関数で計算する。Unity 層は結果を音量・パン・ローパスへ写すだけ。
     /// </summary>
     public static class Acoustics
     {
+        /// <summary>固定小数点の 1m（1 セル = 2m = Maze.CellUnits）。</summary>
+        public const int UnitsPerMeter = Maze.CellUnits / 2;
+
+        /// <summary>反響ピンが届く距離（固定小数点、10m）。</summary>
+        public const int PingRangeUnits = 40960;
+
+        /// <summary>返りの音の最短の遅れ（ミリ秒）。</summary>
+        public const int EchoBaseDelayMs = 80;
+
+        /// <summary>壁が 1m 遠いごとに増える遅れ（ミリ秒）。実際の音速より大きく誇張して聞き分けやすくする。</summary>
+        public const int EchoDelayPerMeterMs = 60;
+
         /// <summary>
         /// 聞き手（位置と向き yaw。0 = +Z、右回り）から見た音源の聞こえ方。
         /// </summary>
@@ -137,6 +166,21 @@ namespace Game.Core
             }
 
             return maxUnits;
+        }
+
+        /// <summary>
+        /// 反響距離から返りの音を決める。近い壁ほど早く大きく返り、届かなければ鳴らない。
+        /// </summary>
+        public static EchoReturn ReturnOf(int distanceUnits)
+        {
+            if (distanceUnits < 0 || distanceUnits >= PingRangeUnits)
+            {
+                return new EchoReturn(0, 0);
+            }
+
+            var delay = EchoBaseDelayMs + (int)((long)distanceUnits * EchoDelayPerMeterMs / UnitsPerMeter);
+            var gain = 1000 - (int)((long)distanceUnits * 750 / PingRangeUnits);
+            return new EchoReturn(delay, gain);
         }
 
         private static int SignedAngle(int angle)

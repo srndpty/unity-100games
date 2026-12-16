@@ -62,6 +62,21 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PingDuringCooldownMakesNoSoundEvent()
+        {
+            var flow = NewFlow();
+            Tap(flow, FlowKey.Confirm);
+            flow.TakeEvents();
+            Tap(flow, FlowKey.Ping);
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Ping), "受け付けたピンは鳴らす");
+
+            // クールダウン中の押下は Core が受け付けないので、音（と前の距離の返り）を出さない。
+            Assert.That(flow.Run!.PingCooldown, Is.GreaterThan(1));
+            Tap(flow, FlowKey.Ping);
+            Assert.That(flow.TakeEvents(), Has.No.Member(FlowEvent.Ping));
+        }
+
+        [Test]
         public void FocusLostPauses()
         {
             var flow = NewFlow();

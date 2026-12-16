@@ -31,7 +31,10 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
+            if (game.Flow.Screen != FlowScreen.Title || game.Flow.Cursor != 0)
+            {
+                throw new InvalidOperationException("あそびかたから「最初から」を選んだタイトルへ戻れない");
+            }
 
             var pilot = new Pilot(game.Flow);
             var shotStages = new System.Collections.Generic.HashSet<int>();
@@ -47,7 +50,7 @@ namespace Game.Unity
 
                 pilot.Step();
                 var run = game.Flow.Run;
-                if (run != null && game.Flow.Screen == FlowScreen.Play &&
+                if (run != null && !run.Finished && game.Flow.Screen == FlowScreen.Play &&
                     shotStages.Add(run.Stage))
                 {
                     game.Render();
