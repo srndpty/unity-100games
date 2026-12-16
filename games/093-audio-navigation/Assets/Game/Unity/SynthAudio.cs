@@ -1,0 +1,122 @@
+using UnityEngine;
+
+namespace Game.Unity
+{
+    /// <summary>合成音。素材を使わず、鐘・水・風・反響・衝突を波形から作る。</summary>
+    internal static class SynthAudio
+    {
+        private const int Rate = 48000;
+
+        public static AudioClip Bell()
+        {
+            var samples = new float[Rate * 2];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = i / (float)Rate;
+                var envelope = Mathf.Exp(-t * 1.6f);
+                samples[i] = envelope * 0.5f *
+                    (Mathf.Sin(2 * Mathf.PI * 660 * t) +
+                     (0.6f * Mathf.Sin(2 * Mathf.PI * 990 * t)) +
+                     (0.3f * Mathf.Sin(2 * Mathf.PI * 1320 * t)));
+            }
+
+            return Make("Bell", samples);
+        }
+
+        public static AudioClip Water()
+        {
+            var samples = Noise(Rate * 2, 12345);
+            var low = 0f;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                low += (samples[i] - low) * 0.08f;
+                var swell = 0.7f + (0.3f * Mathf.Sin(2 * Mathf.PI * 0.5f * i / Rate));
+                samples[i] = low * swell * 0.8f;
+            }
+
+            return Make("Water", samples);
+        }
+
+        public static AudioClip Wind()
+        {
+            var samples = Noise(Rate * 2, 67890);
+            var low = 0f;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                low += (samples[i] - low) * 0.015f;
+                var swell = 0.6f + (0.4f * Mathf.Sin(2 * Mathf.PI * 0.23f * i / Rate));
+                samples[i] = low * swell * 1.2f;
+            }
+
+            return Make("Wind", samples);
+        }
+
+        public static AudioClip Ping()
+        {
+            var samples = new float[Rate / 4];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = i / (float)Rate;
+                samples[i] = Mathf.Exp(-t * 18f) * 0.6f * Mathf.Sin(2 * Mathf.PI * 1560 * t);
+            }
+
+            return Make("Ping", samples);
+        }
+
+        public static AudioClip Thud()
+        {
+            var samples = new float[Rate / 5];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = i / (float)Rate;
+                samples[i] = Mathf.Exp(-t * 22f) * 0.7f * Mathf.Sin(2 * Mathf.PI * 90 * t);
+            }
+
+            return Make("Thud", samples);
+        }
+
+        public static AudioClip Step()
+        {
+            var samples = Noise(Rate / 8, 24680);
+            var low = 0f;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                low += (samples[i] - low) * 0.25f;
+                samples[i] = low * Mathf.Exp(-i / (float)Rate * 30f) * 0.5f;
+            }
+
+            return Make("Step", samples);
+        }
+
+        public static AudioClip Tone()
+        {
+            var samples = new float[4800];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 660 / Rate) * (1f - (i / (float)samples.Length));
+            }
+
+            return Make("Tone", samples);
+        }
+
+        private static float[] Noise(int length, int seed)
+        {
+            var samples = new float[length];
+            var state = (uint)seed;
+            for (var i = 0; i < length; i++)
+            {
+                state = (state * 1664525u) + 1013904223u;
+                samples[i] = ((state >> 9) / 8388608f) - 1f;
+            }
+
+            return samples;
+        }
+
+        private static AudioClip Make(string name, float[] samples)
+        {
+            var clip = AudioClip.Create(name, samples.Length, 1, Rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+    }
+}

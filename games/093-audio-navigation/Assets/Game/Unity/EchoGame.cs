@@ -1,0 +1,575 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Game.App;
+using Game.Core;
+using Game.Unity.Evidence;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
+
+namespace Game.Unity
+{
+    /// <summary>
+    /// Flow を時計と入力で進め、暗い迷路と音響モデルの結果を描く・鳴らす。
+    /// 音量・パン・ローパスは Core の SoundCue をそのまま写す。
+    /// 座標は x 右・z 奥で Core と Unity が一致し、マウス上＝上を向く。
+    /// </summary>
+    [ExecuteAlways]
+    public sealed class EchoGame : MonoBehaviour
+    {
+        internal const string FontFamily = "BIZ UDPGothic";
+
+        [SerializeField] private EchoSettings settings;
+        [SerializeField] private Camera view;
+        [SerializeField] private PanelRenderer panel;
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private MeshFilter mazeFilter;
+        [SerializeField] private MeshRenderer mazeRenderer;
+        [SerializeField] private Transform goalMarker;
+
+        private EchoFlow _flow;
+        private EchoHud _hud;
+        private FontAsset _font;
+        private bool _focused = true;
+        private int _ignoreUntilFrame;
+        private float _pitch;
+        private int _shownStage = -1;
+        private int _shownSeed;
+        private Mesh _mazeMesh;
+        private Material _mazeMaterial;
+        private bool _previewShown;
+        private AudioSource _bell;
+        private AudioLowPassFilter _bellFilter;
+        private readonly List<AudioSource> _landmarkSources = new();
+        private readonly List<AudioLowPassFilter> _landmarkFilters = new();
+        private AudioClip _pingClip;
+        private AudioClip _thudClip;
+        private AudioClip _stepClip;
+        private AudioClip _toneClip;
+        private readonly List<AudioClip> _clips = new();
+        private float _stepTimer;
+        private int _lastX;
+        private int _lastZ;
+
+        internal EchoFlow Flow => _flow;
+
+        internal EchoHud Hud => _hud;
+
+        internal EchoSettings Settings => settings;
+
+        internal bool Manual { get; set; }
+
+        public void Configure(
+            EchoSettings tuning, Camera camera, PanelRenderer renderer, AudioSource sound,
+            MeshFilter filter, MeshRenderer meshRenderer, Transform marker)
+        {
+            settings = tuning;
+            view = camera;
+            panel = renderer;
+            audioSource = sound;
+            mazeFilter = filter;
+            mazeRenderer = meshRenderer;
+            goalMarker = marker;
+        }
+
+        public void ValidateConfiguration()
+        {
+            if (!settings || !view || !panel || !panel.panelSettings || !panel.visualTreeAsset ||
+                !audioSource || !mazeFilter || !mazeRenderer || !goalMarker)
+            {
+                throw new InvalidOperationException("ECHOWALK のシーン参照が不足しています。");
+            }
+
+            settings.Validate();
+        }
+
+        internal void ReinitializeForCaptureOrTests(ISaveStore store, int seed)
+        {
+            Manual = true;
+            _flow = new EchoFlow(settings.Rules, settings.Flow, store, seed);
+            _flow.Start(0);
+            _shownStage = -1;
+            Render();
+        }
+
+        internal void Render()
+        {
+            if (_flow == null)
+            {
+                return;
+            }
+
+            foreach (var flowEvent in _flow.TakeEvents())
+            {
+                PlayEvent(flowEvent);
+            }
+
+            var run = _flow.Run;
+            if (run != null && !run.Finished)
+            {
+                if (run.Stage != _shownStage || run.Seed != _shownSeed)
+                {
+                    _shownStage = run.Stage;
+                    _shownSeed = run.Seed;
+                    BuildMaze(run.Maze);
+                    goalMarker.position = new Vector3(run.GoalX / 4096f, 1.2f, run.GoalZ / 4096f);
+                }
+
+                var yawDegrees = run.Yaw * 360f / 65536f;
+                view.transform.SetPositionAndRotation(
+                    new Vector3(run.PlayerX / 4096f, 1.6f, run.PlayerZ / 4096f),
+                    Quaternion.Euler(_pitch, yawDegrees, 0));
+                ApplyCues(run);
+            }
+            else
+            {
+                // タイトルは最初の問の迷路を上から見せる。
+                var maze = Maze.Generate(settings.FirstSeed, 0);
+                if (_shownStage != -2)
+                {
+                    _shownStage = -2;
+                    BuildMaze(maze);
+                    goalMarker.position = new Vector3(
+                        Maze.CenterOf(maze.GoalX) / 4096f, 1.2f, Maze.CenterOf(maze.GoalZ) / 4096f);
+                }
+
+                var center = maze.Size * 1f;
+                view.transform.SetPositionAndRotation(
+                    new Vector3(center, maze.Size * 1.6f, center - (maze.Size * 0.9f)),
+                    Quaternion.Euler(52f, 0, 0));
+                if (_bell != null)
+                {
+                    _bell.volume = 0;
+                }
+            }
+
+            _hud?.Show(_flow);
+        }
+
+        public void OnApplicationFocus(bool value)
+        {
+            if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
+            {
+                return;
+            }
+
+            _focused = value;
+            _ignoreUntilFrame = Time.frameCount + 1;
+            if (!value)
+            {
+                _flow?.FocusLost();
+            }
+            else
+            {
+                _flow?.DropPendingClicks();
+            }
+
+            LockPointer();
+        }
+
+        private void Awake()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            ValidateConfiguration();
+            SetupAudio();
+            var store = new FileSaveStore(
+                Path.Combine(Application.persistentDataPath, "echowalk-save.txt"));
+            _flow = new EchoFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
+            _flow.Start(InputState.currentTime);
+            _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
+            if (_font == null)
+            {
+                Debug.LogWarning($"字体 {FontFamily} が見つからないため、既定の字体で表示します。");
+            }
+
+            panel.RegisterUIReloadCallback(OnHudReload);
+            Render();
+        }
+
+        private void SetupAudio()
+        {
+            if (AudioPolicy.ShouldMute)
+            {
+                return;
+            }
+
+            _bell = MakeLoop(SynthAudio.Bell(), out _bellFilter);
+            _landmarkSources.Add(MakeLoop(SynthAudio.Water(), out var waterFilter));
+            _landmarkFilters.Add(waterFilter);
+            _landmarkSources.Add(MakeLoop(SynthAudio.Wind(), out var windFilter));
+            _landmarkFilters.Add(windFilter);
+            _pingClip = Track(SynthAudio.Ping());
+            _thudClip = Track(SynthAudio.Thud());
+            _stepClip = Track(SynthAudio.Step());
+            _toneClip = Track(SynthAudio.Tone());
+        }
+
+        private AudioClip Track(AudioClip clip)
+        {
+            _clips.Add(clip);
+            return clip;
+        }
+
+        private AudioSource MakeLoop(AudioClip clip, out AudioLowPassFilter filter)
+        {
+            Track(clip);
+            var source = gameObject.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.loop = true;
+            source.playOnAwake = false;
+            source.volume = 0;
+            filter = gameObject.AddComponent<AudioLowPassFilter>();
+            source.Play();
+            return source;
+        }
+
+        private void ApplyCues(EchoRun run)
+        {
+            if (_bell == null)
+            {
+                return;
+            }
+
+            var playing = _flow.Screen == FlowScreen.Play;
+            ApplyCue(_bell, _bellFilter, run.GoalCue(), playing);
+            for (var i = 0; i < _landmarkSources.Count && i < run.Landmarks.Count; i++)
+            {
+                ApplyCue(_landmarkSources[i], _landmarkFilters[i], run.LandmarkCue(i), playing);
+            }
+        }
+
+        private void ApplyCue(AudioSource source, AudioLowPassFilter filter, SoundCue cue, bool playing)
+        {
+            source.volume = playing ? settings.Volume * cue.GainPermille / 1000f : 0;
+            source.panStereo = cue.PanPermille / 1000f;
+            filter.cutoffFrequency = cue.CutoffHz;
+        }
+
+        private void OnHudReload(PanelRenderer renderer, VisualElement root, int version)
+        {
+            if (_font != null)
+            {
+                root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
+            }
+
+            _hud = new EchoHud(root, item =>
+            {
+                if (_flow != null && !Manual)
+                {
+                    _flow.MenuClick(InputState.currentTime, item);
+                }
+            });
+            Render();
+        }
+
+        private void OnEnable()
+        {
+            if (Application.isPlaying)
+            {
+                InputSystem.onEvent += ReadInputEvent;
+            }
+        }
+
+        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+
+        private bool AcceptInput =>
+            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
+            Time.frameCount > _ignoreUntilFrame && _flow != null;
+
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
+        {
+            if (!AcceptInput)
+            {
+                return;
+            }
+
+            if (device is Keyboard keyboard)
+            {
+                ReadKey(keyboard.wKey, FlowKey.Up, 0, inputEvent);
+                ReadKey(keyboard.upArrowKey, FlowKey.Up, 1, inputEvent);
+                ReadKey(keyboard.sKey, FlowKey.Down, 2, inputEvent);
+                ReadKey(keyboard.downArrowKey, FlowKey.Down, 3, inputEvent);
+                ReadKey(keyboard.aKey, FlowKey.Left, 4, inputEvent);
+                ReadKey(keyboard.leftArrowKey, FlowKey.Left, 5, inputEvent);
+                ReadKey(keyboard.dKey, FlowKey.Right, 6, inputEvent);
+                ReadKey(keyboard.rightArrowKey, FlowKey.Right, 7, inputEvent);
+                ReadKey(keyboard.enterKey, FlowKey.Confirm, 8, inputEvent);
+                ReadKey(keyboard.numpadEnterKey, FlowKey.Confirm, 9, inputEvent);
+                ReadKey(keyboard.escapeKey, FlowKey.Back, 10, inputEvent);
+                ReadKey(keyboard.leftShiftKey, FlowKey.Slow, 11, inputEvent);
+                ReadKey(keyboard.rightShiftKey, FlowKey.Slow, 12, inputEvent);
+                ReadKey(keyboard.spaceKey, FlowKey.Ping, 13, inputEvent);
+                ReadKey(keyboard.hKey, FlowKey.Assist, 14, inputEvent);
+                ReadKey(keyboard.f1Key, FlowKey.Debug, 15, inputEvent);
+            }
+            else if (device is Mouse mouse && _flow.Screen == FlowScreen.Play)
+            {
+                if (mouse.delta.ReadValueFromEvent(inputEvent, out var delta) && delta != Vector2.zero)
+                {
+                    _flow.Look(inputEvent.time, Mathf.RoundToInt(delta.x) * settings.MouseSensitivity);
+                    _pitch = Mathf.Clamp(_pitch - (delta.y * 0.12f), -70f, 70f);
+                }
+            }
+        }
+
+        private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
+        {
+            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            {
+                _flow.Key(inputEvent.time, key, value >= 0.5f, source);
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying)
+            {
+                ShowPreview();
+                return;
+            }
+
+            if (AcceptInput)
+            {
+                _flow.Advance(InputState.currentTime);
+                Footsteps();
+            }
+
+            LockPointer();
+            Render();
+        }
+
+        private void Footsteps()
+        {
+            var run = _flow.Run;
+            if (run == null || _flow.Screen != FlowScreen.Play || _stepClip == null)
+            {
+                return;
+            }
+
+            var dx = run.PlayerX - _lastX;
+            var dz = run.PlayerZ - _lastZ;
+            _lastX = run.PlayerX;
+            _lastZ = run.PlayerZ;
+            _stepTimer -= Mathf.Sqrt((dx * dx) + (dz * dz)) / 4096f;
+            if (_stepTimer <= 0 && (dx != 0 || dz != 0))
+            {
+                _stepTimer = 1.6f;
+                audioSource.volume = settings.Volume * 0.5f;
+                audioSource.PlayOneShot(_stepClip);
+            }
+        }
+
+        private void LockPointer()
+        {
+            var locked = _flow != null && _flow.Screen == FlowScreen.Play && _focused && !Manual &&
+                !Application.isBatchMode && !EvidenceCapture.IsRunning;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        private void ShowPreview()
+        {
+            if (_previewShown || !settings || !mazeFilter)
+            {
+                return;
+            }
+
+            _previewShown = true;
+            BuildMaze(Maze.Generate(settings.FirstSeed, 0));
+        }
+
+        private void BuildMaze(Maze maze)
+        {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var colors = new List<Color>();
+            var indices = new List<int>();
+            for (var z = 0; z < maze.Size; z++)
+            {
+                for (var x = 0; x < maze.Size; x++)
+                {
+                    if (maze.IsWall(x, z))
+                    {
+                        AddBox(vertices, normals, colors, indices, x * 2f, z * 2f, 2f, 3f,
+                            new Color(0.36f, 0.38f, 0.44f));
+                    }
+                    else
+                    {
+                        AddFloor(vertices, normals, colors, indices, x * 2f, z * 2f,
+                            new Color(0.16f, 0.17f, 0.2f));
+                    }
+                }
+            }
+
+            if (_mazeMesh == null)
+            {
+                _mazeMesh = new Mesh { name = "Maze" };
+                if (!Application.isPlaying)
+                {
+                    _mazeMesh.hideFlags = HideFlags.DontSave;
+                }
+            }
+
+            _mazeMesh.Clear();
+            _mazeMesh.SetVertices(vertices);
+            _mazeMesh.SetNormals(normals);
+            _mazeMesh.SetColors(colors);
+            _mazeMesh.SetTriangles(indices, 0);
+            _mazeMesh.RecalculateBounds();
+            mazeFilter.sharedMesh = _mazeMesh;
+            if (_mazeMaterial == null)
+            {
+                _mazeMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+                {
+                    color = Color.white,
+                };
+                if (!Application.isPlaying)
+                {
+                    _mazeMaterial.hideFlags = HideFlags.DontSave;
+                }
+
+                mazeRenderer.sharedMaterial = _mazeMaterial;
+            }
+        }
+
+        private static void AddFloor(
+            List<Vector3> vertices, List<Vector3> normals, List<Color> colors,
+            List<int> indices, float x, float z, Color color)
+        {
+            var start = vertices.Count;
+            vertices.Add(new Vector3(x, 0, z));
+            vertices.Add(new Vector3(x, 0, z + 2));
+            vertices.Add(new Vector3(x + 2, 0, z + 2));
+            vertices.Add(new Vector3(x + 2, 0, z));
+            for (var i = 0; i < 4; i++)
+            {
+                normals.Add(Vector3.up);
+                colors.Add(color);
+            }
+
+            indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+        }
+
+        private static void AddBox(
+            List<Vector3> vertices, List<Vector3> normals, List<Color> colors,
+            List<int> indices, float x, float z, float size, float height, Color color)
+        {
+            var faces = new[]
+            {
+                (new Vector3(0, 0, 1), new Vector3(x, 0, z + size)),
+                (new Vector3(0, 0, -1), new Vector3(x + size, 0, z)),
+                (new Vector3(1, 0, 0), new Vector3(x + size, 0, z + size)),
+                (new Vector3(-1, 0, 0), new Vector3(x, 0, z)),
+                (new Vector3(0, 1, 0), new Vector3(x, height, z)),
+            };
+            foreach (var (normal, origin) in faces)
+            {
+                var right = Vector3.Cross(Vector3.up, normal);
+                if (normal == Vector3.up)
+                {
+                    right = Vector3.right;
+                }
+
+                var up = Vector3.Cross(normal, right);
+                var width = size;
+                var depth = normal == Vector3.up ? size : height;
+                var start = vertices.Count;
+                vertices.Add(origin);
+                vertices.Add(origin + (right * width));
+                vertices.Add(origin + (right * width) + (up * depth));
+                vertices.Add(origin + (up * depth));
+                for (var i = 0; i < 4; i++)
+                {
+                    normals.Add(normal);
+                    colors.Add(color);
+                }
+
+                indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            }
+        }
+
+        private void PlayEvent(FlowEvent flowEvent)
+        {
+            if (audioSource == null)
+            {
+                return;
+            }
+
+            audioSource.volume = settings.Volume;
+            switch (flowEvent)
+            {
+                case FlowEvent.Collision when _thudClip != null:
+                    audioSource.PlayOneShot(_thudClip);
+                    break;
+                case FlowEvent.Ping when _pingClip != null:
+                    audioSource.PlayOneShot(_pingClip);
+                    break;
+                case FlowEvent.StageClear when _toneClip != null:
+                    audioSource.pitch = 1.6f;
+                    audioSource.PlayOneShot(_toneClip);
+                    audioSource.pitch = 1f;
+                    break;
+                case FlowEvent.MenuConfirm when _toneClip != null:
+                    audioSource.pitch = 1.2f;
+                    audioSource.PlayOneShot(_toneClip);
+                    audioSource.pitch = 1f;
+                    break;
+                case FlowEvent.MenuBack when _toneClip != null:
+                    audioSource.pitch = 0.7f;
+                    audioSource.PlayOneShot(_toneClip);
+                    audioSource.pitch = 1f;
+                    break;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var clip in _clips)
+            {
+                if (clip != null)
+                {
+                    Destroy(clip);
+                }
+            }
+
+            if (_font != null)
+            {
+                Destroy(_font);
+            }
+
+            if (_mazeMesh != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_mazeMesh);
+                }
+                else
+                {
+                    DestroyImmediate(_mazeMesh);
+                }
+            }
+
+            if (_mazeMaterial != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_mazeMaterial);
+                }
+                else
+                {
+                    DestroyImmediate(_mazeMaterial);
+                }
+            }
+        }
+    }
+}

@@ -551,6 +551,12 @@
     <Project Path="games/092-pixel-physics/dotnet/Core.Tests/G092.Core.Tests.csproj" />
     <Project Path="games/092-pixel-physics/dotnet/Core/G092.Core.csproj" />
   </Folder>
+  <Folder Name="/093-audio-navigation/">
+    <Project Path="games/093-audio-navigation/dotnet/App.Tests/G093.App.Tests.csproj" />
+    <Project Path="games/093-audio-navigation/dotnet/App/G093.App.csproj" />
+    <Project Path="games/093-audio-navigation/dotnet/Core.Tests/G093.Core.Tests.csproj" />
+    <Project Path="games/093-audio-navigation/dotnet/Core/G093.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
