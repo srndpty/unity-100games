@@ -1,0 +1,73 @@
+{
+    "Product": "Contraption",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "c6800b69b3094515b2592a0f0463aa90",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-16T18:54:40.8335378Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "challenges",
+            "Value": "3"
+        },
+        {
+            "Key": "runTicks",
+            "Value": "1240"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "f8ffa8881bb7b0794afe1ce9d34bd0380507ee908db1751eb698f0274b9c2857",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "19bceba11044a6d4036db38ff191d8b5fbcf41880e28a78e9235c5403acc965e",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-challenge1-edit.jpg",
+            "Sha256": "bb3d92c27d2dcf1bd790cee05eb6cd802f61a483408a7163b97ae2d2646a1a7d",
+            "Note": "課題 1 の機械を組んだ編集画面"
+        },
+        {
+            "File": "03-challenge1-run.jpg",
+            "Sha256": "75b52acd9065a4c33b04968ecb2868f7a736ae0c70eebdca540c267e5a9462ec",
+            "Note": "課題 1 の実行中"
+        },
+        {
+            "File": "04-challenge2-edit.jpg",
+            "Sha256": "ac47ebddbdd04d752079ac1a2374d2bedffc8f81bcf288e6c21180f64a57296b",
+            "Note": "課題 2 の機械を組んだ編集画面"
+        },
+        {
+            "File": "05-challenge2-run.jpg",
+            "Sha256": "1dc20cfff28b3588d12334b95d1faee08147f19006b4f04c233ca81bc29e220c",
+            "Note": "課題 2 の実行中"
+        },
+        {
+            "File": "06-challenge3-edit.jpg",
+            "Sha256": "f8f0a7077332636540aa9f40332ea253a7f7dc0ffb944804fe39c680f0851eb3",
+            "Note": "課題 3 の機械を組んだ編集画面"
+        },
+        {
+            "File": "07-challenge3-run.jpg",
+            "Sha256": "1d0037687eca9edbc6c661e65185264b2b1353a7e6986777c6c2ea1e105c3926",
+            "Note": "課題 3 の実行中"
+        },
+        {
+            "File": "08-result.jpg",
+            "Sha256": "d88402c1055a0881a6f2d30b7817916e9a591804eec743e5393048f3707305f8",
+            "Note": "3 課題達成の結果"
+        }
+    ]
+}

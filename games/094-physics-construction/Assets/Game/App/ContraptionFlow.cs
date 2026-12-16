@@ -74,6 +74,7 @@ namespace Game.App
         private int _menuRepeatTick;
         private FlowScreen _pausedFrom = FlowScreen.Edit;
         private int _goalWait = -1;
+        private string? _saveFailure;
 
         public ContraptionFlow(
             ContraptionConfig config, FlowSettings settings, ISaveStore store)
@@ -100,15 +101,25 @@ namespace Game.App
 
         public bool HasSave { get; private set; }
 
+        /// <summary>最後の保存に失敗し、まだ保存し直していない（結果の画面で保存し直せる）。</summary>
+        public bool Unsaved => _saveFailure != null;
+
         public string? Notice { get; private set; }
 
         public long Tick => _tick;
 
-        public int TotalRunTicks { get; private set; }
+        /// <summary>課題を実行した Tick の合計（達成後の演出の待ちは数えない）。保存して再開でも戻す。</summary>
+        public long TotalRunTicks { get; private set; }
 
         public ContraptionConfig Config => _config.Copy();
 
         public Machine Machine => _machines[Challenge];
+
+        /// <summary>課題の機械の全セル（照合用の写し）。</summary>
+        public byte[] MachineBytes(int challenge) => _machines[challenge].ToBytes();
+
+        /// <summary>ゴールして次の画面へ移るのを待っている（物理と実行時間は止まっている）。</summary>
+        public bool GoalPending => _goalWait > 0;
 
         public bool IsCleared(int challenge) => _cleared[challenge];
 
@@ -133,7 +144,7 @@ namespace Game.App
             FlowScreen.Title => Texts.TitleItems(HasSave),
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.Result => Texts.ResultItems,
+            FlowScreen.Result => Texts.ResultItems(Unsaved),
             _ => Array.Empty<string>(),
         };
 
@@ -170,6 +181,20 @@ namespace Game.App
                 X = cellX,
                 Y = cellY,
                 Down = erase,
+                Version = _screenVersion,
+                Seq = _inputSeq++,
+            });
+            SortQueue();
+        }
+
+        /// <summary>画面下のパレットで部品をクリックした（編集画面でだけ効く）。</summary>
+        public void PartClick(double time, Part part)
+        {
+            _queue.Add(new Input
+            {
+                Time = time,
+                Kind = InputKind.PartClick,
+                X = (int)part,
                 Version = _screenVersion,
                 Seq = _inputSeq++,
             });
@@ -217,21 +242,24 @@ namespace Game.App
         public void DropPendingClicks() =>
             _queue.RemoveAll(input => input.Kind == InputKind.MenuClick);
 
+        /// <summary>
+        /// 時刻まで Tick を進める。1 フレームに進めるのは上限まで。超えた区間は時計の原点だけを
+        /// ずらして飛ばし（Tick の番号は実際に進めた分だけ）、飛ばした区間のセル・部品・ホイール・
+        /// メニューのクリックと押下は当てず、解放は当てて押している状態を保つ（093 の EchoFlow と同じ）。
+        /// </summary>
         public void Advance(double now)
         {
-            var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
-            var steps = 0;
-            while (_tick < target && steps < _settings.MaxTicksPerFrame)
+            var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
+            if (due > _settings.MaxTicksPerFrame)
             {
-                StepOneTick();
-                steps++;
+                _startTime += (due - _settings.MaxTicksPerFrame) / (double)_settings.TickRate;
+                SkipInputsBefore(TimeOf(_tick));
+                due = _settings.MaxTicksPerFrame;
             }
 
-            if (_tick < target)
+            for (var i = 0; i < due; i++)
             {
-                var skip = target - _tick;
-                _tick = target;
-                _startTime += skip / (double)_settings.TickRate;
+                StepOneTick();
             }
         }
 
@@ -247,27 +275,37 @@ namespace Game.App
 
             if (Screen == FlowScreen.Run && Simulation != null)
             {
-                var intent = new DriveIntent(
-                    (IsHeld(FlowKey.Right) ? 1 : 0) - (IsHeld(FlowKey.Left) ? 1 : 0),
-                    IsHeld(FlowKey.Up));
-                Simulation.Step(intent);
-                TotalRunTicks++;
                 if (_goalWait > 0)
                 {
+                    // 達成の演出の待ち：物理と実行時間は止め、待ちだけを数える。
                     _goalWait--;
                     if (_goalWait == 0)
                     {
                         _goalWait = -1;
                         FinishRun();
                     }
+
+                    _tick++;
+                    return;
                 }
-                else if (Simulation.ReachedGoal)
+
+                var intent = new DriveIntent(
+                    (IsHeld(FlowKey.Right) ? 1 : 0) - (IsHeld(FlowKey.Left) ? 1 : 0),
+                    IsHeld(FlowKey.Up));
+                Simulation.Step(intent);
+                if (TotalRunTicks < SaveCodec.MaxRunTicks)
+                {
+                    // 上限で止める：桁あふれで負になると、自分で書いたセーブを読めなくなる。
+                    TotalRunTicks++;
+                }
+                if (Simulation.ReachedGoal)
                 {
                     _cleared[Challenge] = true;
                     _events.Add(FlowEvent.Goal);
                     Notice = "課題達成！";
-                    SaveNow();
+                    // 待ちに入ってから保存する：保存する課題は、待ちの後に移る課題。
                     _goalWait = Math.Max(1, _settings.GoalDelayTicks);
+                    SaveNow();
                 }
                 else if (Simulation.Tick >= _config.TimeLimitTicks)
                 {
@@ -293,14 +331,19 @@ namespace Game.App
 
         public bool SaveNow()
         {
+            // 達成の演出の待ちの間は、待ちの後に移る課題を保存する（そこから再開する）。
+            var challenge = _goalWait > 0 ? NextChallenge() : Challenge;
             if (!_store.TryWrite(
-                    SaveCodec.Encode(_config, _machines, _cleared, Challenge), out var failure))
+                    SaveCodec.Encode(_config, _machines, _cleared, challenge, TotalRunTicks),
+                    out var failure))
             {
                 Notice = $"保存できませんでした：{failure}";
+                _saveFailure = failure;
                 _events.Add(FlowEvent.SaveFailed);
                 return false;
             }
 
+            _saveFailure = null;
             HasSave = true;
             _events.Add(FlowEvent.Saved);
             return true;
@@ -351,25 +394,58 @@ namespace Game.App
         private void FinishRun()
         {
             Simulation = null;
+            // 自動保存に失敗していたら、次の画面でも知らせを残す（結果の画面では保存し直せる）。
+            Notice = _saveFailure != null ? Texts.UnsavedNotice(_saveFailure) : null;
             if (AllCleared)
             {
                 SetScreen(FlowScreen.Result);
                 return;
             }
 
-            // 次の未達成課題へ。
+            Challenge = NextChallenge();
+            SetScreen(FlowScreen.Edit);
+        }
+
+        /// <summary>今の課題の次から数えて最初の未達成課題。全て達成なら今の課題。</summary>
+        private int NextChallenge()
+        {
             for (var i = 1; i <= _config.ChallengeCount; i++)
             {
                 var next = (Challenge + i) % _config.ChallengeCount;
                 if (!_cleared[next])
                 {
-                    Challenge = next;
-                    break;
+                    return next;
                 }
             }
 
-            Notice = null;
-            SetScreen(FlowScreen.Edit);
+            return Challenge;
+        }
+
+        private void SkipInputsBefore(double until)
+        {
+            while (_queue.Count > 0 && _queue[0].Time < until)
+            {
+                var input = _queue[0];
+                _queue.RemoveAt(0);
+                if (input.Kind != InputKind.Key)
+                {
+                    // セル・部品・ホイール・メニューのクリックは飛ばした区間の分を当てない。
+                    continue;
+                }
+
+                var id = (input.Key, input.Source);
+                if (input.Down)
+                {
+                    // 押したことは覚えるが、離して押し直すまで効かせない。
+                    _held.Add(id);
+                    _stale.Add(id);
+                }
+                else
+                {
+                    _held.Remove(id);
+                    _stale.Remove(id);
+                }
+            }
         }
 
         private bool IsHeld(FlowKey key)
@@ -418,6 +494,14 @@ namespace Game.App
                         var selected = ((int)Selected - 1 + input.X + Parts.KindCount) %
                             Parts.KindCount;
                         Selected = (Part)(selected + 1);
+                    }
+
+                    break;
+                case InputKind.PartClick:
+                    if (Screen == FlowScreen.Edit && input.Version == _screenVersion &&
+                        input.X >= 1 && input.X <= Parts.KindCount)
+                    {
+                        Selected = (Part)input.X;
                     }
 
                     break;
@@ -470,8 +554,11 @@ namespace Game.App
                 }
                 else if (input.Key == FlowKey.NextChallenge)
                 {
+                    // 課題が変わると編集する機械が変わるので、画面の遷移と同じく入力の境目にする：
+                    // 切り替える前の課題を見て押したクリックを、新しい課題の機械に当てない。
                     Challenge = (Challenge + 1) % _config.ChallengeCount;
                     Notice = null;
+                    BeginInputEpoch();
                 }
                 else if (input.Key == FlowKey.Back)
                 {
@@ -481,8 +568,9 @@ namespace Game.App
             }
             else if (Screen == FlowScreen.Run)
             {
-                if (input.Key == FlowKey.ToggleRun)
+                if (input.Key == FlowKey.ToggleRun && _goalWait <= 0)
                 {
+                    // 達成の演出の待ちの間は R で取り消さない（達成したら必ず次の課題か結果へ移る）。
                     Notice = null;
                     StopRun();
                 }
@@ -605,7 +693,15 @@ namespace Game.App
 
                     break;
                 case FlowScreen.Result:
-                    if (Cursor == 0)
+                    var item = CurrentItems[Cursor];
+                    if (item == Texts.RetrySave)
+                    {
+                        Notice = SaveNow()
+                            ? "保存しました。"
+                            : Texts.UnsavedNotice(_saveFailure!);
+                        Cursor = 0;
+                    }
+                    else if (item == "もう一度")
                     {
                         NewWorld();
                     }
@@ -624,8 +720,10 @@ namespace Game.App
             _cleared = new bool[_config.ChallengeCount];
             Challenge = 0;
             Simulation = null;
+            _goalWait = -1;
             TotalRunTicks = 0;
             Notice = null;
+            _saveFailure = null;
             SetScreen(FlowScreen.Edit);
         }
 
@@ -643,7 +741,7 @@ namespace Game.App
 
             if (!SaveCodec.TryDecode(
                     content, _config, out var machines, out var cleared, out var challenge,
-                    out var reason))
+                    out var runTicks, out var reason))
             {
                 Notice = $"セーブデータを読めません：{reason}";
                 return;
@@ -652,7 +750,10 @@ namespace Game.App
             _machines = machines!;
             _cleared = cleared!;
             Challenge = challenge;
+            TotalRunTicks = runTicks;
             Simulation = null;
+            _goalWait = -1;
+            _saveFailure = null;
             Notice = null;
             _events.Add(FlowEvent.Loaded);
             SetScreen(AllCleared ? FlowScreen.Result : FlowScreen.Edit);
@@ -662,15 +763,23 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = 0;
+            BeginInputEpoch();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+        }
+
+        /// <summary>
+        /// 入力の境目：これより前に届いた入力（前の画面・前の課題を見て押したもの）は当てず、
+        /// 押しているキーは離して押し直すまで効かせない。
+        /// </summary>
+        private void BeginInputEpoch()
+        {
             _screenVersion++;
             _stale.Clear();
             foreach (var id in _held)
             {
                 _stale.Add(id);
             }
-
-            _menuHeldDirection = 0;
-            _menuRepeatTick = 0;
         }
 
         private enum InputKind
@@ -679,6 +788,7 @@ namespace Game.App
             CellClick,
             Wheel,
             MenuClick,
+            PartClick,
         }
 
         private struct Input

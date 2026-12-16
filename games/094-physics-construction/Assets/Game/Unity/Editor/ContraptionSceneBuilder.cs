@@ -12,6 +12,7 @@ namespace Game.Unity.Editor
         private const string Root = "Assets/Game/Unity/";
         internal const string ScenePath = "Assets/Scenes/Contraption.unity";
         internal const string SettingsPath = Root + "ContraptionSettings.asset";
+        internal const string MaterialPath = Root + "ContraptionMesh.mat";
 
         [MenuItem("Game/Build Contraption")]
         public static void Build()
@@ -23,6 +24,7 @@ namespace Game.Unity.Editor
             var board = new GameObject("Board");
             var filter = board.AddComponent<MeshFilter>();
             var renderer = board.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = MeshMaterial();
 
             var camera = new GameObject("Camera").AddComponent<Camera>();
             camera.tag = "MainCamera";
@@ -66,6 +68,22 @@ namespace Game.Unity.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.DeleteAsset("Assets/Scenes/SampleScene.unity");
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// 頂点カラーで描くマテリアル。実行時に Shader.Find で探すとビルドでは削られていて null になるので、
+        /// アセットとして保存してシーンから参照する。
+        /// </summary>
+        private static Material MeshMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            if (!material)
+            {
+                material = new Material(Shader.Find("Sprites/Default"));
+                AssetDatabase.CreateAsset(material, MaterialPath);
+            }
+
+            return material;
         }
 
         private static T Asset<T>(string path)

@@ -72,9 +72,10 @@ namespace Game.Unity.Editor
                 throw new BuildFailedException("見本構造が不正です：" + string.Join(" / ", failures));
             }
 
-            var flow = new ContraptionFlow(settings.Rules, settings.Flow, new MemorySaveStore());
+            var store = new MemorySaveStore();
+            var flow = new ContraptionFlow(settings.Rules, settings.Flow, store);
             flow.Start(0);
-            var pilot = new Pilot(flow);
+            var pilot = new Pilot(flow, store);
             pilot.RunToEnd();
             if (!pilot.Finish())
             {

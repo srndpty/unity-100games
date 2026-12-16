@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.App;
 using Game.Core;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -9,6 +10,7 @@ namespace Game.Unity
     /// <summary>HUD。課題・予算・部品パレットとメニュー。</summary>
     internal sealed class ContraptionHud
     {
+        private readonly VisualElement _palette;
         private readonly VisualElement _play;
         private readonly VisualElement _menu;
         private readonly Label _challenge;
@@ -31,12 +33,12 @@ namespace Game.Unity
             _challenge = root.Q<Label>("challenge");
             _notice = root.Q<Label>("notice");
             _keys = root.Q<Label>("keys");
-            var palette = root.Q("palette");
+            _palette = root.Q("palette");
             for (var i = 1; i <= Parts.KindCount; i++)
             {
                 var slot = new Label($"{i} {Parts.Name((Part)i)}");
                 slot.AddToClassList("slot");
-                palette.Add(slot);
+                _palette.Add(slot);
                 _slots.Add(slot);
             }
 
@@ -46,6 +48,40 @@ namespace Game.Unity
             _items = root.Q("items");
             _menuNotice = root.Q<Label>("menu-notice");
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
+        }
+
+        /// <summary>
+        /// 画面座標（左下が原点）の下にあるパレットの部品。なければ <see cref="Part.Empty"/>。
+        /// UI Toolkit のイベントではなく位置で照合するので、クリックはセルと同じ入力の列を通る（046）。
+        /// </summary>
+        public Part PartAt(Vector2 screen)
+        {
+            var panel = _palette.panel;
+            if (panel == null || _palette.resolvedStyle.display == DisplayStyle.None ||
+                _play.resolvedStyle.display == DisplayStyle.None)
+            {
+                return Part.Empty;
+            }
+
+            var point = RuntimePanelUtils.ScreenToPanel(
+                panel, new Vector2(screen.x, Screen.height - screen.y));
+            for (var i = 0; i < _slots.Count; i++)
+            {
+                if (_slots[i].worldBound.Contains(point))
+                {
+                    return (Part)(i + 1);
+                }
+            }
+
+            return Part.Empty;
+        }
+
+        /// <summary>パレットの部品の札の中心（画面座標、左下が原点）。テスト用。</summary>
+        internal Vector2 ScreenCenterOf(Part part)
+        {
+            var center = _slots[(int)part - 1].worldBound.center;
+            var scale = Screen.height / _palette.panel.visualTree.worldBound.height;
+            return new Vector2(center.x * scale, Screen.height - (center.y * scale));
         }
 
         public void Show(ContraptionFlow flow)
@@ -60,7 +96,10 @@ namespace Game.Unity
                 flow.Selected,
                 flow.Machine.TotalCost(),
                 flow.Machine.PartCount(),
-                flow.IsCleared(flow.Challenge));
+                flow.IsCleared(flow.Challenge),
+                flow.Screen == FlowScreen.Run && flow.Simulation != null
+                    ? Texts.RemainingMeters(flow.Simulation)
+                    : -1);
             if (key == _shownKey)
             {
                 return;
@@ -74,8 +113,15 @@ namespace Game.Unity
             {
                 _challenge.text = Texts.ChallengeLine(
                     flow.Challenge, flow.Machine, flow.IsCleared(flow.Challenge));
+                if (flow.Screen == FlowScreen.Run && flow.Simulation != null)
+                {
+                    _challenge.text += "　" + Texts.RunLine(flow.Simulation);
+                }
                 _notice.text = flow.Notice ?? string.Empty;
                 _keys.text = flow.Screen == FlowScreen.Edit ? Texts.EditGuide : Texts.RunGuide;
+                // 部品の選択は編集の操作なので、実行中は隠す。
+                _palette.style.display =
+                    flow.Screen == FlowScreen.Edit ? DisplayStyle.Flex : DisplayStyle.None;
                 for (var i = 0; i < _slots.Count; i++)
                 {
                     _slots[i].EnableInClassList("selected", (int)flow.Selected == i + 1);

@@ -36,7 +36,6 @@ namespace Game.Unity
         private bool _focused = true;
         private int _ignoreUntilFrame;
         private Mesh _mesh;
-        private Material _material;
         private AudioClip _tone;
         private bool _previewShown;
 
@@ -63,7 +62,7 @@ namespace Game.Unity
         public void ValidateConfiguration()
         {
             if (!settings || !view || !panel || !panel.panelSettings || !panel.visualTreeAsset ||
-                !audioSource || !meshFilter || !meshRenderer)
+                !audioSource || !meshFilter || !meshRenderer || !meshRenderer.sharedMaterial)
             {
                 throw new InvalidOperationException("CONTRAPTION のシーン参照が不足しています。");
             }
@@ -87,6 +86,13 @@ namespace Game.Unity
             cellY = Mathf.FloorToInt(world.y - 1f);
             return cellX >= 0 && cellY >= 0 &&
                 cellX < Machine.Width && cellY < Machine.Height;
+        }
+
+        /// <summary>編集セルの中心の画面座標。<see cref="CellAt"/> の逆（テスト用）。</summary>
+        internal Vector2 ScreenOfCell(int cellX, int cellY)
+        {
+            var screen = view.WorldToScreenPoint(new Vector3(2.5f + cellX, 1.5f + cellY, 0f));
+            return new Vector2(screen.x, screen.y);
         }
 
         internal void Render()
@@ -120,7 +126,7 @@ namespace Game.Unity
                 view.orthographicSize = 8f;
             }
 
-            builder.Apply(ref _mesh, meshFilter, ref _material, meshRenderer, Application.isPlaying);
+            builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
             _hud?.Show(_flow);
         }
 
@@ -243,17 +249,26 @@ namespace Game.Unity
             else if (device is Mouse mouse)
             {
                 if (mouse.leftButton.ReadValueFromEvent(inputEvent, out var left) && left >= 0.5f &&
-                    !mouse.leftButton.isPressed && _flow.Screen == FlowScreen.Edit &&
-                    CellAt(mouse.position.ReadValue(), out var cellX, out var cellY))
+                    !mouse.leftButton.isPressed && _flow.Screen == FlowScreen.Edit)
                 {
-                    _flow.CellClick(inputEvent.time, cellX, cellY, false);
+                    // パレットの上ならセルより先に部品の選択として送る（パレットの下に置かない）。
+                    var position = PointerOf(mouse, inputEvent);
+                    var part = _hud?.PartAt(position) ?? Part.Empty;
+                    if (part != Part.Empty)
+                    {
+                        _flow.PartClick(inputEvent.time, part);
+                    }
+                    else if (CellAt(position, out var cellX, out var cellY))
+                    {
+                        _flow.CellClick(inputEvent.time, cellX, cellY, false);
+                    }
                 }
 
                 if (mouse.rightButton.ReadValueFromEvent(inputEvent, out var right) && right >= 0.5f &&
                     !mouse.rightButton.isPressed && _flow.Screen == FlowScreen.Edit &&
-                    CellAt(mouse.position.ReadValue(), out cellX, out cellY))
+                    CellAt(PointerOf(mouse, inputEvent), out var eraseX, out var eraseY))
                 {
-                    _flow.CellClick(inputEvent.time, cellX, cellY, true);
+                    _flow.CellClick(inputEvent.time, eraseX, eraseY, true);
                 }
 
                 if (mouse.scroll.ReadValueFromEvent(inputEvent, out var scroll) && scroll.y != 0)
@@ -262,6 +277,12 @@ namespace Game.Unity
                 }
             }
         }
+
+        /// <summary>押下の出来事に位置があればそれを、なければ今の位置を使う。</summary>
+        private static Vector2 PointerOf(Mouse mouse, InputEventPtr inputEvent) =>
+            mouse.position.ReadValueFromEvent(inputEvent, out var position)
+                ? position
+                : mouse.position.ReadValue();
 
         private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
         {
@@ -300,15 +321,25 @@ namespace Game.Unity
             var machine = new Machine();
             machine.Place(4, 2, Part.Core);
             DrawEditGrid(builder, machine);
-            builder.Apply(ref _mesh, meshFilter, ref _material, meshRenderer, false);
+            builder.Apply(ref _mesh, meshFilter, meshRenderer, false);
         }
 
         private static void DrawTerrain(MeshBuilder builder, int challenge)
         {
-            for (var x = -2; x < 52; x++)
+            // 坂が階段に見えないよう、0.25m 刻みの柱で描く。カメラがコアを追うので、
+            // 進んでいることが分かるよう 1m ごとに濃淡を変え、5m ごとに杭を立てる。
+            const float column = 0.25f;
+            for (var i = 0; i < 240; i++)
             {
-                var height = Challenges.GroundHeight(challenge, x * 4096) / 4096f;
-                builder.Quad(x, height - 4f, 1f, 4f, new Color(0.35f, 0.5f, 0.3f));
+                var x = -8f + (i * column);
+                var height = Challenges.GroundHeight(challenge, (int)(x * 4096)) / 4096f;
+                var meter = Mathf.FloorToInt(x);
+                var color = (meter & 1) == 0 ? new Color(0.35f, 0.5f, 0.3f) : new Color(0.31f, 0.45f, 0.27f);
+                builder.Quad(x, height - 10f, column, 10f, color);
+                if (i % 4 == 0 && meter % 5 == 0)
+                {
+                    builder.Quad(x - 0.05f, height, 0.1f, 0.6f, new Color(0.95f, 0.95f, 0.85f, 0.8f));
+                }
             }
 
             var goalX = Challenges.GoalX(challenge) / 4096f;
@@ -431,23 +462,17 @@ namespace Game.Unity
                     DestroyImmediate(_mesh);
                 }
             }
-
-            if (_material != null)
-            {
-                if (Application.isPlaying)
-                {
-                    Destroy(_material);
-                }
-                else
-                {
-                    DestroyImmediate(_material);
-                }
-            }
         }
 
-        /// <summary>色付き四角を積む小さなメッシュ生成器。</summary>
+        /// <summary>
+        /// 色付き四角を積む小さなメッシュ生成器。色は頂点カラーで渡し、
+        /// シーン生成が用意した Sprites/Default のマテリアルで描く。
+        /// </summary>
         private sealed class MeshBuilder
         {
+            private static readonly int _rendererColor = Shader.PropertyToID("_RendererColor");
+            private static readonly int _flip = Shader.PropertyToID("_Flip");
+
             private readonly List<Vector3> _vertices = new();
             private readonly List<Color> _colors = new();
             private readonly List<int> _indices = new();
@@ -484,9 +509,7 @@ namespace Game.Unity
                 _indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
             }
 
-            public void Apply(
-                ref Mesh mesh, MeshFilter filter, ref Material material,
-                MeshRenderer renderer, bool playing)
+            public void Apply(ref Mesh mesh, MeshFilter filter, MeshRenderer renderer, bool playing)
             {
                 if (mesh == null)
                 {
@@ -503,19 +526,12 @@ namespace Game.Unity
                 mesh.SetTriangles(_indices, 0);
                 mesh.RecalculateBounds();
                 filter.sharedMesh = mesh;
-                if (material == null)
-                {
-                    material = new Material(Shader.Find("Universal Render Pipeline/Unlit"))
-                    {
-                        color = Color.white,
-                    };
-                    if (!playing)
-                    {
-                        material.hideFlags = HideFlags.DontSave;
-                    }
 
-                    renderer.sharedMaterial = material;
-                }
+                // SpriteRenderer が渡す値は MeshRenderer には渡らないので自分で渡す（030）。
+                var block = new MaterialPropertyBlock();
+                block.SetColor(_rendererColor, Color.white);
+                block.SetVector(_flip, Vector4.one);
+                renderer.SetPropertyBlock(block);
             }
         }
     }

@@ -9,7 +9,7 @@ namespace Game.App
         public const string Subtitle = "部品を組んで課題を解く";
         public const string MenuGuide = "↑↓ 選択　Enter 決定　Esc 戻る";
         public const string EditGuide =
-            "クリック 置く　右クリック 消す　1〜8・ホイール 部品選択　R 実行　Tab 課題切替　Esc メニュー";
+            "クリック 置く　右クリック 消す　1〜8・ホイール・下の札 部品選択　R 実行　Tab 課題切替　Esc メニュー";
         public const string RunGuide = "←→ 車輪　↑ プロペラ　R 編集に戻る　Esc メニュー";
 
         public static string[] TitleItems(bool hasSave) => hasSave
@@ -20,7 +20,16 @@ namespace Game.App
 
         public static string[] PauseItems => new[] { "つづける", "保存する", "保存してタイトルへ" };
 
-        public static string[] ResultItems => new[] { "もう一度", "タイトルへ" };
+        public const string RetrySave = "保存し直す";
+
+        /// <summary>結果の画面の項目。保存できていなければ先頭に保存し直す項目を出す。</summary>
+        public static string[] ResultItems(bool unsaved) => unsaved
+            ? new[] { RetrySave, "もう一度", "タイトルへ" }
+            : new[] { "もう一度", "タイトルへ" };
+
+        /// <summary>保存できていない進捗があるときの知らせ（次の課題・結果の画面でも消さない）。</summary>
+        public static string UnsavedNotice(string failure) =>
+            $"達成の記録を保存できていません（{failure}）。保存し直さずにタイトルへ戻ると失われます。";
 
         public static string HowToBody(ContraptionConfig config)
         {
@@ -49,7 +58,26 @@ namespace Game.App
             $"コスト {machine.TotalCost()} / {Challenges.Budget(challenge)}" +
             (cleared ? "　達成済み" : string.Empty);
 
-        public static string[] ResultLines(int totalTicks)
+        /// <summary>
+        /// 実行中のコアからゴール旗までの残り（m、切り上げ、0 未満にしない）。
+        /// カメラがコアを追うので、画面だけでは進んでいるかが分かりにくい。
+        /// </summary>
+        public static int RemainingMeters(Simulation simulation)
+        {
+            var core = simulation.CoreParticle();
+            if (core == null)
+            {
+                return 0;
+            }
+
+            var remaining = Challenges.GoalX(simulation.Challenge) - core.X;
+            return remaining <= 0 ? 0 : (remaining + 4095) / 4096;
+        }
+
+        public static string RunLine(Simulation simulation) =>
+            $"ゴールまで {RemainingMeters(simulation)}m";
+
+        public static string[] ResultLines(long totalTicks)
         {
             var seconds = totalTicks / 60;
             return new[]

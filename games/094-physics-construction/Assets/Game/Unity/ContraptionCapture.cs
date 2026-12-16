@@ -10,13 +10,17 @@ namespace Game.Unity
     /// <summary>撮影台本。操縦役で 3 課題を通しながら編集と実行を撮る。</summary>
     public sealed class ContraptionCapture : MonoBehaviour, ICaptureScenario
     {
+        /// <summary>実行中を撮る Tick（坂を登る途中・溝の上を渡る途中）。</summary>
+        private static readonly int[] _runShotTick = { 180, 300, 260 };
+
         public async Awaitable RunAsync(CaptureContext capture)
         {
             var game = GetComponent<ContraptionGame>();
             capture.Record("tickRate", "60 Hz");
             capture.Record("challenges", game.Settings.Rules.ChallengeCount.ToString(CultureInfo.InvariantCulture));
             await capture.WaitUntilAsync(() => game.Hud != null, 10);
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            var store = new MemorySaveStore();
+            game.ReinitializeForCaptureOrTests(store);
 
             game.Render();
             await capture.ShootAsync("00-title", "タイトル");
@@ -26,9 +30,8 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
-            var pilot = new Pilot(game.Flow);
+            var pilot = new Pilot(game.Flow, store);
             var shotEdit = new System.Collections.Generic.HashSet<int>();
             var shotRun = new System.Collections.Generic.HashSet<int>();
             var guard = 0;
@@ -40,26 +43,29 @@ namespace Game.Unity
                         "撮影の操縦が長すぎます：" + string.Join(" / ", pilot.Failures));
                 }
 
-                var before = game.Flow.Screen;
                 pilot.Step();
-                if (before == FlowScreen.Edit && game.Flow.Screen == FlowScreen.Run &&
-                    shotEdit.Add(game.Flow.Challenge))
+                var challenge = game.Flow.Challenge;
+                if (game.Flow.Screen == FlowScreen.Edit && pilot.Built && shotEdit.Add(challenge))
                 {
-                    // 実行直後の姿を編集の成果として撮る。
                     game.Render();
                     await capture.ShootAsync(
-                        $"0{2 + (game.Flow.Challenge * 2)}-challenge{game.Flow.Challenge + 1}-run",
-                        $"課題 {game.Flow.Challenge + 1} の実行開始");
+                        $"0{2 + (challenge * 2)}-challenge{challenge + 1}-edit",
+                        $"課題 {challenge + 1} の機械を組んだ編集画面");
                 }
 
                 if (game.Flow.Screen == FlowScreen.Run && game.Flow.Simulation != null &&
-                    game.Flow.Simulation.Tick > 600 && shotRun.Add(game.Flow.Challenge))
+                    game.Flow.Simulation.Tick >= _runShotTick[challenge] && shotRun.Add(challenge))
                 {
                     game.Render();
                     await capture.ShootAsync(
-                        $"0{3 + (game.Flow.Challenge * 2)}-challenge{game.Flow.Challenge + 1}-mid",
-                        $"課題 {game.Flow.Challenge + 1} の途中");
+                        $"0{3 + (challenge * 2)}-challenge{challenge + 1}-run",
+                        $"課題 {challenge + 1} の実行中");
                 }
+            }
+
+            if (shotEdit.Count != 3 || shotRun.Count != 3)
+            {
+                throw new InvalidOperationException("撮影の場面が足りません。");
             }
 
             if (!pilot.Finish())

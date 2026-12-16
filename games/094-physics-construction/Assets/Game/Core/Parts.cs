@@ -87,7 +87,8 @@ namespace Game.Core
 
         public void Validate()
         {
-            Check(ChallengeCount is >= 1 and <= 10, nameof(ChallengeCount));
+            // 課題の地形・予算・見本は 3 つ分だけ作ってある。
+            Check(ChallengeCount == Challenges.Count, nameof(ChallengeCount));
             Check(TimeLimitTicks is >= 600 and <= 36000, nameof(TimeLimitTicks));
             Check(Gravity is >= 4096 and <= 200000, nameof(Gravity));
             Check(MotorAccel is >= 0 and <= 200000, nameof(MotorAccel));
@@ -174,7 +175,9 @@ namespace Game.Core
         /// <summary>部品を置く。コアは 1 つだけ（置くと前のコアは消える）。</summary>
         public bool Place(int x, int y, Part part)
         {
-            if (x < 0 || y < 0 || x >= Width || y >= Height || part == Part.Empty)
+            // 保存（FromBytes）が受け付ける部品だけを置ける。enum は定義外の値も取れる。
+            if (x < 0 || y < 0 || x >= Width || y >= Height ||
+                (int)part < 1 || (int)part > Parts.KindCount)
             {
                 return false;
             }

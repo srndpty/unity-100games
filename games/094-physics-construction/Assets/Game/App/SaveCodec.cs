@@ -6,11 +6,20 @@ using TileMotion;
 
 namespace Game.App
 {
-    /// <summary>接続構造と達成状況の保存（save-text 形式）。</summary>
+    /// <summary>
+    /// 接続構造・達成状況・選んでいる課題・実行時間の合計の保存（save-text 形式）。
+    /// 実行中の物理の状態は保存せず、編集から再開する。
+    /// </summary>
     public static class SaveCodec
     {
         public const string Kind = "physics-construction";
-        public const int Version = 1;
+        public const int Version = 2;
+
+        /// <summary>
+        /// 実行時間の合計の上限（60Hz で約 100 年）。Flow の加算はここで止め（飽和）、読み込みもこの範囲だけを受け付ける。
+        /// 上限ちょうどで書いたセーブも読める。
+        /// </summary>
+        public const long MaxRunTicks = 60L * 60 * 60 * 24 * 365 * 100;
 
         private const int MaxTextLength = 64 * 1024;
 
@@ -29,11 +38,12 @@ namespace Game.App
         }
 
         public static string Encode(
-            ContraptionConfig config, Machine[] machines, bool[] cleared, int challenge)
+            ContraptionConfig config, Machine[] machines, bool[] cleared, int challenge, long runTicks)
         {
             var builder = new StringBuilder();
             builder.Append(SaveLines.Header(Kind, Version, Fingerprint(config)));
             builder.Append(SaveLines.Line("challenge", SaveLines.Num(challenge)));
+            builder.Append(SaveLines.Line("runTicks", SaveLines.Num(runTicks)));
             for (var i = 0; i < config.ChallengeCount; i++)
             {
                 builder.Append(SaveLines.Line(
@@ -46,11 +56,13 @@ namespace Game.App
 
         public static bool TryDecode(
             string? raw, ContraptionConfig config,
-            out Machine[]? machines, out bool[]? cleared, out int challenge, out string reason)
+            out Machine[]? machines, out bool[]? cleared, out int challenge, out long runTicks,
+            out string reason)
         {
             machines = null;
             cleared = null;
             challenge = 0;
+            runTicks = 0;
             reason = string.Empty;
             if (config == null)
             {
@@ -73,6 +85,14 @@ namespace Game.App
                     map, "challenge", 0, config.ChallengeCount - 1, out challenge, out error))
             {
                 reason = error?.Message ?? "セーブデータの項目が足りません。";
+                return false;
+            }
+
+            if (!SaveLines.TryLong(map, "runTicks", out runTicks, out error) ||
+                runTicks < 0 || runTicks > MaxRunTicks)
+            {
+                reason = error?.Message ?? "実行時間の合計が範囲の外です。";
+                runTicks = 0;
                 return false;
             }
 

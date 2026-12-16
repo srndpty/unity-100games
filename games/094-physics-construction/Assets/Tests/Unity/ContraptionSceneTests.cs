@@ -6,6 +6,7 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -20,8 +21,9 @@ namespace Game.Unity.Tests
         {
             yield return Load();
             var game = Find();
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-            var pilot = new Pilot(game.Flow);
+            var store = new MemorySaveStore();
+            game.ReinitializeForCaptureOrTests(store);
+            var pilot = new Pilot(game.Flow, store);
             var guard = 0;
             while (!pilot.Done)
             {
@@ -56,6 +58,47 @@ namespace Game.Unity.Tests
             yield return keyboard.Tap(Key.Digit4);
             yield return WaitFor(() => game.Flow.Selected == Part.Wheel);
             Assert.That(game.Flow.Selected, Is.EqualTo(Part.Wheel), "4 で車輪選択");
+        }
+
+        /// <summary>画面下のパレットの札をマウスで押すと部品が切り替わり、セルを押すとその部品が置かれる。</summary>
+        [UnityTest]
+        public IEnumerator PaletteClickSelectsPartWithRealMouse()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Find(manual: false);
+                game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                game.Manual = false;
+                game.OnApplicationFocus(true);
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit));
+                yield return null;
+
+                foreach (var part in new[] { Part.Balloon, Part.Propeller, Part.Core, Part.Iron })
+                {
+                    var slot = game.Hud.ScreenCenterOf(part);
+                    Assert.That(game.Hud.PartAt(slot), Is.EqualTo(part), "札の中心はその部品");
+                    yield return Click(mouse, slot);
+                    yield return WaitFor(() => game.Flow.Selected == part);
+                    Assert.That(game.Flow.Selected, Is.EqualTo(part), $"{part} の札で選ぶ");
+                }
+
+                var cell = game.ScreenOfCell(10, 6);
+                Assert.That(game.Hud.PartAt(cell), Is.EqualTo(Part.Empty), "セルの上はパレットではない");
+                yield return Click(mouse, cell);
+                yield return WaitFor(() => game.Flow.Machine.At(10, 6) == Part.Iron);
+                Assert.That(game.Flow.Machine.At(10, 6), Is.EqualTo(Part.Iron), "選んだ部品がセルに置かれる");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
         }
 
         [UnityTest]
@@ -97,6 +140,30 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit), "つづきから");
         }
 
+        /// <summary>
+        /// 盤は頂点カラーで描く。URP の Unlit は頂点カラーを使わず全部白になり、
+        /// 実行時の Shader.Find はビルドで削られて null になった。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator BoardIsDrawnWithVertexColors()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            Tap(game, FlowKey.Confirm);
+            game.Render();
+            yield return null;
+            var renderer = Object.FindAnyObjectByType<MeshRenderer>();
+            Assert.That(renderer.sharedMaterial, Is.Not.Null);
+            Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("Sprites/Default"));
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block);
+            Assert.That(block.GetVector("_Flip"), Is.EqualTo(Vector4.one), "_Flip が 0 だと潰れて消える");
+            var colors = new System.Collections.Generic.List<Color>();
+            renderer.GetComponent<MeshFilter>().sharedMesh.GetColors(colors);
+            Assert.That(colors, Has.Member(new Color(0.95f, 0.78f, 0.3f)), "コアの色が頂点カラーに出る");
+        }
+
         private static void Tap(ContraptionGame game, FlowKey key)
         {
             var flow = game.Flow;
@@ -104,6 +171,17 @@ namespace Game.Unity.Tests
             flow.Key(time, key, true, (int)key + 1);
             flow.Key(time, key, false, (int)key + 1);
             flow.StepOneTick();
+        }
+
+        private static IEnumerator Click(Mouse mouse, Vector2 position)
+        {
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            yield return null;
+            InputSystem.QueueStateEvent(
+                mouse, new MouseState { position = position }.WithButton(MouseButton.Left));
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            yield return null;
         }
 
         private static IEnumerator Load()
