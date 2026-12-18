@@ -46,6 +46,7 @@ namespace Game.Unity
                 flow.Notice,
                 flow.Session.State.LeftScore,
                 flow.Session.State.RightScore,
+                flow.Screen == FlowScreen.Play ? flow.Session.CurrentTick : 0,
                 flow.Session.RollbackCount,
                 flow.HashMismatch,
                 flow.Wins,
@@ -74,7 +75,8 @@ namespace Game.Unity
                 FlowScreen.HowTo => Texts.HowToBody(flow.Config),
                 FlowScreen.Result => string.Join(
                     "\n", Texts.ResultLines(flow.Won, flow.Wins, flow.Losses)),
-                FlowScreen.Paused => "一時停止中",
+                FlowScreen.SyncFailed => "同期失敗",
+                FlowScreen.Paused => flow.UsesUdp ? "通信対戦は進行中" : "一時停止中",
                 _ => $"通算 {flow.Wins}勝 {flow.Losses}敗",
             };
             _menuNotice.text = flow.Notice ?? string.Empty;

@@ -22,6 +22,7 @@ namespace Game.Core.Tests
             }
 
             Assert.That(a.Hash(), Is.EqualTo(b.Hash()));
+            Assert.That(a.Hash(), Is.EqualTo(0xEFF36429u));
         }
 
         [Test]
@@ -102,25 +103,24 @@ namespace Game.Core.Tests
             var config = new PongConfig();
             var host = new RollbackSession(config, 99, 0);
             var guest = new RollbackSession(config, 99, 1);
-            var random = new Random(5);
             var pending = new System.Collections.Generic.List<(int DeliverAt, bool ToGuest, long Tick, int Input)>();
             for (var tick = 0; tick < 1800; tick++)
             {
                 host.Advance(ScriptedInput(tick, 0));
                 guest.Advance(ScriptedInput(tick, 1));
-                foreach (var (inputTick, input) in host.RecentLocalInputs(16))
+                if (tick % 7 is not (2 or 3))
                 {
-                    if (random.NextDouble() > 0.3)
+                    foreach (var (inputTick, input) in host.RecentLocalInputs(16))
                     {
-                        pending.Add((tick + random.Next(1, 20), true, inputTick, input));
+                        pending.Add((tick + 1 + ((tick * 13) % 19), true, inputTick, input));
                     }
                 }
 
-                foreach (var (inputTick, input) in guest.RecentLocalInputs(16))
+                if (tick % 11 is not (4 or 5 or 6))
                 {
-                    if (random.NextDouble() > 0.3)
+                    foreach (var (inputTick, input) in guest.RecentLocalInputs(16))
                     {
-                        pending.Add((tick + random.Next(1, 20), false, inputTick, input));
+                        pending.Add((tick + 1 + ((tick * 17) % 19), false, inputTick, input));
                     }
                 }
 
@@ -154,17 +154,82 @@ namespace Game.Core.Tests
                 }
             }
 
-            foreach (var (inputTick, input) in host.RecentLocalInputs(128))
+            foreach (var (inputTick, input) in host.RecentLocalInputs(16))
             {
                 guest.ReceiveRemote(inputTick, input);
             }
 
-            foreach (var (inputTick, input) in guest.RecentLocalInputs(128))
+            foreach (var (inputTick, input) in guest.RecentLocalInputs(16))
             {
                 host.ReceiveRemote(inputTick, input);
             }
 
             Assert.That(host.Hash(), Is.EqualTo(guest.Hash()));
+        }
+
+        [TestCase(128, 1, false)]
+        [TestCase(129, 1, true)]
+        [TestCase(129, 0, false)]
+        public void LateInputIsConfirmedOnlyWhenApplied(int age, int input, bool fails)
+        {
+            var session = new RollbackSession(new PongConfig { InputDelayTicks = 0 }, 5, 0);
+            for (var i = 0; i < age; i++)
+            {
+                session.Advance(0);
+            }
+
+            session.ReceiveRemote(0, input);
+            Assert.That(session.FailedInputTick.HasValue, Is.EqualTo(fails));
+            Assert.That(session.ContiguousConfirmedRemoteTick, Is.EqualTo(fails ? -1 : 0));
+            Assert.That(session.RollbackCount, Is.EqualTo(age == 128 ? 1 : 0));
+            if (fails)
+            {
+                for (var i = 0; i < age; i++)
+                {
+                    session.ReceiveRemote(i, 0);
+                }
+
+                Assert.That(session.ContiguousConfirmedRemoteTick, Is.EqualTo(-1));
+                Assert.That(session.ConfirmedFinished, Is.False);
+            }
+        }
+
+        [Test]
+        public void LateInputCancelsThePredictedWinningPoint()
+        {
+            var config = new PongConfig { WinScore = 1, BallSpeed = 4096, InputDelayTicks = 0 };
+            var session = new RollbackSession(config, 5, 1);
+            session.ReceiveRemote(0, 1);
+            for (var i = 0; i < 66; i++)
+            {
+                session.Advance(0);
+            }
+
+            Assert.That(session.State.Finished, Is.True);
+            Assert.That(session.ConfirmedFinished, Is.False);
+            for (var i = 1; i < 66; i++)
+            {
+                session.ReceiveRemote(i, 0);
+            }
+
+            Assert.That(session.State.Finished, Is.False);
+            Assert.That(session.State.FinishTick, Is.Zero);
+            Assert.That(session.ConfirmedStateTick, Is.EqualTo(66));
+            Assert.That(session.RollbackCount, Is.Positive);
+        }
+
+        [Test]
+        public void InputHistoryRemainsBoundedInALongMatch()
+        {
+            var config = new PongConfig();
+            var session = new RollbackSession(config, 5, 0);
+            for (var i = 0; i < 60000; i++)
+            {
+                session.ReceiveRemote(i + config.InputDelayTicks, ScriptedInput(i, 0));
+                session.Advance(0);
+            }
+
+            Assert.That(session.RetainedInputCount, Is.LessThan(3 * (config.SnapshotCapacity + 5)));
         }
 
         [Test]
@@ -202,6 +267,24 @@ namespace Game.Core.Tests
             Assert.That(
                 Math.Max(match.State.LeftScore, match.State.RightScore),
                 Is.EqualTo(config.WinScore));
+        }
+
+        [TestCase(-1, true)]
+        [TestCase(0, true)]
+        [TestCase(1, false)]
+        public void FastBallTestsPaddleEdgeAtTheCrossing(int edgeOffset, bool bounces)
+        {
+            var match = new PongMatch(new PongConfig { BallSpeed = 4096 }, 1);
+            var state = match.State;
+            state.ServeTimer = 0;
+            state.BallX = PongMatch.PaddleX + PongMatch.BallRadius + 4096;
+            state.BallVx = -8192;
+            state.BallVy = 4096;
+            state.BallY = state.LeftY + (PongMatch.PaddleHeight / 2) - 2048 + edgeOffset;
+            match.Restore(state);
+            match.Step(0, 0);
+
+            Assert.That(match.State.BallVx > 0, Is.EqualTo(bounces));
         }
 
         [Test]

@@ -27,10 +27,22 @@ namespace Game.App
     /// <summary>入力パケット。直近の入力を冗長に載せる。</summary>
     public sealed class InputPacket
     {
+        public long SessionId { get; set; }
+        public long JoinId { get; set; }
+        public PacketKind Kind { get; set; }
+        public long FinishTick { get; set; } = -1;
+        public uint FinishHash { get; set; }
         public int Seed { get; set; }
         public List<(long Tick, int Input)> Inputs { get; } = new();
         public long HashTick { get; set; } = -1;
         public uint Hash { get; set; }
+    }
+
+    public enum PacketKind
+    {
+        Input,
+        Join,
+        Offer,
     }
 
     /// <summary>パケットのバイト列化（UDP 用）。</summary>
@@ -38,15 +50,26 @@ namespace Game.App
     {
         private const byte Magic0 = (byte)'R';
         private const byte Magic1 = (byte)'R';
-        private const byte Version = 1;
+        private const byte Version = 2;
+        public const int InputLimit = 16;
+        private const int HeaderSize = 49;
 
         public static byte[] Encode(InputPacket packet)
         {
-            var bytes = new List<byte> { Magic0, Magic1, Version };
+            if (packet.Inputs.Count > InputLimit)
+            {
+                throw new ArgumentException("入力パケットの件数が上限を越えています。", nameof(packet));
+            }
+
+            var bytes = new List<byte> { Magic0, Magic1, Version, (byte)packet.Kind };
+            WriteLong(bytes, packet.SessionId);
+            WriteLong(bytes, packet.JoinId);
+            WriteLong(bytes, packet.FinishTick);
+            WriteInt(bytes, unchecked((int)packet.FinishHash));
             WriteInt(bytes, packet.Seed);
             WriteLong(bytes, packet.HashTick);
             WriteInt(bytes, unchecked((int)packet.Hash));
-            bytes.Add((byte)Math.Min(packet.Inputs.Count, 255));
+            bytes.Add((byte)packet.Inputs.Count);
             foreach (var (tick, input) in packet.Inputs)
             {
                 WriteLong(bytes, tick);
@@ -59,21 +82,34 @@ namespace Game.App
         public static bool TryDecode(byte[]? data, out InputPacket? packet)
         {
             packet = null;
-            if (data == null || data.Length < 3 + 4 + 8 + 4 + 1 ||
+            if (data == null || data.Length < HeaderSize ||
                 data[0] != Magic0 || data[1] != Magic1 || data[2] != Version)
             {
                 return false;
             }
 
-            var offset = 3;
+            var kind = (PacketKind)data[3];
+            if (kind > PacketKind.Offer)
+            {
+                return false;
+            }
+
+            var offset = 4;
             var result = new InputPacket
             {
+                Kind = kind,
+                SessionId = ReadLong(data, ref offset),
+                JoinId = ReadLong(data, ref offset),
+                FinishTick = ReadLong(data, ref offset),
+                FinishHash = unchecked((uint)ReadInt(data, ref offset)),
                 Seed = ReadInt(data, ref offset),
                 HashTick = ReadLong(data, ref offset),
                 Hash = unchecked((uint)ReadInt(data, ref offset)),
             };
             var count = data[offset++];
-            if (data.Length < offset + (count * 9))
+            if (count > InputLimit || data.Length != offset + (count * 9) ||
+                (kind != PacketKind.Input && (count != 0 || result.HashTick != -1 || result.FinishTick != -1)) ||
+                result.FinishTick is < -1 or > 100000001 || result.HashTick is < -1 or > 100000001)
             {
                 return false;
             }
@@ -82,7 +118,7 @@ namespace Game.App
             {
                 var tick = ReadLong(data, ref offset);
                 var input = (sbyte)data[offset++];
-                if (tick < 0 || tick > 100000000)
+                if (tick < 0 || tick > 100000000 || input != PongInput.Clamp(input))
                 {
                     return false;
                 }

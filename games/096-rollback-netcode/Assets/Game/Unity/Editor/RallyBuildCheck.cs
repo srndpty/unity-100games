@@ -69,7 +69,7 @@ namespace Game.Unity.Editor
             var failures = Playability.Check(settings.Rules);
             if (failures.Count > 0)
             {
-                throw new BuildFailedException("軌道設定が不正です：" + string.Join(" / ", failures));
+                throw new BuildFailedException("対戦設定が不正です：" + string.Join(" / ", failures));
             }
 
             var store = new MemorySaveStore();

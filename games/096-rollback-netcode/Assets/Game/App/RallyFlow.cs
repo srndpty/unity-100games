@@ -12,6 +12,7 @@ namespace Game.App
         Play,
         Paused,
         Result,
+        SyncFailed,
     }
 
     public enum FlowKey
@@ -53,22 +54,33 @@ namespace Game.App
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
-        private readonly Queue<byte[]> _outgoing = new();
+        private const int TimeoutTicks = 300;
+        private byte[]? _outgoing;
+        private long _lastSendTick = -1;
+        private long _lastReceiveTick;
+        private long _finishWaitTick;
+        private long _joinId;
+        private (long Tick, uint Hash)? _localFinish;
+        private (long Tick, uint Hash)? _remoteFinish;
         private double _startTime;
         private long _tick;
         private int _screenVersion;
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
-        private int _seed = 2026;
+        private int _seed;
+        private bool _connected;
+        private byte[]? _lastPacket;
+        private (long Tick, uint Hash)? _pendingHash;
         private RollbackSession? _opponent;
         private SimulatedLink? _toOpponent;
         private SimulatedLink? _toMe;
         private int _lastLeftScore;
         private int _lastRightScore;
-        private bool _recorded;
+        private bool _savePending;
+        private bool _transportClosed;
 
-        public RallyFlow(PongConfig config, FlowSettings settings, ISaveStore store)
+        public RallyFlow(PongConfig config, FlowSettings settings, ISaveStore store, int initialSeed = 2026)
         {
             config.Validate();
             settings.Validate();
@@ -84,6 +96,7 @@ namespace Game.App
                 Link = link!;
             }
 
+            _seed = initialSeed;
             Session = new RollbackSession(config, _seed, 0);
         }
 
@@ -93,6 +106,13 @@ namespace Game.App
 
         public MatchMode Mode { get; private set; } = MatchMode.Virtual;
 
+        public long NetworkAttempt { get; private set; }
+
+        public long NetworkSessionId { get; private set; }
+
+        public bool UsesUdp => !_transportClosed && Mode != MatchMode.Virtual &&
+            Screen is FlowScreen.Play or FlowScreen.Paused or FlowScreen.Result;
+
         public RollbackSession Session { get; private set; }
 
         public LinkSettings Link { get; private set; }
@@ -100,6 +120,8 @@ namespace Game.App
         public int Wins { get; private set; }
 
         public int Losses { get; private set; }
+
+        public int HashComparisons { get; private set; }
 
         public bool HashMismatch { get; private set; }
 
@@ -116,7 +138,8 @@ namespace Game.App
             FlowScreen.Title => Texts.TitleItems,
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.Result => Texts.ResultItems,
+            FlowScreen.Result when _savePending => new[] { "再戦", "タイトルへ", "保存を再試行" },
+            FlowScreen.Result or FlowScreen.SyncFailed => Texts.ResultItems,
             _ => Array.Empty<string>(),
         };
 
@@ -161,7 +184,7 @@ namespace Game.App
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
-            if (Screen == FlowScreen.Play)
+            if (Mode == MatchMode.Virtual && Screen == FlowScreen.Play)
             {
                 SetScreen(FlowScreen.Paused);
             }
@@ -170,26 +193,88 @@ namespace Game.App
         public void DropPendingClicks() =>
             _queue.RemoveAll(input => input.Kind == InputKind.MenuClick);
 
-        /// <summary>UDP で送るパケットを取り出す（ホスト／参加モード）。</summary>
+        /// <summary>最新の入力パケットだけを送る。最終パケットは相手の照合に使うため再送する。</summary>
         public List<byte[]> TakeOutgoing()
         {
-            var taken = new List<byte[]>(_outgoing);
-            _outgoing.Clear();
-            return taken;
+            var packet = _outgoing;
+            _outgoing = null;
+            if (packet == null && Screen == FlowScreen.Result && _lastSendTick != _tick)
+            {
+                packet = _lastPacket;
+            }
+
+            _lastSendTick = _tick;
+            return packet == null ? new List<byte[]>() : new List<byte[]> { packet };
         }
 
-        /// <summary>UDP で受けたパケットを当てる。</summary>
-        public void ReceivePacket(byte[] data)
+        /// <summary>UDP で受けたパケットを当てる。接続要求への応答は送信元へ直接返す。</summary>
+        public bool ReceivePacket(byte[] data, out byte[]? reply)
         {
-            if (Screen != FlowScreen.Play || Mode == MatchMode.Virtual)
+            reply = null;
+            if (!UsesUdp || !PacketCodec.TryDecode(data, out var packet) || packet == null ||
+                packet.JoinId == 0)
             {
-                return;
+                return false;
             }
 
-            if (PacketCodec.TryDecode(data, out var packet) && packet != null)
+            if (Mode == MatchMode.Host && !_connected && packet.Kind == PacketKind.Join &&
+                packet.SessionId == 0)
             {
-                ApplyPacket(packet);
+                reply = PacketCodec.Encode(new InputPacket
+                {
+                    Kind = PacketKind.Offer,
+                    Seed = _seed,
+                    SessionId = NetworkSessionId,
+                    JoinId = packet.JoinId,
+                });
+                return false;
             }
+
+            if (Mode == MatchMode.Guest && !_connected && packet.Kind == PacketKind.Offer &&
+                packet.JoinId == _joinId && packet.SessionId != 0)
+            {
+                NetworkSessionId = packet.SessionId;
+                _seed = packet.Seed;
+                Session = new RollbackSession(_config, _seed, 1);
+                _connected = true;
+                _lastReceiveTick = _tick;
+                Notice = null;
+                return true;
+            }
+
+            if (packet.Kind != PacketKind.Input || packet.SessionId != NetworkSessionId ||
+                NetworkSessionId == 0 || packet.Seed != _seed ||
+                ((Mode == MatchMode.Guest || _connected) && packet.JoinId != _joinId))
+            {
+                return false;
+            }
+
+            _joinId = packet.JoinId;
+            _connected = true;
+            _lastReceiveTick = _tick;
+            if (Screen != FlowScreen.Result)
+            {
+                Notice = null;
+                ApplyPacket(packet);
+                if (packet.FinishTick >= 0)
+                {
+                    _remoteFinish = (packet.FinishTick, packet.FinishHash);
+                }
+
+                CheckSyncFailure();
+            }
+
+            return true;
+        }
+
+        public void FailTransport(string reason)
+        {
+            if (UsesUdp && Screen != FlowScreen.Result)
+            {
+                FailMatch(reason);
+            }
+
+            _transportClosed = true;
         }
 
         public void Advance(double now)
@@ -205,7 +290,9 @@ namespace Game.App
             if (_tick < target)
             {
                 var skip = target - _tick;
-                _tick = target;
+                _queue.RemoveAll(input => input.Time < TimeOf(target));
+                _held.Clear();
+                _stale.Clear();
                 _startTime += skip / (double)_settings.TickRate;
             }
         }
@@ -227,6 +314,10 @@ namespace Game.App
             else
             {
                 MenuRepeat();
+                if (Screen == FlowScreen.Paused && UsesUdp)
+                {
+                    PlayTick();
+                }
             }
 
             _tick++;
@@ -239,13 +330,20 @@ namespace Game.App
             return taken;
         }
 
-        public bool SaveNow()
+        private bool SaveNow()
         {
             if (!_store.TryWrite(SaveCodec.Encode(_config, Wins, Losses, Link), out var failure))
             {
+                _savePending = true;
                 Notice = $"保存できませんでした：{failure}";
                 _events.Add(FlowEvent.SaveFailed);
                 return false;
+            }
+
+            if (_savePending)
+            {
+                _savePending = false;
+                Notice = null;
             }
 
             _events.Add(FlowEvent.Saved);
@@ -254,15 +352,36 @@ namespace Game.App
 
         private void PlayTick()
         {
-            var localInput = (IsHeld(FlowKey.Up) ? 1 : 0) - (IsHeld(FlowKey.Down) ? 1 : 0);
-            Session.Advance(localInput);
-            var packet = MakePacket(Session);
-
-            if (Mode == MatchMode.Virtual && _opponent != null && _toOpponent != null && _toMe != null)
+            if ((Mode == MatchMode.Guest || (Mode == MatchMode.Host && _connected)) &&
+                _tick - _lastReceiveTick >= TimeoutTicks)
             {
-                _toOpponent.Send(_tick, packet);
-                var opponentInput = VirtualOpponent.Decide(_opponent.State, 1, 200);
-                _opponent.Advance(opponentInput);
+                FailMatch("通信がタイムアウトしました。");
+                return;
+            }
+
+            if (!_connected)
+            {
+                if (Mode == MatchMode.Guest)
+                {
+                    _outgoing = PacketCodec.Encode(new InputPacket { Kind = PacketKind.Join, JoinId = _joinId });
+                }
+
+                return;
+            }
+
+            if (_localFinish == null || Mode == MatchMode.Virtual)
+            {
+                var localInput = Screen == FlowScreen.Play
+                    ? (IsHeld(FlowKey.Up) ? 1 : 0) - (IsHeld(FlowKey.Down) ? 1 : 0)
+                    : 0;
+                Session.Advance(localInput);
+                CheckPendingHash();
+            }
+
+            if (_opponent != null && _toOpponent != null && _toMe != null)
+            {
+                _toOpponent.Send(_tick, MakePacket(Session));
+                _opponent.Advance(VirtualOpponent.Decide(_opponent.State, 1, 200));
                 _toMe.Send(_tick, MakePacket(_opponent));
                 foreach (var delivered in _toOpponent.Poll(_tick))
                 {
@@ -274,45 +393,147 @@ namespace Game.App
                     ApplyPacket(delivered);
                 }
             }
-            else
+
+            CheckSyncFailure();
+            if (Screen == FlowScreen.SyncFailed)
             {
-                _outgoing.Enqueue(PacketCodec.Encode(packet));
+                return;
             }
 
-            var state = Session.State;
-            if (state.LeftScore != _lastLeftScore || state.RightScore != _lastRightScore)
+            if (Session.TryGetState(Session.ConfirmedStateTick, out var confirmed) &&
+                (confirmed.LeftScore != _lastLeftScore || confirmed.RightScore != _lastRightScore))
             {
-                _lastLeftScore = state.LeftScore;
-                _lastRightScore = state.RightScore;
+                _lastLeftScore = confirmed.LeftScore;
+                _lastRightScore = confirmed.RightScore;
                 _events.Add(FlowEvent.Score);
             }
 
-            if (state.Finished && !_recorded)
+            if (Session.ConfirmedFinished && !_localFinish.HasValue)
             {
-                _recorded = true;
-                if (Won)
+                var finishTick = Session.State.FinishTick;
+                var hash = Session.HashAt(finishTick);
+                if (!hash.HasValue)
                 {
-                    Wins++;
-                }
-                else
-                {
-                    Losses++;
+                    FailMatch("最終状態が履歴の範囲を越えました。");
+                    return;
                 }
 
-                _events.Add(FlowEvent.Goal);
-                SaveNow();
-                SetScreen(FlowScreen.Result);
+                _localFinish = (finishTick, hash.Value);
+                _finishWaitTick = _tick;
             }
+
+            if (Mode != MatchMode.Virtual)
+            {
+                _lastPacket = PacketCodec.Encode(MakePacket(Session));
+                _outgoing = _lastPacket;
+            }
+
+            CheckFinish();
+        }
+
+        private void CheckSyncFailure()
+        {
+            if (HashMismatch)
+            {
+                FailMatch("状態ハッシュが一致しません。");
+                return;
+            }
+
+            var failed = Session.FailedInputTick ?? _opponent?.FailedInputTick;
+            if (failed.HasValue)
+            {
+                FailMatch($"Tick {failed.Value} の入力を復元できません。");
+                return;
+            }
+
+            if (InputGapExceeded(Session) || (_opponent != null && InputGapExceeded(_opponent)))
+            {
+                FailMatch("未着の入力が巻き戻し範囲を越えました。");
+            }
+        }
+
+        private bool InputGapExceeded(RollbackSession session) =>
+            session.CurrentTick - session.ConfirmedStateTick > _config.SnapshotCapacity;
+
+        private void CheckFinish()
+        {
+            if (_localFinish is not { } local)
+            {
+                return;
+            }
+
+            var remote = _remoteFinish;
+            if (_opponent is { ConfirmedFinished: true } opponent)
+            {
+                var tick = opponent.State.FinishTick;
+                var hash = opponent.HashAt(tick);
+                if (!hash.HasValue)
+                {
+                    FailMatch("相手の最終状態が履歴の範囲を越えました。");
+                    return;
+                }
+
+                remote = (tick, hash.Value);
+            }
+
+            if (!remote.HasValue)
+            {
+                if (_tick - _finishWaitTick >= TimeoutTicks)
+                {
+                    FailMatch("相手の最終ハッシュを確認できません。");
+                }
+
+                return;
+            }
+
+            HashComparisons++;
+            if (remote.Value != local)
+            {
+                HashMismatch = true;
+                FailMatch("最終状態のハッシュまたは Tick が一致しません。");
+                return;
+            }
+
+            if (Won)
+            {
+                Wins++;
+            }
+            else
+            {
+                Losses++;
+            }
+
+            _events.Add(FlowEvent.Goal);
+            SaveNow();
+            SetScreen(FlowScreen.Result);
+        }
+
+        private void FailMatch(string reason)
+        {
+            Notice = reason;
+            _outgoing = null;
+            _lastPacket = null;
+            SetScreen(FlowScreen.SyncFailed);
         }
 
         private InputPacket MakePacket(RollbackSession session)
         {
-            var packet = new InputPacket { Seed = _seed };
-            packet.Inputs.AddRange(session.RecentLocalInputs(16));
+            var packet = new InputPacket { Seed = _seed, SessionId = NetworkSessionId, JoinId = _joinId };
+            packet.Inputs.AddRange(session.RecentLocalInputs(PacketCodec.InputLimit));
+            if (Mode != MatchMode.Virtual && _localFinish is { } finish)
+            {
+                packet.FinishTick = finish.Tick;
+                packet.FinishHash = finish.Hash;
+            }
             if (session.CurrentTick % 30 == 0)
             {
-                packet.HashTick = session.CurrentTick;
-                packet.Hash = session.Hash();
+                var tick = session.ConfirmedStateTick;
+                var hash = session.HashAt(tick);
+                if (hash.HasValue)
+                {
+                    packet.HashTick = tick;
+                    packet.Hash = hash.Value;
+                }
             }
 
             return packet;
@@ -321,14 +542,31 @@ namespace Game.App
         private void ApplyPacket(InputPacket packet)
         {
             ApplyTo(Session, packet);
-            if (packet.HashTick >= 0 &&
-                Session.ContiguousConfirmedRemoteTick >= packet.HashTick)
+            if (packet.HashTick >= 0 && packet.HashTick <= Session.CurrentTick + _config.SnapshotCapacity &&
+                (!_pendingHash.HasValue || packet.HashTick < _pendingHash.Value.Tick))
             {
-                var local = Session.HashAt(packet.HashTick);
-                if (local.HasValue && local.Value != packet.Hash)
-                {
-                    HashMismatch = true;
-                }
+                _pendingHash = (packet.HashTick, packet.Hash);
+            }
+
+            CheckPendingHash();
+        }
+
+        private void CheckPendingHash()
+        {
+            if (_pendingHash is { } pending && Session.ConfirmedStateTick >= pending.Tick)
+            {
+                CompareHash(pending.Tick, pending.Hash);
+                _pendingHash = null;
+            }
+        }
+
+        private void CompareHash(long tick, uint? remote)
+        {
+            var local = Session.HashAt(tick);
+            if (local.HasValue && remote.HasValue)
+            {
+                HashComparisons++;
+                HashMismatch |= local.Value != remote.Value;
             }
         }
 
@@ -343,7 +581,26 @@ namespace Game.App
         private void StartMatch(MatchMode mode)
         {
             Mode = mode;
-            _seed++;
+            NetworkAttempt++;
+            _transportClosed = false;
+            if (mode != MatchMode.Guest)
+            {
+                _seed++;
+                if (_seed == 0)
+                {
+                    _seed++;
+                }
+            }
+
+            _connected = mode == MatchMode.Virtual;
+            NetworkSessionId = mode == MatchMode.Host ? NewConnectionId() : 0;
+            _joinId = mode == MatchMode.Guest ? NewConnectionId() : 0;
+            _localFinish = null;
+            _remoteFinish = null;
+            _lastReceiveTick = _tick;
+            _lastPacket = null;
+            _pendingHash = null;
+            _outgoing = null;
             var localPlayer = mode == MatchMode.Guest ? 1 : 0;
             Session = new RollbackSession(_config, _seed, localPlayer);
             _opponent = mode == MatchMode.Virtual
@@ -353,8 +610,8 @@ namespace Game.App
             _toMe = new SimulatedLink(Link, _seed + 1);
             _lastLeftScore = 0;
             _lastRightScore = 0;
-            _recorded = false;
             HashMismatch = false;
+            HashComparisons = 0;
             Notice = mode switch
             {
                 MatchMode.Host => "UDP 待ち受け中。相手の参加を待っています。",
@@ -363,6 +620,8 @@ namespace Game.App
             };
             SetScreen(FlowScreen.Play);
         }
+
+        private static long NewConnectionId() => BitConverter.ToInt64(Guid.NewGuid().ToByteArray(), 0) | 1;
 
         private bool IsHeld(FlowKey key)
         {
@@ -522,7 +781,15 @@ namespace Game.App
                     }
 
                     break;
+                case FlowScreen.Result when Cursor == 2 && _savePending:
+                    if (SaveNow())
+                    {
+                        Cursor = 0;
+                    }
+
+                    break;
                 case FlowScreen.Result:
+                case FlowScreen.SyncFailed:
                     if (Cursor == 0)
                     {
                         StartMatch(Mode);

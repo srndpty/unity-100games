@@ -70,6 +70,7 @@ namespace Game.Core
         public int ServeDirection;
         public uint RandomState;
         public bool Finished;
+        public long FinishTick;
         public int Winner;
     }
 
@@ -149,7 +150,21 @@ namespace Game.Core
                 return;
             }
 
-            state.BallX += state.BallVx;
+            var nextX = state.BallX + state.BallVx;
+            var left = state.BallVx < 0;
+            var contactX = left ? PaddleX + BallRadius : FieldWidth - PaddleX - BallRadius;
+            var crosses = left
+                ? state.BallX > contactX && nextX <= contactX
+                : state.BallVx > 0 && state.BallX < contactX && nextX >= contactX;
+            var paddleY = left ? state.LeftY : state.RightY;
+            if (crosses && TryBounce(ref state, contactX, paddleY, left))
+            {
+                state.Tick++;
+                State = state;
+                return;
+            }
+
+            state.BallX = nextX;
             state.BallY += state.BallVy;
             if (state.BallY < BallRadius)
             {
@@ -160,21 +175,6 @@ namespace Game.Core
             {
                 state.BallY = FieldHeight - BallRadius;
                 state.BallVy = -Math.Abs(state.BallVy);
-            }
-
-            if (state.BallVx < 0 &&
-                state.BallX - BallRadius <= PaddleX &&
-                state.BallX > PaddleX - (2 * Scale) &&
-                Math.Abs(state.BallY - state.LeftY) <= PaddleHeight / 2)
-            {
-                Bounce(ref state, state.LeftY, 1);
-            }
-            else if (state.BallVx > 0 &&
-                state.BallX + BallRadius >= FieldWidth - PaddleX &&
-                state.BallX < FieldWidth - PaddleX + (2 * Scale) &&
-                Math.Abs(state.BallY - state.RightY) <= PaddleHeight / 2)
-            {
-                Bounce(ref state, state.RightY, -1);
             }
 
             if (state.BallX < 0)
@@ -208,19 +208,30 @@ namespace Game.Core
             hash.Mix(state.ServeDirection);
             hash.Mix((int)state.RandomState);
             hash.Mix(state.Finished ? 1 : 0);
+            hash.Mix(state.FinishTick);
             hash.Mix(state.Winner);
             return hash.Value;
         }
 
-        private void Bounce(ref PongState state, int paddleY, int direction)
+        private bool TryBounce(ref PongState state, int contactX, int paddleY, bool left)
         {
-            var offset = state.BallY - paddleY;
-            var speed = Math.Min(Math.Abs(state.BallVx) + 8, _config.BallSpeed * 2);
-            state.BallVx = speed * direction;
-            state.BallVy = offset * _config.BallSpeed / (PaddleHeight / 2);
-            state.BallX = direction > 0
-                ? PaddleX + BallRadius
-                : FieldWidth - PaddleX - BallRadius;
+            // 接触時点の高さを分数のまま比較する。パドルは Tick の先頭で移動済み。
+            var speed = Math.Abs(state.BallVx);
+            var distance = Math.Abs(contactX - state.BallX);
+            var height = Math.Clamp(
+                (state.BallY * speed) + (state.BallVy * distance),
+                BallRadius * speed, (FieldHeight - BallRadius) * speed);
+            var offset = height - (paddleY * speed);
+            if (Math.Abs(offset) > PaddleHeight / 2 * speed)
+            {
+                return false;
+            }
+
+            state.BallX = contactX;
+            state.BallY = height / speed;
+            state.BallVx = Math.Min(speed + 8, _config.BallSpeed * 2) * (left ? 1 : -1);
+            state.BallVy = (int)((long)offset * _config.BallSpeed / (PaddleHeight / 2 * speed));
+            return true;
         }
 
         private void Score(ref PongState state, bool rightScored)
@@ -237,6 +248,7 @@ namespace Game.Core
             if (state.LeftScore >= _config.WinScore || state.RightScore >= _config.WinScore)
             {
                 state.Finished = true;
+                state.FinishTick = state.Tick + 1;
                 state.Winner = state.LeftScore >= _config.WinScore ? 0 : 1;
                 return;
             }
@@ -280,6 +292,14 @@ namespace Game.Core
             _match = new PongMatch(config, seed);
             _snapshots = new PongState[config.SnapshotCapacity];
             _snapshots[0] = _match.State;
+            for (var tick = 0; tick < config.InputDelayTicks; tick++)
+            {
+                _localInputs[tick] = 0;
+                _remoteConfirmed[tick] = 0;
+            }
+
+            LatestConfirmedRemoteTick = config.InputDelayTicks - 1;
+            ContiguousConfirmedRemoteTick = LatestConfirmedRemoteTick;
         }
 
         public int LocalPlayer { get; }
@@ -300,85 +320,102 @@ namespace Game.Core
         /// <summary>0 から連続して確定済みの相手入力の最新 Tick。</summary>
         public long ContiguousConfirmedRemoteTick { get; private set; } = -1;
 
+        public long? FailedInputTick { get; private set; }
+
+        internal int RetainedInputCount => _localInputs.Count + _remoteConfirmed.Count + _remoteUsed.Count;
+
         public uint Hash() => _match.Hash();
 
         /// <summary>過去 Tick の状態ハッシュ（範囲外は null）。</summary>
         public uint? HashAt(long tick)
         {
-            if (tick < 0 || tick > CurrentTick || CurrentTick - tick > _config.SnapshotCapacity)
+            if (!TryGetState(tick, out var state))
             {
                 return null;
             }
 
-            if (tick == CurrentTick)
-            {
-                return Hash();
-            }
-
-            var clone = new PongMatch(_config, 0);
-            clone.Restore(_snapshots[tick % _config.SnapshotCapacity]);
+            var clone = _match.Clone();
+            clone.Restore(state);
             return clone.Hash();
         }
+
+        public bool TryGetState(long tick, out PongState state)
+        {
+            state = default;
+            if (tick < 0 || tick > CurrentTick || CurrentTick - tick > _config.SnapshotCapacity)
+            {
+                return false;
+            }
+
+            state = tick == CurrentTick ? State : _snapshots[tick % _snapshots.Length];
+            return true;
+        }
+
+        /// <summary>両者の入力が揃った最新の状態 Tick。</summary>
+        public long ConfirmedStateTick => Math.Min(CurrentTick, ContiguousConfirmedRemoteTick + 1);
+
+        public bool ConfirmedFinished =>
+            !FailedInputTick.HasValue && State.Finished && State.FinishTick <= ConfirmedStateTick;
 
         /// <summary>ローカル入力を入力遅延ぶん先に確定して 1 Tick 進める。</summary>
         public void Advance(int localInput)
         {
+            if (FailedInputTick.HasValue)
+            {
+                return;
+            }
+
             _localInputs[CurrentTick + _config.InputDelayTicks] = PongInput.Clamp(localInput);
             StepTick(CurrentTick);
+
+            // 最古の復元点の直前入力と、冗長送信で参照する入力を残す。
+            var expired = CurrentTick - _config.SnapshotCapacity - 2;
+            _localInputs.Remove(expired);
+            _remoteConfirmed.Remove(expired);
+            _remoteUsed.Remove(expired);
         }
 
-        /// <summary>相手の入力を受け取る。予測と違えば巻き戻す。</summary>
+        /// <summary>相手の入力を受け取る。適用後に連続確定位置を更新する。</summary>
         public void ReceiveRemote(long tick, int input)
         {
-            input = PongInput.Clamp(input);
-            if (_remoteConfirmed.TryGetValue(tick, out var existing))
+            if (FailedInputTick.HasValue || tick <= ContiguousConfirmedRemoteTick ||
+                _remoteConfirmed.ContainsKey(tick) ||
+                tick > CurrentTick + _config.SnapshotCapacity + _config.InputDelayTicks)
             {
-                if (existing == input)
+                return;
+            }
+
+            input = PongInput.Clamp(input);
+            var past = tick < CurrentTick;
+            var matches = past && _remoteUsed.TryGetValue(tick, out var used) && used == input;
+            var distance = CurrentTick - tick;
+            if (past && !matches)
+            {
+                PredictionMisses++;
+                if (distance > _config.SnapshotCapacity)
                 {
+                    FailedInputTick = tick;
                     return;
                 }
-
-                // 確定済み入力が変わることはない（プロトコル違反は無視）。
-                return;
             }
 
             _remoteConfirmed[tick] = input;
+            LatestConfirmedRemoteTick = Math.Max(LatestConfirmedRemoteTick, tick);
+            if (past && !matches)
+            {
+                RollbackCount++;
+                MaxRollbackTicks = Math.Max(MaxRollbackTicks, (int)distance);
+                var target = CurrentTick;
+                _match.Restore(_snapshots[tick % _config.SnapshotCapacity]);
+                for (var t = tick; t < target; t++)
+                {
+                    StepTick(t);
+                }
+            }
+
             while (_remoteConfirmed.ContainsKey(ContiguousConfirmedRemoteTick + 1))
             {
                 ContiguousConfirmedRemoteTick++;
-            }
-
-            if (tick > LatestConfirmedRemoteTick)
-            {
-                LatestConfirmedRemoteTick = tick;
-            }
-
-            if (tick >= CurrentTick)
-            {
-                return;
-            }
-
-            if (_remoteUsed.TryGetValue(tick, out var used) && used == input)
-            {
-                return;
-            }
-
-            // 予測が外れた。スナップショットへ戻して現在まで再シミュレーション。
-            PredictionMisses++;
-            var distance = CurrentTick - tick;
-            if (distance > _config.SnapshotCapacity)
-            {
-                // 巻き戻し範囲を超えた入力は適用できない（計測だけ残す）。
-                return;
-            }
-
-            RollbackCount++;
-            MaxRollbackTicks = Math.Max(MaxRollbackTicks, (int)distance);
-            var target = CurrentTick;
-            _match.Restore(_snapshots[tick % _config.SnapshotCapacity]);
-            for (var t = tick; t < target; t++)
-            {
-                StepTick(t);
             }
         }
 

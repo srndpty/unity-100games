@@ -69,6 +69,10 @@ namespace Game.App
                 case FlowScreen.Play:
                     PlayTick();
                     break;
+                case FlowScreen.SyncFailed:
+                    _failures.Add(_flow.Notice ?? "同期失敗");
+                    Done = true;
+                    break;
                 case FlowScreen.Result:
                     Done = true;
                     break;

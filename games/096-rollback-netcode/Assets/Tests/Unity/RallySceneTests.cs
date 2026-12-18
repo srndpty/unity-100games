@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using Game.App;
 using Game.Core;
-using Game.Core;
 using NUnit.Framework;
 using SaveText;
 using UnityEngine;
@@ -18,6 +17,21 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class RallySceneTests
     {
+        [Test]
+        public void OpponentDisplayCorrectsWithoutJumpingAndIgnoresFramePartition()
+        {
+            const float halfLife = 0.035f;
+            const float before = 10000;
+            const float corrected = 8000;
+            var first = RallyGame.SmoothOpponent(before, corrected, halfLife, halfLife);
+            Assert.That(first, Is.EqualTo(9000).Within(0.01f));
+
+            var split = RallyGame.SmoothOpponent(before, corrected, halfLife / 2, halfLife);
+            split = RallyGame.SmoothOpponent(split, corrected, halfLife / 2, halfLife);
+            Assert.That(split, Is.EqualTo(first).Within(0.01f));
+            Assert.That(RallyGame.SmoothOpponent(first, corrected, 0, 0), Is.EqualTo(corrected));
+        }
+
         [UnityTest]
         public IEnumerator PilotFinishesMatchInTheRealScene()
         {
@@ -41,69 +55,15 @@ namespace Game.Unity.Tests
             game.Render();
             Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Result));
-            Assert.That(game.Hud.Results.childCount, Is.EqualTo(4));
-            for (var i = 0; i < 3; i++)
-            {
-                var row = game.Hud.Results[i + 1];
-                var elements = game.Flow.RecordAt(i).Elements();
-                Assert.That(((Label)row[3]).text, Is.EqualTo($"{elements.Eccentricity:F4}"));
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator TargetColorReturnsToNormalWhenRallyChanges()
-        {
-            yield return Load();
-            var hud = Find().Hud;
-            var root = hud.Results.panel.visualTree;
-            var ecc = root.Q<Label>("ecc");
-            var peri = root.Q<Label>("peri");
-            hud.ShowTargets(2, new RallyalElements(90, 100, 0.04, 30));
-            Assert.That(ecc.ClassListContains("met"), Is.True);
-            Assert.That(peri.ClassListContains("met"), Is.True);
-            hud.ShowTargets(2, new RallyalElements(90, 120, 0.07, 30));
-            Assert.That(ecc.ClassListContains("met"), Is.False);
-            Assert.That(ecc.text, Does.Not.Contain("OK"));
-            Assert.That(peri.ClassListContains("met"), Is.True);
-            hud.ShowTargets(0, new RallyalElements(90, 100, 0.04, 30));
-            Assert.That(peri.ClassListContains("met"), Is.False);
-            Assert.That(ecc.ClassListContains("met"), Is.False);
-        }
-
-        [UnityTest]
-        public IEnumerator HudReportsActualThrustAndFuelExhaustion()
-        {
-            yield return Load();
-            var game = Find();
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-            var root = game.Hud.Results.panel.visualTree;
-            var elements = root.Q<Label>("elements");
-            Tap(game, FlowKey.Confirm);
-            Tap(game, FlowKey.ThrustToggle);
-            game.Render();
-            Assert.That(elements.text, Does.Contain("噴射中"));
-            var flow = game.Flow;
-            flow.Key(flow.TimeOf(flow.Tick), FlowKey.ThrottleDown, true);
-            for (var i = 0; i < 50; i++)
-            {
-                flow.StepOneTick();
-            }
-
-            game.Render();
-            Assert.That(flow.ThrustOn, Is.True);
-            Assert.That(elements.text, Does.Not.Contain("噴射中"));
-            Tap(game, FlowKey.Retry);
-            Tap(game, FlowKey.ThrustToggle);
-            Tap(game, FlowKey.Prediction);
-            for (var i = 0; i < 600; i++)
-            {
-                flow.StepOneTick();
-            }
-
-            game.Render();
-            Assert.That(flow.Ship.Fuel, Is.Zero);
-            Assert.That(elements.text, Does.Not.Contain("噴射中"));
-            Assert.That(root.Q<Label>("notice").text, Does.Contain("燃料切れ"));
+            Assert.That(game.Flow.Session.State.Finished, Is.True);
+            Assert.That(game.Flow.Session.RollbackCount, Is.Positive);
+            var panel = Object.FindAnyObjectByType<PanelRenderer>();
+            VisualElement hud = null;
+            panel.RegisterUIReloadCallback((_, element, _) => hud = element);
+            yield return WaitFor(() => hud != null);
+            Assert.That(hud, Is.Not.Null);
+            Assert.That(hud.Q<Label>("body").text,
+                Is.EqualTo(string.Join("\n", Texts.ResultLines(game.Flow.Won, game.Flow.Wins, game.Flow.Losses))));
         }
 
         [UnityTest]
@@ -120,8 +80,9 @@ namespace Game.Unity.Tests
             yield return null;
             Assert.That(first == null, Is.True);
             Assert.That(second != null, Is.True);
-            Assert.That(second.samples, Is.EqualTo(4800));
+            Assert.That(second.samples, Is.EqualTo(2400));
             Assert.That(game.Tone, Is.SameAs(second));
+
             game.OnAudioConfigurationChanged(false);
             yield return WaitFor(() => game.Tone != second);
             yield return null;
@@ -149,48 +110,12 @@ namespace Game.Unity.Tests
             Assert.That(
                 game.Flow.Session.State.LeftY,
                 Is.GreaterThan(PongMatch.FieldHeight / 2), "↑ でパドルが上がる");
-            yield return keyboard.Tap(Key.P);
-            yield return WaitFor(() => !game.Flow.ShowPrediction);
-            Assert.That(game.Flow.ShowPrediction, Is.False);
-            game.OnApplicationFocus(false);
-            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
-            game.OnApplicationFocus(true);
-            yield return null;
-            yield return null;
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
             yield return keyboard.Tap(Key.Escape);
-            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Flight);
-            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Flight));
-        }
-
-        [UnityTest]
-        public IEnumerator MenuClickStartsFlight()
-        {
-            using var keyboard = new TestKeyboard();
-            yield return Load();
-            var game = Find();
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-            game.Flow.Start(InputState.currentTime);
-            game.Manual = false;
-            game.OnApplicationFocus(true);
-            yield return null;
-            yield return null;
-            var button = game.Hud.FirstItem;
-            var point = button.worldBound.center;
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = point, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer))
-            {
-                button.SendEvent(down);
-            }
-
-            pointer.type = EventType.MouseUp;
-            using (var up = PointerUpEvent.GetPooled(pointer))
-            {
-                button.SendEvent(up);
-            }
-
-            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Flight);
-            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Flight));
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
         }
 
         [UnityTest]

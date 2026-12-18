@@ -38,17 +38,22 @@ namespace Game.Unity
         private bool _focused = true;
         private int _ignoreUntilFrame;
         private Mesh _mesh;
+        private RollbackSession _displayedSession;
+        private float _displayedOpponentY;
         private AudioClip _tone;
+        private bool _audioChanged;
         private bool _previewShown;
         private UdpClient _udp;
         private IPEndPoint _remote;
-        private MatchMode _udpMode = MatchMode.Virtual;
+        private long _udpAttempt = -1;
 
         internal RallyFlow Flow => _flow;
 
         internal RallyHud Hud => _hud;
 
         internal RallySettings Settings => settings;
+
+        internal AudioClip Tone => _tone;
 
         internal bool Manual { get; set; }
 
@@ -79,12 +84,12 @@ namespace Game.Unity
         {
             Manual = true;
             CloseUdp();
-            _flow = new RallyFlow(settings.Rules, settings.Flow, store);
+            _flow = new RallyFlow(settings.Rules, settings.Flow, store, EvidenceCapture.Seed);
             _flow.Start(0);
             Render();
         }
 
-        internal void Render()
+        internal void Render(float deltaTime = 0)
         {
             if (_flow == null)
             {
@@ -97,7 +102,24 @@ namespace Game.Unity
             }
 
             var builder = new MeshBuilder();
-            DrawField(builder, _flow.Session.State);
+            var session = _flow.Session;
+            var state = session.State;
+            var opponentY = session.LocalPlayer == 0 ? state.RightY : state.LeftY;
+            if (_displayedSession != session || _flow.Screen != FlowScreen.Play ||
+                Manual || EvidenceCapture.IsRunning)
+            {
+                _displayedSession = session;
+                _displayedOpponentY = opponentY;
+            }
+            else
+            {
+                _displayedOpponentY = SmoothOpponent(
+                    _displayedOpponentY, opponentY, deltaTime, settings.OpponentHalfLife);
+            }
+
+            var leftY = session.LocalPlayer == 0 ? state.LeftY : _displayedOpponentY;
+            var rightY = session.LocalPlayer == 0 ? _displayedOpponentY : state.RightY;
+            DrawField(builder, state, leftY, rightY);
             builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
             _hud?.Show(_flow);
         }
@@ -129,19 +151,6 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            if (!AudioPolicy.ShouldMute)
-            {
-                var samples = new float[2400];
-                for (var i = 0; i < samples.Length; i++)
-                {
-                    samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 880 / 48000f) *
-                        (1f - (i / (float)samples.Length)) * 0.5f;
-                }
-
-                _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
-                _tone.SetData(samples, 0);
-            }
-
             var store = new FileSaveStore(
                 Path.Combine(Application.persistentDataPath, "rollback-rally-save.txt"));
             _flow = new RallyFlow(settings.Rules, settings.Flow, store);
@@ -165,7 +174,7 @@ namespace Game.Unity
 
             _hud = new RallyHud(root, item =>
             {
-                if (_flow != null && !Manual)
+                if (AcceptInput)
                 {
                     _flow.MenuClick(InputState.currentTime, item);
                 }
@@ -178,10 +187,38 @@ namespace Game.Unity
             if (Application.isPlaying)
             {
                 InputSystem.onEvent += ReadInputEvent;
+                AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+                RebuildTone();
             }
         }
 
-        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+        }
+
+        internal void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
+
+        private void RebuildTone()
+        {
+            _audioChanged = false;
+            if (_tone != null)
+            {
+                audioSource.Stop();
+                Destroy(_tone);
+            }
+
+            var samples = new float[2400];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 880 / 48000f) *
+                    (1f - (i / (float)samples.Length)) * 0.5f;
+            }
+
+            _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
+            _tone.SetData(samples, 0);
+        }
 
         private bool AcceptInput =>
             Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
@@ -219,20 +256,25 @@ namespace Game.Unity
                 return;
             }
 
-            if (AcceptInput)
+            if (_audioChanged)
+            {
+                RebuildTone();
+            }
+
+            if (AcceptInput || (!Manual && _flow.UsesUdp))
             {
                 _flow.Advance(InputState.currentTime);
                 PumpUdp();
             }
 
-            Render();
+            Render(Time.unscaledDeltaTime);
         }
 
         private void PumpUdp()
         {
-            if (_flow.Screen != FlowScreen.Play || _flow.Mode == MatchMode.Virtual)
+            if (!_flow.UsesUdp)
             {
-                if (_udp != null && _flow.Screen == FlowScreen.Title)
+                if (_udp != null)
                 {
                     CloseUdp();
                 }
@@ -240,7 +282,7 @@ namespace Game.Unity
                 return;
             }
 
-            if (_udp == null || _udpMode != _flow.Mode)
+            if (_udpAttempt != _flow.NetworkAttempt)
             {
                 OpenUdp(_flow.Mode);
             }
@@ -256,8 +298,20 @@ namespace Game.Unity
                 {
                     var sender = new IPEndPoint(IPAddress.Any, 0);
                     var data = _udp.Receive(ref sender);
-                    _remote = sender;
-                    _flow.ReceivePacket(data);
+                    if (_remote != null && !_remote.Equals(sender))
+                    {
+                        continue;
+                    }
+
+                    if (_flow.ReceivePacket(data, out var reply))
+                    {
+                        _remote = sender;
+                    }
+
+                    if (reply != null)
+                    {
+                        _udp.Send(reply, reply.Length, sender);
+                    }
                 }
 
                 foreach (var packet in _flow.TakeOutgoing())
@@ -270,7 +324,8 @@ namespace Game.Unity
             }
             catch (SocketException error)
             {
-                Debug.LogWarning($"UDP エラー: {error.Message}");
+                _flow.FailTransport($"UDP 通信に失敗しました：{error.Message}");
+                CloseUdp();
             }
         }
 
@@ -290,12 +345,12 @@ namespace Game.Unity
                     _remote = new IPEndPoint(IPAddress.Parse(settings.HostAddress), settings.Port);
                 }
 
-                _udpMode = mode;
+                _udpAttempt = _flow.NetworkAttempt;
             }
             catch (Exception error) when (error is SocketException or FormatException)
             {
-                Debug.LogWarning($"UDP を開けません: {error.Message}");
-                _udp = null;
+                _flow.FailTransport($"UDP を開けません：{error.Message}");
+                CloseUdp();
             }
         }
 
@@ -304,7 +359,7 @@ namespace Game.Unity
             _udp?.Dispose();
             _udp = null;
             _remote = null;
-            _udpMode = MatchMode.Virtual;
+            _udpAttempt = -1;
         }
 
         private void ShowPreview()
@@ -316,11 +371,17 @@ namespace Game.Unity
 
             _previewShown = true;
             var builder = new MeshBuilder();
-            DrawField(builder, new RollbackSession(settings.Rules, 1, 0).State);
+            var state = new RollbackSession(settings.Rules, 1, 0).State;
+            DrawField(builder, state, state.LeftY, state.RightY);
             builder.Apply(ref _mesh, meshFilter, meshRenderer, false);
         }
 
-        private static void DrawField(MeshBuilder builder, PongState state)
+        internal static float SmoothOpponent(float shown, float target, float deltaTime, float halfLife) =>
+            halfLife == 0 || Mathf.Abs(shown - target) <= 1
+                ? target
+                : target + ((shown - target) * Mathf.Pow(0.5f, deltaTime / halfLife));
+
+        private static void DrawField(MeshBuilder builder, PongState state, float leftY, float rightY)
         {
             const float scale = 1f / PongMatch.Scale;
             var width = PongMatch.FieldWidth * scale;
@@ -334,11 +395,11 @@ namespace Game.Unity
             var paddleHeight = PongMatch.PaddleHeight * scale;
             builder.Quad(
                 -width / 2 + (PongMatch.PaddleX * scale) - 0.8f,
-                (state.LeftY * scale) - (height / 2) - (paddleHeight / 2),
+                (leftY * scale) - (height / 2) - (paddleHeight / 2),
                 1.6f, paddleHeight, new Color(0.4f, 0.85f, 1f));
             builder.Quad(
                 width / 2 - (PongMatch.PaddleX * scale) - 0.8f,
-                (state.RightY * scale) - (height / 2) - (paddleHeight / 2),
+                (rightY * scale) - (height / 2) - (paddleHeight / 2),
                 1.6f, paddleHeight, new Color(1f, 0.6f, 0.4f));
             builder.Quad(
                 (state.BallX * scale) - (width / 2) - 1f,
@@ -348,7 +409,7 @@ namespace Game.Unity
 
         private void PlayEvent(FlowEvent flowEvent)
         {
-            if (audioSource == null || _tone == null)
+            if (AudioPolicy.ShouldMute || audioSource == null || _tone == null)
             {
                 return;
             }

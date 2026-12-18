@@ -10,12 +10,15 @@ namespace Game.Unity
     {
         [SerializeField] private PongConfig rules = new();
         [SerializeField, Range(0, 1)] private float volume = 0.5f;
+        [SerializeField, Range(0, 0.15f)] private float opponentHalfLife = 0.035f;
         [SerializeField] private string hostAddress = "127.0.0.1";
         [SerializeField] private int port = 7777;
 
         public PongConfig Rules => rules.Copy();
 
         public float Volume => volume;
+
+        public float OpponentHalfLife => opponentHalfLife;
 
         public string HostAddress => hostAddress;
 
@@ -30,6 +33,11 @@ namespace Game.Unity
             if (!float.IsFinite(volume) || volume < 0 || volume > 1)
             {
                 throw new InvalidOperationException("音量は 0〜1 にしてください。");
+            }
+
+            if (!float.IsFinite(opponentHalfLife) || opponentHalfLife < 0 || opponentHalfLife > 0.15f)
+            {
+                throw new InvalidOperationException("相手パドルの表示補正は 0〜0.15 秒にしてください。");
             }
 
             if (string.IsNullOrWhiteSpace(hostAddress) || port is < 1024 or > 65535)

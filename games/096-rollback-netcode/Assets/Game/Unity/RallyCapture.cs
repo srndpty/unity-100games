@@ -30,7 +30,6 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var shotEarly = false;
@@ -74,6 +73,9 @@ namespace Game.Unity
 
             game.Render();
             await capture.ShootAsync("04-result", "試合結果");
+            capture.Record("hashComparisons", game.Flow.HashComparisons.ToString(CultureInfo.InvariantCulture));
+            capture.Record("hashMismatch", game.Flow.HashMismatch.ToString());
+            capture.Record("maxRollbackTicks", game.Flow.Session.MaxRollbackTicks.ToString(CultureInfo.InvariantCulture));
             capture.Record("rollbacks", game.Flow.Session.RollbackCount.ToString(CultureInfo.InvariantCulture));
             capture.Record("predictionMisses", game.Flow.Session.PredictionMisses.ToString(CultureInfo.InvariantCulture));
         }
