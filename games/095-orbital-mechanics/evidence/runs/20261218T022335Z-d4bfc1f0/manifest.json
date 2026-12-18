@@ -1,0 +1,88 @@
+{
+    "Product": "Orbit",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "47d57ce5422f4f9586f98848157c2696",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-18T02:23:34.3270176Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "missions",
+            "Value": "3"
+        },
+        {
+            "Key": "flightTicks",
+            "Value": "6433"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "407fa845201c742078fab7b685627ffbb75d6875b4464fcb1230a773245de2a1",
+            "Note": "タイトル（Tick 0）"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "39fd9800e7a47b73a6a7b4edc444f8e9f67ff64734ceb93adf059acd8b1ea185",
+            "Note": "あそびかた（Tick 2）"
+        },
+        {
+            "File": "02-mission1-climb.jpg",
+            "Sha256": "5131dac6f509d3951d16a26b72086d4675823fa0fcabe60206a58cd079640072",
+            "Note": "ミッション 1 の上昇と予測線（Tick 230）"
+        },
+        {
+            "File": "03-mission1-orbit.jpg",
+            "Sha256": "48ff8c1cec86f0700ef5ce7e2da2ee099da3ec7fb624ff606cfc8a051cc3c2f5",
+            "Note": "ミッション 1 の軌道（Tick 670）"
+        },
+        {
+            "File": "08-mission1-clear.jpg",
+            "Sha256": "b5ecb9d906fb4a64dd74e8a9bab9c86d6fa47c9809634bb66b123bf8f0440051",
+            "Note": "ミッション 1 の周回後（Tick 1060）"
+        },
+        {
+            "File": "04-mission2-climb.jpg",
+            "Sha256": "1c56d77bec3d221cb3c96497c1a6c65704a06c4070b83d67e0c59c4df6592cee",
+            "Note": "ミッション 2 の上昇と予測線（Tick 1279）"
+        },
+        {
+            "File": "05-mission2-orbit.jpg",
+            "Sha256": "bdf6aaced98a336436a726dacf8eaa3ac5540c5dda95c1eabdb747c718a8e5be",
+            "Note": "ミッション 2 の軌道（Tick 2506）"
+        },
+        {
+            "File": "09-mission2-clear.jpg",
+            "Sha256": "de6cb0c7a96d4316d76655e8dd0f1b57a7e70904aa161a5437192ecf192658a1",
+            "Note": "ミッション 2 の周回後（Tick 2896）"
+        },
+        {
+            "File": "06-mission3-climb.jpg",
+            "Sha256": "c74f8ef7b5bc647103f2c0818287c71349551c562de323e0094ca5fe4001292e",
+            "Note": "ミッション 3 の上昇と予測線（Tick 3115）"
+        },
+        {
+            "File": "07-mission3-orbit.jpg",
+            "Sha256": "32abb2d2a7ab68376022d7359f1b0bd4cf38959785c4f74bb6581739aac49f82",
+            "Note": "ミッション 3 の軌道（Tick 6769）"
+        },
+        {
+            "File": "10-mission3-clear.jpg",
+            "Sha256": "f207dee339ee36e3546cacd01a81563e5c14fea83324186be64c2953d4d3ab49",
+            "Note": "ミッション 3 の周回後（Tick 7159）"
+        },
+        {
+            "File": "11-result.jpg",
+            "Sha256": "225ed155187aee35826c92b0b615bed1e9de790cb93bbba7985359fe6392e827",
+            "Note": "3 ミッション達成の結果（Tick 7160）"
+        }
+    ]
+}

@@ -1,0 +1,174 @@
+.play {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+.notice {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 104px;
+    color: rgb(255, 236, 170);
+    font-size: 20px;
+    -unity-text-align: middle-center;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+.keys {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    color: rgba(240, 244, 248, 0.92);
+    font-size: 15px;
+    -unity-text-align: middle-center;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+.menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(10, 14, 22, 0.45);
+}
+.card {
+    min-width: 460px;
+    max-width: 880px;
+    padding: 28px 36px;
+    background-color: rgba(24, 30, 42, 0.94);
+    border-radius: 14px;
+    align-items: center;
+}
+.title {
+    color: rgb(246, 226, 160);
+    font-size: 44px;
+    -unity-font-style: bold;
+    letter-spacing: 4px;
+}
+.subtitle {
+    color: rgb(200, 214, 230);
+    font-size: 18px;
+    margin-bottom: 14px;
+}
+.body {
+    color: rgb(232, 238, 246);
+    font-size: 16px;
+    white-space: normal;
+    -unity-paragraph-spacing: 5px;
+    margin-bottom: 12px;
+}
+.items {
+    align-items: center;
+}
+.item {
+    min-width: 300px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    padding: 8px 16px;
+    background-color: rgba(52, 64, 86, 0.9);
+    color: rgb(240, 244, 248);
+    font-size: 20px;
+    border-width: 0;
+    border-radius: 8px;
+}
+.item.cursor {
+    background-color: rgb(196, 140, 52);
+    color: rgb(24, 18, 8);
+}
+.menu-notice {
+    color: rgb(255, 210, 140);
+    font-size: 16px;
+    margin-top: 10px;
+}
+.menu-guide {
+    color: rgba(200, 214, 230, 0.8);
+    font-size: 14px;
+    margin-top: 8px;
+}
+.mission {
+    position: absolute;
+    left: 16px;
+    top: 12px;
+    padding: 8px 12px;
+    background-color: rgba(20, 24, 32, 0.72);
+    color: rgb(240, 244, 248);
+    font-size: 17px;
+    border-radius: 8px;
+}
+.elements {
+    position: absolute;
+    left: 16px;
+    top: 58px;
+    padding: 8px 12px;
+    background-color: rgba(20, 24, 32, 0.72);
+    flex-direction: row;
+    color: rgb(223, 232, 246);
+    font-size: 16px;
+    border-radius: 8px;
+}
+.lap-name, .lap-title, .lap-guide {
+    position: absolute;
+    left: 0;
+    right: 0;
+    -unity-text-align: middle-center;
+}
+.lap-name {
+    top: 20px;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: rgb(184, 217, 250);
+}
+.lap-title {
+    top: 46px;
+    font-size: 42px;
+    -unity-font-style: bold;
+    letter-spacing: 5px;
+    color: rgb(255, 212, 116);
+}
+.lap-guide {
+    bottom: 16px;
+    font-size: 20px;
+    color: rgb(255, 241, 206);
+}
+.elements Label {
+    margin-right: 14px;
+}
+.elements .met {
+    color: rgb(102, 250, 169);
+    -unity-font-style: bold;
+}
+.record-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+    background-color: rgb(34, 46, 65);
+    margin-bottom: 3px;
+    border-radius: 5px;
+}
+.record-row Label {
+    width: 90px;
+    margin: 0;
+    padding: 0;
+    color: rgb(232, 240, 250);
+    font-size: 17px;
+    -unity-text-align: middle-right;
+}
+.record-row .record-name {
+    width: 164px;
+    -unity-text-align: middle-left;
+    color: rgb(255, 219, 145);
+}
+.record-row.header {
+    background-color: rgba(0, 0, 0, 0);
+}
+.record-row.header Label {
+    color: rgb(167, 192, 218);
+    font-size: 15px;
+}
+#results {
+    margin-bottom: 16px;
+}

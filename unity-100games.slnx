@@ -563,6 +563,12 @@
     <Project Path="games/094-physics-construction/dotnet/Core.Tests/G094.Core.Tests.csproj" />
     <Project Path="games/094-physics-construction/dotnet/Core/G094.Core.csproj" />
   </Folder>
+  <Folder Name="/095-orbital-mechanics/">
+    <Project Path="games/095-orbital-mechanics/dotnet/App.Tests/G095.App.Tests.csproj" />
+    <Project Path="games/095-orbital-mechanics/dotnet/App/G095.App.csproj" />
+    <Project Path="games/095-orbital-mechanics/dotnet/Core.Tests/G095.Core.Tests.csproj" />
+    <Project Path="games/095-orbital-mechanics/dotnet/Core/G095.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
