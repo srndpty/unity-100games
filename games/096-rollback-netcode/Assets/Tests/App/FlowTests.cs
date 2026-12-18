@@ -347,6 +347,54 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HeldMovementSurvivesSkippedTime(bool pressedInSkippedInterval)
+        {
+            var flow = NewFlow();
+            Tap(flow, FlowKey.Confirm);
+            var pressedAt = pressedInSkippedInterval ? 0.5 : flow.TimeOf(flow.Tick);
+            flow.Key(pressedAt, FlowKey.Up, true);
+            flow.Advance(1);
+            var height = flow.Session.State.LeftY;
+            flow.Advance(1.1);
+            Assert.That(flow.Session.State.LeftY, Is.GreaterThan(height));
+        }
+
+        [TestCase("locked")]
+        [TestCase("broken")]
+        [TestCase("fingerprint")]
+        public void UnreadableSaveIsReportedAndProtected(string problem)
+        {
+            var config = new PongConfig();
+            var storedConfig = problem == "fingerprint" ? new PongConfig { WinScore = 2 } : config;
+            var content = problem == "broken" ? "broken data" :
+                SaveCodec.Encode(storedConfig, 4, 2, new LinkSettings());
+            var store = new MemorySaveStore { Content = content };
+            if (problem == "locked")
+            {
+                store.ReadFailure = "ロック中";
+            }
+
+            var flow = NewFlow(store, config);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Notice, Does.Contain("読み込めません"));
+            if (problem == "locked")
+            {
+                Assert.That(flow.Notice, Does.Contain("ロック中"));
+            }
+
+            store.ReadFailure = null;
+            var pilot = new Pilot(flow);
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
+            Assert.That(flow.Notice, Does.Contain("上書きしません"));
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(content));
+            Select(flow, 1);
+            Assert.That(flow.Notice, Does.Contain("読み込めません"));
+        }
+
         [Test]
         public void ResultSurvivesFailedSaveAndReplayClearsHeldInput()
         {

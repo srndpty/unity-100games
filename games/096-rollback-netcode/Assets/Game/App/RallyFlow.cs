@@ -50,6 +50,7 @@ namespace Game.App
         private readonly PongConfig _config;
         private readonly FlowSettings _settings;
         private readonly ISaveStore _store;
+        private readonly string? _saveReadNotice;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
@@ -88,12 +89,25 @@ namespace Game.App
             _settings = settings.Copy();
             _store = store ?? throw new ArgumentNullException(nameof(store));
             Link = new LinkSettings();
-            if (store.TryRead(out var content, out _) == SaveReadStatus.Loaded &&
-                SaveCodec.TryDecode(content, config, out var wins, out var losses, out var link, out _))
+            var read = store.TryRead(out var content, out var failure);
+            if (read == SaveReadStatus.Loaded)
             {
-                Wins = wins;
-                Losses = losses;
-                Link = link!;
+                if (SaveCodec.TryDecode(content, config, out var wins, out var losses, out var link, out failure))
+                {
+                    Wins = wins;
+                    Losses = losses;
+                    Link = link!;
+                }
+                else
+                {
+                    read = SaveReadStatus.Failed;
+                }
+            }
+
+            if (read == SaveReadStatus.Failed)
+            {
+                _saveReadNotice = $"成績を読み込めませんでした：{failure} この起動中は上書きしません。";
+                Notice = _saveReadNotice;
             }
 
             _seed = initialSeed;
@@ -290,9 +304,19 @@ namespace Game.App
             if (_tick < target)
             {
                 var skip = target - _tick;
-                _queue.RemoveAll(input => input.Time < TimeOf(target));
-                _held.Clear();
-                _stale.Clear();
+                var cutoff = TimeOf(target);
+                var dropped = 0;
+                while (dropped < _queue.Count && _queue[dropped].Time < cutoff)
+                {
+                    var input = _queue[dropped++];
+                    if (input.Kind == InputKind.Key)
+                    {
+                        TrackKey(input);
+                    }
+                }
+
+                _queue.RemoveRange(0, dropped);
+                _menuHeldDirection = 0;
                 _startTime += skip / (double)_settings.TickRate;
             }
         }
@@ -332,6 +356,13 @@ namespace Game.App
 
         private bool SaveNow()
         {
+            if (_saveReadNotice != null)
+            {
+                Notice = _saveReadNotice;
+                _events.Add(FlowEvent.SaveFailed);
+                return false;
+            }
+
             if (!_store.TryWrite(SaveCodec.Encode(_config, Wins, Losses, Link), out var failure))
             {
                 _savePending = true;
@@ -656,22 +687,8 @@ namespace Game.App
                 return;
             }
 
-            var id = (input.Key, input.Source);
-            if (!input.Down)
+            if (!TrackKey(input))
             {
-                _held.Remove(id);
-                _stale.Remove(id);
-                return;
-            }
-
-            if (!_held.Add(id))
-            {
-                return;
-            }
-
-            if (input.Version != _screenVersion)
-            {
-                _stale.Add(id);
                 return;
             }
 
@@ -709,6 +726,30 @@ namespace Game.App
                         break;
                 }
             }
+        }
+
+        private bool TrackKey(Input input)
+        {
+            var id = (input.Key, input.Source);
+            if (!input.Down)
+            {
+                _held.Remove(id);
+                _stale.Remove(id);
+                return false;
+            }
+
+            if (!_held.Add(id))
+            {
+                return false;
+            }
+
+            if (input.Version != _screenVersion)
+            {
+                _stale.Add(id);
+                return false;
+            }
+
+            return true;
         }
 
         private void MoveCursor(int delta)
@@ -806,6 +847,11 @@ namespace Game.App
         private void SetScreen(FlowScreen screen)
         {
             Screen = screen;
+            if (screen == FlowScreen.Title)
+            {
+                Notice = _saveReadNotice;
+            }
+
             Cursor = 0;
             _screenVersion++;
             _stale.Clear();

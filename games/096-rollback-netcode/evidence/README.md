@@ -1,12 +1,12 @@
 # 096 ロールバック式オンライン対戦 検証記録
 
-2026-12-18（日本時間）に Windows、Unity 6000.6.9f1 で検証した。
+2026-12-18 と 19（日本時間）に Windows、Unity 6000.6.9f1 で検証した。
 
 | 検証 | 結果 |
 |---|---|
 | `dev lint 096` / `dev check 096` | 成功 |
-| `dev test 096` | Core 16/16、App 21/21 |
-| Unity EditMode | 128/128（共通パッケージを含む） |
+| `dev test 096` | Core 16/16、App 26/26 |
+| Unity EditMode | 133/133（共通パッケージを含む） |
 | Unity PlayMode | 22/22。実シーンで操縦役の完走、キーボード、保存読み戻し、頂点カラー、音声リセットを確認 |
 | StandaloneWindows64 | ビルド成功。撮影モードで起動し、タイトルから結果まで進行 |
 
@@ -33,14 +33,19 @@
 - `ThreeMatchesAndEitherPeerRestartRejectOldPackets` で片側ずつの再起動を挟んだ 3 試合、先行再戦、前々試合のパケット拒否を確認。 `TransportFailureBoundsPendingPacketsAndAllowsRetry` では開設失敗通知を注入し、送信枠と再試行を確認した。
 - `ResultSurvivesFailedSaveAndReplayClearsHeldInput` で結果メニューの「保存を再試行」を操作し、警告の解除と勝敗数の読み戻しを確認した。
 
+## 最終レビュー対応
+
+- `HeldMovementSurvivesSkippedTime` で処理落ちの前から押している場合と、飛ばした区間で押した場合を確認した。既存テストで区間内の解放・Esc・時計補正も確認した。
+- `UnreadableSaveIsReportedAndProtected` でロック、破損、設定指紋不一致の通知を確認した。ロック解除後もその起動中は既存データを上書きしない。
+
 ## 試遊と制約
 
-- `dev run 096` で操作感と音量を確認する。Windows プレイヤー同士の LAN 対戦と再戦は試遊時の確認項目。
+- `dev run 096` で操作感と音量を確認する。通信の自動検証は localhost UDP ソケットまで行った。Windows プレイヤー同士の LAN 対戦と再戦は未実施。
 - 冗長送信と巻き戻しで復元できなかった対戦は、同期失敗として中断する。ビルド時に Unity LicensingClient の検証警告、撮影終了時に ComputeBuffer の解放警告が出た。いずれも正常終了した。
 
 ## 画面
 
-同じ最終ビルドで 2 回撮影し、1280×720 の JPEG 5 枚（品質 85）の SHA-256 が一致した。ビルド GUID `1f58a246caa6479ba62281e38252704b`、画像世代 `f1e009a3f9f3f706`。[撮影記録](runs/20261218T145010Z-5a29032d/manifest.json)
+同じ最終ビルドで 2 回撮影し、1280×720 の JPEG 5 枚（品質 85）の SHA-256 が一致した。ビルド GUID `0c43a2e352334f6487535c34295f9148`、画像世代 `f1e009a3f9f3f706`。[撮影記録](runs/20261218T151019Z-03aa9d6c/manifest.json)
 
 - [タイトル](captures/f1e009a3f9f3f706/00-title.jpg)
 - [あそびかた](captures/f1e009a3f9f3f706/01-howto.jpg)
