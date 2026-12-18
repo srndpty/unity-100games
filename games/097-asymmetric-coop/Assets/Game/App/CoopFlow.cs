@@ -73,6 +73,8 @@ namespace Game.App
         private int _lastPuzzle;
         private bool _recorded;
         private bool _savePending;
+        private string? _saveReadNotice;
+        private string? _notice;
         private RoleView _guestView = new();
         private Guid _matchId;
         private Guid _guestId;
@@ -87,11 +89,7 @@ namespace Game.App
             _config = config.Copy();
             _settings = settings.Copy();
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            if (store.TryRead(out var content, out _) == SaveReadStatus.Loaded &&
-                SaveCodec.TryDecode(content, config, out var clears, out _))
-            {
-                Clears = clears;
-            }
+            ReadSavedClears(allowMissing: true);
 
             _seed = seed;
             Session = new CoopSession(config, _seed);
@@ -119,7 +117,11 @@ namespace Game.App
 
         public int SelectedDial { get; private set; }
 
-        public string? Notice { get; private set; }
+        public string? Notice
+        {
+            get => _saveReadNotice ?? _notice;
+            private set => _notice = value;
+        }
 
         public long Tick => _tick;
 
@@ -363,8 +365,37 @@ namespace Game.App
             return taken;
         }
 
+        private bool ReadSavedClears(bool allowMissing)
+        {
+            var read = _store.TryRead(out var content, out var failure);
+            if (read == SaveReadStatus.Missing && allowMissing)
+            {
+                return true;
+            }
+
+            if (read == SaveReadStatus.Loaded && SaveCodec.TryDecode(content, _config, out var clears, out failure))
+            {
+                Clears = Math.Min(SaveCodec.MaxClears, Clears + clears);
+                _saveReadNotice = null;
+                return true;
+            }
+
+            if (read == SaveReadStatus.Missing)
+            {
+                failure = "既存のセーブが見つかりません。";
+            }
+
+            _saveReadNotice = $"成績を読み込めませんでした：{failure} 元の記録を保護しています。";
+            return false;
+        }
+
         public bool SaveNow()
         {
+            if (_saveReadNotice != null && !ReadSavedClears(allowMissing: false))
+            {
+                return false;
+            }
+
             if (!_store.TryWrite(SaveCodec.Encode(_config, Clears), out var failure))
             {
                 _savePending = true;
@@ -428,8 +459,16 @@ namespace Game.App
             _recorded = true;
             if (view.Won)
             {
-                Clears++;
-                SaveNow();
+                Clears = Math.Min(SaveCodec.MaxClears, Clears + 1);
+                if (_saveReadNotice == null)
+                {
+                    SaveNow();
+                }
+                else
+                {
+                    _savePending = true;
+                    _events.Add(FlowEvent.SaveFailed);
+                }
             }
 
             _events.Add(FlowEvent.Goal);

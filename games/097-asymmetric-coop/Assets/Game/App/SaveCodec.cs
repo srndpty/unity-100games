@@ -12,6 +12,8 @@ namespace Game.App
         public const string Kind = "asymmetric-coop";
         public const int Version = 1;
 
+        internal const int MaxClears = 1000000;
+
         private const int MaxTextLength = 64 * 1024;
 
         public static uint Fingerprint(CoopConfig config)
@@ -56,7 +58,7 @@ namespace Game.App
                 return false;
             }
 
-            if (!SaveLines.TryInt(map, "clears", 0, 1000000, out clears, out error))
+            if (!SaveLines.TryInt(map, "clears", 0, MaxClears, out clears, out error))
             {
                 reason = error?.Message ?? "セーブデータの項目が足りません。";
                 return false;

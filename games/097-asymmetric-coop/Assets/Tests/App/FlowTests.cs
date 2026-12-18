@@ -283,6 +283,60 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void UnreadableSaveIsPreservedUntilSuccessfulExplicitRetry()
+        {
+            var original = SaveCodec.Encode(new CoopConfig(), 12);
+            var store = new MemorySaveStore { Content = original, ReadFailure = "ロック中" };
+            var flow = NewFlow(store);
+            Assert.That(flow.Notice, Does.Contain("ロック中"));
+            store.ReadFailure = null;
+
+            var pilot = new Pilot(flow);
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.True);
+            Assert.That(flow.Notice, Does.Contain("ロック中"));
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(original));
+
+            store.WriteFailure = "書き込み不可";
+            RetrySave(flow);
+            Assert.That(flow.Notice, Does.Contain("書き込み不可"));
+            Assert.That(store.Content, Is.EqualTo(original));
+
+            store.WriteFailure = null;
+            RetrySave(flow);
+            Assert.That(flow.Notice, Is.Null);
+            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(NewFlow(store).Clears, Is.EqualTo(13));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InvalidExistingSaveIsNeverOverwrittenByClearOrRetry(bool differentFingerprint)
+        {
+            var original = differentFingerprint
+                ? SaveCodec.Encode(new CoopConfig { DisconnectTicks = 60 }, 12)
+                : "壊れた成績";
+            var store = new MemorySaveStore { Content = original };
+            var flow = NewFlow(store);
+            Assert.That(flow.Notice, Does.Contain("読み込めません"));
+            var pilot = new Pilot(flow);
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.True);
+
+            RetrySave(flow);
+            Assert.That(flow.Notice, Does.Contain("読み込めません"));
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(original));
+        }
+
+        private static void RetrySave(CoopFlow flow)
+        {
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 2);
+            flow.StepOneTick();
+        }
+
+        [Test]
         public void FocusLostPauses()
         {
             var flow = NewFlow();
