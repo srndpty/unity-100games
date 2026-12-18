@@ -569,6 +569,12 @@
     <Project Path="games/095-orbital-mechanics/dotnet/Core.Tests/G095.Core.Tests.csproj" />
     <Project Path="games/095-orbital-mechanics/dotnet/Core/G095.Core.csproj" />
   </Folder>
+  <Folder Name="/096-rollback-netcode/">
+    <Project Path="games/096-rollback-netcode/dotnet/App.Tests/G096.App.Tests.csproj" />
+    <Project Path="games/096-rollback-netcode/dotnet/App/G096.App.csproj" />
+    <Project Path="games/096-rollback-netcode/dotnet/Core.Tests/G096.Core.Tests.csproj" />
+    <Project Path="games/096-rollback-netcode/dotnet/Core/G096.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
