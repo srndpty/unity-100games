@@ -32,14 +32,13 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var shotPhases = new System.Collections.Generic.HashSet<int>();
             var guard = 0;
             while (!pilot.Done)
             {
-                if (++guard > 60 * 900)
+                if (++guard > Pilot.MaxSteps)
                 {
                     throw new InvalidOperationException(
                         "撮影の操縦が長すぎます：" + string.Join(" / ", pilot.Failures));

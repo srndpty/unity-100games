@@ -2,7 +2,6 @@
   "name": "Game.Core",
   "rootNamespace": "Game.Core",
   "references": [
-    "IntGeometry",
     "TileMotion"
   ],
   "includePlatforms": [],

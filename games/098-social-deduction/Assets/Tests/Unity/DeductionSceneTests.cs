@@ -28,7 +28,7 @@ namespace Game.Unity.Tests
             var guard = 0;
             while (!pilot.Done)
             {
-                Assert.That(++guard, Is.LessThan(60 * 900), "操縦が長すぎる");
+                Assert.That(++guard, Is.LessThan(Pilot.MaxSteps), "操縦が長すぎる");
                 pilot.Step();
                 if (guard % 120 == 0)
                 {

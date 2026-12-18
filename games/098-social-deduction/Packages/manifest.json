@@ -1,6 +1,5 @@
 {
   "dependencies": {
-    "com.games100.int-geometry": "file:../../../packages/com.games100.int-geometry",
     "com.games100.save-text": "file:../../../packages/com.games100.save-text",
     "com.games100.tile-motion": "file:../../../packages/com.games100.tile-motion",
     "com.unity.2d.animation": "16.0.1",
@@ -59,7 +58,6 @@
     "com.unity.visualscripting": "1.9.13"
   },
   "testables": [
-    "com.games100.int-geometry",
     "com.games100.save-text",
     "com.games100.tile-motion"
   ]

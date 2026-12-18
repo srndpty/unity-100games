@@ -121,10 +121,7 @@ namespace Game.App.Tests
                 new DeductionConfig(), new FlowSettings(), new MemorySaveStore());
             flow.Start(0);
             var pilot = new Pilot(flow);
-            for (var i = 0; i < 60 * 900 && !pilot.Done; i++)
-            {
-                pilot.Step();
-            }
+            pilot.RunToEnd();
 
             Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
             Assert.That(flow.CrewWins + flow.ImpostorWins, Is.EqualTo(1));

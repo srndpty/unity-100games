@@ -1,0 +1,44 @@
+{
+    "Product": "Among Rooms",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "aa072b19853542dab1dcd4c86159d6bb",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-18T19:49:59.7917749Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "players",
+            "Value": "4"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "604911e4f20145dbe807bda1bda1abcba03e35f3b60e36cfd028324f6af7bc7a",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "9b91fdb71222fb184c52c6d33db8c2cc5a518f65b382ac1ab283ef34d119faea",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-Action.jpg",
+            "Sha256": "d33077efe5cf2dab05395ca183c5f4fa2e6acadab908237e1a158155f3dc7fb0",
+            "Note": "行動"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "6427d27682de2250dd7b64cf01980c9df65d793242956820eb62411a62c2c268",
+            "Note": "結果"
+        }
+    ]
+}

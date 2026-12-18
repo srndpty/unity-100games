@@ -60,7 +60,7 @@ namespace Game.Unity.Editor
             game.gameObject.AddComponent<DeductionCapture>();
             game.ValidateConfiguration();
 
-            PlayerSettings.productName = "Deduction";
+            PlayerSettings.productName = "Among Rooms";
             PlayerSettings.runInBackground = true;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;

@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 30
-  productGUID: 4e52d30078a1470da84942dc62812f13
+  productGUID: 26d880e7330f44dc99bb30cbb8e430ba
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
@@ -613,14 +613,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: 097-asymmetric-coop
+  metroPackageName: 098-social-deduction
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: 095-orbital-mechanics
+  metroApplicationDescription: 098-social-deduction
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

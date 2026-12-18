@@ -16,6 +16,23 @@ namespace Game.App
 
         public bool Done => _flow.Screen == FlowScreen.Result;
 
+        /// <summary>1 試合を決着まで進める上限の Tick 数（15 分）。</summary>
+        public const int MaxSteps = 60 * 900;
+
+        /// <summary>結果画面まで進める。上限を超えたら失敗を記録して止める。</summary>
+        public void RunToEnd()
+        {
+            for (var i = 0; i < MaxSteps && !Done; i++)
+            {
+                Step();
+            }
+
+            if (!Done)
+            {
+                _failures.Add("上限の Tick 数までに決着しない");
+            }
+        }
+
         public void Step()
         {
             if (Done)
