@@ -36,7 +36,6 @@ namespace Game.Unity
         private bool _focused = true;
         private int _ignoreUntilFrame;
         private Mesh _mesh;
-        private Material _material;
         private AudioClip _tone;
         private bool _previewShown;
 
@@ -63,7 +62,7 @@ namespace Game.Unity
         public void ValidateConfiguration()
         {
             if (!settings || !view || !panel || !panel.panelSettings || !panel.visualTreeAsset ||
-                !audioSource || !meshFilter || !meshRenderer)
+                !audioSource || !meshFilter || !meshRenderer || !meshRenderer.sharedMaterial)
             {
                 throw new InvalidOperationException("ORBITAL のシーン参照が不足しています。");
             }
@@ -93,26 +92,49 @@ namespace Game.Unity
 
             var builder = new MeshBuilder();
             DrawStars(builder);
-            DrawPlanet(builder, settings.Rules.PlanetRadius);
-            if (_flow.ShowPrediction && _flow.Screen == FlowScreen.Flight)
+            var radius = settings.Rules.PlanetRadius;
+            DrawPlanet(builder, radius);
+            var ship = _flow.Ship;
+            var position = new Vector2(ship.X, ship.Y) / Spacecraft.Scale;
+            var bounds = new Bounds(Vector3.zero, Vector3.one * (2 * radius));
+            bounds.Encapsulate(position);
+            var lap = _flow.Lap;
+            if (lap != null)
             {
-                var points = _flow.Ship.Predict(60 * 90, 15);
-                for (var i = 1; i < points.Count; i++)
+                for (var i = 0; i < 256; i++)
                 {
-                    builder.Line(
-                        new Vector2((float)points[i - 1].X, (float)points[i - 1].Y),
-                        new Vector2((float)points[i].X, (float)points[i].Y),
-                        0.7f, new Color(0.5f, 0.85f, 1f, 0.8f));
+                    bounds.Encapsulate(LapPoint(lap, i / 256.0));
+                }
+            }
+            else if (_flow.ShowPrediction && _flow.Screen == FlowScreen.Flight && ship.Tick > 0 && !ship.Stopped)
+            {
+                var previous = position;
+                foreach (var point in ship.Predict(60 * 90, 15))
+                {
+                    var next = new Vector2((float)point.X, (float)point.Y);
+                    bounds.Encapsulate(next);
+                    builder.Line(previous, next, 1f, new Color(0.5f, 0.85f, 1f, 0.8f));
+
+                    previous = next;
                 }
             }
 
-            DrawShip(builder, _flow.Ship);
-            var shipX = _flow.Ship.X / (float)Spacecraft.Scale;
-            var shipY = _flow.Ship.Y / (float)Spacecraft.Scale;
-            var radius = Mathf.Max(shipX * shipX + shipY * shipY, 1f);
-            view.orthographicSize = Mathf.Clamp(Mathf.Sqrt(radius) * 0.75f, 90f, 320f);
-            view.transform.position = new Vector3(shipX * 0.35f, shipY * 0.35f, -10f);
-            builder.Apply(ref _mesh, meshFilter, ref _material, meshRenderer, Application.isPlaying);
+            // 上部の計器と下部の操作案内の間に軌道を収める。脱出時は機体を追う。
+            var size = Mathf.Max(bounds.extents.y / 0.7f, bounds.extents.x / (view.aspect * 0.92f));
+            var center = lap == null && size > 550f ? position : (Vector2)bounds.center;
+            view.orthographicSize = lap == null ? Mathf.Min(size, 550f) : size;
+            view.transform.position = new Vector3(center.x, center.y + (view.orthographicSize * 0.12f), -10f);
+            var scale = Mathf.Max(1f, view.orthographicSize / 160f);
+            if (lap == null)
+            {
+                DrawShip(builder, ship, scale);
+            }
+            else
+            {
+                DrawLap(builder, lap, scale);
+            }
+
+            builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
             _hud?.Show(_flow);
         }
 
@@ -179,7 +201,7 @@ namespace Game.Unity
 
             _hud = new OrbitHud(root, item =>
             {
-                if (_flow != null && !Manual)
+                if (AcceptInput)
                 {
                     _flow.MenuClick(InputState.currentTime, item);
                 }
@@ -267,7 +289,7 @@ namespace Game.Unity
             DrawStars(builder);
             DrawPlanet(builder, settings.Rules.PlanetRadius);
             DrawShip(builder, new Spacecraft(settings.Rules));
-            builder.Apply(ref _mesh, meshFilter, ref _material, meshRenderer, false);
+            builder.Apply(ref _mesh, meshFilter, meshRenderer, false);
         }
 
         private static void DrawStars(MeshBuilder builder)
@@ -276,9 +298,9 @@ namespace Game.Unity
             for (var i = 0; i < 220; i++)
             {
                 state = (state * 1664525u) + 1013904223u;
-                var x = ((state >> 9) / 8388608f - 1f) * 420f;
+                var x = ((state >> 9) / 4194304f - 1f) * 420f;
                 state = (state * 1664525u) + 1013904223u;
-                var y = ((state >> 9) / 8388608f - 1f) * 420f;
+                var y = ((state >> 9) / 4194304f - 1f) * 420f;
                 if (x * x + y * y < 110f * 110f)
                 {
                     continue;
@@ -307,19 +329,49 @@ namespace Game.Unity
             builder.Quad(-3f, radius, 6f, 1.2f, new Color(0.8f, 0.8f, 0.85f));
         }
 
-        private static void DrawShip(MeshBuilder builder, Spacecraft ship)
+        private static Vector2 LapPoint(VictoryLap lap, double phase)
+        {
+            var point = lap.Point(phase);
+            return new Vector2((float)point.X, (float)point.Y);
+        }
+
+        private static void DrawLap(MeshBuilder builder, VictoryLap lap, float scale)
+        {
+            var position = LapPoint(lap, lap.Phase);
+            var previous = position;
+            var gold = new Color(1f, 0.72f, 0.19f);
+            for (var i = 1; i <= 256; i++)
+            {
+                var phase = lap.Phase - (i / 256.0);
+                var next = LapPoint(lap, phase);
+                var trail = Mathf.Max(0, 1f - (i / 48f));
+                var line = lap.Complete || phase >= 0 ? gold : new Color(0.35f, 0.6f, 0.85f);
+                builder.Line(previous, next, scale * (0.8f + (2f * trail)), Color.Lerp(line, Color.white, trail));
+                previous = next;
+            }
+
+            var direction = (LapPoint(lap, lap.Phase + 0.001) - LapPoint(lap, lap.Phase - 0.001)).normalized;
+            DrawTriangleShip(builder, position, direction * (scale * 1.4f), false);
+        }
+
+        private static void DrawShip(MeshBuilder builder, Spacecraft ship, float scale = 1f)
         {
             var center = new Vector2(
                 ship.X / (float)Spacecraft.Scale, ship.Y / (float)Spacecraft.Scale);
             var angle = ship.Heading / 65536f * 2 * Mathf.PI;
-            var forward = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            var forward = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * scale;
+            DrawTriangleShip(builder, center, forward, ship.Thrusting && !ship.Stopped);
+        }
+
+        private static void DrawTriangleShip(MeshBuilder builder, Vector2 center, Vector2 forward, bool thrusting)
+        {
             var side = new Vector2(-forward.y, forward.x);
             builder.Triangle(
                 center + (forward * 4f),
                 center - (forward * 3f) + (side * 2.2f),
                 center - (forward * 3f) - (side * 2.2f),
                 new Color(0.95f, 0.9f, 0.85f));
-            if (ship.Thrusting)
+            if (thrusting)
             {
                 builder.Triangle(
                     center - (forward * 3f) + (side * 1.4f),
@@ -336,7 +388,7 @@ namespace Game.Unity
                 return;
             }
 
-            audioSource.volume = settings.Volume;
+            audioSource.volume = settings.Volume * 0.1f;
             audioSource.pitch = flowEvent switch
             {
                 FlowEvent.Goal => 1.6f,
@@ -374,18 +426,6 @@ namespace Game.Unity
                 else
                 {
                     DestroyImmediate(_mesh);
-                }
-            }
-
-            if (_material != null)
-            {
-                if (Application.isPlaying)
-                {
-                    Destroy(_material);
-                }
-                else
-                {
-                    DestroyImmediate(_material);
                 }
             }
         }
@@ -444,7 +484,7 @@ namespace Game.Unity
             }
 
             public void Apply(
-                ref Mesh mesh, MeshFilter filter, ref Material material,
+                ref Mesh mesh, MeshFilter filter,
                 MeshRenderer renderer, bool playing)
             {
                 if (mesh == null)
@@ -462,19 +502,10 @@ namespace Game.Unity
                 mesh.SetTriangles(_indices, 0);
                 mesh.RecalculateBounds();
                 filter.sharedMesh = mesh;
-                if (material == null)
-                {
-                    material = new Material(Shader.Find("Universal Render Pipeline/Unlit"))
-                    {
-                        color = Color.white,
-                    };
-                    if (!playing)
-                    {
-                        material.hideFlags = HideFlags.DontSave;
-                    }
-
-                    renderer.sharedMaterial = material;
-                }
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_RendererColor", Color.white);
+                block.SetVector("_Flip", Vector4.one);
+                renderer.SetPropertyBlock(block);
             }
         }
     }

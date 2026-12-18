@@ -12,7 +12,7 @@ namespace Game.Core.Tests
             return Spacecraft.Restore(
                 config, 0, (long)(radius * Spacecraft.Scale),
                 (long)(speed * Spacecraft.Scale), 0, 0,
-                (long)config.FuelDeltaV * Spacecraft.Scale, 0);
+                (long)config.FuelDeltaV * Spacecraft.Scale, 1);
         }
 
         [Test]
@@ -31,6 +31,51 @@ namespace Game.Core.Tests
             // 5 分（約 10 周）で相対誤差 0.1% 未満。
             Assert.That(maxDrift, Is.LessThan(Math.Abs(initial) * 0.001));
             Assert.That(ship.Altitude, Is.EqualTo(50).Within(1));
+        }
+
+        [Test]
+        public void EccentricOrbitStaysWithinEnergyBudget()
+        {
+            var config = new OrbitConfig();
+            var speed = Math.Sqrt(config.Mu * ((2.0 / 120) - (1.0 / 270)));
+            var ship = Spacecraft.Restore(config, 0, 120L * Spacecraft.Scale,
+                (long)(speed * Spacecraft.Scale), 0, 0, 0, 1);
+            var initial = ship.SpecificEnergy();
+            var maxDrift = 0.0;
+            for (var i = 0; i < 60 * 300; i++)
+            {
+                ship.Step(default);
+                maxDrift = Math.Max(maxDrift, Math.Abs(ship.SpecificEnergy() - initial));
+            }
+
+            Assert.That(ship.Stopped, Is.False);
+            Assert.That(maxDrift, Is.LessThan(Math.Abs(initial) * 0.001));
+        }
+
+        [Test]
+        public void GravityDoesNotReverseAcrossDirectionsAndScales()
+        {
+            uint seed = 95;
+            double Sample()
+            {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                return seed / (double)uint.MaxValue;
+            }
+
+            var config = new OrbitConfig { Mu = 10000000, PlanetRadius = 10 };
+            for (var i = 0; i < 1024; i++)
+            {
+                var radius = 10.01 * Math.Pow(99000, Sample()) * Spacecraft.Scale;
+                var angle = Sample() * Math.PI * 2;
+                var x = (long)(radius * Math.Cos(angle));
+                var y = (long)(radius * Math.Sin(angle));
+                var ship = Spacecraft.Restore(config, x, y, 0, 0, 0, 0, 1);
+                var gravity = ship.Gravity();
+                Assert.That(((double)x * gravity.Ax) + ((double)y * gravity.Ay), Is.LessThan(0));
+                ship.Step(default);
+            }
         }
 
         [Test]
@@ -118,6 +163,116 @@ namespace Game.Core.Tests
             Assert.That(Missions.Satisfied(1, new OrbitalElements(30, 200, 0.3, 60)), Is.True);
             Assert.That(Missions.Satisfied(2, new OrbitalElements(100, 110, 0.02, 40)), Is.True);
             Assert.That(Missions.Satisfied(2, new OrbitalElements(100, 150, 0.2, 40)), Is.False);
+        }
+
+        [Test]
+        public void EachTargetTracksItsOwnBoundary()
+        {
+            var low = Missions.Evaluate(0, new OrbitalElements(19.99, 90, 0.2, 30));
+            Assert.That(low.Periapsis, Is.False);
+            Assert.That(low.Apoapsis, Is.True);
+            Assert.That(low.Eccentricity, Is.Null);
+            var high = Missions.Evaluate(1, new OrbitalElements(20, 149.99, 0.2, 30));
+            Assert.That(high.Periapsis, Is.True);
+            Assert.That(high.Apoapsis, Is.False);
+            Assert.That(Missions.Evaluate(1, new OrbitalElements(-100, double.PositiveInfinity, 2, 0)).Apoapsis, Is.False);
+            var circular = Missions.Evaluate(2, new OrbitalElements(80, 170, 0.05, 30));
+            Assert.That(circular.Eccentricity, Is.True);
+            Assert.That(Missions.Evaluate(2, new OrbitalElements(80, 170, 0.05001, 30)).Eccentricity, Is.False);
+        }
+
+        [TestCase(2896)]
+        [TestCase(2897)]
+        [TestCase(3000)]
+        [TestCase(4096)]
+        [TestCase(6000)]
+        public void GravityAlwaysPointsInward(int radius)
+        {
+            var config = new OrbitConfig();
+            var distance = (long)radius * Spacecraft.Scale;
+            var ship = Spacecraft.Restore(config, distance, 0, 0, 0, 0, 0, 1);
+            var gravity = ship.Gravity();
+            Assert.That(gravity.Ax, Is.LessThan(0));
+            Assert.That(gravity.Ay, Is.Zero);
+            Assert.That(gravity.Ax / (double)Spacecraft.Scale,
+                Is.EqualTo(-config.Mu / (double)radius / radius).Within(1.0 / Spacecraft.Scale));
+        }
+
+        [Test]
+        public void VerticalEscapePredictionSurvivesFormerOverflowRange()
+        {
+            var ship = new Spacecraft(new OrbitConfig());
+            for (var i = 0; i < 600; i++)
+            {
+                ship.Step(new FlightIntent(0, 1000, true));
+            }
+
+            Assert.That(ship.Fuel, Is.Zero);
+            var predicted = ship.Predict(5400, 1);
+            Assert.That(predicted.Count, Is.EqualTo(5400));
+            for (var i = 0; i < predicted.Count; i++)
+            {
+                var before = ship.Vy;
+                ship.Step(default);
+                Assert.That(ship.Vy, Is.LessThanOrEqualTo(before));
+                Assert.That(predicted[i].Y, Is.EqualTo(ship.Y / (double)Spacecraft.Scale));
+            }
+
+            Assert.That(ship.Radius(), Is.GreaterThan(4096));
+        }
+
+        [TestCase(1000, 1000)]
+        [TestCase(10000000, 10)]
+        public void ExtremeSettingsRemainAttractive(int mu, int radius)
+        {
+            var config = new OrbitConfig { Mu = mu, PlanetRadius = radius, MaxThrustAccel = 200, FuelDeltaV = 10000 };
+            var ship = Spacecraft.Restore(config, 0, (long)radius * Spacecraft.Scale, 0, 0, 0, 0, 1);
+            Assert.That(ship.Gravity().Ay, Is.LessThan(0));
+            ship.Step(default);
+            Assert.That(ship.Vy, Is.LessThan(0));
+            var edge = Spacecraft.Restore(config, (long)Spacecraft.MaxRadius * Spacecraft.Scale, 0,
+                (long)Spacecraft.MaxSpeed * Spacecraft.Scale, 0, 0, 0, 1);
+            Assert.That(edge.Predict(5400, 1).Count, Is.EqualTo(1));
+            edge.Step(default);
+            Assert.That(edge.LimitReached, Is.True);
+            Assert.That(edge.Clone().Hash(), Is.EqualTo(edge.Hash()));
+        }
+
+        [TestCase(long.MinValue)]
+        [TestCase(long.MaxValue)]
+        public void RestoreRejectsInvalidState(long value)
+        {
+            var config = new OrbitConfig();
+            const long y = 101L * Spacecraft.Scale;
+            Assert.Throws<ArgumentOutOfRangeException>(() => Spacecraft.Restore(config, value, y, 0, 0, 0, 0, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Spacecraft.Restore(config, 0, value, 0, 0, 0, 0, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Spacecraft.Restore(config, 0, y, value, 0, 0, 0, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Spacecraft.Restore(config, 0, y, 0, value, 0, 0, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Spacecraft.Restore(config, 0, y, 0, 0, 0, 0, value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Spacecraft.Restore(config, 0, y, 0, 0, 0, 0, 0));
+        }
+
+        [TestCase(2)]
+        [TestCase(4)]
+        [TestCase(10)]
+        public void RejectsUnimplementedMissionCount(int count)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new OrbitConfig { MissionCount = count }.Validate());
+        }
+
+        [Test]
+        public void ClonePreservesThrustAndCrash()
+        {
+            var ship = new Spacecraft(new OrbitConfig());
+            ship.Step(new FlightIntent(0, 1000, true));
+            Assert.That(ship.Clone().Thrusting, Is.True);
+            for (var i = 0; i < 100; i++)
+            {
+                ship.Step(default);
+            }
+
+            Assert.That(ship.Clone().Crashed, Is.True);
+            Assert.That(ship.Clone().Hash(), Is.EqualTo(ship.Hash()));
         }
 
         [Test]

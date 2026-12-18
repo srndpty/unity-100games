@@ -11,6 +11,7 @@ namespace Game.App
     public sealed class Pilot
     {
         private readonly OrbitFlow _flow;
+        private int _verified;
         private readonly List<string> _failures = new();
         private readonly HashSet<FlowKey> _held = new();
 
@@ -43,8 +44,36 @@ namespace Game.App
             }
         }
 
+        private void VerifySave()
+        {
+            var final = _flow.AllCleared;
+            var current = _flow.RecordAt(_flow.Mission);
+            Expect(current != null && current.SameState(_flow.Ship), "達成時の機体と記録が違う");
+            var expectedMission = final ? Missions.Count - 1 : _flow.Mission + 1;
+            var expectedShip = final ? _flow.Ship : new Spacecraft(_flow.Config);
+            var resumed = new OrbitFlow(_flow.Config, new FlowSettings(), _flow.Store);
+            Expect(!_flow.SaveFailed && resumed.HasSave, "達成時に保存できなかった");
+            resumed.Start(0);
+            resumed.Key(0.001, FlowKey.Confirm, true);
+            resumed.StepOneTick();
+            Expect(resumed.Screen == (final ? FlowScreen.Result : FlowScreen.Flight), "保存後の再開画面が違う");
+            Expect(resumed.Mission == expectedMission, "保存したミッション番号が違う");
+            Expect(resumed.TotalFlightTicks == _flow.TotalFlightTicks, "合計飛行時間が違う");
+            Expect(expectedShip.SameState(resumed.Ship), "再開する機体が違う");
+            for (var i = 0; i < Missions.Count; i++)
+            {
+                var saved = resumed.RecordAt(i);
+                var expected = _flow.RecordAt(i);
+                Expect(expected == null ? saved == null : saved != null && expected.SameState(saved),
+                    $"ミッション {i + 1} の保存記録が違う");
+            }
+        }
+
         public bool Finish()
         {
+            Expect(Done && _flow.Screen == FlowScreen.Result, "結果画面に到達していない");
+            Expect(_verified == Missions.Count, "全ミッションの保存を確認していない");
+            VerifySave();
             if (!_flow.AllCleared)
             {
                 _failures.Add("全ミッションを達成していない");
@@ -64,6 +93,27 @@ namespace Game.App
                 case FlowScreen.Flight:
                     FlyTick();
                     break;
+                case FlowScreen.Victory:
+                    if (_verified == _flow.Mission)
+                    {
+                        VerifySave();
+                        _verified++;
+                    }
+
+                    SetHeld(FlowKey.Left, false);
+                    SetHeld(FlowKey.Right, false);
+                    SetHeld(FlowKey.ThrottleUp, false);
+                    SetHeld(FlowKey.ThrottleDown, false);
+                    if (_flow.Lap!.Complete)
+                    {
+                        Tap(FlowKey.Confirm);
+                    }
+                    else
+                    {
+                        _flow.StepOneTick();
+                    }
+
+                    break;
                 case FlowScreen.Result:
                     Done = true;
                     break;
@@ -76,7 +126,7 @@ namespace Game.App
         private void FlyTick()
         {
             var ship = _flow.Ship;
-            if (ship.Crashed)
+            if (ship.Stopped)
             {
                 _failures.Add($"ミッション {_flow.Mission + 1} で衝突");
                 Done = true;

@@ -11,11 +11,13 @@ namespace Game.Unity
         [SerializeField] private OrbitConfig rules = new();
         [SerializeField, Range(0, 1)] private float volume = 0.5f;
 
+        [SerializeField, Range(1, 30)] private int lapSeconds = 4;
+
         public OrbitConfig Rules => rules.Copy();
 
         public float Volume => volume;
 
-        public FlowSettings Flow => new();
+        public FlowSettings Flow => new() { LapTicks = lapSeconds * 60 };
 
         public void Validate()
         {

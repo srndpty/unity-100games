@@ -19,15 +19,17 @@ namespace Game.App
 
         public static string[] PauseItems => new[] { "つづける", "保存する", "保存してタイトルへ" };
 
+        public static string[] UnsavedItems => new[] { "保存を再試行", "未保存の記録を破棄してタイトルへ" };
+
         public static string[] ResultItems => new[] { "もう一度", "タイトルへ" };
 
         public static string HowToBody(OrbitConfig config)
         {
             var lines = new System.Collections.Generic.List<string>
             {
-                "地表から打ち上げ、指定の軌道に入れてください。大気はありません。",
+                "Space で発進し、指定の軌道に入れてください。大気はありません。",
                 "真上へ進むだけでは落ちます。高度を稼いだら横へ倒して速度を稼ぐのが鍵です。",
-                "予測線と近点・遠点を見ながら噴射を調整してください。",
+                "条件を満たした数値は緑色の「OK」に変わります。予測線を見ながら噴射を調整してください。",
                 "",
             };
             for (var i = 0; i < config.MissionCount; i++)
@@ -37,30 +39,17 @@ namespace Game.App
 
             lines.Add("");
             lines.Add(FlightGuide);
-            lines.Add("条件を満たした状態をしばらく維持すると達成です。保存は1スロット。");
+            lines.Add("条件を満たした状態を5 秒間維持すると達成です。自動で 1 周したら Enter で進みます。");
             return string.Join("\n", lines);
         }
 
-        public static string MissionLine(int mission, bool cleared) =>
-            $"ミッション {mission + 1}: {Missions.Name(mission)}　{Missions.Condition(mission)}" +
-            (cleared ? "　達成済み" : string.Empty);
+        public static string MissionLine(int mission) =>
+            $"ミッション {mission + 1}  {Missions.Name(mission)}　{Missions.Condition(mission)}";
 
-        public static string ElementsLine(Spacecraft ship)
+        public static string FlightTime(long ticks)
         {
-            var elements = ship.Elements();
-            return $"高度 {ship.Altitude:F0}　速度 {ship.Speed:F1}　" +
-                $"近点 {elements.PeriapsisAlt:F0}　遠点 {elements.ApoapsisAlt:F0}　" +
-                $"離心率 {elements.Eccentricity:F3}　燃料 {ship.Fuel / (double)Spacecraft.Scale:F0}";
-        }
-
-        public static string[] ResultLines(int totalTicks)
-        {
-            var seconds = totalTicks / 60;
-            return new[]
-            {
-                "すべてのミッションを達成しました。",
-                $"飛行時間の合計 {seconds / 60}:{seconds % 60:D2}",
-            };
+            var seconds = ticks / 60;
+            return $"{seconds / 60}:{seconds % 60:D2}";
         }
     }
 }

@@ -10,6 +10,7 @@ namespace Game.App
         Title,
         HowTo,
         Flight,
+        Victory,
         Paused,
         Result,
     }
@@ -59,7 +60,7 @@ namespace Game.App
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
-        private bool[] _cleared;
+        private Spacecraft?[] _records;
         private double _startTime;
         private long _tick;
         private int _screenVersion;
@@ -75,7 +76,7 @@ namespace Game.App
             _config = config.Copy();
             _settings = settings.Copy();
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            _cleared = new bool[config.MissionCount];
+            _records = new Spacecraft?[config.MissionCount];
             Ship = new Spacecraft(config);
             HasSave = store.TryRead(out _, out _) == SaveReadStatus.Loaded;
         }
@@ -96,6 +97,10 @@ namespace Game.App
 
         public bool ShowPrediction { get; private set; } = true;
 
+        internal ISaveStore Store => _store;
+
+        public bool SaveFailed { get; private set; }
+
         public bool HasSave { get; private set; }
 
         public string? Notice { get; private set; }
@@ -104,34 +109,26 @@ namespace Game.App
 
         public int TotalFlightTicks { get; private set; }
 
+        public VictoryLap? Lap { get; private set; }
+
         public int HoldCount => _holdCount;
 
         public OrbitConfig Config => _config.Copy();
 
-        public bool IsCleared(int mission) => _cleared[mission];
+        public int MissionCount => _records.Length;
 
-        public bool AllCleared
-        {
-            get
-            {
-                foreach (var cleared in _cleared)
-                {
-                    if (!cleared)
-                    {
-                        return false;
-                    }
-                }
+        public Spacecraft? RecordAt(int mission) => _records[mission]?.Clone();
 
-                return true;
-            }
-        }
+        private int NextMission => Array.IndexOf(_records, null);
+
+        public bool AllCleared => NextMission < 0;
 
         public string[] CurrentItems => Screen switch
         {
             FlowScreen.Title => Texts.TitleItems(HasSave),
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.Result => Texts.ResultItems,
+            FlowScreen.Result => SaveFailed ? Texts.UnsavedItems : Texts.ResultItems,
             _ => Array.Empty<string>(),
         };
 
@@ -187,19 +184,36 @@ namespace Game.App
 
         public void Advance(double now)
         {
-            var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
-            var steps = 0;
-            while (_tick < target && steps < _settings.MaxTicksPerFrame)
+            var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
+            if (due > _settings.MaxTicksPerFrame)
             {
-                StepOneTick();
-                steps++;
+                _startTime += (due - _settings.MaxTicksPerFrame) / (double)_settings.TickRate;
+                var until = TimeOf(_tick);
+                while (_queue.Count > 0 && _queue[0].Time < until)
+                {
+                    var input = _queue[0];
+                    _queue.RemoveAt(0);
+                    if (input.Kind == InputKind.Key)
+                    {
+                        if (input.Down)
+                        {
+                            var id = (input.Key, input.Source);
+                            _held.Add(id);
+                            _stale.Add(id);
+                        }
+                        else
+                        {
+                            Apply(input);
+                        }
+                    }
+                }
+
+                due = _settings.MaxTicksPerFrame;
             }
 
-            if (_tick < target)
+            for (var i = 0; i < due; i++)
             {
-                var skip = target - _tick;
-                _tick = target;
-                _startTime += skip / (double)_settings.TickRate;
+                StepOneTick();
             }
         }
 
@@ -225,15 +239,36 @@ namespace Game.App
                     ThrottlePermille = Math.Max(0, ThrottlePermille - 20);
                 }
 
+                if (Ship.Stopped || (Ship.Tick == 0 && (!ThrustOn || ThrottlePermille == 0)))
+                {
+                    _tick++;
+                    return;
+                }
+
                 var turn = (IsHeld(FlowKey.Left) ? 1 : 0) - (IsHeld(FlowKey.Right) ? 1 : 0);
-                for (var i = 0; i < Warp && Screen == FlowScreen.Flight; i++)
+                for (var i = 0; i < Warp && TotalFlightTicks < int.MaxValue && !Ship.Stopped && Screen == FlowScreen.Flight; i++)
                 {
                     Ship.Step(new FlightIntent(turn, ThrottlePermille, ThrustOn));
                     TotalFlightTicks++;
                     CheckMission();
                 }
+
+                if (TotalFlightTicks == int.MaxValue && Screen == FlowScreen.Flight)
+                {
+                    Notice = "飛行時間の上限です。保存してタイトルへ戻り、最初から開始してください。";
+                }
             }
-            else if (Screen != FlowScreen.Flight)
+            else if (Screen == FlowScreen.Victory)
+            {
+                var lap = Lap!;
+                var wasComplete = lap.Complete;
+                lap.Advance();
+                if (!wasComplete && lap.Complete)
+                {
+                    _events.Add(FlowEvent.Goal);
+                }
+            }
+            else
             {
                 MenuRepeat();
             }
@@ -250,14 +285,19 @@ namespace Game.App
 
         public bool SaveNow()
         {
+            var next = Screen == FlowScreen.Victory && !AllCleared;
+            var checkpoint = Ship.Stopped || next ? new Spacecraft(_config) : Ship;
+            var mission = next ? NextMission : Mission;
             if (!_store.TryWrite(
-                    SaveCodec.Encode(_config, _cleared, Mission, Ship), out var failure))
+                    SaveCodec.Encode(_config, _records, mission, checkpoint, TotalFlightTicks), out var failure))
             {
+                SaveFailed = true;
                 Notice = $"保存できませんでした：{failure}";
                 _events.Add(FlowEvent.SaveFailed);
                 return false;
             }
 
+            SaveFailed = false;
             HasSave = true;
             _events.Add(FlowEvent.Saved);
             return true;
@@ -265,10 +305,10 @@ namespace Game.App
 
         private void CheckMission()
         {
-            if (Ship.Crashed)
+            if (Ship.Stopped)
             {
                 _events.Add(FlowEvent.Crash);
-                Notice = "地表に衝突しました。R でリトライ。";
+                Notice = Ship.Crashed ? "地表に衝突しました。R でリトライ。" : "飛行範囲外です。R でリトライ。";
                 ThrustOn = false;
                 return;
             }
@@ -278,27 +318,12 @@ namespace Game.App
                 _holdCount++;
                 if (_holdCount >= HoldTicks)
                 {
-                    _cleared[Mission] = true;
-                    _events.Add(FlowEvent.Goal);
+                    _records[Mission] = Ship.Clone();
+                    ThrustOn = false;
+                    Notice = null;
+                    Lap = new VictoryLap(Ship, _settings.LapTicks);
+                    SetScreen(FlowScreen.Victory);
                     SaveNow();
-                    if (AllCleared)
-                    {
-                        SetScreen(FlowScreen.Result);
-                        return;
-                    }
-
-                    for (var i = 1; i <= _config.MissionCount; i++)
-                    {
-                        var next = (Mission + i) % _config.MissionCount;
-                        if (!_cleared[next])
-                        {
-                            Mission = next;
-                            break;
-                        }
-                    }
-
-                    ResetShip();
-                    Notice = "ミッション達成！次のミッションへ。";
                 }
             }
             else
@@ -368,12 +393,37 @@ namespace Game.App
                 return;
             }
 
+            if (Screen == FlowScreen.Victory)
+            {
+                if (input.Key == FlowKey.Confirm && Lap!.Complete)
+                {
+                    Lap = null;
+                    if (AllCleared)
+                    {
+                        SetScreen(FlowScreen.Result);
+                    }
+                    else
+                    {
+                        Mission = NextMission;
+                        ResetShip();
+                        SetScreen(FlowScreen.Flight);
+                    }
+                }
+
+                return;
+            }
+
             if (Screen == FlowScreen.Flight)
             {
                 switch (input.Key)
                 {
                     case FlowKey.ThrustToggle:
-                        ThrustOn = !ThrustOn;
+                        ThrustOn = !Ship.Stopped && !ThrustOn;
+                        if (ThrustOn && Ship.Tick == 0)
+                        {
+                            Notice = null;
+                        }
+
                         break;
                     case FlowKey.Warp1:
                         Warp = 1;
@@ -388,6 +438,7 @@ namespace Game.App
                         ShowPrediction = !ShowPrediction;
                         break;
                     case FlowKey.Retry:
+                        BeginInputEpoch();
                         ResetShip();
                         Notice = null;
                         break;
@@ -508,6 +559,26 @@ namespace Game.App
 
                     break;
                 case FlowScreen.Result:
+                    if (SaveFailed)
+                    {
+                        if (Cursor == 0)
+                        {
+                            if (SaveNow())
+                            {
+                                Notice = "全ミッションの記録を保存しました。";
+                                BeginInputEpoch();
+                            }
+                        }
+                        else
+                        {
+                            SaveFailed = false;
+                            Notice = "今回の記録は保存されていません。";
+                            SetScreen(FlowScreen.Title);
+                        }
+
+                        break;
+                    }
+
                     if (Cursor == 0)
                     {
                         NewWorld();
@@ -523,8 +594,9 @@ namespace Game.App
 
         private void NewWorld()
         {
-            _cleared = new bool[_config.MissionCount];
+            _records = new Spacecraft?[_config.MissionCount];
             Mission = 0;
+            SaveFailed = false;
             TotalFlightTicks = 0;
             Notice = null;
             ResetShip();
@@ -544,15 +616,20 @@ namespace Game.App
             }
 
             if (!SaveCodec.TryDecode(
-                    content, _config, out var cleared, out var mission, out var ship, out var reason))
+                    content, _config, out var records, out var mission, out var ship, out var flightTicks, out var reason))
             {
                 Notice = $"セーブデータを読めません：{reason}";
                 return;
             }
 
-            _cleared = cleared!;
+            SaveFailed = false;
+            _records = records!;
             Mission = mission;
             Ship = ship!;
+            TotalFlightTicks = flightTicks;
+            Warp = 1;
+            ThrustOn = false;
+            ThrottlePermille = 1000;
             _holdCount = 0;
             Notice = null;
             _events.Add(FlowEvent.Loaded);
@@ -563,6 +640,11 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = 0;
+            BeginInputEpoch();
+        }
+
+        private void BeginInputEpoch()
+        {
             _screenVersion++;
             _stale.Clear();
             foreach (var id in _held)

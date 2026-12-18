@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace Game.Unity.Tests
@@ -23,7 +24,7 @@ namespace Game.Unity.Tests
             var game = Find();
             var store = new MemorySaveStore();
             game.ReinitializeForCaptureOrTests(store);
-            var pilot = new Pilot(game.Flow, store);
+            var pilot = new Pilot(game.Flow);
             var guard = 0;
             while (!pilot.Done)
             {
@@ -39,6 +40,69 @@ namespace Game.Unity.Tests
             game.Render();
             Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(game.Hud.Results.childCount, Is.EqualTo(4));
+            for (var i = 0; i < 3; i++)
+            {
+                var row = game.Hud.Results[i + 1];
+                var elements = game.Flow.RecordAt(i).Elements();
+                Assert.That(((Label)row[3]).text, Is.EqualTo($"{elements.Eccentricity:F4}"));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TargetColorReturnsToNormalWhenOrbitChanges()
+        {
+            yield return Load();
+            var hud = Find().Hud;
+            var root = hud.Results.panel.visualTree;
+            var ecc = root.Q<Label>("ecc");
+            var peri = root.Q<Label>("peri");
+            hud.ShowTargets(2, new OrbitalElements(90, 100, 0.04, 30));
+            Assert.That(ecc.ClassListContains("met"), Is.True);
+            Assert.That(peri.ClassListContains("met"), Is.True);
+            hud.ShowTargets(2, new OrbitalElements(90, 120, 0.07, 30));
+            Assert.That(ecc.ClassListContains("met"), Is.False);
+            Assert.That(ecc.text, Does.Not.Contain("OK"));
+            Assert.That(peri.ClassListContains("met"), Is.True);
+            hud.ShowTargets(0, new OrbitalElements(90, 100, 0.04, 30));
+            Assert.That(peri.ClassListContains("met"), Is.False);
+            Assert.That(ecc.ClassListContains("met"), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator HudReportsActualThrustAndFuelExhaustion()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            var root = game.Hud.Results.panel.visualTree;
+            var elements = root.Q<Label>("elements");
+            Tap(game, FlowKey.Confirm);
+            Tap(game, FlowKey.ThrustToggle);
+            game.Render();
+            Assert.That(elements.text, Does.Contain("噴射中"));
+            var flow = game.Flow;
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.ThrottleDown, true);
+            for (var i = 0; i < 50; i++)
+            {
+                flow.StepOneTick();
+            }
+
+            game.Render();
+            Assert.That(flow.ThrustOn, Is.True);
+            Assert.That(elements.text, Does.Not.Contain("噴射中"));
+            Tap(game, FlowKey.Retry);
+            Tap(game, FlowKey.ThrustToggle);
+            Tap(game, FlowKey.Prediction);
+            for (var i = 0; i < 600; i++)
+            {
+                flow.StepOneTick();
+            }
+
+            game.Render();
+            Assert.That(flow.Ship.Fuel, Is.Zero);
+            Assert.That(elements.text, Does.Not.Contain("噴射中"));
+            Assert.That(root.Q<Label>("notice").text, Does.Contain("燃料切れ"));
         }
 
         [UnityTest]
@@ -48,6 +112,7 @@ namespace Game.Unity.Tests
             yield return Load();
             var game = Find(manual: false);
             game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            game.Flow.Start(InputState.currentTime);
             game.Manual = false;
             game.OnApplicationFocus(true);
             yield return null;
@@ -58,132 +123,48 @@ namespace Game.Unity.Tests
             yield return keyboard.Tap(Key.Space);
             yield return WaitFor(() => game.Flow.ThrustOn);
             Assert.That(game.Flow.ThrustOn, Is.True, "Space で推力");
+            yield return keyboard.Tap(Key.P);
+            yield return WaitFor(() => !game.Flow.ShowPrediction);
+            Assert.That(game.Flow.ShowPrediction, Is.False);
+            game.OnApplicationFocus(false);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Flight);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Flight));
         }
 
-        /// <summary>画面下のパレットの札をマウスで押すと部品が切り替わり、セルを押すとその部品が置かれる。</summary>
         [UnityTest]
-        public IEnumerator PaletteClickSelectsPartWithRealMouse()
+        public IEnumerator MenuClickStartsFlight()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                yield return Load();
-                var game = Find(manual: false);
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-                game.Manual = false;
-                game.OnApplicationFocus(true);
-                yield return null;
-                yield return null;
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit));
-                yield return null;
-
-                foreach (var part in new[] { Part.Balloon, Part.Propeller, Part.Core, Part.Iron })
-                {
-                    var slot = game.Hud.ScreenCenterOf(part);
-                    Assert.That(game.Hud.PartAt(slot), Is.EqualTo(part), "札の中心はその部品");
-                    yield return Click(mouse, slot);
-                    yield return WaitFor(() => game.Flow.Selected == part);
-                    Assert.That(game.Flow.Selected, Is.EqualTo(part), $"{part} の札で選ぶ");
-                }
-
-                var cell = game.ScreenOfCell(10, 6);
-                Assert.That(game.Hud.PartAt(cell), Is.EqualTo(Part.Empty), "セルの上はパレットではない");
-                yield return Click(mouse, cell);
-                yield return WaitFor(() => game.Flow.Machine.At(10, 6) == Part.Iron);
-                Assert.That(game.Flow.Machine.At(10, 6), Is.EqualTo(Part.Iron), "選んだ部品がセルに置かれる");
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-            }
-        }
-
-        /// <summary>
-        /// 一時停止の画面で、ウィンドウを選び直すクリックが「つづける」の上でも再開しない。
-        /// フォーカスの通知が先・押下が先の両方の順序で確かめ、その後の押下は効くことも確かめる。
-        /// </summary>
-        [UnityTest]
-        public IEnumerator MenuClickThatRefocusesTheWindowIsIgnored()
-        {
-            using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                yield return Load();
-                var game = Find(manual: false);
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-                game.Manual = false;
-                game.OnApplicationFocus(true);
-                yield return null;
-                yield return null;
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
-                yield return keyboard.Tap(Key.Escape);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
-                yield return null;
-                yield return null;
-                var resume = game.Hud.ScreenCenterOfItem(0);
-                Assert.That(game.Hud.MenuItemAt(resume), Is.EqualTo(0), "「つづける」の中心");
-
-                // フォーカスの通知が先：同じフレームの押下は捨てる。
-                game.OnApplicationFocus(false);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume }.WithButton(MouseButton.Left));
-                game.OnApplicationFocus(true);
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
-                for (var i = 0; i < 10; i++)
-                {
-                    yield return null;
-                }
-
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "通知が先：再開しない");
-
-                // 押下が先：フォーカスを失っている間の押下は捨て、その後の通知で効かせない。
-                game.OnApplicationFocus(false);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume }.WithButton(MouseButton.Left));
-                yield return null;
-                game.OnApplicationFocus(true);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
-                for (var i = 0; i < 10; i++)
-                {
-                    yield return null;
-                }
-
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "押下が先：再開しない");
-
-                // 落ち着いた後の押下は効く（同じ経路で押せることの確認）。
-                yield return Click(mouse, resume);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit), "「つづける」で再開する");
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-            }
-        }
-
-        /// <summary>音声の構成が変わったら、実行時に作った操作音を破棄して作り直す。</summary>
-        [UnityTest]
-        public IEnumerator AudioConfigurationChangeRebuildsTone()
-        {
             yield return Load();
             var game = Find();
-            var old = game.Tone;
-            Assert.That(old != null, Is.True, "消音中も音は作る");
-            var rebuilds = game.AudioRebuilds;
-            game.OnAudioConfigurationChanged(true);
-            yield return WaitFor(() => game.AudioRebuilds > rebuilds);
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            game.Flow.Start(InputState.currentTime);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
             yield return null;
-            Assert.That(game.AudioRebuilds, Is.EqualTo(rebuilds + 1), "1 回だけ作り直す");
-            Assert.That(old == null, Is.True, "前の音は破棄した");
-            Assert.That(game.Tone != null, Is.True);
-            Assert.That(game.Tone.samples, Is.EqualTo(4800));
+            yield return null;
+            var button = game.Hud.FirstItem;
+            var point = button.worldBound.center;
+            var pointer = new Event { type = EventType.MouseDown, mousePosition = point, button = 0 };
+            using (var down = PointerDownEvent.GetPooled(pointer))
+            {
+                button.SendEvent(down);
+            }
+
+            pointer.type = EventType.MouseUp;
+            using (var up = PointerUpEvent.GetPooled(pointer))
+            {
+                button.SendEvent(up);
+            }
+
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Flight);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Flight));
         }
 
         [UnityTest]
@@ -226,7 +207,7 @@ namespace Game.Unity.Tests
             Assert.That(block.GetVector("_Flip"), Is.EqualTo(Vector4.one), "_Flip が 0 だと潰れて消える");
             var colors = new System.Collections.Generic.List<Color>();
             renderer.GetComponent<MeshFilter>().sharedMesh.GetColors(colors);
-            Assert.That(colors, Has.Member(new Color(0.95f, 0.78f, 0.3f)), "コアの色が頂点カラーに出る");
+            Assert.That(colors, Has.Member(new Color(0.95f, 0.9f, 0.85f)), "機体の色が頂点カラーに出る");
         }
 
         private static void Tap(OrbitGame game, FlowKey key)
@@ -236,17 +217,6 @@ namespace Game.Unity.Tests
             flow.Key(time, key, true, (int)key + 1);
             flow.Key(time, key, false, (int)key + 1);
             flow.StepOneTick();
-        }
-
-        private static IEnumerator Click(Mouse mouse, Vector2 position)
-        {
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
-            yield return null;
-            InputSystem.QueueStateEvent(
-                mouse, new MouseState { position = position }.WithButton(MouseButton.Left));
-            yield return null;
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
-            yield return null;
         }
 
         private static IEnumerator Load()

@@ -9,7 +9,7 @@ namespace Game.Core
     [Serializable]
     public sealed class OrbitConfig
     {
-        public int MissionCount = 3;
+        public int MissionCount = Missions.Count;
 
         /// <summary>惑星半径。</summary>
         public int PlanetRadius = 100;
@@ -30,7 +30,7 @@ namespace Game.Core
 
         public void Validate()
         {
-            Check(MissionCount is >= 1 and <= 10, nameof(MissionCount));
+            Check(MissionCount == Missions.Count, nameof(MissionCount));
             Check(PlanetRadius is >= 10 and <= 1000, nameof(PlanetRadius));
             Check(Mu is >= 1000 and <= 10000000, nameof(Mu));
             Check(MaxThrustAccel is >= 1 and <= 200, nameof(MaxThrustAccel));
@@ -79,28 +79,38 @@ namespace Game.Core
 
     public static class Missions
     {
+        public const int Count = 3;
+
         public static string Name(int mission) => mission switch
         {
             0 => "低軌道投入",
             1 => "高軌道へ遷移",
-            _ => "円軌道化",
+            2 => "円軌道化",
+            _ => throw new ArgumentOutOfRangeException(nameof(mission)),
         };
 
         public static string Condition(int mission) => mission switch
         {
             0 => "近点高度 20〜80、遠点高度 20〜90",
             1 => "近点高度 20 以上、遠点高度 150 以上",
-            _ => "離心率 0.05 以下、高度 80〜170",
+            2 => "近点高度 80 以上、遠点高度 170 以下、離心率 0.05 以下",
+            _ => throw new ArgumentOutOfRangeException(nameof(mission)),
         };
 
-        public static bool Satisfied(int mission, OrbitalElements elements) => mission switch
+        public static (bool Periapsis, bool Apoapsis, bool? Eccentricity) Evaluate(
+            int mission, OrbitalElements elements) => mission switch
+            {
+                0 => (elements.PeriapsisAlt is >= 20 and <= 80, elements.ApoapsisAlt is >= 20 and <= 90, null),
+                1 => (elements.PeriapsisAlt >= 20, elements.ApoapsisAlt >= 150 && double.IsFinite(elements.ApoapsisAlt), null),
+                2 => (elements.PeriapsisAlt >= 80, elements.ApoapsisAlt <= 170, elements.Eccentricity <= 0.05),
+                _ => throw new ArgumentOutOfRangeException(nameof(mission)),
+            };
+
+        public static bool Satisfied(int mission, OrbitalElements elements)
         {
-            0 => elements.PeriapsisAlt is >= 20 and <= 80 &&
-                elements.ApoapsisAlt is >= 20 and <= 90,
-            1 => elements.PeriapsisAlt >= 20 && elements.ApoapsisAlt >= 150,
-            _ => elements.Eccentricity <= 0.05 &&
-                elements.PeriapsisAlt >= 80 && elements.ApoapsisAlt <= 170,
-        };
+            var status = Evaluate(mission, elements);
+            return status.Periapsis && status.Apoapsis && status.Eccentricity != false;
+        }
     }
 
     /// <summary>1 Tick の入力意図。</summary>
@@ -123,11 +133,15 @@ namespace Game.Core
 
     /// <summary>
     /// 二体問題の数値積分。状態は固定小数点（1048576 で 1）で持ち、
-    /// 速度 Verlet（シンプレクティック）で進めるのでエネルギー誤差が有界に収まる。
+    /// 速度 Verlet（シンプレクティック）で進め、誤差は軌道と時間を指定して計測する。
     /// </summary>
     public sealed class Spacecraft
     {
         public const int Scale = 1048576;
+        public const int MaxRadius = 1_000_000;
+        public const int MaxSpeed = 32768;
+        public const int MaxTicks = int.MaxValue;
+
         private const int TicksPerSecond = 60;
 
         private readonly OrbitConfig _config;
@@ -173,6 +187,10 @@ namespace Game.Core
         public long Tick { get; private set; }
 
         public bool Crashed { get; private set; }
+
+        public bool LimitReached { get; private set; }
+
+        public bool Stopped => Crashed || LimitReached;
 
         public bool Thrusting { get; private set; }
 
@@ -224,7 +242,7 @@ namespace Game.Core
 
         public void Step(FlightIntent intent)
         {
-            if (Crashed)
+            if (Stopped)
             {
                 return;
             }
@@ -251,9 +269,16 @@ namespace Game.Core
             for (var sub = 0; sub < 4; sub++)
             {
                 SubStep(thrustAccel);
-                if (Radius() < _config.PlanetRadius)
+                var radius = Radius();
+                if (radius < _config.PlanetRadius)
                 {
                     Crashed = true;
+                    return;
+                }
+
+                if (radius > MaxRadius || Speed > MaxSpeed || Tick >= MaxTicks)
+                {
+                    LimitReached = true;
                     return;
                 }
             }
@@ -283,7 +308,7 @@ namespace Game.Core
                     points.Add((ghost.X / (double)Scale, ghost.Y / (double)Scale));
                 }
 
-                if (ghost.Crashed)
+                if (ghost.Stopped)
                 {
                     break;
                 }
@@ -293,19 +318,53 @@ namespace Game.Core
         }
 
         public Spacecraft Clone() =>
-            new(_config, X, Y, Vx, Vy, Heading, Fuel, Tick) { Crashed = Crashed };
+            new(_config, X, Y, Vx, Vy, Heading, Fuel, Tick) { Crashed = Crashed, LimitReached = LimitReached, Thrusting = Thrusting };
 
         public static Spacecraft Restore(
             OrbitConfig config, long x, long y, long vx, long vy, int heading, long fuel, long tick)
         {
             config.Validate();
-            if (fuel < 0 || fuel > (long)config.FuelDeltaV * Scale || tick < 0)
+            if (fuel < 0 || fuel > (long)config.FuelDeltaV * Scale)
             {
                 throw new ArgumentOutOfRangeException(nameof(fuel));
             }
 
-            return new Spacecraft(config, x, y, vx, vy, Trig.Normalize(heading), fuel, tick);
+            if (tick < 0 || tick >= MaxTicks)
+            {
+                throw new ArgumentOutOfRangeException(nameof(tick));
+            }
+
+            if (heading < 0 || heading >= Trig.FullTurn)
+            {
+                throw new ArgumentOutOfRangeException(nameof(heading));
+            }
+
+            var ship = new Spacecraft(config, x, y, vx, vy, heading, fuel, tick);
+            if (ship.Radius() < config.PlanetRadius || ship.Radius() > MaxRadius)
+            {
+                throw new ArgumentOutOfRangeException(nameof(x));
+            }
+
+            if (ship.Speed > MaxSpeed)
+            {
+                throw new ArgumentOutOfRangeException(nameof(vx));
+            }
+
+            if (tick == 0 && !ship.SameState(new Spacecraft(config)))
+            {
+                throw new ArgumentOutOfRangeException(nameof(tick));
+            }
+
+            return ship;
         }
+
+        // Thrusting は直前の噴射の表示専用。次 Tick の計算・保存照合には使わない。
+        public bool SameState(Spacecraft other) =>
+            other != null && X == other.X && Y == other.Y && Vx == other.Vx && Vy == other.Vy &&
+            Heading == other.Heading && Fuel == other.Fuel && Tick == other.Tick &&
+            Crashed == other.Crashed && LimitReached == other.LimitReached;
+
+        internal (long Ax, long Ay) Gravity() => Acceleration(X, Y, 0);
 
         public uint Hash()
         {
@@ -318,23 +377,25 @@ namespace Game.Core
             hash.Mix(Vy);
             hash.Mix(Heading);
             hash.Mix(Fuel);
+            // 停止していない機体の保存ハッシュは変えない。
+            if (Stopped)
+            {
+                hash.Mix(Crashed ? 1 : 2);
+            }
+
             return hash.Value;
         }
 
         private (long Ax, long Ay) Acceleration(long x, long y, long thrustAccel)
         {
-            var r2 = ((x / 4096) * (x / 4096)) + ((y / 4096) * (y / 4096));
-            var r = IntegerSqrt(r2) * 4096;
-            if (r == 0)
-            {
-                return (0, 0);
-            }
-
-            // a = -μ r̂ / r²（固定小数点）
-            var muFixed = (long)_config.Mu * Scale;
-            var gravity = muFixed * Scale / (r * r / Scale);
-            var ax = -gravity * x / r;
-            var ay = -gravity * y / r;
+            var r2 = checked(((x / 4096) * (x / 4096)) + ((y / 4096) * (y / 4096)));
+            // q は距離の 2^8 倍。地表を通過したサブステップの終点でも中心特異点を避ける。
+            // μ * 2^40 / (r² / 2^20) = μ * 2^36 / q²。分子は最大 6.88e17。
+            var q = Math.Max(_config.PlanetRadius * 256L, IntegerSqrt(r2));
+            var r = q * 4096;
+            var gravity = checked((long)_config.Mu * (1L << 36) / (q * q));
+            var ax = checked(-gravity * x / r);
+            var ay = checked(-gravity * y / r);
             if (thrustAccel > 0)
             {
                 ax += thrustAccel * Trig.Cos(Heading) / Trig.One;

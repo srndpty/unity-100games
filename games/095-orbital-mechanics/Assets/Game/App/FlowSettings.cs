@@ -9,7 +9,7 @@ namespace Game.App
         public int MaxTicksPerFrame { get; set; } = 8;
         public int RepeatDelayTicks { get; set; } = 14;
         public int RepeatIntervalTicks { get; set; } = 7;
-        public int GoalDelayTicks { get; set; } = 60;
+        public int LapTicks { get; set; } = 240;
 
         public FlowSettings Copy() => (FlowSettings)MemberwiseClone();
 
@@ -21,12 +21,17 @@ namespace Game.App
                 throw new ArgumentOutOfRangeException(nameof(TickRate));
             }
 
+            if (LapTicks is < 60 or > 1800)
+            {
+                throw new ArgumentOutOfRangeException(nameof(LapTicks));
+            }
+
             if (MaxTicksPerFrame is < 1 or > 60)
             {
                 throw new ArgumentOutOfRangeException(nameof(MaxTicksPerFrame));
             }
 
-            if (RepeatDelayTicks < 1 || RepeatIntervalTicks < 1 || GoalDelayTicks < 0)
+            if (RepeatDelayTicks < 1 || RepeatIntervalTicks < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(RepeatDelayTicks));
             }

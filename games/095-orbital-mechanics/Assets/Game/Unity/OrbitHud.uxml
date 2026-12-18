@@ -2,15 +2,26 @@
     <Style src="OrbitHud.uss" />
     <ui:VisualElement name="play" class="play">
         <ui:Label name="mission" class="mission" />
-        <ui:Label name="elements" class="elements" />
+        <ui:VisualElement class="elements">
+            <ui:Label name="peri" />
+            <ui:Label name="apo" />
+            <ui:Label name="ecc" />
+            <ui:Label name="elements" />
+        </ui:VisualElement>
         <ui:Label name="notice" class="notice" />
         <ui:Label name="keys" class="keys" />
+    </ui:VisualElement>
+    <ui:VisualElement name="victory" class="play">
+        <ui:Label name="lap-name" class="lap-name" />
+        <ui:Label name="lap-title" class="lap-title" />
+        <ui:Label name="lap-guide" class="lap-guide" />
     </ui:VisualElement>
     <ui:VisualElement name="menu" class="menu">
         <ui:VisualElement class="card">
             <ui:Label name="title" class="title" />
             <ui:Label name="subtitle" class="subtitle" />
             <ui:Label name="body" class="body" />
+            <ui:VisualElement name="results" />
             <ui:VisualElement name="items" class="items" />
             <ui:Label name="menu-notice" class="menu-notice" />
             <ui:Label name="menu-guide" class="menu-guide" />

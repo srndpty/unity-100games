@@ -69,13 +69,13 @@ namespace Game.Unity.Editor
             var failures = Playability.Check(settings.Rules);
             if (failures.Count > 0)
             {
-                throw new BuildFailedException("見本構造が不正です：" + string.Join(" / ", failures));
+                throw new BuildFailedException("軌道設定が不正です：" + string.Join(" / ", failures));
             }
 
             var store = new MemorySaveStore();
             var flow = new OrbitFlow(settings.Rules, settings.Flow, store);
             flow.Start(0);
-            var pilot = new Pilot(flow, store);
+            var pilot = new Pilot(flow);
             pilot.RunToEnd();
             if (!pilot.Finish())
             {

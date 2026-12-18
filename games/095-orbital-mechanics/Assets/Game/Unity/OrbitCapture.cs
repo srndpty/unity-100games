@@ -19,14 +19,13 @@ namespace Game.Unity
             game.ReinitializeForCaptureOrTests(new MemorySaveStore());
 
             game.Render();
-            await capture.ShootAsync("00-title", "タイトル");
+            await capture.ShootAsync("00-title", $"タイトル（Tick {game.Flow.Tick}）");
 
             Tap(game, FlowKey.Down);
             Tap(game, FlowKey.Confirm);
             game.Render();
-            await capture.ShootAsync("01-howto", "あそびかた");
+            await capture.ShootAsync("01-howto", $"あそびかた（Tick {game.Flow.Tick}）");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var shotEarly = new System.Collections.Generic.HashSet<int>();
@@ -41,6 +40,14 @@ namespace Game.Unity
                 }
 
                 pilot.Step();
+                if (game.Flow.Screen == FlowScreen.Victory && game.Flow.Lap.Complete)
+                {
+                    game.Render();
+                    await capture.ShootAsync(
+                        $"{8 + game.Flow.Mission:D2}-mission{game.Flow.Mission + 1}-clear",
+                        $"ミッション {game.Flow.Mission + 1} の周回後（Tick {game.Flow.Tick}）");
+                }
+
                 if (game.Flow.Screen != FlowScreen.Flight)
                 {
                     continue;
@@ -51,15 +58,15 @@ namespace Game.Unity
                     game.Render();
                     await capture.ShootAsync(
                         $"0{2 + (game.Flow.Mission * 2)}-mission{game.Flow.Mission + 1}-climb",
-                        $"ミッション {game.Flow.Mission + 1} の上昇と予測線");
+                        $"ミッション {game.Flow.Mission + 1} の上昇と予測線（Tick {game.Flow.Tick}）");
                 }
 
-                if (game.Flow.HoldCount > 0 && shotOrbit.Add(game.Flow.Mission))
+                if (game.Flow.HoldCount >= OrbitFlow.HoldTicks / 2 && shotOrbit.Add(game.Flow.Mission))
                 {
                     game.Render();
                     await capture.ShootAsync(
                         $"0{3 + (game.Flow.Mission * 2)}-mission{game.Flow.Mission + 1}-orbit",
-                        $"ミッション {game.Flow.Mission + 1} の軌道");
+                        $"ミッション {game.Flow.Mission + 1} の軌道（Tick {game.Flow.Tick}）");
                 }
             }
 
@@ -70,7 +77,7 @@ namespace Game.Unity
             }
 
             game.Render();
-            await capture.ShootAsync("08-result", "3 ミッション達成の結果");
+            await capture.ShootAsync("11-result", $"3 ミッション達成の結果（Tick {game.Flow.Tick}）");
             capture.Record("flightTicks", game.Flow.TotalFlightTicks.ToString(CultureInfo.InvariantCulture));
         }
 
