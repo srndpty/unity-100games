@@ -106,6 +106,29 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator AudioResetReplacesGeneratedToneOncePerFrame()
+        {
+            yield return Load();
+            var game = Find();
+            var first = game.Tone;
+            Assert.That(first != null, Is.True);
+            game.OnAudioConfigurationChanged(true);
+            game.OnAudioConfigurationChanged(false);
+            yield return WaitFor(() => game.Tone != first);
+            var second = game.Tone;
+            yield return null;
+            Assert.That(first == null, Is.True);
+            Assert.That(second != null, Is.True);
+            Assert.That(second.samples, Is.EqualTo(4800));
+            Assert.That(game.Tone, Is.SameAs(second));
+            game.OnAudioConfigurationChanged(false);
+            yield return WaitFor(() => game.Tone != second);
+            yield return null;
+            Assert.That(second == null, Is.True);
+            Assert.That(game.Tone != null, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator RealKeyboardInput()
         {
             using var keyboard = new TestKeyboard();

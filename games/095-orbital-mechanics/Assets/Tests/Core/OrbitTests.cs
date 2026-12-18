@@ -143,6 +143,47 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void GrazingFlightStopsAtEntryEvenWhenBothEndpointsAreOutside()
+        {
+            const long unit = Spacecraft.Scale;
+            var ship = Spacecraft.Restore(new OrbitConfig(), -unit / 5, (100 * unit) - 10,
+                96 * unit, 0, 0, 0, 1);
+            Assert.That(ship.Radius(), Is.GreaterThan(100));
+            var prediction = ship.Predict(90 * 60, 15);
+            Assert.That(prediction.Count, Is.EqualTo(1));
+            Assert.That(ship.Crashed, Is.False);
+            ship.Step(default);
+            Assert.That(ship.Crashed, Is.True);
+            Assert.That(ship.X, Is.LessThan(0), "惑星に進入する側で停止");
+            Assert.That(ship.Radius(), Is.EqualTo(100).Within(1.0 / unit));
+            Assert.That(prediction[0].X, Is.EqualTo(ship.X / (double)unit));
+            Assert.That(prediction[0].Y, Is.EqualTo(ship.Y / (double)unit));
+        }
+
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(-1, true)]
+        public void TangentAndAdjacentFixedPointPositions(long offset, bool crash)
+        {
+            const long unit = Spacecraft.Scale;
+            var config = new OrbitConfig { PlanetRadius = 1000, Mu = 1000 };
+            var ship = Spacecraft.Restore(config, unit / 5, (1000 * unit) + offset, -96 * unit, 0, 0, 0, 1);
+            ship.Step(default);
+            Assert.That(ship.Crashed, Is.EqualTo(crash));
+        }
+
+        [Test]
+        public void FastPassThroughSmallPlanetStopsAtNearSurface()
+        {
+            const long unit = Spacecraft.Scale;
+            var ship = Spacecraft.Restore(new OrbitConfig { PlanetRadius = 10 },
+                0, 20 * unit, 0, -30000 * unit, 0, 0, 1);
+            ship.Step(default);
+            Assert.That(ship.Crashed, Is.True);
+            Assert.That(ship.Y, Is.EqualTo(10 * unit));
+        }
+
+        [Test]
         public void CrashOnSurface()
         {
             var config = new OrbitConfig();

@@ -37,6 +37,9 @@ namespace Game.Unity
         private int _ignoreUntilFrame;
         private Mesh _mesh;
         private AudioClip _tone;
+        private bool _audioChanged;
+
+        internal AudioClip Tone => _tone;
         private bool _previewShown;
 
         internal OrbitFlow Flow => _flow;
@@ -165,19 +168,6 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            if (!AudioPolicy.ShouldMute)
-            {
-                var samples = new float[4800];
-                for (var i = 0; i < samples.Length; i++)
-                {
-                    samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 660 / 48000f) *
-                        (1f - (i / (float)samples.Length));
-                }
-
-                _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
-                _tone.SetData(samples, 0);
-            }
-
             var store = new FileSaveStore(
                 Path.Combine(Application.persistentDataPath, "orbital-save.txt"));
             _flow = new OrbitFlow(settings.Rules, settings.Flow, store);
@@ -214,10 +204,38 @@ namespace Game.Unity
             if (Application.isPlaying)
             {
                 InputSystem.onEvent += ReadInputEvent;
+                AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+                RebuildTone();
             }
         }
 
-        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+        }
+
+        internal void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
+
+        private void RebuildTone()
+        {
+            _audioChanged = false;
+            if (_tone != null)
+            {
+                audioSource.Stop();
+                Destroy(_tone);
+            }
+
+            var samples = new float[4800];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 660 / 48000f) *
+                    (1f - (i / (float)samples.Length));
+            }
+
+            _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
+            _tone.SetData(samples, 0);
+        }
 
         private bool AcceptInput =>
             Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
@@ -267,6 +285,11 @@ namespace Game.Unity
             {
                 ShowPreview();
                 return;
+            }
+
+            if (_audioChanged)
+            {
+                RebuildTone();
             }
 
             if (AcceptInput)
@@ -383,7 +406,7 @@ namespace Game.Unity
 
         private void PlayEvent(FlowEvent flowEvent)
         {
-            if (audioSource == null || _tone == null)
+            if (AudioPolicy.ShouldMute || audioSource == null || _tone == null)
             {
                 return;
             }

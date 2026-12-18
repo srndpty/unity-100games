@@ -1,14 +1,19 @@
 # 095 宇宙軌道シミュレーション 検証記録
 
-2026-12-17（日本時間）に Windows で実行。レビュー対応後、2 回の撮影で 12 枚すべてが一致した。
+2026-12-18（日本時間）に Windows で実行。レビュー対応後、2 回の撮影で 12 枚すべてが一致した。
 
 | 検証 | 結果 |
 |---|---|
 | dev lint / check 095 | 成功 |
-| dev test 095 | Core 26/26、App 18/18 |
-| Unity 6000.6.9f1 EditMode | 135/135（共通パッケージを含む） |
-| PlayMode | 23/23。実シーンで 3 ミッション達成、仮想キーボード、UI Toolkit のポインターイベント、保存と再開、頂点カラーを確認 |
+| dev test 095 | Core 31/31、App 18/18 |
+| Unity 6000.6.9f1 EditMode | 140/140（共通パッケージを含む） |
+| PlayMode | 24/24。実シーンで 3 ミッション達成、仮想キーボード、UI Toolkit のポインターイベント、保存と再開、頂点カラーを確認 |
 | StandaloneWindows64 | ビルド成功。撮影モードで起動し、メモリ上の保存領域でタイトルから結果まで進行。12 枚の JPEG の SHA-256 を照合 |
+
+## PR #96 の再検証
+
+- 地表の内側を通るかすり飛行を再現し、本体と 90 秒予測が同じ進入位置で停止することを確認した。地表への接線と、その上下 1 固定小数点単位、1 サブステップで惑星を横断する速度も検査した。
+- 実シーンで出力先変更と音声リセットの通知を送り、旧クリップの破棄、同一フレームの通知の集約、再生成を確認した。バッチ実行では消音しており、実機の出力先切替による聴取は未実施。
 
 ## レビュー後の回帰テスト
 
@@ -37,7 +42,7 @@ Windows の .NET 版 Core で半径 150、初速 √(98000/150) を固定小数�
 
 5 分の基準は 0.1% 未満。半径 160 の円軌道では無推力の予測点と実測を 3,541 Tick 目で比較し、位置差が 0.01 未満であることを確認。燃料枯渇後の推力停止も Core で検証した。
 
-## 試遊で確認する点
+## 自動検証の範囲と警告
 
 - 実マウスでのメニュー操作、噴射と姿勢制御の難易度、効果音の音量。撮影時は消音。
 - バッチ実行で仮想マウスからの開始を確認できず、ボタンに押下・解放イベントを送って検証した。
@@ -45,17 +50,17 @@ Windows の .NET 版 Core で半径 150、初速 √(98000/150) を固定小数�
 
 ## 画面
 
-[撮影記録](runs/20261216T211854Z-307c74aa/manifest.json)　ビルド GUID da2394cb7684465fa81527673b0d896f　画像世代 25c780035b9b1fe2
+[撮影記録](runs/20261218T022335Z-d4bfc1f0/manifest.json)　ビルド GUID 47d57ce5422f4f9586f98848157c2696　画像世代 250126fd375758ec
 
-- [タイトル（Tick 0）](captures/25c780035b9b1fe2/00-title.jpg)
-- [あそびかた（Tick 2）](captures/25c780035b9b1fe2/01-howto.jpg)
-- [ミッション 1 の上昇と予測線（Tick 230）](captures/25c780035b9b1fe2/02-mission1-climb.jpg)
-- [ミッション 1 の軌道（Tick 670）](captures/25c780035b9b1fe2/03-mission1-orbit.jpg)
-- [ミッション 1 の周回後（Tick 1060）](captures/25c780035b9b1fe2/08-mission1-clear.jpg)
-- [ミッション 2 の上昇と予測線（Tick 1279）](captures/25c780035b9b1fe2/04-mission2-climb.jpg)
-- [ミッション 2 の軌道（Tick 2506）](captures/25c780035b9b1fe2/05-mission2-orbit.jpg)
-- [ミッション 2 の周回後（Tick 2896）](captures/25c780035b9b1fe2/09-mission2-clear.jpg)
-- [ミッション 3 の上昇と予測線（Tick 3115）](captures/25c780035b9b1fe2/06-mission3-climb.jpg)
-- [ミッション 3 の軌道（Tick 6769）](captures/25c780035b9b1fe2/07-mission3-orbit.jpg)
-- [ミッション 3 の周回後（Tick 7159）](captures/25c780035b9b1fe2/10-mission3-clear.jpg)
-- [3 ミッション達成の結果（Tick 7160）](captures/25c780035b9b1fe2/11-result.jpg)
+- [タイトル（Tick 0）](captures/250126fd375758ec/00-title.jpg)
+- [あそびかた（Tick 2）](captures/250126fd375758ec/01-howto.jpg)
+- [ミッション 1 の上昇と予測線（Tick 230）](captures/250126fd375758ec/02-mission1-climb.jpg)
+- [ミッション 1 の軌道（Tick 670）](captures/250126fd375758ec/03-mission1-orbit.jpg)
+- [ミッション 1 の周回後（Tick 1060）](captures/250126fd375758ec/08-mission1-clear.jpg)
+- [ミッション 2 の上昇と予測線（Tick 1279）](captures/250126fd375758ec/04-mission2-climb.jpg)
+- [ミッション 2 の軌道（Tick 2506）](captures/250126fd375758ec/05-mission2-orbit.jpg)
+- [ミッション 2 の周回後（Tick 2896）](captures/250126fd375758ec/09-mission2-clear.jpg)
+- [ミッション 3 の上昇と予測線（Tick 3115）](captures/250126fd375758ec/06-mission3-climb.jpg)
+- [ミッション 3 の軌道（Tick 6769）](captures/250126fd375758ec/07-mission3-orbit.jpg)
+- [ミッション 3 の周回後（Tick 7159）](captures/250126fd375758ec/10-mission3-clear.jpg)
+- [3 ミッション達成の結果（Tick 7160）](captures/250126fd375758ec/11-result.jpg)

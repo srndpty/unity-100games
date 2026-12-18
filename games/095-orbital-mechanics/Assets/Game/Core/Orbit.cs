@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using IntGeometry;
 using TileMotion;
 
@@ -268,20 +269,61 @@ namespace Game.Core
 
             for (var sub = 0; sub < 4; sub++)
             {
+                var startX = X;
+                var startY = Y;
                 SubStep(thrustAccel);
-                var radius = Radius();
-                if (radius < _config.PlanetRadius)
+                if (HitSurface(startX, startY))
                 {
                     Crashed = true;
                     return;
                 }
 
-                if (radius > MaxRadius || Speed > MaxSpeed || Tick >= MaxTicks)
+                if (Radius() > MaxRadius || Speed > MaxSpeed || Tick >= MaxTicks)
                 {
                     LimitReached = true;
                     return;
                 }
             }
+        }
+
+        // Verlet の各更新点を結ぶ線分が地表の内側に入る最初の位置で止める。
+        private bool HitSurface(long startX, long startY)
+        {
+            var radius = (long)_config.PlanetRadius * Scale;
+            if (Math.Min(startX, X) >= radius || Math.Max(startX, X) <= -radius ||
+                Math.Min(startY, Y) >= radius || Math.Max(startY, Y) <= -radius)
+            {
+                return false;
+            }
+
+            // ここでは各座標の絶対値は (惑星半径 + 最大移動 138) × Scale 以下。
+            var dx = X - startX;
+            var dy = Y - startY;
+            var approach = -((startX * dx) + (startY * dy));
+            if (approach <= 0)
+            {
+                return false;
+            }
+
+            var lengthSquared = (dx * dx) + (dy * dy);
+            var radiusSquared = radius * radius;
+            if (approach >= lengthSquared && (X * X) + (Y * Y) >= radiusSquared)
+            {
+                return false;
+            }
+
+            // 二次式の判別は整数で厳密に行う。接するだけで内側に入らない場合は飛行を続ける。
+            var outside = (startX * startX) + (startY * startY) - radiusSquared;
+            var discriminant = ((BigInteger)approach * approach) - ((BigInteger)lengthSquared * outside);
+            if (discriminant <= 0)
+            {
+                return false;
+            }
+
+            var time = outside / (approach + Math.Sqrt((double)discriminant));
+            X = startX + (long)Math.Round(dx * time);
+            Y = startY + (long)Math.Round(dy * time);
+            return true;
         }
 
         private void SubStep(long thrustAccel)
@@ -303,7 +345,7 @@ namespace Game.Core
             for (var i = 0; i < steps; i++)
             {
                 ghost.Step(new FlightIntent(0, 0, false));
-                if (i % sampleEvery == 0)
+                if (i % sampleEvery == 0 || ghost.Stopped)
                 {
                     points.Add((ghost.X / (double)Scale, ghost.Y / (double)Scale));
                 }
