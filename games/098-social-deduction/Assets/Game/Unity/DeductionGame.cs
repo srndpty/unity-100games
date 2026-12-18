@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using Game.App;
+using Game.Core;
+using Game.Unity.Evidence;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+
+namespace Game.Unity
+{
+    /// <summary>
+    /// Flow を時計と入力で進め、フィールドを描く。ホスト／参加モードでは UDP を中継する。
+    /// 座標はフィールド左下原点、x 右・y 上で Core と一致する（表示は中心へ寄せる）。
+    /// </summary>
+    [ExecuteAlways]
+    public sealed class DeductionGame : MonoBehaviour
+    {
+        internal const string FontFamily = "BIZ UDPGothic";
+
+        [SerializeField] private DeductionSettings settings;
+        [SerializeField] private Camera view;
+        [SerializeField] private PanelRenderer panel;
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private MeshFilter meshFilter;
+        [SerializeField] private MeshRenderer meshRenderer;
+
+        private DeductionFlow _flow;
+        private DeductionHud _hud;
+        private FontAsset _font;
+        private bool _focused = true;
+        private int _ignoreUntilFrame;
+        private Mesh _mesh;
+        private AudioClip _tone;
+        private bool _audioChanged;
+        private bool _previewShown;
+        private UdpClient _udp;
+        private IPEndPoint _remote;
+        private long _udpAttempt = -1;
+
+        internal DeductionFlow Flow => _flow;
+
+        internal DeductionHud Hud => _hud;
+
+        internal DeductionSettings Settings => settings;
+
+        internal AudioClip Tone => _tone;
+
+        internal bool Manual { get; set; }
+
+        public void Configure(
+            DeductionSettings tuning, Camera camera, PanelRenderer renderer,
+            AudioSource sound, MeshFilter filter, MeshRenderer renderer3d)
+        {
+            settings = tuning;
+            view = camera;
+            panel = renderer;
+            audioSource = sound;
+            meshFilter = filter;
+            meshRenderer = renderer3d;
+        }
+
+        public void ValidateConfiguration()
+        {
+            if (!settings || !view || !panel || !panel.panelSettings || !panel.visualTreeAsset ||
+                !audioSource || !meshFilter || !meshRenderer || !meshRenderer.sharedMaterial)
+            {
+                throw new InvalidOperationException("AMONG ROOMS のシーン参照が不足しています。");
+            }
+
+            settings.Validate();
+        }
+
+        internal void ReinitializeForCaptureOrTests(ISaveStore store)
+        {
+            Manual = true;
+            CloseUdp();
+            _flow = new DeductionFlow(settings.Rules, settings.Flow, store, EvidenceCapture.Seed);
+            _flow.Start(0);
+            Render();
+        }
+
+        internal void Render(float deltaTime = 0)
+        {
+            if (_flow == null)
+            {
+                return;
+            }
+
+            foreach (var flowEvent in _flow.TakeEvents())
+            {
+                PlayEvent(flowEvent);
+            }
+
+            var builder = new MeshBuilder();
+            DrawRooms(builder, _flow.View);
+            builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
+            _hud?.Show(_flow);
+        }
+
+        public void OnApplicationFocus(bool value)
+        {
+            if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
+            {
+                return;
+            }
+
+            _focused = value;
+            _ignoreUntilFrame = Time.frameCount + 1;
+            if (!value)
+            {
+                _flow?.FocusLost();
+            }
+            else
+            {
+                _flow?.DropPendingClicks();
+            }
+        }
+
+        private void Awake()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            ValidateConfiguration();
+            var store = new FileSaveStore(
+                Path.Combine(Application.persistentDataPath, "among-rooms-save.txt"));
+            _flow = new DeductionFlow(settings.Rules, settings.Flow, store);
+            _flow.Start(InputState.currentTime);
+            _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
+            if (_font == null)
+            {
+                Debug.LogWarning($"字体 {FontFamily} が見つからないため、既定の字体で表示します。");
+            }
+
+            panel.RegisterUIReloadCallback(OnHudReload);
+            Render();
+        }
+
+        private void OnHudReload(PanelRenderer renderer, VisualElement root, int version)
+        {
+            if (_font != null)
+            {
+                root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
+            }
+
+            _hud = new DeductionHud(root, item =>
+            {
+                if (AcceptInput)
+                {
+                    _flow.MenuClick(InputState.currentTime, item);
+                }
+            });
+            Render();
+        }
+
+        private void OnEnable()
+        {
+            if (Application.isPlaying)
+            {
+                InputSystem.onEvent += ReadInputEvent;
+                AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+                RebuildTone();
+            }
+        }
+
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+        }
+
+        internal void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
+
+        private void RebuildTone()
+        {
+            _audioChanged = false;
+            if (_tone != null)
+            {
+                audioSource.Stop();
+                Destroy(_tone);
+            }
+
+            var samples = new float[2400];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                samples[i] = Mathf.Sin(i * 2 * Mathf.PI * 880 / 48000f) *
+                    (1f - (i / (float)samples.Length)) * 0.5f;
+            }
+
+            _tone = AudioClip.Create("Tone", samples.Length, 1, 48000, false);
+            _tone.SetData(samples, 0);
+        }
+
+        private bool AcceptInput =>
+            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
+            Time.frameCount > _ignoreUntilFrame && _flow != null;
+
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
+        {
+            if (!AcceptInput || device is not Keyboard keyboard)
+            {
+                return;
+            }
+
+            ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, inputEvent);
+            ReadKey(keyboard.wKey, FlowKey.Up, 1, inputEvent);
+            ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, inputEvent);
+            ReadKey(keyboard.sKey, FlowKey.Down, 3, inputEvent);
+            ReadKey(keyboard.enterKey, FlowKey.Confirm, 4, inputEvent);
+            ReadKey(keyboard.numpadEnterKey, FlowKey.Confirm, 5, inputEvent);
+            ReadKey(keyboard.escapeKey, FlowKey.Back, 6, inputEvent);
+            ReadKey(keyboard.digit1Key, FlowKey.Button1, 7, inputEvent);
+            ReadKey(keyboard.digit2Key, FlowKey.Button2, 8, inputEvent);
+            ReadKey(keyboard.digit3Key, FlowKey.Button3, 9, inputEvent);
+            ReadKey(keyboard.digit4Key, FlowKey.Button4, 10, inputEvent);
+            ReadKey(keyboard.digit5Key, FlowKey.Button5, 11, inputEvent);
+            ReadKey(keyboard.digit6Key, FlowKey.Button6, 12, inputEvent);
+            ReadKey(keyboard.tKey, FlowKey.Task, 13, inputEvent);
+            ReadKey(keyboard.kKey, FlowKey.Kill, 14, inputEvent);
+            ReadKey(keyboard.rKey, FlowKey.Report, 15, inputEvent);
+            ReadKey(keyboard.bKey, FlowKey.Emergency, 16, inputEvent);
+        }
+
+        private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
+        {
+            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            {
+                _flow.Key(inputEvent.time, key, value >= 0.5f, source);
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying)
+            {
+                ShowPreview();
+                return;
+            }
+
+            if (_audioChanged)
+            {
+                RebuildTone();
+            }
+
+            if (AcceptInput || (!Manual && _flow.UsesUdp))
+            {
+                _flow.Advance(InputState.currentTime);
+                PumpUdp();
+            }
+
+            Render(Time.unscaledDeltaTime);
+        }
+
+        internal void PumpUdp()
+        {
+            if (!_flow.UsesUdp)
+            {
+                if (_udp != null)
+                {
+                    CloseUdp();
+                }
+
+                return;
+            }
+
+            if (_udpAttempt != _flow.NetworkAttempt)
+            {
+                OpenUdp(_flow.Mode);
+            }
+
+            if (_udp == null)
+            {
+                return;
+            }
+
+            try
+            {
+                while (_udp.Available > 0)
+                {
+                    var sender = new IPEndPoint(IPAddress.Any, 0);
+                    var data = _udp.Receive(ref sender);
+
+                    if (_flow.ReceivePacket(data))
+                    {
+                        _remote = sender;
+                    }
+
+                }
+
+                foreach (var packet in _flow.TakeOutgoing())
+                {
+                    if (_remote != null)
+                    {
+                        _udp.Send(packet, packet.Length, _remote);
+                    }
+                }
+            }
+            catch (SocketException error) when (error.SocketErrorCode == SocketError.ConnectionReset)
+            {
+                // Windows では相手の UDP ポートが閉じると ICMP が通知される。次の送信を続ける。
+            }
+            catch (SocketException error)
+            {
+                _flow.FailTransport($"UDP 通信に失敗しました：{error.Message}");
+                CloseUdp();
+            }
+        }
+
+        private void OpenUdp(MatchMode mode)
+        {
+            CloseUdp();
+            try
+            {
+                if (mode == MatchMode.Host)
+                {
+                    _udp = new UdpClient(settings.Port);
+                    _remote = null;
+                }
+                else
+                {
+                    _udp = new UdpClient(0);
+                    _remote = new IPEndPoint(IPAddress.Parse(settings.HostAddress), settings.Port);
+                }
+
+                _udpAttempt = _flow.NetworkAttempt;
+            }
+            catch (Exception error) when (error is SocketException or FormatException)
+            {
+                _flow.FailTransport($"UDP を開けません：{error.Message}");
+                CloseUdp();
+            }
+        }
+
+        private void CloseUdp()
+        {
+            _udp?.Dispose();
+            _udp = null;
+            _remote = null;
+            _udpAttempt = -1;
+        }
+
+        private void ShowPreview()
+        {
+            if (_previewShown || !settings || !meshFilter)
+            {
+                return;
+            }
+
+            _previewShown = true;
+            var builder = new MeshBuilder();
+            DrawRooms(builder, new DeductionSession(settings.Rules, 1).ViewFor(0));
+            builder.Apply(ref _mesh, meshFilter, meshRenderer, false);
+        }
+
+        private static readonly Color[] PlayerColors =
+        {
+            new(0.85f, 0.30f, 0.30f),
+            new(0.30f, 0.55f, 0.90f),
+            new(0.35f, 0.80f, 0.40f),
+            new(0.95f, 0.80f, 0.30f),
+        };
+
+        private static void DrawRooms(MeshBuilder builder, PlayerView view)
+        {
+            builder.Quad(-80, -45, 160, 90, new Color(0.08f, 0.09f, 0.13f));
+            for (var room = 0; room < 6; room++)
+            {
+                var x = -75 + ((room % 3) * 52);
+                var y = room < 3 ? 8 : -38;
+                builder.Quad(x, y, 46, 30, new Color(0.18f, 0.20f, 0.28f));
+                builder.Quad(x, y + 27, 46, 3, new Color(0.35f, 0.38f, 0.50f));
+            }
+
+            foreach (var player in view.Players)
+            {
+                var roomX = -75 + ((player.Room % 3) * 52);
+                var roomY = player.Room < 3 ? 8 : -38;
+                var x = roomX + 6 + (player.Id * 10);
+                var y = roomY + 6;
+                if (player.HasBody)
+                {
+                    builder.Quad(x, y, 8, 3, new Color(0.45f, 0.10f, 0.10f));
+                }
+                else if (player.Alive)
+                {
+                    builder.Quad(x, y, 7, 12, PlayerColors[player.Id]);
+                    builder.Quad(x + 1.5f, y + 8, 4, 3, new Color(0.85f, 0.95f, 1f));
+                    if (player.Id == view.Me)
+                    {
+                        builder.Quad(x - 1, y - 2, 9, 1.5f, Color.white);
+                    }
+                }
+            }
+        }
+
+        private void PlayEvent(FlowEvent flowEvent)
+        {
+            if (AudioPolicy.ShouldMute || audioSource == null || _tone == null)
+            {
+                return;
+            }
+
+            audioSource.volume = settings.Volume;
+            audioSource.pitch = flowEvent switch
+            {
+                FlowEvent.Meeting => 1.4f,
+                FlowEvent.Goal => 1.8f,
+                FlowEvent.MenuConfirm => 1.2f,
+                FlowEvent.MenuBack => 0.7f,
+                _ => 0f,
+            };
+            if (audioSource.pitch > 0)
+            {
+                audioSource.PlayOneShot(_tone);
+            }
+
+            audioSource.pitch = 1f;
+        }
+
+        private void OnDestroy()
+        {
+            CloseUdp();
+            if (_tone != null)
+            {
+                Destroy(_tone);
+            }
+
+            if (_font != null)
+            {
+                Destroy(_font);
+            }
+
+            if (_mesh != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_mesh);
+                }
+                else
+                {
+                    DestroyImmediate(_mesh);
+                }
+            }
+
+        }
+
+        /// <summary>色付き四角を積む小さなメッシュ生成器。</summary>
+        private sealed class MeshBuilder
+        {
+            private readonly List<Vector3> _vertices = new();
+            private readonly List<Color> _colors = new();
+            private readonly List<int> _indices = new();
+
+            public void Quad(float x, float y, float width, float height, Color color)
+            {
+                var start = _vertices.Count;
+                _vertices.Add(new Vector3(x, y, 0));
+                _vertices.Add(new Vector3(x, y + height, 0));
+                _vertices.Add(new Vector3(x + width, y + height, 0));
+                _vertices.Add(new Vector3(x + width, y, 0));
+                for (var i = 0; i < 4; i++)
+                {
+                    _colors.Add(color);
+                }
+
+                _indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            }
+
+            public void Apply(
+                ref Mesh mesh, MeshFilter filter,
+                MeshRenderer renderer, bool playing)
+            {
+                if (mesh == null)
+                {
+                    mesh = new Mesh { name = "RollbackDeduction" };
+                    if (!playing)
+                    {
+                        mesh.hideFlags = HideFlags.DontSave;
+                    }
+                }
+
+                mesh.Clear();
+                mesh.SetVertices(_vertices);
+                mesh.SetColors(_colors);
+                mesh.SetTriangles(_indices, 0);
+                mesh.RecalculateBounds();
+                filter.sharedMesh = mesh;
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_RendererColor", Color.white);
+                block.SetVector("_Flip", Vector4.one);
+                renderer.SetPropertyBlock(block);
+            }
+        }
+    }
+}

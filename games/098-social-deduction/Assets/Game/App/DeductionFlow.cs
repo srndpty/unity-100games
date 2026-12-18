@@ -1,0 +1,698 @@
+using System;
+using System.Collections.Generic;
+using Game.Core;
+using SaveText;
+
+namespace Game.App
+{
+    public enum FlowScreen
+    {
+        Title,
+        HowTo,
+        Play,
+        Paused,
+        Result,
+    }
+
+    public enum FlowKey
+    {
+        Up,
+        Down,
+        Confirm,
+        Back,
+        Button1,
+        Button2,
+        Button3,
+        Button4,
+        Button5,
+        Button6,
+        Task,
+        Kill,
+        Report,
+        Emergency,
+    }
+
+    public enum FlowEvent
+    {
+        MenuMove,
+        MenuConfirm,
+        MenuBack,
+        Meeting,
+        Goal,
+        Saved,
+        SaveFailed,
+    }
+
+    public enum MatchMode
+    {
+        Virtual,
+        Host,
+        Guest,
+    }
+
+    /// <summary>画面遷移と対戦進行。Host／AI 対戦は権威セッションを持つ。</summary>
+    public sealed class DeductionFlow
+    {
+        private readonly DeductionConfig _config;
+        private readonly FlowSettings _settings;
+        private readonly ISaveStore _store;
+        private readonly List<Input> _queue = new();
+        private readonly List<FlowEvent> _events = new();
+        private readonly HashSet<(FlowKey Key, int Source)> _held = new();
+        private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
+        private readonly Queue<byte[]> _outgoing = new();
+        private double _startTime;
+        private long _tick;
+        private int _screenVersion;
+        private long _inputSeq;
+        private int _seed;
+        private long _actionSequence;
+        private readonly long[] _aiSequences = new long[4];
+        private int _aiCooldown;
+        private Phase _lastPhase = Phase.Action;
+        private bool _recorded;
+        private bool _savePending;
+        private string? _saveReadNotice;
+        private string? _notice;
+        private PlayerView _guestView = EmptyView(1);
+
+        public DeductionFlow(
+            DeductionConfig config, FlowSettings settings, ISaveStore store, int seed = 2026)
+        {
+            config.Validate();
+            settings.Validate();
+            _config = config.Copy();
+            _settings = settings.Copy();
+            _store = store ?? throw new ArgumentNullException(nameof(store));
+            ReadSaved(allowMissing: true);
+            _seed = seed;
+            Session = new DeductionSession(config, _seed);
+        }
+
+        public FlowScreen Screen { get; private set; } = FlowScreen.Title;
+
+        public int Cursor { get; private set; }
+
+        public MatchMode Mode { get; private set; } = MatchMode.Virtual;
+
+        public bool UsesUdp => Screen is FlowScreen.Play or FlowScreen.Paused or FlowScreen.Result &&
+            Mode is MatchMode.Host or MatchMode.Guest;
+
+        public int NetworkAttempt { get; private set; } = 1;
+
+        public void FailTransport(string message) => Notice = message;
+
+        public DeductionSession Session { get; private set; }
+
+        public int CrewWins { get; private set; }
+
+        public int ImpostorWins { get; private set; }
+
+        public long Tick => _tick;
+
+        public DeductionConfig Config => _config.Copy();
+
+        public int MyPlayer => Mode == MatchMode.Guest ? 1 : 0;
+
+        public PlayerView View => Mode == MatchMode.Guest
+            ? _guestView
+            : Session.ViewFor(MyPlayer);
+
+        public string? Notice
+        {
+            get => _saveReadNotice ?? _notice;
+            private set => _notice = value;
+        }
+
+        public string[] CurrentItems => Screen switch
+        {
+            FlowScreen.Title => Texts.TitleItems,
+            FlowScreen.HowTo => new[] { "戻る" },
+            FlowScreen.Paused => new[] { "続ける", "タイトルへ" },
+            FlowScreen.Result => _savePending
+                ? new[] { "もう一度", "保存を再試行", "タイトルへ" }
+                : new[] { "もう一度", "タイトルへ" },
+            _ => Array.Empty<string>(),
+        };
+
+        public void Start(double now)
+        {
+            _startTime = now;
+            _tick = 0;
+        }
+
+        public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
+
+        public void Key(double time, FlowKey key, bool down, int source = 0)
+        {
+            _queue.Add(new Input
+            {
+                Time = time,
+                Key = key,
+                Down = down,
+                Source = source,
+                Version = _screenVersion,
+                Seq = _inputSeq++,
+                IsClick = false,
+            });
+            SortQueue();
+        }
+
+        public void MenuClick(double time, int index)
+        {
+            _queue.Add(new Input
+            {
+                Time = time,
+                X = index,
+                Version = _screenVersion,
+                Seq = _inputSeq++,
+                IsClick = true,
+            });
+            SortQueue();
+        }
+
+        public void FocusLost()
+        {
+            _queue.Clear();
+            _held.Clear();
+            _stale.Clear();
+            if (Screen == FlowScreen.Play && Mode == MatchMode.Virtual)
+            {
+                SetScreen(FlowScreen.Paused);
+            }
+        }
+
+        public void DropPendingClicks() => _queue.RemoveAll(input => input.IsClick);
+
+        public List<byte[]> TakeOutgoing()
+        {
+            var taken = new List<byte[]>(_outgoing);
+            _outgoing.Clear();
+            return taken;
+        }
+
+        public bool ReceivePacket(byte[] data)
+        {
+            if (Mode == MatchMode.Host &&
+                PacketCodec.TryDecodeAction(data, out var action) && action.Player == 1)
+            {
+                Session.Apply(action);
+                _outgoing.Enqueue(PacketCodec.EncodeView(Session.ViewFor(1)));
+                return true;
+            }
+
+            if (Mode == MatchMode.Guest &&
+                PacketCodec.TryDecodeView(data, out var view) && view.Me == 1)
+            {
+                _guestView = view;
+                CheckFinished(view);
+                return true;
+            }
+
+            return false;
+        }
+
+        public void Advance(double now)
+        {
+            var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
+            var steps = 0;
+            while (_tick < target && steps < _settings.MaxTicksPerFrame)
+            {
+                StepOneTick();
+                steps++;
+            }
+
+            if (_tick < target)
+            {
+                _startTime += (target - _tick) / (double)_settings.TickRate;
+            }
+        }
+
+        public void StepOneTick()
+        {
+            var tickEnd = TimeOf(_tick + 1);
+            while (_queue.Count > 0 && _queue[0].Time < tickEnd)
+            {
+                var input = _queue[0];
+                _queue.RemoveAt(0);
+                Apply(input);
+            }
+
+            if (Screen == FlowScreen.Play)
+            {
+                PlayTick();
+            }
+
+            _tick++;
+        }
+
+        public List<FlowEvent> TakeEvents()
+        {
+            var taken = new List<FlowEvent>(_events);
+            _events.Clear();
+            return taken;
+        }
+
+        public bool SaveNow()
+        {
+            if (_saveReadNotice != null && !ReadSaved(allowMissing: false))
+            {
+                return false;
+            }
+
+            if (!_store.TryWrite(
+                    SaveCodec.Encode(_config, CrewWins, ImpostorWins), out var failure))
+            {
+                _savePending = true;
+                Notice = $"保存できませんでした：{failure}";
+                _events.Add(FlowEvent.SaveFailed);
+                return false;
+            }
+
+            _savePending = false;
+            Notice = null;
+            _events.Add(FlowEvent.Saved);
+            return true;
+        }
+
+        private static PlayerView EmptyView(int me) => new()
+        {
+            Me = me,
+            Players = new[]
+            {
+                new PublicPlayer { Id = 0, Alive = true },
+                new PublicPlayer { Id = 1, Alive = true },
+                new PublicPlayer { Id = 2, Alive = true },
+                new PublicPlayer { Id = 3, Alive = true },
+            },
+            TasksTotal = 9,
+        };
+
+        private bool ReadSaved(bool allowMissing)
+        {
+            var read = _store.TryRead(out var content, out var failure);
+            if (read == SaveReadStatus.Missing && allowMissing)
+            {
+                return true;
+            }
+
+            if (read == SaveReadStatus.Loaded &&
+                SaveCodec.TryDecode(content, _config, out var crew, out var impostor, out failure))
+            {
+                CrewWins = Math.Min(SaveCodec.MaxWins, CrewWins + crew);
+                ImpostorWins = Math.Min(SaveCodec.MaxWins, ImpostorWins + impostor);
+                _saveReadNotice = null;
+                return true;
+            }
+
+            if (read == SaveReadStatus.Missing)
+            {
+                failure = "既存のセーブが見つかりません。";
+            }
+
+            _saveReadNotice = $"成績を読み込めませんでした：{failure} 元の記録を保護しています。";
+            return false;
+        }
+
+        private void PlayTick()
+        {
+            if (Mode == MatchMode.Guest)
+            {
+                if (_tick % 30 == 0)
+                {
+                    SendAction(ActionKind.Heartbeat, 0);
+                }
+
+                return;
+            }
+
+            Session.Advance();
+            if (--_aiCooldown <= 0)
+            {
+                _aiCooldown = 30;
+                AiAct();
+            }
+
+            if (Mode == MatchMode.Host && _tick % 6 == 0)
+            {
+                _outgoing.Enqueue(PacketCodec.EncodeView(Session.ViewFor(1)));
+            }
+
+            var view = View;
+            if (view.Phase != _lastPhase)
+            {
+                if (view.Phase == Phase.Meeting)
+                {
+                    _events.Add(FlowEvent.Meeting);
+                }
+
+                _lastPhase = view.Phase;
+            }
+
+            CheckFinished(view);
+        }
+
+        private void AiAct()
+        {
+            for (var player = 0; player < 4; player++)
+            {
+                if (player == MyPlayer || (Mode == MatchMode.Host && player == 1))
+                {
+                    continue;
+                }
+
+                var view = Session.ViewFor(player);
+                if (!view.Players[player].Alive || view.Finished)
+                {
+                    continue;
+                }
+
+                var seq = ++_aiSequences[player];
+                switch (view.Phase)
+                {
+                    case Phase.Action:
+                        AiActionPhase(player, view, seq);
+                        break;
+                    case Phase.Meeting:
+                        Session.Apply(new PlayerAction(player, seq, ActionKind.Say, -1));
+                        break;
+                    case Phase.Voting:
+                        if (!view.IHaveVoted)
+                        {
+                            Session.Apply(new PlayerAction(
+                                player, seq, ActionKind.Vote, Suspect(player, view)));
+                        }
+
+                        break;
+                }
+            }
+        }
+
+        private void AiActionPhase(int player, PlayerView view, long seq)
+        {
+            var myRoom = view.Players[player].Room;
+            if (view.IAmImpostor)
+            {
+                if (view.KillCooldownLeft <= 0)
+                {
+                    for (var target = 0; target < 4; target++)
+                    {
+                        if (target != player && view.Players[target].Alive &&
+                            view.Players[target].Room == myRoom)
+                        {
+                            Session.Apply(new PlayerAction(player, seq, ActionKind.Kill, target));
+                            return;
+                        }
+                    }
+                }
+
+                Session.Apply(new PlayerAction(
+                    player, seq, ActionKind.Move, (int)((_tick / 30 + player) % 6)));
+                return;
+            }
+
+            foreach (var body in view.Players)
+            {
+                if (body.HasBody && body.Room == myRoom)
+                {
+                    Session.Apply(new PlayerAction(player, seq, ActionKind.Report, 0));
+                    return;
+                }
+            }
+
+            foreach (var task in view.MyTasks)
+            {
+                if (!task.Done)
+                {
+                    Session.Apply(task.Room == myRoom
+                        ? new PlayerAction(player, seq, ActionKind.DoTask, 0)
+                        : new PlayerAction(player, seq, ActionKind.Move, task.Room));
+                    return;
+                }
+            }
+        }
+
+        private static int Suspect(int player, PlayerView view)
+        {
+            // 自分のビューだけで判断する：最後に同じ部屋にいた相手を疑う単純な推測。
+            for (var i = 0; i < 4; i++)
+            {
+                if (i != player && view.Players[i].Alive)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private void SendAction(ActionKind kind, int arg)
+        {
+            var action = new PlayerAction(MyPlayer, ++_actionSequence, kind, arg);
+            if (Mode == MatchMode.Guest)
+            {
+                _outgoing.Enqueue(PacketCodec.EncodeAction(action));
+            }
+            else
+            {
+                Session.Apply(action);
+            }
+        }
+
+        private void CheckFinished(PlayerView view)
+        {
+            if (!view.Finished || Screen == FlowScreen.Result)
+            {
+                return;
+            }
+
+            if (!_recorded)
+            {
+                _recorded = true;
+                if (view.CrewWon)
+                {
+                    CrewWins++;
+                }
+                else
+                {
+                    ImpostorWins++;
+                }
+
+                SaveNow();
+            }
+
+            _events.Add(FlowEvent.Goal);
+            SetScreen(FlowScreen.Result);
+        }
+
+        private void Apply(Input input)
+        {
+            if (input.IsClick)
+            {
+                if (input.Version == _screenVersion && Screen != FlowScreen.Play &&
+                    input.X >= 0 && input.X < CurrentItems.Length)
+                {
+                    Cursor = input.X;
+                    Activate();
+                }
+
+                return;
+            }
+
+            if (!input.Down)
+            {
+                _held.Remove((input.Key, input.Source));
+                _stale.Remove((input.Key, input.Source));
+                return;
+            }
+
+            if (!_held.Add((input.Key, input.Source)) ||
+                _stale.Contains((input.Key, input.Source)) ||
+                input.Version != _screenVersion)
+            {
+                return;
+            }
+
+            if (Screen == FlowScreen.Play)
+            {
+                PlayKey(input.Key);
+                return;
+            }
+
+            switch (input.Key)
+            {
+                case FlowKey.Up:
+                    MoveCursor(-1);
+                    break;
+                case FlowKey.Down:
+                    MoveCursor(1);
+                    break;
+                case FlowKey.Confirm:
+                    Activate();
+                    break;
+                case FlowKey.Back:
+                    if (Screen == FlowScreen.HowTo || Screen == FlowScreen.Paused)
+                    {
+                        SetScreen(Screen == FlowScreen.HowTo ? FlowScreen.Title : FlowScreen.Play);
+                        _events.Add(FlowEvent.MenuBack);
+                    }
+
+                    break;
+            }
+        }
+
+        private void PlayKey(FlowKey key)
+        {
+            var view = View;
+            switch (key)
+            {
+                case FlowKey.Back:
+                    SetScreen(FlowScreen.Paused);
+                    break;
+                case FlowKey.Task:
+                    SendAction(ActionKind.DoTask, 0);
+                    break;
+                case FlowKey.Kill:
+                    for (var target = 0; target < 4; target++)
+                    {
+                        if (target != MyPlayer && view.Players[target].Alive &&
+                            view.Players[target].Room == view.Players[MyPlayer].Room)
+                        {
+                            SendAction(ActionKind.Kill, target);
+                            break;
+                        }
+                    }
+
+                    break;
+                case FlowKey.Report:
+                    SendAction(ActionKind.Report, 0);
+                    break;
+                case FlowKey.Emergency:
+                    SendAction(ActionKind.Emergency, 0);
+                    break;
+                default:
+                    var index = (int)key - (int)FlowKey.Button1;
+                    if (index is >= 0 and < 6)
+                    {
+                        if (view.Phase == Phase.Action)
+                        {
+                            SendAction(ActionKind.Move, index);
+                        }
+                        else if (view.Phase == Phase.Meeting && index < 4)
+                        {
+                            SendAction(ActionKind.Say, index);
+                        }
+                        else if (view.Phase == Phase.Voting && index < 4)
+                        {
+                            SendAction(ActionKind.Vote, index);
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        private void MoveCursor(int delta)
+        {
+            var count = CurrentItems.Length;
+            if (count == 0)
+            {
+                return;
+            }
+
+            Cursor = (Cursor + delta + count) % count;
+            _events.Add(FlowEvent.MenuMove);
+        }
+
+        private void Activate()
+        {
+            _events.Add(FlowEvent.MenuConfirm);
+            switch (Screen)
+            {
+                case FlowScreen.Title:
+                    if (Cursor == 3)
+                    {
+                        SetScreen(FlowScreen.HowTo);
+                    }
+                    else
+                    {
+                        Mode = Cursor switch
+                        {
+                            1 => MatchMode.Host,
+                            2 => MatchMode.Guest,
+                            _ => MatchMode.Virtual,
+                        };
+                        StartMatch();
+                    }
+
+                    break;
+                case FlowScreen.HowTo:
+                    SetScreen(FlowScreen.Title);
+                    break;
+                case FlowScreen.Paused:
+                    SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title);
+                    break;
+                case FlowScreen.Result:
+                    if (_savePending && Cursor == 1)
+                    {
+                        SaveNow();
+                    }
+                    else if (Cursor == 0)
+                    {
+                        StartMatch();
+                    }
+                    else
+                    {
+                        SetScreen(FlowScreen.Title);
+                    }
+
+                    break;
+            }
+        }
+
+        private void StartMatch()
+        {
+            _seed++;
+            Session = new DeductionSession(_config, _seed);
+            _guestView = EmptyView(1);
+            _recorded = false;
+            _lastPhase = Phase.Action;
+            _aiCooldown = 0;
+            Array.Clear(_aiSequences, 0, _aiSequences.Length);
+            SetScreen(FlowScreen.Play);
+            if (Mode == MatchMode.Guest)
+            {
+                SendAction(ActionKind.Heartbeat, 0);
+            }
+        }
+
+        private void SetScreen(FlowScreen screen)
+        {
+            Screen = screen;
+            Cursor = 0;
+            _screenVersion++;
+            foreach (var held in _held)
+            {
+                _stale.Add(held);
+            }
+        }
+
+        private void SortQueue() => _queue.Sort((a, b) =>
+        {
+            var byTime = a.Time.CompareTo(b.Time);
+            return byTime != 0 ? byTime : a.Seq.CompareTo(b.Seq);
+        });
+
+        private struct Input
+        {
+            public double Time;
+            public FlowKey Key;
+            public bool Down;
+            public int Source;
+            public int X;
+            public int Version;
+            public long Seq;
+            public bool IsClick;
+        }
+    }
+}

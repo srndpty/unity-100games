@@ -581,6 +581,12 @@
     <Project Path="games/097-asymmetric-coop/dotnet/Core.Tests/G097.Core.Tests.csproj" />
     <Project Path="games/097-asymmetric-coop/dotnet/Core/G097.Core.csproj" />
   </Folder>
+  <Folder Name="/098-social-deduction/">
+    <Project Path="games/098-social-deduction/dotnet/App.Tests/G098.App.Tests.csproj" />
+    <Project Path="games/098-social-deduction/dotnet/App/G098.App.csproj" />
+    <Project Path="games/098-social-deduction/dotnet/Core.Tests/G098.Core.Tests.csproj" />
+    <Project Path="games/098-social-deduction/dotnet/Core/G098.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
