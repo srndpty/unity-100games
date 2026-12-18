@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Game.Core;
 
@@ -11,6 +12,35 @@ namespace Game.App
     /// </summary>
     public static class PacketCodec
     {
+        public static byte[] EncodeLink(Guid match, Guid guest, long sequence, byte[] payload) =>
+            Encoding.UTF8.GetBytes(
+                $"LINK|{match:N}|{guest:N}|{sequence.ToString(CultureInfo.InvariantCulture)}|{Encoding.UTF8.GetString(payload)}");
+
+        public static bool TryDecodeLink(
+            byte[] data, out Guid match, out Guid guest, out long sequence, out byte[] payload)
+        {
+            match = Guid.Empty;
+            guest = Guid.Empty;
+            sequence = 0;
+            payload = Array.Empty<byte>();
+            if (data.Length == 0 || data.Length > 4096)
+            {
+                return false;
+            }
+
+            var parts = Encoding.UTF8.GetString(data).Split('|', 5);
+            if (parts.Length != 5 || parts[0] != "LINK" ||
+                !Guid.TryParseExact(parts[1], "N", out match) ||
+                !Guid.TryParseExact(parts[2], "N", out guest) || guest == Guid.Empty ||
+                !long.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out sequence))
+            {
+                return false;
+            }
+
+            payload = Encoding.UTF8.GetBytes(parts[4]);
+            return true;
+        }
+
         public static byte[] EncodeRpc(Rpc rpc) => Encoding.UTF8.GetBytes(
             $"RPC|{(int)rpc.From}|{rpc.Sequence}|{(int)rpc.Kind}|{rpc.Arg}|{rpc.Delta}");
 

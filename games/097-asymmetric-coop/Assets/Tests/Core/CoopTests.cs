@@ -141,7 +141,8 @@ namespace Game.Core.Tests
             }
 
             Assert.That(session.RemainingTicks, Is.EqualTo(frozenAt), "切断中は時間が止まる");
-            var view = session.ReconnectView(Role.Operator);
+            session.ConfirmGuestConnection();
+            var view = session.ViewFor(Role.Operator);
             Assert.That(session.GuestConnected, Is.True);
             Assert.That(view.Puzzle, Is.EqualTo(session.Puzzle));
         }
@@ -153,6 +154,59 @@ namespace Game.Core.Tests
             var order = session.ViewFor(Role.Librarian).SymbolOrder;
             Assert.That(session.Apply(Host(RpcKind.PressSymbol, order[0])), Is.False);
             Assert.That(session.SymbolProgress, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void HashDistinguishesPuzzleSecretsAndPendingConfirmation()
+        {
+            var config = new CoopConfig();
+            var first = new CoopSession(config, 42);
+            var second = new CoopSession(config, 42);
+            Assert.That(first.Hash(), Is.Not.EqualTo(new CoopSession(config, 43).Hash()));
+            foreach (var session in new[] { first, second })
+            {
+                var view = session.ViewFor(Role.Librarian);
+                long sequence = 0;
+                foreach (var symbol in view.SymbolOrder)
+                {
+                    session.Apply(new Rpc(Role.Operator, ++sequence, RpcKind.PressSymbol, symbol, 0));
+                }
+
+                for (var dial = 0; dial < view.DialTarget.Length; dial++)
+                {
+                    for (var turn = 0; turn < view.DialTarget[dial]; turn++)
+                    {
+                        session.Apply(new Rpc(Role.Operator, ++sequence, RpcKind.TurnDial, dial, 1));
+                    }
+                }
+            }
+
+            Assert.That(first.Hash(), Is.EqualTo(second.Hash()));
+            first.Apply(Host(RpcKind.Confirm));
+            Assert.That(first.Hash(), Is.Not.EqualTo(second.Hash()));
+            var confirm = new Rpc(Role.Operator, 100, RpcKind.Confirm, 0, 0);
+            first.Apply(confirm);
+            second.Apply(confirm);
+            Assert.That(first.Puzzle, Is.EqualTo(2));
+            Assert.That(second.Puzzle, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HashUsesGuestSequenceMembershipAndConnectionAge()
+        {
+            var config = new CoopConfig();
+            var first = new CoopSession(config, 42);
+            var second = new CoopSession(config, 42);
+            var a = new Rpc(Role.Operator, 1, RpcKind.PressSymbol, -1, 0);
+            var b = new Rpc(Role.Operator, 2, RpcKind.PressSymbol, -1, 0);
+            first.Apply(a);
+            first.Apply(b);
+            second.Apply(b);
+            Assert.That(first.Hash(), Is.Not.EqualTo(second.Hash()));
+            second.Apply(a);
+            Assert.That(first.Hash(), Is.EqualTo(second.Hash()));
+            first.ConfirmGuestConnection();
+            Assert.That(first.Hash(), Is.Not.EqualTo(second.Hash()));
         }
 
         [Test]

@@ -45,7 +45,7 @@ namespace Game.App
 
         public bool Finish()
         {
-            if (_flow.Screen != FlowScreen.Result || !_flow.View.Won)
+            if (!Done || _flow.Screen != FlowScreen.Result || !_flow.View.Won)
             {
                 _failures.Add("脱出できていない");
             }
@@ -59,7 +59,9 @@ namespace Game.App
             {
                 case FlowScreen.Title:
                     Tap(FlowKey.Confirm);
-                    Expect(_flow.Screen == FlowScreen.Play, "対戦に入らない");
+                    Expect(_flow.Screen == FlowScreen.Play && _flow.Mode == MatchMode.VirtualLibrarian,
+                        "仮想相手（図書係）で対戦に入らない");
+                    Done = _failures.Count > 0;
                     break;
                 case FlowScreen.Play:
                     PlayTick();

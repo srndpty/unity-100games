@@ -4,7 +4,7 @@
   "references": [
     "Game.Core",
     "Game.App",
-    "Game.Unity"
+    "Game.Unity", "SaveText"
   ],
   "includePlatforms": [
     "Editor"

@@ -61,6 +61,7 @@ namespace Game.Unity.Editor
             game.ValidateConfiguration();
 
             PlayerSettings.productName = "Coop";
+            PlayerSettings.runInBackground = true;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;

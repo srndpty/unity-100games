@@ -1,0 +1,59 @@
+{
+    "Product": "Coop",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "be796082b69d43d9bf31001f1b6b646d",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-18T18:30:18.7099647Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "puzzles",
+            "Value": "3"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "1524484aa74227acaff1824b86f7a30a96e11ae6e3aa85cda90a44ffab5dcec6",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "584dc9081c071532633294901177e69eb3b1e9fdb92678c55d870858caa6554e",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-puzzle1.jpg",
+            "Sha256": "38dd1acd92d519e9beb4e910e9dd47e5d360f36739e72dae9aa1549ca2808111",
+            "Note": "問1：記号の順序"
+        },
+        {
+            "File": "03-puzzle2.jpg",
+            "Sha256": "dcddf259e0c317f755dbe75cc99587f94db9d3080e56def47ca8fa6ead0fa748",
+            "Note": "問2：ダイヤル合わせ"
+        },
+        {
+            "File": "04-puzzle3.jpg",
+            "Sha256": "9724820357bf4e9689a64b4e770c4ee9eaaa9ac9b234f8ac399e35966f0433f7",
+            "Note": "問3：同時スイッチ"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "f547d0c375a5fd3fa0eb422a21a5d658eca390791850fb07b9782ab14fd3e388",
+            "Note": "脱出成功"
+        },
+        {
+            "File": "06-operator.jpg",
+            "Sha256": "e9bc79f8640cf8be82866ef71e322d87c137b3d81b7e64ef7382994c6c21c455",
+            "Note": "実行係の操作盤"
+        }
+    ]
+}

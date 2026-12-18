@@ -17,21 +17,6 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class CoopSceneTests
     {
-        [Test]
-        public void OpponentDisplayCorrectsWithoutJumpingAndIgnoresFramePartition()
-        {
-            const float halfLife = 0.035f;
-            const float before = 10000;
-            const float corrected = 8000;
-            var first = CoopGame.SmoothOpponent(before, corrected, halfLife, halfLife);
-            Assert.That(first, Is.EqualTo(9000).Within(0.01f));
-
-            var split = CoopGame.SmoothOpponent(before, corrected, halfLife / 2, halfLife);
-            split = CoopGame.SmoothOpponent(split, corrected, halfLife / 2, halfLife);
-            Assert.That(split, Is.EqualTo(first).Within(0.01f));
-            Assert.That(CoopGame.SmoothOpponent(first, corrected, 0, 0), Is.EqualTo(corrected));
-        }
-
         [UnityTest]
         public IEnumerator PilotEscapesInTheRealScene()
         {
@@ -55,8 +40,7 @@ namespace Game.Unity.Tests
             game.Render();
             Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Result));
-            Assert.That(game.Flow.Session.State.Finished, Is.True);
-            Assert.That(game.Flow.Session.RollbackCount, Is.Positive);
+            Assert.That(game.Flow.Session.Finished, Is.True);
             var panel = Object.FindAnyObjectByType<PanelRenderer>();
             VisualElement hud = null;
             panel.RegisterUIReloadCallback((_, element, _) => hud = element);
@@ -145,6 +129,114 @@ namespace Game.Unity.Tests
             var colors = new System.Collections.Generic.List<Color>();
             renderer.GetComponent<MeshFilter>().sharedMesh.GetColors(colors);
             Assert.That(colors, Has.Member(new Color(0.45f, 0.32f, 0.20f)), "扉の色が頂点カラーに出る");
+        }
+
+        [UnityTest]
+        public IEnumerator TwoUdpPeersCompleteAllThreePuzzles()
+        {
+            yield return Load();
+            var host = Find();
+            var guest = Object.Instantiate(host);
+            try
+            {
+                host.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                guest.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                StartNetworkMatch(host, MatchMode.Host);
+                StartNetworkMatch(guest, MatchMode.Guest);
+                for (var i = 0; i < 31; i++)
+                {
+                    guest.Flow.StepOneTick();
+                    Exchange(host, guest);
+                }
+
+                yield return WaitFor(() =>
+                {
+                    Exchange(host, guest);
+                    return guest.Flow.View.PartnerConnected;
+                });
+                Assert.That(guest.Flow.View.PartnerConnected, Is.True, host.Flow.Notice ?? guest.Flow.Notice);
+                Assert.That(guest.Flow.View.SymbolOrder, Is.Empty);
+
+                foreach (var symbol in host.Flow.View.SymbolOrder)
+                {
+                    Tap(guest, (FlowKey)((int)FlowKey.Button1 + symbol));
+                    Exchange(host, guest);
+                }
+
+                Assert.That(guest.Flow.View.Puzzle, Is.EqualTo(1));
+                for (var i = 0; i <= host.Settings.Rules.DisconnectTicks; i++)
+                {
+                    host.Flow.StepOneTick();
+                }
+
+                Assert.That(host.Flow.View.PartnerConnected, Is.False);
+                var remaining = host.Flow.View.RemainingTicks;
+                host.Flow.StepOneTick();
+                Assert.That(host.Flow.View.RemainingTicks, Is.EqualTo(remaining));
+                guest.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                StartNetworkMatch(guest, MatchMode.Guest);
+                for (var i = 0; i < 30; i++)
+                {
+                    guest.Flow.StepOneTick();
+                    Exchange(host, guest);
+                }
+                Assert.That(host.Flow.View.PartnerConnected, Is.True);
+                Assert.That(guest.Flow.View.Puzzle, Is.EqualTo(1));
+                Assert.That(guest.Flow.View.DialTarget, Is.EqualTo(new[] { -1, -1, -1 }));
+                var targets = host.Flow.View.DialTarget;
+                for (var dial = 0; dial < targets.Length; dial++)
+                {
+                    for (var turn = 0; turn < targets[dial]; turn++)
+                    {
+                        Tap(guest, FlowKey.Up);
+                        Exchange(host, guest);
+                    }
+
+                    Tap(guest, FlowKey.Right);
+                }
+
+                Tap(host, FlowKey.Confirm);
+                Tap(guest, FlowKey.Confirm);
+                Exchange(host, guest);
+                Assert.That(guest.Flow.View.Puzzle, Is.EqualTo(2));
+
+                foreach (var button in host.Flow.View.MySwitchOrder)
+                {
+                    Tap(host, (FlowKey)((int)FlowKey.Button1 + button));
+                }
+
+                foreach (var button in guest.Flow.View.MySwitchOrder)
+                {
+                    Tap(guest, (FlowKey)((int)FlowKey.Button1 + button));
+                    Exchange(host, guest);
+                }
+
+                host.Flow.StepOneTick();
+                Assert.That(host.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+                Assert.That(guest.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+                Assert.That(host.Flow.View.DoorsOpen, Is.All.True);
+                Assert.That(guest.Flow.View.DoorsOpen, Is.All.True);
+                Assert.That(host.Flow.Clears, Is.EqualTo(1));
+                Assert.That(guest.Flow.Clears, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(guest.gameObject);
+            }
+        }
+
+        private static void StartNetworkMatch(CoopGame game, MatchMode mode)
+        {
+            game.Flow.MenuClick(0.001, (int)mode);
+            game.Flow.StepOneTick();
+            Assert.That(game.Flow.Mode, Is.EqualTo(mode));
+        }
+
+        private static void Exchange(CoopGame host, CoopGame guest)
+        {
+            guest.PumpUdp();
+            host.PumpUdp();
+            guest.PumpUdp();
         }
 
         private static void Tap(CoopGame game, FlowKey key)

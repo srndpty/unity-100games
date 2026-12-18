@@ -123,7 +123,7 @@ namespace Game.Core
         private readonly int[] _dialTarget;
         private readonly int[][] _switchOrders;
         private readonly HashSet<long> _seenGuestSequences = new();
-        private long _lastGuestSeenTick;
+        private long _lastGuestSeenTick = -1;
         private long _confirmTickLibrarian = -1;
         private long _confirmTickOperator = -1;
 
@@ -159,9 +159,19 @@ namespace Game.Core
 
         public string Message { get; private set; } = string.Empty;
 
-        public bool GuestConnected => Tick - _lastGuestSeenTick <= _config.DisconnectTicks;
+        public bool GuestConnected => _lastGuestSeenTick >= 0 && Tick - _lastGuestSeenTick <= _config.DisconnectTicks;
+
+        public void ConfirmGuestConnection() => _lastGuestSeenTick = Tick;
 
         public CoopConfig Config => _config.Copy();
+
+        public void ResetDisconnectedGuestSequences()
+        {
+            if (!GuestConnected)
+            {
+                _seenGuestSequences.Clear();
+            }
+        }
 
         /// <summary>時間を進める。切断中は制限時間を止める。</summary>
         public void Advance()
@@ -204,7 +214,6 @@ namespace Game.Core
         {
             if (rpc.From == Role.Operator)
             {
-                _lastGuestSeenTick = Tick;
                 if (!_seenGuestSequences.Add(rpc.Sequence))
                 {
                     return false;
@@ -219,6 +228,11 @@ namespace Game.Core
             switch (rpc.Kind)
             {
                 case RpcKind.Heartbeat:
+                    if (rpc.From == Role.Operator)
+                    {
+                        ConfirmGuestConnection();
+                    }
+
                     return true;
                 case RpcKind.PressSymbol:
                     return PressSymbol(rpc);
@@ -231,17 +245,6 @@ namespace Game.Core
                 default:
                     return false;
             }
-        }
-
-        /// <summary>再接続時に現在のビューを再送するための入口（状態は変えない）。</summary>
-        public RoleView ReconnectView(Role role)
-        {
-            if (role == Role.Operator)
-            {
-                _lastGuestSeenTick = Tick;
-            }
-
-            return ViewFor(role);
         }
 
         public RoleView ViewFor(Role role)
@@ -285,6 +288,29 @@ namespace Game.Core
             hash.Mix(Puzzle);
             hash.Mix(RemainingTicks);
             hash.Mix(SymbolProgress);
+            hash.Mix(_confirmTickLibrarian);
+            hash.Mix(_confirmTickOperator);
+            hash.Mix(_lastGuestSeenTick);
+            foreach (var open in DoorsOpen)
+            {
+                hash.Mix(open);
+            }
+
+            MixValues(ref hash, _symbolOrder);
+            MixValues(ref hash, _dialTarget);
+            foreach (var order in _switchOrders)
+            {
+                MixValues(ref hash, order);
+            }
+
+            var sequences = new List<long>(_seenGuestSequences);
+            sequences.Sort();
+            hash.Mix(sequences.Count);
+            foreach (var sequence in sequences)
+            {
+                hash.Mix(sequence);
+            }
+
             foreach (var value in DialCurrent)
             {
                 hash.Mix(value);
@@ -298,6 +324,14 @@ namespace Game.Core
             hash.Mix(Finished ? 1 : 0);
             hash.Mix(Won ? 1 : 0);
             return hash.Value;
+        }
+
+        private static void MixValues(ref StateHash hash, int[] values)
+        {
+            foreach (var value in values)
+            {
+                hash.Mix(value);
+            }
         }
 
         private bool PressSymbol(Rpc rpc)

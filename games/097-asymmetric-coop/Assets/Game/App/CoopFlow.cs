@@ -67,14 +67,20 @@ namespace Game.App
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
-        private int _seed = 2026;
+        private int _seed;
         private long _rpcSequence;
         private int _aiCooldown;
         private int _lastPuzzle;
         private bool _recorded;
+        private bool _savePending;
         private RoleView _guestView = new();
+        private Guid _matchId;
+        private Guid _guestId;
+        private long _snapshotSequence;
+        private long _lastAcknowledged;
+        private long _lastSnapshotTick;
 
-        public CoopFlow(CoopConfig config, FlowSettings settings, ISaveStore store)
+        public CoopFlow(CoopConfig config, FlowSettings settings, ISaveStore store, int seed = 2026)
         {
             config.Validate();
             settings.Validate();
@@ -87,12 +93,23 @@ namespace Game.App
                 Clears = clears;
             }
 
+            _seed = seed;
             Session = new CoopSession(config, _seed);
         }
 
         public FlowScreen Screen { get; private set; } = FlowScreen.Title;
 
         public int Cursor { get; private set; }
+
+        public bool UsesUdp => Screen is FlowScreen.Play or FlowScreen.Paused or FlowScreen.Result &&
+            Mode is MatchMode.Host or MatchMode.Guest;
+
+        public int NetworkAttempt { get; private set; }
+
+        private bool GuestCanPlay => _guestView.PartnerConnected &&
+            _tick - _lastSnapshotTick <= _config.DisconnectTicks;
+
+        public void FailTransport(string message) => Notice = message;
 
         public MatchMode Mode { get; private set; } = MatchMode.VirtualLibrarian;
 
@@ -127,7 +144,7 @@ namespace Game.App
             FlowScreen.Title => Texts.TitleItems,
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.Result => Texts.ResultItems,
+            FlowScreen.Result => _savePending ? Texts.UnsavedResultItems : Texts.ResultItems,
             _ => Array.Empty<string>(),
         };
 
@@ -186,7 +203,7 @@ namespace Game.App
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
-            if (Screen == FlowScreen.Play)
+            if (Screen == FlowScreen.Play && !UsesUdp)
             {
                 SetScreen(FlowScreen.Paused);
             }
@@ -202,25 +219,88 @@ namespace Game.App
             return taken;
         }
 
-        /// <summary>UDP で受けたパケットを当てる。</summary>
-        public void ReceivePacket(byte[] data)
+        /// <summary>現在の試合・参加に対応する UDP パケットを受け取る。</summary>
+        public bool ReceivePacket(byte[] data, out byte[]? reply)
         {
-            if (Screen != FlowScreen.Play)
+            reply = null;
+            if (!UsesUdp || !PacketCodec.TryDecodeLink(data, out var match, out var guest, out var sequence, out var payload))
             {
-                return;
+                return false;
             }
 
-            if (Mode == MatchMode.Host && PacketCodec.TryDecodeRpc(data, out var rpc))
+            if (Mode == MatchMode.Host)
             {
-                Session.Apply(rpc);
+                if (!PacketCodec.TryDecodeRpc(payload, out var rpc) || rpc.From != Role.Operator ||
+                    !AcceptGuest(match, guest, sequence, rpc.Kind))
+                {
+                    return false;
+                }
+
+                if (sequence > _lastAcknowledged && sequence <= _snapshotSequence)
+                {
+                    _lastAcknowledged = sequence;
+                    Session.ConfirmGuestConnection();
+                    if (Screen != FlowScreen.Result)
+                    {
+                        Notice = null;
+                    }
+                }
+
+                if (rpc.Kind != RpcKind.Heartbeat && Session.GuestConnected)
+                {
+                    Session.Apply(rpc);
+                }
+
+                _outgoing.Clear();
+                reply = CreateSnapshot();
+                return true;
             }
-            else if (Mode == MatchMode.Guest &&
-                PacketCodec.TryDecodeView(data, out var view) && view != null)
+
+            if (Screen == FlowScreen.Result || guest != _guestId || match == Guid.Empty ||
+                (_matchId != Guid.Empty && match != _matchId) || sequence <= _snapshotSequence ||
+                !PacketCodec.TryDecodeView(payload, out var view) || view?.Role != Role.Operator)
             {
-                _guestView = view;
-                CheckFinished(view);
+                return false;
             }
+
+            _matchId = match;
+            _snapshotSequence = sequence;
+            _lastSnapshotTick = _tick;
+            _guestView = view;
+            Notice = null;
+            CheckFinished(view);
+            return true;
         }
+
+        private bool AcceptGuest(Guid match, Guid guest, long sequence, RpcKind kind)
+        {
+            if (match == _matchId)
+            {
+                return guest == _guestId && sequence > 0 && sequence <= _snapshotSequence;
+            }
+
+            if (match != Guid.Empty || kind != RpcKind.Heartbeat || sequence != 0)
+            {
+                return false;
+            }
+
+            if (guest != _guestId)
+            {
+                if (Session.GuestConnected || Session.Finished)
+                {
+                    return false;
+                }
+
+                Session.ResetDisconnectedGuestSequences();
+                _guestId = guest;
+                _lastAcknowledged = _snapshotSequence;
+            }
+
+            return true;
+        }
+
+        private byte[] CreateSnapshot() => PacketCodec.EncodeLink(
+            _matchId, _guestId, ++_snapshotSequence, PacketCodec.EncodeView(Session.ViewFor(Role.Operator)));
 
         public void Advance(double now)
         {
@@ -235,8 +315,17 @@ namespace Game.App
             if (_tick < target)
             {
                 var skip = target - _tick;
-                _tick = target;
                 _startTime += skip / (double)_settings.TickRate;
+                var boundary = TimeOf(_tick);
+                while (_queue.Count > 0 && _queue[0].Time < boundary)
+                {
+                    var input = _queue[0];
+                    _queue.RemoveAt(0);
+                    if (input.Kind == InputKind.Key && !input.Down)
+                    {
+                        Apply(input);
+                    }
+                }
             }
         }
 
@@ -250,16 +339,21 @@ namespace Game.App
                 Apply(input);
             }
 
-            if (Screen == FlowScreen.Play)
+            if (Screen == FlowScreen.Play || (Screen == FlowScreen.Paused && UsesUdp))
             {
                 PlayTick();
             }
-            else
+
+            if (Screen != FlowScreen.Play)
             {
                 MenuRepeat();
             }
 
             _tick++;
+            if (Mode == MatchMode.Guest && _tick - _lastSnapshotTick > _config.DisconnectTicks)
+            {
+                _guestView.PartnerConnected = false;
+            }
         }
 
         public List<FlowEvent> TakeEvents()
@@ -273,9 +367,16 @@ namespace Game.App
         {
             if (!_store.TryWrite(SaveCodec.Encode(_config, Clears), out var failure))
             {
+                _savePending = true;
                 Notice = $"保存できませんでした：{failure}";
                 _events.Add(FlowEvent.SaveFailed);
                 return false;
+            }
+
+            if (_savePending)
+            {
+                _savePending = false;
+                Notice = null;
             }
 
             _events.Add(FlowEvent.Saved);
@@ -286,7 +387,7 @@ namespace Game.App
         {
             if (Mode == MatchMode.Guest)
             {
-                if (_tick % 30 == 0)
+                if (_tick % 10 == 0)
                 {
                     SendRpc(RpcKind.Heartbeat, 0, 0);
                 }
@@ -297,14 +398,15 @@ namespace Game.App
             if (Mode is MatchMode.VirtualLibrarian or MatchMode.VirtualOperator)
             {
                 // 仮想相手は常時接続として扱う。
-                Session.Apply(new Rpc(Role.Operator, ++_rpcSequence, RpcKind.Heartbeat, 0, 0));
+                Session.ConfirmGuestConnection();
                 AiAct();
             }
 
             Session.Advance();
-            if (Mode == MatchMode.Host && _tick % 6 == 0)
+            if (Mode == MatchMode.Host && _guestId != Guid.Empty && (_tick % 6 == 0 || Session.Finished))
             {
-                _outgoing.Enqueue(PacketCodec.EncodeView(Session.ViewFor(Role.Operator)));
+                _outgoing.Clear();
+                _outgoing.Enqueue(CreateSnapshot());
             }
 
             if (Session.Puzzle != _lastPuzzle)
@@ -411,9 +513,13 @@ namespace Game.App
             var rpc = new Rpc(MyRole, ++_rpcSequence, kind, arg, delta);
             if (Mode == MatchMode.Guest)
             {
-                _outgoing.Enqueue(PacketCodec.EncodeRpc(rpc));
+                if (kind == RpcKind.Heartbeat || GuestCanPlay)
+                {
+                    _outgoing.Enqueue(PacketCodec.EncodeLink(
+                        _matchId, _guestId, _snapshotSequence, PacketCodec.EncodeRpc(rpc)));
+                }
             }
-            else
+            else if (Mode != MatchMode.Host || Session.GuestConnected)
             {
                 Session.Apply(rpc);
             }
@@ -435,9 +541,21 @@ namespace Game.App
         private void StartMatch(MatchMode mode)
         {
             Mode = mode;
+            NetworkAttempt++;
+            _outgoing.Clear();
             _seed++;
             Session = new CoopSession(_config, _seed);
-            _guestView = new RoleView { Role = Role.Operator };
+            _matchId = mode == MatchMode.Host ? Guid.NewGuid() : Guid.Empty;
+            _guestId = mode == MatchMode.Guest ? Guid.NewGuid() : Guid.Empty;
+            _snapshotSequence = 0;
+            _lastAcknowledged = 0;
+            _lastSnapshotTick = _tick;
+            _rpcSequence = 0;
+            _guestView = new RoleView { Role = Role.Operator, PartnerConnected = false };
+            if (mode == MatchMode.Guest)
+            {
+                SendRpc(RpcKind.Heartbeat, 0, 0);
+            }
             _lastPuzzle = 0;
             _recorded = false;
             _aiCooldown = 40;
@@ -516,6 +634,11 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play)
             {
+                if (Mode == MatchMode.Guest && !GuestCanPlay && input.Key != FlowKey.Back)
+                {
+                    return;
+                }
+
                 switch (input.Key)
                 {
                     case FlowKey.Button1:
@@ -653,6 +776,13 @@ namespace Game.App
                     if (Cursor == 0)
                     {
                         StartMatch(Mode);
+                    }
+                    else if (Cursor == 2)
+                    {
+                        if (SaveNow())
+                        {
+                            Cursor = 0;
+                        }
                     }
                     else
                     {

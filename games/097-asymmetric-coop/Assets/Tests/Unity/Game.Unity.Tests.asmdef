@@ -5,7 +5,7 @@
     "Game.Core",
     "Game.App",
     "Game.Unity",
-    "Unity.InputSystem",
+    "Unity.InputSystem", "SaveText",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

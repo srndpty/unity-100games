@@ -3,7 +3,7 @@
   "rootNamespace": "Game.App",
   "references": [
     "Game.Core",
-    "SaveText"
+    "SaveText", "TileMotion"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

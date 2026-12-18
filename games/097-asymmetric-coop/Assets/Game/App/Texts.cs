@@ -28,6 +28,7 @@ namespace Game.App
         public static string[] PauseItems => new[] { "つづける", "タイトルへ" };
 
         public static string[] ResultItems => new[] { "もう一度", "タイトルへ" };
+        public static string[] UnsavedResultItems => new[] { "もう一度", "タイトルへ", "保存をやり直す" };
 
         public static string HowToBody() => string.Join("\n", new[]
         {
@@ -65,8 +66,8 @@ namespace Game.App
 
             return view.Puzzle switch
             {
-                0 => "図書係に記号の順序を聞いて、1〜4で押そう",
-                1 => "図書係にダイヤルの目標を聞いて合わせ、両者で確定しよう",
+                0 => "図書係に順序を聞こう　1：月　2：星　3：鍵　4：扉",
+                1 => $"ダイヤル（左から） {string.Join("・", view.DialCurrent)}　目標に合わせて両者で確定",
                 2 => "自分のスイッチ順：" + string.Join(" → ", MapNumbers(view.MySwitchOrder)),
                 _ => string.Empty,
             };

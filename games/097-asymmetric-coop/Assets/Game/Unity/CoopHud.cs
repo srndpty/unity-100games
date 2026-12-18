@@ -44,12 +44,18 @@ namespace Game.Unity
         public void Show(CoopFlow flow)
         {
             var view = flow.View;
+            var hint = Texts.HintLine(view);
+            var partnerHint = flow.PartnerHint;
             var key = string.Join(
                 "|",
                 flow.Screen,
+                flow.UsesUdp,
                 flow.Cursor,
                 flow.Notice,
                 view.Puzzle,
+                view.Won,
+                hint,
+                partnerHint,
                 view.RemainingTicks / 60,
                 view.Message,
                 view.SymbolProgress,
@@ -72,9 +78,9 @@ namespace Game.Unity
             if (playing)
             {
                 _status.text = Texts.RoleName(flow.MyRole) + "　" + Texts.StatusLine(view);
-                _hint.text = Texts.HintLine(view);
-                _partner.text = flow.PartnerHint;
-                _partner.style.display = flow.PartnerHint.Length > 0
+                _hint.text = hint;
+                _partner.text = partnerHint;
+                _partner.style.display = partnerHint.Length > 0
                     ? DisplayStyle.Flex
                     : DisplayStyle.None;
                 _message.text = view.Message;
@@ -89,7 +95,7 @@ namespace Game.Unity
                 FlowScreen.HowTo => Texts.HowToBody(),
                 FlowScreen.Result => string.Join(
                     "\n", Texts.ResultLines(view.Won, flow.Clears)),
-                FlowScreen.Paused => "一時停止中",
+                FlowScreen.Paused => flow.UsesUdp ? "オンライン中は時間が進みます" : "一時停止中",
                 _ => $"通算クリア {flow.Clears}回",
             };
             _menuNotice.text = flow.Notice ?? string.Empty;

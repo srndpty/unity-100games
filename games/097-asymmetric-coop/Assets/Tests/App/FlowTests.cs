@@ -36,16 +36,250 @@ namespace Game.App.Tests
         }
 
         [Test]
-        public void GuestModeQueuesRpc()
+        public void GuestDetectsSilentHostAndRecoversWhenRepliesResume()
+        {
+            var (host, guest) = Connect();
+            var lastView = guest.View;
+            for (var tick = 0; tick <= guest.Config.DisconnectTicks; tick++)
+            {
+                guest.StepOneTick();
+                guest.TakeOutgoing();
+            }
+
+            Assert.That(guest.View.PartnerConnected, Is.False);
+            Assert.That(guest.View.Puzzle, Is.EqualTo(lastView.Puzzle));
+            Tap(guest, FlowKey.Button1);
+            foreach (var packet in guest.TakeOutgoing())
+            {
+                Assert.That(PacketCodec.TryDecodeLink(packet, out _, out _, out _, out var payload), Is.True);
+                Assert.That(PacketCodec.TryDecodeRpc(payload, out var rpc), Is.True);
+                Assert.That(rpc.Kind, Is.EqualTo(RpcKind.Heartbeat));
+            }
+
+            Pump(host, guest, 24);
+            Assert.That(guest.View.PartnerConnected, Is.True);
+        }
+
+        [Test]
+        public void OneWayPacketLossStopsTimer()
+        {
+            var host = NewFlow();
+            StartNetwork(host, MatchMode.Host);
+            var initial = host.View.RemainingTicks;
+            Pump(host, NewFlow(), host.Config.DisconnectTicks + 12);
+            Assert.That(host.View.RemainingTicks, Is.EqualTo(initial), "初回の双方向疎通まで時計を止める");
+
+            var guest = NewFlow();
+            StartNetwork(guest, MatchMode.Guest);
+            Pump(host, guest, 24);
+            Pump(host, guest, host.Config.DisconnectTicks + 12, deliverViews: false);
+            Assert.That(host.View.PartnerConnected, Is.False);
+            Assert.That(guest.View.PartnerConnected, Is.False);
+            var remaining = host.View.RemainingTicks;
+            Pump(host, guest, 30, deliverViews: false);
+            Assert.That(host.View.RemainingTicks, Is.EqualTo(remaining));
+            Pump(host, guest, 24);
+            Assert.That(host.View.RemainingTicks, Is.LessThan(remaining));
+            Assert.That(guest.View.PartnerConnected, Is.True);
+        }
+
+        [Test]
+        public void OnlineMenusKeepCommunicationAndGuestOperationsRunning()
+        {
+            var (host, guest) = Connect();
+            Tap(host, FlowKey.Back);
+            var first = host.View.SymbolOrder[0];
+            Tap(guest, (FlowKey)((int)FlowKey.Button1 + first));
+            Pump(host, guest, 1);
+            Assert.That(host.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(host.View.SymbolProgress, Is.EqualTo(1));
+
+            Tap(guest, FlowKey.Back);
+            Tap(guest, FlowKey.Button1);
+            var remaining = host.View.RemainingTicks;
+            Pump(host, guest, host.Config.DisconnectTicks + 12);
+            Assert.That(guest.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(host.View.SymbolProgress, Is.EqualTo(1));
+            Assert.That(guest.View.PartnerConnected, Is.True);
+            Assert.That(host.View.RemainingTicks, Is.LessThan(remaining));
+        }
+
+        [Test]
+        public void OutOfOrderSnapshotsCannotRewindPuzzleOrSameTickDial()
+        {
+            var (host, guest) = Connect();
+            Tap(guest, (FlowKey)((int)FlowKey.Button1 + host.View.SymbolOrder[0]));
+            var oldPuzzle = SendCommand(host, guest);
+
+            var symbols = host.View.SymbolOrder;
+            for (var i = 1; i < symbols.Length; i++)
+            {
+                Tap(guest, (FlowKey)((int)FlowKey.Button1 + symbols[i]));
+                Assert.That(guest.ReceivePacket(SendCommand(host, guest), out _), Is.True);
+            }
+
+            Assert.That(guest.View.Puzzle, Is.EqualTo(1));
+            Assert.That(guest.ReceivePacket(oldPuzzle, out _), Is.False);
+
+            var hostTick = host.Session.Tick;
+            Tap(guest, FlowKey.Up);
+            var oldDial = SendCommand(host, guest);
+            Tap(guest, FlowKey.Up);
+            var newDial = SendCommand(host, guest);
+            Assert.That(host.Session.Tick, Is.EqualTo(hostTick));
+            Assert.That(guest.ReceivePacket(newDial, out _), Is.True);
+            Assert.That(guest.ReceivePacket(oldDial, out _), Is.False);
+            Assert.That(guest.ReceivePacket(newDial, out _), Is.False);
+            Assert.That(guest.View.Puzzle, Is.EqualTo(1));
+            Assert.That(guest.View.DialCurrent[0], Is.EqualTo(2));
+        }
+
+        [Test]
+        public void PreviousMatchRpcAndSnapshotAreRejectedAfterRematch()
+        {
+            var (host, guest) = Connect();
+            Tap(guest, (FlowKey)((int)FlowKey.Button1 + host.View.SymbolOrder[0]));
+            var oldRpc = TakeCommand(guest);
+            Assert.That(host.ReceivePacket(oldRpc, out var oldView), Is.True);
+            foreach (var peer in new[] { host, guest })
+            {
+                var mode = peer.Mode;
+                Tap(peer, FlowKey.Back);
+                peer.MenuClick(peer.TimeOf(peer.Tick) + 0.001, 1);
+                peer.StepOneTick();
+                StartNetwork(peer, mode);
+            }
+
+            Assert.That(guest.ReceivePacket(oldView!, out _), Is.False, "参加直後にも前試合の状態を採用しない");
+            Pump(host, guest, 24);
+            Assert.That(host.ReceivePacket(oldRpc, out _), Is.False);
+            Assert.That(guest.ReceivePacket(oldView!, out _), Is.False);
+            Assert.That(host.View.SymbolProgress, Is.Zero);
+        }
+
+        private static (CoopFlow Host, CoopFlow Guest) Connect()
+        {
+            var host = NewFlow();
+            var guest = NewFlow();
+            StartNetwork(host, MatchMode.Host);
+            StartNetwork(guest, MatchMode.Guest);
+            Pump(host, guest, 24);
+            Assert.That(host.View.PartnerConnected, Is.True);
+            Assert.That(guest.View.PartnerConnected, Is.True);
+            return (host, guest);
+        }
+
+        private static void StartNetwork(CoopFlow flow, MatchMode mode)
+        {
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, (int)mode);
+            flow.StepOneTick();
+        }
+
+        private static void Pump(CoopFlow host, CoopFlow guest, int ticks, bool deliverViews = true)
+        {
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                host.StepOneTick();
+                guest.StepOneTick();
+                foreach (var packet in guest.TakeOutgoing())
+                {
+                    host.ReceivePacket(packet, out var reply);
+                    if (deliverViews && reply != null)
+                    {
+                        guest.ReceivePacket(reply, out _);
+                    }
+                }
+
+                foreach (var view in host.TakeOutgoing())
+                {
+                    if (deliverViews)
+                    {
+                        guest.ReceivePacket(view, out _);
+                    }
+                }
+            }
+        }
+
+        private static byte[] SendCommand(CoopFlow host, CoopFlow guest)
+        {
+            Assert.That(host.ReceivePacket(TakeCommand(guest), out var reply), Is.True);
+            return reply!;
+        }
+
+        private static byte[] TakeCommand(CoopFlow guest)
+        {
+            foreach (var packet in guest.TakeOutgoing())
+            {
+                if (PacketCodec.TryDecodeLink(packet, out _, out _, out _, out var payload) &&
+                    PacketCodec.TryDecodeRpc(payload, out var rpc) && rpc.Kind != RpcKind.Heartbeat)
+                {
+                    return packet;
+                }
+            }
+
+            throw new System.InvalidOperationException("操作パケットが送られていない。");
+        }
+
+        [Test]
+        public void LongFrameDropsSkippedPressesAndKeepsClockAdvancing()
+        {
+            var settings = new FlowSettings();
+            var flow = new CoopFlow(new CoopConfig(), settings, new MemorySaveStore());
+            flow.Start(0);
+            flow.Key(0.001, FlowKey.Down, true);
+            flow.Key(0.4, FlowKey.Down, false);
+            flow.Key(0.5, FlowKey.Confirm, true);
+            flow.MenuClick(0.6, 3);
+            flow.Advance(1);
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Tick, Is.EqualTo(settings.MaxTicksPerFrame));
+            Assert.That(flow.TimeOf(flow.Tick), Is.EqualTo(1).Within(0.000001));
+            flow.Key(1.001, FlowKey.Down, true);
+            flow.Advance(1.02);
+            Assert.That(flow.Tick, Is.EqualTo(settings.MaxTicksPerFrame + 1));
+            Assert.That(flow.Cursor, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TitleInputCannotOperateTheNewMatch()
         {
             var flow = NewFlow();
-            Tap(flow, FlowKey.Down);
-            Tap(flow, FlowKey.Down);
-            Tap(flow, FlowKey.Down);
-            Tap(flow, FlowKey.Confirm);
-            Assert.That(flow.Mode, Is.EqualTo(MatchMode.Guest));
-            Tap(flow, FlowKey.Button1);
-            Assert.That(flow.TakeOutgoing(), Is.Not.Empty);
+            var first = new CoopSession(flow.Config, 2027).ViewFor(Role.Librarian).SymbolOrder[0];
+            var key = (FlowKey)((int)FlowKey.Button1 + first);
+            flow.MenuClick(0.001, (int)MatchMode.VirtualOperator);
+            flow.Key(0.002, key, true);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.View.SymbolProgress, Is.Zero);
+
+            flow.Key(0.020, key, true);
+            flow.StepOneTick();
+            Assert.That(flow.View.SymbolProgress, Is.Zero);
+            flow.Key(0.035, key, false);
+            flow.StepOneTick();
+            Tap(flow, key);
+            Assert.That(flow.View.SymbolProgress, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FailedClearSaveCanBeRetriedFromResult()
+        {
+            var store = new MemorySaveStore { WriteFailure = "書き込み不可" };
+            var flow = NewFlow(store);
+            var pilot = new Pilot(flow);
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.True);
+            Assert.That(flow.Notice, Does.Contain("書き込み不可"));
+            Assert.That(NewFlow(store).Clears, Is.Zero);
+
+            store.WriteFailure = null;
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(flow.Notice, Is.Null);
+            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(NewFlow(store).Clears, Is.EqualTo(1));
         }
 
         [Test]

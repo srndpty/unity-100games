@@ -259,7 +259,7 @@ namespace Game.Unity
             Render(Time.unscaledDeltaTime);
         }
 
-        private void PumpUdp()
+        internal void PumpUdp()
         {
             if (!_flow.UsesUdp)
             {
@@ -287,7 +287,8 @@ namespace Game.Unity
                 {
                     var sender = new IPEndPoint(IPAddress.Any, 0);
                     var data = _udp.Receive(ref sender);
-                    if (_remote != null && !_remote.Equals(sender))
+                    if (_remote != null && !_remote.Equals(sender) &&
+                        (_flow.Mode != MatchMode.Host || _flow.Session.GuestConnected))
                     {
                         continue;
                     }
@@ -310,6 +311,10 @@ namespace Game.Unity
                         _udp.Send(packet, packet.Length, _remote);
                     }
                 }
+            }
+            catch (SocketException error) when (error.SocketErrorCode == SocketError.ConnectionReset)
+            {
+                // Windows では相手の UDP ポートが閉じると ICMP が通知される。次の送信を続ける。
             }
             catch (SocketException error)
             {

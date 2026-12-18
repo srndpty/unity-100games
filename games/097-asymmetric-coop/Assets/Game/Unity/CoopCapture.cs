@@ -30,7 +30,6 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var shot = new System.Collections.Generic.HashSet<int>();
@@ -62,6 +61,17 @@ namespace Game.Unity
 
             game.Render();
             await capture.ShootAsync("05-result", "脱出成功");
+
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            Tap(game, FlowKey.Down);
+            Tap(game, FlowKey.Confirm);
+            if (game.Flow.Screen != FlowScreen.Play || game.Flow.Mode != MatchMode.VirtualOperator)
+            {
+                throw new InvalidOperationException("撮影で実行係を開始できません。");
+            }
+
+            game.Render();
+            await capture.ShootAsync("06-operator", "実行係の操作盤");
         }
 
         private static void Tap(CoopGame game, FlowKey key)
