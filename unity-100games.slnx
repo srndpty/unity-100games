@@ -575,6 +575,12 @@
     <Project Path="games/096-rollback-netcode/dotnet/Core.Tests/G096.Core.Tests.csproj" />
     <Project Path="games/096-rollback-netcode/dotnet/Core/G096.Core.csproj" />
   </Folder>
+  <Folder Name="/097-asymmetric-coop/">
+    <Project Path="games/097-asymmetric-coop/dotnet/App.Tests/G097.App.Tests.csproj" />
+    <Project Path="games/097-asymmetric-coop/dotnet/App/G097.App.csproj" />
+    <Project Path="games/097-asymmetric-coop/dotnet/Core.Tests/G097.Core.Tests.csproj" />
+    <Project Path="games/097-asymmetric-coop/dotnet/Core/G097.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
