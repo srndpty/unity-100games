@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c47efe204b255c350a55421497e896b2, type: 3}
+  m_Name: GripSettings
+  m_EditorClassIdentifier: Game.Unity::Game.Unity.GripSettings
+  rules:
+    ReachDistance: 1.6
+    MaxStretch: 2.4
+    MaxSpeed: 30
+    MinY: -10
+    MaxCoordinate: 200
+    SectionCount: 3
+  volume: 0.15
+  moveForce: 75
+  handSpring: 120
+  climbForce: 95
+  contactDistance: 0.85

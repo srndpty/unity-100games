@@ -1,0 +1,54 @@
+{
+    "Product": "Grip Climber",
+    "Version": "0.1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "53058c0006694a51833012b42409c2b2",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-19T14:46:16.0905288Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "sections",
+            "Value": "3"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "b8cdef8663eac9b778927bc2219129890869d1f623307c64132bab4af43e5bef",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "f4523a963a40f4413a471b5be7adbb0dd4a21053f2b925098ffeb9d8c582e6f9",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-section0.jpg",
+            "Sha256": "b8603e532b922349b413c1f9d937954d65f323dfecc8a972aeeaca524e19fe14",
+            "Note": "①運搬：箱をスイッチへ"
+        },
+        {
+            "File": "03-section1.jpg",
+            "Sha256": "f237e02945ccdb8caa23e2b3c03c914147709c51f077b555fd0fbfd0170d0d5f",
+            "Note": "②登攀：壁を登れ"
+        },
+        {
+            "File": "04-section2.jpg",
+            "Sha256": "228e8e42d6c3ffa58b3828af0304934c46c6e38b0581d1033d273c605faaf880",
+            "Note": "③ゴール台へ"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "bc78b6bffdde1308356aee9c742f3e220823f0ce15a75730c12fab06e8ac298d",
+            "Note": "クリア"
+        }
+    ]
+}
