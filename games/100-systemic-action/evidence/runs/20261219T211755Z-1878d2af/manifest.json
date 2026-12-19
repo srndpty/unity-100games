@@ -2,9 +2,9 @@
     "Product": "Element Shrine",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "ceb560dff8b64bed8dda94077bee0860",
+    "BuildGuid": "3a0ae0aa94494d03b4f371af8d8da001",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-19T20:39:06.9149341Z",
+    "CapturedAtUtc": "2026-12-19T21:17:54.6904269Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -27,17 +27,17 @@
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "811800c319520c147fc1508897aba2f91b464dd37319aa6c651f0af45e7c019d",
+            "Sha256": "f643b8a94f577eac32178f8357293ab463e7a12963651514ba8c018f993bd471",
             "Note": "あそびかた"
         },
         {
             "File": "02-entrance.jpg",
-            "Sha256": "0c9f73067be7065edf5fa8089b71f693fa4286c78a42f8523c35a8f43eab1ab6",
+            "Sha256": "68bdd007858f9df25bd0b7c9a24ae70d5f86a2797f16922b7206053c5d888384",
             "Note": "祠の入口"
         },
         {
             "File": "02b-free-wind.jpg",
-            "Sha256": "a2dd2c074c5c96335ff49ed7992f2a16369d7ffec8ce6908ede2963fb6d7ca4d",
+            "Sha256": "cc083f6691febd2630b8113c5e7fc762b3f0790d043536b1f56d503cb1261b2e",
             "Note": "足元から前方へ風を放つ"
         },
         {
@@ -52,17 +52,17 @@
         },
         {
             "File": "05-open.jpg",
-            "Sha256": "5c529f4d46a1aa304fee76dd82d69ca73bba0f68df4ecfa032624db2fdcac463",
+            "Sha256": "a3794199da089e561ac17e5a18a16dcbeca3630f98fde24616527088cce2f60f",
             "Note": "橋を渡ると開いた扉の先に祭壇が見える"
         },
         {
             "File": "06-burning.jpg",
-            "Sha256": "4b5c9d73461e4d34c81ae72ee502f168110d41fd1e27c77476b423eadd5d5016",
+            "Sha256": "305bc568118d3ce62754bc7de61518309c6a9d6be70360f6308d23e348ac35af",
             "Note": "橋が燃える"
         },
         {
             "File": "07-wind.jpg",
-            "Sha256": "08c4dcda88f83ba7308d7931d3f10a843c273dabd0304037363b7c1b9a71d0b9",
+            "Sha256": "559ab1ff1cdd054e17e832c62e3912db7604fc324d1ef47f83d85c66a35c34db",
             "Note": "風で板が動く"
         },
         {
@@ -72,7 +72,7 @@
         },
         {
             "File": "09-result.jpg",
-            "Sha256": "031ccc75df03650de30c7c910ba580ea6f4bdb16cf65e16ac47a4ddce0fba2ab",
+            "Sha256": "5926d48fceaf239f3f28582257e667026822b484f1136fd8757097e4db32d394",
             "Note": "祭壇に到達、2解法を記録"
         }
     ]

@@ -18,6 +18,67 @@ namespace Game.Unity.Tests
     public sealed class ShrineSceneTests
     {
         [UnityTest]
+        public IEnumerator ReturningToTitleRestoresInitialScene()
+        {
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            game.Flow.Start(InputState.currentTime);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+
+            var player = GameObject.Find("Player").GetComponent<Rigidbody>();
+            var box = GameObject.Find("MetalBox").GetComponent<Rigidbody>();
+            var door = GameObject.Find("AltarDoor").GetComponent<Collider>();
+            var bridge = GameObject.Find("WoodBridge");
+            var camera = Camera.main.transform;
+            var playerStart = player.position;
+            var boxStart = box.position;
+            var cameraStart = camera.position;
+            var doorStart = door.transform.position;
+            var initialHash = game.Flow.Session.World.Hash();
+
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+            player.position += Vector3.right * 2f;
+            box.position += Vector3.right;
+            game.Flow.SelectEffect(Effect.Electric);
+            game.Flow.ApplyEffect(Shrine.MetalBox);
+            game.Flow.ApplyEffect(Shrine.Contact);
+            game.Flow.SelectEffect(Effect.Fire);
+            game.Flow.ApplyEffect(Shrine.Bridge);
+            for (var tick = 0; tick < game.Flow.Config.BurnTicks; tick++)
+            {
+                game.Flow.Session.World.Advance();
+            }
+            yield return WaitFor(() => !bridge.activeSelf && !door.enabled);
+            Assert.That(Vector3.Distance(camera.position, cameraStart), Is.GreaterThan(0.5f));
+
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
+            yield return keyboard.Tap(Key.UpArrow);
+            yield return WaitFor(() => game.Flow.Cursor == 2);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Title);
+            Assert.That(game.Flow.Session.World.Hash(), Is.EqualTo(initialHash));
+            Assert.That(bridge.activeSelf && door.enabled, Is.True);
+            Assert.That(Vector3.Distance(door.transform.position, doorStart), Is.LessThan(0.01f));
+            Assert.That(Vector3.Distance(player.position, playerStart), Is.LessThan(0.01f));
+            Assert.That(Vector3.Distance(box.position, boxStart), Is.LessThan(0.01f));
+            Assert.That(Vector3.Distance(camera.position, cameraStart), Is.LessThan(0.01f));
+
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => game.Flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.HowTo);
+            Assert.That(game.Flow.Session.World.Hash(), Is.EqualTo(initialHash));
+            Assert.That(Vector3.Distance(camera.position, cameraStart), Is.LessThan(0.01f));
+        }
+
+        [UnityTest]
         public IEnumerator EmptyWindCastDoesNotChangeMaterials()
         {
             using var keyboard = new TestKeyboard();
@@ -35,6 +96,7 @@ namespace Game.Unity.Tests
             var world = game.Flow.Session.World.Hash();
             yield return keyboard.Tap(Key.Digit3);
             yield return keyboard.Tap(Key.E);
+            yield return WaitFor(() => game.ActiveEffects > 0);
             Assert.That(game.ActiveEffects, Is.GreaterThan(0));
             Assert.That(game.Flow.LastEffectFeedback, Is.EqualTo("風を放った"));
             Assert.That(game.Flow.Session.World.Hash(), Is.EqualTo(world));
@@ -334,7 +396,10 @@ namespace Game.Unity.Tests
             }
             Assert.That(game.Target, Is.EqualTo(target));
             yield return keyboard.Tap(tool);
+            var pressTime = InputState.currentTime;
             yield return keyboard.Tap(Key.E);
+            yield return WaitFor(() => game.Flow.TimeOf(game.Flow.Tick) > pressTime);
+            Assert.That(game.Flow.TimeOf(game.Flow.Tick), Is.GreaterThan(pressTime));
         }
 
         private static void Tap(ShrineGame game, FlowKey key)

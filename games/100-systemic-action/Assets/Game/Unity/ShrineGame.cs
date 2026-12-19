@@ -54,6 +54,9 @@ namespace Game.Unity
         private Shrine _shownSession;
         private readonly AudioClip[] _effectTones = new AudioClip[5];
         private Vector3 _spawn;
+        private Quaternion _spawnRotation;
+        private InputAction _elementInput;
+        private readonly List<(Key Key, double Time)> _elementPresses = new();
         private Rigidbody _box;
         private Vector3 _boxSpawn;
         private Quaternion _boxRotation;
@@ -140,6 +143,10 @@ namespace Game.Unity
             {
                 Present(impact);
             }
+            foreach (var effect in _flow.TakeFreeCasts())
+            {
+                PresentFreeCast(effect);
+            }
             foreach (var flowEvent in _flow.TakeEvents())
             {
                 PlayEvent(flowEvent);
@@ -202,15 +209,20 @@ namespace Game.Unity
             {
                 return;
             }
-            var direction = Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward;
             _flow.ReportFreeCast();
+            PresentFreeCast(_flow.Selected);
+        }
+
+        private void PresentFreeCast(Effect effect)
+        {
+            var direction = Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward;
             var destination = player.position + Vector3.up * 0.5f + direction * 3f;
             character.CastTowards(destination);
-            _effects.Add(_flow.Selected, character.Hand, destination);
+            _effects.Add(effect, character.Hand, destination);
             if (!AudioPolicy.ShouldMute)
             {
                 audioSource.volume = settings.Volume;
-                audioSource.PlayOneShot(_effectTones[(int)_flow.Selected]);
+                audioSource.PlayOneShot(_effectTones[(int)effect]);
             }
         }
 
@@ -315,6 +327,7 @@ namespace Game.Unity
                 return;
             }
 
+            _elementPresses.Clear();
             _focused = value;
             _ignoreUntilFrame = Time.frameCount + 1;
             UpdateCursor();
@@ -350,6 +363,14 @@ namespace Game.Unity
                     Application.persistentDataPath, "element-shrine-save.txt")));
             _flow.Start(InputState.currentTime);
             _spawn = player.position;
+            _spawnRotation = player.rotation;
+            _elementInput = new InputAction(type: InputActionType.PassThrough);
+            _elementInput.AddBinding("<Keyboard>/1");
+            _elementInput.AddBinding("<Keyboard>/2");
+            _elementInput.AddBinding("<Keyboard>/3");
+            _elementInput.AddBinding("<Keyboard>/4");
+            _elementInput.AddBinding("<Keyboard>/e");
+            _elementInput.performed += RecordElementPress;
             _playerCapsule = player.GetComponent<CapsuleCollider>();
             _box = objects[Shrine.MetalBox].GetComponent<Rigidbody>();
             _boxSpawn = _box.position;
@@ -364,12 +385,15 @@ namespace Game.Unity
             if (Application.isPlaying)
             {
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+                _elementInput.Enable();
             }
         }
 
         private void OnDisable()
         {
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+            _elementInput?.Disable();
+            _elementPresses.Clear();
             RestoreTimeScale();
             if (Application.isPlaying)
             {
@@ -398,6 +422,7 @@ namespace Game.Unity
                 {
                     _flow.ResetCrossing();
                     player.position = _spawn;
+                    player.rotation = _spawnRotation;
                     player.linearVelocity = Vector3.zero;
                     player.angularVelocity = Vector3.zero;
                     _target = -1;
@@ -415,6 +440,11 @@ namespace Game.Unity
                     _box.rotation = _boxRotation;
                     _box.linearVelocity = Vector3.zero;
                     _box.angularVelocity = Vector3.zero;
+                }
+                if (previous != _flow.Session)
+                {
+                    SyncVisuals();
+                    Physics.SyncTransforms();
                 }
             }
 
@@ -542,6 +572,17 @@ namespace Game.Unity
             }
         }
 
+        private void RecordElementPress(InputAction.CallbackContext context)
+        {
+            if (!Manual && !EvidenceCapture.IsRunning && _focused &&
+                Time.frameCount > _ignoreUntilFrame && _flow.Screen == FlowScreen.Play &&
+                context.ReadValueAsButton() &&
+                context.control is UnityEngine.InputSystem.Controls.KeyControl key)
+            {
+                _elementPresses.Add((key.keyCode, context.time));
+            }
+        }
+
         private void ReadInput()
         {
             var keyboard = Keyboard.current;
@@ -559,27 +600,9 @@ namespace Game.Unity
             ReadKey(keyboard.enterKey, FlowKey.Confirm, 4, now);
             ReadKey(keyboard.escapeKey, FlowKey.Back, 5, now);
 
-            if (_flow.Screen != FlowScreen.Play || !_focused ||
-                Time.frameCount <= _ignoreUntilFrame)
+            if (_flow.Screen != FlowScreen.Play)
             {
                 return;
-            }
-
-            if (keyboard.digit1Key.wasPressedThisFrame)
-            {
-                _flow.SelectEffect(Effect.Fire);
-            }
-            else if (keyboard.digit2Key.wasPressedThisFrame)
-            {
-                _flow.SelectEffect(Effect.Water);
-            }
-            else if (keyboard.digit3Key.wasPressedThisFrame)
-            {
-                _flow.SelectEffect(Effect.Wind);
-            }
-            else if (keyboard.digit4Key.wasPressedThisFrame)
-            {
-                _flow.SelectEffect(Effect.Electric);
             }
 
             if (mouse != null)
@@ -597,18 +620,21 @@ namespace Game.Unity
             if (!keyboard.escapeKey.wasPressedThisFrame)
             {
                 _jumpRequested |= keyboard.spaceKey.wasPressedThisFrame;
-                if (keyboard.eKey.wasPressedThisFrame)
+            }
+
+            foreach (var press in _elementPresses)
+            {
+                switch (press.Key)
                 {
-                    if (_target >= 0)
-                    {
-                        _flow.ApplyEffect(_target);
-                    }
-                    else
-                    {
-                        CastWithoutTarget();
-                    }
+                    case Key.Digit1: _flow.SelectEffect(Effect.Fire); break;
+                    case Key.Digit2: _flow.SelectEffect(Effect.Water); break;
+                    case Key.Digit3: _flow.SelectEffect(Effect.Wind); break;
+                    case Key.Digit4: _flow.SelectEffect(Effect.Electric); break;
+                    case Key.E: _flow.QueueCast(press.Time, _target, _flow.Selected); break;
                 }
             }
+
+            _elementPresses.Clear();
         }
 
         private void ReadKey(
@@ -849,6 +875,7 @@ namespace Game.Unity
 
         private void OnDestroy()
         {
+            _elementInput?.Dispose();
             _effects?.Dispose();
             foreach (var clip in _effectTones)
             {

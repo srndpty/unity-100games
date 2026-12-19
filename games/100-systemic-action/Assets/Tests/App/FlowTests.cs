@@ -44,6 +44,39 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CastTimingDoesNotDependOnFrameGrouping(bool grouped)
+        {
+            var flow = new ShrineFlow(new SystemicConfig { BurnTicks = 3 },
+                new FlowSettings(), new MemorySaveStore());
+            flow.Start(0);
+            Tap(flow, FlowKey.Confirm);
+            var start = flow.Tick;
+            var tickSeconds = flow.TimeOf(1);
+            flow.QueueCast(flow.TimeOf(start + 2) + tickSeconds / 2, Shrine.Bridge, Effect.Fire);
+            flow.QueueCast(flow.TimeOf(start + 5) + tickSeconds / 2, Shrine.Bridge, Effect.Water);
+            var bridge = flow.Session.World.Get(Shrine.Bridge);
+            if (!grouped)
+            {
+                flow.Advance(flow.TimeOf(start + 2) + tickSeconds / 4);
+                Assert.That(bridge.Burning, Is.False);
+            }
+
+            flow.Advance(flow.TimeOf(start + 4) + tickSeconds / 4);
+            Assert.That(bridge.Burning, Is.True);
+            Assert.That(bridge.Gone, Is.False);
+
+            if (!grouped)
+            {
+                flow.Advance(flow.TimeOf(start + 5) + tickSeconds / 4);
+                Assert.That(bridge.Gone, Is.True);
+            }
+
+            flow.Advance(flow.TimeOf(start + 6) + tickSeconds / 4);
+            Assert.That(bridge.Gone, Is.True);
+        }
+
         [Test]
         public void AbandonedRunDoesNotKeepMechanismState()
         {
@@ -60,6 +93,7 @@ namespace Game.App.Tests
             Tap(flow, FlowKey.Confirm);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(flow.Clears, Is.Zero);
+            Assert.That(flow.Session.DoorPowered, Is.False);
 
             Tap(flow, FlowKey.Confirm);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));

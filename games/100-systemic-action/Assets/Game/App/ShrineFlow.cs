@@ -138,6 +138,19 @@ namespace Game.App
             SortQueue();
         }
 
+        public void QueueCast(double time, int target, Effect effect)
+        {
+            _queue.Add(new Input
+            {
+                Time = time,
+                X = target,
+                Cast = effect,
+                Version = _screenVersion,
+                Seq = _inputSeq++,
+            });
+            SortQueue();
+        }
+
         public void FocusLost()
         {
             _queue.Clear();
@@ -169,7 +182,7 @@ namespace Game.App
                 {
                     var input = _queue[0];
                     _queue.RemoveAt(0);
-                    if (input.IsClick)
+                    if (input.IsClick || input.Cast.HasValue)
                     {
                         continue;
                     }
@@ -233,6 +246,15 @@ namespace Game.App
         }
 
         private readonly List<Impact> _impacts = new();
+        private readonly List<Effect> _freeCasts = new();
+
+        public Effect[] TakeFreeCasts()
+        {
+            var result = _freeCasts.ToArray();
+            _freeCasts.Clear();
+            return result;
+        }
+
         public string LastEffectFeedback { get; private set; } = "";
         public CrossingRoute Route { get; private set; }
         private CrossingRoute _pendingCrossing;
@@ -269,11 +291,13 @@ namespace Game.App
             _pendingCrossing = CrossingRoute.None;
         }
 
-        public void ReportFreeCast()
+        public void ReportFreeCast() => ReportFreeCast(Selected);
+
+        private void ReportFreeCast(Effect effect)
         {
             if (Screen == FlowScreen.Play)
             {
-                LastEffectFeedback = $"{Texts.EffectName(Selected)}を放った";
+                LastEffectFeedback = $"{Texts.EffectName(effect)}を放った";
             }
         }
 
@@ -356,6 +380,24 @@ namespace Game.App
 
         private void Apply(Input input)
         {
+            if (input.Cast is Effect effect)
+            {
+                if (input.Version == _screenVersion && Screen == FlowScreen.Play)
+                {
+                    if (input.X >= 0)
+                    {
+                        Session.ApplyEffect(input.X, effect, ReportImpact);
+                    }
+                    else
+                    {
+                        ReportFreeCast(effect);
+                        _freeCasts.Add(effect);
+                    }
+                }
+
+                return;
+            }
+
             if (input.IsClick)
             {
                 if (input.Version == _screenVersion && Screen != FlowScreen.Play &&
@@ -457,7 +499,14 @@ namespace Game.App
                     }
                     else
                     {
-                        SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title);
+                        if (Cursor == 0)
+                        {
+                            SetScreen(FlowScreen.Play);
+                        }
+                        else
+                        {
+                            ResetSession(FlowScreen.Title);
+                        }
                     }
                     break;
                 case FlowScreen.Result:
@@ -471,22 +520,25 @@ namespace Game.App
                     }
                     else
                     {
-                        SetScreen(FlowScreen.Title);
+                        ResetSession(FlowScreen.Title);
                     }
 
                     break;
             }
         }
 
-        private void StartRun()
+        private void StartRun() => ResetSession(FlowScreen.Play);
+
+        private void ResetSession(FlowScreen screen)
         {
             Session = new Shrine(_config);
             ResetCrossing();
             _impacts.Clear();
+            _freeCasts.Clear();
             LastEffectFeedback = "";
             Selected = Effect.Fire;
             _recorded = false;
-            SetScreen(FlowScreen.Play);
+            SetScreen(screen);
         }
 
         private void SetScreen(FlowScreen screen)
@@ -516,6 +568,7 @@ namespace Game.App
             public int Version;
             public long Seq;
             public bool IsClick;
+            public Effect? Cast;
         }
     }
 }
