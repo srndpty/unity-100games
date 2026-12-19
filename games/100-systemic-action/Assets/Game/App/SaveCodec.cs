@@ -10,7 +10,7 @@ namespace Game.App
     public static class SaveCodec
     {
         public const string Kind = "systemic-action";
-        public const int Version = 1;
+        public const int Version = 2;
 
         internal const int MaxValue = 1000000;
 
@@ -33,7 +33,7 @@ namespace Game.App
             var builder = new StringBuilder();
             builder.Append(SaveLines.Header(Kind, Version, Fingerprint(config)));
             builder.Append(SaveLines.Line("clears", SaveLines.Num(clears)));
-            builder.Append(SaveLines.Line("solutions", SaveLines.Num(solutions)));
+            builder.Append(SaveLines.Line("solutionMask", SaveLines.Num(solutions)));
             return SaveLines.Sign(builder.ToString());
         }
 
@@ -61,13 +61,13 @@ namespace Game.App
             }
 
             if (!SaveLines.TryInt(map, "clears", 0, MaxValue, out clears, out error) ||
-                !SaveLines.TryInt(map, "solutions", 0, MaxValue, out solutions, out error))
+                !SaveLines.TryInt(map, "solutionMask", 0, 3, out solutions, out error))
             {
                 reason = error?.Message ?? "セーブデータの項目が足りません。";
                 return false;
             }
 
-            if ((clears == 0) != (solutions == 0))
+            if ((clears == 0) != (solutions == 0) || CountSolutions(solutions) > clears)
             {
                 reason = "クリア記録とクリア回数が矛盾しています。";
                 return false;
@@ -75,5 +75,7 @@ namespace Game.App
 
             return true;
         }
+
+        internal static int CountSolutions(int mask) => (mask & 1) + ((mask >> 1) & 1);
     }
 }

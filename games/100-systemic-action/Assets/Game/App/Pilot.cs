@@ -45,8 +45,14 @@ namespace Game.App
                     _flow.SelectEffect(Effect.Water);
                     _flow.ApplyEffect(Shrine.Plank);
                     break;
+                case 2:
+                    _flow.SelectEffect(Effect.Electric);
+                    _flow.ApplyEffect(Shrine.Contact);
+                    break;
                 default:
-                    _flow.StepOneTick();
+                    _flow.ObserveCrossingSupport(CrossingRoute.Bridge);
+                    _flow.ObserveCrossingBank(east: true);
+                    _flow.ReachAltar();
                     break;
             }
 
@@ -55,7 +61,7 @@ namespace Game.App
 
         public bool Finish()
         {
-            if (_flow.Screen != FlowScreen.Result || !_flow.Session.Finished)
+            if (_flow.Screen != FlowScreen.Result || _flow.Route != CrossingRoute.Bridge)
             {
                 _failures.Add("祭壇に到達していない");
                 return false;
@@ -70,15 +76,19 @@ namespace Game.App
             return _failures.Count == 0;
         }
 
-        private static bool VerifySolutionB()
+        private bool VerifySolutionB()
         {
-            var shrine = new Shrine(new SystemicConfig { BurnTicks = 2 });
+            var config = _flow.Config;
+            var shrine = new Shrine(config);
             shrine.World.Apply(Shrine.Bridge, Effect.Fire);
-            shrine.World.Advance();
-            shrine.World.Advance();
+            for (var i = 0; i < config.BurnTicks; i++)
+            {
+                shrine.World.Advance();
+            }
             shrine.World.Apply(Shrine.Plank, Effect.Water);
             shrine.World.Apply(Shrine.Channel, Effect.Electric);
-            return shrine.CanReachAltar;
+            shrine.ApplyEffect(Shrine.Contact, Effect.Electric);
+            return shrine.CanCross && shrine.AltarReady;
         }
 
         private void Tap(FlowKey key)

@@ -3,6 +3,16 @@
     <ui:VisualElement name="play" class="play">
         <ui:Label name="status" class="status" />
         <ui:Label name="log" class="hint" />
+        <ui:VisualElement name="aim" class="aim" picking-mode="Ignore">
+            <ui:Label text="+" class="reticle" picking-mode="Ignore" />
+            <ui:Label name="target" class="target" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="tools" class="tools" picking-mode="Ignore">
+            <ui:Label name="fire" text="1  ▲ 火" class="tool fire" />
+            <ui:Label name="water" text="2  ● 水" class="tool water" />
+            <ui:Label name="wind" text="3  ≋ 風" class="tool wind" />
+            <ui:Label name="electric" text="4  ◆ 電気" class="tool electric" />
+        </ui:VisualElement>
         <ui:Label name="notice" class="notice" />
         <ui:Label name="keys" class="keys" />
     </ui:VisualElement>
@@ -16,4 +26,5 @@
             <ui:Label name="menu-guide" class="menu-guide" />
         </ui:VisualElement>
     </ui:VisualElement>
+    <ui:Label text="© Unity Technologies Japan/UCL" class="credit" picking-mode="Ignore" />
 </ui:UXML>

@@ -34,6 +34,11 @@ namespace Game.App
     }
 
     /// <summary>画面遷移と進行。作用は Core の世界へ渡す。</summary>
+    public enum CrossingRoute
+    {
+        None, Bridge, FloatingPlank,
+    }
+
     public sealed class ShrineFlow
     {
         private readonly SystemicConfig _config;
@@ -73,7 +78,8 @@ namespace Game.App
 
         public int Clears { get; private set; }
 
-        public int Solutions { get; private set; }
+        private int _solutionMask;
+        public int Solutions => SaveCodec.CountSolutions(_solutionMask);
 
         public long Tick => _tick;
 
@@ -89,7 +95,7 @@ namespace Game.App
         {
             FlowScreen.Title => Texts.TitleItems,
             FlowScreen.HowTo => new[] { "戻る" },
-            FlowScreen.Paused => new[] { "続ける", "タイトルへ" },
+            FlowScreen.Paused => new[] { "続ける", "最初からやり直す", "タイトルへ" },
             FlowScreen.Result => _savePending
                 ? new[] { "もう一度", "保存を再試行", "タイトルへ" }
                 : new[] { "もう一度", "タイトルへ" },
@@ -158,6 +164,27 @@ namespace Game.App
             if (_tick < target)
             {
                 _startTime += (target - _tick) / (double)_settings.TickRate;
+                var boundary = TimeOf(_tick);
+                while (_queue.Count > 0 && _queue[0].Time < boundary)
+                {
+                    var input = _queue[0];
+                    _queue.RemoveAt(0);
+                    if (input.IsClick)
+                    {
+                        continue;
+                    }
+                    var key = (input.Key, input.Source);
+                    if (input.Down)
+                    {
+                        _held.Add(key);
+                        _stale.Add(key);
+                    }
+                    else
+                    {
+                        _held.Remove(key);
+                        _stale.Remove(key);
+                    }
+                }
             }
         }
 
@@ -173,8 +200,7 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play)
             {
-                Session.World.Advance();
-                CheckFinished();
+                Session.World.Advance(ReportImpact);
             }
 
             _tick++;
@@ -187,7 +213,13 @@ namespace Game.App
             return taken;
         }
 
-        public void SelectEffect(Effect effect) => Selected = effect;
+        public void SelectEffect(Effect effect)
+        {
+            if (Screen == FlowScreen.Play && effect is >= Effect.Fire and <= Effect.Electric)
+            {
+                Selected = effect;
+            }
+        }
 
         /// <summary>対象へ選択中の作用を適用する。</summary>
         public void ApplyEffect(int entityId)
@@ -197,20 +229,92 @@ namespace Game.App
                 return;
             }
 
-            Session.World.Apply(entityId, Selected);
-            _events.Add(FlowEvent.Effect);
-            CheckFinished();
+            Session.ApplyEffect(entityId, Selected, ReportImpact);
+        }
+
+        private readonly List<Impact> _impacts = new();
+        public string LastEffectFeedback { get; private set; } = "";
+        public CrossingRoute Route { get; private set; }
+        private CrossingRoute _pendingCrossing;
+
+        public void ObserveCrossingSupport(CrossingRoute support)
+        {
+            if (Screen == FlowScreen.Play && Route == CrossingRoute.None &&
+                support is CrossingRoute.Bridge or CrossingRoute.FloatingPlank)
+            {
+                _pendingCrossing = support;
+            }
+        }
+
+        public void ObserveCrossingBank(bool east)
+        {
+            if (Screen != FlowScreen.Play)
+            {
+                return;
+            }
+            if (!east)
+            {
+                ResetCrossing();
+            }
+            else if (_pendingCrossing != CrossingRoute.None)
+            {
+                Route = _pendingCrossing;
+                _pendingCrossing = CrossingRoute.None;
+            }
+        }
+
+        public void ResetCrossing()
+        {
+            Route = CrossingRoute.None;
+            _pendingCrossing = CrossingRoute.None;
+        }
+
+        public void ReportFreeCast()
+        {
+            if (Screen == FlowScreen.Play)
+            {
+                LastEffectFeedback = $"{Texts.EffectName(Selected)}を放った";
+            }
+        }
+
+        private void ReportImpact(Impact impact)
+        {
+            _impacts.Add(impact);
+            LastEffectFeedback = Texts.ImpactLine(Session.World.Get(impact.Target).Name, impact);
+        }
+
+        public IEnumerable<Impact> TakeImpacts()
+        {
+            var result = _impacts.ToArray();
+            _impacts.Clear();
+            return result;
+        }
+
+        public void ReachAltar()
+        {
+            if (Screen != FlowScreen.Play || !Session.AltarReady || Route == CrossingRoute.None || _recorded)
+            {
+                return;
+            }
+
+            _recorded = true;
+            Clears = Math.Min(SaveCodec.MaxValue, Clears + 1);
+            _solutionMask |= Route == CrossingRoute.FloatingPlank ? 2 : 1;
+            SaveNow();
+            _events.Add(FlowEvent.Goal);
+            SetScreen(FlowScreen.Result);
         }
 
         public bool SaveNow()
         {
             if (_saveReadNotice != null && !ReadSaved(allowMissing: false))
             {
+                _savePending = true;
                 return false;
             }
 
             if (!_store.TryWrite(
-                    SaveCodec.Encode(_config, Clears, Solutions), out var failure))
+                    SaveCodec.Encode(_config, Clears, _solutionMask), out var failure))
             {
                 _savePending = true;
                 Notice = $"保存できませんでした：{failure}";
@@ -222,21 +326,6 @@ namespace Game.App
             Notice = null;
             _events.Add(FlowEvent.Saved);
             return true;
-        }
-
-        private void CheckFinished()
-        {
-            if (Screen != FlowScreen.Play || !Session.Finished || _recorded)
-            {
-                return;
-            }
-
-            _recorded = true;
-            Clears++;
-            Solutions = Math.Min(2, Solutions + 1);
-            SaveNow();
-            _events.Add(FlowEvent.Goal);
-            SetScreen(FlowScreen.Result);
         }
 
         private bool ReadSaved(bool allowMissing)
@@ -251,7 +340,7 @@ namespace Game.App
                 SaveCodec.TryDecode(content, _config, out var clears, out var solutions, out failure))
             {
                 Clears = Math.Min(SaveCodec.MaxValue, Clears + clears);
-                Solutions = Math.Max(Solutions, solutions);
+                _solutionMask |= solutions;
                 _saveReadNotice = null;
                 return true;
             }
@@ -362,7 +451,14 @@ namespace Game.App
                     SetScreen(FlowScreen.Title);
                     break;
                 case FlowScreen.Paused:
-                    SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title);
+                    if (Cursor == 1)
+                    {
+                        StartRun();
+                    }
+                    else
+                    {
+                        SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title);
+                    }
                     break;
                 case FlowScreen.Result:
                     if (_savePending && Cursor == 1)
@@ -385,6 +481,10 @@ namespace Game.App
         private void StartRun()
         {
             Session = new Shrine(_config);
+            ResetCrossing();
+            _impacts.Clear();
+            LastEffectFeedback = "";
+            Selected = Effect.Fire;
             _recorded = false;
             SetScreen(FlowScreen.Play);
         }

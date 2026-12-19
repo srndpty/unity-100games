@@ -20,6 +20,33 @@ namespace Game.Core
         Electric,
     }
 
+    [Flags]
+    public enum Change
+    {
+        None = 0, Ignited = 1, Doused = 2, Wet = 4, Powered = 8,
+        Floated = 16, Moved = 32, BurnedOut = 64, Fanned = 128,
+    }
+
+    public readonly struct Impact
+    {
+        public Impact(int target, int source, Effect effect, Change change, string reason = "", int depth = 0)
+        {
+            Target = target;
+            Source = source;
+            Effect = effect;
+            Change = change;
+            Reason = reason;
+            Depth = depth;
+        }
+
+        public int Target { get; }
+        public int Source { get; }
+        public Effect Effect { get; }
+        public Change Change { get; }
+        public string Reason { get; }
+        public int Depth { get; }
+    }
+
     /// <summary>規則の数値。</summary>
     [Serializable]
     public sealed class SystemicConfig
@@ -151,11 +178,11 @@ namespace Game.Core
         /// <summary>
         /// 作用を適用し連鎖を処理する。優先順位：水（消火）＞ 火（延焼）＞ 電気 ＞ 風。
         /// </summary>
-        public void Apply(int entityId, Effect effect)
+        public void Apply(int entityId, Effect effect, Action<Impact>? report = null)
         {
-            var queue = new List<(int Priority, int Depth, int Id, Effect Effect)>
+            var queue = new List<(int Priority, int Depth, int Id, Effect Effect, int Source)>
             {
-                (Priority(effect), 0, entityId, effect),
+                (Priority(effect), 0, entityId, effect, -1),
             };
             var processed = 0;
             var electrifiedThisTick = new HashSet<int>();
@@ -174,13 +201,29 @@ namespace Game.Core
                 }
 
                 processed++;
+                var before = State(entity);
                 ApplyOne(entity, item.Effect, item.Depth, queue, electrifiedThisTick);
+                var after = State(entity);
+                var change = after & ~before;
+                if ((before & Change.Ignited) != 0 && !entity.Burning)
+                {
+                    change |= Change.Doused;
+                }
+                if (item.Effect == Effect.Wind && entity.Burning)
+                {
+                    change |= Change.Fanned;
+                }
+                if (change != Change.None || item.Source < 0)
+                {
+                    report?.Invoke(new Impact(entity.Id, item.Source, item.Effect, change,
+                        change == Change.None ? NoChangeReason(entity, item.Effect) : "", item.Depth));
+                }
             }
 
             LastChainEvents = processed;
         }
 
-        public void Advance()
+        public void Advance(Action<Impact>? report = null)
         {
             foreach (var entity in _entities.Values)
             {
@@ -188,10 +231,31 @@ namespace Game.Core
                 {
                     entity.Burning = false;
                     entity.Gone = true;
+                    entity.Wet = false;
+                    entity.Floating = false;
+                    entity.MovedByWind = false;
+                    entity.Electrified = false;
                     _log.Add($"{entity.Name} が燃え尽きた。");
+                    report?.Invoke(new Impact(entity.Id, -1, Effect.Fire, Change.BurnedOut));
                 }
             }
         }
+
+        private static Change State(Entity entity) =>
+            (entity.Burning ? Change.Ignited : Change.None) |
+            (entity.Wet ? Change.Wet : Change.None) |
+            (entity.Electrified ? Change.Powered : Change.None) |
+            (entity.Floating ? Change.Floated : Change.None) |
+            (entity.MovedByWind ? Change.Moved : Change.None);
+
+        private static string NoChangeReason(Entity entity, Effect effect) => effect switch
+        {
+            Effect.Fire when entity.Wet || entity.Material == Material.Water => "濡れていて火がつかない",
+            Effect.Fire when !MaterialRules.Flammable(entity.Material) => "この素材は燃えない",
+            Effect.Electric when !MaterialRules.Conductive(entity.Material) => "この素材は電気を通さない",
+            Effect.Wind when !MaterialRules.Light(entity.Material) => "風では動かない",
+            _ => "すでに作用している",
+        };
 
         public uint Hash()
         {
@@ -208,6 +272,14 @@ namespace Game.Core
                 hash.Mix(entity.Wet ? 1 : 0);
                 hash.Mix(entity.Electrified ? 1 : 0);
                 hash.Mix(entity.Gone ? 1 : 0);
+                hash.Mix(entity.Floating ? 1 : 0);
+                hash.Mix(entity.MovedByWind ? 1 : 0);
+                hash.Mix(entity.Burning ? entity.BurnLeft : 0);
+                hash.Mix(_links[id].Count);
+                foreach (var linked in _links[id])
+                {
+                    hash.Mix(linked);
+                }
             }
 
             return hash.Value;
@@ -223,7 +295,7 @@ namespace Game.Core
 
         private void ApplyOne(
             Entity entity, Effect effect, int depth,
-            List<(int Priority, int Depth, int Id, Effect Effect)> queue,
+            List<(int Priority, int Depth, int Id, Effect Effect, int Source)> queue,
             HashSet<int> electrifiedThisTick)
         {
             switch (effect)
@@ -240,7 +312,6 @@ namespace Game.Core
                         entity.Burning = true;
                         entity.BurnLeft = _config.BurnTicks;
                         _log.Add($"{entity.Name} が燃え始めた。");
-                        Spread(entity, Effect.Fire, depth, queue);
                     }
 
                     break;
@@ -285,11 +356,11 @@ namespace Game.Core
 
         private void Spread(
             Entity from, Effect effect, int depth,
-            List<(int Priority, int Depth, int Id, Effect Effect)> queue)
+            List<(int Priority, int Depth, int Id, Effect Effect, int Source)> queue)
         {
             foreach (var next in _links[from.Id])
             {
-                queue.Add((Priority(effect), depth + 1, next, effect));
+                queue.Add((Priority(effect), depth + 1, next, effect, from.Id));
             }
         }
     }
@@ -321,35 +392,44 @@ namespace Game.Core
             World.Add(Torch, Material.Wood, "松明");
             World.Add(Reflector, Material.Metal, "反射板");
             World.Add(AltarDoor, Material.Metal, "祭壇の扉");
-            World.Link(MetalBox, Contact);
-            World.Link(Channel, Contact);
             World.Link(Plank, Channel);
             World.Link(Torch, Bridge);
-            World.Link(Reflector, AltarDoor);
             World.Link(Contact, AltarDoor);
         }
 
         public SystemicWorld World { get; }
 
         /// <summary>①橋を渡れる（橋が残っている、または板が浮いている）。</summary>
-        public bool CanCross =>
-            !World.Get(Bridge).Gone || World.Get(Plank).Floating;
+        public bool CanCross => !World.Get(Bridge).Gone || PlankUsable && World.Get(Plank).Floating;
+
+        public bool CrossingLost => World.Get(Bridge).Gone && !PlankUsable;
+
+        private bool PlankUsable => !World.Get(Plank).Gone;
 
         /// <summary>②通電扉が開く（接点に電気が流れている）。</summary>
-        public bool DoorPowered => World.Get(Contact).Electrified;
+        public bool SourcePowered => World.Get(MetalBox).Electrified || World.Get(Channel).Electrified;
+
+        public bool DoorPowered => SourcePowered && World.Get(Contact).Electrified;
+
+        public void ApplyEffect(int id, Effect effect, Action<Impact>? report = null)
+        {
+            if (effect == Effect.Electric && (id == AltarDoor || (id == Contact && !SourcePowered)))
+            {
+                report?.Invoke(new Impact(id, -1, effect, Change.None,
+                    id == AltarDoor ? "対岸の接点を通して開ける" : "先に金属箱か水路に通電する"));
+                return;
+            }
+            World.Apply(id, effect, report);
+        }
 
         /// <summary>③浮力リフト（板が浮いている、または風で動いた）。</summary>
-        public bool LiftReady =>
-            World.Get(Plank).Floating || World.Get(Plank).MovedByWind;
+        public bool LiftReady => PlankUsable && (World.Get(Plank).Floating || World.Get(Plank).MovedByWind);
 
         /// <summary>④松明点火または反射板通電。</summary>
         public bool SignalLit =>
             World.Get(Torch).Burning || World.Get(Reflector).Electrified;
 
         /// <summary>⑤祭壇へ到達できる。</summary>
-        public bool CanReachAltar =>
-            CanCross && DoorPowered && (LiftReady || SignalLit);
-
-        public bool Finished => CanReachAltar;
+        public bool AltarReady => DoorPowered && (LiftReady || SignalLit);
     }
 }

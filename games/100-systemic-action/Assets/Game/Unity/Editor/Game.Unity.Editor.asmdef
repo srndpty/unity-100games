@@ -3,7 +3,7 @@
   "rootNamespace": "Game.Unity.Editor",
   "references": [
     "Game.Core",
-    "Game.App",
+    "Game.App", "SaveText",
     "Game.Unity"
   ],
   "includePlatforms": [

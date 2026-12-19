@@ -28,6 +28,138 @@ namespace Game.App.Tests
             Tap(flow, FlowKey.Back);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
         }
+
+        [Test]
+        public void StalledFrameDropsOldMenuOperation()
+        {
+            var flow = NewFlow();
+            flow.Start(0);
+            flow.Key(0.3, FlowKey.Confirm, true);
+            flow.Key(0.4, FlowKey.Confirm, false);
+            flow.MenuClick(0.5, 0);
+            flow.Advance(1);
+            flow.Advance(1.1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        [Test]
+        public void AbandonedRunDoesNotKeepMechanismState()
+        {
+            var flow = NewFlow();
+            flow.Start(0);
+            Tap(flow, FlowKey.Confirm);
+            flow.SelectEffect(Effect.Electric);
+            flow.ApplyEffect(Shrine.MetalBox);
+            flow.ApplyEffect(Shrine.Contact);
+            Assert.That(flow.Session.DoorPowered, Is.True);
+            Tap(flow, FlowKey.Back);
+            Tap(flow, FlowKey.Down);
+            Tap(flow, FlowKey.Down);
+            Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.Clears, Is.Zero);
+
+            Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Session.DoorPowered, Is.False);
+        }
+
+        [Test]
+        public void PauseRestartClearsShrineAndPendingPresentation()
+        {
+            var flow = NewFlow();
+            flow.Start(0);
+            Tap(flow, FlowKey.Confirm);
+            var previous = flow.Session;
+            flow.SelectEffect(Effect.Electric);
+            flow.ApplyEffect(Shrine.MetalBox);
+            Tap(flow, FlowKey.Back);
+            Tap(flow, FlowKey.Down);
+            Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Session, Is.Not.SameAs(previous));
+            Assert.That(flow.Session.SourcePowered, Is.False);
+            Assert.That(flow.Selected, Is.EqualTo(Effect.Fire));
+            Assert.That(flow.TakeImpacts(), Is.Empty);
+        }
+
+        [Test]
+        public void RecordsDistinctRoutesAndRetriesFailedFinalSave()
+        {
+            var config = new SystemicConfig { BurnTicks = 2 };
+            var store = new MemorySaveStore();
+            var flow = new ShrineFlow(config, new FlowSettings(), store);
+            flow.Start(0);
+            ClearRoute(flow, burned: false);
+            ClearRoute(flow, burned: false);
+            Assert.That(flow.Clears, Is.EqualTo(2));
+            Assert.That(flow.Solutions, Is.EqualTo(1));
+            var previous = store.Content;
+
+            store.WriteFailure = "書き込み失敗";
+            ClearRoute(flow, burned: true);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(flow.Notice, Does.Contain("書き込み失敗"));
+            Assert.That(store.Content, Is.EqualTo(previous));
+            store.WriteFailure = null;
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 1);
+            flow.StepOneTick();
+
+            var reloaded = new ShrineFlow(config, new FlowSettings(), store);
+            Assert.That(reloaded.Clears, Is.EqualTo(3));
+            Assert.That(reloaded.Solutions, Is.EqualTo(2));
+        }
+
+        private static void ClearRoute(ShrineFlow flow, bool burned)
+        {
+            Tap(flow, FlowKey.Confirm);
+            flow.ReachAltar();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "仕掛けが必要");
+            if (burned)
+            {
+                flow.SelectEffect(Effect.Fire);
+                flow.ApplyEffect(Shrine.Bridge);
+                flow.StepOneTick();
+                flow.StepOneTick();
+            }
+            flow.SelectEffect(Effect.Electric);
+            flow.ApplyEffect(burned ? Shrine.Channel : Shrine.MetalBox);
+            flow.ApplyEffect(Shrine.Contact);
+            flow.SelectEffect(Effect.Water);
+            flow.ApplyEffect(Shrine.Plank);
+            flow.ObserveCrossingSupport(burned ? CrossingRoute.FloatingPlank : CrossingRoute.Bridge);
+            flow.ObserveCrossingBank(east: true);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "祭壇への到達が必要");
+            flow.ReachAltar();
+            flow.ReachAltar();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+        }
+
+        [Test]
+        public void FallingDiscardsPendingCrossingAndRestartRestoresFooting()
+        {
+            var flow = new ShrineFlow(new SystemicConfig { BurnTicks = 1 }, new FlowSettings(),
+                new MemorySaveStore());
+            flow.Start(0);
+            Tap(flow, FlowKey.Confirm);
+            flow.ObserveCrossingSupport(CrossingRoute.Bridge);
+            flow.ResetCrossing();
+            flow.ObserveCrossingBank(east: true);
+            Assert.That(flow.Route, Is.EqualTo(CrossingRoute.None));
+
+            flow.SelectEffect(Effect.Fire);
+            flow.ApplyEffect(Shrine.Bridge);
+            flow.ApplyEffect(Shrine.Plank);
+            flow.StepOneTick();
+            Assert.That(Texts.Objective(flow.Session, flow.Route), Does.Contain("やり直そう"));
+            Tap(flow, FlowKey.Back);
+            Tap(flow, FlowKey.Down);
+            Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Session.CanCross, Is.True);
+            Assert.That(flow.Session.CrossingLost, Is.False);
+        }
     }
 
     public sealed class SaveTests
@@ -56,6 +188,17 @@ namespace Game.App.Tests
                     Is.False,
                     $"長さ {length}");
             }
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        [TestCase(1, 3)]
+        [TestCase(4, 4)]
+        public void SignedContradictoryRouteRecordIsRejected(int clears, int mask)
+        {
+            var config = new SystemicConfig();
+            Assert.That(SaveCodec.TryDecode(SaveCodec.Encode(config, clears, mask),
+                config, out _, out _, out _), Is.False);
         }
     }
 
