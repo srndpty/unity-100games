@@ -1,23 +1,24 @@
 # 098 正体隠匿対戦 検証記録
 
-Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回撮影し、4 枚の SHA-256 がすべて一致した。4 枚は互いに異なる。
+Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回撮影し、JPEG 5 枚の SHA-256 がすべて一致した。
 
 - [公開中の画像世代と撮影記録](current.json)
-- [撮影マニフェスト](runs/20261219T094317Z-32579ae5/manifest.json)
-- ビルド GUID は `9539d3f7430345f2b4d918bac9a28010`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
+- [撮影マニフェスト](runs/20261219T100330Z-415d63f0/manifest.json)
+- ビルド GUID は `317f5c91d8c3433cbb30a9138480dead`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
 
 ## 画面
 
-撮影台本（`DeductionCapture`）は保存領域をメモリに差し替え、AI 対戦を決着まで進めながら撮る。固定シード 1 では会議・投票フェーズを経ずにクルーのタスク完了で決着したため、4 枚を撮影した。
+撮影台本（`DeductionCapture`）は保存領域をメモリに差し替え、AI 対戦を決着まで進めながら撮る。固定シード 1 の通しプレイで 5 枚を撮影した。
 
-- [タイトル](captures/45c9def8557848ab/00-title.jpg)
-- [あそびかた](captures/45c9def8557848ab/01-howto.jpg)
-- [行動](captures/45c9def8557848ab/02-Action.jpg)
-- [結果](captures/45c9def8557848ab/05-result.jpg)
+- [タイトル](captures/28b358e61c222f44/00-title.jpg)
+- [あそびかた](captures/28b358e61c222f44/01-howto.jpg)
+- [行動](captures/28b358e61c222f44/02-Action.jpg)
+- [会議](captures/28b358e61c222f44/03-Meeting.jpg)
+- [結果](captures/28b358e61c222f44/05-result.jpg)
 
 ## 自動検証
 
-`dev lint 098`・`dev check 098` 通過。.NET は Core 13/13・App 16/16、Unity は EditMode 60/60（Core 13・App 16・`SaveText` 21・`TileMotion` 10）・PlayMode 23/23（`DeductionSceneTests` 7・`EvidencePublisherTests` 16）。
+`dev lint 098`・`dev check 098` 通過。.NET は Core 13/13・App 19/19、Unity は EditMode 63/63（Core 13・App 19・`SaveText` 21・`TileMotion` 10）・PlayMode 23/23（`DeductionSceneTests` 7・`EvidencePublisherTests` 16）。
 
 | 確認項目 | テスト |
 |---|---|
@@ -27,6 +28,8 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 | 勝敗・キル条件 | `EjectingImpostorWinsForCrew`、`CrewTaskCompletionWins`、`ImpostorKillNeedsSameRoomAndCooldown`、`LivingCrewCanFinishAfterLosingCrewMember` |
 | 通信パケットの往復、旧試合・順序逆転の拒否 | `ActionRoundTrip`、`GarbageRejected`、`RematchRejectsPreviousActionsAndResults` |
 | 初回参加と再戦時の勝敗記録 | `HostWaitsForGuestBeforeAdvancingOrApplyingInput` で参加前 4,000 Tick の状態不変と操作拒否を確認。`DroppedFinalViewsAreCountedOnceAfterRematches` で 2 試合分の結果欠落から復元し、遅延・重複を再加算しないことを確認 |
+| 妨害者の初回キル | `ImpostorCanLandFirstKillAcrossSeeds` で 64 シードから人間が妨害者になる試合を選び、会議なしで初回キルを実行 |
+| 処理落ちの入力 | `FrameStallDropsActionsAndKeepsOrderedKeyState`、`FrameStallDropsMenuClickButKeepsInputAtNewBoundary` |
 | AI の投票とログ上限 | `AiVotingVariesWithSeedAndCanEjectAnotherImpostor`、`AiVotesOnlyForLivingPlayers`、`RepeatedMeetingSpeechFitsInOneView` |
 | 画面遷移・フォーカス喪失 | `TitleToMatchAndPause`、`FocusLossPauses` |
 | 保存往復と途中切断拒否 | `RoundTrip`、`EveryTruncationRejected` |
@@ -41,7 +44,7 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 | **数値範囲** | 不足 | `ConfigValidation` は `PlayerCount` と `MeetingTicks` のみ確認。他項目の上下限・長時間経過・外部入力の極端値は未検証 |
 | **移動経路** | 該当なし | 部屋番号（0〜5）の離散移動であり、連続移動や衝突掃引を持たない |
 | **生成音** | 既存テストで足りる | `AudioResetReplacesGeneratedToneOncePerFrame` で音声構成変更時の古いクリップ破棄と再生成を確認済み |
-| **処理落ち** | 不足 | `DeductionFlow.Advance` は `_startTime` を進めるだけで飛ばした区間の押下を破棄せず、負例テストもない |
+| **処理落ち** | 確認済み | 飛ばした区間の単発操作・クリックを破棄し、押下と解放の保持状態を順に反映。補正の二重適用と区間終端の入力も回帰テストで確認 |
 | **入力の世代** | 不足 | `DeductionFlow` に `_screenVersion` と `_stale` は実装されているが、同一 Tick の追加入力や押しっぱなしの負例テストがない |
 | **保存失敗** | 不足 | `DeductionFlow` に `_savePending`・`_saveReadNotice` による保護と再保存は実装されているが、失敗・復旧・既存セーブ保護のテストがない |
 | **完走の判定** | 既存テストで足りる | `PilotFinishesMatchInTheRealScene` で結果画面と HUD 本文を、`RecordSurvivesReload` で `MemorySaveStore` からの読み戻しを確認（ただし `Pilot.Finish` 自体は保存領域を直接照合しない） |

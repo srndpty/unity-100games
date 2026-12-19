@@ -21,4 +21,5 @@ MonoBehaviour:
     VotingTicks: 1200
   volume: 0.5
   hostAddress: 127.0.0.1
+  aiCrewTaskIntervalTicks: 180
   port: 7777

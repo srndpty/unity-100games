@@ -103,6 +103,85 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void ImpostorCanLandFirstKillAcrossSeeds()
+        {
+            var impostorSeeds = 0;
+            for (var seed = 0; seed < 64; seed++)
+            {
+                var rules = new DeductionConfig();
+                var flow = new DeductionFlow(rules, new FlowSettings(), new MemorySaveStore(), seed);
+                flow.Start(0);
+                Tap(flow, FlowKey.Confirm);
+                if (!flow.View.IAmImpostor)
+                {
+                    continue;
+                }
+
+                impostorSeeds++;
+                while (flow.Session.Tick < rules.KillCooldownTicks / 2 && !flow.View.Finished)
+                {
+                    flow.StepOneTick();
+                }
+
+                Assert.That(flow.View.Phase, Is.EqualTo(Phase.Action), $"シード {seed}");
+                Assert.That(flow.View.KillCooldownLeft, Is.Zero, $"シード {seed}");
+                var room = flow.View.Players[1].Room;
+                Tap(flow, (FlowKey)((int)FlowKey.Button1 + room));
+                Tap(flow, FlowKey.Kill);
+                Assert.That(Array.Exists(flow.View.Players, player => player.HasBody), Is.True, $"シード {seed}");
+            }
+
+            Assert.That(impostorSeeds, Is.GreaterThanOrEqualTo(8));
+        }
+
+        [Test]
+        public void FrameStallDropsActionsAndKeepsOrderedKeyState()
+        {
+            var flow = NewFlow();
+            flow.Start(0);
+            Tap(flow, FlowKey.Confirm);
+            flow.Key(0.03, FlowKey.Button2, true, (int)FlowKey.Button2 + 1);
+            flow.Key(0.40, FlowKey.Button2, false, (int)FlowKey.Button2 + 1);
+            flow.Key(0.50, FlowKey.Button3, true, (int)FlowKey.Button3 + 1);
+            flow.Key(0.60, FlowKey.Emergency, true);
+            flow.Key(0.70, FlowKey.Emergency, false);
+            flow.Advance(1.001);
+            Assert.That(flow.Tick, Is.EqualTo(9));
+            Assert.That(flow.TimeOf(flow.Tick), Is.EqualTo(1).Within(0.000001));
+            flow.Advance(1.001);
+            Assert.That(flow.Tick, Is.EqualTo(9), "同じフレーム時刻を再度渡しても進めない");
+
+            Tap(flow, FlowKey.Button4);
+            Assert.That(flow.View.Players[0].Room, Is.EqualTo(3));
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(time, FlowKey.Button3, true, (int)FlowKey.Button3 + 1);
+            flow.StepOneTick();
+            Assert.That(flow.View.Players[0].Room, Is.EqualTo(3), "飛ばした区間で押したキーは保持中");
+            Assert.That(flow.View.Phase, Is.EqualTo(Phase.Action), "飛ばした緊急ボタンは発火しない");
+
+            Tap(flow, FlowKey.Button2);
+            Assert.That(flow.View.Players[0].Room, Is.EqualTo(1), "飛ばした区間の解放は有効");
+            time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(time, FlowKey.Button3, false, (int)FlowKey.Button3 + 1);
+            flow.StepOneTick();
+            Tap(flow, FlowKey.Button3);
+            Assert.That(flow.View.Players[0].Room, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FrameStallDropsMenuClickButKeepsInputAtNewBoundary()
+        {
+            var flow = NewFlow();
+            flow.Start(0);
+            flow.MenuClick(0.5, 3);
+            flow.MenuClick(1.0, 0);
+            flow.Advance(1.001);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        [Test]
         public void FocusLossPauses()
         {
             var flow = NewFlow();

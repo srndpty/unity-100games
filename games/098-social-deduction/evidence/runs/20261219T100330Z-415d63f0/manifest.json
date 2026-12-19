@@ -2,9 +2,9 @@
     "Product": "Among Rooms",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "9539d3f7430345f2b4d918bac9a28010",
+    "BuildGuid": "317f5c91d8c3433cbb30a9138480dead",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-19T09:43:16.8735196Z",
+    "CapturedAtUtc": "2026-12-19T10:03:29.2237598Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -36,8 +36,13 @@
             "Note": "行動"
         },
         {
+            "File": "03-Meeting.jpg",
+            "Sha256": "8c379728ada6f958f5898c46e61dc130a93ec27114661c848d8fb3b3e7d46a9e",
+            "Note": "会議"
+        },
+        {
             "File": "05-result.jpg",
-            "Sha256": "1c5d3059e632403a2e4158d44b02c38d11c719c0f95de6d0ff2bfb66ca5d0077",
+            "Sha256": "abe67de4bf1fdbfd6d6a1cf94cbc90cdbfd82a7505d022a7aedfdd2ece8dde37",
             "Note": "結果"
         }
     ]

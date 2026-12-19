@@ -68,7 +68,9 @@ namespace Game.App
         private int _seed;
         private long _actionSequence;
         private readonly long[] _aiSequences = new long[4];
+        private const int AiDecisionIntervalTicks = 30;
         private int _aiCooldown;
+        private long _nextAiCrewTaskTick;
         private uint _aiVoteRandom;
         private Guid _matchId;
         private Guid _connectionId;
@@ -305,18 +307,13 @@ namespace Game.App
             if (_tick < target)
             {
                 _startTime += (target - _tick) / (double)_settings.TickRate;
+                DrainInputs(TimeOf(_tick), discardPress: true);
             }
         }
 
         public void StepOneTick()
         {
-            var tickEnd = TimeOf(_tick + 1);
-            while (_queue.Count > 0 && _queue[0].Time < tickEnd)
-            {
-                var input = _queue[0];
-                _queue.RemoveAt(0);
-                Apply(input);
-            }
+            DrainInputs(TimeOf(_tick + 1), discardPress: false);
 
             if (Screen == FlowScreen.Play || (Screen == FlowScreen.Paused && UsesUdp) ||
                 (Screen == FlowScreen.Result && Mode == MatchMode.Guest))
@@ -325,6 +322,16 @@ namespace Game.App
             }
 
             _tick++;
+        }
+
+        private void DrainInputs(double boundary, bool discardPress)
+        {
+            while (_queue.Count > 0 && _queue[0].Time < boundary)
+            {
+                var input = _queue[0];
+                _queue.RemoveAt(0);
+                Apply(input, discardPress);
+            }
         }
 
         public List<FlowEvent> TakeEvents()
@@ -415,7 +422,7 @@ namespace Game.App
             Session.Advance();
             if (--_aiCooldown <= 0)
             {
-                _aiCooldown = 30;
+                _aiCooldown = AiDecisionIntervalTicks;
                 AiAct();
             }
 
@@ -439,6 +446,12 @@ namespace Game.App
 
         private void AiAct()
         {
+            var crewTaskReady = Session.Phase == Phase.Action && Session.Tick >= _nextAiCrewTaskTick;
+            if (crewTaskReady)
+            {
+                _nextAiCrewTaskTick = Session.Tick + _settings.AiCrewTaskIntervalTicks;
+            }
+
             for (var player = 0; player < 4; player++)
             {
                 if (player == MyPlayer || (Mode == MatchMode.Host && player == 1))
@@ -456,9 +469,9 @@ namespace Game.App
                 switch (view.Phase)
                 {
                     case Phase.Action:
-                        AiActionPhase(player, view, seq);
+                        AiActionPhase(player, view, seq, crewTaskReady);
                         break;
-                    case Phase.Meeting when _config.MeetingTicks - view.PhaseTicksLeft < 30:
+                    case Phase.Meeting when _config.MeetingTicks - view.PhaseTicksLeft < AiDecisionIntervalTicks:
                         Session.Apply(new PlayerAction(player, seq, ActionKind.Say, -1));
                         break;
                     case Phase.Voting:
@@ -473,7 +486,7 @@ namespace Game.App
             }
         }
 
-        private void AiActionPhase(int player, PlayerView view, long seq)
+        private void AiActionPhase(int player, PlayerView view, long seq, bool crewTaskReady)
         {
             var myRoom = view.Players[player].Room;
             if (view.IAmImpostor)
@@ -503,6 +516,11 @@ namespace Game.App
                     Session.Apply(new PlayerAction(player, seq, ActionKind.Report, 0));
                     return;
                 }
+            }
+
+            if (!crewTaskReady)
+            {
+                return;
             }
 
             foreach (var task in view.MyTasks)
@@ -588,11 +606,11 @@ namespace Game.App
             SaveNow();
         }
 
-        private void Apply(Input input)
+        private void Apply(Input input, bool discardPress)
         {
             if (input.IsClick)
             {
-                if (input.Version == _screenVersion && Screen != FlowScreen.Play &&
+                if (!discardPress && input.Version == _screenVersion && Screen != FlowScreen.Play &&
                     input.X >= 0 && input.X < CurrentItems.Length)
                 {
                     Cursor = input.X;
@@ -609,7 +627,7 @@ namespace Game.App
                 return;
             }
 
-            if (!_held.Add((input.Key, input.Source)) ||
+            if (!_held.Add((input.Key, input.Source)) || discardPress ||
                 _stale.Contains((input.Key, input.Source)) ||
                 input.Version != _screenVersion)
             {
@@ -781,6 +799,7 @@ namespace Game.App
             _recorded = false;
             _lastPhase = Phase.Action;
             _aiCooldown = 0;
+            _nextAiCrewTaskTick = 0;
             Array.Clear(_aiSequences, 0, _aiSequences.Length);
             if (Mode == MatchMode.Host)
             {

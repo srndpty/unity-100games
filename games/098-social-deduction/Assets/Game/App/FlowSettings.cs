@@ -6,6 +6,7 @@ namespace Game.App
     public sealed class FlowSettings
     {
         public int TickRate { get; set; } = 60;
+        public int AiCrewTaskIntervalTicks { get; set; } = 180;
         public int MaxTicksPerFrame { get; set; } = 8;
         public int RepeatDelayTicks { get; set; } = 14;
         public int RepeatIntervalTicks { get; set; } = 7;
@@ -19,6 +20,11 @@ namespace Game.App
             if (TickRate != 60)
             {
                 throw new ArgumentOutOfRangeException(nameof(TickRate));
+            }
+
+            if (AiCrewTaskIntervalTicks is < 30 or > 600)
+            {
+                throw new ArgumentOutOfRangeException(nameof(AiCrewTaskIntervalTicks));
             }
 
             if (LapTicks is < 60 or > 1800)

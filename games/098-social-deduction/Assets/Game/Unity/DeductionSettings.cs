@@ -11,6 +11,7 @@ namespace Game.Unity
         [SerializeField] private DeductionConfig rules = new();
         [SerializeField, Range(0, 1)] private float volume = 0.5f;
         [SerializeField] private string hostAddress = "127.0.0.1";
+        [SerializeField, Range(30, 600)] private int aiCrewTaskIntervalTicks = 180;
         [SerializeField] private int port = 7777;
 
         public DeductionConfig Rules => rules.Copy();
@@ -21,7 +22,7 @@ namespace Game.Unity
 
         public int Port => port;
 
-        public FlowSettings Flow => new();
+        public FlowSettings Flow => new() { AiCrewTaskIntervalTicks = aiCrewTaskIntervalTicks };
 
         public void Validate()
         {
