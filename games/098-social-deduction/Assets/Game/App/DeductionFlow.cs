@@ -345,6 +345,8 @@ namespace Game.App
         {
             if (_saveReadNotice != null && !ReadSaved(allowMissing: false))
             {
+                _savePending = true;
+                _events.Add(FlowEvent.SaveFailed);
                 return false;
             }
 

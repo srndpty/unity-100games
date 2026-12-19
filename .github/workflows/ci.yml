@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Dev tooling regression tests
+        run: pwsh -NoProfile -File build/Test-DevChecks.ps1
       - name: Lint
         run: pwsh ./dev.ps1 lint -Since HEAD^1
       - name: Type check

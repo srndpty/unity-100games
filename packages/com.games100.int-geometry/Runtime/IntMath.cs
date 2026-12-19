@@ -63,11 +63,19 @@ namespace IntGeometry
         }
 
         /// <summary>四捨五入の割り算（0 から遠いほうへ丸める。分母は正）。</summary>
+        /// <exception cref="OverflowException">丸めた商が int に収まらない。</exception>
         public static int RoundDiv(long numerator, long denominator)
         {
             if (denominator <= 0) { throw new ArgumentOutOfRangeException(nameof(denominator), denominator, "分母は正の値にしてください。"); }
-            var half = denominator / 2;
-            return (int)(numerator >= 0 ? (numerator + half) / denominator : -((-numerator + half) / denominator));
+            var quotient = numerator / denominator;
+            var remainder = numerator % denominator;
+            var threshold = denominator - denominator / 2;
+            if (Math.Abs(remainder) >= threshold)
+            {
+                quotient += Math.Sign(remainder);
+            }
+
+            return checked((int)quotient);
         }
 
         public static int Clamp(int value, int min, int max) => value < min ? min : value > max ? max : value;

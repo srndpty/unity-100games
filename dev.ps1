@@ -41,11 +41,7 @@ $Solution = Join-Path $RepoRoot 'unity-100games.slnx'
 $BuildTarget = 'StandaloneWindows64'
 $GeneratedDirs = 'Library', 'Temp', 'Logs', 'obj', 'Builds'
 $CaptureTimeoutSeconds = 120
-# 変更されると全作品の検証結果が変わりうる共通ファイル (-Staged でもこれらが含まれれば全作品を対象にする)
-# packages/ はどの作品が使っているかを辿らず、変わったら全作品を対象にする。
-# slnx は共通ファイルに含めない。変わった行に出てくる作品だけを対象にし（新作品の PR が全作品の検証にならない）、
-# 構文・重複・存在しないパス・登録漏れは lint の Test-SolutionProjects が毎回検査する。
-$SharedPathPattern = '^(build/|packages/|\.github/|\.editorconfig$|global\.json$|dev\.ps1$)'
+. (Join-Path $RepoRoot 'build/DevChecks.ps1')
 $SolutionFile = 'unity-100games.slnx'
 
 # 外部コマンドを実行し、失敗したらその終了コードで即終了する。
@@ -99,18 +95,7 @@ function Get-BuildExe($GameDir) {
 function Get-TargetGameDirs {
     if ($Staged -or $Since) {
         [string[]]$range = if ($Staged) { @('--cached') } else { @("$Since...HEAD") }
-        $files = @(git -C $RepoRoot diff --name-only @range)
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        if ($files -match $SharedPathPattern) { return Get-GameDirs }
-        $names = @($files | ForEach-Object { if ($_ -match '^games/(\d{3}-[^/]+)/') { $Matches[1] } })
-        if ($files -contains $SolutionFile) {
-            # slnx で足した・消した・書き換えた行の作品も対象にする。
-            $lines = @(git -C $RepoRoot diff -U0 @range -- $SolutionFile)
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $names += @($lines | Where-Object { $_ -match '^[+-][^+-]' } | ForEach-Object { if ($_ -match 'games.(\d{3}-[a-z0-9-]+)') { $Matches[1] } })
-        }
-        $names = @($names | Sort-Object -Unique)
-        return @(Get-GameDirs | Where-Object Name -In $names)
+        return Get-DiffGameDirs $RepoRoot $range @(Get-GameDirs) $SolutionFile
     }
     if ($Game) { return @(Find-GameDir) }
     Get-GameDirs
@@ -402,7 +387,7 @@ switch ($Command) {
         # evidence/current.json をその世代に切り替え、自分で終了する。撮影中はキー入力を無視する。
         # ゲームが終了しないときに待ち続けないよう、時間で打ち切る。
         $pointer = Join-Path $evidence 'current.json'
-        $previous = if (Test-Path $pointer) { (Get-Content $pointer -Raw | ConvertFrom-Json).Generation } else { $null }
+        $previous = if (Test-Path $pointer) { Get-Content -LiteralPath $pointer -Raw | ConvertFrom-Json } else { $null }
         $process = Start-Process $exe -PassThru -ArgumentList @(
             '-capture', "`"$evidence`"", '-logFile', "`"$log`"",
             '-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720'
@@ -412,11 +397,11 @@ switch ($Command) {
             throw "撮影が $CaptureTimeoutSeconds 秒で終わらないため打ち切りました。ログ: $log"
         }
         if ($process.ExitCode -ne 0) { throw "撮影に失敗しました (終了コード $($process.ExitCode))。ログ: $log" }
-        $current = Get-Content $pointer -Raw | ConvertFrom-Json
+        $current = Get-PublishedCapture $evidence $previous
         $generation = $current.Generation
         Write-Host "撮影しました: 画像 evidence/captures/$generation/、撮影記録 evidence/runs/$($current.Run)/manifest.json"
-        if ($previous -and $previous -ne $generation) {
-            Write-Host "画像が変わり、画像世代が $previous から $generation になりました。evidence/README.md の画像リンクを更新してください (dev lint が古いリンクを検出します)。" -ForegroundColor Yellow
+        if ($previous -and $previous.Generation -ne $generation) {
+            Write-Host "画像が変わり、画像世代が $($previous.Generation) から $generation になりました。evidence/README.md の画像リンクを更新してください (dev lint が古いリンクを検出します)。" -ForegroundColor Yellow
         }
     }
     'test' {

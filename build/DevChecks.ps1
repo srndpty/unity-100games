@@ -1,0 +1,55 @@
+# 差分のパスを Git の引用規則や端末の文字コードに依存せず読む。
+function Get-DiffPaths([string]$Root, [string[]]$Range) {
+    $info = [Diagnostics.ProcessStartInfo]::new('git')
+    $info.WorkingDirectory = $Root
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.StandardOutputEncoding = [Text.UTF8Encoding]::new($false, $true)
+    foreach ($argument in (@('diff', '--name-only', '-z', '--no-renames') + $Range + '--')) {
+        $info.ArgumentList.Add($argument)
+    }
+
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $paths = $process.StandardOutput.ReadToEnd()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+            throw "git diff に失敗しました (終了コード $($process.ExitCode))。"
+        }
+        $paths.Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)
+    } finally {
+        $process.Dispose()
+    }
+}
+
+function Get-DiffGameDirs([string]$Root, [string[]]$Range, $GameDirs, [string]$SolutionFile) {
+    $files = @(Get-DiffPaths $Root $Range)
+    # ローカル UPM パッケージとルートのビルド設定は全作品に影響する。
+    $shared = '^(build/|packages/|\.github/|(?:\.editorconfig|\.globalconfig|global\.json|dev\.ps1|Directory\.Build\.(?:props|targets)|Directory\.Packages\.props|NuGet\.config)$)'
+    if ($files -match $shared) { return $GameDirs }
+
+    $names = @($files | ForEach-Object { if ($_ -match '^games/(\d{3}-[^/]+)/') { $Matches[1] } })
+    if ($files -contains $SolutionFile) {
+        # slnx は変更したプロジェクトの行に対応する作品だけを検証する。
+        $lines = @(git -C $Root diff -U0 @Range -- $SolutionFile)
+        if ($LASTEXITCODE -ne 0) { throw "git diff で $SolutionFile を読めませんでした。" }
+        $names += @($lines | Where-Object { $_ -match '^[+-][^+-]' } | ForEach-Object {
+            if ($_ -match 'games.(\d{3}-[a-z0-9-]+)') { $Matches[1] }
+        })
+    }
+    $GameDirs | Where-Object Name -In $names
+}
+
+function Get-PublishedCapture([string]$Evidence, $Previous) {
+    $current = Get-Content -LiteralPath (Join-Path $Evidence 'current.json') -Raw | ConvertFrom-Json -AsHashtable
+    if ($current.Run -notmatch '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$' -or
+        $current.Generation -notmatch '^[0-9a-f]{16}$' -or
+        ($Previous -and $current.Run -eq $Previous.Run)) {
+        throw '今回の新しい撮影記録が公開されませんでした。'
+    }
+    $manifest = Join-Path $Evidence "runs/$($current.Run)/manifest.json"
+    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+        throw "撮影記録の manifest がありません ($manifest)。"
+    }
+    $current
+}

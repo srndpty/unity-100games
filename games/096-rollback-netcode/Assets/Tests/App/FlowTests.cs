@@ -396,6 +396,40 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void ResultAtTheSaveLimitCanBeReloadedForBothPeers()
+        {
+            const int limit = 1_000_000;
+            var config = new PongConfig { WinScore = 1 };
+            var saved = SaveCodec.Encode(config, limit, limit, new LinkSettings());
+            var hostStore = new MemorySaveStore { Content = saved };
+            var guestStore = new MemorySaveStore { Content = saved };
+            var host = NewFlow(hostStore, config);
+            var guest = NewFlow(guestStore, config);
+            Select(host, (int)MatchMode.Host);
+            Select(guest, (int)MatchMode.Guest);
+            HoldApart(host, guest);
+            for (var i = 0; i < 3600 &&
+                (host.Screen != FlowScreen.Result || guest.Screen != FlowScreen.Result); i++)
+            {
+                host.StepOneTick();
+                guest.StepOneTick();
+                Exchange(host, guest);
+                Exchange(guest, host);
+            }
+
+            Assert.That(host.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(guest.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(host.Won, Is.Not.EqualTo(guest.Won));
+            foreach (var store in new[] { hostStore, guestStore })
+            {
+                Assert.That(store.Writes, Is.EqualTo(1));
+                var reloaded = NewFlow(store, config);
+                Assert.That(reloaded.Wins, Is.EqualTo(limit));
+                Assert.That(reloaded.Losses, Is.EqualTo(limit));
+            }
+        }
+
+        [Test]
         public void ResultSurvivesFailedSaveAndReplayClearsHeldInput()
         {
             var store = new MemorySaveStore { WriteFailure = "書き込み失敗" };

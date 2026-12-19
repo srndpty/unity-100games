@@ -9,6 +9,8 @@ namespace Game.App
     /// <summary>対戦成績と疑似回線設定の保存（save-text 形式）。</summary>
     public static class SaveCodec
     {
+        internal const int MaxResults = 1_000_000;
+
         public const string Kind = "rollback-netcode";
         public const int Version = 1;
 
@@ -64,8 +66,8 @@ namespace Game.App
                 return false;
             }
 
-            if (!SaveLines.TryInt(map, "wins", 0, 1000000, out wins, out error) ||
-                !SaveLines.TryInt(map, "losses", 0, 1000000, out losses, out error) ||
+            if (!SaveLines.TryInt(map, "wins", 0, MaxResults, out wins, out error) ||
+                !SaveLines.TryInt(map, "losses", 0, MaxResults, out losses, out error) ||
                 !SaveLines.TryInt(map, "delay", 0, 120, out var delay, out error) ||
                 !SaveLines.TryInt(map, "jitter", 0, 60, out var jitter, out error) ||
                 !SaveLines.TryInt(map, "loss", 0, 1000, out var loss, out error) ||
