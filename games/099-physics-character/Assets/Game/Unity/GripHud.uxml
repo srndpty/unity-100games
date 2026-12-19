@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="GripHud.uss" />
+    <ui:VisualElement name="play" class="play">
+        <ui:Label name="status" class="status" />
+        <ui:Label name="notice" class="notice" />
+        <ui:Label name="keys" class="keys" />
+    </ui:VisualElement>
+    <ui:VisualElement name="menu" class="menu">
+        <ui:VisualElement class="card">
+            <ui:Label name="title" class="title" />
+            <ui:Label name="subtitle" class="subtitle" />
+            <ui:Label name="body" class="body" />
+            <ui:VisualElement name="items" class="items" />
+            <ui:Label name="menu-notice" class="menu-notice" />
+            <ui:Label name="menu-guide" class="menu-guide" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
