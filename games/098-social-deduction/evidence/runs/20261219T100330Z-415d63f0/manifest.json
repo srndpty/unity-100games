@@ -1,0 +1,49 @@
+{
+    "Product": "Among Rooms",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "317f5c91d8c3433cbb30a9138480dead",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-19T10:03:29.2237598Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "players",
+            "Value": "4"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "604911e4f20145dbe807bda1bda1abcba03e35f3b60e36cfd028324f6af7bc7a",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "31ddf2c6be670377e1886aa294fe56474dd42907fd8565f071caaaf28ec0c03d",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-Action.jpg",
+            "Sha256": "9762e53c8dae94bb2da96c0eb4fdced1c2d98d26ffb24a249a7b52f028477eff",
+            "Note": "行動"
+        },
+        {
+            "File": "03-Meeting.jpg",
+            "Sha256": "8c379728ada6f958f5898c46e61dc130a93ec27114661c848d8fb3b3e7d46a9e",
+            "Note": "会議"
+        },
+        {
+            "File": "05-result.jpg",
+            "Sha256": "abe67de4bf1fdbfd6d6a1cf94cbc90cdbfd82a7505d022a7aedfdd2ece8dde37",
+            "Note": "結果"
+        }
+    ]
+}
