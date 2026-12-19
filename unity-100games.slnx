@@ -593,6 +593,12 @@
     <Project Path="games/099-physics-character/dotnet/Core.Tests/G099.Core.Tests.csproj" />
     <Project Path="games/099-physics-character/dotnet/Core/G099.Core.csproj" />
   </Folder>
+  <Folder Name="/100-systemic-action/">
+    <Project Path="games/100-systemic-action/dotnet/App.Tests/G100.App.Tests.csproj" />
+    <Project Path="games/100-systemic-action/dotnet/App/G100.App.csproj" />
+    <Project Path="games/100-systemic-action/dotnet/Core.Tests/G100.Core.Tests.csproj" />
+    <Project Path="games/100-systemic-action/dotnet/Core/G100.Core.csproj" />
+  </Folder>
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
