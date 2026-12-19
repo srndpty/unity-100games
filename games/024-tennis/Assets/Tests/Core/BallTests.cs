@@ -8,6 +8,15 @@ namespace Game.Core.Tests
         private static BallPhysics Physics => TestKit.Config().Physics;
 
         [Test]
+        public void RandomRangeIncludesTheEntireIntDomain()
+        {
+            var random = new SeededRandom(42);
+            var expected = random.Clone();
+            Assert.That(random.Range(int.MinValue, int.MaxValue), Is.EqualTo(unchecked((int)expected.NextUInt())));
+            Assert.That(random.State, Is.EqualTo(expected.State));
+        }
+
+        [Test]
         public void GravityIsAppliedBeforeMoving()
         {
             var ball = new Ball(new Vec3(0, -50000, 10000), new Vec3(100, 200, 0));

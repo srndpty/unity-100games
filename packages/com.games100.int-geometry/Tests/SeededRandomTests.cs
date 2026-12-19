@@ -57,6 +57,22 @@ namespace IntGeometry.Tests
             Assert.That(hash, Is.EqualTo(SequenceChecksum));
         }
 
+        [TestCase(int.MinValue, int.MaxValue)]
+        [TestCase(int.MinValue + 1, int.MaxValue)]
+        [TestCase(int.MinValue, int.MaxValue - 1)]
+        [TestCase(3, 3)]
+        [TestCase(-8, 20)]
+        public void RangeUsesExactlyOneSample(int min, int max)
+        {
+            var expected = new SeededRandom(42);
+            var actual = expected.Clone();
+            var width = (long)max - min + 1;
+            var sample = expected.NextUInt();
+            var value = width == (1L << 32) ? unchecked((int)sample) : (int)(min + sample % width);
+            Assert.That(actual.Range(min, max), Is.EqualTo(value));
+            Assert.That(actual.State, Is.EqualTo(expected.State));
+        }
+
         private const uint SequenceChecksum = 164080971;
     }
 }

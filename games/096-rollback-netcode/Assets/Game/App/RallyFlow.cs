@@ -527,11 +527,11 @@ namespace Game.App
 
             if (Won)
             {
-                Wins++;
+                Wins = Math.Min(SaveCodec.MaxResults, Wins + 1);
             }
             else
             {
-                Losses++;
+                Losses = Math.Min(SaveCodec.MaxResults, Losses + 1);
             }
 
             _events.Add(FlowEvent.Goal);

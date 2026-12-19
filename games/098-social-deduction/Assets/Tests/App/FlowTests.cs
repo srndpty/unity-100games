@@ -414,6 +414,40 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void ResultCanRetryAReadFailureWithoutMergingTwice()
+        {
+            var config = new DeductionConfig();
+            var saved = SaveCodec.Encode(config, 8, 5);
+            var store = new MemorySaveStore { Content = saved, ReadFailure = "読込失敗" };
+            var flow = new DeductionFlow(config, new FlowSettings(), store);
+            flow.Start(0);
+            var pilot = new Pilot(flow);
+            pilot.RunToEnd();
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.SaveFailed));
+            Assert.That(flow.CurrentItems, Has.Member("保存を再試行"));
+            Click(flow, 1);
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(saved));
+
+            var expectedCrew = 8 + flow.CrewWins;
+            var expectedImpostor = 5 + flow.ImpostorWins;
+            store.ReadFailure = null;
+            store.WriteFailure = "書込失敗";
+            Click(flow, 1);
+            Assert.That(flow.CurrentItems, Has.Member("保存を再試行"));
+            Assert.That(store.Content, Is.EqualTo(saved));
+            store.WriteFailure = null;
+            Click(flow, 1);
+
+            Assert.That(flow.CurrentItems, Has.No.Member("保存を再試行"));
+            var reloaded = new DeductionFlow(config, new FlowSettings(), store);
+            Assert.That(reloaded.CrewWins, Is.EqualTo(expectedCrew));
+            Assert.That(reloaded.ImpostorWins, Is.EqualTo(expectedImpostor));
+        }
+
+        [Test]
         public void GarbageRejected()
         {
             Assert.That(

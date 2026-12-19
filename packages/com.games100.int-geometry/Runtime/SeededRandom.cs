@@ -28,7 +28,9 @@ namespace IntGeometry
         public int Range(int min, int max)
         {
             if (max < min) { throw new ArgumentOutOfRangeException(nameof(max)); }
-            return min + (int)(NextUInt() % (uint)(max - min + 1));
+            var span = (long)max - min + 1;
+            var sample = NextUInt();
+            return span > uint.MaxValue ? unchecked((int)sample) : (int)(min + sample % (uint)span);
         }
 
         public uint NextUInt()
