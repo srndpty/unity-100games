@@ -20,6 +20,7 @@ namespace Game.Unity
             await capture.WaitUntilAsync(() => game.Hud != null, 10);
             game.ReinitializeForCaptureOrTests(new MemorySaveStore());
 
+            game.PoseForCapture(0);
             game.Render();
             await capture.ShootAsync("00-title", "タイトル");
 
@@ -28,10 +29,10 @@ namespace Game.Unity
             game.Render();
             await capture.ShootAsync("01-howto", "あそびかた");
             Tap(game, FlowKey.Back);
-            Tap(game, FlowKey.Up);
 
             var pilot = new Pilot(game.Flow);
             var guard = 0;
+            var lastSection = -1;
             while (!pilot.Done)
             {
                 if (++guard > 600)
@@ -41,8 +42,10 @@ namespace Game.Unity
                 }
 
                 pilot.Step();
-                if (game.Flow.Screen == FlowScreen.Play)
+                if (game.Flow.Screen == FlowScreen.Play && game.Flow.Session.Section != lastSection)
                 {
+                    lastSection = game.Flow.Session.Section;
+                    game.PoseForCapture(lastSection);
                     game.Render();
                     await capture.ShootAsync(
                         $"0{2 + game.Flow.Session.Section}-section{game.Flow.Session.Section}",

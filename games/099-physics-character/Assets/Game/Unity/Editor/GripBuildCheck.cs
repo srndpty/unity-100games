@@ -69,14 +69,17 @@ namespace Game.Unity.Editor
             var failures = Playability.Check(settings.Rules);
             if (failures.Count > 0)
             {
-                throw new BuildFailedException("対戦設定が不正です：" + string.Join(" / ", failures));
+                throw new BuildFailedException("攻略設定が不正です：" + string.Join(" / ", failures));
             }
 
             var store = new MemorySaveStore();
             var flow = new GripFlow(settings.Rules, settings.Flow, store);
             flow.Start(0);
             var pilot = new Pilot(flow);
-            pilot.RunToEnd();
+            for (var i = 0; i < 600 && !pilot.Done; i++)
+            {
+                pilot.Step();
+            }
             if (!pilot.Finish())
             {
                 throw new BuildFailedException(

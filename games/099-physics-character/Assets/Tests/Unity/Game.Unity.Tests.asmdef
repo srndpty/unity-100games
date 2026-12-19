@@ -3,7 +3,7 @@
   "rootNamespace": "Game.Unity.Tests",
   "references": [
     "Game.Core",
-    "Game.App",
+    "Game.App", "SaveText",
     "Game.Unity",
     "Unity.InputSystem",
     "UnityEngine.TestRunner",

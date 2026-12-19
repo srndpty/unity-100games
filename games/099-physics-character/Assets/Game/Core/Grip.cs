@@ -44,6 +44,8 @@ namespace Game.Core
             hash.Mix(BitConverter.SingleToInt32Bits(ReachDistance));
             hash.Mix(BitConverter.SingleToInt32Bits(MaxStretch));
             hash.Mix(BitConverter.SingleToInt32Bits(MaxSpeed));
+            hash.Mix(BitConverter.SingleToInt32Bits(MinY));
+            hash.Mix(BitConverter.SingleToInt32Bits(MaxCoordinate));
             hash.Mix(SectionCount);
         }
 
@@ -249,6 +251,9 @@ namespace Game.Core
             hash.Mix(ElapsedTicks);
             hash.Mix((int)_hands[0]);
             hash.Mix((int)_hands[1]);
+            hash.Mix(_targets[0]);
+            hash.Mix(_targets[1]);
+            hash.Mix(Resets);
             return hash.Value;
         }
 

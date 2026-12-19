@@ -6,21 +6,13 @@ using Game.Unity.Evidence;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
 
 namespace Game.Unity
 {
-    /// <summary>掴める対象の目印。</summary>
-    public sealed class GripTarget : MonoBehaviour
-    {
-        [SerializeField] private int id;
-
-        public int Id => id;
-
-        public void Configure(int targetId) => id = targetId;
-    }
-
     /// <summary>
     /// 胴体＋両手の Rigidbody 制御。掴みは FixedJoint で結び、
     /// 拘束の合法性・解放・暴走判定は Core に委ねる。
@@ -41,6 +33,7 @@ namespace Game.Unity
         [SerializeField] private GameObject door;
         [SerializeField] private Transform box;
         [SerializeField] private Transform switchZone;
+        [SerializeField] private Collider goal;
 
         private GripFlow _flow;
         private GripHud _hud;
@@ -48,10 +41,21 @@ namespace Game.Unity
         private AudioClip _tone;
         private bool _focused = true;
         private int _ignoreUntilFrame;
-        private float _yaw;
-        private float _pitch = 18f;
+        private float _yaw = 90f;
+        private float _pitch;
         private readonly FixedJoint[] _joints = new FixedJoint[2];
         private readonly GripTarget[] _targets = new GripTarget[2];
+        private readonly bool[] _gripArmed = new bool[2];
+        private readonly bool[] _releasedDuringPause = new bool[2];
+        private readonly RaycastHit[] _supports = new RaycastHit[16];
+        private float? _timeScaleBeforePause;
+        private CapsuleCollider _bodyCollider;
+        private Rigidbody _boxBody;
+        private Vector3 _boxSpawn;
+        private Quaternion _boxRotation;
+        private GripTarget[] _courseTargets;
+        private bool _jumpQueued;
+        private bool _audioChanged;
 
         internal GripFlow Flow => _flow;
 
@@ -69,7 +73,7 @@ namespace Game.Unity
             GripSettings tuning, Camera camera, PanelRenderer renderer,
             AudioSource sound, Rigidbody bodyRigidbody, Rigidbody left, Rigidbody right,
             Transform[] checkpointTransforms, GameObject doorObject,
-            Transform boxTransform, Transform switchTransform)
+            Transform boxTransform, Transform switchTransform, Collider goalPlatform)
         {
             settings = tuning;
             view = camera;
@@ -82,13 +86,17 @@ namespace Game.Unity
             door = doorObject;
             box = boxTransform;
             switchZone = switchTransform;
+            goal = goalPlatform;
         }
 
         public void ValidateConfiguration()
         {
             if (!settings || !view || !panel || !panel.panelSettings ||
                 !panel.visualTreeAsset || !audioSource || !body || !leftHand ||
-                !rightHand || checkpoints.Length != 3)
+                !rightHand || body == leftHand || body == rightHand || leftHand == rightHand ||
+                checkpoints.Length != 3 || Array.Exists(checkpoints, point => !point) ||
+                !door || !box || !switchZone || goal is not BoxCollider || goal.isTrigger ||
+                !body.TryGetComponent<CapsuleCollider>(out _) || !box.TryGetComponent<Rigidbody>(out _))
             {
                 throw new InvalidOperationException("GRIP CLIMBER のシーン参照が不足しています。");
             }
@@ -99,6 +107,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store)
         {
             Manual = true;
+            RestorePhysicsClock();
             ReleaseJoint(Hand.Left);
             ReleaseJoint(Hand.Right);
             _flow = new GripFlow(settings.Rules, settings.Flow, store);
@@ -129,8 +138,15 @@ namespace Game.Unity
         /// <summary>テスト・撮影用に掴みを試みる。</summary>
         internal bool TryGrip(Hand hand, GripTarget target)
         {
+            if (_flow.Screen != FlowScreen.Play || target == null)
+            {
+                return false;
+            }
+
             var handBody = hand == Hand.Left ? leftHand : rightHand;
-            var distance = Vector3.Distance(handBody.position, target.transform.position);
+            var targetBody = target.GetComponent<Rigidbody>();
+            var targetPosition = targetBody != null ? targetBody.position : target.transform.position;
+            var distance = Vector3.Distance(handBody.position, targetPosition);
             if (!_flow.Session.PressGrip(
                     hand, target.Id, new GripObservation(true, distance, 0f)))
             {
@@ -139,14 +155,15 @@ namespace Game.Unity
 
             ReleaseJoint(hand);
             var joint = handBody.gameObject.AddComponent<FixedJoint>();
-            var targetBody = target.GetComponent<Rigidbody>();
+            joint.autoConfigureConnectedAnchor = false;
+            joint.connectedBody = targetBody;
             if (targetBody != null)
             {
-                joint.connectedBody = targetBody;
+                joint.connectedAnchor = targetBody.transform.InverseTransformVector(handBody.position - targetBody.position);
             }
             else
             {
-                joint.connectedAnchor = target.transform.position;
+                joint.connectedAnchor = handBody.position;
             }
 
             joint.breakForce = float.PositiveInfinity;
@@ -161,6 +178,22 @@ namespace Game.Unity
             ReleaseJoint(hand);
         }
 
+        internal void PoseForCapture(int section)
+        {
+            var pose = checkpoints[section].position;
+            body.isKinematic = true;
+            leftHand.isKinematic = true;
+            rightHand.isKinematic = true;
+            _boxBody.isKinematic = true;
+            _boxBody.position = _boxSpawn;
+            _boxBody.rotation = _boxRotation;
+            body.position = pose;
+            _yaw = 90f;
+            leftHand.position = pose + new Vector3(0.8f, 0.4f, 0.7f);
+            rightHand.position = pose + new Vector3(0.8f, 0.4f, -0.7f);
+            UpdateCamera();
+        }
+
         public void OnApplicationFocus(bool value)
         {
             if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
@@ -172,9 +205,11 @@ namespace Game.Unity
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
             {
-                _flow?.FocusLost();
-                ReleaseHand(Hand.Left);
-                ReleaseHand(Hand.Right);
+                if (_flow != null)
+                {
+                    _flow.FocusLost();
+                    UpdatePhysicsPause();
+                }
             }
         }
 
@@ -186,22 +221,45 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
+            _bodyCollider = body.GetComponent<CapsuleCollider>();
+            _boxBody = box.GetComponent<Rigidbody>();
+            _boxSpawn = _boxBody.position;
+            _boxRotation = _boxBody.rotation;
+            _courseTargets = FindObjectsByType<GripTarget>();
+            var leftCollider = leftHand.GetComponent<Collider>();
+            var rightCollider = rightHand.GetComponent<Collider>();
+            Physics.IgnoreCollision(_bodyCollider, leftCollider);
+            Physics.IgnoreCollision(_bodyCollider, rightCollider);
+            Physics.IgnoreCollision(leftCollider, rightCollider);
             _flow = new GripFlow(
                 settings.Rules, settings.Flow,
                 new FileSaveStore(Path.Combine(
                     Application.persistentDataPath, "grip-climber-save.txt")));
-            _flow.Start(Time.timeAsDouble);
-            SetupHud();
+            _flow.Start(InputState.currentTime);
+            _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
+            panel.RegisterUIReloadCallback(OnHudReload);
             SetupAudio();
         }
 
         private void OnEnable()
         {
-            if (Application.isPlaying && panel != null)
+            if (Application.isPlaying)
             {
-                SetupHud();
+                AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             }
         }
+
+        private void OnDisable()
+        {
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+            RestorePhysicsClock();
+            if (Application.isPlaying)
+            {
+                Cursor.lockState = CursorLockMode.None;
+            }
+        }
+
+        internal void OnAudioConfigurationChanged(bool deviceWasChanged) => _audioChanged = true;
 
         private void Update()
         {
@@ -212,18 +270,88 @@ namespace Game.Unity
 
             if (!Manual && !EvidenceCapture.IsRunning)
             {
+                var previous = _flow.Session;
+                var screen = _flow.Screen;
                 ReadInput();
-                _flow.Advance(Time.timeAsDouble);
+                _flow.Advance(InputState.currentTime);
+                UpdatePhysicsPause();
+                if (_flow.Session != previous)
+                {
+                    ResetBox();
+                    TeleportToCheckpoint(0);
+                }
+                else if (screen == FlowScreen.Paused && _flow.Screen == FlowScreen.Title)
+                {
+                    ClearPhysicalInput();
+                }
+
+                if (!Application.isBatchMode)
+                {
+                    Cursor.lockState = _focused && _flow.Screen == FlowScreen.Play
+                        ? CursorLockMode.Locked
+                        : CursorLockMode.None;
+                }
+            }
+
+            if (_audioChanged)
+            {
+                SetupAudio();
             }
 
             UpdateCamera();
             Render();
         }
 
+        private void UpdatePhysicsPause()
+        {
+            if (_flow.Screen == FlowScreen.Paused)
+            {
+                if (!_timeScaleBeforePause.HasValue)
+                {
+                    _timeScaleBeforePause = Time.timeScale;
+                    Time.timeScale = 0f;
+                    _jumpQueued = false;
+                    Array.Clear(_releasedDuringPause, 0, _releasedDuringPause.Length);
+                    return;
+                }
+
+                _releasedDuringPause[0] |= Mouse.current?.leftButton.isPressed != true;
+                _releasedDuringPause[1] |= Mouse.current?.rightButton.isPressed != true;
+            }
+            else if (_timeScaleBeforePause.HasValue)
+            {
+                if (_flow.Screen == FlowScreen.Play)
+                {
+                    ReconcileGrip(Hand.Left, Mouse.current?.leftButton.isPressed == true);
+                    ReconcileGrip(Hand.Right, Mouse.current?.rightButton.isPressed == true);
+                }
+
+                RestorePhysicsClock();
+            }
+        }
+
+        private void ReconcileGrip(Hand hand, bool pressed)
+        {
+            if (!pressed || _releasedDuringPause[(int)hand])
+            {
+                _gripArmed[(int)hand] = false;
+                ReleaseHand(hand);
+            }
+        }
+
+        private void RestorePhysicsClock()
+        {
+            if (_timeScaleBeforePause is float scale)
+            {
+                Time.timeScale = scale;
+                _timeScaleBeforePause = null;
+            }
+        }
+
         private void FixedUpdate()
         {
             if (!Application.isPlaying || _flow == null ||
-                _flow.Screen != FlowScreen.Play)
+                _flow.Screen != FlowScreen.Play || EvidenceCapture.IsRunning)
             {
                 return;
             }
@@ -235,13 +363,18 @@ namespace Game.Unity
             }
 
             CheckGrips();
-            ObserveCourse();
             var checkpoint = _flow.ObserveBody(new BodyObservation(
                 body.position.x, body.position.y, body.position.z,
                 body.linearVelocity.magnitude));
             if (checkpoint >= 0)
             {
                 TeleportToCheckpoint(checkpoint);
+                return;
+            }
+
+            if (!Manual && !EvidenceCapture.IsRunning)
+            {
+                ObserveCourse();
             }
         }
 
@@ -249,12 +382,12 @@ namespace Game.Unity
         {
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
-            if (keyboard == null)
+            if (keyboard == null || !_focused || Time.frameCount <= _ignoreUntilFrame)
             {
                 return;
             }
 
-            var now = Time.timeAsDouble;
+            var now = InputState.currentTime;
             ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, now);
             ReadKey(keyboard.wKey, FlowKey.Up, 1, now, menuOnly: true);
             ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, now);
@@ -271,13 +404,15 @@ namespace Game.Unity
             if (keyboard.rKey.wasPressedThisFrame)
             {
                 TeleportToCheckpoint(_flow.Session.Checkpoint);
+                return;
             }
 
+            _jumpQueued |= keyboard.spaceKey.wasPressedThisFrame;
             if (mouse != null)
             {
                 var delta = mouse.delta.ReadValue();
                 _yaw += delta.x * 0.12f;
-                _pitch = Mathf.Clamp(_pitch - (delta.y * 0.12f), -20f, 60f);
+                _pitch = Mathf.Clamp(_pitch + (delta.y * 0.12f), -20f, 60f);
                 ReadGripButton(Hand.Left, mouse.leftButton.wasPressedThisFrame,
                     mouse.leftButton.wasReleasedThisFrame);
                 ReadGripButton(Hand.Right, mouse.rightButton.wasPressedThisFrame,
@@ -289,12 +424,7 @@ namespace Game.Unity
             UnityEngine.InputSystem.Controls.KeyControl key, FlowKey flowKey,
             int source, double now, bool menuOnly = false)
         {
-            if (menuOnly && _flow.Screen == FlowScreen.Play)
-            {
-                return;
-            }
-
-            if (key.wasPressedThisFrame)
+            if (key.wasPressedThisFrame && (!menuOnly || _flow.Screen != FlowScreen.Play))
             {
                 _flow.Key(now, flowKey, true, source);
             }
@@ -309,21 +439,33 @@ namespace Game.Unity
         {
             if (released)
             {
+                _gripArmed[(int)hand] = false;
                 ReleaseHand(hand);
             }
 
-            if (!pressed)
+            if (pressed && !released)
+            {
+                _gripArmed[(int)hand] = true;
+            }
+        }
+
+        private void SeekGrip(Hand hand, Rigidbody handBody, Vector3 aimPoint)
+        {
+            if (!_gripArmed[(int)hand] || HasJoint(hand))
             {
                 return;
             }
-
-            var handBody = hand == Hand.Left ? leftHand : rightHand;
             GripTarget nearest = null;
-            var nearestDistance = float.MaxValue;
-            foreach (var target in FindObjectsByType<GripTarget>(FindObjectsSortMode.None))
+            var nearestDistance = settings.ContactDistance;
+            foreach (var target in _courseTargets)
             {
-                var distance = Vector3.Distance(
-                    handBody.position, target.transform.position);
+                if (!target || !target.isActiveAndEnabled || !target.TryGetComponent<Collider>(out var surface) ||
+                    Vector3.Distance(handBody.position, surface.ClosestPoint(handBody.position)) > settings.ContactDistance)
+                {
+                    continue;
+                }
+
+                var distance = Vector3.Distance(aimPoint, surface.ClosestPoint(aimPoint));
                 if (distance < nearestDistance)
                 {
                     nearestDistance = distance;
@@ -368,20 +510,74 @@ namespace Game.Unity
                 move -= right;
             }
 
-            body.AddForce(move.normalized * settings.MoveForce, ForceMode.Force);
+            var planarVelocity = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
+            body.AddForce((move.normalized * settings.MoveForce) - (planarVelocity * 10f), ForceMode.Force);
+            if (IsHoldingBox(Hand.Left) || IsHoldingBox(Hand.Right))
+            {
+                // 掴んだ手が箱の重さを支え、移動の力を箱にも伝える。
+                _boxBody.AddForce((move.normalized * settings.MoveForce * 0.5f) -
+                    (Physics.gravity * _boxBody.mass), ForceMode.Force);
+            }
             body.AddTorque(Vector3.up * -body.angularVelocity.y * 2f, ForceMode.Force);
-            if (keyboard.spaceKey.wasPressedThisFrame &&
-                Physics.Raycast(body.position, Vector3.down, 1.4f))
+            if (_jumpQueued && IsStandingOn())
             {
                 body.AddForce(Vector3.up * 6f, ForceMode.Impulse);
             }
+            _jumpQueued = false;
+        }
+
+        private bool IsStandingOn(Collider required = null)
+        {
+            if (Mathf.Abs(body.linearVelocity.y) > 0.1f)
+            {
+                return false;
+            }
+
+            const float probeStart = 0.08f;
+            const float footTolerance = 0.015f;
+            var foot = new Vector3(body.position.x, _bodyCollider.bounds.min.y, body.position.z);
+            var count = Physics.RaycastNonAlloc(foot + Vector3.up * probeStart, Vector3.down,
+                _supports, probeStart + footTolerance, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+            {
+                var hit = _supports[i];
+                if (hit.rigidbody != body && hit.rigidbody != leftHand && hit.rigidbody != rightHand &&
+                    hit.normal.y >= 0.7f && (required == null || hit.collider == required))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void MoveHands()
         {
-            var rotation = Quaternion.Euler(0, _yaw, 0);
-            MoveHand(leftHand, body.position + (rotation * new Vector3(-0.7f, 0.4f, 0.8f)));
-            MoveHand(rightHand, body.position + (rotation * new Vector3(0.7f, 0.4f, 0.8f)));
+            var side = Quaternion.Euler(0, _yaw, 0) * Vector3.right;
+            var aim = Quaternion.Euler(-_pitch, _yaw, 0) * Vector3.forward;
+            DriveHand(Hand.Left, leftHand, -side, aim);
+            DriveHand(Hand.Right, rightHand, side, aim);
+        }
+
+        private void DriveHand(Hand hand, Rigidbody handBody, Vector3 side, Vector3 aim)
+        {
+            var reach = body.position + (side * 0.3f) + Vector3.up * 0.4f + (aim * 1.45f);
+            SeekGrip(hand, handBody, reach);
+            var target = _targets[(int)hand];
+            if (target != null && _joints[(int)hand].connectedBody == null)
+            {
+                var rise = Mathf.Clamp(target.transform.position.y + 0.35f - body.position.y, 0f, 1f);
+                body.AddForce(Vector3.up * (rise * settings.ClimbForce
+                    - body.linearVelocity.y * 12f), ForceMode.Force);
+                return;
+            }
+
+            var extending = _gripArmed[(int)hand] && target == null;
+            var rest = target != null
+                ? body.position + (side * 0.45f) + Vector3.up * 0.4f + (aim * 1.3f)
+                : body.position + (side * 0.7f) + Vector3.up * 0.4f + (aim * 0.8f);
+            MoveHand(handBody, extending ? reach : rest);
         }
 
         private void MoveHand(Rigidbody hand, Vector3 target)
@@ -403,7 +599,7 @@ namespace Game.Unity
                     : new GripObservation(
                         true,
                         Vector3.Distance(handBody.position, target.transform.position),
-                        Vector3.Distance(handBody.position, target.transform.position));
+                        Vector3.Distance(handBody.position, body.position));
                 if (_flow.Session.CheckGrip(hand, observation))
                 {
                     ReleaseJoint(hand);
@@ -414,31 +610,38 @@ namespace Game.Unity
         private void ObserveCourse()
         {
             if (box != null && switchZone != null &&
-                Vector3.Distance(box.position, switchZone.position) < 1.2f)
+                Vector3.Distance(_boxBody.position, switchZone.position) < 1.2f)
             {
                 _flow.ObserveSwitch(true);
             }
-
-            for (var section = 0; section < checkpoints.Length; section++)
+            else if (box != null && _boxBody.position.y < settings.Rules.MinY)
             {
-                if (section > 0 &&
-                    Vector3.Distance(body.position, checkpoints[section].position) < 2f)
-                {
-                    _flow.ObserveSection(section - 1);
-                }
+                ResetBox();
             }
 
-            if (_flow.Session.Section == 2 && checkpoints.Length > 2 &&
-                body.position.y > checkpoints[2].position.y + 3f)
+            if (_flow.Session.Section == 0 && body.position.x >= checkpoints[1].position.x)
+            {
+                _flow.ObserveSection(0);
+            }
+
+            var platform = goal.bounds;
+            if (_flow.Session.Section == 1 && body.position.x > platform.min.x &&
+                body.position.y >= platform.max.y + 0.9f)
+            {
+                _flow.ObserveSection(1);
+            }
+
+            if (_flow.Session.Section == 2 && body.position.x >= platform.center.x &&
+                IsStandingOn(goal))
             {
                 _flow.ObserveSection(2);
+                ClearPhysicalInput();
             }
         }
 
         private void TeleportToCheckpoint(int checkpoint)
         {
-            ReleaseHand(Hand.Left);
-            ReleaseHand(Hand.Right);
+            ClearPhysicalInput();
             var point = checkpoints[Mathf.Clamp(checkpoint, 0, checkpoints.Length - 1)];
             body.position = point.position + Vector3.up;
             body.linearVelocity = Vector3.zero;
@@ -449,11 +652,51 @@ namespace Game.Unity
             rightHand.linearVelocity = Vector3.zero;
         }
 
+        private void ClearPhysicalInput()
+        {
+            Array.Clear(_gripArmed, 0, _gripArmed.Length);
+            _jumpQueued = false;
+            ReleaseHand(Hand.Left);
+            ReleaseHand(Hand.Right);
+        }
+
+        private void ResetBox()
+        {
+            ReleaseBoxGrip(Hand.Left);
+            ReleaseBoxGrip(Hand.Right);
+            _boxBody.position = _boxSpawn;
+            _boxBody.rotation = _boxRotation;
+            _boxBody.linearVelocity = Vector3.zero;
+            _boxBody.angularVelocity = Vector3.zero;
+        }
+
+        private void ReleaseBoxGrip(Hand hand)
+        {
+            if (IsHoldingBox(hand))
+            {
+                _gripArmed[(int)hand] = false;
+                ReleaseHand(hand);
+            }
+        }
+
+        private bool IsHoldingBox(Hand hand)
+        {
+            var joint = _joints[(int)hand];
+            return joint != null && _boxBody != null && joint.connectedBody == _boxBody;
+        }
+
         private void ReleaseJoint(Hand hand)
         {
             var joint = _joints[(int)hand];
             if (joint != null)
             {
+                if (joint.connectedBody != null)
+                {
+                    // Destroy はフレーム末尾なので、移動する箱との接続を先に外す。
+                    joint.connectedBody = null;
+                    joint.connectedAnchor = (hand == Hand.Left ? leftHand : rightHand).position;
+                }
+
                 Destroy(joint);
                 _joints[(int)hand] = null;
             }
@@ -468,40 +711,39 @@ namespace Game.Unity
                 return;
             }
 
-            var rotation = Quaternion.Euler(_pitch, _yaw, 0);
+            var rotation = Quaternion.Euler(18f - _pitch, _yaw, 0);
             view.transform.position = body.position - (rotation * Vector3.forward * 9f) +
                 Vector3.up * 2f;
             view.transform.LookAt(body.position + Vector3.up);
         }
 
-        private void SetupHud()
+        private void OnHudReload(PanelRenderer renderer, VisualElement root, int version)
         {
-            if (_hud != null || panel == null)
+            if (_font != null)
             {
-                return;
+                root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            var root = panel.GetComponent<UIDocument>()?.rootVisualElement;
-            if (root == null)
-            {
-                return;
-            }
-
-            _font = FontAsset.CreateFontAsset(
-                Font.CreateDynamicFontFromOSFont(FontFamily, 32));
-            root.style.unityFontDefinition =
-                new StyleFontDefinition(_font);
             _hud = new GripHud(root, index =>
             {
-                if (!Manual && !EvidenceCapture.IsRunning)
+                if (!Manual && !EvidenceCapture.IsRunning && _focused &&
+                    Time.frameCount > _ignoreUntilFrame)
                 {
-                    _flow.MenuClick(Time.timeAsDouble, index);
+                    _flow.MenuClick(InputState.currentTime, index);
                 }
             });
+            Render();
         }
 
         private void SetupAudio()
         {
+            _audioChanged = false;
+            if (_tone != null)
+            {
+                audioSource.Stop();
+                Destroy(_tone);
+            }
+
             const int sampleRate = 44100;
             var samples = new float[sampleRate / 4];
             for (var i = 0; i < samples.Length; i++)

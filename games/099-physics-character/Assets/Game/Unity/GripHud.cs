@@ -1,5 +1,6 @@
 using System;
 using Game.App;
+using Game.Core;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -45,6 +46,8 @@ namespace Game.Unity
                 flow.Session.Section,
                 flow.Session.ElapsedTicks / 6,
                 flow.Session.DoorOpen,
+                flow.Session.StateOf(Hand.Left),
+                flow.Session.StateOf(Hand.Right),
                 flow.Clears);
             if (key == _shownKey)
             {

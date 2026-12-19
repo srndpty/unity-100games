@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 30
-  productGUID: e4c7d28f25be4504adab70af9d54c3b9
+  productGUID: 7d1129c5a79c457b8bb65c2a71b736a8
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
@@ -819,14 +819,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: 093-audio-navigation
+  metroPackageName: 099-physics-character
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: 093-audio-navigation
+  metroApplicationDescription: 099-physics-character
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

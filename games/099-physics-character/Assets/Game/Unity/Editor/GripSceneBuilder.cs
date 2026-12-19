@@ -25,12 +25,14 @@ namespace Game.Unity.Editor
                 new Color(0.35f, 0.45f, 0.35f));
             var box = Block("Box", new Vector3(-3, 0.6f, 0), Vector3.one * 1.2f,
                 new Color(0.75f, 0.55f, 0.30f));
-            box.AddComponent<Rigidbody>().mass = 2f;
+            var cargo = box.AddComponent<Rigidbody>();
+            cargo.mass = 2f;
+            cargo.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
             box.AddComponent<GripTarget>().Configure(1);
             var switchZone = Block("Switch", new Vector3(4, 0.1f, 0),
                 new Vector3(2, 0.2f, 2), new Color(0.90f, 0.80f, 0.30f));
             Object.DestroyImmediate(switchZone.GetComponent<Collider>());
-            var door = Block("Door", new Vector3(8, 2, 0), new Vector3(0.5f, 4, 6),
+            var door = Block("Door", new Vector3(8, 2, 0), new Vector3(0.5f, 4, 16),
                 new Color(0.55f, 0.35f, 0.20f));
 
             // ②登攀エリア
@@ -39,15 +41,16 @@ namespace Game.Unity.Editor
             Block("ClimbWall", new Vector3(22, 4, 0), new Vector3(1, 9, 8),
                 new Color(0.50f, 0.42f, 0.38f));
             var targetId = 10;
-            for (var row = 0; row < 4; row++)
+            for (var row = 0; row < 8; row++)
             {
                 for (var column = 0; column < 3; column++)
                 {
                     var grip = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     grip.name = $"Grip {row}-{column}";
                     grip.transform.position = new Vector3(
-                        21.3f, 1.5f + (row * 2f), -2.4f + (column * 2.4f));
+                        21.1f, 1.5f + (row * 1.3f), -1.2f + (column * 1.2f));
                     grip.transform.localScale = Vector3.one * 0.45f;
+                    grip.GetComponent<Collider>().isTrigger = true;
                     grip.GetComponent<MeshRenderer>().sharedMaterial = Material(
                         new Color(0.95f, 0.75f, 0.30f));
                     grip.AddComponent<GripTarget>().Configure(targetId++);
@@ -55,14 +58,14 @@ namespace Game.Unity.Editor
             }
 
             // ③ゴール台
-            Block("GoalPlatform", new Vector3(26, 8.5f, 0), new Vector3(8, 1, 8),
+            var goal = Block("GoalPlatform", new Vector3(26, 8.5f, 0), new Vector3(8, 1, 8),
                 new Color(0.85f, 0.70f, 0.25f));
 
             var checkpoints = new[]
             {
                 Marker("Checkpoint0", new Vector3(-6, 1, 0)),
-                Marker("Checkpoint1", new Vector3(12, 1, 0)),
-                Marker("Checkpoint2", new Vector3(19, 1, 0)),
+                Marker("Checkpoint1", new Vector3(18, 1, 0)),
+                Marker("Checkpoint2", new Vector3(23, 10, 0)),
             };
 
             var body = Capsule("Body", new Vector3(-6, 1.2f, 0),
@@ -104,7 +107,7 @@ namespace Game.Unity.Editor
             sound.playOnAwake = false;
             game.Configure(
                 settings, camera, panel, sound, body, leftHand, rightHand,
-                checkpoints, door, box.transform, switchZone.transform);
+                checkpoints, door, box.transform, switchZone.transform, goal.GetComponent<Collider>());
             game.gameObject.AddComponent<GripCapture>();
             game.ValidateConfiguration();
 

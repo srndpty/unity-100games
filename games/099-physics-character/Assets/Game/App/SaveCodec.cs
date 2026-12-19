@@ -60,10 +60,16 @@ namespace Game.App
                 return false;
             }
 
-            if (!SaveLines.TryInt(map, "bestTicks", 0, MaxValue, out bestTicks, out error) ||
+            if (!SaveLines.TryInt(map, "bestTicks", 0, int.MaxValue, out bestTicks, out error) ||
                 !SaveLines.TryInt(map, "clears", 0, MaxValue, out clears, out error))
             {
                 reason = error?.Message ?? "セーブデータの項目が足りません。";
+                return false;
+            }
+
+            if ((bestTicks == 0) != (clears == 0))
+            {
+                reason = "ベストタイムとクリア回数が矛盾しています。";
                 return false;
             }
 

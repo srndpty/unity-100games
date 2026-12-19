@@ -157,6 +157,28 @@ namespace Game.App
             if (_tick < target)
             {
                 _startTime += (target - _tick) / (double)_settings.TickRate;
+                var boundary = TimeOf(_tick);
+                while (_queue.Count > 0 && _queue[0].Time < boundary)
+                {
+                    var input = _queue[0];
+                    _queue.RemoveAt(0);
+                    if (input.IsClick)
+                    {
+                        continue;
+                    }
+
+                    var key = (input.Key, input.Source);
+                    if (input.Down)
+                    {
+                        _held.Add(key);
+                        _stale.Add(key);
+                    }
+                    else
+                    {
+                        _held.Remove(key);
+                        _stale.Remove(key);
+                    }
+                }
             }
         }
 
@@ -223,6 +245,8 @@ namespace Game.App
         {
             if (_saveReadNotice != null && !ReadSaved(allowMissing: false))
             {
+                _savePending = true;
+                _events.Add(FlowEvent.SaveFailed);
                 return false;
             }
 
@@ -247,10 +271,10 @@ namespace Game.App
             if (!_recorded)
             {
                 _recorded = true;
-                Clears++;
+                Clears = Math.Min(SaveCodec.MaxValue, Clears + 1);
                 if (BestTicks == 0 || Session.ElapsedTicks < BestTicks)
                 {
-                    BestTicks = Session.ElapsedTicks;
+                    BestTicks = Math.Max(1, Session.ElapsedTicks);
                 }
 
                 SaveNow();

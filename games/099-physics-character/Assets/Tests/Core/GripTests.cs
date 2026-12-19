@@ -66,6 +66,10 @@ namespace Game.Core.Tests
             Assert.That(session.IsRunaway(new BodyObservation(float.NaN, 1, 0, 0)), Is.True);
             Assert.That(session.IsRunaway(new BodyObservation(0, 1, 0, float.PositiveInfinity)), Is.True);
             Assert.That(session.IsRunaway(new BodyObservation(201, 1, 0, 0)), Is.True);
+            Assert.That(session.IsRunaway(new BodyObservation(-200, -10, 200, 30)), Is.False);
+            Assert.That(session.IsRunaway(new BodyObservation(-201, 1, 0, 0)), Is.True);
+            Assert.That(session.IsRunaway(new BodyObservation(0, 1, -201, 0)), Is.True);
+            Assert.That(session.IsRunaway(new BodyObservation(0, float.NegativeInfinity, 0, 0)), Is.True);
         }
 
         [Test]

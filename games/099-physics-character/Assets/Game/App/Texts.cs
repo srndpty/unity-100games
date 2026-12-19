@@ -18,7 +18,7 @@ namespace Game.App
             "\n",
             "両手で掴んで運び、登る物理パズル。",
             "①箱を圧力スイッチに運んで扉を開ける",
-            "②掴み面の壁を両手で登る",
+            "②上の取っ手に視点を向け、片手ずつ掴み直して登る",
             "③ゴール台に立つ",
             "落下したらチェックポイントへ戻る。");
 
@@ -35,8 +35,12 @@ namespace Game.App
             var seconds = session.ElapsedTicks / 60.0;
             return $"{SectionName(session.Section)}　" +
                 $"{seconds.ToString("0.0", CultureInfo.InvariantCulture)}秒" +
-                (session.DoorOpen ? "　扉が開いた" : string.Empty);
+                (session.DoorOpen ? "　扉が開いた" : string.Empty) +
+                $"　左手{GripLabel(session, Hand.Left)}　右手{GripLabel(session, Hand.Right)}";
         }
+
+        private static string GripLabel(GripSession session, Hand hand) =>
+            session.StateOf(hand) == GripState.Gripping ? "：掴み中" : "：自由";
 
         public static string[] ResultLines(long ticks, long bestTicks, int clears) =>
             new[]
