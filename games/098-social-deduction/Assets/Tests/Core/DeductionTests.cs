@@ -175,6 +175,126 @@ namespace Game.Core.Tests
             Assert.That(session.Phase, Is.EqualTo(Phase.Meeting));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LivingCrewCanFinishAfterLosingCrewMember(bool byVote)
+        {
+            var session = new DeductionSession(new DeductionConfig
+            {
+                MeetingTicks = 60,
+                KillCooldownTicks = 60,
+                TasksPerCrew = 2,
+            }, 2026);
+            var impostor = ImpostorOf(session);
+            var victim = (impostor + 1) % 4;
+            var seq = 0L;
+
+            var firstTask = session.ViewFor(victim).MyTasks[0];
+            Act(victim, ActionKind.Move, firstTask.Room);
+            for (var i = 0; i < firstTask.Required; i++)
+            {
+                Act(victim, ActionKind.DoTask, 0);
+            }
+
+            if (byVote)
+            {
+                Act(impostor, ActionKind.Emergency, 0);
+                for (var i = 0; i < 60; i++)
+                {
+                    session.Advance();
+                }
+
+                for (var player = 0; player < 4; player++)
+                {
+                    Act(player, ActionKind.Vote, player == victim ? -1 : victim);
+                }
+            }
+            else
+            {
+                for (var i = 0; i < 30; i++)
+                {
+                    session.Advance();
+                }
+
+                Act(impostor, ActionKind.Move, firstTask.Room);
+                Act(impostor, ActionKind.Kill, victim);
+            }
+
+            var view = session.ViewFor(impostor);
+            Assert.That(view.Players[victim].Alive, Is.False);
+            Assert.That(view.TasksTotal, Is.EqualTo(4));
+            Assert.That(view.TasksDoneTotal, Is.Zero);
+            Assert.That(session.Apply(new PlayerAction(victim, ++seq, ActionKind.DoTask, 0)), Is.False);
+            for (var player = 0; player < 4; player++)
+            {
+                if (player == impostor || player == victim)
+                {
+                    continue;
+                }
+
+                foreach (var task in session.ViewFor(player).MyTasks)
+                {
+                    Act(player, ActionKind.Move, task.Room);
+                    for (var i = 0; i < task.Required; i++)
+                    {
+                        Act(player, ActionKind.DoTask, 0);
+                    }
+                }
+            }
+
+            view = session.ViewFor(impostor);
+            Assert.That(view.Finished && view.CrewWon, Is.True);
+            Assert.That(view.TasksDoneTotal, Is.EqualTo(view.TasksTotal));
+
+            void Act(int player, ActionKind kind, int arg) =>
+                Assert.That(session.Apply(new PlayerAction(player, ++seq, kind, arg)), Is.True);
+        }
+
+        [Test]
+        public void HashTracksTaskProgressAndVoteTargets()
+        {
+            var a = New();
+            var b = New();
+            var crew = (ImpostorOf(a) + 1) % 4;
+            var room = a.ViewFor(crew).MyTasks[0].Room;
+            var move = new PlayerAction(crew, 1, ActionKind.Move, room);
+            a.Apply(move);
+            b.Apply(move);
+            a.Apply(new PlayerAction(crew, 2, ActionKind.DoTask, 0));
+            b.Apply(new PlayerAction(crew, 2, ActionKind.Move, room));
+            Assert.That(a.Hash(), Is.Not.EqualTo(b.Hash()));
+
+            a = New();
+            b = New();
+            var emergency = new PlayerAction(0, 1, ActionKind.Emergency, 0);
+            a.Apply(emergency);
+            b.Apply(emergency);
+            for (var i = 0; i < a.Config.MeetingTicks; i++)
+            {
+                a.Advance();
+                b.Advance();
+            }
+
+            a.Apply(new PlayerAction(0, 2, ActionKind.Vote, 1));
+            b.Apply(new PlayerAction(0, 2, ActionKind.Vote, 2));
+            Assert.That(a.Hash(), Is.Not.EqualTo(b.Hash()));
+        }
+
+        [Test]
+        public void HashTracksSeenActionsRegardlessOfInsertOrder()
+        {
+            var a = New();
+            var b = New();
+            var first = new PlayerAction(0, 11, ActionKind.Say, 0);
+            var second = new PlayerAction(1, 12, ActionKind.Say, 0);
+            a.Apply(first);
+            a.Apply(second);
+            b.Apply(second);
+            Assert.That(a.Hash(), Is.Not.EqualTo(b.Hash()));
+            b.Apply(first);
+            Assert.That(a.Hash(), Is.EqualTo(b.Hash()));
+        }
+
         [Test]
         public void ConfigValidation()
         {

@@ -27,7 +27,7 @@ namespace Game.App
 
         public static string HowToBody() => string.Join(
             "\n",
-            "4人のうち1人が妨害者。クルーはタスクを全部終えれば勝ち。",
+            "4人のうち1人が妨害者。生存クルーがタスクを全部終えれば勝ち。",
             "妨害者は同室のクルーをキルできる。死体を見つけたら通報。",
             "会議で話し合い、投票で追放する。同点なら誰も追放されない。",
             "自分の役職は自分にだけ表示される。");
@@ -56,11 +56,20 @@ namespace Game.App
                     ? $" 残り{seconds.ToString(CultureInfo.InvariantCulture)}秒"
                     : string.Empty) +
                 $"　タスク {view.TasksDoneTotal.ToString(CultureInfo.InvariantCulture)}/" +
-                view.TasksTotal.ToString(CultureInfo.InvariantCulture);
+                view.TasksTotal.ToString(CultureInfo.InvariantCulture) +
+                (view.Phase == Phase.Voting
+                    ? $"　投票 {view.VotesCast.ToString(CultureInfo.InvariantCulture)}票" +
+                      (view.IHaveVoted ? "（投票済み）" : string.Empty)
+                    : string.Empty);
         }
 
         public static string MyTaskLine(PlayerView view)
         {
+            if (!view.Players[view.Me].Alive)
+            {
+                return "脱落（観戦中）";
+            }
+
             if (view.IAmImpostor)
             {
                 return view.KillCooldownLeft > 0

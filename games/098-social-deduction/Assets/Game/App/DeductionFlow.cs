@@ -69,6 +69,12 @@ namespace Game.App
         private long _actionSequence;
         private readonly long[] _aiSequences = new long[4];
         private int _aiCooldown;
+        private uint _aiVoteRandom;
+        private Guid _matchId;
+        private Guid _connectionId;
+        private long _viewSequence;
+        private (int Crew, int Impostor) _connectionWins;
+        private bool _waitingForMatch;
         private Phase _lastPhase = Phase.Action;
         private bool _recorded;
         private bool _savePending;
@@ -98,7 +104,11 @@ namespace Game.App
         public bool UsesUdp => Screen is FlowScreen.Play or FlowScreen.Paused or FlowScreen.Result &&
             Mode is MatchMode.Host or MatchMode.Guest;
 
-        public int NetworkAttempt { get; private set; } = 1;
+        public int NetworkAttempt { get; private set; }
+
+        public bool WaitingForGuest => Mode == MatchMode.Host && _connectionId == Guid.Empty;
+
+        public bool WaitingForMatch => Mode == MatchMode.Guest && _waitingForMatch;
 
         public void FailTransport(string message) => Notice = message;
 
@@ -193,23 +203,93 @@ namespace Game.App
 
         public bool ReceivePacket(byte[] data)
         {
-            if (Mode == MatchMode.Host &&
-                PacketCodec.TryDecodeAction(data, out var action) && action.Player == 1)
+            if (!UsesUdp)
             {
-                Session.Apply(action);
-                _outgoing.Enqueue(PacketCodec.EncodeView(Session.ViewFor(1)));
-                return true;
+                return false;
             }
 
-            if (Mode == MatchMode.Guest &&
-                PacketCodec.TryDecodeView(data, out var view) && view.Me == 1)
+            return Mode == MatchMode.Host ? ReceiveAction(data) : ReceiveView(data);
+        }
+
+        private bool ReceiveAction(byte[] data)
+        {
+            if (!PacketCodec.TryDecodeAction(data, out var action, out var matchId, out var connectionId)
+                || action.Player != 1)
+            {
+                return false;
+            }
+
+            if (_connectionId == Guid.Empty)
+            {
+                if (action.Kind != ActionKind.Heartbeat || matchId != Guid.Empty)
+                {
+                    return false;
+                }
+
+                _connectionId = connectionId;
+            }
+
+            if (connectionId != _connectionId)
+            {
+                return false;
+            }
+
+            if (action.Kind != ActionKind.Heartbeat)
+            {
+                if (matchId != _matchId)
+                {
+                    return false;
+                }
+
+                Session.Apply(action);
+                CheckFinished(View);
+            }
+
+            SendView();
+            return true;
+        }
+
+        private bool ReceiveView(byte[] data)
+        {
+            if (!PacketCodec.TryDecodeView(data, out var view, out var matchId, out var sequence,
+                    out var connectionId, out var wins)
+                || view.Me != 1 || connectionId != _connectionId || sequence <= _viewSequence
+                || wins.Crew < _connectionWins.Crew || wins.Impostor < _connectionWins.Impostor)
+            {
+                return false;
+            }
+
+            _viewSequence = sequence;
+            if (wins != _connectionWins)
+            {
+                RecordWins(wins.Crew - _connectionWins.Crew, wins.Impostor - _connectionWins.Impostor);
+                _connectionWins = wins;
+            }
+
+            if (matchId != _matchId)
+            {
+                _matchId = matchId;
+                _waitingForMatch = false;
+                _recorded = false;
+                _outgoing.Clear();
+                SetScreen(FlowScreen.Play);
+            }
+
+            if (!_waitingForMatch)
             {
                 _guestView = view;
                 CheckFinished(view);
-                return true;
             }
 
-            return false;
+            return true;
+        }
+
+        private void SendView()
+        {
+            if (_connectionId != Guid.Empty)
+            {
+                _outgoing.Enqueue(PacketCodec.EncodeView(Session.ViewFor(1), _matchId, ++_viewSequence, _connectionId, _connectionWins));
+            }
         }
 
         public void Advance(double now)
@@ -238,7 +318,8 @@ namespace Game.App
                 Apply(input);
             }
 
-            if (Screen == FlowScreen.Play)
+            if (Screen == FlowScreen.Play || (Screen == FlowScreen.Paused && UsesUdp) ||
+                (Screen == FlowScreen.Result && Mode == MatchMode.Guest))
             {
                 PlayTick();
             }
@@ -326,16 +407,16 @@ namespace Game.App
                 return;
             }
 
+            if (WaitingForGuest)
+            {
+                return;
+            }
+
             Session.Advance();
             if (--_aiCooldown <= 0)
             {
                 _aiCooldown = 30;
                 AiAct();
-            }
-
-            if (Mode == MatchMode.Host && _tick % 6 == 0)
-            {
-                _outgoing.Enqueue(PacketCodec.EncodeView(Session.ViewFor(1)));
             }
 
             var view = View;
@@ -350,6 +431,10 @@ namespace Game.App
             }
 
             CheckFinished(view);
+            if (Mode == MatchMode.Host && (view.Finished || _tick % 6 == 0))
+            {
+                SendView();
+            }
         }
 
         private void AiAct()
@@ -373,7 +458,7 @@ namespace Game.App
                     case Phase.Action:
                         AiActionPhase(player, view, seq);
                         break;
-                    case Phase.Meeting:
+                    case Phase.Meeting when _config.MeetingTicks - view.PhaseTicksLeft < 30:
                         Session.Apply(new PlayerAction(player, seq, ActionKind.Say, -1));
                         break;
                     case Phase.Voting:
@@ -432,18 +517,28 @@ namespace Game.App
             }
         }
 
-        private static int Suspect(int player, PlayerView view)
+        private int Suspect(int player, PlayerView view)
         {
-            // 自分のビューだけで判断する：最後に同じ部屋にいた相手を疑う単純な推測。
-            for (var i = 0; i < 4; i++)
+            // 自分のビューにいる生存者から、試合シードで決まる乱数で選ぶ。
+            Span<int> candidates = stackalloc int[4];
+            var count = 0;
+            foreach (var candidate in view.Players)
             {
-                if (i != player && view.Players[i].Alive)
+                if (candidate.Id != player && candidate.Alive)
                 {
-                    return i;
+                    candidates[count++] = candidate.Id;
                 }
             }
 
-            return -1;
+            if (count == 0)
+            {
+                return -1;
+            }
+
+            _aiVoteRandom ^= _aiVoteRandom << 13;
+            _aiVoteRandom ^= _aiVoteRandom >> 17;
+            _aiVoteRandom ^= _aiVoteRandom << 5;
+            return candidates[(int)(_aiVoteRandom % (uint)count)];
         }
 
         private void SendAction(ActionKind kind, int arg)
@@ -451,7 +546,10 @@ namespace Game.App
             var action = new PlayerAction(MyPlayer, ++_actionSequence, kind, arg);
             if (Mode == MatchMode.Guest)
             {
-                _outgoing.Enqueue(PacketCodec.EncodeAction(action));
+                if (kind == ActionKind.Heartbeat || !_waitingForMatch)
+                {
+                    _outgoing.Enqueue(PacketCodec.EncodeAction(action, _matchId, _connectionId));
+                }
             }
             else
             {
@@ -466,23 +564,28 @@ namespace Game.App
                 return;
             }
 
-            if (!_recorded)
+            if (Mode != MatchMode.Guest && !_recorded)
             {
                 _recorded = true;
-                if (view.CrewWon)
+                var crew = view.CrewWon ? 1 : 0;
+                var impostor = 1 - crew;
+                if (Mode == MatchMode.Host)
                 {
-                    CrewWins++;
-                }
-                else
-                {
-                    ImpostorWins++;
+                    _connectionWins = (_connectionWins.Crew + crew, _connectionWins.Impostor + impostor);
                 }
 
-                SaveNow();
+                RecordWins(crew, impostor);
             }
 
             _events.Add(FlowEvent.Goal);
             SetScreen(FlowScreen.Result);
+        }
+
+        private void RecordWins(int crew, int impostor)
+        {
+            CrewWins = (int)Math.Min(SaveCodec.MaxWins, (long)CrewWins + crew);
+            ImpostorWins = (int)Math.Min(SaveCodec.MaxWins, (long)ImpostorWins + impostor);
+            SaveNow();
         }
 
         private void Apply(Input input)
@@ -543,6 +646,11 @@ namespace Game.App
 
         private void PlayKey(FlowKey key)
         {
+            if ((WaitingForMatch || WaitingForGuest) && key != FlowKey.Back)
+            {
+                return;
+            }
+
             var view = View;
             switch (key)
             {
@@ -622,6 +730,11 @@ namespace Game.App
                             2 => MatchMode.Guest,
                             _ => MatchMode.Virtual,
                         };
+                        NetworkAttempt++;
+                        _connectionId = Mode == MatchMode.Guest ? Guid.NewGuid() : Guid.Empty;
+                        _matchId = Guid.Empty;
+                        _viewSequence = 0;
+                        _connectionWins = default;
                         StartMatch();
                     }
 
@@ -652,17 +765,27 @@ namespace Game.App
 
         private void StartMatch()
         {
+            _outgoing.Clear();
+            SetScreen(FlowScreen.Play);
+            if (Mode == MatchMode.Guest)
+            {
+                _guestView = EmptyView(1);
+                _waitingForMatch = true;
+                SendAction(ActionKind.Heartbeat, 0);
+                return;
+            }
+
             _seed++;
             Session = new DeductionSession(_config, _seed);
-            _guestView = EmptyView(1);
+            _aiVoteRandom = unchecked(((uint)_seed * 2654435761u) + 0x9e3779b9u) | 1u;
             _recorded = false;
             _lastPhase = Phase.Action;
             _aiCooldown = 0;
             Array.Clear(_aiSequences, 0, _aiSequences.Length);
-            SetScreen(FlowScreen.Play);
-            if (Mode == MatchMode.Guest)
+            if (Mode == MatchMode.Host)
             {
-                SendAction(ActionKind.Heartbeat, 0);
+                _matchId = Guid.NewGuid();
+                SendView();
             }
         }
 

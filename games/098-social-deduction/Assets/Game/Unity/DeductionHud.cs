@@ -19,7 +19,8 @@ namespace Game.Unity
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
         private readonly Action<int> _clickItem;
-        private string _shownKey = string.Empty;
+        private FlowScreen? _shownScreen;
+        private int _shownItemCount;
 
         public DeductionHud(VisualElement root, Action<int> clickItem)
         {
@@ -42,57 +43,63 @@ namespace Game.Unity
         public void Show(DeductionFlow flow)
         {
             var view = flow.View;
-            var key = string.Join(
-                "|",
-                flow.Screen,
-                flow.Cursor,
-                flow.Notice,
-                (int)view.Phase,
-                view.PhaseTicksLeft / 60,
-                view.TasksDoneTotal,
-                view.Log.Count,
-                view.KillCooldownLeft / 60,
-                flow.CrewWins,
-                flow.ImpostorWins);
-            if (key == _shownKey)
+            var playing = flow.Screen == FlowScreen.Play;
+            var screenChanged = _shownScreen != flow.Screen;
+            _shownScreen = flow.Screen;
+            if (screenChanged)
             {
-                return;
+                _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
+                _menu.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
             }
 
-            _shownKey = key;
-            var playing = flow.Screen == FlowScreen.Play;
-            _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
-            _menu.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
             if (playing)
             {
-                _status.text = Texts.StatusLine(view);
-                _task.text = Texts.MyTaskLine(view);
+                var status = flow.WaitingForGuest ? "参加者を待っています" :
+                    flow.WaitingForMatch ? "ホストの試合開始を待っています" : Texts.StatusLine(view);
+                SetText(_status, status);
+                SetText(_task, flow.WaitingForMatch || flow.WaitingForGuest ? string.Empty : Texts.MyTaskLine(view));
                 var start = Math.Max(0, view.Log.Count - 4);
-                _log.text = string.Join("\n", view.Log.GetRange(start, view.Log.Count - start));
-                _notice.text = flow.Notice ?? string.Empty;
+                SetText(_log, string.Join("\n", view.Log.GetRange(start, view.Log.Count - start)));
+                SetText(_notice, flow.Notice ?? string.Empty);
                 return;
             }
 
             _title.text = Texts.Title;
             _subtitle.text = Texts.Subtitle;
-            _body.text = flow.Screen switch
+            SetText(_body, flow.Screen switch
             {
                 FlowScreen.HowTo => Texts.HowToBody(),
                 FlowScreen.Result => string.Join(
                     "\n", Texts.ResultLines(view, flow.CrewWins, flow.ImpostorWins)),
-                FlowScreen.Paused => "一時停止中",
+                FlowScreen.Paused => flow.UsesUdp ? "オンライン対戦は進行中" : "一時停止中",
                 _ => $"通算 クルー{flow.CrewWins}勝／妨害者{flow.ImpostorWins}勝",
-            };
-            _menuNotice.text = flow.Notice ?? string.Empty;
-            _items.Clear();
+            });
+            SetText(_menuNotice, flow.Notice ?? string.Empty);
             var items = flow.CurrentItems;
+            if (screenChanged || _shownItemCount != items.Length)
+            {
+                _items.Clear();
+                _shownItemCount = items.Length;
+                for (var i = 0; i < items.Length; i++)
+                {
+                    var index = i;
+                    var button = new Button(() => _clickItem(index)) { text = items[i] };
+                    button.AddToClassList("item");
+                    _items.Add(button);
+                }
+            }
+
             for (var i = 0; i < items.Length; i++)
             {
-                var index = i;
-                var button = new Button(() => _clickItem(index)) { text = items[i] };
-                button.AddToClassList("item");
-                button.EnableInClassList("cursor", i == flow.Cursor);
-                _items.Add(button);
+                _items[i].EnableInClassList("cursor", i == flow.Cursor);
+            }
+        }
+
+        private static void SetText(Label label, string text)
+        {
+            if (label.text != text)
+            {
+                label.text = text;
             }
         }
     }

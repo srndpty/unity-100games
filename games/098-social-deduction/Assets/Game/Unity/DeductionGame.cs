@@ -49,6 +49,8 @@ namespace Game.Unity
 
         internal DeductionHud Hud => _hud;
 
+        internal IPEndPoint LocalUdpEndpoint => (IPEndPoint)_udp?.Client.LocalEndPoint;
+
         internal DeductionSettings Settings => settings;
 
         internal AudioClip Tone => _tone;
@@ -134,7 +136,10 @@ namespace Game.Unity
             ValidateConfiguration();
             var store = new FileSaveStore(
                 Path.Combine(Application.persistentDataPath, "among-rooms-save.txt"));
-            _flow = new DeductionFlow(settings.Rules, settings.Flow, store);
+            var seed = EvidenceCapture.IsRunning
+                ? EvidenceCapture.Seed
+                : BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0);
+            _flow = new DeductionFlow(settings.Rules, settings.Flow, store, seed);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
             if (_font == null)
@@ -290,9 +295,14 @@ namespace Game.Unity
                     var sender = new IPEndPoint(IPAddress.Any, 0);
                     var data = _udp.Receive(ref sender);
 
+                    if (_remote != null && !_remote.Equals(sender))
+                    {
+                        continue;
+                    }
+
                     if (_flow.ReceivePacket(data))
                     {
-                        _remote = sender;
+                        _remote ??= sender;
                     }
 
                 }

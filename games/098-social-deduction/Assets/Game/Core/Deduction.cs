@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TileMotion;
 
 namespace Game.Core
@@ -138,6 +139,8 @@ namespace Game.Core
     /// <summary>Host 権威の状態。役職はここだけが知る。</summary>
     public sealed class DeductionSession
     {
+        public const int MaxLogEntries = 24;
+
         private readonly DeductionConfig _config;
         private readonly int _impostor;
         private readonly int[] _rooms;
@@ -148,7 +151,7 @@ namespace Game.Core
         private readonly Dictionary<int, int> _votes = new();
         private readonly List<string> _log = new();
         private int _killCooldownLeft;
-        private int _emergencyUsedBy = -1;
+        private readonly bool[] _emergencyUsed = new bool[4];
 
         public DeductionSession(DeductionConfig config, int seed)
         {
@@ -219,7 +222,7 @@ namespace Game.Core
                     {
                         Phase = Phase.Voting;
                         PhaseTicksLeft = _config.VotingTicks;
-                        _log.Add("投票の時間だ。");
+                        AddLog("投票の時間だ。");
                     }
                     else
                     {
@@ -274,24 +277,7 @@ namespace Game.Core
                 };
             }
 
-            var tasksDone = 0;
-            var tasksTotal = 0;
-            for (var i = 0; i < _config.PlayerCount; i++)
-            {
-                if (i == _impostor)
-                {
-                    continue;
-                }
-
-                foreach (var task in _tasks[i])
-                {
-                    tasksTotal++;
-                    if (task.Done)
-                    {
-                        tasksDone++;
-                    }
-                }
-            }
+            var (tasksDone, tasksTotal) = CountLivingCrewTasks();
 
             return new PlayerView
             {
@@ -313,16 +299,72 @@ namespace Game.Core
             };
         }
 
+        private (int Done, int Total) CountLivingCrewTasks()
+        {
+            var tasksDone = 0;
+            var tasksTotal = 0;
+            for (var i = 0; i < _config.PlayerCount; i++)
+            {
+                if (i == _impostor || !_alive[i])
+                {
+                    continue;
+                }
+
+                foreach (var task in _tasks[i])
+                {
+                    tasksTotal++;
+                    if (task.Done)
+                    {
+                        tasksDone++;
+                    }
+                }
+            }
+
+            return (tasksDone, tasksTotal);
+        }
+
         public uint Hash()
         {
             var hash = StateHash.Start();
             _config.MixInto(ref hash);
             hash.Mix(Tick);
             hash.Mix((int)Phase);
+            hash.Mix(PhaseTicksLeft);
+            hash.Mix(_impostor);
+            hash.Mix(_killCooldownLeft);
+            hash.Mix(CrewWon);
             for (var i = 0; i < _config.PlayerCount; i++)
             {
                 hash.Mix(_rooms[i]);
-                hash.Mix(_alive[i] ? 1 : 0);
+                hash.Mix(_alive[i]);
+                hash.Mix(_hasBody[i]);
+                hash.Mix(_emergencyUsed[i]);
+                hash.Mix(_votes.TryGetValue(i, out var target) ? target : -2);
+                foreach (var task in _tasks[i])
+                {
+                    hash.Mix((int)task.Kind);
+                    hash.Mix(task.Room);
+                    hash.Mix(task.Progress);
+                    hash.Mix(task.Required);
+                }
+            }
+
+            hash.Mix(_seen.Count);
+            foreach (var (player, sequence) in _seen.OrderBy(action => action.Player)
+                         .ThenBy(action => action.Sequence))
+            {
+                hash.Mix(player);
+                hash.Mix(sequence);
+            }
+
+            hash.Mix(_log.Count);
+            foreach (var entry in _log)
+            {
+                hash.Mix(entry.Length);
+                foreach (var character in entry)
+                {
+                    hash.Mix(character);
+                }
             }
 
             return hash.Value;
@@ -353,7 +395,7 @@ namespace Game.Core
                     task.Progress++;
                     if (task.Done)
                     {
-                        _log.Add($"P{action.Player + 1} がタスクを終えた。");
+                        AddLog($"P{action.Player + 1} がタスクを終えた。");
                         CheckCrewTaskWin();
                     }
 
@@ -377,7 +419,7 @@ namespace Game.Core
             _alive[action.Arg] = false;
             _hasBody[action.Arg] = true;
             _killCooldownLeft = _config.KillCooldownTicks;
-            CheckImpostorWin();
+            CheckSurvivorWins();
             return true;
         }
 
@@ -402,12 +444,12 @@ namespace Game.Core
 
         private bool Emergency(PlayerAction action)
         {
-            if (Phase != Phase.Action || _emergencyUsedBy == action.Player)
+            if (Phase != Phase.Action || _emergencyUsed[action.Player])
             {
                 return false;
             }
 
-            _emergencyUsedBy = action.Player;
+            _emergencyUsed[action.Player] = true;
             StartMeeting($"P{action.Player + 1} が緊急ボタンを押した！");
             return true;
         }
@@ -420,7 +462,7 @@ namespace Game.Core
             }
 
             var target = action.Arg;
-            _log.Add(target is >= 0 and < 4
+            AddLog(target is >= 0 and < 4
                 ? $"P{action.Player + 1}「P{target + 1} が怪しい」"
                 : $"P{action.Player + 1}「タスクしてた」");
             return true;
@@ -462,7 +504,7 @@ namespace Game.Core
                 }
             }
 
-            _log.Add(reason);
+            AddLog(reason);
         }
 
         private void ResolveVotes()
@@ -496,7 +538,7 @@ namespace Game.Core
             if (ejected >= 0 && !tied)
             {
                 _alive[ejected] = false;
-                _log.Add($"P{ejected + 1} が追放された。");
+                AddLog($"P{ejected + 1} が追放された。");
                 if (ejected == _impostor)
                 {
                     Finish(crewWon: true);
@@ -505,11 +547,11 @@ namespace Game.Core
             }
             else
             {
-                _log.Add("同点のため誰も追放されなかった。");
+                AddLog("同点のため誰も追放されなかった。");
             }
 
             _votes.Clear();
-            if (!CheckImpostorWin())
+            if (!CheckSurvivorWins())
             {
                 Phase = Phase.Action;
                 PhaseTicksLeft = 0;
@@ -518,23 +560,32 @@ namespace Game.Core
 
         private void CheckCrewTaskWin()
         {
-            for (var i = 0; i < _config.PlayerCount; i++)
+            var (done, total) = CountLivingCrewTasks();
+            if (done == total)
             {
-                if (i == _impostor)
-                {
-                    continue;
-                }
+                Finish(crewWon: true);
+            }
+        }
 
-                foreach (var task in _tasks[i])
-                {
-                    if (!task.Done)
-                    {
-                        return;
-                    }
-                }
+        private bool CheckSurvivorWins()
+        {
+            // キル・追放で人数が並んだ場合は妨害者勝利を優先する。
+            if (!CheckImpostorWin())
+            {
+                CheckCrewTaskWin();
             }
 
-            Finish(crewWon: true);
+            return Finished;
+        }
+
+        private void AddLog(string entry)
+        {
+            if (_log.Count == MaxLogEntries)
+            {
+                _log.RemoveAt(0);
+            }
+
+            _log.Add(entry);
         }
 
         private bool CheckImpostorWin()
@@ -575,7 +626,7 @@ namespace Game.Core
         {
             Phase = Phase.Finished;
             CrewWon = crewWon;
-            _log.Add(crewWon ? "クルーの勝利！" : "妨害者の勝利！");
+            AddLog(crewWon ? "クルーの勝利！" : "妨害者の勝利！");
         }
 
         private static TaskInfo[] CloneTasks(TaskInfo[] tasks)

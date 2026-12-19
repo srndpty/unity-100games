@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Net;
+using System.Net.Sockets;
 using Game.App;
 using Game.Core;
 using NUnit.Framework;
@@ -149,14 +151,85 @@ namespace Game.Unity.Tests
                     Exchange(host, guest);
                 }
 
+                Assert.That(guest.Flow.WaitingForMatch, Is.False, "正規の P2 が接続済み");
+                Assert.That(guest.Flow.View.IAmImpostor, Is.EqualTo(host.Flow.Session.ViewFor(1).IAmImpostor));
                 Assert.That(guest.Flow.View.Me, Is.EqualTo(1));
                 Assert.That(guest.Flow.View.ImpostorId, Is.EqualTo(-1),
                     "決着前に妨害者は分からない");
+
+                using var other = new UdpClient(0);
+                var hostEndpoint = new IPEndPoint(IPAddress.Loopback, host.LocalUdpEndpoint.Port);
+                var guestEndpoint = new IPEndPoint(IPAddress.Loopback, guest.LocalUdpEndpoint.Port);
+                Tap(guest, FlowKey.Button6);
+                var move = guest.Flow.TakeOutgoing().Find(packet =>
+                    PacketCodec.TryDecodeAction(packet, out var action, out _, out _) &&
+                    action.Kind == ActionKind.Move);
+                Assert.That(move, Is.Not.Null);
+                Assert.That(PacketCodec.TryDecodeAction(move, out _, out var match, out var connection), Is.True);
+                var hello = PacketCodec.EncodeAction(
+                    new PlayerAction(1, 1, ActionKind.Heartbeat, 0), Guid.Empty, Guid.NewGuid());
+                other.Send(hello, hello.Length, hostEndpoint);
+                other.Send(move, move.Length, hostEndpoint);
+                var view = host.Flow.Session.ViewFor(1);
+                view.IAmImpostor = !view.IAmImpostor;
+                var forged = PacketCodec.EncodeView(view, match, long.MaxValue, connection, default);
+                other.Send(forged, forged.Length, guestEndpoint);
+                for (var i = 0; i < 5; i++)
+                {
+                    Exchange(host, guest);
+                    yield return null;
+                }
+
+                Assert.That(host.Flow.View.Players[1].Room, Is.Zero, "別ソケットからの操作は適用しない");
+                Assert.That(other.Available, Is.Zero, "別ソケットに P2 のビューを送らない");
+                Assert.That(guest.Flow.View.IAmImpostor, Is.EqualTo(host.Flow.Session.ViewFor(1).IAmImpostor));
+
+                Tap(guest, FlowKey.Button5);
+                Exchange(host, guest);
+                Assert.That(host.Flow.View.Players[1].Room, Is.EqualTo(4), "正規の P2 は操作を継続できる");
+                Assert.That(guest.Flow.View.Players[1].Room, Is.EqualTo(4));
             }
             finally
             {
                 Object.Destroy(guest.gameObject);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator HudUpdatesPartialTaskAndEqualLengthLog()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            Tap(game, FlowKey.Confirm);
+            var flow = game.Flow;
+            Assert.That(flow.View.IAmImpostor, Is.False);
+            var panel = Object.FindAnyObjectByType<PanelRenderer>();
+            VisualElement root = null;
+            panel.RegisterUIReloadCallback((_, element, _) => root = element);
+            yield return WaitFor(() => root != null);
+            Assert.That(root, Is.Not.Null);
+            var first = flow.View.MyTasks[0];
+            Tap(game, (FlowKey)((int)FlowKey.Button1 + first.Room));
+            game.Render();
+            Assert.That(root.Q<Label>("task").text, Does.Contain("0/4"));
+            Tap(game, FlowKey.Task);
+            game.Render();
+            Assert.That(root.Q<Label>("task").text, Does.Contain("1/4"));
+            Assert.That(flow.View.TasksDoneTotal, Is.Zero);
+
+            Tap(game, FlowKey.Emergency);
+            var seq = 100L;
+            for (var i = 0; i < DeductionSession.MaxLogEntries; i++)
+            {
+                flow.Session.Apply(new PlayerAction(0, ++seq, ActionKind.Say, 1));
+            }
+
+            game.Render();
+            Assert.That(root.Q<Label>("log").text, Does.EndWith("P1「P2 が怪しい」"));
+            flow.Session.Apply(new PlayerAction(0, ++seq, ActionKind.Say, 2));
+            game.Render();
+            Assert.That(root.Q<Label>("log").text, Does.EndWith("P1「P3 が怪しい」"));
         }
 
         private static void StartNetworkMatch(DeductionGame game, MatchMode mode)

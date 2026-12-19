@@ -10,24 +10,32 @@ namespace Game.App
     public static class PacketCodec
     {
         private const int MaxPacketBytes = 8192;
+        private const int MaxLogBytes = 2048;
 
-        public static byte[] EncodeAction(PlayerAction action) => Encoding.UTF8.GetBytes(
+        public static byte[] EncodeAction(PlayerAction action, Guid matchId, Guid connectionId) => Encoding.UTF8.GetBytes(
             string.Join(
                 "|",
                 "ACT",
                 action.Player.ToString(CultureInfo.InvariantCulture),
                 action.Sequence.ToString(CultureInfo.InvariantCulture),
                 ((int)action.Kind).ToString(CultureInfo.InvariantCulture),
-                action.Arg.ToString(CultureInfo.InvariantCulture)));
+                action.Arg.ToString(CultureInfo.InvariantCulture),
+                matchId.ToString("N"),
+                connectionId.ToString("N")));
 
-        public static bool TryDecodeAction(byte[] packet, out PlayerAction action)
+        public static bool TryDecodeAction(
+            byte[] packet, out PlayerAction action, out Guid matchId, out Guid connectionId)
         {
             action = default;
-            if (!TrySplit(packet, out var parts) || parts.Length != 5 || parts[0] != "ACT" ||
+            matchId = default;
+            connectionId = default;
+            if (!TrySplit(packet, out var parts) || parts.Length != 7 || parts[0] != "ACT" ||
                 !Int(parts[1], out var player) || player is < 0 or >= 4 ||
                 !long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var seq) ||
                 !Int(parts[3], out var kind) || kind is < 0 or > 7 ||
-                !Int(parts[4], out var arg))
+                !Int(parts[4], out var arg) ||
+                !Guid.TryParseExact(parts[5], "N", out matchId) ||
+                !TryReadId(parts[6], out connectionId))
             {
                 return false;
             }
@@ -36,7 +44,8 @@ namespace Game.App
             return true;
         }
 
-        public static byte[] EncodeView(PlayerView view)
+        public static byte[] EncodeView(
+            PlayerView view, Guid matchId, long sequence, Guid connectionId, (int Crew, int Impostor) wins)
         {
             var players = new List<string>();
             foreach (var player in view.Players)
@@ -76,19 +85,36 @@ namespace Game.App
                 view.Finished ? "1" : "0",
                 view.CrewWon ? "1" : "0",
                 view.ImpostorId.ToString(CultureInfo.InvariantCulture),
-                string.Join("\n", view.Log)));
+                EncodeLog(view.Log),
+                matchId.ToString("N"),
+                sequence.ToString(CultureInfo.InvariantCulture),
+                connectionId.ToString("N"),
+                wins.Crew.ToString(CultureInfo.InvariantCulture),
+                wins.Impostor.ToString(CultureInfo.InvariantCulture)));
         }
 
-        public static bool TryDecodeView(byte[] packet, out PlayerView view)
+        public static bool TryDecodeView(
+            byte[] packet, out PlayerView view, out Guid matchId, out long sequence, out Guid connectionId,
+            out (int Crew, int Impostor) wins)
         {
             view = new PlayerView();
-            if (!TrySplit(packet, out var parts) || parts.Length != 16 || parts[0] != "VIEW")
+            matchId = default;
+            sequence = 0;
+            connectionId = default;
+            wins = default;
+            if (!TrySplit(packet, out var parts) || parts.Length != 21 || parts[0] != "VIEW" ||
+                !TryReadId(parts[16], out matchId) ||
+                !long.TryParse(parts[17], NumberStyles.None, CultureInfo.InvariantCulture, out sequence) ||
+                sequence <= 0 || !TryReadId(parts[18], out connectionId) ||
+                !Int(parts[19], out var crewWins) || crewWins < 0 ||
+                !Int(parts[20], out var impostorWins) || impostorWins < 0 ||
+                Encoding.UTF8.GetByteCount(parts[15]) > MaxLogBytes)
             {
                 return false;
             }
 
             var numbers = new int[16];
-            for (var i = 1; i < parts.Length; i++)
+            for (var i = 1; i < numbers.Length; i++)
             {
                 if (i is 5 or 6 or 15)
                 {
@@ -170,8 +196,30 @@ namespace Game.App
                     ? new List<string>()
                     : new List<string>(parts[15].Split('\n')),
             };
+            wins = (crewWins, impostorWins);
             return true;
         }
+
+        private static string EncodeLog(List<string> log)
+        {
+            var start = log.Count;
+            var bytes = 0;
+            while (start > 0)
+            {
+                bytes += Encoding.UTF8.GetByteCount(log[start - 1]) + (start == log.Count ? 0 : 1);
+                if (bytes > MaxLogBytes)
+                {
+                    break;
+                }
+
+                start--;
+            }
+
+            return string.Join("\n", log.GetRange(start, log.Count - start));
+        }
+
+        private static bool TryReadId(string text, out Guid id) =>
+            Guid.TryParseExact(text, "N", out id) && id != Guid.Empty;
 
         private static bool TrySplit(byte[] packet, out string[] parts)
         {
