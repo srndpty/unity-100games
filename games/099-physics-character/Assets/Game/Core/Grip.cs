@@ -132,11 +132,11 @@ namespace Game.Core
 
         public int TargetOf(Hand hand) => _targets[(int)hand];
 
-        public void Advance()
+        public void SetElapsedTicks(long ticks)
         {
             if (!Finished)
             {
-                ElapsedTicks++;
+                ElapsedTicks = ticks;
             }
         }
 

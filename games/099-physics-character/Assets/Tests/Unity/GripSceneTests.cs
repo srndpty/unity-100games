@@ -336,6 +336,44 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator CheckpointRequiresHeldMovementKeysToBeReleased(
+            [Values(false, true)] bool automatic)
+        {
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = BeginLiveRun();
+            var body = Body("Body");
+            yield return null;
+            yield return null;
+            keyboard.Hold(Key.W, Key.D);
+            yield return WaitFor(() => body.position.x > -5.8f);
+            Assert.That(body.position.x, Is.GreaterThan(-5.8f));
+            if (automatic)
+            {
+                body.position = Vector3.down * 100f;
+            }
+            else
+            {
+                keyboard.Hold(Key.W, Key.D, Key.R);
+            }
+
+            yield return WaitFor(() => body.position.x <= -5.99f);
+            Assert.That(automatic ? game.Flow.Session.Resets : 0, Is.EqualTo(automatic ? 1 : 0));
+            keyboard.Hold(Key.W, Key.D);
+            yield return new WaitForSecondsRealtime(0.35f);
+            Assert.That(body.position.x, Is.EqualTo(-6f).Within(0.05f));
+            Assert.That(body.position.z, Is.EqualTo(0f).Within(0.05f));
+
+            keyboard.Hold(Key.D);
+            yield return null;
+            yield return null;
+            keyboard.Hold(Key.W, Key.D);
+            yield return WaitFor(() => body.position.x > -5.8f);
+            Assert.That(body.position.x, Is.GreaterThan(-5.8f));
+            Assert.That(body.position.z, Is.EqualTo(0f).Within(0.05f), "D は離すまで無効");
+        }
+
+        [UnityTest]
         public IEnumerator KeyboardAndMouseCompleteThePhysicalCourse()
         {
             using var keyboard = new TestKeyboard();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Game.App;
 using Game.Core;
@@ -56,6 +57,8 @@ namespace Game.Unity
         private GripTarget[] _courseTargets;
         private bool _jumpQueued;
         private bool _audioChanged;
+        private static readonly Key[] MovementKeys = { Key.W, Key.A, Key.S, Key.D };
+        private readonly HashSet<Key> _blockedMovement = new();
 
         internal GripFlow Flow => _flow;
 
@@ -185,12 +188,12 @@ namespace Game.Unity
             leftHand.isKinematic = true;
             rightHand.isKinematic = true;
             _boxBody.isKinematic = true;
-            _boxBody.position = _boxSpawn;
-            _boxBody.rotation = _boxRotation;
-            body.position = pose;
+            _boxBody.transform.SetPositionAndRotation(_boxSpawn, _boxRotation);
+            body.transform.SetPositionAndRotation(pose, Quaternion.identity);
             _yaw = 90f;
-            leftHand.position = pose + new Vector3(0.8f, 0.4f, 0.7f);
-            rightHand.position = pose + new Vector3(0.8f, 0.4f, -0.7f);
+            leftHand.transform.SetPositionAndRotation(pose + new Vector3(0.8f, 0.4f, 0.7f), Quaternion.identity);
+            rightHand.transform.SetPositionAndRotation(pose + new Vector3(0.8f, 0.4f, -0.7f), Quaternion.identity);
+            Physics.SyncTransforms();
             UpdateCamera();
         }
 
@@ -207,7 +210,7 @@ namespace Game.Unity
             {
                 if (_flow != null)
                 {
-                    _flow.FocusLost();
+                    _flow.FocusLost(InputState.currentTime);
                     UpdatePhysicsPause();
                 }
             }
@@ -270,6 +273,7 @@ namespace Game.Unity
 
             if (!Manual && !EvidenceCapture.IsRunning)
             {
+                RefreshMovementBlocks();
                 var previous = _flow.Session;
                 var screen = _flow.Screen;
                 ReadInput();
@@ -490,22 +494,22 @@ namespace Game.Unity
             var forward = Quaternion.Euler(0, _yaw, 0) * Vector3.forward;
             var right = Quaternion.Euler(0, _yaw, 0) * Vector3.right;
             var move = Vector3.zero;
-            if (keyboard.wKey.isPressed)
+            if (keyboard.wKey.isPressed && !_blockedMovement.Contains(Key.W))
             {
                 move += forward;
             }
 
-            if (keyboard.sKey.isPressed)
+            if (keyboard.sKey.isPressed && !_blockedMovement.Contains(Key.S))
             {
                 move -= forward;
             }
 
-            if (keyboard.dKey.isPressed)
+            if (keyboard.dKey.isPressed && !_blockedMovement.Contains(Key.D))
             {
                 move += right;
             }
 
-            if (keyboard.aKey.isPressed)
+            if (keyboard.aKey.isPressed && !_blockedMovement.Contains(Key.A))
             {
                 move -= right;
             }
@@ -621,20 +625,20 @@ namespace Game.Unity
 
             if (_flow.Session.Section == 0 && body.position.x >= checkpoints[1].position.x)
             {
-                _flow.ObserveSection(0);
+                _flow.ObserveSection(0, InputState.currentTime);
             }
 
             var platform = goal.bounds;
             if (_flow.Session.Section == 1 && body.position.x > platform.min.x &&
                 body.position.y >= platform.max.y + 0.9f)
             {
-                _flow.ObserveSection(1);
+                _flow.ObserveSection(1, InputState.currentTime);
             }
 
             if (_flow.Session.Section == 2 && body.position.x >= platform.center.x &&
                 IsStandingOn(goal))
             {
-                _flow.ObserveSection(2);
+                _flow.ObserveSection(2, InputState.currentTime);
                 ClearPhysicalInput();
             }
         }
@@ -654,10 +658,35 @@ namespace Game.Unity
 
         private void ClearPhysicalInput()
         {
+            _blockedMovement.Clear();
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                foreach (var key in MovementKeys)
+                {
+                    if (keyboard[key].isPressed)
+                    {
+                        _blockedMovement.Add(key);
+                    }
+                }
+            }
+
             Array.Clear(_gripArmed, 0, _gripArmed.Length);
             _jumpQueued = false;
             ReleaseHand(Hand.Left);
             ReleaseHand(Hand.Right);
+        }
+
+        private void RefreshMovementBlocks()
+        {
+            var keyboard = Keyboard.current;
+            foreach (var key in MovementKeys)
+            {
+                if (keyboard == null || !keyboard[key].isPressed || keyboard[key].wasReleasedThisFrame)
+                {
+                    _blockedMovement.Remove(key);
+                }
+            }
         }
 
         private void ResetBox()

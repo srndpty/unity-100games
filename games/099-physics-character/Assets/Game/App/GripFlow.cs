@@ -45,6 +45,8 @@ namespace Game.App
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
         private double _startTime;
+        private double _playStartedAt;
+        private double _completedPlaySeconds;
         private long _tick;
         private int _screenVersion;
         private long _inputSeq;
@@ -131,14 +133,14 @@ namespace Game.App
             SortQueue();
         }
 
-        public void FocusLost()
+        public void FocusLost(double now)
         {
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
             if (Screen == FlowScreen.Play)
             {
-                SetScreen(FlowScreen.Paused);
+                SetScreen(FlowScreen.Paused, now);
             }
         }
 
@@ -180,6 +182,8 @@ namespace Game.App
                     }
                 }
             }
+
+            UpdateElapsed(now);
         }
 
         public void StepOneTick()
@@ -192,12 +196,17 @@ namespace Game.App
                 Apply(input);
             }
 
+            _tick++;
+            UpdateElapsed(tickEnd);
+        }
+
+        private void UpdateElapsed(double now)
+        {
             if (Screen == FlowScreen.Play)
             {
-                Session.Advance();
+                var playSeconds = _completedPlaySeconds + Math.Max(0d, now - _playStartedAt);
+                Session.SetElapsedTicks((long)Math.Min(int.MaxValue, playSeconds * _settings.TickRate));
             }
-
-            _tick++;
         }
 
         public List<FlowEvent> TakeEvents()
@@ -217,16 +226,23 @@ namespace Game.App
         }
 
         /// <summary>区間到達の観測。</summary>
-        public void ObserveSection(int section)
+        public void ObserveSection(int section, double? now = null)
         {
-            if (Screen != FlowScreen.Play || !Session.CompleteSection(section))
+            if (Screen != FlowScreen.Play)
+            {
+                return;
+            }
+
+            var observedAt = now ?? TimeOf(_tick);
+            UpdateElapsed(observedAt);
+            if (!Session.CompleteSection(section))
             {
                 return;
             }
 
             if (Session.Finished)
             {
-                Finish();
+                Finish(observedAt);
             }
         }
 
@@ -266,7 +282,7 @@ namespace Game.App
             return true;
         }
 
-        private void Finish()
+        private void Finish(double now)
         {
             if (!_recorded)
             {
@@ -281,7 +297,7 @@ namespace Game.App
             }
 
             _events.Add(FlowEvent.Goal);
-            SetScreen(FlowScreen.Result);
+            SetScreen(FlowScreen.Result, now);
         }
 
         private bool ReadSaved(bool allowMissing)
@@ -322,7 +338,7 @@ namespace Game.App
                     input.X >= 0 && input.X < CurrentItems.Length)
                 {
                     Cursor = input.X;
-                    Activate();
+                    Activate(input.Time);
                 }
 
                 return;
@@ -346,7 +362,7 @@ namespace Game.App
             {
                 if (input.Key == FlowKey.Back)
                 {
-                    SetScreen(FlowScreen.Paused);
+                    SetScreen(FlowScreen.Paused, input.Time);
                 }
 
                 return;
@@ -361,17 +377,17 @@ namespace Game.App
                     MoveCursor(1);
                     break;
                 case FlowKey.Confirm:
-                    Activate();
+                    Activate(input.Time);
                     break;
                 case FlowKey.Back:
                     if (Screen == FlowScreen.HowTo)
                     {
-                        SetScreen(FlowScreen.Title);
+                        SetScreen(FlowScreen.Title, input.Time);
                         _events.Add(FlowEvent.MenuBack);
                     }
                     else if (Screen == FlowScreen.Paused)
                     {
-                        SetScreen(FlowScreen.Play);
+                        SetScreen(FlowScreen.Play, input.Time);
                         _events.Add(FlowEvent.MenuBack);
                     }
 
@@ -391,7 +407,7 @@ namespace Game.App
             _events.Add(FlowEvent.MenuMove);
         }
 
-        private void Activate()
+        private void Activate(double time)
         {
             _events.Add(FlowEvent.MenuConfirm);
             switch (Screen)
@@ -399,19 +415,19 @@ namespace Game.App
                 case FlowScreen.Title:
                     if (Cursor == 1)
                     {
-                        SetScreen(FlowScreen.HowTo);
+                        SetScreen(FlowScreen.HowTo, time);
                     }
                     else
                     {
-                        StartRun();
+                        StartRun(time);
                     }
 
                     break;
                 case FlowScreen.HowTo:
-                    SetScreen(FlowScreen.Title);
+                    SetScreen(FlowScreen.Title, time);
                     break;
                 case FlowScreen.Paused:
-                    SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title);
+                    SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title, time);
                     break;
                 case FlowScreen.Result:
                     if (_savePending && Cursor == 1)
@@ -420,26 +436,37 @@ namespace Game.App
                     }
                     else if (Cursor == 0)
                     {
-                        StartRun();
+                        StartRun(time);
                     }
                     else
                     {
-                        SetScreen(FlowScreen.Title);
+                        SetScreen(FlowScreen.Title, time);
                     }
 
                     break;
             }
         }
 
-        private void StartRun()
+        private void StartRun(double time)
         {
             Session = new GripSession(_config);
             _recorded = false;
-            SetScreen(FlowScreen.Play);
+            _completedPlaySeconds = 0d;
+            SetScreen(FlowScreen.Play, time);
         }
 
-        private void SetScreen(FlowScreen screen)
+        private void SetScreen(FlowScreen screen, double time)
         {
+            if (Screen == FlowScreen.Play)
+            {
+                UpdateElapsed(time);
+                _completedPlaySeconds += Math.Max(0d, time - _playStartedAt);
+            }
+            else if (screen == FlowScreen.Play)
+            {
+                _playStartedAt = time;
+            }
+
             Screen = screen;
             Cursor = 0;
             _screenVersion++;

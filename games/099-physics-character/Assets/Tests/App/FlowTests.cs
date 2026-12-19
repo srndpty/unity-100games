@@ -55,6 +55,37 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void ClearTimeCountsStalledFramesAndExcludesPause()
+        {
+            var config = new GripConfig();
+            var store = new MemorySaveStore();
+            var flow = new GripFlow(config, new FlowSettings(), store);
+            flow.Start(0);
+            flow.MenuClick(0, 0);
+            flow.Advance(1);
+            Assert.That(flow.Tick, Is.EqualTo(8));
+            Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(60));
+
+            flow.FocusLost(1.25);
+            flow.Advance(4);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(75));
+
+            flow.MenuClick(4, 0);
+            flow.Advance(4.125);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(82));
+            flow.ObserveSwitch(true);
+            flow.ObserveSection(0, 4.125);
+            flow.ObserveSection(1, 4.125);
+            flow.ObserveSection(2, 4.5);
+            flow.Advance(10);
+
+            Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(105));
+            Assert.That(new GripFlow(config, new FlowSettings(), store).BestTicks, Is.EqualTo(105));
+        }
+
+        [Test]
         public void TransitionRejectsQueuedConfirmFromPreviousScreen()
         {
             var flow = NewFlow();
