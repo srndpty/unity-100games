@@ -1,0 +1,8 @@
+{
+  "name": "Games100.UnitySupport",
+  "rootNamespace": "Game.Unity",
+  "references": [
+    "Games100.Evidence"
+  ],
+  "includePlatforms": []
+}

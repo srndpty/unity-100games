@@ -1,7 +1,7 @@
 {
   "name": "Game.Unity",
   "rootNamespace": "Game.Unity",
-  "references": ["Games100.Evidence", "Game.Core", "Game.App", "IntGeometry", "TileMotion", "Unity.InputSystem"],
+  "references": ["Games100.Evidence", "Games100.UnitySupport", "Game.Core", "Game.App", "IntGeometry", "TileMotion", "Unity.InputSystem"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

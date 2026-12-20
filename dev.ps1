@@ -285,9 +285,14 @@ function Invoke-New {
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
     [void]$manifest.dependencies.Remove('com.unity.learn.iet-framework')
     $manifest.dependencies['com.games100.evidence'] = 'file:../../../packages/com.games100.evidence'
+    $manifest.dependencies['com.games100.unity-support'] = 'file:../../../packages/com.games100.unity-support'
     $testables = @($manifest['testables'] | Where-Object { $_ })
     if ('com.games100.evidence' -notin $testables) {
         $manifest['testables'] = $testables + 'com.games100.evidence'
+        $testables = @($manifest['testables'] | Where-Object { $_ })
+    }
+    if ('com.games100.unity-support' -notin $testables) {
+        $manifest['testables'] = $testables + 'com.games100.unity-support'
     }
     [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $manifest -Depth 64) + "`n")
 
@@ -417,12 +422,16 @@ switch ($Command) {
             $manifest = Get-Content -LiteralPath (Join-Path $gameDir.FullName 'Packages/manifest.json') -Raw |
                 ConvertFrom-Json -AsHashtable
             $verifyEvidence = $Mode -eq 'EditMode' -and 'com.games100.evidence' -cin $manifest['dependencies'].Keys
-            if ($verifyEvidence -and (Test-Path -LiteralPath $report -PathType Leaf)) {
+            $verifyUnitySupport = $Mode -eq 'EditMode' -and 'com.games100.unity-support' -cin $manifest['dependencies'].Keys
+            if (($verifyEvidence -or $verifyUnitySupport) -and (Test-Path -LiteralPath $report -PathType Leaf)) {
                 Remove-Item -LiteralPath $report
             }
             Invoke-Native unity test $gameDir.FullName --mode $Mode --output $report
             if ($verifyEvidence) {
                 Assert-EvidenceEditModeReport $report
+            }
+            if ($verifyUnitySupport) {
+                Assert-UnitySupportEditModeReport $report
             }
         }
         else {

@@ -96,6 +96,20 @@ try {
             throw "Unity結果検査の想定と異なります: $failure"
         }
     }
+    $supportTestName = 'Games100.UnitySupport.Tests.UnitySupportTests.AudioPolicy_ShouldMute_FollowsBatchModeAndCapture'
+    foreach ($test in @(
+        @{ Name = 'OtherFixture.Test'; Result = 'Passed'; Error = '検出されません' },
+        @{ Name = $supportTestName; Result = 'Skipped'; Error = '成功していません' },
+        @{ Name = $supportTestName; Result = 'Passed'; Error = '' }
+    )) {
+        $xml = "<test-run result=`"Passed`"><test-case fullname=`"$($test.Name)`" result=`"$($test.Result)`" /></test-run>"
+        Set-FixtureFile 'unity.xml' $xml
+        $failure = ''
+        try { Assert-UnitySupportEditModeReport $reportPath } catch { $failure = $_.Exception.Message }
+        if (($test.Error -and $failure -notlike "*$($test.Error)*") -or (!$test.Error -and $failure)) {
+            throw "Unity補助結果検査の想定と異なります: $failure"
+        }
+    }
 
     $source = Split-Path $PSScriptRoot -Parent
     [void][IO.Directory]::CreateDirectory((Join-Path $root 'build'))
@@ -134,6 +148,48 @@ try {
     }
     Remove-Item -LiteralPath (Join-Path $root "$packageDir/Tests/EvidencePublisherTests.cs")
     Assert-RegistrationFailure 'Tests/EvidencePublisherTests.cs'
+
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-UnitySupportPackage.ps1') -Destination (Join-Path $root 'build/Test-UnitySupportPackage.ps1') -Force
+    Copy-Item -LiteralPath (Join-Path $source 'dev.ps1') -Destination (Join-Path $root 'dev.ps1') -Force
+    $supportRegistration = Join-Path $root 'build/Test-UnitySupportPackage.ps1'
+    function Assert-SupportRegistrationFailure([string]$Expected) {
+        $failure = ''
+        try { & $supportRegistration -RequireAll } catch { $failure = $_.Exception.Message }
+        if ($failure -notlike "*$Expected*") { throw "Unity補助登録検査の想定と異なります: $failure" }
+    }
+
+    Assert-SupportRegistrationFailure 'Unity 補助パッケージがありません'
+    $supportDir = 'packages/com.games100.unity-support'
+    Copy-Item -LiteralPath (Join-Path $source $supportDir) -Destination (Join-Path $root 'packages') -Recurse
+    foreach ($name in '001-pong', '002-breakout') {
+        Set-FixtureFile "games/$name/Assets/Tests/Unity/Game.Unity.Tests.asmdef" (
+            Get-Content -LiteralPath (Join-Path $source 'games/001-pong/Assets/Tests/Unity/Game.Unity.Tests.asmdef') -Raw)
+    }
+    & $supportRegistration -RequireAll
+
+    foreach ($test in @(
+        @{ Path = "$supportDir/Runtime/Games100.UnitySupport.asmdef"; From = '"Games100.Evidence"'; To = '"OtherAssembly"'; Error = 'Runtime' },
+        @{ Path = "$supportDir/Editor/Games100.UnitySupport.Editor.asmdef"; From = '"Editor"'; To = '"StandaloneWindows64"'; Error = 'Editor' },
+        @{ Path = 'games/001-pong/Assets/Game/Unity/Game.Unity.asmdef'; From = '"Games100.UnitySupport"'; To = '"OtherAssembly"'; Error = '依存、テスト登録' },
+        @{ Path = 'games/001-pong/Packages/manifest.json'; From = 'file:../../../packages/com.games100.unity-support'; To = 'file:../../../packages/Com.games100.unity-support'; Error = '依存、テスト登録' },
+        @{ Path = 'games/001-pong/Packages/packages-lock.json'; From = 'file:../../../packages/com.games100.unity-support'; To = 'file:../../../packages/Com.games100.unity-support'; Error = '依存、テスト登録' },
+        @{ Path = 'templates/game/Assets/Game/Unity/Game.Unity.asmdef'; From = '"Games100.UnitySupport"'; To = '"OtherAssembly"'; Error = 'テンプレート' }
+    )) {
+        $path = Join-Path $root $test.Path
+        $content = [IO.File]::ReadAllText($path)
+        if (!$content.Contains($test.From)) { throw "検証用の置換対象がありません: $path" }
+        Set-FixtureFile $test.Path ($content.Replace($test.From, $test.To))
+        Assert-SupportRegistrationFailure $test.Error
+        Set-FixtureFile $test.Path $content
+    }
+    Set-FixtureFile 'games/001-pong/Assets/Game/Unity/AudioPolicy.cs' 'leftover'
+    Assert-SupportRegistrationFailure '複製が残っています'
+    Remove-Item -LiteralPath (Join-Path $root 'games/001-pong/Assets/Game/Unity/AudioPolicy.cs')
+    Set-FixtureFile 'templates/game/Assets/Game/Unity/WindowsQuitWorkaround.cs' 'leftover'
+    Assert-SupportRegistrationFailure '複製が残っています'
+    Remove-Item -LiteralPath (Join-Path $root 'templates/game/Assets/Game/Unity/WindowsQuitWorkaround.cs')
+    Remove-Item -LiteralPath (Join-Path $root $supportDir) -Recurse -Force
+    Assert-SupportRegistrationFailure 'Unity 補助パッケージがありません'
     Write-Host '差分選定、撮影、証跡登録とUnity結果の回帰テストが成功しました。'
 
 } finally {

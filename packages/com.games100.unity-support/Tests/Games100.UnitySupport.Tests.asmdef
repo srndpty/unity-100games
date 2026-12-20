@@ -1,0 +1,22 @@
+{
+  "name": "Games100.UnitySupport.Tests",
+  "rootNamespace": "Games100.UnitySupport.Tests",
+  "references": [
+    "Games100.UnitySupport",
+    "Games100.UnitySupport.Editor",
+    "Games100.Evidence",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Games100.UnitySupport.Editor",
+  "rootNamespace": "Game.Unity.Editor",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

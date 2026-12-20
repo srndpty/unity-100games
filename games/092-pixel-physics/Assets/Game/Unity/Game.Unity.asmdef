@@ -2,7 +2,7 @@
   "name": "Game.Unity",
   "rootNamespace": "Game.Unity",
   "references": [
-    "Games100.Evidence", "Game.Core",
+    "Games100.Evidence", "Games100.UnitySupport", "Game.Core",
     "Game.App",
     "Unity.InputSystem",
     "SaveText"
