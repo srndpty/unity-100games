@@ -81,7 +81,61 @@ try {
     if ($published.Run -ne $current.Run -or $published.Generation -ne $previous.Generation) {
         throw '同一世代の新しい撮影記録を確認できません。'
     }
-    Write-Host '差分選定と撮影の回帰テストが成功しました。'
+    $reportPath = Join-Path $root 'unity.xml'
+    $testName = 'Games100.Evidence.Tests.EvidencePublisherTests.Publish'
+    foreach ($test in @(
+        @{ Name = 'OtherFixture.Test'; Result = 'Passed'; Error = '検出されません' },
+        @{ Name = $testName; Result = 'Skipped'; Error = '成功していません' },
+        @{ Name = $testName; Result = 'Passed'; Error = '' }
+    )) {
+        $xml = "<test-run result=`"Passed`"><test-case fullname=`"$($test.Name)`" result=`"$($test.Result)`" /></test-run>"
+        Set-FixtureFile 'unity.xml' $xml
+        $failure = ''
+        try { Assert-EvidenceEditModeReport $reportPath } catch { $failure = $_.Exception.Message }
+        if (($test.Error -and $failure -notlike "*$($test.Error)*") -or (!$test.Error -and $failure)) {
+            throw "Unity結果検査の想定と異なります: $failure"
+        }
+    }
+
+    $source = Split-Path $PSScriptRoot -Parent
+    [void][IO.Directory]::CreateDirectory((Join-Path $root 'build'))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-EvidencePackage.ps1') -Destination (Join-Path $root 'build/Test-EvidencePackage.ps1') -Force
+    $registration = Join-Path $root 'build/Test-EvidencePackage.ps1'
+    function Assert-RegistrationFailure([string]$Expected) {
+        $failure = ''
+        try { & $registration -RequireAll } catch { $failure = $_.Exception.Message }
+        if ($failure -notlike "*$Expected*") { throw "証跡登録検査の想定と異なります: $failure" }
+    }
+
+    [void][IO.Directory]::CreateDirectory((Join-Path $root 'packages'))
+    Assert-RegistrationFailure '証跡パッケージがありません'
+    $packageDir = 'packages/com.games100.evidence'
+    Copy-Item -LiteralPath (Join-Path $source $packageDir) -Destination (Join-Path $root 'packages') -Recurse
+    $templateAsmdef = 'templates/game/Assets/Game/Unity/Game.Unity.asmdef'
+    Set-FixtureFile $templateAsmdef (Get-Content -LiteralPath (Join-Path $source $templateAsmdef) -Raw)
+    foreach ($name in '001-pong', '002-breakout') {
+        foreach ($path in 'Packages/manifest.json', 'Packages/packages-lock.json', 'Assets/Game/Unity/Game.Unity.asmdef') {
+            Set-FixtureFile "games/$name/$path" (Get-Content -LiteralPath (Join-Path $source "games/001-pong/$path") -Raw)
+        }
+    }
+    & $registration -RequireAll
+
+    foreach ($test in @(
+        @{ Path = "$packageDir/Runtime/Games100.Evidence.asmdef"; From = '"name": "Games100.Evidence"'; To = '"name": "games100.Evidence"'; Error = '証跡 Runtime' },
+        @{ Path = "$packageDir/Editor/Games100.Evidence.Editor.asmdef"; From = '"Games100.Evidence"'; To = '"OtherAssembly"'; Error = '証跡 Editor' },
+        @{ Path = 'games/001-pong/Packages/manifest.json'; From = 'file:../../../packages/com.games100.evidence'; To = 'file:../../../packages/Com.games100.evidence'; Error = '依存、テスト登録' }
+    )) {
+        $path = Join-Path $root $test.Path
+        $content = [IO.File]::ReadAllText($path)
+        if (!$content.Contains($test.From)) { throw "検証用の置換対象がありません: $path" }
+        Set-FixtureFile $test.Path ($content.Replace($test.From, $test.To))
+        Assert-RegistrationFailure $test.Error
+        Set-FixtureFile $test.Path $content
+    }
+    Remove-Item -LiteralPath (Join-Path $root "$packageDir/Tests/EvidencePublisherTests.cs")
+    Assert-RegistrationFailure 'Tests/EvidencePublisherTests.cs'
+    Write-Host '差分選定、撮影、証跡登録とUnity結果の回帰テストが成功しました。'
+
 } finally {
     # 直前に作成した、TEMP 直下の専用ディレクトリだけを削除する。
     $resolved = (Resolve-Path -LiteralPath $root).Path
