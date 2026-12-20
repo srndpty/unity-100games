@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.games100.evidence": "file:../../../packages/com.games100.evidence",
     "com.games100.int-geometry": "file:../../../packages/com.games100.int-geometry",
     "com.unity.2d.animation": "16.0.1",
     "com.unity.2d.aseprite": "6.0.0",
@@ -56,5 +57,5 @@
     "com.unity.modules.xr": "1.0.0",
     "com.unity.pipeline": "1.0.1"
   },
-  "testables": ["com.games100.int-geometry"]
+  "testables": ["com.games100.evidence","com.games100.int-geometry"]
 }
