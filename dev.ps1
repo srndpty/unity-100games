@@ -282,8 +282,14 @@ function Invoke-New {
     }
 
     $manifestPath = Join-Path $gameDir 'Packages/manifest.json'
-    $manifest = Get-Content $manifestPath | Where-Object { $_ -notmatch '"com\.unity\.learn\.iet-framework"' }
-    [IO.File]::WriteAllText($manifestPath, ($manifest -join "`n") + "`n")
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+    [void]$manifest.dependencies.Remove('com.unity.learn.iet-framework')
+    $manifest.dependencies['com.games100.evidence'] = 'file:../../../packages/com.games100.evidence'
+    $testables = @($manifest['testables'] | Where-Object { $_ })
+    if ('com.games100.evidence' -notin $testables) {
+        $manifest['testables'] = $testables + 'com.games100.evidence'
+    }
+    [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $manifest -Depth 64) + "`n")
 
     $unityVersion = (Get-Content (Join-Path $gameDir 'ProjectSettings/ProjectVersion.txt') -TotalCount 1) -replace '^m_EditorVersion:\s*', ''
     $tokens = @{

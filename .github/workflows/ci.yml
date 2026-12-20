@@ -29,6 +29,8 @@ jobs:
           global-json-file: global.json
       - name: Dev tooling regression tests
         run: pwsh -NoProfile -File build/Test-DevChecks.ps1
+      - name: Evidence package registration
+        run: pwsh -NoProfile -File build/Test-EvidencePackage.ps1
       - name: Lint
         run: pwsh ./dev.ps1 lint -Since HEAD^1
       - name: Type check

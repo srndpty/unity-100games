@@ -1,0 +1,7 @@
+{
+  "name": "com.games100.evidence",
+  "version": "0.1.0",
+  "displayName": "Games100 Evidence",
+  "description": "Windows プレイヤーの証跡撮影、検証、公開と JPEG 移行。",
+  "unity": "6000.6"
+}
