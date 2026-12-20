@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.games100.evidence": {
+      "version": "file:../../../packages/com.games100.evidence",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.games100.tile-motion": {
       "version": "file:../../../packages/com.games100.tile-motion",
       "depth": 0,
