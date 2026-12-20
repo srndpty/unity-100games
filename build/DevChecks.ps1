@@ -53,3 +53,20 @@ function Get-PublishedCapture([string]$Evidence, $Previous) {
     }
     $current
 }
+
+# Unity全体が成功していても、証跡fixtureの未検出やスキップを失敗にする。
+function Assert-EvidenceEditModeReport([string]$Path) {
+    [xml]$report = Get-Content -LiteralPath $Path -Raw
+    $run = $report.SelectSingleNode('/test-run')
+    if (!$run -or $run.GetAttribute('result') -cne 'Passed') {
+        throw "Unity EditMode の成功結果がありません: $Path"
+    }
+    $fixture = 'Games100.Evidence.Tests.EvidencePublisherTests.'
+    $cases = @($run.SelectNodes(".//test-case[starts-with(@fullname, '$fixture')]"))
+    if (!$cases.Count) { throw "共通証跡テストが検出されませんでした: $Path" }
+    foreach ($case in $cases) {
+        if ($case.GetAttribute('result') -cne 'Passed') {
+            throw "共通証跡テストが成功していません: $($case.GetAttribute('fullname'))"
+        }
+    }
+}

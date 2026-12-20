@@ -1,0 +1,10 @@
+{
+  "name": "Games100.Evidence.Editor",
+  "rootNamespace": "Game.Unity.Evidence",
+  "references": [
+    "Games100.Evidence"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}
