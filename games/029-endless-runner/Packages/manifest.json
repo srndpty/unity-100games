@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.games100.evidence": "file:../../../packages/com.games100.evidence",
     "com.games100.int-geometry": "file:../../../packages/com.games100.int-geometry",
     "com.games100.tile-motion": "file:../../../packages/com.games100.tile-motion",
     "com.unity.collab-proxy": "2.14.0",
@@ -47,5 +48,5 @@
     "com.unity.pipeline": "1.0.1",
     "com.unity.cinemachine": "3.1.7"
   },
-  "testables": ["com.games100.int-geometry", "com.games100.tile-motion"]
+  "testables": ["com.games100.evidence","com.games100.int-geometry", "com.games100.tile-motion"]
 }
