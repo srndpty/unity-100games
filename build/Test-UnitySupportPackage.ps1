@@ -50,6 +50,7 @@ $required = @(
     'Tests/UnitySupportTests.cs',
     'Runtime/AudioPolicy.cs',
     'Runtime/WindowsQuitWorkaround.cs',
+    'Runtime/AlwaysLinkAssembly.cs',
     'Editor/CsprojNullableSync.cs'
 )
 $files = @(Get-ChildItem -LiteralPath $packageRoot -Recurse -File | ForEach-Object {
@@ -76,6 +77,10 @@ if ($runtime['name'] -cne $assembly -or ($runtime['references'] -join ',') -cne 
     @($runtime['includePlatforms']).Count -ne 0 -or $runtime['excludePlatforms'] -or
     $runtime['defineConstraints'] -or $runtime['noEngineReferences']) {
     throw 'Unity 補助 Runtime のアセンブリ設定が不正です。'
+}
+$alwaysLink = Get-Content -LiteralPath (Join-Path $packageRoot 'Runtime/AlwaysLinkAssembly.cs') -Raw
+if ($alwaysLink -cnotmatch '\[assembly:\s*AlwaysLinkAssembly\]') {
+    throw 'Unity 補助 Runtime に AlwaysLinkAssembly がありません。'
 }
 if ($editor['name'] -cne "$assembly.Editor" -or @($editor['references']).Count -ne 0 -or
     ($editor['includePlatforms'] -join ',') -cne 'Editor' -or $editor['excludePlatforms'] -or

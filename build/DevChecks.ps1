@@ -111,6 +111,7 @@ function Assert-UnitySupportEditModeReport([string]$Path) {
     $required = @(
         "${fixture}AudioPolicy_ShouldMute_FollowsBatchModeAndCapture"
         "${fixture}WindowsQuitWorkaround_IsExcludedFromEditor"
+        "${fixture}RuntimeAssembly_AlwaysLinkAssembly_IsPresent"
         "${fixture}CsprojNullableSync_InsertsNullableOnceWhenRspEnablesIt"
         "${fixture}CsprojNullableSync_LeavesProjectsWithoutNullableRspUnchanged"
     )

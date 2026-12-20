@@ -6,11 +6,12 @@ using Game.Unity.Editor;
 using Game.Unity.Evidence;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Scripting;
 
 namespace Games100.UnitySupport.Tests
 {
     /// <summary>
-    /// 抽出した共通補助の既存動作。消音方針、Editor での終了回避の除外、csproj への Nullable 挿入を固定する。
+    /// 抽出した共通補助の既存動作。消音方針、Editor での終了回避の除外、Runtime の保持、csproj への Nullable 挿入を固定する。
     /// </summary>
     public sealed class UnitySupportTests
     {
@@ -29,6 +30,13 @@ namespace Games100.UnitySupport.Tests
         {
             var type = typeof(AudioPolicy).Assembly.GetType("Game.Unity.WindowsQuitWorkaround");
             Assert.That(type, Is.Null);
+        }
+
+        [Test]
+        public void RuntimeAssembly_AlwaysLinkAssembly_IsPresent()
+        {
+            var attributes = typeof(AudioPolicy).Assembly.GetCustomAttributes(typeof(AlwaysLinkAssemblyAttribute), false);
+            Assert.That(attributes.Length, Is.EqualTo(1));
         }
 
         [Test]

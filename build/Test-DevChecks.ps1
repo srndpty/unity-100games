@@ -100,6 +100,7 @@ try {
     $supportRequired = @(
         "${supportFixture}AudioPolicy_ShouldMute_FollowsBatchModeAndCapture"
         "${supportFixture}WindowsQuitWorkaround_IsExcludedFromEditor"
+        "${supportFixture}RuntimeAssembly_AlwaysLinkAssembly_IsPresent"
         "${supportFixture}CsprojNullableSync_InsertsNullableOnceWhenRspEnablesIt"
         "${supportFixture}CsprojNullableSync_LeavesProjectsWithoutNullableRspUnchanged"
     )
@@ -233,6 +234,7 @@ try {
 
     foreach ($test in @(
         @{ Path = "$supportDir/Runtime/Games100.UnitySupport.asmdef"; From = '"Games100.Evidence"'; To = '"OtherAssembly"'; Error = 'Runtime' },
+        @{ Path = "$supportDir/Runtime/AlwaysLinkAssembly.cs"; From = '[assembly: AlwaysLinkAssembly]'; To = '[assembly: System.Obsolete]'; Error = 'AlwaysLinkAssembly' },
         @{ Path = "$supportDir/Editor/Games100.UnitySupport.Editor.asmdef"; From = '"Editor"'; To = '"StandaloneWindows64"'; Error = 'Editor' },
         @{ Path = 'games/001-pong/Assets/Game/Unity/Game.Unity.asmdef'; From = '"Games100.UnitySupport"'; To = '"OtherAssembly"'; Error = '依存、テスト登録' },
         @{ Path = 'games/001-pong/Packages/manifest.json'; From = 'file:../../../packages/com.games100.unity-support'; To = 'file:../../../packages/Com.games100.unity-support'; Error = '依存、テスト登録' },
