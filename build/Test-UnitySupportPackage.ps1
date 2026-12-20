@@ -99,10 +99,21 @@ if ($assembly -cnotin $templateRefs -or $evidenceAssembly -cnotin $templateRefs)
     throw 'テンプレートに Unity 補助または証跡アセンブリの参照がありません。'
 }
 
-$devNew = Get-Content -LiteralPath (Join-Path $root 'dev.ps1') -Raw
-if ($devNew -cnotmatch [regex]::Escape("`$manifest.dependencies['$name'] = '$location'") -or
-    $devNew -cnotmatch [regex]::Escape("`$manifest['testables'] = `$testables + '$name'")) {
+. (Join-Path $PSScriptRoot 'DevChecks.ps1')
+if (-not (Get-Command Add-GameCommonPackages -ErrorAction SilentlyContinue)) {
+    throw 'dev new の共通パッケージ登録関数がありません。'
+}
+$probe = @{ dependencies = @{}; testables = @() }
+Add-GameCommonPackages $probe
+if ($probe.dependencies[$name] -cne $location -or
+    $probe.dependencies[$evidenceName] -cne $evidenceLocation -or
+    $name -cnotin $probe.testables -or
+    $evidenceName -cnotin $probe.testables) {
     throw 'dev new が Unity 補助パッケージを登録していません。'
+}
+$devNew = Get-Content -LiteralPath (Join-Path $root 'dev.ps1') -Raw
+if ($devNew -cnotmatch 'Add-GameCommonPackages') {
+    throw 'dev new が共通パッケージ登録関数を呼んでいません。'
 }
 
 $games = @(Get-ChildItem -LiteralPath (Join-Path $root 'games') -Directory | Where-Object Name -Match '^\d{3}-')
@@ -131,6 +142,13 @@ foreach ($game in $games) {
             !$evidenceLock -or $evidenceLock.version -cne $evidenceLocation -or
             $evidenceLock.depth -ne 0) {
             throw "Unity 補助パッケージの依存、テスト登録、参照またはロックが不完全です: $($game.Name)"
+        }
+        $lockDeps = $lock['dependencies']
+        if (!$lockDeps -or
+            $evidenceName -cnotin $lockDeps.Keys -or
+            $lockDeps[$evidenceName] -cne $packageDeps[$evidenceName] -or
+            $lockDeps.Count -ne $packageDeps.Count) {
+            throw "Unity 補助のロック内依存が不正です: $($game.Name)"
         }
         $needsTestRef = $game.Name -cin $testAsmdefGames
         if ($needsTestRef -and $assembly -cnotin $testRefsGame) {

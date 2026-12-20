@@ -96,19 +96,82 @@ try {
             throw "Unity結果検査の想定と異なります: $failure"
         }
     }
-    $supportTestName = 'Games100.UnitySupport.Tests.UnitySupportTests.AudioPolicy_ShouldMute_FollowsBatchModeAndCapture'
+    $supportFixture = 'Games100.UnitySupport.Tests.UnitySupportTests.'
+    $supportRequired = @(
+        "${supportFixture}AudioPolicy_ShouldMute_FollowsBatchModeAndCapture"
+        "${supportFixture}WindowsQuitWorkaround_IsExcludedFromEditor"
+        "${supportFixture}CsprojNullableSync_InsertsNullableOnceWhenRspEnablesIt"
+        "${supportFixture}CsprojNullableSync_LeavesProjectsWithoutNullableRspUnchanged"
+    )
+    $supportPassed = ($supportRequired | ForEach-Object {
+        "<test-case fullname=`"$_`" result=`"Passed`" />"
+    }) -join ''
     foreach ($test in @(
-        @{ Name = 'OtherFixture.Test'; Result = 'Passed'; Error = '検出されません' },
-        @{ Name = $supportTestName; Result = 'Skipped'; Error = '成功していません' },
-        @{ Name = $supportTestName; Result = 'Passed'; Error = '' }
+        @{ Xml = '<test-run result="Passed"><test-case fullname="OtherFixture.Test" result="Passed" /></test-run>'; Error = '検出されません' },
+        @{ Xml = "<test-run result=`"Passed`"><test-case fullname=`"$($supportRequired[0])`" result=`"Passed`" /></test-run>"; Error = '検出されません' },
+        @{ Xml = "<test-run result=`"Passed`">$supportPassed</test-run>".Replace(
+            "fullname=`"$($supportRequired[0])`" result=`"Passed`"",
+            "fullname=`"$($supportRequired[0])`" result=`"Skipped`""); Error = '成功していません' },
+        @{ Xml = "<test-run result=`"Passed`">$supportPassed</test-run>"; Error = '' }
     )) {
-        $xml = "<test-run result=`"Passed`"><test-case fullname=`"$($test.Name)`" result=`"$($test.Result)`" /></test-run>"
-        Set-FixtureFile 'unity.xml' $xml
+        Set-FixtureFile 'unity.xml' $test.Xml
         $failure = ''
         try { Assert-UnitySupportEditModeReport $reportPath } catch { $failure = $_.Exception.Message }
         if (($test.Error -and $failure -notlike "*$($test.Error)*") -or (!$test.Error -and $failure)) {
             throw "Unity補助結果検査の想定と異なります: $failure"
         }
+    }
+
+    function Assert-CommonPackages([hashtable]$Manifest, [string[]]$ExpectedTestables) {
+        Add-GameCommonPackages $Manifest
+        if ($Manifest.dependencies['com.games100.evidence'] -cne 'file:../../../packages/com.games100.evidence' -or
+            $Manifest.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support') {
+            throw '共通パッケージの依存登録が想定と異なります。'
+        }
+        $actual = @($Manifest['testables'])
+        if (($actual -join ',') -cne ($ExpectedTestables -join ',')) {
+            throw "共通パッケージの testables が想定と異なります。期待 [$($ExpectedTestables -join ',')]、実際 [$($actual -join ',')]"
+        }
+    }
+
+    $empty = @{ dependencies = @{} }
+    Assert-CommonPackages $empty @('com.games100.evidence', 'com.games100.unity-support')
+    $evidenceOnly = @{
+        dependencies = @{ 'com.games100.evidence' = 'file:../../../packages/com.games100.evidence' }
+        testables = @('com.games100.evidence')
+    }
+    Assert-CommonPackages $evidenceOnly @('com.games100.evidence', 'com.games100.unity-support')
+    $both = @{
+        dependencies = @{
+            'com.games100.evidence' = 'file:../../../packages/com.games100.evidence'
+            'com.games100.unity-support' = 'file:../../../packages/com.games100.unity-support'
+        }
+        testables = @('com.games100.evidence', 'com.games100.unity-support')
+    }
+    Assert-CommonPackages $both @('com.games100.evidence', 'com.games100.unity-support')
+    $withOther = @{
+        dependencies = @{ 'com.unity.inputsystem' = '1.20.1' }
+        testables = @('com.unity.inputsystem')
+    }
+    Assert-CommonPackages $withOther @('com.unity.inputsystem', 'com.games100.evidence', 'com.games100.unity-support')
+    $twice = @{ dependencies = @{}; testables = @('com.unity.inputsystem') }
+    Add-GameCommonPackages $twice
+    $firstDeps = @($twice.dependencies.Keys | Sort-Object) -join ','
+    $firstTestables = @($twice['testables']) -join ','
+    Add-GameCommonPackages $twice
+    if ((@($twice.dependencies.Keys | Sort-Object) -join ',') -cne $firstDeps -or
+        (@($twice['testables']) -join ',') -cne $firstTestables -or
+        $twice.dependencies['com.games100.evidence'] -cne 'file:../../../packages/com.games100.evidence' -or
+        $twice.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support') {
+        throw '共通パッケージ登録を2回実行した結果が一致しません。'
+    }
+    $roundTrip = @{ dependencies = @{}; testables = @('com.unity.inputsystem') }
+    Add-GameCommonPackages $roundTrip
+    $reloaded = (ConvertTo-Json -InputObject $roundTrip -Depth 8) | ConvertFrom-Json -AsHashtable
+    if ($reloaded.dependencies['com.games100.evidence'] -cne 'file:../../../packages/com.games100.evidence' -or
+        $reloaded.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support' -or
+        (@($reloaded['testables']) -join ',') -cne 'com.unity.inputsystem,com.games100.evidence,com.games100.unity-support') {
+        throw '共通パッケージ登録を JSON へ書き出して再読込した結果が維持されません。'
     }
 
     $source = Split-Path $PSScriptRoot -Parent
@@ -150,6 +213,7 @@ try {
     Assert-RegistrationFailure 'Tests/EvidencePublisherTests.cs'
 
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-UnitySupportPackage.ps1') -Destination (Join-Path $root 'build/Test-UnitySupportPackage.ps1') -Force
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DevChecks.ps1') -Destination (Join-Path $root 'build/DevChecks.ps1') -Force
     Copy-Item -LiteralPath (Join-Path $source 'dev.ps1') -Destination (Join-Path $root 'dev.ps1') -Force
     $supportRegistration = Join-Path $root 'build/Test-UnitySupportPackage.ps1'
     function Assert-SupportRegistrationFailure([string]$Expected) {
@@ -182,6 +246,27 @@ try {
         Assert-SupportRegistrationFailure $test.Error
         Set-FixtureFile $test.Path $content
     }
+    $lockPath = 'games/001-pong/Packages/packages-lock.json'
+    $lockOriginal = [IO.File]::ReadAllText((Join-Path $root $lockPath))
+    function Set-SupportLockDependencies([scriptblock]$Mutate) {
+        $lockJson = $lockOriginal | ConvertFrom-Json -AsHashtable
+        & $Mutate $lockJson.dependencies['com.games100.unity-support']
+        Set-FixtureFile $lockPath ((ConvertTo-Json -InputObject $lockJson -Depth 64) + "`n")
+    }
+    Set-SupportLockDependencies { param($entry) $entry.dependencies.Remove('com.games100.evidence') }
+    Assert-SupportRegistrationFailure 'ロック内依存'
+    Set-SupportLockDependencies { param($entry) $entry.dependencies['com.games100.evidence'] = 'file:../wrong-package' }
+    Assert-SupportRegistrationFailure 'ロック内依存'
+    Set-SupportLockDependencies {
+        param($entry)
+        $entry.dependencies.Remove('com.games100.evidence')
+        $entry.dependencies['Com.games100.evidence'] = 'file:../com.games100.evidence'
+    }
+    Assert-SupportRegistrationFailure 'ロック内依存'
+    Set-SupportLockDependencies { param($entry) $entry.dependencies['com.example.extra'] = '1.0.0' }
+    Assert-SupportRegistrationFailure 'ロック内依存'
+    Set-FixtureFile $lockPath $lockOriginal
+
     Set-FixtureFile 'games/001-pong/Assets/Game/Unity/AudioPolicy.cs' 'leftover'
     Assert-SupportRegistrationFailure '複製が残っています'
     Remove-Item -LiteralPath (Join-Path $root 'games/001-pong/Assets/Game/Unity/AudioPolicy.cs')

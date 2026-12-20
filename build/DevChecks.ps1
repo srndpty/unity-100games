@@ -71,6 +71,35 @@ function Assert-EvidenceEditModeReport([string]$Path) {
     }
 }
 
+# dev new が作品の manifest に共通パッケージと testables を登録する。
+function Add-GameCommonPackages {
+    param(
+        [System.Collections.IDictionary]$Manifest
+    )
+
+    if (-not $Manifest.Contains('dependencies') -or $null -eq $Manifest['dependencies']) {
+        $Manifest['dependencies'] = @{}
+    }
+
+    $packages = @(
+        'com.games100.evidence'
+        'com.games100.unity-support'
+    )
+    $testables = @()
+    if ($Manifest.Contains('testables') -and $Manifest['testables']) {
+        $testables = @($Manifest['testables'] | Where-Object { $_ })
+    }
+
+    foreach ($package in $packages) {
+        $Manifest.dependencies[$package] = "file:../../../packages/$package"
+        if ($package -cnotin $testables) {
+            $testables += $package
+        }
+    }
+
+    $Manifest['testables'] = $testables
+}
+
 # Unity全体が成功していても、Unity 補助 fixture の未検出やスキップを失敗にする。
 function Assert-UnitySupportEditModeReport([string]$Path) {
     [xml]$report = Get-Content -LiteralPath $Path -Raw
@@ -79,8 +108,20 @@ function Assert-UnitySupportEditModeReport([string]$Path) {
         throw "Unity EditMode の成功結果がありません: $Path"
     }
     $fixture = 'Games100.UnitySupport.Tests.UnitySupportTests.'
+    $required = @(
+        "${fixture}AudioPolicy_ShouldMute_FollowsBatchModeAndCapture"
+        "${fixture}WindowsQuitWorkaround_IsExcludedFromEditor"
+        "${fixture}CsprojNullableSync_InsertsNullableOnceWhenRspEnablesIt"
+        "${fixture}CsprojNullableSync_LeavesProjectsWithoutNullableRspUnchanged"
+    )
     $cases = @($run.SelectNodes(".//test-case[starts-with(@fullname, '$fixture')]"))
     if (!$cases.Count) { throw "共通 Unity 補助テストが検出されませんでした: $Path" }
+    $detected = @($cases | ForEach-Object { $_.GetAttribute('fullname') })
+    foreach ($name in $required) {
+        if ($name -cnotin $detected) {
+            throw "共通 Unity 補助テストが検出されませんでした: $name"
+        }
+    }
     foreach ($case in $cases) {
         if ($case.GetAttribute('result') -cne 'Passed') {
             throw "共通 Unity 補助テストが成功していません: $($case.GetAttribute('fullname'))"
