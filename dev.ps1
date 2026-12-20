@@ -414,7 +414,16 @@ switch ($Command) {
         if ($Unity) {
             $gameDir = Get-RequiredGameDir
             $report = Join-Path $gameDir.FullName "Logs/test-results-$Mode.xml"
+            $manifest = Get-Content -LiteralPath (Join-Path $gameDir.FullName 'Packages/manifest.json') -Raw |
+                ConvertFrom-Json -AsHashtable
+            $verifyEvidence = $Mode -eq 'EditMode' -and 'com.games100.evidence' -cin $manifest['dependencies'].Keys
+            if ($verifyEvidence -and (Test-Path -LiteralPath $report -PathType Leaf)) {
+                Remove-Item -LiteralPath $report
+            }
             Invoke-Native unity test $gameDir.FullName --mode $Mode --output $report
+            if ($verifyEvidence) {
+                Assert-EvidenceEditModeReport $report
+            }
         }
         else {
             Invoke-DotnetTest
