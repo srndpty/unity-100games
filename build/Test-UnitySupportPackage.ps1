@@ -4,6 +4,7 @@ param([switch]$RequireAll)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'DevChecks.ps1')
 $name = 'com.games100.unity-support'
 $location = "file:../../../packages/$name"
 $assembly = 'Games100.UnitySupport'
@@ -14,7 +15,7 @@ $sources = @('AudioPolicy', 'WindowsQuitWorkaround', 'CsprojNullableSync')
 $testAsmdefGames = @('006-flappy-bird', '044-deckbuilder')
 
 function Read-Json([string]$Path) {
-    Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable
+    Read-PackageJson $Path
 }
 
 function Test-LegacySupport([string]$Project, [bool]$Migrated) {
@@ -104,7 +105,6 @@ if ($assembly -cnotin $templateRefs -or $evidenceAssembly -cnotin $templateRefs)
     throw 'テンプレートに Unity 補助または証跡アセンブリの参照がありません。'
 }
 
-. (Join-Path $PSScriptRoot 'DevChecks.ps1')
 if (-not (Get-Command Add-GameCommonPackages -ErrorAction SilentlyContinue)) {
     throw 'dev new の共通パッケージ登録関数がありません。'
 }

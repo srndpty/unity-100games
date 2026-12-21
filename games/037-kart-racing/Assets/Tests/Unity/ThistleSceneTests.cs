@@ -274,6 +274,8 @@ namespace Game.Unity.Tests
             using var input = new ThistleInput();
             input.Enable();
             yield return null;
+            // 4 秒前の時刻を使うので、起動直後で時計が 4 秒未満だと HoldAt の時刻が負になり入力が落ちる。
+            while (ThistleInput.Now < 4.5) { yield return null; }
             const double tick = 1.0 / RaceFlow.TickRate;
             var start = ThistleInput.Now - 4.0;
             var down = start + ((config.StartDelayTicks + 5.5) * tick);

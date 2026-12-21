@@ -2,6 +2,7 @@
   "dependencies": {
     "com.games100.evidence": "file:../../../packages/com.games100.evidence",
     "com.games100.unity-support": "file:../../../packages/com.games100.unity-support",
+    "com.games100.test-support": "file:../../../packages/com.games100.test-support",
     "com.unity.collab-proxy": "2.14.0",
     "com.unity.ide.rider": "3.1.0",
     "com.unity.ide.visualstudio": "2.0.28",
@@ -47,5 +48,5 @@
     "com.unity.pipeline": "1.1.0",
     "com.unity.cinemachine": "3.1.8"
   },
-  "testables": ["com.games100.evidence","com.games100.unity-support"]
+  "testables": ["com.games100.evidence","com.games100.unity-support","com.games100.test-support"]
 }

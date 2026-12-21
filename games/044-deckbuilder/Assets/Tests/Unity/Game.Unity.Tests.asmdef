@@ -8,6 +8,7 @@
     "Games100.UnitySupport",
     "IntGeometry",
     "TileMotion",
+    "Games100.TestSupport",
     "Unity.InputSystem",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"

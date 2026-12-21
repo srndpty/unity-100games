@@ -4,6 +4,7 @@ param([switch]$RequireAll)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'DevChecks.ps1')
 $name = 'com.games100.evidence'
 $location = "file:../../../packages/$name"
 $assembly = 'Games100.Evidence'
@@ -11,7 +12,7 @@ $sources = @('CaptureContext', 'CaptureManifest', 'EvidenceCapture', 'EvidenceJp
     'EvidencePublisher', 'ICaptureScenario', 'IEvidenceFileOps')
 
 function Read-Json([string]$Path) {
-    Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable
+    Read-PackageJson $Path
 }
 
 function Test-LegacyEvidence([string]$Project, [bool]$Migrated) {

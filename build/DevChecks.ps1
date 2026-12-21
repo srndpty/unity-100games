@@ -54,6 +54,18 @@ function Get-PublishedCapture([string]$Evidence, $Previous) {
     $current
 }
 
+function Read-PackageJson([string]$Path) {
+    Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable
+}
+
+function Assert-NoLegacyCopies([string[]]$Paths) {
+    foreach ($path in $Paths) {
+        foreach ($candidate in $path, "${path}.meta") {
+            if (Test-Path -LiteralPath $candidate) { throw "移行後も複製が残っています: $candidate" }
+        }
+    }
+}
+
 # Unity全体が成功していても、証跡fixtureの未検出やスキップを失敗にする。
 function Assert-EvidenceEditModeReport([string]$Path) {
     [xml]$report = Get-Content -LiteralPath $Path -Raw
@@ -84,6 +96,7 @@ function Add-GameCommonPackages {
     $packages = @(
         'com.games100.evidence'
         'com.games100.unity-support'
+        'com.games100.test-support'
     )
     $testables = @()
     if ($Manifest.Contains('testables') -and $Manifest['testables']) {
@@ -126,6 +139,23 @@ function Assert-UnitySupportEditModeReport([string]$Path) {
     foreach ($case in $cases) {
         if ($case.GetAttribute('result') -cne 'Passed') {
             throw "共通 Unity 補助テストが成功していません: $($case.GetAttribute('fullname'))"
+        }
+    }
+}
+
+# Unity全体が成功していても、共通 TestKeyboard fixture の未検出・失敗・想定外スキップを失敗にする。
+function Assert-TestSupportPlayModeReport([string]$Path) {
+    [xml]$report = Get-Content -LiteralPath $Path -Raw
+    $run = $report.SelectSingleNode('/test-run')
+    if (!$run -or $run.GetAttribute('result') -cne 'Passed') {
+        throw "Unity PlayMode の成功結果がありません: $Path"
+    }
+    $fixture = 'Games100.TestSupport.Tests.TestKeyboardTests.'
+    $cases = @($run.SelectNodes(".//test-case[starts-with(@fullname, '$fixture')]"))
+    if (!$cases.Count) { throw "共通 TestKeyboard テストが検出されませんでした: $Path" }
+    foreach ($case in $cases) {
+        if ($case.GetAttribute('result') -cne 'Passed') {
+            throw "共通 TestKeyboard テストが成功していません: $($case.GetAttribute('fullname'))"
         }
     }
 }

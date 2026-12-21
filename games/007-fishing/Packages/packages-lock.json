@@ -14,6 +14,12 @@
         "com.games100.evidence": "file:../com.games100.evidence"
       }
     },
+    "com.games100.test-support": {
+      "version": "file:../../../packages/com.games100.test-support",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "16.0.1",
       "depth": 0,
