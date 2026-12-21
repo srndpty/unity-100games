@@ -8,6 +8,7 @@
     "SaveText",
     "TileMotion",
     "Game.Unity",
+    "Games100.TestSupport",
     "Unity.InputSystem",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"

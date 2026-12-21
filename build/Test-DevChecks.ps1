@@ -126,7 +126,8 @@ try {
     function Assert-CommonPackages([hashtable]$Manifest, [string[]]$ExpectedTestables) {
         Add-GameCommonPackages $Manifest
         if ($Manifest.dependencies['com.games100.evidence'] -cne 'file:../../../packages/com.games100.evidence' -or
-            $Manifest.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support') {
+            $Manifest.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support' -or
+            $Manifest.dependencies['com.games100.test-support'] -cne 'file:../../../packages/com.games100.test-support') {
             throw '共通パッケージの依存登録が想定と異なります。'
         }
         $actual = @($Manifest['testables'])
@@ -136,25 +137,26 @@ try {
     }
 
     $empty = @{ dependencies = @{} }
-    Assert-CommonPackages $empty @('com.games100.evidence', 'com.games100.unity-support')
+    Assert-CommonPackages $empty @('com.games100.evidence', 'com.games100.unity-support', 'com.games100.test-support')
     $evidenceOnly = @{
         dependencies = @{ 'com.games100.evidence' = 'file:../../../packages/com.games100.evidence' }
         testables = @('com.games100.evidence')
     }
-    Assert-CommonPackages $evidenceOnly @('com.games100.evidence', 'com.games100.unity-support')
+    Assert-CommonPackages $evidenceOnly @('com.games100.evidence', 'com.games100.unity-support', 'com.games100.test-support')
     $both = @{
         dependencies = @{
             'com.games100.evidence' = 'file:../../../packages/com.games100.evidence'
             'com.games100.unity-support' = 'file:../../../packages/com.games100.unity-support'
+            'com.games100.test-support' = 'file:../../../packages/com.games100.test-support'
         }
-        testables = @('com.games100.evidence', 'com.games100.unity-support')
+        testables = @('com.games100.evidence', 'com.games100.unity-support', 'com.games100.test-support')
     }
-    Assert-CommonPackages $both @('com.games100.evidence', 'com.games100.unity-support')
+    Assert-CommonPackages $both @('com.games100.evidence', 'com.games100.unity-support', 'com.games100.test-support')
     $withOther = @{
         dependencies = @{ 'com.unity.inputsystem' = '1.20.1' }
         testables = @('com.unity.inputsystem')
     }
-    Assert-CommonPackages $withOther @('com.unity.inputsystem', 'com.games100.evidence', 'com.games100.unity-support')
+    Assert-CommonPackages $withOther @('com.unity.inputsystem', 'com.games100.evidence', 'com.games100.unity-support', 'com.games100.test-support')
     $twice = @{ dependencies = @{}; testables = @('com.unity.inputsystem') }
     Add-GameCommonPackages $twice
     $firstDeps = @($twice.dependencies.Keys | Sort-Object) -join ','
@@ -163,7 +165,8 @@ try {
     if ((@($twice.dependencies.Keys | Sort-Object) -join ',') -cne $firstDeps -or
         (@($twice['testables']) -join ',') -cne $firstTestables -or
         $twice.dependencies['com.games100.evidence'] -cne 'file:../../../packages/com.games100.evidence' -or
-        $twice.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support') {
+        $twice.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support' -or
+        $twice.dependencies['com.games100.test-support'] -cne 'file:../../../packages/com.games100.test-support') {
         throw '共通パッケージ登録を2回実行した結果が一致しません。'
     }
     $roundTrip = @{ dependencies = @{}; testables = @('com.unity.inputsystem') }
@@ -171,8 +174,25 @@ try {
     $reloaded = (ConvertTo-Json -InputObject $roundTrip -Depth 8) | ConvertFrom-Json -AsHashtable
     if ($reloaded.dependencies['com.games100.evidence'] -cne 'file:../../../packages/com.games100.evidence' -or
         $reloaded.dependencies['com.games100.unity-support'] -cne 'file:../../../packages/com.games100.unity-support' -or
-        (@($reloaded['testables']) -join ',') -cne 'com.unity.inputsystem,com.games100.evidence,com.games100.unity-support') {
+        $reloaded.dependencies['com.games100.test-support'] -cne 'file:../../../packages/com.games100.test-support' -or
+        (@($reloaded['testables']) -join ',') -cne 'com.unity.inputsystem,com.games100.evidence,com.games100.unity-support,com.games100.test-support') {
         throw '共通パッケージ登録を JSON へ書き出して再読込した結果が維持されません。'
+    }
+
+    $playFixture = 'Games100.TestSupport.Tests.TestKeyboardTests.'
+    $playName = "${playFixture}Hold_PressesSpecifiedKeys"
+    foreach ($test in @(
+        @{ Xml = '<test-run result="Passed"><test-case fullname="OtherFixture.Test" result="Passed" /></test-run>'; Error = '検出されません' },
+        @{ Xml = "<test-run result=`"Passed`"><test-case fullname=`"$playName`" result=`"Skipped`" /></test-run>"; Error = '成功していません' },
+        @{ Xml = "<test-run result=`"Passed`"><test-case fullname=`"$playName`" result=`"Failed`" /></test-run>"; Error = '成功していません' },
+        @{ Xml = "<test-run result=`"Passed`"><test-case fullname=`"$playName`" result=`"Passed`" /></test-run>"; Error = '' }
+    )) {
+        Set-FixtureFile 'unity.xml' $test.Xml
+        $failure = ''
+        try { Assert-TestSupportPlayModeReport $reportPath } catch { $failure = $_.Exception.Message }
+        if (($test.Error -and $failure -notlike "*$($test.Error)*") -or (!$test.Error -and $failure)) {
+            throw "TestKeyboard結果検査の想定と異なります: $failure"
+        }
     }
 
     $source = Split-Path $PSScriptRoot -Parent
@@ -186,6 +206,8 @@ try {
     }
 
     [void][IO.Directory]::CreateDirectory((Join-Path $root 'packages'))
+    [void][IO.Directory]::CreateDirectory((Join-Path $root 'build'))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DevChecks.ps1') -Destination (Join-Path $root 'build/DevChecks.ps1') -Force
     Assert-RegistrationFailure '証跡パッケージがありません'
     $packageDir = 'packages/com.games100.evidence'
     Copy-Item -LiteralPath (Join-Path $source $packageDir) -Destination (Join-Path $root 'packages') -Recurse
@@ -214,7 +236,6 @@ try {
     Assert-RegistrationFailure 'Tests/EvidencePublisherTests.cs'
 
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-UnitySupportPackage.ps1') -Destination (Join-Path $root 'build/Test-UnitySupportPackage.ps1') -Force
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DevChecks.ps1') -Destination (Join-Path $root 'build/DevChecks.ps1') -Force
     Copy-Item -LiteralPath (Join-Path $source 'dev.ps1') -Destination (Join-Path $root 'dev.ps1') -Force
     $supportRegistration = Join-Path $root 'build/Test-UnitySupportPackage.ps1'
     function Assert-SupportRegistrationFailure([string]$Expected) {
@@ -277,6 +298,75 @@ try {
     Remove-Item -LiteralPath (Join-Path $root 'templates/game/Assets/Game/Unity/WindowsQuitWorkaround.cs')
     Remove-Item -LiteralPath (Join-Path $root $supportDir) -Recurse -Force
     Assert-SupportRegistrationFailure 'Unity 補助パッケージがありません'
+
+    Copy-Item -LiteralPath (Join-Path $source $supportDir) -Destination (Join-Path $root 'packages') -Recurse
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-TestSupportPackage.ps1') -Destination (Join-Path $root 'build/Test-TestSupportPackage.ps1') -Force
+    $testRegistration = Join-Path $root 'build/Test-TestSupportPackage.ps1'
+    function Assert-TestSupportRegistrationFailure([string]$Expected) {
+        $failure = ''
+        try { & $testRegistration -RequireAll } catch { $failure = $_.Exception.Message }
+        if ($failure -notlike "*$Expected*") { throw "テスト補助登録検査の想定と異なります: $failure" }
+    }
+
+    Assert-TestSupportRegistrationFailure 'テスト補助パッケージがありません'
+    $testDir = 'packages/com.games100.test-support'
+    Copy-Item -LiteralPath (Join-Path $source $testDir) -Destination (Join-Path $root 'packages') -Recurse
+    $templateTestAsmdef = 'templates/game/Assets/Tests/Unity/Game.Unity.Tests.asmdef'
+    Set-FixtureFile $templateTestAsmdef (Get-Content -LiteralPath (Join-Path $source $templateTestAsmdef) -Raw)
+    foreach ($relative in 'Assets/Game/Core/Game.Core.asmdef', 'Assets/Game/App/Game.App.asmdef') {
+        Set-FixtureFile "templates/game/$relative" (Get-Content -LiteralPath (Join-Path $source "templates/game/$relative") -Raw)
+    }
+    foreach ($name in '001-pong', '002-breakout') {
+        foreach ($path in 'Packages/manifest.json', 'Packages/packages-lock.json', 'Assets/Tests/Unity/Game.Unity.Tests.asmdef',
+            'Assets/Game/Core/Game.Core.asmdef', 'Assets/Game/App/Game.App.asmdef', 'Assets/Game/Unity/Game.Unity.asmdef',
+            'Assets/Game/Unity/Editor/Game.Unity.Editor.asmdef') {
+            Set-FixtureFile "games/$name/$path" (Get-Content -LiteralPath (Join-Path $source "games/001-pong/$path") -Raw)
+        }
+    }
+    & $testRegistration -RequireAll
+
+    foreach ($test in @(
+        @{ Path = "$testDir/Runtime/Games100.TestSupport.asmdef"; From = '"Unity.InputSystem"'; To = '"OtherAssembly"'; Error = 'Runtime' },
+        @{ Path = "$testDir/Runtime/Games100.TestSupport.asmdef"; From = '"UNITY_INCLUDE_TESTS"'; To = '"UNITY_EDITOR"'; Error = 'Runtime' },
+        @{ Path = 'games/001-pong/Assets/Tests/Unity/Game.Unity.Tests.asmdef'; From = '"Games100.TestSupport"'; To = '"OtherAssembly"'; Error = '依存、テスト登録' },
+        @{ Path = 'games/001-pong/Assets/Game/Unity/Game.Unity.asmdef'; From = '"Games100.UnitySupport"'; To = '"Games100.TestSupport"'; Error = '本番 asmdef' },
+        @{ Path = 'games/001-pong/Assets/Game/Unity/Game.Unity.asmdef'; From = '"Games100.UnitySupport"'; To = '"GUID:6f3c0e49a1d24b8c93e5f7a9b4c0d268"'; Error = '本番 asmdef' },
+        @{ Path = 'games/001-pong/Assets/Game/Unity/Editor/Game.Unity.Editor.asmdef'; From = '"Game.Unity"'; To = '"Games100.TestSupport"'; Error = '本番 asmdef' },
+        @{ Path = 'games/001-pong/Packages/manifest.json'; From = 'file:../../../packages/com.games100.test-support'; To = 'file:../../../packages/Com.games100.test-support'; Error = '依存、テスト登録' },
+        @{ Path = 'games/001-pong/Packages/packages-lock.json'; From = 'file:../../../packages/com.games100.test-support'; To = 'file:../../../packages/Com.games100.test-support'; Error = '依存、テスト登録' },
+        @{ Path = 'templates/game/Assets/Tests/Unity/Game.Unity.Tests.asmdef'; From = '"Games100.TestSupport"'; To = '"OtherAssembly"'; Error = 'テンプレート' }
+    )) {
+        $path = Join-Path $root $test.Path
+        $content = [IO.File]::ReadAllText($path)
+        if (!$content.Contains($test.From)) { throw "検証用の置換対象がありません: $path" }
+        Set-FixtureFile $test.Path ($content.Replace($test.From, $test.To))
+        Assert-TestSupportRegistrationFailure $test.Error
+        Set-FixtureFile $test.Path $content
+    }
+    $manifestPath = 'games/001-pong/Packages/manifest.json'
+    $manifestOriginal = [IO.File]::ReadAllText((Join-Path $root $manifestPath))
+    $manifestJson = $manifestOriginal | ConvertFrom-Json -AsHashtable
+    $manifestJson['testables'] = @($manifestJson['testables'] | Where-Object { $_ -cne 'com.games100.test-support' })
+    Set-FixtureFile $manifestPath ((ConvertTo-Json -InputObject $manifestJson -Depth 64) + "`n")
+    Assert-TestSupportRegistrationFailure '依存、テスト登録'
+    Set-FixtureFile $manifestPath $manifestOriginal
+    $manifestJson = $manifestOriginal | ConvertFrom-Json -AsHashtable
+    $manifestJson.dependencies.Remove('com.unity.inputsystem')
+    Set-FixtureFile $manifestPath ((ConvertTo-Json -InputObject $manifestJson -Depth 64) + "`n")
+    Assert-TestSupportRegistrationFailure 'Input System'
+    Set-FixtureFile $manifestPath $manifestOriginal
+
+    Remove-Item -LiteralPath (Join-Path $root "$testDir/Runtime/TestKeyboard.cs")
+    Assert-TestSupportRegistrationFailure 'Runtime/TestKeyboard.cs'
+    Copy-Item -LiteralPath (Join-Path $source "$testDir/Runtime/TestKeyboard.cs") -Destination (Join-Path $root "$testDir/Runtime/TestKeyboard.cs")
+    Set-FixtureFile 'games/001-pong/Assets/Tests/Unity/TestKeyboard.cs' 'leftover'
+    Assert-TestSupportRegistrationFailure '複製が残っています'
+    Remove-Item -LiteralPath (Join-Path $root 'games/001-pong/Assets/Tests/Unity/TestKeyboard.cs')
+    Set-FixtureFile 'templates/game/Assets/Tests/Unity/TestKeyboard.cs' 'leftover'
+    Assert-TestSupportRegistrationFailure '複製が残っています'
+    Remove-Item -LiteralPath (Join-Path $root 'templates/game/Assets/Tests/Unity/TestKeyboard.cs')
+    Remove-Item -LiteralPath (Join-Path $root $testDir) -Recurse -Force
+    Assert-TestSupportRegistrationFailure 'テスト補助パッケージがありません'
     Write-Host '差分選定、撮影、証跡登録とUnity結果の回帰テストが成功しました。'
 
 } finally {

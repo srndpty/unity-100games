@@ -414,7 +414,8 @@ switch ($Command) {
                 ConvertFrom-Json -AsHashtable
             $verifyEvidence = $Mode -eq 'EditMode' -and 'com.games100.evidence' -cin $manifest['dependencies'].Keys
             $verifyUnitySupport = $Mode -eq 'EditMode' -and 'com.games100.unity-support' -cin $manifest['dependencies'].Keys
-            if (($verifyEvidence -or $verifyUnitySupport) -and (Test-Path -LiteralPath $report -PathType Leaf)) {
+            $verifyTestSupport = $Mode -eq 'PlayMode' -and 'com.games100.test-support' -cin $manifest['dependencies'].Keys
+            if (($verifyEvidence -or $verifyUnitySupport -or $verifyTestSupport) -and (Test-Path -LiteralPath $report -PathType Leaf)) {
                 Remove-Item -LiteralPath $report
             }
             Invoke-Native unity test $gameDir.FullName --mode $Mode --output $report
@@ -423,6 +424,9 @@ switch ($Command) {
             }
             if ($verifyUnitySupport) {
                 Assert-UnitySupportEditModeReport $report
+            }
+            if ($verifyTestSupport) {
+                Assert-TestSupportPlayModeReport $report
             }
         }
         else {

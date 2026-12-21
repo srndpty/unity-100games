@@ -1,0 +1,7 @@
+{
+  "name": "com.games100.test-support",
+  "version": "0.1.0",
+  "displayName": "Games100 Test Support",
+  "description": "PlayMode テスト用の仮想キーボード。Input System は導入先のプロジェクトが用意する。",
+  "unity": "6000.6"
+}

@@ -33,6 +33,8 @@ jobs:
         run: pwsh -NoProfile -File build/Test-EvidencePackage.ps1 -RequireAll
       - name: Unity support package registration
         run: pwsh -NoProfile -File build/Test-UnitySupportPackage.ps1 -RequireAll
+      - name: Test support package registration
+        run: pwsh -NoProfile -File build/Test-TestSupportPackage.ps1 -RequireAll
       - name: Lint
         run: pwsh ./dev.ps1 lint -Since HEAD^1
       - name: Type check
