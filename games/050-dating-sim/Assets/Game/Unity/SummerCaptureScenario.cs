@@ -137,6 +137,8 @@ namespace Game.Unity
             game.Reinitialize(store, EvidenceCapture.Seed);
             flow = game.Flow;
             await Shoot("18_title_broken_save", "壊れたセーブの案内（つづきからを選べない）");
+            Tap(InputButton.Confirm);
+            await Shoot("19_overwrite_confirm", "読めないセーブを上書きする確認（既定はやめる）");
             store.Delete();
         }
     }

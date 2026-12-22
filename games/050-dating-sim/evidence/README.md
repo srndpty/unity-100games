@@ -49,30 +49,50 @@
 |---|---|
 | 3 回とも何も起こらずに ED に行った（条件が分からない） | ED の条件（好感度 70・感性または学力 50・夏祭り／読書会）と、夏祭りに誘われる条件（好感度 40 以上・高い方・お金 300）が画面のどこにも出ていなかった。台本に結末の目安（`@hint`）を書き、操作説明と Tab の詳細に出すようにした。ヒントの数値が ED の条件とずれないことを `DataTests.RealBook_HintsMentionTheEndingThresholds` で確かめる。さらに 15 日目の夜に夏祭りの予告（お金が 300 要る）のイベントを足した |
 
+## 保存の保護の修正（2026-12-22）
+
+読めないセーブがあるときの「はじめから」が、確かめずに上書きしないようにした。
+
+| 項目 | 結果 |
+|---|---|
+| dev test | 成功。Core 106/106、App 57/57 |
+| Unity EditMode | 272/272（パッケージ 105・Core 106・App 57・Editor 4。Mono） |
+| Unity PlayMode | 40/40（実シーン 19、共通の仮想キーボード 21） |
+| Windows ビルド | 成功 |
+| 撮影再現 | 同一ビルド `b404f173bd25426b9554a029402ce9b1` の 2 回の撮影（撮影 ID `20261222T030915Z-c9d63eb6` と `20261222T030921Z-4ec73743`）で 19 枚の SHA-256 が一致した。画像世代 `ecb708e7cc5c039a`（[最新の記録](current.json)） |
+| 前の画像との比較 | 前の世代 `b2995827e01ffb65` の全ての場面とバイト単位で一致した。増えたのは末尾の確認の場面だけ |
+| 保存形式 | 修正の前後のコードが同じ操作で書いたファイルがバイト単位で一致し、互いのファイルを読めた |
+
+上の表の件数と撮影 ID は、完成した時点の記録として残している。
+
 ## 画面
 
 | タイトル | 操作説明（結末の目安） | 1 日目の朝 |
 |---|---|---|
-| ![タイトル](captures/b2995827e01ffb65/01_title.jpg) | ![操作説明（結末の目安）](captures/b2995827e01ffb65/02_howto.jpg) | ![1 日目の朝](captures/b2995827e01ffb65/03_morning.jpg) |
+| ![タイトル](captures/ecb708e7cc5c039a/01_title.jpg) | ![操作説明（結末の目安）](captures/ecb708e7cc5c039a/02_howto.jpg) | ![1 日目の朝](captures/ecb708e7cc5c039a/03_morning.jpg) |
 
 | 行動の結果 | 会話（文字送りの途中） | 天文部で先輩に会う |
 |---|---|---|
-| ![行動の結果](captures/b2995827e01ffb65/04_report.jpg) | ![会話（文字送りの途中）](captures/b2995827e01ffb65/05_text_reveal.jpg) | ![天文部で先輩に会う](captures/b2995827e01ffb65/06_meet_sumi.jpg) |
+| ![行動の結果](captures/ecb708e7cc5c039a/04_report.jpg) | ![会話（文字送りの途中）](captures/ecb708e7cc5c039a/05_text_reveal.jpg) | ![天文部で先輩に会う](captures/ecb708e7cc5c039a/06_meet_sumi.jpg) |
 
 | 選択肢 | 能力値の詳細と結末の目安（Tab） | 日曜は図書室が閉まっている |
 |---|---|---|
-| ![選択肢](captures/b2995827e01ffb65/07_choice.jpg) | ![能力値の詳細と結末の目安（Tab）](captures/b2995827e01ffb65/08_detail.jpg) | ![日曜は図書室が閉まっている](captures/b2995827e01ffb65/09_sunday.jpg) |
+| ![選択肢](captures/ecb708e7cc5c039a/07_choice.jpg) | ![能力値の詳細と結末の目安（Tab）](captures/ecb708e7cc5c039a/08_detail.jpg) | ![日曜は図書室が閉まっている](captures/ecb708e7cc5c039a/09_sunday.jpg) |
 
 | 一時停止 | つづきから（10 日目の朝から） | 屋上の月 |
 |---|---|---|
-| ![一時停止](captures/b2995827e01ffb65/10_pause.jpg) | ![つづきから（10 日目の朝から）](captures/b2995827e01ffb65/11_title_continue.jpg) | ![屋上の月](captures/b2995827e01ffb65/12_roof.jpg) |
+| ![一時停止](captures/ecb708e7cc5c039a/10_pause.jpg) | ![つづきから（10 日目の朝から）](captures/ecb708e7cc5c039a/11_title_continue.jpg) | ![屋上の月](captures/ecb708e7cc5c039a/12_roof.jpg) |
 
 | 夏祭りの予告 | 夏祭りの誘い | 流星群 |
 |---|---|---|
-| ![夏祭りの予告](captures/b2995827e01ffb65/13_poster.jpg) | ![夏祭りの誘い](captures/b2995827e01ffb65/14_festival.jpg) | ![流星群](captures/b2995827e01ffb65/15_meteor.jpg) |
+| ![夏祭りの予告](captures/ecb708e7cc5c039a/13_poster.jpg) | ![夏祭りの誘い](captures/ecb708e7cc5c039a/14_festival.jpg) | ![流星群](captures/ecb708e7cc5c039a/15_meteor.jpg) |
 
 | ED（先輩と星を数えた夏） | 結果画面 | 壊れたセーブの案内 |
 |---|---|---|
-| ![ED（先輩と星を数えた夏）](captures/b2995827e01ffb65/16_ending.jpg) | ![結果画面](captures/b2995827e01ffb65/17_result.jpg) | ![壊れたセーブの案内](captures/b2995827e01ffb65/18_title_broken_save.jpg) |
+| ![ED（先輩と星を数えた夏）](captures/ecb708e7cc5c039a/16_ending.jpg) | ![結果画面](captures/ecb708e7cc5c039a/17_result.jpg) | ![壊れたセーブの案内](captures/ecb708e7cc5c039a/18_title_broken_save.jpg) |
+
+| 上書きの確認 |
+|---|
+| ![上書きの確認](captures/ecb708e7cc5c039a/19_overwrite_confirm.jpg) |
 
 撮影記録：[current.json](current.json)

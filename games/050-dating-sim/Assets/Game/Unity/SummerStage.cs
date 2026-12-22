@@ -50,7 +50,7 @@ namespace Game.Unity
         public void Show(SummerFlow flow)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
-            var bg = flow.Screen is FlowScreen.Title or FlowScreen.HowTo ? TitleBackground : flow.Background;
+            var bg = flow.Screen is FlowScreen.Title or FlowScreen.HowTo or FlowScreen.OverwriteConfirm ? TitleBackground : flow.Background;
             _background!.sprite = Find(_backgroundIds, _backgrounds, bg);
             _background.enabled = _background.sprite != null;
             var speaker = flow.InText ? flow.SpeakerId : "";
