@@ -162,7 +162,7 @@ dev capture 070  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 件数 |
 |---|---|---|
 | Core（EditMode / dotnet） | `Assets/Tests/Core/` | 45 |
-| App（EditMode / dotnet） | `Assets/Tests/App/` | 147 |
+| App（EditMode / dotnet） | `Assets/Tests/App/` | 148 |
 | Unity EditMode（Editor） | `Assets/Tests/Editor/` | 7 |
 | Unity PlayMode（実シーン） | `Assets/Tests/Unity/` | 15 |
 

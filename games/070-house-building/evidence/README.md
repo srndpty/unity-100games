@@ -7,8 +7,8 @@
 | 項目 | 結果 |
 |---|---|
 | dev lint / check | 通過 |
-| dev test | Core 45/45、App 147/147（.NET） |
-| Unity EditMode | 440/440（ほかに手動専用の 1 件をスキップ。070 は 199、残りはパッケージ） |
+| dev test | Core 45/45、App 148/148（.NET、Windows。Linux の CI ではファイルの置き換えを妨げる 1 件をスキップ） |
+| Unity EditMode | 441/441（ほかに手動専用の 1 件をスキップ。070 は 200、残りはパッケージ） |
 | Unity PlayMode | 36/36（070 の実シーン 15・test-support 21） |
 | Windows ビルド | 成功（Build GUID `5ba994bac9e24966952bc36298cea17e`） |
 | 撮影の再現 | 2 回撮影し、17 枚の SHA-256 が全て一致。1 回目 `20261222T143516Z-2dc24924`、2 回目 `20261222T143523Z-573910e0` |

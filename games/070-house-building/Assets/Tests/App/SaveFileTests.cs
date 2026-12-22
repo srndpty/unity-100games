@@ -155,17 +155,20 @@ namespace Game.App.Tests
             AssertSameHouse(again.Builder!, flow.Builder!);
         }
 
-        /// <summary>読めるが置き換えられないファイル（読み取りだけを許して開いている）。元のファイルも今の家も残る。</summary>
-        [Test]
-        public void FailedWriteKeepsTheFileAndTheHouse()
+        /// <summary>読めたが書けないファイル。元のファイルも今の家も残る。置き換えを妨げられるのは Windows だけなので、どの OS でも失敗する場面も置く。</summary>
+        [TestCase("ファイルを置き換えられない")]
+        [TestCase("フォルダが使えない")]
+        public void FailedWriteKeepsTheFileAndTheHouse(string failure)
         {
+            var locked = failure == "ファイルを置き換えられない";
+            if (locked && Environment.OSVersion.Platform != PlatformID.Win32NT) { Assert.Ignore("開いているファイルも置き換えられる OS"); }
             File.WriteAllText(SavePath, HouseA());
             var before = File.ReadAllBytes(SavePath);
             var flow = NewFlow(NewStore());
             Pick(flow, BuildFlow.TitleContinue);
             Build(flow, 11);
             var house = HouseSaveCodec.Encode(flow.Builder!);
-            using (new FileStream(SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (locked ? (IDisposable)new FileStream(SavePath, FileMode.Open, FileAccess.Read, FileShare.Read) : BlockFolder())
             {
                 Pause(flow, BuildFlow.PauseSaveAndTitle);
                 Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Paused, true)));
@@ -177,6 +180,28 @@ namespace Game.App.Tests
             Pause(flow, BuildFlow.PauseSaveAndTitle);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(File.ReadAllText(SavePath), Is.EqualTo(house));
+        }
+
+        /// <summary>保存先のフォルダを別名へ退かし、同じ名前のファイルを置く（破棄すると元に戻す）。</summary>
+        private Restore BlockFolder()
+        {
+            var moved = _folder + "-moved";
+            Directory.Move(_folder, moved);
+            File.WriteAllText(_folder, "");
+            return new Restore(() =>
+            {
+                File.Delete(_folder);
+                Directory.Move(moved, _folder);
+            });
+        }
+
+        private sealed class Restore : IDisposable
+        {
+            private readonly Action _action;
+
+            public Restore(Action action) => _action = action;
+
+            public void Dispose() => _action();
         }
 
         private FileSaveStore NewStore() => new(SavePath, HouseSaveCodec.MaxFileBytes);
