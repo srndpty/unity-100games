@@ -31,6 +31,8 @@ namespace Game.Unity
         private static readonly Color _good = new(0.55f, 0.92f, 0.60f, 1f);
         private static readonly Color _warn = new(1.00f, 0.50f, 0.42f, 1f);
 
+        private const string ContinueText = "つづきから（オフライン精算）";
+
         private readonly Action<Intent> _dispatch;
 
         private readonly VisualElement _playLayer;
@@ -59,13 +61,21 @@ namespace Game.Unity
         private readonly Label _pauseSummaryLabel;
         private readonly Label _pauseStatusLabel;
 
+        private readonly VisualElement _confirmOverlay;
+        private readonly Label _confirmLabel;
+        private readonly Button _confirmNoButton;
+        private readonly Button _confirmYesButton;
+
         private readonly VisualElement _resultOverlay;
         private readonly Label _resultSummaryLabel;
         private readonly Label _resultSaveStatusLabel;
         private readonly Button _resultRetrySaveButton;
+        private readonly Button _resumeButton;
+        private readonly Button _pauseSaveButton;
         private readonly Button _replayButton;
         private readonly Button _resultTitleButton;
 
+        private bool _canContinue;
         private int _lastRunId = -1;
         private ScreenState _lastScreen = (ScreenState)(-1);
 
@@ -291,7 +301,8 @@ namespace Game.Unity
             titleCard.Add(h1);
             titleCard.Add(sub);
 
-            _continueButton = MakeActionButton("つづきから（オフライン精算）", 420, 56, () => _dispatch(Intent.ContinueSave()));
+            // 読めないセーブがある間は、同じ場所のボタンが読み直しになる
+            _continueButton = MakeActionButton(ContinueText, 420, 56, () => _dispatch(_canContinue ? Intent.ContinueSave() : Intent.RereadSave()));
             _continueButton.style.marginBottom = 14;
             _startNewButton = MakeActionButton("はじめる", 420, 56, () => _dispatch(Intent.StartNew()));
             _startNewButton.style.marginBottom = 14;
@@ -345,23 +356,48 @@ namespace Game.Unity
             _pauseSummaryLabel.style.marginBottom = 20;
             pauseCard.Add(_pauseSummaryLabel);
 
-            var resumeBtn = MakeActionButton("再開 (Esc)", 360, 50, () => _dispatch(Intent.Resume()));
-            resumeBtn.style.marginBottom = 10;
-            var pauseSaveBtn = MakeActionButton("今すぐセーブ (K)", 360, 48, () => _dispatch(Intent.ManualSave()));
-            pauseSaveBtn.style.marginBottom = 10;
+            _resumeButton = MakeActionButton("再開 (Esc)", 360, 50, () => _dispatch(Intent.Resume()));
+            _resumeButton.style.marginBottom = 10;
+            _pauseSaveButton = MakeActionButton("今すぐセーブ (K)", 360, 48, () => _dispatch(Intent.ManualSave()));
+            _pauseSaveButton.style.marginBottom = 10;
             var saveTitleBtn = MakeActionButton("保存してタイトルへ", 360, 48, () => _dispatch(Intent.SaveAndReturnToTitle()));
             saveTitleBtn.style.marginBottom = 10;
             var discardTitleBtn = MakeActionButton("保存せずタイトルへ", 360, 44, () => _dispatch(Intent.ReturnToTitle()));
             discardTitleBtn.style.marginBottom = 12;
 
-            pauseCard.Add(resumeBtn);
-            pauseCard.Add(pauseSaveBtn);
+            pauseCard.Add(_resumeButton);
+            pauseCard.Add(_pauseSaveButton);
             pauseCard.Add(saveTitleBtn);
             pauseCard.Add(discardTitleBtn);
 
             _pauseStatusLabel = MakeLabel("", 16, _warn);
             _pauseStatusLabel.style.whiteSpace = WhiteSpace.Normal;
             pauseCard.Add(_pauseStatusLabel);
+
+            // ===== 上書きの確認オーバーレイ =====
+            _confirmOverlay = MakeOverlay(root);
+            var confirmCard = MakeModalCard(860);
+            _confirmOverlay.Add(confirmCard);
+
+            var confirmTitle = MakeLabel("上書きの確認", 36, _warn, FontStyle.Bold);
+            confirmTitle.style.marginBottom = 18;
+            confirmCard.Add(confirmTitle);
+
+            _confirmLabel = MakeLabel("", 20, _textLight);
+            _confirmLabel.style.whiteSpace = WhiteSpace.Normal;
+            _confirmLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _confirmLabel.style.marginBottom = 26;
+            confirmCard.Add(_confirmLabel);
+
+            var confirmRow = new VisualElement();
+            confirmRow.style.flexDirection = FlexDirection.Row;
+            confirmCard.Add(confirmRow);
+            _confirmNoButton = MakeActionButton("やめる (Space / Enter / Esc)", 400, 56, () => _dispatch(Intent.ConfirmNo()));
+            _confirmNoButton.style.marginRight = 24;
+            SetCardBorder(_confirmNoButton, _accent);
+            _confirmYesButton = MakeActionButton("上書きする (Y)", 300, 56, () => _dispatch(Intent.ConfirmYes()));
+            confirmRow.Add(_confirmNoButton);
+            confirmRow.Add(_confirmYesButton);
 
             // ===== 結果オーバーレイ =====
             _resultOverlay = MakeOverlay(root);
@@ -402,6 +438,17 @@ namespace Game.Unity
         public string BannerText => _bannerLabel.text;
         public string StatusText => _statusLabel.text;
         public string ResultSummaryText => _resultSummaryLabel.text;
+        /// <summary>結果画面の保存状態欄に見えている文。隠れていれば空。</summary>
+        public string ResultSaveText => _resultSaveStatusLabel.resolvedStyle.display == DisplayStyle.None ? "" : _resultSaveStatusLabel.text;
+        public Button ResultSaveButton => _resultRetrySaveButton;
+        public Button ResumeButton => _resumeButton;
+        public Button PauseSaveButton => _pauseSaveButton;
+        public string TitleNoticeText => _titleNoticeLabel.text;
+        public string ConfirmText => _confirmLabel.text;
+        public Button TitlePrimaryButton => _continueButton;
+        public Button StartNewButton => _startNewButton;
+        public Button ConfirmNoButton => _confirmNoButton;
+        public Button ConfirmYesButton => _confirmYesButton;
 
         public void Render(IncrementalFlow flow)
         {
@@ -419,10 +466,29 @@ namespace Game.Unity
             _pauseOverlay.style.display = screen == ScreenState.Paused ? DisplayStyle.Flex : DisplayStyle.None;
             _resultOverlay.style.display = screen == ScreenState.Result ? DisplayStyle.Flex : DisplayStyle.None;
 
+            _confirmOverlay.style.display = screen == ScreenState.Confirm ? DisplayStyle.Flex : DisplayStyle.None;
+
+            if (screen == ScreenState.Confirm)
+            {
+                _confirmLabel.text = flow.ConfirmQuestion;
+                _confirmNoButton.SetEnabled(flow.IsInputReady);
+                _confirmYesButton.SetEnabled(flow.IsInputReady);
+            }
+
             if (screen == ScreenState.Title)
             {
-                _continueButton.style.display = flow.CanContinue ? DisplayStyle.Flex : DisplayStyle.None;
-                _startNewButton.text = flow.CanContinue ? "さいしょから（上書き）" : "はじめる";
+                _canContinue = flow.CanContinue;
+                _continueButton.style.display = flow.CanContinue || flow.CanReread ? DisplayStyle.Flex : DisplayStyle.None;
+                _continueButton.text = flow.CanContinue ? ContinueText : "セーブを読み直す";
+                _continueButton.SetEnabled(flow.IsInputReady);
+                _startNewButton.text = flow.SaveStatus switch
+                {
+                    SaveSlotStatus.Missing => "はじめる",
+                    SaveSlotStatus.Valid => "さいしょから（上書き）",
+                    SaveSlotStatus.IoFailed => "保存を保留してはじめる",
+                    _ => "さいしょから（作り直し）",
+                };
+                _startNewButton.SetEnabled(flow.IsInputReady);
                 _titleNoticeLabel.text = !string.IsNullOrEmpty(flow.StatusMessage) ? flow.StatusMessage : flow.SaveStatusDetail;
             }
 
@@ -468,6 +534,7 @@ namespace Game.Unity
             _statusLabel.text = string.IsNullOrEmpty(flow.StatusMessage)
                 ? "Space / クリックで生産、1〜5 で施設、Q〜G で強化を購入できます。"
                 : flow.StatusMessage;
+            _statusLabel.text = WithHold(flow, _statusLabel.text);
 
             for (var i = 0; i < IncrementalConfig.FacilityCount; i++)
             {
@@ -523,7 +590,7 @@ namespace Game.Unity
             {
                 var onlineSec = game.OnlineTicks / IncrementalConfig.TickRate;
                 _pauseSummaryLabel.text = $"累計: {DecimalMath.FormatShort(game.TotalProduced)} / {DecimalMath.FormatShort(game.Rules.GoalAmount)}  |  オンライン {Texts.FormatDuration(onlineSec)} / オフライン {Texts.FormatDuration(game.OfflineSeconds)}";
-                _pauseStatusLabel.text = flow.StatusMessage;
+                _pauseStatusLabel.text = WithHold(flow, flow.StatusMessage);
             }
 
             if (screen == ScreenState.Result)
@@ -534,9 +601,8 @@ namespace Game.Unity
                 var unsaved = !flow.IsResultSaved;
                 _resultSaveStatusLabel.style.display = unsaved ? DisplayStyle.Flex : DisplayStyle.None;
                 _resultRetrySaveButton.style.display = unsaved ? DisplayStyle.Flex : DisplayStyle.None;
-                _resultSaveStatusLabel.text = unsaved
-                    ? (string.IsNullOrEmpty(flow.StatusMessage) ? "クリア状態の保存が未完了です。" : flow.StatusMessage)
-                    : "";
+                _resultRetrySaveButton.SetEnabled(flow.IsManualSaveReady);
+                _resultSaveStatusLabel.text = flow.ResultSaveNotice;
                 var onlineSec = game.OnlineTicks / IncrementalConfig.TickRate;
                 var totalSec = onlineSec + game.OfflineSeconds;
                 _resultSummaryLabel.text =
@@ -546,6 +612,9 @@ namespace Game.Unity
                     $"所持施設: {game.TotalFacilitiesOwned()} 基  |  購入強化: {game.TotalUpgradesPurchased()} / {IncrementalConfig.UpgradeCount}";
             }
         }
+
+        private static string WithHold(IncrementalFlow flow, string text) =>
+            flow.SaveHoldNotice.Length == 0 ? text : text.Length == 0 ? flow.SaveHoldNotice : text + "\n" + flow.SaveHoldNotice;
 
         private static Label MakeLabel(string text, int fontSize, Color color, FontStyle style = FontStyle.Normal)
         {

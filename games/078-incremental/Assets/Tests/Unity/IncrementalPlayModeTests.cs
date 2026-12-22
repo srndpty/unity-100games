@@ -221,6 +221,247 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Game!.TotalClicks, Is.EqualTo(0));
         }
 
+        /// <summary>読めないセーブがあるときの Space は読み直しで、押し続け・連打でも新規開始や続きからに当たらない。</summary>
+        [UnityTest]
+        public IEnumerator UnreadableSaveIsRereadBySpaceAndNeverOverwritten()
+        {
+            var original = ProgressedSave();
+            var store = new MemorySaveStore { Content = original, ReadFailure = "他のプロセスが使用中です" };
+            WorkshopGame.SetOverridesForTests(null, store, new FakeClock(BaseUtc + 100));
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            yield return WaitForHud(game);
+            Assert.That(game.Hud!.TitlePrimaryButton.text, Is.EqualTo("セーブを読み直す"));
+            Assert.That(game.Hud.TitleNoticeText, Does.Contain("使用中"));
+
+            yield return _keyboard!.Tap(Key.Space);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Title));
+
+            // 読めるようになってから押し続けても、読み直すだけ
+            store.ReadFailure = null;
+            _keyboard.Hold(Key.Space);
+            yield return new WaitForSecondsRealtime(1.2f);
+            _keyboard.Hold();
+            yield return null;
+            Assert.That((game.Flow.Screen, game.Flow.FoundSave), Is.EqualTo((ScreenState.Title, true)));
+            Assert.That(game.Hud.TitlePrimaryButton.text, Does.Contain("つづきから"));
+            Assert.That((store.Content, store.Writes), Is.EqualTo((original, 0)));
+
+            yield return _keyboard.Tap(Key.Space);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Playing));
+            Assert.That(game.Flow.LastOfflineResult!.Value.Produced, Is.EqualTo(100m));
+        }
+
+        /// <summary>「さいしょから」は確かめる。Space・Enter・Esc はやめる側、Y とボタンだけが上書きする。</summary>
+        [UnityTest]
+        public IEnumerator StartNewOverAnExistingSaveAsksFirst()
+        {
+            var original = ProgressedSave();
+            var store = new MemorySaveStore { Content = original };
+            WorkshopGame.SetOverridesForTests(null, store, new FakeClock(BaseUtc + 100));
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            yield return WaitForHud(game);
+            foreach (var key in new[] { Key.Space, Key.Enter, Key.Escape })
+            {
+                Submit(game.Hud!.StartNewButton);
+                Submit(game.Hud.ConfirmYesButton);
+                yield return _keyboard!.Tap(Key.Y);
+                Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Confirm), "開いた直後の決定は捨てる");
+                Assert.That(game.Hud.ConfirmText, Does.Contain("失われます"));
+                yield return new WaitForSecondsRealtime(1.2f);
+                yield return _keyboard.Tap(key);
+                Assert.That((game.Flow.Screen, store.Content, store.Writes), Is.EqualTo((ScreenState.Title, original, 0)));
+                yield return new WaitForSecondsRealtime(1.2f);
+            }
+
+            Submit(game.Hud!.StartNewButton);
+            yield return new WaitForSecondsRealtime(1.2f);
+            Submit(game.Hud.ConfirmYesButton);
+            Assert.That((game.Flow.Screen, store.Writes), Is.EqualTo((ScreenState.Playing, 1)));
+            Assert.That(game.Flow.Game!.TotalProduced, Is.EqualTo(0m));
+        }
+
+        /// <summary>保留のまま遊んでいる間は理由を出し続け、フォーカス喪失では確認を開かない。</summary>
+        [UnityTest]
+        public IEnumerator HeldSaveIsShownAndFocusLossDoesNotOpenTheConfirm()
+        {
+            var original = ProgressedSave();
+            var store = new MemorySaveStore { Content = original, ReadFailure = "他のプロセスが使用中です" };
+            WorkshopGame.SetOverridesForTests(null, store, new FakeClock(BaseUtc + 100));
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            yield return WaitForHud(game);
+            Submit(game.Hud!.StartNewButton);
+            store.ReadFailure = null;
+            game.NotifyFocusForTest(false);
+            game.NotifyFocusForTest(true);
+            yield return null;
+            Assert.That((game.Flow.Screen, store.Content), Is.EqualTo((ScreenState.Playing, original)));
+            Assert.That(game.Hud.StatusText, Does.Contain("保存を保留中"));
+            yield return _keyboard!.Tap(Key.K);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return _keyboard.Tap(Key.Y);
+            Assert.That((game.Flow.Screen, store.Writes), Is.EqualTo((ScreenState.Playing, 1)));
+            Assert.That(game.Hud.StatusText, Does.Not.Contain("保存を保留中"));
+        }
+
+        /// <summary>
+        /// 結果画面の保存状態欄は、保留の理由と次の操作を出す。直前の購入・購入の失敗の文は出さない。
+        /// 確認をやめても理由が残り、上書きできたら消える。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ResultShowsWhyTheSaveIsHeld([Values(true, false)] bool bought)
+        {
+            var config = IncrementalConfig.CreateDefault();
+            config.GoalAmount = 20m;
+            var original = IncrementalSaveCodec.Encode(new IncrementalGame(config, BaseUtc));
+            var store = new MemorySaveStore { Content = original, ReadFailure = "他のプロセスが使用中です" };
+            yield return LoadWithGoal20(store);
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            Submit(game.Hud!.StartNewButton);
+            Click(game, bought ? 15 : 14);
+            yield return _keyboard!.Tap(Key.Digit1);
+            Assert.That(game.Hud.StatusText, Does.Contain(bought ? "購入しました" : "足りません"));
+            Click(game, bought ? 5 : 6);
+            yield return null;
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Result));
+            Assert.That(game.Hud.ResultSaveText, Does.Contain("保存を保留中").And.Contain("読めません").And.Contain("K で"));
+            Assert.That(game.Hud.ResultSaveText, Does.Not.Contain("購入").And.Not.Contain("足りません"));
+
+            // 復旧した後の K は確認を開く。やめると、今の理由に替わる
+            store.ReadFailure = null;
+            yield return PassGuard(game);
+            yield return _keyboard.Tap(Key.K);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            yield return PassGuard(game);
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Result));
+            Assert.That(game.Hud.ResultSaveText, Does.Contain("別のセーブが見つかりました").And.Contain("K で"));
+            Assert.That(game.Hud.ResultSaveText, Does.Not.Contain("購入").And.Not.Contain("使用中"));
+
+            yield return PassGuard(game);
+            Submit(game.Hud.ResultSaveButton);
+            yield return PassGuard(game);
+            yield return _keyboard.Tap(Key.Y);
+            yield return null;
+            Assert.That((game.Flow.Screen, game.Flow.IsResultSaved, store.Writes), Is.EqualTo((ScreenState.Result, true, 1)));
+            Assert.That(game.Hud.ResultSaveText, Is.Empty);
+        }
+
+        /// <summary>古い「セーブしました」は出さず、今の失敗の理由だけを出す。やり直しが通れば消える。</summary>
+        [UnityTest]
+        public IEnumerator ResultShowsTheCurrentSaveFailureOnly()
+        {
+            var store = new MemorySaveStore();
+            yield return LoadWithGoal20(store);
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            Submit(game.Hud!.StartNewButton);
+            Click(game, 10);
+            yield return _keyboard!.Tap(Key.K);
+            Assert.That(game.Hud.StatusText, Does.Contain("セーブしました"));
+            store.WriteFailure = "ディスクがいっぱいです";
+            Click(game, 10);
+            yield return null;
+            Assert.That(game.Hud.ResultSaveText, Does.Contain("ディスクがいっぱいです").And.Contain("K で"));
+            Assert.That(game.Hud.ResultSaveText, Does.Not.Contain("セーブしました"));
+
+            store.WriteFailure = "書き込み権限がありません";
+            yield return PassGuard(game);
+            yield return _keyboard.Tap(Key.K);
+            Assert.That(game.Hud.ResultSaveText, Does.Contain("権限がありません").And.Not.Contain("ディスク"));
+            store.WriteFailure = null;
+            Submit(game.Hud.ResultSaveButton);
+            yield return null;
+            Assert.That((game.Flow.IsResultSaved, game.Hud.ResultSaveText), Is.EqualTo((true, "")));
+        }
+
+        /// <summary>確認を閉じた直後の Esc・K の連打とボタンの 2 度押しは、下の画面を動かさない。</summary>
+        [UnityTest]
+        public IEnumerator MashingAfterTheConfirmClosesDoesNothing([Values(true, false)] bool paused)
+        {
+            var store = new MemorySaveStore { Content = ProgressedSave(), ReadFailure = "他のプロセスが使用中です" };
+            WorkshopGame.SetOverridesForTests(null, store, new FakeClock(BaseUtc));
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            yield return WaitForHud(game);
+            Submit(game.Hud!.StartNewButton);
+            store.ReadFailure = null;
+            if (paused) { yield return _keyboard!.Tap(Key.Escape); }
+            var under = game.Flow.Screen;
+            foreach (var mash in new[] { Key.Escape, Key.K, Key.None })
+            {
+                yield return PassGuard(game);
+                yield return _keyboard!.Tap(Key.K);
+                Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+                yield return PassGuard(game);
+                if (mash == Key.None)
+                {
+                    Submit(game.Hud.ConfirmNoButton);
+                    Submit(game.Hud.PauseSaveButton);
+                    Submit(game.Hud.ResumeButton);
+                }
+                else
+                {
+                    yield return _keyboard.Tap(Key.Escape);
+                    for (var i = 0; i < 3; i++)
+                    {
+                        Assert.That(game.Flow.Screen, Is.EqualTo(under), $"{mash} {i}");
+                        yield return _keyboard.Tap(mash);
+                    }
+                }
+
+                Assert.That(game.Flow.Screen, Is.EqualTo(under), mash.ToString());
+            }
+
+            Assert.That(store.Writes, Is.Zero);
+            yield return PassGuard(game);
+            yield return _keyboard!.Tap(Key.Escape);
+            Assert.That(game.Flow.Screen, Is.EqualTo(paused ? ScreenState.Playing : ScreenState.Paused));
+        }
+
+        private IEnumerator LoadWithGoal20(MemorySaveStore store)
+        {
+            _tempSettings = ScriptableObject.CreateInstance<IncrementalSettings>();
+            _tempSettings.ResetToDefault();
+            _tempSettings.GoalAmount = "20";
+            WorkshopGame.SetOverridesForTests(_tempSettings, store, new FakeClock(BaseUtc));
+            yield return LoadScene();
+            yield return WaitForHud(Object.FindAnyObjectByType<WorkshopGame>()!);
+        }
+
+        private static void Click(WorkshopGame game, int times)
+        {
+            for (var i = 0; i < times; i++) { Assert.That(game.Dispatch(Intent.ClickProduce()), Is.True); }
+        }
+
+        private static IEnumerator PassGuard(WorkshopGame game)
+        {
+            game.Flow.StepFixedTicks(IncrementalConfig.TickRate);
+            yield return null;
+        }
+
+        private static void Submit(UnityEngine.UIElements.Button button)
+        {
+            using var submit = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled();
+            submit.target = button;
+            button.SendEvent(submit);
+        }
+
+        private static string ProgressedSave()
+        {
+            var game = new IncrementalGame(IncrementalConfig.CreateDefault(), BaseUtc);
+            for (var i = 0; i < 40; i++)
+            {
+                game.Click(out _);
+                if (i == 14) { game.BuyFacility(0); }
+            }
+
+            return IncrementalSaveCodec.Encode(game);
+        }
+
         private static IEnumerator LoadScene()
         {
             var op = SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Single);

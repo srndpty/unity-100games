@@ -15,6 +15,12 @@ namespace Game.Core
         public const string Kind = "incremental";
         public const int Version = 1;
 
+        /// <summary>
+        /// ファイルの大きさの上限（バイト）。項目の数と数の書き方が 1 通りに決まっているので、読めるセーブは最長でも 400 文字に届かない。
+        /// 改行を CRLF・文字コードを UTF-32 にしても収まる。超えるファイルは読まずに「読めない」とする。
+        /// </summary>
+        public const int MaxFileBytes = 4 * 1024;
+
         public static string Encode(IncrementalGame game)
         {
             if (game == null) { throw new ArgumentNullException(nameof(game)); }

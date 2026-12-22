@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Game.Unity
 {
     /// <summary>
-    /// 証跡撮影台本。FakeClock と MemorySaveStore で決定論的に進行し、各場面の成立を検証してから 9 枚を撮影する。
+    /// 証跡撮影台本。FakeClock と MemorySaveStore で決定論的に進行し、各場面の成立を検証してから 15 枚を撮影する。
     /// </summary>
     public sealed class WorkshopCaptureScenario : MonoBehaviour, ICaptureScenario
     {
@@ -100,6 +100,69 @@ namespace Game.Unity
 
             // 9. 目標到達（結果画面）
             Ensure(game.Dispatch(Intent.Resume()) && game.Flow.Screen == ScreenState.Playing, "09-result: 再開に失敗しました。");
+            PlayToGoal(game, clock);
+            Ensure(game.Flow.Screen == ScreenState.Result && game.Flow.Game != null && game.Flow.Game.IsGoalReached, "09-result: 目標到達・結果画面に到達していません。");
+            game.Flow.StepFixedTicks(IncrementalConfig.TickRate);
+            game.RenderAll(0f, deterministic: true);
+            await capture.ShootAsync("09-result", "目標生産量到達の結果画面");
+            await ShootSaveProtectionAsync(capture, game);
+        }
+
+        /// <summary>既存のセーブの守り。別の保存領域で、読めない → 保留 → 復旧 → 確認 → 精算の失敗を順に撮る。</summary>
+        private static async Awaitable ShootSaveProtectionAsync(CaptureContext capture, WorkshopGame game)
+        {
+            var saved = new IncrementalGame(game.Settings.ToConfig(), BaseUtc);
+            for (var i = 0; i < 40; i++)
+            {
+                saved.Click(out _);
+                if (i == 14) { Ensure(saved.BuyFacility(0) == RefusalReason.None, "10-unreadable: 用意したセーブの施設を買えませんでした。"); }
+            }
+
+            var original = IncrementalSaveCodec.Encode(saved);
+            var store = new MemorySaveStore { Content = original, ReadFailure = "別のプロセスが使用中です" };
+            var clock = new FakeClock(BaseUtc + 600);
+            game.Reinitialize(store, clock);
+            Ensure(game.Flow.CanReread && game.Flow.DefaultTitleIntent.Kind == IntentKind.RereadSave, "10-unreadable: 読み直しの案内になっていません。");
+            await capture.ShootAsync("10-unreadable", "セーブを読めないタイトル（既定は読み直し）");
+
+            Ensure(game.Dispatch(Intent.StartNew()), "11-held: 保留のまま始められませんでした。");
+            for (var i = 0; i < 20; i++) { Ensure(game.Dispatch(Intent.ClickProduce()), "11-held: クリックが拒否されました。"); }
+            Ensure(!game.Dispatch(Intent.ManualSave()) && game.Flow.SaveHoldNotice.Length > 0 && store.Writes == 0, "11-held: 保存を保留していません。");
+            await capture.ShootAsync("11-held", "読めない間は保存を保留（手動の保存も書かない）");
+
+            store.ReadFailure = null;
+            Ensure(!game.Dispatch(Intent.ManualSave()) && game.Flow.Screen == ScreenState.Confirm && game.Flow.FoundSave, "12-overwrite: 確認が開きませんでした。");
+            Settle(game);
+            await capture.ShootAsync("12-overwrite", "復旧したセーブの上書きを確かめる（初めは「やめる」）");
+
+            Ensure(game.Dispatch(Intent.ConfirmNo()), "13-start-new: 確認をやめられませんでした。");
+            Settle(game);
+            Ensure(game.Dispatch(Intent.Pause()), "13-start-new: 一時停止できませんでした。");
+            Ensure(game.Dispatch(Intent.ReturnToTitle()) && game.Dispatch(Intent.StartNew()) && game.Flow.Confirming == ConfirmKind.StartNew, "13-start-new: 新規開始の確認が開きませんでした。");
+            Settle(game);
+            await capture.ShootAsync("13-start-new", "「さいしょから」の確認");
+
+            Ensure(game.Dispatch(Intent.ConfirmNo()), "14-settle-failed: 確認をやめられませんでした。");
+            Settle(game);
+            store.WriteFailure = "ディスクの空き容量が足りません";
+            Ensure(!game.Dispatch(Intent.ContinueSave()) && game.Flow.Screen == ScreenState.Title && game.Flow.FoundSave && store.Content == original, "14-settle-failed: 精算の失敗で止まっていません。");
+            await capture.ShootAsync("14-settle-failed", "オフライン精算を保存できず、始めずに留まる");
+
+            // 購入の文を残したまま、保留中に目標へ届いた結果画面
+            store.WriteFailure = null;
+            store.ReadFailure = "別のプロセスが使用中です";
+            game.Reinitialize(store, clock);
+            Ensure(game.Dispatch(Intent.StartNew()), "15-result-held: 保留のまま始められませんでした。");
+            PlayToGoal(game, clock);
+            Ensure(game.Flow.Screen == ScreenState.Result && !game.Flow.IsResultSaved && game.Flow.StatusMessage.Contains("購入"), "15-result-held: 購入の文が残ったまま、保留中に目標へ届いていません。");
+            Ensure(store.Content == original, "15-result-held: 守っているセーブが変わりました。");
+            Settle(game);
+            await capture.ShootAsync("15-result-held", "保存を保留したまま目標に届いた結果画面");
+        }
+
+        /// <summary>操縦役で、目標に届くか上限まで進める。</summary>
+        private static void PlayToGoal(WorkshopGame game, FakeClock clock)
+        {
             var guard = 0;
             while (game.Flow.Screen == ScreenState.Playing && guard < Playability.MaxVerificationTicks)
             {
@@ -117,11 +180,13 @@ namespace Game.Unity
                 guard++;
                 if (guard % IncrementalConfig.TickRate == 0) { clock.Advance(1); }
             }
+        }
 
-            Ensure(game.Flow.Screen == ScreenState.Result && game.Flow.Game != null && game.Flow.Game.IsGoalReached, "09-result: 目標到達・結果画面に到達していません。");
+        /// <summary>画面が替わった直後の受付停止を過ごす。</summary>
+        private static void Settle(WorkshopGame game)
+        {
             game.Flow.StepFixedTicks(IncrementalConfig.TickRate);
             game.RenderAll(0f, deterministic: true);
-            await capture.ShootAsync("09-result", "目標生産量到達の結果画面");
         }
 
         private static void Ensure(bool condition, string message)

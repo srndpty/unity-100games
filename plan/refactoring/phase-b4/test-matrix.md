@@ -127,9 +127,9 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 |---|---|---|---|---|---|---|---|---|---|
 | 保存して再起動で戻る | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | 壊れたデータの拒否 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 起動時の読み込み失敗を知らせる | ○ | △ | × | ○ | ○ | ○ | △ | × | × |
-| 読み込み失敗の後に上書きしない | ○ | × | × | ○ | ○ | ○ | ○ | × | × |
-| 壊れたデータを確認なしに上書きしない | ○ | × | × | ○ | ○ | ○ | × | × | × |
+| 起動時の読み込み失敗を知らせる | ○ | ○ | × | ○ | ○ | ○ | △ | × | × |
+| 読み込み失敗の後に上書きしない | ○ | ○ | × | ○ | ○ | ○ | ○ | × | × |
+| 壊れたデータを確認なしに上書きしない | ○ | ○ | × | ○ | ○ | ○ | × | × | × |
 | 復旧の後に 1 回だけ合算する | — | — | — | — | — | ○ | ○ | × | × |
 | 書き込み失敗で進行を捨てない | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | 失敗の後に再試行して保存できる | ○ | ○ | 094 ○・ほか × | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -144,6 +144,29 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 061・064・078 には、050 と同じ次の場面を足す：読めないときに「はじめから」を選んでも、確認の前にファイルが変わらない／確認の間・操作説明の間・上書きの失敗の後に復旧しても、次の「はじめから」が確かめる／復旧したセーブで始めた後は確認が残らない。
 
 096〜100 には、書けない理由と未保存の数が結果画面とタイトルの両方に 1 回ずつ出ることと、つくりなおし（T7 の各場面）を足す。
+
+### 078（B-4.3b）
+
+| 場面 | テスト |
+|---|---|
+| F01 の再現（修正前に 4 件とも失敗） | `OverwriteRegressionTests` |
+| 起動時の 4 状態と既定の操作 | `Launch_ReportsTheSaveAndNeverDefaultsToOverwriting` |
+| ロック中・解除後の新規開始、消失・復旧・後発 | `StartWhileLocked_…`、`StartNew_AsksBeforeReplacingAnything`（9 通り） |
+| プレイ中の復旧、保存してタイトルへ、結果画面 | `SaveRecoveredDuringPlay_…`、`SaveAndReturnToTitle_AsksWhenHeld`、`ResultWhileHeld_…` |
+| 確認中の差し替え | `SaveReplacedWhileConfirming_IsNotOverwritten`（11 通り） |
+| 精算の読み込み失敗・書き込み失敗・5 回失敗の後の成功・直後の再起動 | `Continue_ReadFailureStaysAndLaterSettlesOnce`、`SettlementFailures_ThenSuccessPaysExactlyOnce` |
+| 精算に失敗した後の新規開始 | `AfterFailedSettlement_StartNewStillAsks` |
+| 精算・引き継ぎの直前の差し替え（画面・進行・`FoundSave`・読み書きの回数・次の新規開始と再試行） | `FoundSaveReplacedDuringSettlement_…`・`…DuringTakeover_…`（5 通り） |
+| 精算不要の引き継ぎを書けない | `FoundSaveThatCannotBeTakenOver_StaysFound` |
+| 結果画面の保存状態欄 | `ResultSaveNotice_FollowsTheLastSaveOnly`、PlayMode 3 件 |
+| 書けたのに失敗と返る・例外になる | `WriteThatLandedButReportedFailure_IsNotPaidTwice` |
+| 巻き戻り・同一時刻・上限ちょうど・上限超え・約 95 年 | `FoundSave_KeepsTheTimeRules`、`ContinueWithoutSettlementNeedsNoWrite` |
+| 連打・連続クリック・長押し | `MashingNeverOverwrites`、`ClosingTheConfirmDoesNotLeakToThePauseMenu`、`AfterTheConfirmCloses_ChoicesAreDroppedForAWhile`（7 通り × 13 操作）、`ReachingTheGoalAfterTheConfirm_…`、PlayMode 5 件 |
+| 実ファイル（ロック・復旧・精算・再起動・差し替え） | `RealFile_LockRecoverSettleAndRestart` |
+| 最大のセーブ | `SaveSizeTests` |
+| 参照モデル | `SaveModelTests`。1,000 シード × 60 操作（全件は 20,000） |
+
+モデルは、生産・価格・経過・時刻・自動保存の周期・見たセーブの扱いを規則から書き直したもので、製品の状態を読まない。毎操作、画面・セーブの状態・進行の全ての値・ファイルの中身・精算した量を比べる。変異 41 通りを全て検出した（初めは「保存済みの結果画面で保存し直して失敗」と「受付停止の種類を消さない」を見逃し、確認を足した）。
 
 ### 045・046・050（B-4.1b で追加した）
 
