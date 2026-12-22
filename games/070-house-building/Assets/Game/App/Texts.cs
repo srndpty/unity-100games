@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Game.Core;
+using SaveText;
 
 namespace Game.App
 {
@@ -208,6 +209,58 @@ namespace Game.App
             if (missing.Count == 0) { return head + "家具は揃っていますが、その部屋が壁で囲まれていません（赤い床）"; }
             return head + $"いちばん揃っている部屋に足りないもの：{PartList(missing)}" + (best.Closed ? "" : "（その部屋は壁で囲まれていません）");
         }
+
+        // ---- セーブ ----
+
+        /// <summary>家の見分け（「ひとり暮らし・使った額 160 円・家具 3」）。</summary>
+        public static string House(Builder b)
+        {
+            if (b == null) { throw new ArgumentNullException(nameof(b)); }
+            return $"{b.Brief.Name}・使った額 {Yen(b.Spent)}・家具 {b.House.Pieces.Count}";
+        }
+
+        /// <summary>失敗の理由として画面に出す最大の文字数。</summary>
+        public const int MaxReason = 160;
+
+        /// <summary>OS などから届く理由を、行を画面の外へ押し出さない長さに切る。</summary>
+        private static string Short(string reason) => reason.Length <= MaxReason ? reason : reason.Substring(0, MaxReason) + "…";
+
+        /// <summary>一時停止：書き込みに失敗した。</summary>
+        public static string SaveFailed(string reason) => $"保存に失敗しました：{Short(reason)}";
+
+        /// <summary>タイトル：続きから始められない理由と、そのセーブがこの後どうなるか。</summary>
+        public static string CannotRead(ExistingSave existing, string reason) => existing switch
+        {
+            ExistingSave.Unreadable => $"セーブを読めません：{Short(reason)}\n「続きから」で読み直します。セーブは元のまま残っています。",
+            ExistingSave.Rejected => $"セーブを読めません：{Short(reason)}\nセーブは元のまま残っています。新しい家を保存するときに、上書きするか確かめます。",
+            _ => $"{reason}。\n新しい家を保存するときに、もう一度確かめます。",
+        };
+
+        /// <summary>タイトル：「無い・読めない」と見せたセーブが読めた。</summary>
+        public static string FoundOnTitle(Builder saved) => $"セーブが見つかりました（{House(saved)}）。「続きから」で始められます。";
+
+        /// <summary>一時停止：既存のセーブを読めないので書かなかった。</summary>
+        public static string SaveBlocked(string reason) => $"保存していません。今あるセーブを読めないので、上書きを止めました：{Short(reason)}\nもう一度保存を選ぶと読み直します。建てた家はこのまま続けられます。";
+
+        /// <summary>一時停止：確かめている間に、上書きする相手が変わった。</summary>
+        public static string SaveChanged(ExistingSave now) =>
+            (now == ExistingSave.Valid ? "保存していません。確かめている間に、別のセーブが見つかりました。" : "保存していません。確かめている間に、セーブが変わりました。") +
+            "\nもう一度保存を選ぶと、改めて確かめます。";
+
+        /// <summary>上書きの確認：失う物と保存する物。</summary>
+        public static string OverwriteQuestion(ExistingSave existing, string reason, Builder? saved, Builder current)
+        {
+            var (what, lost, after) = existing switch
+            {
+                ExistingSave.Valid => ("今の家とは別のセーブがあります。", House(saved!), "上書きすると、元のセーブには戻せません。"),
+                ExistingSave.Rejected => ($"今あるセーブは読めません：{Short(reason)}", "読めないセーブ", "上書きすると、元のセーブには戻せません。"),
+                _ => ($"{reason}。", "見つからなくなったセーブの置き場所", "後で元のセーブを戻すと、ここで保存した家と入れ替わります。"),
+            };
+            return $"{what}\n失うもの：{lost}\n保存するもの：{House(current)}\n{after}";
+        }
+
+        /// <summary>破棄の確認：失う物と、変わらない物。</summary>
+        public static string DiscardQuestion(Builder current) => $"保存していない変更があります。\n失うもの：{House(current)} の、保存していない変更\nセーブは変わりません。捨てた変更は元に戻せません。";
 
         public static string Yen(long amount) => amount.ToString("N0", CultureInfo.InvariantCulture) + " 円";
 

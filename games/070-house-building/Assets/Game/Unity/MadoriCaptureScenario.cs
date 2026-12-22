@@ -4,6 +4,7 @@ using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
 using IntGeometry;
+using SaveText;
 using UnityEngine;
 
 namespace Game.Unity
@@ -12,6 +13,7 @@ namespace Game.Unity
     /// <c>dev capture 070</c> の撮影台本。時間も乱数もない題材なので、同じビルドなら毎回同じ画像になる。保存先はメモリにする（遊ぶ人のセーブに触れない）。
     /// メニュー・札・ボタンは画面の点のクリック（人と同じ経路）、敷地の操作は操縦役（<see cref="Architect"/>、人と同じ意図だけを送る）で行い、
     /// ふたり暮らしの家を設計図どおりに建てて合格させる。途中でドラッグのプレビュー・扉の拒否・家具の回転・取り消し・保存を撮る。
+    /// 最後に、既存のセーブを読めない起動から、上書き・破棄の確認と復旧の案内を撮る。
     /// </summary>
     public sealed class MadoriCaptureScenario : MonoBehaviour, ICaptureScenario
     {
@@ -140,6 +142,38 @@ namespace Game.Unity
             await Click(() => game.Hud!.ButtonBounds(PickTarget.Submit), "「完成を申告」");
             if (flow.Screen != FlowScreen.Result || flow.LastEvaluation == null || !flow.LastEvaluation.Passed) { throw new InvalidOperationException("申告で合格しません"); }
             await Shoot("12_passed", "完成を申告して合格（要件ごとの結果と使った額）");
+
+            // 保存の守り：今のセーブ（11 で保存した家）を読めないことにして起動し直す
+            var store = (MemorySaveStore)game.Store;
+            var saved = store.Content;
+            store.ReadFailure = "他のプロセスが使用中のため、ファイルを開けません（撮影用の失敗）";
+            game.Reinitialize();
+            flow = game.Flow;
+            if (flow.Existing != ExistingSave.Unreadable) { throw new InvalidOperationException("読めないセーブになりません"); }
+            await Shoot("13_unreadable", "セーブを読めない起動（理由と、元のまま残っていること。新しく始めることはできる）");
+
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.Title, BuildFlow.TitleStart), "「はじめる」");
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.Briefs, 0), "ひとり暮らし");
+            pilot = new Architect(Blueprints.For(flow.Rules, 0));
+            while (!pilot.Done && pilot.Next < pilot.Total / 2) { pilot.Step(flow); }
+            if (pilot.Failures.Count > 0) { throw new InvalidOperationException(string.Join(" / ", pilot.Failures)); }
+            Key(InputKey.Back);
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave), "「保存する」");
+            if (flow.Screen != FlowScreen.Paused || !flow.SaveFailed || store.Content != saved) { throw new InvalidOperationException("読めないセーブを守っていません"); }
+            await Shoot("14_save_blocked", "読めないセーブには書かない（理由を出して一時停止に留まる。家はそのまま）");
+
+            store.ReadFailure = null;
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSaveAndTitle), "「保存してタイトルへ」");
+            if (flow.Screen != FlowScreen.OverwriteConfirm || store.Content != saved) { throw new InvalidOperationException("上書きを確かめません"); }
+            await Shoot("15_overwrite", "読めるようになったセーブは確かめてから上書きする（失うものと保存するもの、既定は「やめる」）");
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.OverwriteConfirm, BuildFlow.ConfirmCancel), "「やめる」");
+
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseTitle), "「保存せずにタイトルへ」");
+            if (flow.Screen != FlowScreen.DiscardConfirm) { throw new InvalidOperationException("破棄を確かめません"); }
+            await Shoot("16_discard", "保存していない変更を捨てるかの確認（既定は「やめる」）");
+            await Click(() => game.Hud!.MenuRowBounds(FlowScreen.DiscardConfirm, BuildFlow.ConfirmYes), "「捨ててタイトルへ」");
+            if (flow.Screen != FlowScreen.Title || !flow.FoundSave || store.Content != saved) { throw new InvalidOperationException("元のセーブが残っていません"); }
+            await Shoot("17_found", "読めるようになったセーブの案内（続きから始められる）");
         }
     }
 }

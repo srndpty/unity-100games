@@ -244,6 +244,9 @@ namespace Game.Unity.Tests
             yield return Press(Key.Escape);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
             yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseTitle));
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.DiscardConfirm), "保存していない家を捨てるか確かめる");
+            Assert.That(Visible("confirm") && Visible("side") && !Visible("pause"), Is.True);
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.DiscardConfirm, BuildFlow.ConfirmYes));
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That((View.Floors.Count, View.Furniture.Count, View.Edges.Count, View.Marks.Count), Is.EqualTo(startup));
             AssertStageMatches(_game.TitleView);
@@ -471,6 +474,119 @@ namespace Game.Unity.Tests
             yield return Frames(1);
             AssertStageMatches(B);
             AssertRequirementsMatch();
+        }
+
+        /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesTheIsolatedStore()
+        {
+            _store.Content = SavedHouse();
+            yield return LoadScene();
+            Assert.That(_game.Store, Is.SameAs(_store));
+            Assert.That(Flow.CanContinue, Is.True, "Awake の読み込みが差し替えた保存先に届く");
+            if (Application.isBatchMode)
+            {
+                MadoriGame.SetOverridesForTests(_settings, null);
+                yield return LoadScene();
+                Assert.That(_game.Store, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+            }
+
+            Assert.That(MadoriGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            Assert.That(MadoriGame.CreateStore(isolated: false), Is.TypeOf<FileSaveStore>());
+        }
+
+        /// <summary>読めないセーブ → 書かない → 復旧 → 確かめる → やめる → 上書き、を画面のクリックだけで通す。長い理由でも行が画面に残る。</summary>
+        [UnityTest]
+        public IEnumerator RecoveredSaveIsOverwrittenOnlyByChoosingYes()
+        {
+            _store.Content = SavedHouse();
+            _store.ReadFailure = LongReason;
+            yield return LoadScene();
+            AssertInsidePanel("title-box");
+            yield return StartBrief(0);
+            yield return PaintFloor(new Vec2i(2, 2), new Vec2i(5, 4));
+            yield return Press(Key.Escape);
+            var before = Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave);
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave));
+            Assert.That((Flow.Screen, Flow.SaveFailed, _store.Writes), Is.EqualTo((FlowScreen.Paused, true, 0)));
+            Assert.That(Hud.Root.Q<Label>("pause-note").text, Does.Contain("保存していません"));
+            Assert.That(Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave).y, Is.EqualTo(before.y).Within(0.5f), "案内が出ても行は動かない");
+            AssertInsidePanel("pause-box");
+
+            _store.ReadFailure = null;
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave));
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Assert.That(Visible("confirm") && !Visible("pause"), Is.True);
+            Assert.That(Hud.Root.Q<Label>("confirm-text").text, Is.EqualTo(Flow.ConfirmMessage));
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.OverwriteConfirm, BuildFlow.ConfirmCancel));
+            Assert.That((Flow.Screen, _store.Content), Is.EqualTo((FlowScreen.Paused, SavedHouse())));
+
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave));
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.OverwriteConfirm, BuildFlow.ConfirmYes));
+            Assert.That((Flow.Screen, _store.Writes), Is.EqualTo((FlowScreen.Paused, 1)));
+            Assert.That(Hud.Root.Q<Label>("pause-note").text, Is.EqualTo("保存しました"));
+            Assert.That(_store.Content, Is.EqualTo(HouseSaveCodec.Encode(B)));
+        }
+
+        /// <summary>同じ所のクリック・決定キーを続けても、確認を通り抜けない。「はい」は、開く前後のどの項目とも重ならない。</summary>
+        [UnityTest]
+        public IEnumerator RepeatedInputNeverPassesTheQuestion([Values(BuildFlow.PauseSave, BuildFlow.PauseSaveAndTitle, BuildFlow.PauseTitle)] int row)
+        {
+            _store.Content = "壊れたセーブ";
+            yield return LoadScene();
+            yield return StartBrief(0);
+            yield return PaintFloor(new Vec2i(2, 2), new Vec2i(5, 4));
+            yield return Press(Key.Escape);
+            var pausedRows = new List<Rect>();
+            for (var i = 0; i < BuildFlow.PauseCount; i++) { pausedRows.Add(Hud.MenuRowBounds(FlowScreen.Paused, i)); }
+            var point = _game.ScreenOfPanel(pausedRows[row].center)!.Value;
+            for (var i = 0; i < 5; i++)
+            {
+                yield return _mouse.Click(point);
+                Flow.FlushIntents();
+                yield return Frames(1);
+                Assert.That((Flow.Builder != null, _store.Writes), Is.EqualTo((true, 0)), $"{i + 1} 回目");
+            }
+
+            if (Flow.Screen == FlowScreen.Paused) { yield return ClickPanel(() => pausedRows[row]); }
+            Assert.That(Flow.Screen, Is.EqualTo(row == BuildFlow.PauseTitle ? FlowScreen.DiscardConfirm : FlowScreen.OverwriteConfirm));
+            var yes = Hud.MenuRowBounds(Flow.Screen, BuildFlow.ConfirmYes);
+            foreach (var r in pausedRows) { Assert.That(yes.Overlaps(r), Is.False, $"{yes} と {r}"); }
+            AssertInsidePanel("confirm-box");
+
+            // 決定キーの押しっぱなしは 1 回だけ、押し直しは「やめる」と「開く」の往復
+            for (var i = 0; i < 4; i++)
+            {
+                _keyboard.Hold(Key.Enter);
+                for (var f = 0; f < 20; f++) { yield return null; }
+                _keyboard.Hold();
+                yield return null;
+                Assert.That(Flow.Screen == FlowScreen.Paused, Is.EqualTo(i % 2 == 0), "押している間に 2 回進まない");
+                Assert.That((Flow.Builder != null, _store.Writes), Is.EqualTo((true, 0)));
+            }
+
+            yield return Press(Key.Escape);
+            Assert.That((Flow.Screen, Flow.MenuCursor), Is.EqualTo((FlowScreen.Paused, row)));
+            Assert.That(_store.Content, Is.EqualTo("壊れたセーブ"));
+        }
+
+        private static readonly string LongReason =
+            "The process cannot access the file 'C:\\Users\\" + new string('あ', 400) + "' because it is being used by another process.";
+
+        private static string SavedHouse()
+        {
+            var b = new Builder(HouseRules.Default, 1);
+            foreach (var c in Blueprints.For(b.Rules, 1)) { Assert.That(b.Apply(c), Is.EqualTo(Refusal.None)); }
+            return HouseSaveCodec.Encode(b);
+        }
+
+        private void AssertInsidePanel(string name)
+        {
+            var box = Hud.Root.Q(name).worldBound;
+            var all = Hud.Root.worldBound;
+
+            // バッチ実行の画面は 4:3 なので、幅は対応する中で最も狭い 16:10 で比べる
+            Assert.That(box.width > 0f && box.width <= all.height * 1.6f && box.yMin >= all.yMin && box.yMax <= all.yMax, Is.True, $"{name} {box} が {all} に収まる");
         }
 
         [UnityTest]

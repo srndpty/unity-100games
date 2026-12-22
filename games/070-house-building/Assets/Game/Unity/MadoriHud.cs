@@ -2,6 +2,7 @@
 using System;
 using Game.App;
 using Game.Core;
+using SaveText;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Rect = UnityEngine.Rect;
@@ -26,6 +27,9 @@ namespace Game.Unity
         public const int CatalogSize = MadoriAtlas.FurnitureCount;
 
         private const int CatalogColumns = 4;
+
+        /// <summary>一時停止の箱の上端（案内が 1 行のとき、箱が画面の中央に来る高さ）。</summary>
+        private const int PauseTop = 332;
 
         private static readonly Color WindowBg = new(0.10f, 0.10f, 0.12f, 0.96f);
         private static readonly Color BandBg = new(0.11f, 0.11f, 0.13f, 0.95f);
@@ -77,6 +81,10 @@ namespace Game.Unity
         private readonly Label _outcome;
         private readonly Label _resultDetail;
         private readonly Row[] _resultRows = new Row[BuildFlow.ResultCount];
+        private readonly VisualElement _confirm;
+        private readonly Label _confirmTitle;
+        private readonly Label _confirmText;
+        private readonly Row[] _confirmRows = new Row[BuildFlow.ConfirmCount];
 
         private (int Version, int Serial, int House, FlowScreen Screen) _rendered = (-1, -1, -1, FlowScreen.Title);
         private (Command Command, Refusal Refusal, bool Shown) _hinted;
@@ -245,6 +253,8 @@ namespace Game.Unity
 
             _titleNote = Text("title-note", 22, Alert);
             _titleNote.style.marginTop = 14;
+            _titleNote.style.maxWidth = 900;
+            _titleNote.style.whiteSpace = WhiteSpace.Normal;
             titleBox.Add(_titleNote);
 
             // 依頼選び
@@ -288,7 +298,10 @@ namespace Game.Unity
             // 一時停止
             _pause = Overlay("pause");
             root.Add(_pause);
+            // 案内の行数で行の位置が動くと、続けて押したクリックが隣の行に当たる。箱の上端をそろえる
+            _pause.style.justifyContent = Justify.FlexStart;
             var pauseBox = Window("pause-box");
+            pauseBox.style.marginTop = PauseTop;
             pauseBox.style.width = 700;
             pauseBox.style.alignItems = Align.Center;
             _pause.Add(pauseBox);
@@ -304,6 +317,7 @@ namespace Game.Unity
 
             _pauseNote = Text("pause-note", 22, Good);
             _pauseNote.style.marginTop = 10;
+            _pauseNote.style.maxWidth = 620;
             _pauseNote.style.whiteSpace = WhiteSpace.Normal;
             pauseBox.Add(_pauseNote);
 
@@ -327,6 +341,36 @@ namespace Game.Unity
                 _resultRows[i] = new Row("result-row-" + i, 32);
                 _resultRows[i].Root.style.width = 520;
                 resultBox.Add(_resultRows[i].Root);
+            }
+
+            // 確認（上書き・破棄）。行は右端に置き、確認を開く行・戻った先の行（どれも中央の幅 620 まで）と重ねない。
+            // 続けて押したクリックが「はい」に当たらず、「はい」の続きのクリックも戻った先の行に当たらない
+            _confirm = Overlay("confirm");
+            root.Add(_confirm);
+            var confirmBox = Window("confirm-box");
+            confirmBox.style.width = 1540;
+            confirmBox.style.backgroundColor = new Color(WindowBg.r, WindowBg.g, WindowBg.b, 1f);
+            _confirm.Add(confirmBox);
+            _confirmTitle = Text("confirm-title", 44, Accent);
+            confirmBox.Add(_confirmTitle);
+            var confirmLine = Line("confirm-line");
+            confirmLine.style.marginTop = 14;
+            confirmLine.style.alignItems = Align.FlexEnd;
+            confirmLine.style.justifyContent = Justify.SpaceBetween;
+            confirmBox.Add(confirmLine);
+            _confirmText = Text("confirm-text", 24, Light);
+            _confirmText.style.whiteSpace = WhiteSpace.Normal;
+            _confirmText.style.width = 1020;
+            _confirmText.style.flexShrink = 0;
+            confirmLine.Add(_confirmText);
+            var confirmRows = new VisualElement { name = "confirm-rows", pickingMode = PickingMode.Ignore };
+            confirmRows.style.width = 370;
+            confirmRows.style.flexShrink = 0;
+            confirmLine.Add(confirmRows);
+            for (var i = 0; i < _confirmRows.Length; i++)
+            {
+                _confirmRows[i] = new Row("confirm-row-" + i, 28);
+                confirmRows.Add(_confirmRows[i].Root);
             }
         }
 
@@ -405,6 +449,7 @@ namespace Game.Unity
             FlowScreen.Briefs => _briefRows[i].Root.worldBound,
             FlowScreen.Paused => _pauseRows[i].Root.worldBound,
             FlowScreen.Result => _resultRows[i].Root.worldBound,
+            FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm => _confirmRows[i].Root.worldBound,
             _ => Rect.zero,
         };
 
@@ -433,6 +478,9 @@ namespace Game.Unity
                     return MenuHit(_pauseRows, BuildFlow.PauseCount, p, v);
                 case FlowScreen.Result:
                     return MenuHit(_resultRows, BuildFlow.ResultCount, p, v);
+                case FlowScreen.OverwriteConfirm:
+                case FlowScreen.DiscardConfirm:
+                    return MenuHit(_confirmRows, BuildFlow.ConfirmCount, p, v);
                 case FlowScreen.Editing:
                     for (var i = 0; i < _toolCards.Length; i++)
                     {
@@ -489,7 +537,7 @@ namespace Game.Unity
         {
             var screen = flow.Screen;
             var b = flow.Builder;
-            var editing = b != null && screen is FlowScreen.Editing or FlowScreen.Paused or FlowScreen.Result;
+            var editing = b != null && screen is FlowScreen.Editing or FlowScreen.Paused or FlowScreen.Result or FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm;
             Show(_top, editing);
             Show(_side, editing);
             Show(_bottom, editing);
@@ -498,16 +546,18 @@ namespace Game.Unity
             Show(_howTo, screen == FlowScreen.HowTo);
             Show(_pause, screen == FlowScreen.Paused);
             Show(_result, screen == FlowScreen.Result);
+            Show(_confirm, screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm);
             if (editing) { RenderEditing(flow, b!); }
 
             switch (screen)
             {
                 case FlowScreen.Title:
                     _titleRows[BuildFlow.TitleStart].Set("はじめる", flow.MenuCursor == BuildFlow.TitleStart);
-                    _titleRows[BuildFlow.TitleContinue].Set(flow.CanContinue ? "続きから" : "続きから（セーブなし）", flow.MenuCursor == BuildFlow.TitleContinue);
+                    _titleRows[BuildFlow.TitleContinue].Set(flow.CanContinue ? "続きから" : flow.Existing == ExistingSave.Missing ? "続きから（セーブなし）" : "続きから（読めません）", flow.MenuCursor == BuildFlow.TitleContinue);
                     _titleRows[BuildFlow.TitleHowTo].Set("遊び方", flow.MenuCursor == BuildFlow.TitleHowTo);
                     _titleRows[BuildFlow.TitleQuit].Set("終わる", flow.MenuCursor == BuildFlow.TitleQuit);
-                    _titleNote.text = flow.NoticeIsWarning ? flow.Notice : "";
+                    _titleNote.text = flow.Notice;
+                    _titleNote.style.color = flow.NoticeIsWarning ? Alert : Good;
                     break;
                 case FlowScreen.Briefs:
                     RenderBriefs(flow);
@@ -522,6 +572,13 @@ namespace Game.Unity
                     break;
                 case FlowScreen.Result:
                     RenderResult(flow);
+                    break;
+                case FlowScreen.OverwriteConfirm:
+                case FlowScreen.DiscardConfirm:
+                    _confirmTitle.text = screen == FlowScreen.OverwriteConfirm ? "セーブを上書きしますか" : "保存せずにタイトルへ戻りますか";
+                    _confirmText.text = flow.ConfirmMessage;
+                    _confirmRows[BuildFlow.ConfirmCancel].Set("やめる", flow.MenuCursor == BuildFlow.ConfirmCancel);
+                    _confirmRows[BuildFlow.ConfirmYes].Set(flow.ConfirmYesText, flow.MenuCursor == BuildFlow.ConfirmYes);
                     break;
                 default:
                     break;
