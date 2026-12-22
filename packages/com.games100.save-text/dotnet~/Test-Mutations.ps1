@@ -1,7 +1,7 @@
 # 保存の守りをわざと壊し、テストが落ちることを確かめる。本番のソースには触らず、一時フォルダの写しだけを書き換える。
 #   pwsh -NoProfile -File packages/com.games100.save-text/dotnet~/Test-Mutations.ps1
 # 「検出」に数えるのは、ビルドでき、全件が最後まで流れ、テストが落ちたときだけ。
-# ビルドの失敗・テストの中断・結果ファイルの欠落や矛盾は、検証の失敗にする。1〜8 は plan/refactoring/phase-b4/test-matrix.md の変異。
+# ビルドの失敗・テストの中断・結果ファイルの欠落や矛盾は、検証の失敗にする。番号の一覧は plan/refactoring/phase-b4/test-matrix.md。
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $name = 'com.games100.save-text'
@@ -31,6 +31,44 @@ $mutations = @(
         From = '            return _slot.Existing;'; To = '            Commit(_slot.Write(_encode(Total))); return _slot.Existing;' }
     @{ Name = '16 読み直しで未保存分を消す'; File = 'TallySave.cs'
         From = '            return _slot.Existing;'; To = '            _unsaved = _empty; return _slot.Existing;' }
+    @{ Name = '17 書く前に読み直さない'; File = 'SnapshotSave.cs'
+        From = '            if (!IsOwn) { Reload(); }'; To = '' }
+    @{ Name = '18 見つけたセーブを守らない'; File = 'SnapshotSave.cs'
+        From = 'IsProtected => _slot.NeedsConfirm || Found;'; To = 'IsProtected => _slot.NeedsConfirm;' }
+    @{ Name = '19 無かった後に現れたセーブを見分けない'; File = 'SnapshotSave.cs'
+        From = 'Found || Existing == ExistingSave.Missing || _slot'; To = 'Found || _slot' }
+    @{ Name = '20 読み直すと見つけた印を忘れる'; File = 'SnapshotSave.cs'
+        From = 'var foreign = Found || '; To = 'var foreign = ' }
+    @{ Name = '21 読めなかった後に読めたセーブを見分けない'; File = 'SnapshotSave.cs'
+        From = 'Existing == ExistingSave.Missing || _slot.NeedsConfirm;'; To = 'Existing == ExistingSave.Missing;' }
+    @{ Name = '22 I/O の失敗でも上書きを確かめさせる'; File = 'SnapshotSave.cs'
+        From = 'IsProtected && Existing != ExistingSave.Unreadable;'; To = 'IsProtected;' }
+    @{ Name = '23 決定の直前に読み直さない'; File = 'SnapshotSave.cs'
+        From = "            Require(content);`n            Reload();"; To = '            Require(content);' }
+    @{ Name = '24 相手の文字列を比べない'; File = 'SnapshotSave.cs'
+        From = ' || !string.Equals(Content, ticket.Content, StringComparison.Ordinal)'; To = '' }
+    @{ Name = '25 相手の状態を比べない'; File = 'SnapshotSave.cs'
+        From = 'Existing != ticket.Existing || '; To = '' }
+    @{ Name = '26 券を使い切らない'; File = 'SnapshotSave.cs'
+        From = "            _open = null;`n            Require"; To = '            Require' }
+    @{ Name = '27 券が今の確認のものかを見ない'; File = 'SnapshotSave.cs'
+        From = 'if (!ReferenceEquals(ticket, _open)) { return Blocked("この確認はもう使えません"); }'; To = '' }
+    @{ Name = '28 やめても券が残る'; File = 'SnapshotSave.cs'
+        From = 'CancelOverwrite() => _open = null;'; To = 'CancelOverwrite() => _ = _open;' }
+    @{ Name = '29 引き継いだ値を持ち続ける'; File = 'SnapshotSave.cs'
+        From = "            Stored = null;`n            Found = false;`n            _open"; To = "            Found = false;`n            _open" }
+    @{ Name = '30 引き継いでも券が残る'; File = 'SnapshotSave.cs'
+        From = "            Found = false;`n            _open = null;`n            return true;"; To = "            Found = false;`n            return true;" }
+    @{ Name = '31 引き継ぐ前に読み直さない'; File = 'SnapshotSave.cs'
+        From = 'if (!IsOwn || Stored == null) { Reload(); }'; To = 'if (Stored == null) { Reload(); }' }
+    @{ Name = '32 渡したセーブを自分のものにしない'; File = 'SnapshotSave.cs'
+        From = "            Found = false;`n            _open = null;`n            return true;"; To = "            _open = null;`n            return true;" }
+    @{ Name = '33 書けなくても守りを外す'; File = 'SnapshotSave.cs'
+        From = '            if (result.Saved)'; To = '            if (result.Status != SaveWriteStatus.Blocked)' }
+    @{ Name = '34 復号の null を通す'; File = 'SnapshotSave.cs'
+        From = 'if (value == null) { throw'; To = 'if (value == null && content.Length == 0) { throw' }
+    @{ Name = '35 確認を開いた時ではなく、次の読み直しで相手を決める'; File = 'SnapshotSave.cs'
+        From = "_open = null;`n            Require(content);`n            Reload();"; To = "_open = null;`n            Require(content);`n            Reload();`n            ticket = AskOverwrite() ?? ticket;" }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。
@@ -80,7 +118,7 @@ try {
 
         if ($m.From) {
             $file = Join-Path $package "Runtime/$($m.File)"
-            $source = [IO.File]::ReadAllText($file)
+            $source = [IO.File]::ReadAllText($file).Replace("`r`n", "`n")
             if (($source.Split($m.From).Count - 1) -ne 1) { return [pscustomobject]@{ Name = $m.Name; Broken = '置換できない' } }
             [IO.File]::WriteAllText($file, $source.Replace($m.From, $m.To))
         }

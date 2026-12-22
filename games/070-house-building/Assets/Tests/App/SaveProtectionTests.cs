@@ -284,6 +284,22 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, flow.CanContinue), Is.EqualTo((FlowScreen.Title, false)));
         }
 
+        /// <summary>「続きから」で読み直して、読めない理由がタイトルで見たときと変わっていたら、今の理由を案内する。</summary>
+        [TestCase(Broken, ExistingSave.Rejected)]
+        [TestCase(null, ExistingSave.Vanished)]
+        public void FailedContinue_TellsTheCurrentReason(string? now, ExistingSave expected)
+        {
+            var store = new MemorySaveStore { Content = _a, ReadFailure = Locked };
+            var flow = NewFlow(store);
+            Assert.That(flow.Notice.Contains(Locked, StringComparison.Ordinal), Is.True);
+            store.ReadFailure = null;
+            store.Content = now;
+            Pick(flow, BuildFlow.TitleContinue);
+            Assert.That((flow.Screen, flow.Existing, flow.NoticeIsWarning), Is.EqualTo((FlowScreen.Title, expected, true)));
+            Assert.That(flow.Notice.Contains(Locked, StringComparison.Ordinal), Is.False);
+            Assert.That(flow.Notice.Contains("新しい家を保存するとき", StringComparison.Ordinal), Is.True);
+        }
+
         // ---- 確認の間の変化 ----
 
         [TestCase("壊れた", "読めた")]

@@ -129,7 +129,7 @@ namespace Game.App
         private const int LogSize = 64;
 
         private readonly FlowSettings _settings;
-        private readonly SaveSlot _slot;
+        private readonly SnapshotSave<Builder> _save;
         private readonly Queue<Intent> _intents = new();
         private readonly List<CommandRecord> _log = new();
         private readonly ReadOnlyCollection<CommandRecord> _logView;
@@ -139,12 +139,6 @@ namespace Game.App
         private FloorKind _dragFloor;
         private int _dragFurniture;
 
-        /// <summary>読んで確かめた既存のセーブの写し。「続きから」を選ぶまで、今の家（<see cref="Builder"/>）とは関わらない。</summary>
-        private Builder? _saved;
-
-        /// <summary>最後の読み込みで届いた文字列そのもの（拒否したときも。無い・読めないなら null）。上書きを確かめた相手と、書く直前の相手を比べる。</summary>
-        private string? _readText;
-
         /// <summary>今の家のうち、失っても困らない内容（始めた時点か、最後に保存できた時点のセーブの文字列）。</summary>
         private string _keptContent = "";
 
@@ -152,6 +146,7 @@ namespace Game.App
         private FlowScreen _confirmFrom;
         private int _confirmRow;
         private bool _leaveAfterSave;
+        private OverwriteTicket? _overwrite;
 
         public BuildFlow(HouseConfig config, ISaveStore store, FlowSettings? settings = null)
         {
@@ -164,8 +159,8 @@ namespace Game.App
             if (errors.Count > 0) { throw new ArgumentException("設定が範囲外です: " + string.Join(" / ", errors)); }
             Rules = HouseRules.Create(config);
             _settings = settings.Copy();
-            _slot = new SaveSlot(store);
-            ReadTitleSave();
+            _save = new SnapshotSave<Builder>(store, Decode);
+            AnnounceSave();
         }
 
         public HouseRules Rules { get; }
@@ -220,16 +215,13 @@ namespace Game.App
         public Evaluation? LastEvaluation { get; private set; }
 
         /// <summary>タイトルの「続きから」で読めるセーブがある。</summary>
-        public bool CanContinue => _saved != null;
+        public bool CanContinue => _save.Existing == ExistingSave.Valid;
 
         /// <summary>既存のセーブについて、最後に読んで分かったこと。</summary>
-        public ExistingSave Existing => _slot.Existing;
+        public ExistingSave Existing => _save.Existing;
 
-        /// <summary>
-        /// 「無い・読めない」と見ていたセーブが読めるようになり、まだ続きから始めても上書きしてもいない。
-        /// <see cref="SaveSlot"/> は読めれば書き込みを許すので、今の家と別のセーブであることはここで覚える。
-        /// </summary>
-        public bool FoundSave { get; private set; }
+        /// <summary>「無い・読めない」と見ていたセーブが読めるようになり、まだ続きから始めても上書きしてもいない。</summary>
+        public bool FoundSave => _save.Found;
 
         /// <summary>始めてから・最後に保存してから、セーブに入る内容が変わった。調べるたびに符号化するので、離れるときだけ見る。</summary>
         public bool HasUnsaved => Builder != null && HouseSaveCodec.Encode(Builder) != _keptContent;
@@ -661,18 +653,17 @@ namespace Game.App
                     SetScreen(FlowScreen.Briefs);
                     break;
                 case TitleContinue:
-                    // 読めなかったセーブはその場で復旧できる。見つかったばかりのセーブは、案内した後の変化を見落とさない
-                    if (!KnowsSave) { ReadTitleSave(); }
-                    if (_saved == null)
+                    // 読めなかったセーブはその場で復旧できる
+                    if (!_save.TryTake(out var saved))
                     {
+                        AnnounceSave();
                         Cues.Reject++;
                         if (Notice.Length == 0 || !NoticeIsWarning) { SetNotice("続きのセーブがありません", true); }
                         break;
                     }
 
                     Cues.Choose++;
-                    Begin(_saved.Clone());
-                    FoundSave = false;
+                    Begin(saved);
                     SetNotice("保存した家を読み込みました", false);
                     break;
                 case TitleHowTo:
@@ -774,7 +765,8 @@ namespace Game.App
             LastEvaluation = null;
             MenuCursor = TitleStart;
             Notice = "";
-            ReadTitleSave();
+            _save.Reload();
+            AnnounceSave();
             SetScreen(FlowScreen.Title);
         }
 
@@ -795,53 +787,41 @@ namespace Game.App
 
         // ---- 内部：セーブ ----
 
-        /// <summary>
-        /// 既存のセーブを読み直す（書かない・今の家を変えない）。前に「無い・読めない」と見たセーブが読めたら <see cref="FoundSave"/> を立てる。
-        /// </summary>
-        private void ReadSave()
+        /// <summary>読めない理由か、読めるようになったことを案内する。タイトルに入るたび・「続きから」で読めなかったときに呼ぶ。</summary>
+        private void AnnounceSave()
         {
-            var notReadBefore = _slot.Existing == ExistingSave.Missing || _slot.NeedsConfirm;
-            _saved = null;
-            _readText = null;
-            if (_slot.Load<Builder>(Decode, out var saved) == ExistingSave.Valid) { _saved = saved; }
-            FoundSave = _saved != null && (FoundSave || notReadBefore);
-        }
-
-        /// <summary>タイトルに入るたび・読めないまま「続きから」を選ぶたびに読み直し、読めない理由か、読めるようになったことを案内する。</summary>
-        private void ReadTitleSave()
-        {
-            ReadSave();
-            if (_slot.NeedsConfirm) { SetNotice(Texts.CannotRead(_slot.Existing, _slot.ExistingReason), true); }
-            else if (FoundSave) { SetNotice(Texts.FoundOnTitle(_saved!), false); }
+            if (_save.Found) { SetNotice(Texts.FoundOnTitle(_save.Stored!), false); }
+            else if (_save.IsProtected) { SetNotice(Texts.CannotRead(_save.Existing, _save.ExistingReason), true); }
         }
 
         /// <summary>
-        /// 今の家を保存する入口（「保存する」「保存してタイトルへ」）。自分のセーブと分かっていなければ、先に読み直す。
+        /// 今の家を保存する入口（「保存する」「保存してタイトルへ」）。
         /// 読めなければ書かず、壊れている・消えた・別のセーブが現れたときは上書きの確認を開く。
         /// </summary>
         private void RequestSave(bool leave)
         {
-            if (!KnowsSave) { ReadSave(); }
-            if (_slot.Existing == ExistingSave.Unreadable)
-            {
-                RejectSave(Texts.SaveBlocked(_slot.ExistingReason));
-                return;
-            }
-
-            if (_slot.NeedsConfirm || FoundSave)
-            {
-                Cues.Choose++;
-                _leaveAfterSave = leave;
-                OpenConfirm(FlowScreen.OverwriteConfirm, Texts.OverwriteQuestion(_slot.Existing, _slot.ExistingReason, _saved, Builder!), leave ? "上書きしてタイトルへ" : "上書きして保存");
-                return;
-            }
-
             var content = HouseSaveCodec.Encode(Builder!);
-            FinishSave(_slot.Write(content), content, leave);
+            var result = _save.Write(content);
+            if (result.Status != SaveWriteStatus.Blocked)
+            {
+                FinishSave(result, content, leave);
+                return;
+            }
+
+            _overwrite = _save.AskOverwrite();
+            if (_overwrite == null)
+            {
+                RejectSave(Texts.SaveBlocked(_save.ExistingReason));
+                return;
+            }
+
+            Cues.Choose++;
+            _leaveAfterSave = leave;
+            OpenConfirm(FlowScreen.OverwriteConfirm, Texts.OverwriteQuestion(_save.Existing, _save.ExistingReason, _save.Stored, Builder!), leave ? "上書きしてタイトルへ" : "上書きして保存");
         }
 
         /// <summary>
-        /// 確かめたこの 1 回だけ上書きする。直前に読み直し、確かめた相手と変わっていたら書かずに一時停止へ戻す。
+        /// 確かめたこの 1 回だけ上書きする。確かめた相手と変わっていたら書かずに一時停止へ戻す。
         /// 確認を開き直さないので、同じ所を続けて押しても、新しい相手を確かめずに上書きしない。
         /// </summary>
         private void ConfirmOverwrite()
@@ -852,17 +832,16 @@ namespace Game.App
                 return;
             }
 
-            var (asked, askedText) = (_slot.Existing, _readText);
-            ReadSave();
+            var content = HouseSaveCodec.Encode(Builder!);
             ReturnFromConfirm();
-            if (_slot.Existing != asked || !string.Equals(_readText, askedText, StringComparison.Ordinal))
+            var result = _save.WriteConfirmed(_overwrite!, content);
+            if (result.Status == SaveWriteStatus.Blocked)
             {
-                RejectSave(_slot.Existing == ExistingSave.Unreadable ? Texts.SaveBlocked(_slot.ExistingReason) : Texts.SaveChanged(_slot.Existing));
+                RejectSave(_save.Existing == ExistingSave.Unreadable ? Texts.SaveBlocked(_save.ExistingReason) : Texts.SaveChanged(_save.Existing));
                 return;
             }
 
-            var content = HouseSaveCodec.Encode(Builder!);
-            FinishSave(_slot.NeedsConfirm ? _slot.WriteConfirmed(content) : _slot.Write(content), content, _leaveAfterSave);
+            FinishSave(result, content, _leaveAfterSave);
         }
 
         /// <summary>1 回の保存の結果を 1 回だけ知らせる。書けたときだけ、未保存でなくなりタイトルへ戻れる。書けなければ今の家を持ったまま留まる（061）。</summary>
@@ -875,15 +854,11 @@ namespace Game.App
             }
 
             _keptContent = content;
-            FoundSave = false;
             SaveFailed = false;
             Cues.Save++;
             SetNotice("保存しました", false);
             if (leave) { ToTitle(); }
         }
-
-        /// <summary>既存のセーブが、起動から読めていたか、自分で続けた・書いたもの。読み直しも確認も要らない（単一ライターの前提）。</summary>
-        private bool KnowsSave => _slot.Existing == ExistingSave.Valid && !FoundSave;
 
         private void RejectSave(string text)
         {
@@ -925,6 +900,7 @@ namespace Game.App
 
         private void CancelConfirm()
         {
+            _save.CancelOverwrite();
             Cues.Choose++;
             ReturnFromConfirm();
         }
@@ -938,7 +914,6 @@ namespace Game.App
 
         private bool Decode(string content, out Builder value, out string reason)
         {
-            _readText = content;
             var ok = HouseSaveCodec.TryDecode(Rules, content, out var b, out var error);
             value = b!;
             reason = error?.Message ?? "";
