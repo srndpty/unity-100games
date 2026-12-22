@@ -2,9 +2,9 @@
     "Product": "Meteor Summer",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "c93c55d06ab0457981dc9ce0c60649df",
+    "BuildGuid": "b404f173bd25426b9554a029402ce9b1",
     "Seed": 1,
-    "CapturedAtUtc": "2026-11-27T18:05:38.7919554Z",
+    "CapturedAtUtc": "2026-12-22T03:10:44.8978412Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -113,6 +113,11 @@
             "File": "18_title_broken_save.jpg",
             "Sha256": "f106a0c13dbc18c5436718f4bbcdc6da41773455d7e1422a2b7a27a8ee550d6a",
             "Note": "壊れたセーブの案内（つづきからを選べない） (day=0, tick=0, hash=0x00000000)"
+        },
+        {
+            "File": "19_overwrite_confirm.jpg",
+            "Sha256": "be22e5148f2aeea5be7436c4944a6f4ff9cf0b06748b1340a8d479761b867053",
+            "Note": "読めないセーブを上書きする確認（既定はやめる） (day=0, tick=1, hash=0x00000000)"
         }
     ]
 }

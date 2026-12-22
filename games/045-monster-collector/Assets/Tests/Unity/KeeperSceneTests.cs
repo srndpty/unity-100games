@@ -281,6 +281,201 @@ namespace Game.Unity.Tests
             Assert.That(Hud.Q<Label>("title-row-1-label").text, Is.EqualTo("あそびかた"));
         }
 
+        // ---- クリア記録の保護（一時フォルダの実ファイルとキー入力） ----
+
+        /// <summary>実ファイルを開いたままにする（<paramref name="share"/> が None なら読めず、Read なら読めるが置き換えられない）。</summary>
+        private FileStream Lock(string name, FileShare share) => new(Path.Combine(_dir, name), FileMode.Open, FileAccess.Read, share);
+
+        /// <summary>要素が枠の中に収まって見えている。</summary>
+        private void AssertInside(string name, string container)
+        {
+            var inner = Hud.Q(name).worldBound;
+            var outer = Hud.Q(container).worldBound;
+            Assert.That(inner.height, Is.GreaterThan(10f), name);
+            Assert.That(inner.yMin, Is.GreaterThanOrEqualTo(outer.yMin), name);
+            Assert.That(inner.yMax, Is.LessThanOrEqualTo(outer.yMax), name);
+        }
+
+        private IEnumerator ClearWithPilot()
+        {
+            var pilot = new Autopilot();
+            for (int i = 0; Flow.Screen != FlowScreen.Result && i < 400_000; i++)
+            {
+                pilot.Step(Flow);
+                Flow.StepTicks(1);
+                if (i % 5000 == 0) { yield return null; }
+            }
+
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            _game.Render();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LockedRecords_SurviveAClear_AndAreAddedOnceFromTheResult()
+        {
+            var path = Path.Combine(_dir, "records.txt");
+            var before = Records.Empty.WithClear(900_000_000, 3).WithClear(800_000_000, 5).Encode();
+            Assert.That(_records.TryWrite(before, out _), Is.True);
+            using (Lock("records.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                yield return null;
+                Assert.That(Hud.Q("title-record-notice").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                yield return ClearWithPilot();
+                Assert.That(Hud.Q<Label>("result-row-0-label").text, Is.EqualTo("クリアの記録を 保存しなおす"));
+                Assert.That(Hud.Q("result-row-0").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                AssertInside("result-row-1", "result");
+                yield return Press(Key.Enter);
+                Assert.That(Flow.HasUnsavedRecords, Is.True, "まだロックされている");
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            using (Lock("records.txt", FileShare.Read))
+            {
+                yield return Press(Key.Enter);
+                Assert.That(Flow.HasUnsavedRecords, Is.True, "読めるが置き換えられない");
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.HasUnsavedRecords, Is.False);
+            Assert.That(Records.TryDecode(File.ReadAllText(path), _game.Data.Species.Count, out var r, out _), Is.True);
+            Assert.That(r.Clears, Is.EqualTo(3));
+            Assert.That(Hud.Q("result-row-0").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "項目が 1 つだけなら前と同じ表示");
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+        }
+
+        [UnityTest]
+        public IEnumerator BrokenRecords_AreRemadeOnlyAfterConfirmingWithKeys()
+        {
+            var path = Path.Combine(_dir, "records.txt");
+            Assert.That(_records.TryWrite("こわれた記録\n", out _), Is.True);
+            yield return LoadScene();
+            yield return null;
+            Assert.That(Hud.Q<Label>("title-row-1-label").text, Is.EqualTo("クリアの記録を つくりなおす"));
+            yield return Press(Key.DownArrow);
+
+            // 長押しは 1 回の押下。確認を開くだけで、作り直さない。
+            _keyboard.Hold(Key.Enter);
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                Flow.StepTicks(4);
+            }
+
+            _keyboard.Hold();
+            yield return null;
+            _game.Render();
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.RecordConfirm));
+            Assert.That(Hud.Q("menu").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(Hud.Q<Label>("menu-row-0-label").text, Is.EqualTo("やめる"));
+            AssertInside("menu-row-1", "menu");
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(File.ReadAllText(path), Is.EqualTo("こわれた記録\n"));
+
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(Records.Empty.Encode()));
+        }
+
+        /// <summary>読めるが置き換えられない実ファイルで、タイトルから保存しなおしたときの理由と、その後の成功。</summary>
+        [UnityTest]
+        public IEnumerator TitleRetryShowsWhyTheRecordsCouldNotBeWritten()
+        {
+            Assert.That(_records.TryWrite(Records.Empty.WithClear(900_000_000, 3).Encode(), out _), Is.True);
+            yield return LoadScene();
+            using (Lock("records.txt", FileShare.Read))
+            {
+                yield return ClearWithPilot();
+                yield return Press(Key.UpArrow);
+                yield return Press(Key.Enter);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+                yield return Press(Key.DownArrow);
+                Assert.That(Flow.Items[Flow.Cursor].Label, Is.EqualTo("クリアの記録を 保存しなおす"));
+                yield return Press(Key.Enter);
+                yield return null;
+                var notice = Hud.Q<Label>("title-record-notice");
+                Assert.That(notice.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(notice.text.Contains("保存に 失敗した（", StringComparison.Ordinal), Is.True, notice.text);
+                Assert.That(notice.text.Contains("（）", StringComparison.Ordinal), Is.False, "理由が入っている：" + notice.text);
+                Assert.That(notice.text.Contains("クリアが 1 回", StringComparison.Ordinal), Is.True, notice.text);
+            }
+
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.HasUnsavedRecords, Is.False);
+            Assert.That(Hud.Q("title-record-notice").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "保存できたら古い理由は消える");
+        }
+
+        /// <summary>項目と理由が最も多い場合でも、項目と案内が画面に収まり、キーで選べる。</summary>
+        [UnityTest]
+        public IEnumerator LongestRecordNotices_FitOnTheScreen_AndTheRowsWork()
+        {
+            var save = new MemorySaveStore();
+            var records = new MemorySaveStore();
+            records.TryWrite("こわれた記録", out _);
+            _game.Reinitialize(save, records, 1);
+            var pilot = new Autopilot { SaveAtCenter = true };
+            for (int i = 0; Flow.Screen != FlowScreen.Result && i < 400_000; i++)
+            {
+                pilot.Step(Flow);
+                Flow.StepTicks(1);
+                if (i % 5000 == 0) { yield return null; }
+            }
+
+            // 作り直しの書き込みも失敗し、読めない理由・書けない理由・未保存の数が全て出る。
+            records.WriteFailure = new string('長', 400);
+            _game.Render();
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            AssertInside("result-row-2", "result");
+            AssertOnScreen("result");
+
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(Flow.Items.Count, Is.EqualTo(5), "タイトルの項目が全て出る場面");
+            AssertInside("title-row-4", "title");
+            AssertInside("title-record-notice", "title");
+            AssertOnScreen("title");
+            for (int i = 0; Flow.Cursor != 4 && i < 5; i++) { yield return Press(Key.DownArrow); }
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.HowTo), "一番下の項目を選べる");
+        }
+
+        private void AssertOnScreen(string name)
+        {
+            var b = Hud.Q(name).worldBound;
+            var all = Hud.panel.visualTree.worldBound;
+            Assert.That(b.yMin, Is.GreaterThanOrEqualTo(all.yMin), name);
+            Assert.That(b.yMax, Is.LessThanOrEqualTo(all.yMax), name);
+        }
+
+        [UnityTest]
+        public IEnumerator SaveStoreTellsMissingFromUnreadable()
+        {
+            var store = new FileSaveStore(Path.Combine(_dir, "none", "a.txt"));
+            Assert.That(store.TryRead(out _, out _), Is.EqualTo(SaveReadStatus.Missing), "フォルダが無い");
+            Directory.CreateDirectory(store.FilePath);
+            Assert.That(File.Exists(store.FilePath), Is.False);
+            Assert.That(store.TryRead(out _, out var failure), Is.EqualTo(SaveReadStatus.Failed), "読めないものを「無い」としない");
+            Assert.That(failure, Is.Not.Empty);
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator FocusLossPauses_AndShowsThePausePanel()
         {

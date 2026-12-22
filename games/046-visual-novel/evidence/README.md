@@ -23,28 +23,48 @@
 
 撮影の台本は乱数を使わず、入力と Tick だけで進める。1 周目はバッド（途中、最初の選択肢でクイックセーブ → 別の選択肢を選ぶ → クイックロードを撮る）、2 周目は既読のスキップで最初の選択肢まで進み、1 周目と違う枝で未読に止まるところを撮って真相へ、3 周目は通常。最後に壊れたクイックセーブを書いてタイトルを読み直す。
 
+## 保存の保護の修正（2026-12-22）
+
+既読の記録を読めないときに、元の既読を上書きしないようにした。
+
+| 項目 | 結果 |
+|---|---|
+| dev test | 成功。Core 81/81、App 49/49 |
+| Unity EditMode | 165/165（パッケージ 31・Core 81・App 49・ビルドの前の検証 4。Mono） |
+| Unity PlayMode | 36/36（実シーン 15、共通の仮想キーボード 21） |
+| Windows ビルド | 成功 |
+| 撮影再現 | 同一ビルド `a7a3109af021433abe2ca64d023e34a6` の 2 回の撮影（撮影 ID `20261222T024423Z-1905fee2` と `20261222T024428Z-e92b402b`）で 20 枚の SHA-256 が一致した。画像世代 `f69be63083d4e156`（[最新の記録](current.json)） |
+| 前の画像との比較 | 前の世代 `96931cf519223dde` の全ての場面とバイト単位で一致した。増えたのは末尾の確認の場面だけ |
+| 保存形式 | 修正の前後のコードが同じ操作で書いたファイルがバイト単位で一致し、互いのファイルを読めた |
+
+上の表の件数と撮影 ID は、完成した時点の記録として残している。
+
 ## 画面
 
 | タイトル | 操作説明 | 地の文の文字送り |
 |---|---|---|
-| ![タイトル](captures/96931cf519223dde/01_title.jpg) | ![操作説明](captures/96931cf519223dde/02_howto.jpg) | ![地の文の文字送り](captures/96931cf519223dde/03_narration.jpg) |
+| ![タイトル](captures/f69be63083d4e156/01_title.jpg) | ![操作説明](captures/f69be63083d4e156/02_howto.jpg) | ![地の文の文字送り](captures/f69be63083d4e156/03_narration.jpg) |
 
 | 台詞と立ち絵 | 二人の立ち絵 | 選択肢 |
 |---|---|---|
-| ![台詞と立ち絵](captures/96931cf519223dde/04_speech.jpg) | ![二人の立ち絵](captures/96931cf519223dde/05_two_portraits.jpg) | ![選択肢](captures/96931cf519223dde/06_choice.jpg) |
+| ![台詞と立ち絵](captures/f69be63083d4e156/04_speech.jpg) | ![二人の立ち絵](captures/f69be63083d4e156/05_two_portraits.jpg) | ![選択肢](captures/f69be63083d4e156/06_choice.jpg) |
 
 | 選択肢でクイックセーブ | クイックロードで選ぶ前へ | 消えた灯の夜明け |
 |---|---|---|
-| ![選択肢でクイックセーブ](captures/96931cf519223dde/07_quicksave.jpg) | ![クイックロードで選ぶ前へ](captures/96931cf519223dde/08_quickload.jpg) | ![消えた灯の夜明け](captures/96931cf519223dde/09_bad_dawn.jpg) |
+| ![選択肢でクイックセーブ](captures/f69be63083d4e156/07_quicksave.jpg) | ![クイックロードで選ぶ前へ](captures/f69be63083d4e156/08_quickload.jpg) | ![消えた灯の夜明け](captures/f69be63083d4e156/09_bad_dawn.jpg) |
 
 | 結果（消えた灯） | 既読の文（青） | 既読のスキップ中 |
 |---|---|---|
-| ![結果（消えた灯）](captures/96931cf519223dde/10_result_bad.jpg) | ![既読の文（青）](captures/96931cf519223dde/11_read_color.jpg) | ![既読のスキップ中](captures/96931cf519223dde/12_skipping.jpg) |
+| ![結果（消えた灯）](captures/f69be63083d4e156/10_result_bad.jpg) | ![既読の文（青）](captures/f69be63083d4e156/11_read_color.jpg) | ![既読のスキップ中](captures/f69be63083d4e156/12_skipping.jpg) |
 
 | 未読でスキップが止まる | 倉庫で宗助を見つける | 結果（灯は戻る） |
 |---|---|---|
-| ![未読でスキップが止まる](captures/96931cf519223dde/13_skip_stopped.jpg) | ![倉庫で宗助を見つける](captures/96931cf519223dde/14_truth_storeroom.jpg) | ![結果（灯は戻る）](captures/96931cf519223dde/15_result_truth.jpg) |
+| ![未読でスキップが止まる](captures/f69be63083d4e156/13_skip_stopped.jpg) | ![倉庫で宗助を見つける](captures/f69be63083d4e156/14_truth_storeroom.jpg) | ![結果（灯は戻る）](captures/f69be63083d4e156/15_result_truth.jpg) |
 
 | 午前三時の選択肢 | 結果（3 つの結末に到達） | 壊れたクイックセーブの案内 |
 |---|---|---|
-| ![午前三時の選択肢](captures/96931cf519223dde/16_last_choice.jpg) | ![結果（3 つの結末に到達）](captures/96931cf519223dde/17_result_normal.jpg) | ![壊れたクイックセーブの案内](captures/96931cf519223dde/18_title_broken_save.jpg) |
+| ![午前三時の選択肢](captures/f69be63083d4e156/16_last_choice.jpg) | ![結果（3 つの結末に到達）](captures/f69be63083d4e156/17_result_normal.jpg) | ![壊れたクイックセーブの案内](captures/f69be63083d4e156/18_title_broken_save.jpg) |
+
+| 読めない既読の記録の案内 | 作り直しの確認 |
+|---|---|
+| ![読めない既読の記録の案内](captures/f69be63083d4e156/19_title_broken_read.jpg) | ![作り直しの確認](captures/f69be63083d4e156/20_read_confirm.jpg) |

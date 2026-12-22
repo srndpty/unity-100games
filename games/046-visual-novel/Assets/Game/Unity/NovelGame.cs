@@ -194,7 +194,7 @@ namespace Game.Unity
             var screen = Flow.Screen;
             var index = screen switch
             {
-                FlowScreen.Title or FlowScreen.Paused => _hud.MenuIndexAt(screen, p.Value),
+                FlowScreen.Title or FlowScreen.Paused or FlowScreen.ReadLogConfirm => _hud.MenuIndexAt(screen, p.Value),
                 FlowScreen.Reading when Flow.IsChoice => _hud.OptionIndexAt(p.Value),
                 _ => -1,
             };

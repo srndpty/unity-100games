@@ -61,6 +61,9 @@ namespace Game.Unity
         private readonly Label _hint;
         private readonly Label _notice;
         private readonly VisualElement _pause;
+        private readonly VisualElement _pauseBox;
+        private readonly Label _pauseTitle;
+        private readonly Label _pauseBody;
         private readonly Row[] _pauseRows = new Row[2];
         private readonly VisualElement _result;
         private readonly Label _resultTitle;
@@ -299,17 +302,19 @@ namespace Game.Unity
             _pause.style.alignItems = Align.Center;
             _pause.style.justifyContent = Justify.Center;
             root.Add(_pause);
-            var pauseBox = Window("pause-menu");
-            pauseBox.style.width = 480;
-            _pause.Add(pauseBox);
-            var pauseTitle = Text("pause-title", 40, Accent);
-            pauseTitle.text = "一時停止";
-            pauseTitle.style.marginBottom = 12;
-            pauseBox.Add(pauseTitle);
+            _pauseBox = Window("pause-menu");
+            _pause.Add(_pauseBox);
+            _pauseTitle = Text("pause-title", 40, Accent);
+            _pauseTitle.style.marginBottom = 12;
+            _pauseBox.Add(_pauseTitle);
+            _pauseBody = Text("pause-body", 26, Light);
+            _pauseBody.style.whiteSpace = WhiteSpace.Normal;
+            _pauseBody.style.marginBottom = 16;
+            _pauseBox.Add(_pauseBody);
             for (int i = 0; i < _pauseRows.Length; i++)
             {
                 _pauseRows[i] = new Row("pause-row-" + i, 34);
-                pauseBox.Add(_pauseRows[i].Root);
+                _pauseBox.Add(_pauseRows[i].Root);
             }
 
             // 結果画面
@@ -343,10 +348,11 @@ namespace Game.Unity
             var screen = flow.Screen;
             var playing = flow.InSummer;
             var view = flow.View;
+            var overwrite = screen == FlowScreen.OverwriteConfirm;
             Show(_title, screen == FlowScreen.Title);
             Show(_howTo, screen == FlowScreen.HowTo);
             if (screen == FlowScreen.HowTo) { _howToHints.text = HintText(flow); }
-            Show(_pause, screen == FlowScreen.Paused);
+            Show(_pause, screen == FlowScreen.Paused || overwrite);
             Show(_result, screen == FlowScreen.Result);
             Show(_date, playing);
             Show(_stats, playing && view is PlayView.Morning or PlayView.Report);
@@ -371,9 +377,14 @@ namespace Game.Unity
                 Show(_titleDetail, _titleDetail.text.Length > 0);
             }
 
-            if (screen == FlowScreen.Paused)
+            if (screen == FlowScreen.Paused || overwrite)
             {
-                for (int i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(flow.PauseItems[i].Label, "", flow.MenuCursor == i, true); }
+                // 一時停止と、読めないセーブを上書きする確認は、同じ 2 項目の窓を使う。
+                _pauseBox.style.width = overwrite ? 900 : 480;
+                _pauseTitle.text = overwrite ? "上書きしてはじめますか？" : "一時停止";
+                _pauseBody.text = overwrite ? flow.OverwriteMessage : "";
+                Show(_pauseBody, overwrite);
+                for (int i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(flow.MenuItems[i].Label, "", flow.MenuCursor == i, true); }
             }
 
             if (playing)
@@ -465,6 +476,7 @@ namespace Game.Unity
                 case FlowScreen.Title:
                     return IndexAt(_titleRows, panelPosition);
                 case FlowScreen.Paused:
+                case FlowScreen.OverwriteConfirm:
                     return IndexAt(_pauseRows, panelPosition);
                 case FlowScreen.Playing when flow.View == PlayView.Morning:
                     return IndexAt(_actionRows, panelPosition);
@@ -487,7 +499,7 @@ namespace Game.Unity
             return flow.Screen switch
             {
                 FlowScreen.Title => _titleRows[index].Root.worldBound,
-                FlowScreen.Paused => _pauseRows[index].Root.worldBound,
+                FlowScreen.Paused or FlowScreen.OverwriteConfirm => _pauseRows[index].Root.worldBound,
                 FlowScreen.Playing when flow.View == PlayView.Morning => _actionRows[index].Root.worldBound,
                 FlowScreen.Playing when flow.IsChoice => _optionBoxes[index].worldBound,
                 _ => throw new InvalidOperationException($"項目のない画面 {flow.Screen}"),

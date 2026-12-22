@@ -357,6 +357,131 @@ namespace Game.Unity.Tests
             Assert.That(Hud.Q<Label>("title-detail").text.StartsWith("セーブを読めませんでした", StringComparison.Ordinal), Is.True);
         }
 
+        // ---- 読めないセーブの保護（一時フォルダの実ファイルとキー・マウス入力） ----
+
+        /// <summary>実ファイルを開いたままにする（<paramref name="share"/> が None なら読めず、Read なら読めるが置き換えられない）。</summary>
+        private FileStream Lock(string name, FileShare share) => new(Path.Combine(_dir, name), FileMode.Open, FileAccess.Read, share);
+
+        /// <summary>要素が枠の中に収まって見えている。</summary>
+        private void AssertInside(string name, string container)
+        {
+            var inner = Hud.Q(name).worldBound;
+            var outer = Hud.Q(container).worldBound;
+            Assert.That(inner.height, Is.GreaterThan(10f), name);
+            Assert.That(inner.yMin, Is.GreaterThanOrEqualTo(outer.yMin), name);
+            Assert.That(inner.yMax, Is.LessThanOrEqualTo(outer.yMax), name);
+        }
+
+        /// <summary>別のシードで始めた 1 日目のセーブを、実ファイルに置く。</summary>
+        private string WriteOldSave()
+        {
+            var text = Game.Core.Save.SummerSaveCodec.Encode(_game.Book, new Game.Core.Play.Summer(_game.Book, 777).Snapshot(), 1234);
+            Assert.That(_store.TryWrite(text, out _), Is.True);
+            return text;
+        }
+
+        [UnityTest]
+        public IEnumerator LockedSave_AsksBeforeOverwriting_AndComesBackWhenReleased()
+        {
+            var path = Path.Combine(_dir, "save.txt");
+            var before = WriteOldSave();
+            using (Lock("save.txt", FileShare.None))
+            {
+                yield return LoadScene();
+
+                // 長押しは 1 回の押下。確認を開くだけで、始めない。
+                _keyboard.Hold(Key.Enter);
+                for (int i = 0; i < 30; i++)
+                {
+                    yield return null;
+                    Flow.StepTicks(4);
+                }
+
+                _keyboard.Hold();
+                yield return null;
+                _game.Render();
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+                Assert.That(Visible("pause"), Is.True);
+                Assert.That(Hud.Q<Label>("pause-title").text, Is.EqualTo("上書きしてはじめますか？"));
+                AssertInside("pause-body", "pause-menu");
+                AssertInside("pause-row-1", "pause-menu");
+                yield return Press(Key.Enter);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title), "既定はやめる");
+
+                // ロックされたままの上書きは失敗し、始めない。
+                yield return Press(Key.Enter);
+                yield return Press(Key.DownArrow);
+                yield return Press(Key.Enter);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+                Assert.That(Flow.Notice.StartsWith("セーブを上書きできなかった", StringComparison.Ordinal), Is.True, Flow.Notice);
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            yield return Click(ScreenPointIn(Hud.Q("title-row-0")));
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before), "読めるようになったら上書きしない");
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(Flow.Summer!.Seed, Is.EqualTo(777), "つづきから");
+        }
+
+        [UnityTest]
+        public IEnumerator BrokenSave_IsOverwrittenByClickingTheConfirmation()
+        {
+            var path = Path.Combine(_dir, "save.txt");
+            const string broken = "kind=summer\nversion=1\nbroken";
+            Assert.That(_store.TryWrite(broken, out _), Is.True);
+            yield return LoadScene();
+            yield return Click(ScreenPointIn(Hud.Q("title-row-0")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(broken));
+            yield return Click(ScreenPointIn(Hud.Q("pause-row-1")));
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(File.ReadAllText(path), Is.Not.EqualTo(broken));
+        }
+
+        /// <summary>確認の間にロックが外れ、取り消してタイトルへ戻っても、復旧したセーブを確かめずに上書きしない。</summary>
+        [UnityTest]
+        public IEnumerator LockReleasedWhileAsking_ThenCancelled_StillProtectsTheSave([Values("Enter", "Esc", "マウス")] string how)
+        {
+            var path = Path.Combine(_dir, "save.txt");
+            var before = WriteOldSave();
+            using (Lock("save.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                yield return Press(Key.Enter);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            }
+
+            if (how == "マウス") { yield return Click(ScreenPointIn(Hud.Q("pause-row-0"))); }
+            else { yield return Press(how == "Esc" ? Key.Escape : Key.Enter); }
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(Flow.Notice.StartsWith("セーブを読めるようになりました", StringComparison.Ordinal), Is.True, Flow.Notice);
+
+            yield return Click(ScreenPointIn(Hud.Q("title-row-0")));
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm), "「はじめから」は確かめる");
+            yield return Press(Key.Escape);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(Flow.Summer!.Seed, Is.EqualTo(777), "つづきから");
+        }
+
+        [UnityTest]
+        public IEnumerator SaveStoreTellsMissingFromUnreadable()
+        {
+            var store = new FileSaveStore(Path.Combine(_dir, "none", "a.txt"));
+            Assert.That(store.TryRead(out _, out _), Is.EqualTo(SaveReadStatus.Missing), "フォルダが無い");
+            Directory.CreateDirectory(store.FilePath);
+            Assert.That(File.Exists(store.FilePath), Is.False);
+            Assert.That(store.TryRead(out _, out var failure), Is.EqualTo(SaveReadStatus.Failed), "読めないものを「無い」としない");
+            Assert.That(failure, Is.Not.Empty);
+            yield return null;
+        }
+
         // ---- タイトルへ戻った表示・一時停止・終了 ----
 
         [UnityTest]

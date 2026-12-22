@@ -139,6 +139,7 @@ namespace Game.App
                     return -1;
                 case FlowScreen.HowTo:
                 case FlowScreen.Result:
+                case FlowScreen.OverwriteConfirm:
                     return -1;
                 default:
                     break;

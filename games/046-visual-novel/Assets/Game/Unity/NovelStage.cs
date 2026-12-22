@@ -43,7 +43,7 @@ namespace Game.Unity
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var bg = flow.Screen switch
             {
-                FlowScreen.Title or FlowScreen.HowTo => TitleBackground,
+                FlowScreen.Title or FlowScreen.HowTo or FlowScreen.ReadLogConfirm => TitleBackground,
                 FlowScreen.Result => ResultBackground,
                 _ => flow.Background,
             };

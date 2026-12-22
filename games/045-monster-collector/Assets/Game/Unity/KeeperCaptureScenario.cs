@@ -115,7 +115,50 @@ namespace Game.Unity
             flow.RefreshTitle();
             await Shoot("21_title_broken_save", "壊れたセーブの案内（つづきからを出さない）");
             save.Delete();
+
+            // 読めないクリア記録：案内と作り直しの確認、読めないままクリアしたときの結果。
+            if (!records.TryWrite("THORNWILD-RECORDS\nbroken", out failure)) { throw new InvalidOperationException(failure); }
+            game.Reinitialize(save, records, EvidenceCapture.Seed);
+            flow = game.Flow;
+            await Shoot("22_title_broken_records", "読めないクリア記録の案内（元の記録は残す）");
+            flow.Tap(InputButton.Down);
+            flow.Tap(InputButton.Confirm);
+            flow.StepTicks(1);
+            await Shoot("23_records_confirm", "クリア記録を作り直す確認（既定はやめる）");
+            flow.Tap(InputButton.Confirm);
+            flow.StepTicks(1);
+            pilot = new Autopilot();
+            for (int tick = 0; tick < MaxTicks && flow.Screen != FlowScreen.Result; tick++)
+            {
+                pilot.Step(flow);
+                flow.StepTicks(1);
+            }
+
+            if (!flow.HasUnsavedRecords) { throw new InvalidOperationException("未保存のクリアがありません"); }
+            await Shoot("24_result_unsaved", "読めない記録を残したままの結果（保存しなおせる）");
             records.Delete();
+
+            // 書き込みだけが失敗する記録：タイトルから保存しなおしたときの理由と未保存の数。
+            var unwritable = new MemorySaveStore();
+            unwritable.TryWrite(Records.Empty.Encode(), out _);
+            unwritable.WriteFailure = "ディスクに 十分な 空きが ありません";
+            game.Reinitialize(save, unwritable, EvidenceCapture.Seed);
+            flow = game.Flow;
+            pilot = new Autopilot();
+            for (int tick = 0; tick < MaxTicks && flow.Screen != FlowScreen.Result; tick++)
+            {
+                pilot.Step(flow);
+                flow.StepTicks(1);
+            }
+
+            flow.Tap(InputButton.Up);
+            flow.Tap(InputButton.Confirm);
+            flow.StepTicks(1);
+            flow.Tap(InputButton.Down);
+            flow.Tap(InputButton.Confirm);
+            flow.StepTicks(1);
+            if (flow.Screen != FlowScreen.Title || !flow.HasUnsavedRecords) { throw new InvalidOperationException("タイトルに未保存のクリアがありません"); }
+            await Shoot("25_title_write_failed", "タイトルから保存しなおして失敗した案内（理由と未保存の数）");
         }
 
         private static readonly string[] Expected =

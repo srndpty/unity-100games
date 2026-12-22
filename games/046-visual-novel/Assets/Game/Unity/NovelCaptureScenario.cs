@@ -169,6 +169,14 @@ namespace Game.Unity
             flow = game.Flow;
             await Shoot("18_title_broken_save", "壊れたクイックセーブの案内（つづきからを選べない）");
             quick.Delete();
+
+            if (!read.TryWrite("kind=read\nversion=1\nbroken", out failure)) { throw new InvalidOperationException(failure); }
+            game.Reinitialize(quick, read);
+            flow = game.Flow;
+            await Shoot("19_title_broken_read", "読めない既読の記録の案内（元の記録は残す）");
+            flow.Click(NovelFlow.TitleRemake);
+            flow.StepTicks(1);
+            await Shoot("20_read_confirm", "既読の記録を作り直す確認（既定はやめる）");
             read.Delete();
         }
 

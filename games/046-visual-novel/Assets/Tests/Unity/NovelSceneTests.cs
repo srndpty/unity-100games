@@ -295,6 +295,97 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title), "選べない");
         }
 
+        // ---- 既読の記録の保護（一時フォルダの実ファイルとキー・マウス入力） ----
+
+        /// <summary>実ファイルを開いたままにする（<paramref name="share"/> が None なら読めず、Read なら読めるが置き換えられない）。</summary>
+        private FileStream Lock(string name, FileShare share) => new(Path.Combine(_dir, name), FileMode.Open, FileAccess.Read, share);
+
+        /// <summary>要素が枠の中に収まって見えている。</summary>
+        private void AssertInside(string name, string container)
+        {
+            var inner = Hud.Q(name).worldBound;
+            var outer = Hud.Q(container).worldBound;
+            Assert.That(inner.height, Is.GreaterThan(10f), name);
+            Assert.That(inner.yMin, Is.GreaterThanOrEqualTo(outer.yMin), name);
+            Assert.That(inner.yMax, Is.LessThanOrEqualTo(outer.yMax), name);
+        }
+
+        [UnityTest]
+        public IEnumerator LockedReadLog_IsKept_AndMergedWhenTheLockIsReleased()
+        {
+            var path = Path.Combine(_dir, "read.txt");
+            var old = new Game.Core.Save.ReadLog(_game.Script);
+            foreach (var id in _game.Script.TextIds) { if (id.StartsWith("c1_stay#", StringComparison.Ordinal)) { old.MarkRead(id); } }
+            old.MarkEnding(0);
+            var before = Game.Core.Save.NovelSaveCodec.EncodeRead(old);
+            Assert.That(_read.TryWrite(before, out _), Is.True);
+            using (Lock("read.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                Assert.That(Visible("notice"), Is.True);
+                yield return Press(Key.Enter);
+                yield return ToChoice();
+                yield return Press(Key.Enter);
+                Flow.SaveReadLog();
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            using (Lock("read.txt", FileShare.Read))
+            {
+                Flow.SaveReadLog();
+                Assert.That(Flow.Notice, Does.StartWith("既読の記録を保存できませんでした"));
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            yield return Press(Key.Escape);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(Game.Core.Save.NovelSaveCodec.TryDecodeRead(_game.Script, File.ReadAllText(path), out var after, out _), Is.True);
+            Assert.That(after!.ReadCount, Is.EqualTo(Flow.ReadCount));
+            foreach (var id in old.ReadIdsInOrder()) { Assert.That(after.IsRead(id), Is.True, id); }
+            Assert.That(after.Reached(0), Is.True);
+            Assert.That(after.ReadCount, Is.GreaterThan(old.ReadCount));
+        }
+
+        [UnityTest]
+        public IEnumerator BrokenReadLog_IsRemadeOnlyAfterConfirming()
+        {
+            var path = Path.Combine(_dir, "read.txt");
+            Assert.That(Visible("title-row-4"), Is.False, "ふだんは出さない");
+            Assert.That(_read.TryWrite("壊れたデータ\n", out _), Is.True);
+            yield return LoadScene();
+            Assert.That(Visible("title-row-4"), Is.True);
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            Assert.That(Visible("pause"), Is.True);
+            AssertInside("pause-body", "pause-menu");
+            AssertInside("pause-row-1", "pause-menu");
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title), "既定はやめる");
+            Assert.That(File.ReadAllText(path), Is.EqualTo("壊れたデータ\n"));
+
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            yield return Click(ScreenPointIn(Hud.Q("pause-row-1")));
+            yield return null;
+            Assert.That(Game.Core.Save.NovelSaveCodec.TryDecodeRead(_game.Script, File.ReadAllText(path), out _, out _), Is.True);
+            Assert.That(Visible("title-row-4"), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator SaveStoreTellsMissingFromUnreadable()
+        {
+            var store = new FileSaveStore(Path.Combine(_dir, "none", "a.txt"));
+            Assert.That(store.TryRead(out _, out _), Is.EqualTo(SaveReadStatus.Missing), "フォルダが無い");
+            Directory.CreateDirectory(store.FilePath);
+            Assert.That(File.Exists(store.FilePath), Is.False);
+            Assert.That(store.TryRead(out _, out var failure), Is.EqualTo(SaveReadStatus.Failed), "読めないものを「無い」としない");
+            Assert.That(failure, Is.Not.Empty);
+            yield return null;
+        }
+
         // ---- 結末・タイトルへ戻る・終了 ----
 
         [UnityTest]
