@@ -124,7 +124,7 @@ dev capture 070  # 証跡を evidence/ に撮る（画像は captures/<画像世
 - 1 枠。保存するのは依頼・使った額・床・辺・家具（番号・種類・位置・向き）・次の番号で、Undo の履歴は保存しない（読み込んだら空）。
 - 行指向のテキスト（save-text）：末尾のチェックサム・種類・版・規則の指紋を確かめる。読み込みは空の家に保存した内容を受付で 床 → 壁 → 扉・窓 → 家具 の順に当て直し、1 つでも拒否されたら理由付きで読まない。使った額と次の番号が配置と合わなければ読まない。
 - ファイルは 64 KB まで（`HouseSaveCodec.MaxFileBytes`）。設定の検証を通る範囲で最も長いセーブは 5,712 バイトで、超えるファイルは「読めない」として守る。
-- 既存のセーブの状態は共通の `SaveSlot` が持つ。起動から読めていたセーブと自分で書いたセーブには、確かめずに書く。
+- 既存のセーブを守る部分は共通の `SnapshotSave<T>` が持つ。起動から読めていたセーブと自分で書いたセーブには、確かめずに書く。
 
 | 既存のセーブ | 「保存する」「保存してタイトルへ」 |
 |---|---|
@@ -155,7 +155,7 @@ dev capture 070  # 証跡を evidence/ に撮る（画像は captures/<画像世
 - タイトル・依頼選び・遊び方の背景は、ふたり暮らしの設計図を Core に当てて建てた家（`MadoriGame.TitleHouse`）。シーン生成が同じ関数で Stage の各層に描いて Prefab の Mesh に焼くので、プレイ前の Scene ビューにも家が見える（068）。
 - 設定アセットの検証は、Core の検証に加えて画面が支える範囲（家具は 20 種＝カタログの札とタイル帳の絵、要件は 10 件＝一覧の行）に限る。ビルドの前に `Playability.Check` も通す。
 - 撮影とバッチ実行は保存先をメモリにし（`MadoriGame.CreateStore`）、メニュー・札・ボタンは画面の点のクリック、敷地は操縦役で操作する。時間も乱数もないので同じビルドなら同じ画像になる。
-- 共通パッケージ：int-geometry の `Vec2i`、tile-motion の `StateHash`、save-text の `SaveLines`・`SaveSlot`・`FileSaveStore`。
+- 共通パッケージ：int-geometry の `Vec2i`、tile-motion の `StateHash`、save-text の `SaveLines`・`SnapshotSave<T>`・`FileSaveStore`。
 
 ## テスト
 

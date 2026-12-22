@@ -7,9 +7,10 @@
 | `SaveLines`・`SaveError` | 文字列の形式。`key=value` の行、チェックサム、種類・版・指紋の照合 |
 | `ISaveStore`・`FileSaveStore`・`MemorySaveStore` | 文字列の置き場所。I/O の失敗を結果で返す |
 | `SaveSlot` | 既存のセーブを上書き・削除してよいかを決める。中身の型も未保存の変更も知らない |
+| `SnapshotSave<T>` | 進行のスナップショット（続きから遊ぶセーブ）。中で `SaveSlot` を使い、今の進行のものと分かっていないセーブを、確かめた相手と同じときだけ上書きする |
 | `TallySave<T>` | 通算記録（勝敗・最短・回数）。中で `SaveSlot` を使い、未保存の分を 1 回だけ合算する |
 
-進行のスナップショット（続きから遊ぶセーブ）は `SaveSlot`、試合ごとに足していく記録は `TallySave<T>` を使う。画面・案内の文・保存の時期・置き場所は作品が決める。
+進行のスナップショットは `SnapshotSave<T>`、試合ごとに足していく記録は `TallySave<T>` を使う。`SaveSlot` はこの 2 つの土台で、作品から直接は使わない。画面・案内の文・保存の時期・置き場所は作品が決める。
 
 設計の理由は [design.md](../../plan/refactoring/phase-b4/design.md)、テストの一覧は [test-matrix.md](../../plan/refactoring/phase-b4/test-matrix.md)。
 
@@ -29,6 +30,67 @@
 - 書き込み・削除に失敗しても、ファイルと `Existing` は前のまま。
 - `WriteConfirmed` の許可は、その 1 回の呼び出しだけに効く。失敗したら、もう一度プレイヤーに確かめる。上書きの確認で削除はできない。
 - `default(SaveWriteResult)` は `NotAttempted` で、成功ではない。
+
+## SnapshotSave
+
+`SaveSlot` は、読めたセーブなら書き込みを許す。そのため「無い・読めない」と見せた後に現れたセーブを、今の進行と別のものとして守るのは作品の仕事だった。`SnapshotSave<T>` がそれを引き受ける。
+
+| 状態 | なり方 | `Write` | `AskOverwrite` |
+|---|---|---|---|
+| 無い（`Missing`） | 初めから無い | 読み直して、無いままなら書く | null |
+| 今の進行のもの（`Valid`、`Found` は false） | 起動から読めていた・`TryTake` で引き継いだ・自分で書いた | そのまま書く | null |
+| 見つけた（`Valid`、`Found` は true） | 「無い・読めない」と見た後に読めた | 読み直して断る | 確かめられる |
+| `Rejected`・`Vanished` | 復号を拒否した・読めなかった後に消えた | 読み直して断る | 確かめられる |
+| `Unreadable` | I/O の失敗か例外 | 読み直して断る | null（後で読めるかもしれない） |
+
+- 作ると同時に 1 回読むので、`Unread` にはならない。削除の口は持たない。
+- **`Write` は必要なら自分で読み直す。** 作品が判定を書き忘れても、守っているセーブには書かず `Blocked` を返す。読み直して守るものが無くなっていれば書く。
+- **`Reload` は書き込み・削除をしない。** 今の進行も、開いている確認の相手も変えない。
+- 確認をやめる・書けない・読み直してまた読めた、では `Found` は true のまま。
+
+### `Found` と `IsProtected`
+
+`Found` は「最後に読んだとき読めた、今の進行のものではないセーブ」だけの印。`IsProtected` は「`Write` が断る状態」の全体で、`Found` のほかに `Unreadable`・`Rejected`・`Vanished` を含む。保存を保留しているかは `IsProtected` で、「続きから」で始められる別のセーブがあるかは `Found` で見る。
+
+`Found` が true のセーブに、その後起きること。
+
+| 起きたこと | `Found` | `IsProtected` | その後 |
+|---|---|---|---|
+| 引き継いだ・上書きできた | false | false | 今の進行のもの |
+| 読み直したら `Unreadable`・`Rejected` | false | **true** | 守りは続く。また読めたら `Found` は true に戻る。先に消えていたら `Vanished` として守る |
+| 読み直したら無かった（`Missing`） | false | **false** | 直前まで読めていたので `Vanished` にはしない。失うセーブが無いので `Write` は確かめずに書く |
+| 無くなった後、書く前にまた現れた | true | true | `Write` が読み直して見つけ、断る |
+
+### 上書きの確認
+
+```csharp
+_ticket = _save.AskOverwrite();                       // 確認の画面を開くとき。今の Existing・Content を相手として固定する
+var result = _save.WriteConfirmed(_ticket, content);  // 「はい」。直前に読み直し、状態か文字列が違えば書かない
+_save.CancelOverwrite();                              // 「やめる」
+```
+
+- 券は 1 回で使い切る。書けた・書けなかった・例外のどれでも、次はもう一度プレイヤーに確かめる。
+- 使い終えた・やめた・開き直す前の・別の `SnapshotSave` の券では、保存領域を読みも書きもせず `Blocked` を返す。
+- 中身だけが違う壊れたセーブどうしも、文字列で見分ける。
+- `AskOverwrite` は読み直さない。画面で説明する `Existing`・`ExistingReason`・`Stored` と同じ時点のものが相手になるよう、続けて呼ぶ。
+
+### 値の持ち主
+
+- `T` は可変の型でよい。復号の関数は、毎回新しい値を返す（前に返した値を使い回さない）。
+- `TryTake` は値を渡して手放す。以後は渡した側だけが持つので、複製しなくてよい。もう一度呼ぶと、読み直した別の値を返す。
+- `Stored` は案内の文を作るために見るだけ。書き換えると、次の `TryTake` が書き換えた値を渡す。型では防げない。
+- `Write` は文字列で受け取るので、書いた後に進行を変えても影響しない。符号化の例外は、この型を呼ぶ前に起きる。
+
+### 例外
+
+復号の関数・保存領域の例外はそのまま伝える。読み込みの例外の後は `Unreadable` になり、次に読めたセーブは見つけたセーブとして守る。書き込みの例外では状態は変わらない。
+
+### 防げないこと
+
+- 保存領域を作品が直接書く。`SnapshotSave` に渡した `ISaveStore` へは、ほかから書かない。同じ保存先に 2 つ作らない。
+- 画面を出さずに `AskOverwrite` と `WriteConfirmed` を続けて呼ぶ。
+- `Blocked` を無視して、保存できていないことを知らせない。
+- 起動から読めているセーブを、別の進行（「最初から」）で上書きする。確かめるかは作品が決める。
 
 ## TallySave
 
@@ -108,7 +170,7 @@ catch (Exception ex)
 
 - 書くプロセスは 1 つ。複数のプロセスの排他はしない。`Valid`・`Missing` と確かめた後に外から変わったファイルは、読み直すまで分からない。メインスレッドから使う。
 - 操作と操作の間で止まっても、古い内容か新しい内容のどちらかが残る。電源断を含む永続性は保証しない。
-- `SaveSlot`・`TallySave<T>` は文字列の中身を変えない。コーデックを変えずに載せ替えれば、形式・版・指紋・パスはそのままで、既存のセーブを読める。
+- `SaveSlot`・`SnapshotSave<T>`・`TallySave<T>` は文字列の中身を変えない。コーデックを変えずに載せ替えれば、形式・版・指紋・パスはそのままで、既存のセーブを読める。
 
 ## 利用例
 
@@ -127,25 +189,29 @@ void Show(SaveWriteResult result) => Notice = result.Saved ? "" : "保存でき�
 
 ### スナップショット
 
-全体は [SnapshotUsageTests.cs](Tests/SnapshotUsageTests.cs) の `SnapshotFlow`。
-
 ```csharp
-/// 読み直す。無い・読めないと見ていたセーブが読めたら true。
-bool ReadTitle()
+_save = new SnapshotSave<World>(store, Decode);
+
+bool Continue() => _save.TryTake(out _world);  // false なら Existing・ExistingReason で理由を出す
+
+void RequestSave()
 {
-    var nothingToContinue = _slot.Existing == ExistingSave.Missing || _slot.NeedsConfirm;
-    var existing = _slot.Load<Snapshot>(Decode, out var value);
-    _stored = existing == ExistingSave.Valid ? value : null;
-    var found = nothingToContinue && existing == ExistingSave.Valid;
-    Found = existing == ExistingSave.Valid && (Found || found);
-    return found;
+    var result = _save.Write(Encode(_world));
+    if (result.Status != SaveWriteStatus.Blocked) { Show(result); return; }
+
+    _ticket = _save.AskOverwrite();
+    if (_ticket == null) { ShowUnreadable(_save.ExistingReason); }
+    else { OpenConfirm(_save.Existing, _save.ExistingReason, _save.Stored); } // 初めに選ぶのは「やめる」
 }
+
+void OnYes() => Show(_save.WriteConfirmed(_ticket!, Encode(_world))); // Blocked なら相手が変わった
+void OnNo() => _save.CancelOverwrite();
 ```
 
-- **「はじめから」の前に必ず読み直す。** `NeedsConfirm` のときに加えて、`Found`（「無い」「読めない」と見せた後にセーブが現れた）のときも、始めずに確認を出す。`Missing` と見た後に現れたセーブは、読み直せば `Valid` になり `SaveSlot` は書き込みを許すので、ここは作品が守る。
-- `Found` は、確認を取り消しても残し、「つづきから」で始めるか上書きしたときに消す。
-- 確認の「はい」でも先に読み直し、その間に現れたら上書きしない。
+- 自動保存は `Write` だけを呼び、`Blocked` なら画面を遮らずに保留を知らせる。
+- 確認の画面が出ている間の保存の要求は、作品が断る（相手は替わらないが、守るものが無くなっていれば書けてしまう）。
 - 未保存の印と中身は作品が一緒に持つ。未保存のままタイトルへ戻るときは、再試行・破棄・取り消しを選ばせる。
+- 実際の作品は 070 の `BuildFlow`（手動だけ）と 095 の `OrbitFlow`（自動と手動）。`SaveSlot` を直接使う場合の手順は [SnapshotUsageTests.cs](Tests/SnapshotUsageTests.cs) に残してある。
 
 ## テスト
 
@@ -153,13 +219,13 @@ bool ReadTitle()
 dotnet test "packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj"
 ```
 
-モデルとの照合は、ふだんは 1,000 シード × 30 操作。20,000 シードは次で流す。落ちたら、シードと操作列が出る。
+モデルとの照合は、ふだんは 1,000 シード（`TallySave` は 30 操作、`SnapshotSave` は 40 操作）。20,000 シードは次で流す。落ちたら、シードと操作列が出る。
 
 ```powershell
-dotnet test "packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj" --filter "Name=T05_MatchesTheModel_Full" --logger "console;verbosity=normal"
+dotnet test "packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj" --filter "Name~MatchesTheModel_Full" --logger "console;verbosity=normal"
 ```
 
-保存の守りをわざと壊してテストが落ちることの確認（一時フォルダの写しだけを変える。約 30 秒）。ビルドの失敗・テストの中断・結果ファイルの欠落は、検出に数えず失敗にする。
+保存の守りをわざと壊してテストが落ちることの確認（一時フォルダの写しだけを変える。約 1 分）。ビルドの失敗・テストの中断・結果ファイルの欠落は、検出に数えず失敗にする。
 
 ```powershell
 pwsh -NoProfile -File "packages/com.games100.save-text/dotnet~/Test-Mutations.ps1"

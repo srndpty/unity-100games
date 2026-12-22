@@ -618,6 +618,132 @@ namespace Game.App.Tests
             Assert.That((flow.SaveFailed, flow.UnsavedRecords), Is.EqualTo((true, 1)));
         }
 
+        /// <summary>読み込みの結果を順番に返す保存領域。使い切ったら最後の結果を返し続ける。</summary>
+        private sealed class ScriptedStore : ISaveStore
+        {
+            private readonly (SaveReadStatus Status, string Content)[] _results;
+
+            public ScriptedStore(params (SaveReadStatus Status, string Content)[] results) => _results = results;
+
+            public int Reads { get; private set; }
+
+            public int Changes { get; private set; }
+
+            public SaveReadStatus TryRead(out string content, out string failure)
+            {
+                var (status, text) = _results[Math.Min(Reads++, _results.Length - 1)];
+                content = status == SaveReadStatus.Loaded ? text : "";
+                failure = status == SaveReadStatus.Failed ? Locked : "";
+                return status;
+            }
+
+            public bool TryWrite(string content, out string failure)
+            {
+                Changes++;
+                failure = "";
+                return true;
+            }
+
+            public bool TryDelete(out string failure)
+            {
+                Changes++;
+                failure = "";
+                return true;
+            }
+        }
+
+        /// <summary>「つづきから」で 1 回読めなければ、続けて読めたとしても始めない。次の操作で復旧できる。</summary>
+        [TestCase("読めない", ExistingSave.Unreadable)]
+        [TestCase("壊れた", ExistingSave.Rejected)]
+        [TestCase("消えた", ExistingSave.Missing)]
+        public void FailedContinueReadsOnceAndStaysOnTheTitle(string second, ExistingSave expected)
+        {
+            var valid = (SaveReadStatus.Loaded, _a);
+            var store = new ScriptedStore(
+                valid,
+                second switch
+                {
+                    "読めない" => (SaveReadStatus.Failed, ""),
+                    "壊れた" => (SaveReadStatus.Loaded, Broken),
+                    _ => (SaveReadStatus.Missing, ""),
+                },
+                valid);
+            var flow = NewFlow(store);
+            Pick(flow, Texts.Continue);
+            Assert.That((store.Reads, flow.Screen, flow.Existing), Is.EqualTo((2, FlowScreen.Title, expected)));
+            var reason = expected switch
+            {
+                ExistingSave.Unreadable => "使用中です",
+                ExistingSave.Rejected => "読めません",
+                _ => "セーブデータがありません",
+            };
+            Assert.That(flow.Notice!.Contains(reason, StringComparison.Ordinal), Is.True, flow.Notice);
+            Assert.That(flow.TakeEvents(), Has.No.Member(FlowEvent.Loaded));
+
+            if (expected == ExistingSave.Missing)
+            {
+                // 無いときは読み直しの行がない。タイトルへ入り直すと見つかる
+                Pick(flow, Texts.HowTo);
+                Tap(flow, FlowKey.Back);
+            }
+            else
+            {
+                Pick(flow, Texts.Reread);
+            }
+
+            Assert.That((store.Reads, flow.Screen, flow.FoundSave), Is.EqualTo((3, FlowScreen.Title, true)));
+            Pick(flow, Texts.Continue);
+            Assert.That((store.Reads, flow.Screen, flow.FoundSave), Is.EqualTo((4, FlowScreen.Flight, false)));
+            Assert.That(store.Changes, Is.Zero);
+        }
+
+        /// <summary>正常な「つづきから」と、見つけたセーブの「つづきから」も、読むのは 1 回。</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SuccessfulContinueReadsOnce(bool found)
+        {
+            var first = found ? (SaveReadStatus.Failed, "") : (SaveReadStatus.Loaded, _a);
+            var store = new ScriptedStore(first, (SaveReadStatus.Loaded, _a));
+            var flow = NewFlow(store);
+            if (found)
+            {
+                Pick(flow, Texts.Reread);
+            }
+
+            Assert.That(flow.FoundSave, Is.EqualTo(found));
+            var reads = store.Reads;
+            Pick(flow, Texts.Continue);
+            Assert.That((store.Reads - reads, flow.Screen, flow.FoundSave), Is.EqualTo((1, FlowScreen.Flight, false)));
+            Assert.That(store.Changes, Is.Zero);
+        }
+
+        /// <summary>見つけたセーブが「つづきから」でまた読めなくなっても、1 回だけ読んで留まる。</summary>
+        [Test]
+        public void FailedContinueOfAFoundSaveReadsOnce()
+        {
+            var store = new ScriptedStore((SaveReadStatus.Failed, ""), (SaveReadStatus.Loaded, _a), (SaveReadStatus.Failed, ""), (SaveReadStatus.Loaded, _a));
+            var flow = NewFlow(store);
+            Pick(flow, Texts.Reread);
+            Pick(flow, Texts.Continue);
+            Assert.That((store.Reads, flow.Screen, flow.Existing), Is.EqualTo((3, FlowScreen.Title, ExistingSave.Unreadable)));
+            Assert.That(flow.Notice!.Contains("使用中です", StringComparison.Ordinal), Is.True, flow.Notice);
+            Pick(flow, Texts.Reread);
+            Pick(flow, Texts.Continue);
+            Assert.That((store.Reads, flow.Screen), Is.EqualTo((5, FlowScreen.Flight)));
+        }
+
+        /// <summary>既存のセーブを守ったまま始めると、自動保存を保留することを始めに知らせる。守るものがなければ出さない。</summary>
+        [TestCase(Locked, false, true)]
+        [TestCase(null, true, true)]
+        [TestCase(null, false, false)]
+        public void StartingOverAProtectedSaveSaysAutosaveIsHeld(string? readFailure, bool broken, bool held)
+        {
+            var store = new MemorySaveStore { Content = broken ? Broken : _a, ReadFailure = readFailure };
+            var flow = NewFlow(store);
+            StartNew(flow);
+            Assert.That(flow.Notice, Is.EqualTo(held ? Texts.HoldingFromStart : null));
+        }
+
         /// <summary>保存と関係のない案内（墜落とリトライ）は、相手が変わっても残る。</summary>
         [Test]
         public void CancellingKeepsTheCrashNotice()

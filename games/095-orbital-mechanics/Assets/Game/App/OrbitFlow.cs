@@ -62,7 +62,7 @@ namespace Game.App
         private readonly OrbitConfig _config;
         private readonly FlowSettings _settings;
         private readonly ISaveStore _store;
-        private readonly SaveSlot _slot;
+        private readonly SnapshotSave<SavedWorld> _save;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
@@ -76,12 +76,6 @@ namespace Game.App
         private int _menuRepeatTick;
         private int _holdCount;
 
-        /// <summary>最後に読めた既存のセーブ。「つづきから」を選ぶまで、今の進行とは関わらない。</summary>
-        private SavedWorld? _saved;
-
-        /// <summary>最後の読み込みで届いた文字列そのもの（拒否したときも。無い・読めないなら null）。</summary>
-        private string? _readText;
-
         /// <summary>失っても困らない進行（始めた・続けた時点か、最後に保存できた時点のセーブの文字列）。</summary>
         private string _keptContent = "";
 
@@ -91,8 +85,7 @@ namespace Game.App
         private string? _confirmNotice;
         private bool _leaveAfterSave;
 
-        /// <summary>上書きの確認で説明した相手。確認を開いたときに決め、決定で読み直した相手と比べる。</summary>
-        private (ExistingSave Existing, string? Text) _overwriteTarget;
+        private OverwriteTicket? _overwrite;
 
         /// <summary>最後に保存できなかった理由の案内（墜落など、ほかの案内と区別する）。</summary>
         private string? _saveFailure;
@@ -109,9 +102,9 @@ namespace Game.App
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _records = new Spacecraft?[config.MissionCount];
             Ship = new Spacecraft(config);
-            _slot = new SaveSlot(store);
+            _save = new SnapshotSave<SavedWorld>(store, Decode);
             KeepCurrent();
-            ReadTitleSave();
+            AnnounceSave();
         }
 
         public FlowScreen Screen { get; private set; } = FlowScreen.Title;
@@ -136,15 +129,15 @@ namespace Game.App
         public bool SaveFailed { get; private set; }
 
         /// <summary>復号まで通ったセーブがある（「つづきから」を出せる）。</summary>
-        public bool HasSave => _slot.Existing == ExistingSave.Valid;
+        public bool HasSave => _save.Existing == ExistingSave.Valid;
 
-        public ExistingSave Existing => _slot.Existing;
+        public ExistingSave Existing => _save.Existing;
 
         /// <summary>
         /// 無い・読めないと見ていたのに、後から読めたセーブがある（今の進行とは関わりがない）。
         /// 続きから始めるか、上書きを確かめて書けるまで守る。
         /// </summary>
-        public bool FoundSave { get; private set; }
+        public bool FoundSave => _save.Found;
 
         /// <summary>達成したが、まだファイルに入っていないミッションの数。</summary>
         public int UnsavedRecords { get; private set; }
@@ -177,7 +170,7 @@ namespace Game.App
 
         public string[] CurrentItems => Screen switch
         {
-            FlowScreen.Title => _reread ? Texts.RereadItems : Texts.TitleItems(_slot.Existing),
+            FlowScreen.Title => _reread ? Texts.RereadItems : Texts.TitleItems(_save.Existing),
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
             FlowScreen.Result => SaveFailed ? Texts.UnsavedItems : _resaved ? Texts.ResavedItems : Texts.ResultItems,
@@ -354,14 +347,10 @@ namespace Game.App
                 return false;
             }
 
-            if (!KnowsSave)
-            {
-                ReadSave();
-            }
-
-            return _slot.NeedsConfirm || FoundSave
-                ? RejectSave(Texts.AutosaveHeld(_slot.Existing, _slot.ExistingReason))
-                : Write(confirmed: false);
+            var result = _save.Write(Encode());
+            return result.Status == SaveWriteStatus.Blocked
+                ? RejectSave(Texts.AutosaveHeld(_save.Existing, _save.ExistingReason))
+                : Accept(result);
         }
 
         private void CheckMission()
@@ -693,7 +682,7 @@ namespace Game.App
             _records = new Spacecraft?[_config.MissionCount];
             Mission = 0;
             TotalFlightTicks = 0;
-            Notice = _slot.NeedsConfirm || FoundSave ? Texts.HoldingFromStart : null;
+            Notice = _save.IsProtected ? Texts.HoldingFromStart : null;
             ResetShip();
             KeepCurrent();
             SetScreen(FlowScreen.Flight);
@@ -701,20 +690,20 @@ namespace Game.App
 
         private void LoadWorld()
         {
-            ToTitle();
-            if (_saved == null)
+            // 続ける前に 1 回だけ読み直す。見つけたセーブは TryTake が読み直す。
+            // 読めなければ TryTake を呼ばない（中でもう一度読み、失敗を知らせずに始めてしまう）
+            if ((!_save.Found && _save.Reload() != ExistingSave.Valid) || !_save.TryTake(out var saved))
             {
+                AnnounceSave();
                 Notice ??= "セーブデータがありません。";
+                SetScreen(FlowScreen.Title);
                 return;
             }
 
-            // 読んだものをそのまま今の進行にして手放す（可変の機体を、既存のセーブの写しと共有しない）
-            _records = _saved.Records;
-            Mission = _saved.Mission;
-            Ship = _saved.Ship;
-            TotalFlightTicks = _saved.FlightTicks;
-            _saved = null;
-            FoundSave = false;
+            _records = saved.Records;
+            Mission = saved.Mission;
+            Ship = saved.Ship;
+            TotalFlightTicks = saved.FlightTicks;
             Warp = 1;
             ThrustOn = false;
             ThrottlePermille = 1000;
@@ -727,48 +716,26 @@ namespace Game.App
 
         // ---- 既存のセーブ ----
 
-        /// <summary>
-        /// 既存のセーブを読み直す（書かない・今の進行を変えない）。前に「無い・読めない」と見たセーブが読めたら <see cref="FoundSave"/> を立てる。
-        /// </summary>
-        private void ReadSave()
-        {
-            var notReadBefore = _slot.Existing == ExistingSave.Missing || _slot.NeedsConfirm;
-            _saved = null;
-            _readText = null;
-            if (_slot.Load<SavedWorld>(Decode, out var saved) == ExistingSave.Valid)
-            {
-                _saved = saved;
-            }
-
-            FoundSave = _saved != null && (FoundSave || notReadBefore);
-        }
-
         private bool Decode(string content, out SavedWorld value, out string reason)
         {
-            _readText = content;
             var ok = SaveCodec.TryDecode(
                 content, _config, out var records, out var mission, out var ship, out var flightTicks, out reason);
             value = ok ? new SavedWorld(records!, mission, ship!, flightTicks) : null!;
             return ok;
         }
 
-        /// <summary>既存のセーブが、起動から読めていたか、自分で続けた・書いたもの。読み直しも確認も要らない（単一ライターの前提）。</summary>
-        private bool KnowsSave => _slot.Existing == ExistingSave.Valid && !FoundSave;
-
-        /// <summary>タイトルに入るたびに読み直し、読めない理由か、読めるようになったことを知らせる。</summary>
-        private void ReadTitleSave()
-        {
-            ReadSave();
-            Notice = _slot.NeedsConfirm ? Texts.CannotRead(_slot.Existing, _slot.ExistingReason)
-                : FoundSave ? Texts.FoundOnTitle(_saved!)
+        /// <summary>タイトルで、読めない理由か、読めるようになったことを知らせる。</summary>
+        private void AnnounceSave() =>
+            Notice = _save.Found ? Texts.FoundOnTitle(_save.Stored!)
+                : _save.IsProtected ? Texts.CannotRead(_save.Existing, _save.ExistingReason)
                 : null;
-        }
 
         /// <summary>タイトルへ。今の進行は、保存したか、捨てると確かめたもの。</summary>
         private void ToTitle()
         {
             KeepCurrent();
-            ReadTitleSave();
+            _save.Reload();
+            AnnounceSave();
             SetScreen(FlowScreen.Title);
         }
 
@@ -802,65 +769,59 @@ namespace Game.App
         /// </summary>
         private void RequestSave(bool leave)
         {
-            var before = (_slot.Existing, _readText);
-            if (!KnowsSave)
+            var before = (_save.Existing, _save.Content);
+            var result = _save.Write(Encode());
+            if (result.Status != SaveWriteStatus.Blocked)
             {
-                ReadSave();
+                FinishManualSave(Accept(result), leave);
+                return;
             }
 
-            if ((_slot.Existing, _readText) != before && Notice == _saveFailure)
+            if ((_save.Existing, _save.Content) != before && Notice == _saveFailure)
             {
                 // 前に保存できなかったときと相手が変わったので、その理由はもう当てはまらない
                 Notice = null;
             }
 
-            if (_slot.Existing == ExistingSave.Unreadable)
+            _overwrite = _save.AskOverwrite();
+            if (_overwrite == null)
             {
-                RejectSave(Texts.SaveBlocked(_slot.ExistingReason));
+                RejectSave(Texts.SaveBlocked(_save.ExistingReason));
+                return;
             }
-            else if (_slot.NeedsConfirm || FoundSave)
-            {
-                _leaveAfterSave = leave;
-                _overwriteTarget = (_slot.Existing, _readText);
-                OpenConfirm(
-                    FlowScreen.OverwriteConfirm,
-                    Texts.OverwriteQuestion(_slot.Existing, _slot.ExistingReason, _saved, Checkpoint()),
-                    leave ? "上書きしてタイトルへ" : "上書きして保存");
-            }
-            else
-            {
-                FinishManualSave(Write(confirmed: false), leave);
-            }
+
+            _leaveAfterSave = leave;
+            OpenConfirm(
+                FlowScreen.OverwriteConfirm,
+                Texts.OverwriteQuestion(_save.Existing, _save.ExistingReason, _save.Stored, Checkpoint()),
+                leave ? "上書きしてタイトルへ" : "上書きして保存");
         }
 
         /// <summary>
-        /// 確かめたこの 1 回だけ上書きする。直前に読み直し、確認を開いたときの相手と変わっていたら書かずに元の画面へ戻す。
+        /// 確かめたこの 1 回だけ上書きする。確認を開いたときの相手と変わっていたら書かずに元の画面へ戻す。
         /// 確認を開き直さないので、続けて押しても、新しい相手を確かめずに上書きしない。
         /// </summary>
         private void ConfirmOverwrite()
         {
-            ReadSave();
             ReturnFromConfirm();
-            if ((_slot.Existing, _readText) != _overwriteTarget)
+            var result = _save.WriteConfirmed(_overwrite!, Encode());
+            if (result.Status == SaveWriteStatus.Blocked)
             {
-                RejectSave(_slot.Existing == ExistingSave.Unreadable ? Texts.SaveBlocked(_slot.ExistingReason) : Texts.SaveChanged);
+                RejectSave(_save.Existing == ExistingSave.Unreadable ? Texts.SaveBlocked(_save.ExistingReason) : Texts.SaveChanged);
                 return;
             }
 
-            FinishManualSave(Write(confirmed: _slot.NeedsConfirm), _leaveAfterSave);
+            FinishManualSave(Accept(result), _leaveAfterSave);
         }
 
-        /// <summary>今の進行を 1 回だけ書き、結果を 1 回だけ知らせる。書けたときだけ、未保存でなくなる。</summary>
-        private bool Write(bool confirmed)
+        /// <summary>1 回の書き込みの結果を 1 回だけ知らせる。書けたときだけ、未保存でなくなる。</summary>
+        private bool Accept(SaveWriteResult result)
         {
-            var content = Encode();
-            var result = confirmed ? _slot.WriteConfirmed(content) : _slot.Write(content);
             if (!result.Saved)
             {
                 return RejectSave(Texts.SaveFailed(result.Reason));
             }
 
-            FoundSave = false;
             KeepCurrent();
             _events.Add(FlowEvent.Saved);
             return true;
@@ -940,6 +901,7 @@ namespace Game.App
         /// <summary>確認をやめる。確認を開く前の案内（まだ有効な、保存できない理由など）も戻す。</summary>
         private void CancelConfirm()
         {
+            _save.CancelOverwrite();
             ReturnFromConfirm();
             Notice = _confirmNotice;
         }
