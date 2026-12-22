@@ -26,7 +26,7 @@ namespace Game.Unity
         private static readonly Color Chosen = new(0.24f, 0.30f, 0.44f, 0.94f);
 
         private readonly VisualElement _title;
-        private readonly Row[] _titleRows = new Row[4];
+        private readonly Row[] _titleRows = new Row[5];
         private readonly Label _titleDetail;
         private readonly Label _titleEndings;
         private readonly VisualElement _howTo;
@@ -42,6 +42,9 @@ namespace Game.Unity
         private readonly Label _hint;
         private readonly Label _notice;
         private readonly VisualElement _pause;
+        private readonly VisualElement _pauseBox;
+        private readonly Label _pauseTitle;
+        private readonly Label _pauseBody;
         private readonly Row[] _pauseRows = new Row[2];
         private readonly VisualElement _result;
         private readonly Label _resultTitle;
@@ -199,17 +202,19 @@ namespace Game.Unity
             _pause.style.alignItems = Align.Center;
             _pause.style.justifyContent = Justify.Center;
             root.Add(_pause);
-            var pauseBox = Window("pause-menu");
-            pauseBox.style.width = 480;
-            _pause.Add(pauseBox);
-            var pauseTitle = Text("pause-title", 40, Accent);
-            pauseTitle.text = "一時停止";
-            pauseTitle.style.marginBottom = 12;
-            pauseBox.Add(pauseTitle);
+            _pauseBox = Window("pause-menu");
+            _pause.Add(_pauseBox);
+            _pauseTitle = Text("pause-title", 40, Accent);
+            _pauseTitle.style.marginBottom = 12;
+            _pauseBox.Add(_pauseTitle);
+            _pauseBody = Text("pause-body", 26, Light);
+            _pauseBody.style.whiteSpace = WhiteSpace.Normal;
+            _pauseBody.style.marginBottom = 16;
+            _pauseBox.Add(_pauseBody);
             for (int i = 0; i < _pauseRows.Length; i++)
             {
                 _pauseRows[i] = new Row("pause-row-" + i, 34);
-                pauseBox.Add(_pauseRows[i].Root);
+                _pauseBox.Add(_pauseRows[i].Root);
             }
 
             // 結果
@@ -247,9 +252,10 @@ namespace Game.Unity
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var screen = flow.Screen;
+            var remake = screen == FlowScreen.ReadLogConfirm;
             Show(_title, screen == FlowScreen.Title);
             Show(_howTo, screen == FlowScreen.HowTo);
-            Show(_pause, screen == FlowScreen.Paused);
+            Show(_pause, screen == FlowScreen.Paused || remake);
             Show(_result, screen == FlowScreen.Result);
             var reading = screen is FlowScreen.Reading or FlowScreen.Paused;
             var hidden = flow.WindowHidden;
@@ -265,7 +271,9 @@ namespace Game.Unity
                 var items = flow.TitleItems;
                 for (int i = 0; i < _titleRows.Length; i++)
                 {
-                    _titleRows[i].Set(items[i].Label, flow.MenuCursor == i, items[i].Enabled);
+                    var has = i < items.Count;
+                    Show(_titleRows[i].Root, has);
+                    if (has) { _titleRows[i].Set(items[i].Label, flow.MenuCursor == i, items[i].Enabled); }
                 }
 
                 // 「つづきから」を選べない理由のうち、壊れた・版が違うなどの案内だけを出す（ないだけなら出さない）。
@@ -275,9 +283,14 @@ namespace Game.Unity
                 _titleEndings.text = $"たどり着いた結末　{flow.EndingsReached} / {flow.Endings.Count}";
             }
 
-            if (screen == FlowScreen.Paused)
+            if (screen == FlowScreen.Paused || remake)
             {
-                for (int i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(flow.PauseItems[i].Label, flow.MenuCursor == i, true); }
+                // 一時停止と、既読の記録をつくりなおす確認は、同じ 2 項目の窓を使う。
+                _pauseBox.style.width = remake ? 900 : 480;
+                _pauseTitle.text = remake ? "既読の記録をつくりなおしますか？" : "一時停止";
+                _pauseBody.text = remake ? $"読めない記録（{flow.ReadLogFailure}）を捨てて、この起動で読んだ分から新しくつくります。元の記録は戻せません。" : "";
+                Show(_pauseBody, remake);
+                for (int i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(flow.MenuItems[i].Label, flow.MenuCursor == i, true); }
             }
 
             if (reading)
@@ -317,13 +330,13 @@ namespace Game.Unity
             }
         }
 
-        /// <summary>パネルの座標にあるメニュー（タイトル・一時停止）の項目の番号。なければ -1。</summary>
+        /// <summary>パネルの座標にあるメニュー（タイトル・一時停止・確認）の項目の番号。なければ -1。</summary>
         public int MenuIndexAt(FlowScreen screen, Vector2 panelPosition)
         {
-            var rows = screen == FlowScreen.Title ? _titleRows : screen == FlowScreen.Paused ? _pauseRows : Array.Empty<Row>();
+            var rows = screen == FlowScreen.Title ? _titleRows : screen is FlowScreen.Paused or FlowScreen.ReadLogConfirm ? _pauseRows : Array.Empty<Row>();
             for (int i = 0; i < rows.Length; i++)
             {
-                if (rows[i].Root.worldBound.Contains(panelPosition)) { return i; }
+                if (rows[i].Root.resolvedStyle.display != DisplayStyle.None && rows[i].Root.worldBound.Contains(panelPosition)) { return i; }
             }
 
             return -1;

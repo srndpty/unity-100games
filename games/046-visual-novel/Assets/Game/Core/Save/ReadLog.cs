@@ -55,6 +55,15 @@ namespace Game.Core.Save
             }
         }
 
+        /// <summary>もう 1 つの記録の既読と結末を加える（和集合。同じ記録を何度加えても変わらない）。</summary>
+        public void UnionWith(ReadLog other)
+        {
+            if (other == null) { throw new ArgumentNullException(nameof(other)); }
+            if (other.Script != Script) { throw new ArgumentException("別のスクリプトの記録は合わせられません", nameof(other)); }
+            _read.UnionWith(other._read);
+            for (int i = 0; i < _endings.Length; i++) { _endings[i] |= other._endings[i]; }
+        }
+
         /// <summary>既読の ID をスクリプトに出てくる順に返す（保存の順序を決めるため）。</summary>
         public IReadOnlyList<string> ReadIdsInOrder()
         {

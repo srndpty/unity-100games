@@ -13,6 +13,9 @@ namespace Game.App
         Reading,
         Paused,
         Result,
+
+        /// <summary>読めない既読の記録を捨てて作り直すかの確認（タイトルから開く）。</summary>
+        ReadLogConfirm,
     }
 
     /// <summary>メニューの 1 項目。</summary>
@@ -60,6 +63,11 @@ namespace Game.App
         public const int TitleContinue = 1;
         public const int TitleHowTo = 2;
         public const int TitleQuit = 3;
+
+        /// <summary>既読の記録をつくりなおす（壊れている・無くなったときだけ出す）。</summary>
+        public const int TitleRemake = 4;
+        public const int RemakeCancel = 0;
+        public const int RemakeYes = 1;
         public const int PauseResume = 0;
         public const int PauseTitle = 1;
 
@@ -70,9 +78,12 @@ namespace Game.App
         private readonly Queue<Intent> _intents = new();
         private readonly List<MenuItem> _titleItems = new();
         private readonly ReadOnlyCollection<MenuItem> _pauseItems;
+        private readonly ReadOnlyCollection<MenuItem> _remakeItems;
         private readonly ReadLog _log;
         private ScriptRunner? _runner;
         private bool _readDirty;
+        private ReadFile _readFile;
+        private string _readFailure = "";
         private int _skipHeld;
         private int _skipTimer;
         private int _revealTicks;
@@ -80,6 +91,22 @@ namespace Game.App
         private double _accumulator;
         private long _noticeUntil;
         private int _lastEnding = -1;
+
+        /// <summary>既読の記録のファイルについて、最後に読んで分かったこと。Writable のほかは、確かめずに書かない。</summary>
+        private enum ReadFile
+        {
+            /// <summary>無い（読めなかったことはない）か、読めた。</summary>
+            Writable,
+
+            /// <summary>I/O の失敗で読めない（後で読めるかもしれない）。</summary>
+            Unreadable,
+
+            /// <summary>読めたが、壊れている・版が違うなどで復号できない。</summary>
+            Rejected,
+
+            /// <summary>読めなかったファイルが、その後に無くなった。</summary>
+            Vanished,
+        }
 
         public NovelFlow(CompiledScript script, ISaveStore quickStore, ISaveStore readStore, FlowSettings? settings = null)
         {
@@ -91,7 +118,9 @@ namespace Game.App
             var errors = _settings.Validate();
             if (errors.Count > 0) { throw new ArgumentException(string.Join("\n", errors), nameof(settings)); }
             _pauseItems = Array.AsReadOnly(new[] { new MenuItem("つづける", true), new MenuItem("タイトルへ", true) });
-            _log = LoadReadLog();
+            _remakeItems = Array.AsReadOnly(new[] { new MenuItem("やめる", true), new MenuItem("つくりなおす", true) });
+            _log = new ReadLog(_script);
+            if (!ReadReadLog()) { ShowNotice($"既読の記録を読めなかったので、空から始めます：{_readFailure}（元の記録は残しています）"); }
             RefreshTitle();
         }
 
@@ -115,7 +144,17 @@ namespace Game.App
 
         public IReadOnlyList<MenuItem> PauseItems => _pauseItems;
 
-        public IReadOnlyList<MenuItem> MenuItems => Screen == FlowScreen.Paused ? _pauseItems : TitleItems;
+        public IReadOnlyList<MenuItem> RemakeItems => _remakeItems;
+
+        /// <summary>既読の記録を読めない理由（読めていれば空）。</summary>
+        public string ReadLogFailure => _readFailure;
+
+        public IReadOnlyList<MenuItem> MenuItems => Screen switch
+        {
+            FlowScreen.Paused => _pauseItems,
+            FlowScreen.ReadLogConfirm => _remakeItems,
+            _ => TitleItems,
+        };
 
         public bool HasFocus { get; private set; } = true;
 
@@ -262,18 +301,48 @@ namespace Game.App
             SkipToggled = false;
         }
 
-        /// <summary>既読の記録を書く（変わっていなければ書かない）。選択・結末・タイトルへ戻る・終了のときに呼ぶ。</summary>
+        /// <summary>
+        /// 既読の記録を書く（変わっていなければ書かない）。選択・結末・タイトルへ戻る・終了のときに呼ぶ。
+        /// 読めていない記録があれば先に読み直して和集合にし、まだ読めなければ書かずに既読を持ち続ける。
+        /// </summary>
         public void SaveReadLog()
         {
-            if (!_readDirty) { return; }
-            if (_readStore.TryWrite(NovelSaveCodec.EncodeRead(_log), out var failure))
+            if (_readFile != ReadFile.Writable && !ReadReadLog())
             {
-                _readDirty = false;
+                if (_readDirty) { ShowNotice("既読の記録を読めないので、まだ保存していません：" + _readFailure); }
+                return;
             }
-            else
+
+            if (_readDirty) { WriteReadLog(); }
+        }
+
+        private bool WriteReadLog()
+        {
+            if (!_readStore.TryWrite(NovelSaveCodec.EncodeRead(_log), out var failure))
             {
                 ShowNotice("既読の記録を保存できませんでした：" + failure);
+                return false;
             }
+
+            SetReadFile(ReadFile.Writable, "");
+            _readDirty = false;
+            return true;
+        }
+
+        /// <summary>待っても読めるようにならない記録だけ、捨てて作り直せる。</summary>
+        private bool CanRemakeReadLog => _readFile is ReadFile.Rejected or ReadFile.Vanished;
+
+        /// <summary>確かめたこの 1 回だけ、読めない既読の記録の代わりに書く。直前に読み直し、読めたら捨てずに和集合にする。</summary>
+        private void RemakeReadLog()
+        {
+            var recovered = ReadReadLog();
+            if (!recovered && !CanRemakeReadLog)
+            {
+                ShowNotice("既読の記録を読めないので、まだ保存していません：" + _readFailure);
+                return;
+            }
+
+            if (WriteReadLog()) { ShowNotice(recovered ? "既読の記録を読めたので、合わせて保存しました" : "既読の記録をつくりなおしました"); }
         }
 
         // ---- 内部 ----
@@ -307,6 +376,10 @@ namespace Game.App
                     if (intent.Button == InputButton.Cancel) { Resume(); }
                     else { Menu(intent.Button, _pauseItems.Count, ConfirmPause); }
                     break;
+                case FlowScreen.ReadLogConfirm:
+                    if (intent.Button == InputButton.Cancel) { CloseRemake(); }
+                    else { Menu(intent.Button, _remakeItems.Count, ConfirmRemake); }
+                    break;
                 case FlowScreen.HowTo:
                 case FlowScreen.Result:
                     if (intent.Button is InputButton.Confirm or InputButton.Cancel) { ToTitle(); }
@@ -325,9 +398,11 @@ namespace Game.App
             {
                 case FlowScreen.Title:
                 case FlowScreen.Paused:
+                case FlowScreen.ReadLogConfirm:
                     if (index < 0 || index >= MenuItems.Count) { return; }
                     MenuCursor = index;
                     if (Screen == FlowScreen.Title) { ConfirmTitle(); }
+                    else if (Screen == FlowScreen.ReadLogConfirm) { ConfirmRemake(); }
                     else { ConfirmPause(); }
                     break;
                 case FlowScreen.HowTo:
@@ -396,11 +471,30 @@ namespace Game.App
                     SaveReadLog();
                     QuitRequested = true;
                     break;
+                case TitleRemake:
+                    // 確認の既定は「やめる」。開いた決定の連打・長押しでは作り直さない。
+                    MenuCursor = RemakeCancel;
+                    SetScreen(FlowScreen.ReadLogConfirm);
+                    break;
                 default:
                     throw new InvalidOperationException($"未知の項目 {MenuCursor}");
             }
 
             Cues.Choose++;
+        }
+
+        private void ConfirmRemake()
+        {
+            if (MenuCursor == RemakeYes) { RemakeReadLog(); }
+            CloseRemake();
+            Cues.Choose++;
+        }
+
+        private void CloseRemake()
+        {
+            RefreshTitle();
+            MenuCursor = TitleNew;
+            SetScreen(FlowScreen.Title);
         }
 
         private void ConfirmPause()
@@ -627,22 +721,38 @@ namespace Game.App
             return true;
         }
 
-        private ReadLog LoadReadLog()
+        /// <summary>既読の記録を読み、今の既読に加える（和集合なので、何度読み直しても変わらない）。書いてよい状態なら true。</summary>
+        private bool ReadReadLog()
         {
             switch (_readStore.TryRead(out var content, out var failure))
             {
                 case SaveReadStatus.Missing:
-                    return new ReadLog(_script);
+                    if (_readFile != ReadFile.Writable) { SetReadFile(ReadFile.Vanished, "読めなかった記録が見つからなくなりました"); }
+                    break;
                 case SaveReadStatus.Failed:
-                    ShowNotice("既読の記録を読めなかったので、空から始めます：" + failure);
-                    return new ReadLog(_script);
+                    SetReadFile(ReadFile.Unreadable, failure);
+                    break;
                 default:
+                    if (NovelSaveCodec.TryDecodeRead(_script, content, out var log, out var error))
+                    {
+                        _log.UnionWith(log!);
+                        SetReadFile(ReadFile.Writable, "");
+                    }
+                    else
+                    {
+                        SetReadFile(ReadFile.Rejected, error!.ToString());
+                    }
+
                     break;
             }
 
-            if (NovelSaveCodec.TryDecodeRead(_script, content, out var log, out var error)) { return log!; }
-            ShowNotice("既読の記録を読めなかったので、空から始めます：" + error);
-            return new ReadLog(_script);
+            return _readFile == ReadFile.Writable;
+        }
+
+        private void SetReadFile(ReadFile state, string failure)
+        {
+            _readFile = state;
+            _readFailure = failure;
         }
 
         private void RefreshTitle()
@@ -653,6 +763,7 @@ namespace Game.App
             _titleItems.Add(new MenuItem("つづきから", canContinue, canContinue ? "" : reason));
             _titleItems.Add(new MenuItem("操作説明", true));
             _titleItems.Add(new MenuItem("終了", true));
+            if (CanRemakeReadLog) { _titleItems.Add(new MenuItem("既読の記録をつくりなおす", true)); }
         }
 
         private void Resume()

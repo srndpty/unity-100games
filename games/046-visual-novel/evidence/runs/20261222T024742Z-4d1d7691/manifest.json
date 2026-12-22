@@ -2,9 +2,9 @@
     "Product": "LANTERN WAKE",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "d0caa39abf7741c6bf82bd13f4593ab6",
+    "BuildGuid": "a7a3109af021433abe2ca64d023e34a6",
     "Seed": 1,
-    "CapturedAtUtc": "2026-11-26T20:12:12.7230607Z",
+    "CapturedAtUtc": "2026-12-22T02:47:40.9465193Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -109,6 +109,16 @@
             "File": "18_title_broken_save.jpg",
             "Sha256": "57e83a9b78aaa00c0cd74e822cb24a03f858723d0234de60a902091caf474c72",
             "Note": "壊れたクイックセーブの案内（つづきからを選べない） (tick=0, hash=0x00000000, read=200/250)"
+        },
+        {
+            "File": "19_title_broken_read.jpg",
+            "Sha256": "6d0549063a01f8a92773cb0e319ac9ce294521a05c3bd17a16060909a74aba36",
+            "Note": "読めない既読の記録の案内（元の記録は残す） (tick=0, hash=0x00000000, read=0/250)"
+        },
+        {
+            "File": "20_read_confirm.jpg",
+            "Sha256": "036b7dc17af9bfe214267f5350f585379c7bf092851f88773aa1fd8034b394e1",
+            "Note": "既読の記録を作り直す確認（既定はやめる） (tick=1, hash=0x00000000, read=0/250)"
         }
     ]
 }

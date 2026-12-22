@@ -391,6 +391,20 @@ namespace Game.App.Tests
             Assert.That(f.ReadCount, Is.EqualTo(0));
             Assert.That(f.Notice, Does.StartWith("既読の記録を読めなかったので、空から始めます"));
 
+            // その後の保存（選択・タイトルへ戻る）でも元のファイルを書き換えない。
+            f.Click(NovelFlow.TitleNew);
+            f.FlushIntents();
+            AppLab.ToChoice(f);
+            AppLab.Choose(f, 0);
+            Assert.That(f.Notice, Does.StartWith("既読の記録を読めないので、まだ保存していません"));
+            f.Tap(InputButton.Cancel);
+            f.FlushIntents();
+            f.Click(NovelFlow.PauseTitle);
+            f.FlushIntents();
+            Assert.That(f.ReadCount, Is.GreaterThan(0), "読んだ分は持ち続ける");
+            Assert.That(read.Content, Is.EqualTo("壊れたデータ\n"));
+            Assert.That(read.Writes, Is.EqualTo(0));
+
             var failing = new MemorySaveStore { ReadFailure = "アクセスが拒否されました" };
             Assert.That(AppLab.NewFlow(read: failing).Notice, Does.Contain("アクセスが拒否されました"));
         }
