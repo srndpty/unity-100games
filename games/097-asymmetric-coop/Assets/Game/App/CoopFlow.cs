@@ -12,6 +12,9 @@ namespace Game.App
         Play,
         Paused,
         Result,
+
+        /// <summary>読めない成績をつくりなおすかの確認と、その結果。</summary>
+        RemakeConfirm,
     }
 
     public enum FlowKey
@@ -55,7 +58,7 @@ namespace Game.App
     {
         private readonly CoopConfig _config;
         private readonly FlowSettings _settings;
-        private readonly ISaveStore _store;
+        private readonly TallySave<int> _records;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
@@ -72,9 +75,15 @@ namespace Game.App
         private int _aiCooldown;
         private int _lastPuzzle;
         private bool _recorded;
-        private bool _savePending;
-        private string? _saveReadNotice;
         private string? _notice;
+
+        /// <summary>直近の書き込みが失敗した理由（表示だけに使う。未保存かどうかは <see cref="_records"/> が持つ）。</summary>
+        private string? _writeFailure;
+
+        /// <summary>この画面で行った保存・読み直し・つくりなおしの結果の表示（まだなら null）。選んでも何も起きない項目に出す。</summary>
+        private string? _outcome;
+
+        private FlowScreen _remakeFrom;
         private RoleView _guestView = new();
         private Guid _matchId;
         private Guid _guestId;
@@ -88,8 +97,8 @@ namespace Game.App
             settings.Validate();
             _config = config.Copy();
             _settings = settings.Copy();
-            _store = store ?? throw new ArgumentNullException(nameof(store));
-            ReadSavedClears(allowMissing: true);
+            _records = new TallySave<int>(
+                store, 0, clears => SaveCodec.Encode(_config, clears), DecodeClears, SaveCodec.Merge);
 
             _seed = seed;
             Session = new CoopSession(config, _seed);
@@ -99,8 +108,12 @@ namespace Game.App
 
         public int Cursor { get; private set; }
 
-        public bool UsesUdp => Screen is FlowScreen.Play or FlowScreen.Paused or FlowScreen.Result &&
+        public bool UsesUdp => (Screen is FlowScreen.Play or FlowScreen.Paused || OnResult) &&
             Mode is MatchMode.Host or MatchMode.Guest;
+
+        /// <summary>結果画面か、そこから開いた確認。相手への応答は続ける。</summary>
+        private bool OnResult => Screen == FlowScreen.Result ||
+            (Screen == FlowScreen.RemakeConfirm && _remakeFrom == FlowScreen.Result);
 
         public int NetworkAttempt { get; private set; }
 
@@ -113,15 +126,53 @@ namespace Game.App
 
         public CoopSession Session { get; private set; }
 
-        public int Clears { get; private set; }
+        public int Clears => _records.Total;
+
+        /// <summary>画面か項目が変わるたびに進む版。</summary>
+        public int MenuVersion => _screenVersion;
+
+        /// <summary>保存の項目（再試行・読みなおし・つくりなおし）が出ている。</summary>
+        public bool ShowsSaveItems => FirstSaveItem != null || OffersRemake;
+
+        /// <summary>つくりなおしの確認の本文。選んだ後は結果に変わる。</summary>
+        public string RemakeBody => _outcome switch
+        {
+            null => Texts.RemakeQuestion(Clears),
+            Texts.SavedItem => Texts.Remade(Clears),
+            Texts.ReadItem => Texts.Reread(Clears),
+            _ => Texts.RemakeFailed(
+                _records.HasUnsaved,
+                _records.CanRemake ? Texts.RemakeItem : _records.HasUnsaved ? Texts.RetryItem : Texts.RereadItem),
+        };
 
         public int SelectedDial { get; private set; }
 
         public string? Notice
         {
-            get => _saveReadNotice ?? _notice;
+            get
+            {
+                if (Screen is FlowScreen.Play or FlowScreen.Paused)
+                {
+                    return _notice ?? ReadNotice;
+                }
+
+                var save = Texts.SaveNotice(_records.HasUnsaved, IsProtected ? Clears : null, _writeFailure, ReadNotice);
+                if (save == null || _notice == null)
+                {
+                    return save ?? _notice;
+                }
+
+                return OnResult ? save + "\n" + _notice : save;
+            }
             private set => _notice = value;
         }
+
+        private bool IsProtected =>
+            _records.Existing is ExistingSave.Unreadable or ExistingSave.Rejected or ExistingSave.Vanished;
+
+        private string? ReadNotice => IsProtected
+            ? Texts.ReadNotice(_records.ExistingReason, _records.Existing == ExistingSave.Vanished)
+            : null;
 
         public long Tick => _tick;
 
@@ -143,12 +194,18 @@ namespace Game.App
 
         public string[] CurrentItems => Screen switch
         {
-            FlowScreen.Title => Texts.TitleItems,
+            FlowScreen.Title => WithSaveItems(Texts.TitleItems),
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.Result => _savePending ? Texts.UnsavedResultItems : Texts.ResultItems,
+            FlowScreen.Result => WithSaveItems(Texts.ResultItems),
+            FlowScreen.RemakeConfirm => _outcome == null ? Texts.RemakeItems : new[] { Texts.Return, _outcome },
             _ => Array.Empty<string>(),
         };
+
+        /// <summary>結果を示すだけで、選んでも何も起きない項目か。</summary>
+        public bool IsDone(int index) => Screen == FlowScreen.RemakeConfirm
+            ? _outcome != null && index == 1
+            : SaveItemAt(index) == SaveItem.Done;
 
         public void Start(double now)
         {
@@ -242,7 +299,7 @@ namespace Game.App
                 {
                     _lastAcknowledged = sequence;
                     Session.ConfirmGuestConnection();
-                    if (Screen != FlowScreen.Result)
+                    if (!OnResult)
                     {
                         Notice = null;
                     }
@@ -258,7 +315,7 @@ namespace Game.App
                 return true;
             }
 
-            if (Screen == FlowScreen.Result || guest != _guestId || match == Guid.Empty ||
+            if (OnResult || guest != _guestId || match == Guid.Empty ||
                 (_matchId != Guid.Empty && match != _matchId) || sequence <= _snapshotSequence ||
                 !PacketCodec.TryDecodeView(payload, out var view) || view?.Role != Role.Operator)
             {
@@ -365,53 +422,118 @@ namespace Game.App
             return taken;
         }
 
-        private bool ReadSavedClears(bool allowMissing)
+        private bool DecodeClears(string content, out int clears, out string reason) =>
+            SaveCodec.TryDecode(content, _config, out clears, out reason);
+
+        /// <summary>
+        /// 保存の試行 1 回につき 1 回だけ呼ぶ。保存したと知らせるのは、実際に書けたときだけ。
+        /// 元の記録を読めて未保存もなければ、書けなくても失うものはないので失敗とも知らせない
+        /// （次のクリアで書けなければ、そのときに知らせる）。
+        /// </summary>
+        /// <returns>失うものが残っていない。</returns>
+        private bool Report(SaveWriteResult result)
         {
-            var read = _store.TryRead(out var content, out var failure);
-            if (read == SaveReadStatus.Missing && allowMissing)
+            var settled = !_records.HasUnsaved && !IsProtected;
+
+            // 読めずに書かなかった理由は _records が持つので、ここには書き込みの失敗だけを残す
+            _writeFailure = !settled && result.Status == SaveWriteStatus.Failed ? result.Reason : null;
+            if (result.Saved)
             {
-                return true;
+                _events.Add(FlowEvent.Saved);
+            }
+            else if (!settled)
+            {
+                _events.Add(FlowEvent.SaveFailed);
             }
 
-            if (read == SaveReadStatus.Loaded && SaveCodec.TryDecode(content, _config, out var clears, out failure))
-            {
-                Clears = Math.Min(SaveCodec.MaxClears, Clears + clears);
-                _saveReadNotice = null;
-                return true;
-            }
-
-            if (read == SaveReadStatus.Missing)
-            {
-                failure = "既存のセーブが見つかりません。";
-            }
-
-            _saveReadNotice = $"成績を読み込めませんでした：{failure} 元の記録を保護しています。";
-            return false;
+            return settled;
         }
 
-        public bool SaveNow()
+        private void RetrySave()
         {
-            if (_saveReadNotice != null && !ReadSavedClears(allowMissing: false))
+            _outcome = Report(_records.Save()) ? Texts.SavedItem : null;
+            RenewMenu();
+        }
+
+        /// <summary>未保存のクリアがないときの復旧。読むだけでファイルには触れないので、保存の成否は知らせない。</summary>
+        private void Reread()
+        {
+            _outcome = _records.ReloadIfProtected() == ExistingSave.Valid ? Texts.ReadItem : Texts.NotReadItem;
+            RenewMenu();
+        }
+
+        private void OpenRemake()
+        {
+            _remakeFrom = Screen;
+            SetScreen(FlowScreen.RemakeConfirm);
+        }
+
+        private void Remake()
+        {
+            var result = _records.RemakeConfirmed();
+            _outcome = !Report(result) ? Texts.NotSavedItem : result.Saved ? Texts.SavedItem : Texts.ReadItem;
+            RenewMenu();
+        }
+
+        /// <summary>まだ終わっていなければ、続きの項目に戻す（続けて押した決定で試合を始めない）。</summary>
+        private void CloseRemake()
+        {
+            SetScreen(_remakeFrom);
+            var first = FirstSaveItem != null;
+            Cursor = OffersRemake ? MenuItemCount + (first ? 1 : 0) : first ? MenuItemCount : 0;
+        }
+
+        private int MenuItemCount => Screen == FlowScreen.Title ? Texts.TitleItems.Length : Texts.ResultItems.Length;
+
+        private bool HasSaveItems => Screen is FlowScreen.Title or FlowScreen.Result;
+
+        /// <summary>
+        /// ふだんの項目のすぐ後ろの項目。やり直しが済んでも結果の表示として同じ場所に残し、続けて押した決定が
+        /// 隣の項目に効かないようにする。
+        /// </summary>
+        private SaveItem? FirstSaveItem =>
+            !HasSaveItems ? null
+            : _records.HasUnsaved ? SaveItem.Retry
+            : _records.Existing == ExistingSave.Unreadable ? SaveItem.Reread
+            : _outcome != null ? SaveItem.Done
+            : null;
+
+        private bool OffersRemake => HasSaveItems && _records.CanRemake;
+
+        private SaveItem? SaveItemAt(int index)
+        {
+            var first = FirstSaveItem;
+            index -= MenuItemCount;
+            if (first != null && index == 0)
             {
-                return false;
+                return first;
             }
 
-            if (!_store.TryWrite(SaveCodec.Encode(_config, Clears), out var failure))
+            return OffersRemake && index == (first != null ? 1 : 0) ? SaveItem.Remake : null;
+        }
+
+        private string[] WithSaveItems(string[] menu)
+        {
+            var labels = new List<string>(menu);
+            switch (FirstSaveItem)
             {
-                _savePending = true;
-                Notice = $"保存できませんでした：{failure}";
-                _events.Add(FlowEvent.SaveFailed);
-                return false;
+                case SaveItem.Retry:
+                    labels.Add(Texts.RetryItem);
+                    break;
+                case SaveItem.Reread:
+                    labels.Add(Texts.RereadItem);
+                    break;
+                case SaveItem.Done:
+                    labels.Add(_outcome!);
+                    break;
             }
 
-            if (_savePending)
+            if (OffersRemake)
             {
-                _savePending = false;
-                Notice = null;
+                labels.Add(Texts.RemakeItem);
             }
 
-            _events.Add(FlowEvent.Saved);
-            return true;
+            return labels.ToArray();
         }
 
         private void PlayTick()
@@ -457,22 +579,13 @@ namespace Game.App
             }
 
             _recorded = true;
-            if (view.Won)
-            {
-                Clears = Math.Min(SaveCodec.MaxClears, Clears + 1);
-                if (_saveReadNotice == null)
-                {
-                    SaveNow();
-                }
-                else
-                {
-                    _savePending = true;
-                    _events.Add(FlowEvent.SaveFailed);
-                }
-            }
-
             _events.Add(FlowEvent.Goal);
             SetScreen(FlowScreen.Result);
+            if (view.Won)
+            {
+                Report(_records.Record(1));
+                RenewMenu();
+            }
         }
 
         /// <summary>仮想相手が正しい操作を少し遅れて行う。</summary>
@@ -735,7 +848,18 @@ namespace Game.App
                             SetScreen(FlowScreen.Play);
                             _events.Add(FlowEvent.MenuBack);
                         }
+                        else if (Screen == FlowScreen.RemakeConfirm)
+                        {
+                            CloseRemake();
+                            _events.Add(FlowEvent.MenuBack);
+                        }
 
+                        break;
+                    case FlowKey.Left when Screen == FlowScreen.RemakeConfirm:
+                        MoveCursor(-1);
+                        break;
+                    case FlowKey.Right when Screen == FlowScreen.RemakeConfirm:
+                        MoveCursor(1);
                         break;
                 }
             }
@@ -783,7 +907,25 @@ namespace Game.App
 
         private void ConfirmMenu()
         {
+            if (IsDone(Cursor))
+            {
+                return;
+            }
+
             _events.Add(FlowEvent.MenuConfirm);
+            switch (SaveItemAt(Cursor))
+            {
+                case SaveItem.Retry:
+                    RetrySave();
+                    return;
+                case SaveItem.Reread:
+                    Reread();
+                    return;
+                case SaveItem.Remake:
+                    OpenRemake();
+                    return;
+            }
+
             switch (Screen)
             {
                 case FlowScreen.Title:
@@ -816,16 +958,20 @@ namespace Game.App
                     {
                         StartMatch(Mode);
                     }
-                    else if (Cursor == 2)
-                    {
-                        if (SaveNow())
-                        {
-                            Cursor = 0;
-                        }
-                    }
                     else
                     {
                         SetScreen(FlowScreen.Title);
+                    }
+
+                    break;
+                case FlowScreen.RemakeConfirm:
+                    if (Cursor == 1)
+                    {
+                        Remake();
+                    }
+                    else
+                    {
+                        CloseRemake();
                     }
 
                     break;
@@ -836,6 +982,13 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = 0;
+            _outcome = null;
+            RenewMenu();
+        }
+
+        /// <summary>画面か項目の意味が変わった。それより前に押した入力は効かせず、押したままのキーは押し直しを求める。</summary>
+        private void RenewMenu()
+        {
             _screenVersion++;
             _stale.Clear();
             foreach (var id in _held)
@@ -845,6 +998,15 @@ namespace Game.App
 
             _menuHeldDirection = 0;
             _menuRepeatTick = 0;
+        }
+
+        /// <summary>タイトルと結果画面で、ふだんの項目の後ろに足す項目。</summary>
+        private enum SaveItem
+        {
+            Retry,
+            Reread,
+            Done,
+            Remake,
         }
 
         private enum InputKind

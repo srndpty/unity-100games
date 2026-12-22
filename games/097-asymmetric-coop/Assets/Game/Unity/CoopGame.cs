@@ -24,6 +24,9 @@ namespace Game.Unity
     public sealed class CoopGame : MonoBehaviour
     {
         internal const string FontFamily = "BIZ UDPGothic";
+        private const string SaveFileName = "two-keys-save.txt";
+
+        private static ISaveStore _storeForTests;
 
         [SerializeField] private CoopSettings settings;
         [SerializeField] private Camera view;
@@ -54,6 +57,20 @@ namespace Game.Unity
         internal AudioClip Tone => _tone;
 
         internal bool Manual { get; set; }
+
+        /// <summary>Awake で最初に読んだ保存先。</summary>
+        internal ISaveStore FirstStore { get; private set; }
+
+        /// <summary>
+        /// シーンを読み込む前にテストが保存先を決める（null で戻す）。エディタの画面で流す PlayMode テストは
+        /// バッチ実行ではないので、これがないと最初の読み込みが本物のセーブに届く。
+        /// </summary>
+        internal static void UseStoreForTests(ISaveStore store) => _storeForTests = store;
+
+        /// <summary>最初の保存先。撮影・バッチ実行ではファイルを使わず、通常プレイのセーブを読みも書きもしない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), SaveCodec.MaxFileBytes);
 
         public void Configure(
             CoopSettings tuning, Camera camera, PanelRenderer renderer,
@@ -132,9 +149,8 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            var store = new FileSaveStore(
-                Path.Combine(Application.persistentDataPath, "two-keys-save.txt"));
-            _flow = new CoopFlow(settings.Rules, settings.Flow, store);
+            FirstStore = _storeForTests ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            _flow = new CoopFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
             if (_font == null)
