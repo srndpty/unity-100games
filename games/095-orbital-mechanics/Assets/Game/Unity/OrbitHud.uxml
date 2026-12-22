@@ -14,6 +14,7 @@
     <ui:VisualElement name="victory" class="play">
         <ui:Label name="lap-name" class="lap-name" />
         <ui:Label name="lap-title" class="lap-title" />
+        <ui:Label name="lap-notice" class="lap-notice" />
         <ui:Label name="lap-guide" class="lap-guide" />
     </ui:VisualElement>
     <ui:VisualElement name="menu" class="menu">

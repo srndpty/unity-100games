@@ -87,6 +87,12 @@ namespace Game.App
             switch (_flow.Screen)
             {
                 case FlowScreen.Title:
+                    // 読めないセーブがあると「セーブを読み直す」が先頭に来る
+                    while (_flow.CurrentItems[_flow.Cursor] != Texts.NewGame)
+                    {
+                        Tap(FlowKey.Down);
+                    }
+
                     Tap(FlowKey.Confirm);
                     Expect(_flow.Screen == FlowScreen.Flight, "飛行に入らない");
                     break;
