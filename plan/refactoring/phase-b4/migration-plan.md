@@ -48,7 +48,7 @@ P1 の残り（078・061・064・091〜094）は直す内容が `SaveSlot` の�
 - **変更：** `packages/com.games100.save-text/Runtime/` に `SaveSlot.cs`・`TallySave.cs`、`FileSaveStore` に上限付きのコンストラクタ。`Tests/` にテスト。`AGENTS.md` のパッケージの説明を更新する。
 - **変えないもの：** `games/` 以下、`ISaveStore`・`SaveLines`・今のコンストラクタの動き。
 - **必要なテスト：** T1〜T8・T11〜T15・T17（T9・T10・T16・T18 は作品側）。既存の 21 件も変えずに通す。
-- **合格条件：** `dev lint`・`dev check`・`dev test` が全作品で通る（パッケージの変更なので CI も全作品になる。上限は 20 分）。パッケージのテストを `dev test 100 -Unity` の EditMode（Mono）でも流す。[test-matrix.md](test-matrix.md) の変異 8 件でテストが落ちることを確かめる。
+- **合格条件：** `dev lint`・`dev check`・`dev test` が全作品で通る（パッケージの変更なので CI も全作品になる。上限は 30 分）。パッケージのテストを `dev test 100 -Unity` の EditMode（Mono）でも流す。[test-matrix.md](test-matrix.md) の変異 8 件でテストが落ちることを確かめる。
 - **戻し方：** PR を取り消す。まだどの作品も使っていないので影響はない。
 
 ## B-4.3 実証と P1 の解消

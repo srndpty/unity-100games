@@ -38,7 +38,7 @@ Unity ゲーム制作100本ノックのリポジトリ。1題材＝1 Unity プ�
 - 雛形には共通部品が入っている：証跡撮影（`Game.Unity.Evidence`）、音の方針（`AudioPolicy` は `com.games100.unity-support`）、PlayMode 用の仮想キーボード（`TestKeyboard` は `com.games100.test-support`）。
 
 - `Game.Core`・`Game.App` とそれぞれのテストは `dotnet/` 配下の csproj からも同じソースを参照しており、Unity なしでビルド・テスト・静的解析できる。CI はこの経路のみを検証する。
-- CI は PR だけで走る（main への push では走らない）。PR の変更が影響する作品だけを `dev lint/check/test -Since HEAD^1` で検証し、共通ファイル（`build/`・`packages/`・`.github/`・`dev.ps1` など）の変更なら全作品を検証する。slnx は共通ファイルに含めず、変わった行に出てくる作品だけを検証する（構文・重複・存在しないパス・登録漏れは `dev lint` が毎回検査する）。作品が増えて全作品の検証は 10 分を超えたので、CI の上限は 20 分にしている。`plan/`・`*.md`・`evidence/` だけの変更では走らない。
+- CI は PR だけで走る（main への push では走らない）。PR の変更が影響する作品だけを `dev lint/check/test -Since HEAD^1` で検証し、共通ファイル（`build/`・`packages/`・`.github/`・`dev.ps1` など）の変更なら全作品を検証する。slnx は共通ファイルに含めず、変わった行に出てくる作品だけを検証する（構文・重複・存在しないパス・登録漏れは `dev lint` が毎回検査する）。作品が増えて全作品の検証は最大 19.1 分かかったので、CI の上限は 30 分にしている。`plan/`・`*.md`・`evidence/` だけの変更では走らない。
 - そのため Core・App とそのテストでは、Unity と .NET の両方で動く書き方をする（NUnit 3.5 にある API、C# 9.0 まで）。
 - Core・App は Nullable 有効・警告はエラー扱い。
 - 物理エンジンに密接な題材は完全分離を強制せず、何を物理エンジンに委譲したかを作品の README に書く。
