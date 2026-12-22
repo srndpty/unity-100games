@@ -43,7 +43,7 @@ P1 の残り（078・061・064・091〜094）は直す内容が `SaveSlot` の�
 - 3 作品の `FileSaveStore` の読み込みは、存在を確かめずに直接読むようにした。書き込みと削除は変えていない。
 - 保存領域と `SaveSlot` への置き換えは B-4.4 で行う。そのとき、今回のテストを変えずに通す。
 
-## B-4.2 パッケージの実装
+## B-4.2 パッケージの実装（実施済み・レビュー待ち）
 
 - **変更：** `packages/com.games100.save-text/Runtime/` に `SaveSlot.cs`・`TallySave.cs`、`FileSaveStore` に上限付きのコンストラクタ。`Tests/` にテスト。`AGENTS.md` のパッケージの説明を更新する。
 - **変えないもの：** `games/` 以下、`ISaveStore`・`SaveLines`・今のコンストラクタの動き。

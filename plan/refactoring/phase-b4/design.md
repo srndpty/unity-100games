@@ -122,8 +122,8 @@ stateDiagram-v2
 
 | 失敗 | メモリの累計 | 未保存の変更 | 既存データ | 再試行 | 二重に数えない理由 |
 |---|---|---|---|---|---|
-| 合算が例外（`Record` の中） | 変わらない（その試合は受理していない） | 前のまま | 変わらない | 作品が `Record` をやり直せる | 2 つの合算を終えてから代入する |
-| 合算が例外（読み直しの中） | 前のまま | 残る | ファイルは変わらない | `Save` をもう一度 | 書いていないので `_unsaved` のまま |
+| 合算が例外（`Record` の中。読み直した後を含む） | 変わらない（その試合は受理していない） | 前のまま | ファイルは変わらない | 作品が `Record` をやり直せる | 受理する前の値に戻す |
+| 合算が例外（`Save`・`RemakeConfirmed` の中） | 前のまま | 残る | ファイルは変わらない | `Save` をもう一度 | 書いていないので `_unsaved` のまま |
 | 符号化が例外 | 受理した分を含む | **残る** | 変わらない | `Save` をもう一度 | 同上 |
 | 復号が例外 | 前のまま | 残る | **Unreadable**（前の Valid を残さない） | 読み直しから | 読み直しは `_stored` を置き換えるだけ |
 | 読み込みの失敗・拒否・消失 | 読めた分と今回の分 | 残る | Unreadable・Rejected・Vanished | 読み直しから。拒否・消失は確認も選べる | 同上 |
@@ -163,260 +163,33 @@ stateDiagram-v2
 
 ## API 案
 
-一時プロジェクトで、パッケージの今のソースと一緒に netstandard2.1・C# 9・Nullable 有効・警告＝エラーでコンパイルできることを確かめた。Unity（Mono）では確かめていない。
+B-4.2 で実装した。コードは [SaveSlot.cs](../../../packages/com.games100.save-text/Runtime/SaveSlot.cs)・[TallySave.cs](../../../packages/com.games100.save-text/Runtime/TallySave.cs)、契約と利用例は[パッケージの README](../../../packages/com.games100.save-text/README.md) を正とする。
 
-```csharp
-using System;
+| 口 | 内容 |
+|---|---|
+| `ExistingSave`・`SaveWriteStatus`・`SaveWriteResult` | 既存データの状態と、1 回の保存の結果 |
+| `SaveDecoder<T>` | 作品のコーデック（拒否は false と理由） |
+| `SaveSlot` | `Existing`・`ExistingReason`・`CanWrite`・`NeedsConfirm`・`Load`・`Write`・`WriteConfirmed`・`Delete` |
+| `TallySave<T>` | `Total`・`HasUnsaved`・`Existing`・`ExistingReason`・`CanRemake`・`Record`（`out bool accepted` 付きもある）・`Save`・`RemakeConfirmed` |
 
-namespace SaveText
-{
-    /// <summary>保存先にある既存データについて、最後に読んで分かったこと。</summary>
-    public enum ExistingSave
-    {
-        /// <summary>まだ読んでいない。</summary>
-        Unread,
+### 実装で変えたこと（B-4.2）
 
-        /// <summary>無い（読めなかったことは一度もない）。</summary>
-        Missing,
+| 案 | 実装 | 理由 |
+|---|---|---|
+| `Record` は受理してから `Save` を呼ぶ | 読み直した後の合算が例外なら、受理する前に戻す | 読み直して初めて分かった既存の分との合算が失敗すると、「合算の例外では受理していない」に反して受理が残り、渡し直すと二重に数えた |
+| 失敗の理由は保存領域・コーデックの文字列のまま | 空なら「理由は分かりません」にする | 結果が失敗なのに案内が空になるのを防ぐ |
+| 利用例 3 は「読めない → 読めた」だけを復旧とみなす | 「無い → 現れた」も同じに扱う | タイトルで「無い」と見せた後に現れたセーブを、「はじめから」が確認なしに上書きした（050 で直した場面と同じ） |
 
-        /// <summary>読めて、復号できた（または自分が書いた）。</summary>
-        Valid,
+### 例外の後に受理したかを伝える方法
 
-        /// <summary>I/O の失敗か例外で読めない（後で読めるかもしれない）。</summary>
-        Unreadable,
+合算の例外では未受理、それ以外の例外では受理済みになる。同じ型の例外がどちらからも出て、`HasUnsaved`・`Total` は受理しても変わらないことがあるので、公開の値だけでは「渡し直す」か「`Save` だけやり直す」かを決められなかった。
 
-        /// <summary>読めたが復号を拒否した（破損・版・指紋・範囲）。</summary>
-        Rejected,
-
-        /// <summary>読めなかったデータが、その後に消えた。</summary>
-        Vanished,
-    }
-
-    public enum SaveWriteStatus
-    {
-        /// <summary>保存を試していない（default の値。成功として扱わない）。</summary>
-        NotAttempted,
-
-        Saved,
-
-        /// <summary>既存データを守るため書かなかった。</summary>
-        Blocked,
-
-        /// <summary>書こうとして失敗した。</summary>
-        Failed,
-    }
-
-    /// <summary>1 回の保存の結果。通知はこの戻り値から呼び出し側が 1 回だけ行う。</summary>
-    public readonly struct SaveWriteResult
-    {
-        private readonly string? _reason;
-
-        internal SaveWriteResult(SaveWriteStatus status, string reason)
-        {
-            Status = status;
-            _reason = reason;
-        }
-
-        public SaveWriteStatus Status { get; }
-
-        /// <summary>Saved・NotAttempted なら空。</summary>
-        public string Reason => _reason ?? "";
-
-        public bool Saved => Status == SaveWriteStatus.Saved;
-    }
-
-    /// <summary>作品のコーデック。拒否したら false と理由を返し、例外にしない。</summary>
-    public delegate bool SaveDecoder<T>(string content, out T value, out string reason);
-
-    /// <summary>
-    /// 1 つの保存先の既存データを守る。中身の型・形式・保存の時期・未保存の変更は知らない。単一ライターが前提。
-    /// 上書きの許可は状態として持たず、<see cref="WriteConfirmed"/> の 1 回の呼び出しだけに効く。
-    /// </summary>
-    public sealed class SaveSlot
-    {
-        private readonly ISaveStore _store;
-
-        public SaveSlot(ISaveStore store) => _store = store ?? throw new ArgumentNullException(nameof(store));
-
-        public ExistingSave Existing { get; private set; }
-
-        /// <summary>Unreadable・Rejected・Vanished の理由。それ以外は空。</summary>
-        public string ExistingReason { get; private set; } = "";
-
-        /// <summary>確認なしで書いてよいか。</summary>
-        public bool CanWrite => Existing == ExistingSave.Missing || Existing == ExistingSave.Valid;
-
-        /// <summary>プレイヤーに確かめれば書けるか（読めなかった・拒否した・消えた）。</summary>
-        public bool NeedsConfirm => Existing != ExistingSave.Unread && !CanWrite;
-
-        /// <summary>読む。保存領域か復号が例外を投げたら Unreadable のまま投げ直すので、前の Valid を根拠に書けない。</summary>
-        public ExistingSave Load<T>(SaveDecoder<T> decode, out T value)
-        {
-            if (decode == null) { throw new ArgumentNullException(nameof(decode)); }
-            var wasProtected = NeedsConfirm;
-            value = default!;
-            Set(ExistingSave.Unreadable, "読み込みを終えられませんでした");
-            switch (_store.TryRead(out var content, out var failure))
-            {
-                case SaveReadStatus.Missing:
-                    return wasProtected
-                        ? Set(ExistingSave.Vanished, "読めなかったセーブが見つからなくなりました")
-                        : Set(ExistingSave.Missing, "");
-                case SaveReadStatus.Loaded:
-                    if (!decode(content, out var decoded, out var reason)) { return Set(ExistingSave.Rejected, reason); }
-                    value = decoded;
-                    return Set(ExistingSave.Valid, "");
-                default:
-                    return Set(ExistingSave.Unreadable, failure);
-            }
-        }
-
-        /// <summary>書く。既存データを読めていなければ Blocked。</summary>
-        public SaveWriteResult Write(string content) => CanWrite ? Store(content) : Blocked(content);
-
-        /// <summary>
-        /// プレイヤーが既存データを捨てると確かめた、この 1 回だけ書く。失敗しても許可は残らない。
-        /// 確認の対象がない（読めている・まだ読んでいない）ときは書かずに Blocked を返す。
-        /// </summary>
-        public SaveWriteResult WriteConfirmed(string content) => NeedsConfirm ? Store(content) : Blocked(content);
-
-        /// <summary>終わった試合のセーブを消す。読めないデータは消さない（確認付きの口は持たない）。</summary>
-        public bool Delete(out string failure)
-        {
-            if (!CanWrite)
-            {
-                failure = BlockedReason;
-                return false;
-            }
-
-            if (!_store.TryDelete(out failure)) { return false; }
-            Set(ExistingSave.Missing, "");
-            return true;
-        }
-
-        private string BlockedReason => Existing == ExistingSave.Unread ? "まだ読み込んでいません"
-            : CanWrite ? "既存のセーブの状態が変わりました"
-            : ExistingReason;
-
-        private SaveWriteResult Blocked(string content)
-        {
-            Require(content);
-            return new SaveWriteResult(SaveWriteStatus.Blocked, BlockedReason);
-        }
-
-        private SaveWriteResult Store(string content)
-        {
-            Require(content);
-            if (!_store.TryWrite(content, out var failure)) { return new SaveWriteResult(SaveWriteStatus.Failed, failure); }
-            Set(ExistingSave.Valid, "");
-            return new SaveWriteResult(SaveWriteStatus.Saved, "");
-        }
-
-        private static void Require(string content)
-        {
-            if (string.IsNullOrEmpty(content)) { throw new ArgumentException("空のセーブは書けません", nameof(content)); }
-        }
-
-        private ExistingSave Set(ExistingSave state, string reason)
-        {
-            Existing = state;
-            ExistingReason = reason;
-            return state;
-        }
-    }
-
-    /// <summary>
-    /// 通算記録。ファイルにあると分かっている分と、まだ書けていない分を別に持ち、合計は毎回この 2 つから作る。
-    /// 読み直しは前者を置き換えるだけなので、何度読み直しても二重に数えない。
-    /// merge は、empty を足しても変わらず、足す順と括り方に依らない関数にする（飽和加算・最小・最大・論理和）。
-    /// </summary>
-    public sealed class TallySave<T>
-        where T : struct
-    {
-        private readonly SaveSlot _slot;
-        private readonly T _empty;
-        private readonly Func<T, string> _encode;
-        private readonly SaveDecoder<T> _decode;
-        private readonly Func<T, T, T> _merge;
-        private T _stored;
-        private T _unsaved;
-
-        public TallySave(ISaveStore store, T empty, Func<T, string> encode, SaveDecoder<T> decode, Func<T, T, T> merge)
-        {
-            _slot = new SaveSlot(store);
-            _encode = encode ?? throw new ArgumentNullException(nameof(encode));
-            _decode = decode ?? throw new ArgumentNullException(nameof(decode));
-            _merge = merge ?? throw new ArgumentNullException(nameof(merge));
-            _empty = empty;
-            _unsaved = empty;
-            _stored = _slot.Load(_decode, out var stored) == ExistingSave.Valid ? stored : empty;
-            Total = _stored;
-        }
-
-        /// <summary>画面に出す累計。既存データを読めていない間は、読めた分と今回の起動ぶんだけ。</summary>
-        public T Total { get; private set; }
-
-        /// <summary>受理した記録のうち、ファイルに書けたと確かめていないものがある。</summary>
-        public bool HasUnsaved { get; private set; }
-
-        public ExistingSave Existing => _slot.Existing;
-
-        public string ExistingReason => _slot.ExistingReason;
-
-        /// <summary>
-        /// 確認の後に作り直せるか。復号を拒否した・読めなかった後に消えたときだけで、後で読めるかもしれない I/O の失敗では作り直させない。
-        /// </summary>
-        public bool CanRemake => _slot.Existing == ExistingSave.Rejected || _slot.Existing == ExistingSave.Vanished;
-
-        /// <summary>1 試合ぶんを受理して保存する。合算が例外を投げたら、何も受理していない。</summary>
-        public SaveWriteResult Record(T delta)
-        {
-            var unsaved = _merge(_unsaved, delta);
-            var total = _merge(_stored, unsaved);
-            _unsaved = unsaved;
-            Total = total;
-            HasUnsaved = true;
-            return Save();
-        }
-
-        /// <summary>保存し直す。既存データを読めていなければ、先に読み直す。</summary>
-        public SaveWriteResult Save()
-        {
-            Reload();
-            return Commit(_slot.Write(_encode(Total)));
-        }
-
-        /// <summary>
-        /// 読めない記録を、まだ書けていない分から作り直す（プレイヤーが確かめた 1 回だけ呼ぶ）。0 に戻す操作ではない。
-        /// 先に読み直し、読めたら捨てずに合算して書く。I/O の失敗に変わっていたら書かない。失敗しても未保存の分は残る。
-        /// </summary>
-        public SaveWriteResult RemakeConfirmed()
-        {
-            Reload();
-            var content = _encode(Total);
-            return Commit(CanRemake ? _slot.WriteConfirmed(content) : _slot.Write(content));
-        }
-
-        private void Reload()
-        {
-            if (!_slot.CanWrite && _slot.Load(_decode, out var stored) == ExistingSave.Valid) { _stored = stored; }
-            Total = _merge(_stored, _unsaved);
-        }
-
-        private SaveWriteResult Commit(SaveWriteResult result)
-        {
-            if (result.Saved)
-            {
-                _stored = Total;
-                _unsaved = _empty;
-                HasUnsaved = false;
-            }
-
-            return result;
-        }
-    }
-}
-```
+| 案 | 判断 |
+|---|---|
+| **A. `Record(T delta, out bool accepted)` を足す** | **採用。** 例外で抜けても `out` の値は呼び出し側に残る。元の例外をそのまま伝えられ、増える口は 1 つ。例外を受け止めない作品は `Record(delta)` のまま |
+| B. 受理したかを持つ専用の例外で包む | 不採用。公開の型が増え、元の例外の型で受けられなくなる |
+| C. 例外なら常に未受理（または常に受理済み）に揃える | 不採用。書き込みの例外では書けたかどうか分からず、未受理に戻すと渡し直しで二重に数えうる。常に受理済みにするには、合算できなかった差分を別に溜める仕組みが要る |
+| D. 受理した数・版をプロパティで出す | 不採用。呼ぶ前の値を覚えて比べる手順が要り、忘れると A より誤りやすい |
 
 ### 上書きの確認の渡し方（D2）
 
@@ -472,10 +245,10 @@ namespace SaveText
 public FileSaveStore(string filePath, int maxBytes)
 ```
 
-- **単位はファイルの実際のバイト数。** コーデックの上限は文字数なので、別の値として持つ。バイトの上限は文字数の上限の 3 倍以上にする（UTF-8 は UTF-16 の 1 単位あたり最大 3 バイト）。
+- **単位はファイルの実際のバイト数。** コーデックの上限は文字数なので、別の値として持つ。バイトの上限は `3L × ファイル全体の文字数の上限 + 3`（BOM）を基準にする（UTF-8 は UTF-16 の 1 単位あたり最大 3 バイト）。本文だけの上限なら、見出し・署名・改行も含める。
 - **BOM：** 書くときは付けない（今と同じ）。読むときは今の `File.ReadAllText` と同じく BOM を見つけたら取り除く。BOM の 3 バイトも上限に数える。UTF-16・UTF-32 の BOM の判別も今と同じになる。
 - **既存のファイルとの互換：** 上限以下のファイルは、今と同じ文字列として読める。上限を超える既存のファイルは `Failed` と理由で返すので `Unreadable` になり、守られる（消えも書き換わりもしない）。作品ごとの上限は、その作品が書ける最大の大きさより大きくすることをテストで確かめる。064 の台帳（最大 14420 行）は約 0.5 MB になる見込みなので 2 MB 以上にする。
-- **読み込み：** 開いたストリームの長さで判定し、読む量も上限で止める（確かめた後に伸びても全部読まない）。
+- **読み込み：** 開いたストリームの長さを 1 回だけ見て判定し、その値で場所を取る。読む量も上限 ＋ 1 バイトで止める（確かめた後に伸びても全部読まない）。
 - **書き込み：** `UTF8Encoding.GetByteCount` で確かめ、超えたら一時ファイルを作る前に失敗を返す。既存のファイルは変わらない。
 
 ### 利用例 1：通算の勝敗（098）
@@ -575,7 +348,7 @@ internal sealed class SnapshotFlow
     private Snapshot? _stored;
     private bool _unsaved;
 
-    // 読めなかったセーブが読めるようになった。ReadTitle だけが立て、そのセーブで始めるか上書きするまで残る
+    // 無い・読めないと見ていたセーブが読めた。ReadTitle だけが立て、そのセーブで始めるか上書きするまで残る
     private bool _recovered;
 
     public SnapshotFlow(Config config, ISaveStore store)
@@ -600,7 +373,7 @@ internal sealed class SnapshotFlow
     }
 
     /// <summary>
-    /// 「はじめから」。先に読み直し、まだ読めない・読めなかったセーブが読めるようになったときは false（上書きの確認を出す）。
+    /// 「はじめから」。先に読み直し、まだ読めない・無い（読めない）と見ていたセーブが現れたときは false（上書きの確認を出す）。
     /// </summary>
     public bool TryStartNew()
     {
@@ -654,12 +427,12 @@ internal sealed class SnapshotFlow
         ReadTitle();
     }
 
-    /// <summary>読み直す。読めなかったセーブがこの読み直しで読めるようになったら true。</summary>
+    /// <summary>読み直す。無い・読めないと見ていたセーブがこの読み直しで読めたら true。</summary>
     private bool ReadTitle()
     {
-        var wasProtected = _slot.NeedsConfirm;
+        var nothingToContinue = _slot.Existing == ExistingSave.Missing || _slot.NeedsConfirm;
         var existing = _slot.Load<Snapshot?>(Decode, out _stored);
-        var recovered = wasProtected && existing == ExistingSave.Valid;
+        var recovered = nothingToContinue && existing == ExistingSave.Valid;
         if (recovered) { _recovered = true; }
         else if (existing != ExistingSave.Valid) { _recovered = false; }
         Notice = recovered ? "セーブを読めるようになりました"
@@ -694,7 +467,7 @@ internal sealed class SnapshotFlow
 - 個別の場面：default の結果、合算・符号化・復号の例外の後の内部の状態、失敗の後に許可が残らないこと、飽和、つくりなおしの各場面、利用例 3 の確認の間の復旧（取り消し・「はい」の両方）。
 - 変異 8 件（I/O の失敗でもつくりなおす・常に書ける・消失を「なし」とみなす・読み直しで足し込む・読む前に状態を落とさない・書けた後に未保存分を残す・既定値を成功にする・確認が要らないときも確認付きの口が書く）は、全て失敗として見つかった。
 - サイズの上限は、一時フォルダの実ファイルで、ちょうど・1 バイト超・BOM 付き・ロック中を確かめた。乱択の照合には含めていない。
-- **していないこと：** Unity（Mono）での実行。B-4.2 のテストで行う。
+- 試作は B-4.2 で本番の実装とテストに置き換えた。今の結果は [test-matrix.md](test-matrix.md#b-42-の結果) にある。
 
 ## 決定した論点
 

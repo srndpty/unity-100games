@@ -95,7 +95,10 @@ namespace SaveText
     public sealed class FileSaveStore : ISaveStore
     {
         private readonly UTF8Encoding _utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+        private const int ReadBufferBytes = 16 * 1024;
+        private readonly int? _maxBytes;
 
+        /// <summary>大きさの上限を持たない保存領域。</summary>
         public FileSaveStore(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath))
@@ -104,6 +107,18 @@ namespace SaveText
             }
 
             FilePath = Path.GetFullPath(filePath);
+        }
+
+        /// <summary>
+        /// 大きさに上限のある保存領域。上限を超えるファイルは読まずに Failed とし（無いとはしない）、超える内容は一時ファイルを作る前に拒否する。
+        /// </summary>
+        /// <param name="filePath">保存先。</param>
+        /// <param name="maxBytes">ファイルの実際のバイト数の上限（1 以上。UTF-8 で数え、BOM があれば含める）。ちょうどまで読み書きできる。</param>
+        public FileSaveStore(string filePath, int maxBytes)
+            : this(filePath)
+        {
+            if (maxBytes <= 0) { throw new ArgumentOutOfRangeException(nameof(maxBytes), maxBytes, "上限は 1 バイト以上にしてください。"); }
+            _maxBytes = maxBytes;
         }
 
         public string FilePath { get; }
@@ -117,8 +132,17 @@ namespace SaveText
             failure = "";
             try
             {
-                content = File.ReadAllText(FilePath, _utf8NoBom);
-                return SaveReadStatus.Loaded;
+                if (!(_maxBytes is int max))
+                {
+                    content = File.ReadAllText(FilePath, _utf8NoBom);
+                    return SaveReadStatus.Loaded;
+                }
+
+                // 自前のバッファで読むので、FileStream の先読みは止める（上限より先を読まない）
+                using var file = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
+                if (TryReadLimited(file, max, _utf8NoBom, out content)) { return SaveReadStatus.Loaded; }
+                failure = TooLarge(max);
+                return SaveReadStatus.Failed;
             }
             catch (FileNotFoundException)
             {
@@ -136,8 +160,44 @@ namespace SaveText
             }
         }
 
+        /// <summary>
+        /// 上限までだけ読む。長さは 1 回だけ見て、確かめたその値で場所を取る。見た後に伸びうるので、読んだ量でも止める（読むのは多くても上限 ＋ 1 バイト）。
+        /// 文字への直し方は File.ReadAllText と同じ（BOM があれば従って取り除き、無ければ <paramref name="encoding"/>）。
+        /// </summary>
+        internal static bool TryReadLimited(Stream file, int maxBytes, Encoding encoding, out string content)
+        {
+            content = "";
+            var length = file.Length;
+            if (length > maxBytes) { return false; }
+            using var bytes = new MemoryStream((int)length);
+            var buffer = new byte[ReadBufferBytes];
+            while (true)
+            {
+                // 残りちょうどでは「終わり」と「続きがある」を区別できないので、1 バイトだけ余分に求める
+                var remaining = maxBytes - bytes.Length;
+                var read = file.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining + 1));
+                if (read <= 0) { break; }
+                if (read > remaining) { return false; }
+                bytes.Write(buffer, 0, read);
+            }
+
+            bytes.Position = 0;
+            using var reader = new StreamReader(bytes, encoding, detectEncodingFromByteOrderMarks: true);
+            content = reader.ReadToEnd();
+            return true;
+        }
+
+        private static string TooLarge(int maxBytes) => $"セーブの大きさが上限（{maxBytes} バイト）を超えています";
+
         public bool TryWrite(string content, out string failure)
         {
+            // UTF-16 の 1 単位は UTF-8 で必ず 1 バイト以上なので、文字数だけで超えていれば数えるまでもない
+            if (_maxBytes is int max && content != null && (content.Length > max || _utf8NoBom.GetByteCount(content) > max))
+            {
+                failure = TooLarge(max);
+                return false;
+            }
+
             // 書き込みごとに別名の一時ファイルを使い、成功・失敗に関わらず自分が作ったものだけを片付ける
             var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try

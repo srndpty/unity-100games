@@ -1,0 +1,153 @@
+# Save Text
+
+行指向テキストのセーブと、既存のセーブを失わないための部品。Unity API に依存しない。
+
+| 型 | 責務 |
+|---|---|
+| `SaveLines`・`SaveError` | 文字列の形式。`key=value` の行、チェックサム、種類・版・指紋の照合 |
+| `ISaveStore`・`FileSaveStore`・`MemorySaveStore` | 文字列の置き場所。I/O の失敗を結果で返す |
+| `SaveSlot` | 既存のセーブを上書き・削除してよいかを決める。中身の型も未保存の変更も知らない |
+| `TallySave<T>` | 通算記録（勝敗・最短・回数）。中で `SaveSlot` を使い、未保存の分を 1 回だけ合算する |
+
+進行のスナップショット（続きから遊ぶセーブ）は `SaveSlot`、試合ごとに足していく記録は `TallySave<T>` を使う。画面・案内の文・保存の時期・置き場所は作品が決める。
+
+設計の理由は [design.md](../../plan/refactoring/phase-b4/design.md)、テストの一覧は [test-matrix.md](../../plan/refactoring/phase-b4/test-matrix.md)。
+
+## SaveSlot
+
+| `Existing` | 意味 | `Write`・`Delete` | `WriteConfirmed` |
+|---|---|---|---|
+| `Unread` | まだ読んでいない | 断る | 断る |
+| `Missing` | 初めから無い | できる | 断る（確認の対象がない） |
+| `Valid` | 読めた、または自分が書いた | できる | 断る（同上） |
+| `Unreadable` | I/O の失敗か例外 | 断る | できる |
+| `Rejected` | 復号を拒否した（破損・版・指紋） | 断る | できる |
+| `Vanished` | 読めなかった後に消えた | 断る | できる |
+
+- 断ったときは保存領域を呼ばず、`Blocked` と理由（削除は false と理由）を返す。
+- `Vanished` は、何度読み直して「無い」でも `Missing` にならない。読めるようになれば `Valid` に戻る。
+- 書き込み・削除に失敗しても、ファイルと `Existing` は前のまま。
+- `WriteConfirmed` の許可は、その 1 回の呼び出しだけに効く。失敗したら、もう一度プレイヤーに確かめる。上書きの確認で削除はできない。
+- `default(SaveWriteResult)` は `NotAttempted` で、成功ではない。
+
+## TallySave
+
+保存済みの分と未保存の分を分けて持ち、`Total` はこの 2 つの合算になる。
+
+- `Record(delta)` は 1 試合ぶんを受理して保存する。**同じ試合を 2 回渡さない。** やり直すのは `Save()` で、記録は増えない。
+- 読めていない間は、`Record`・`Save`・`RemakeConfirmed` のたびに先に読み直す。読めたら、元の記録と未保存の分を 1 回だけ合算して書く。
+- `HasUnsaved` は「書けたと確かめていない記録がある」。直近の結果（戻り値）とは別の事実。未保存の分はメモリにあるだけなので、書けないまま終了すると失う。
+- 再試行の項目は `HasUnsaved`、作り直しの項目は `CanRemake` から出す。
+
+### 合算の関数と値
+
+- `empty` を足しても変わらない。`default(T)` が空とは限らないので、必ず渡す。
+- 足す順と括り方に依らない（飽和加算・最小・最大・論理和）。飽和加算は `long` で足してから切り詰める。
+- `T` は不変の値（`readonly struct`）にし、配列などの参照を入れない。入れると、渡した側の変更が保存前の記録に混ざる。型では防げない。
+
+### 読めない記録の作り直し
+
+`RemakeConfirmed()` は、プレイヤーが確かめたときに 1 回だけ呼ぶ。正常な記録を 0 に戻す機能ではない。
+
+- 選べるのは `Rejected`・`Vanished` だけ。`Unreadable` は後で読めるかもしれないので選べない。
+- 書く前に読み直す。読めたら合算して書く。まだ `Rejected`・`Vanished` なら未保存の分から作る。`Unreadable` に変わっていたら書かない。
+- 失敗したら元のファイルと未保存の分が残る。次の `Save` は、前の確認を使わない。
+
+### 例外
+
+I/O の失敗と復号の拒否は戻り値。例外は、引数の誤り（null・空の内容）と、作品の関数や保存領域が投げたもの、つまりプログラムの誤りだけで、そのまま伝える。
+
+| 例外が起きた所 | `Record` に渡した試合 | `accepted` | 既存のセーブ | やり直し方 |
+|---|---|---|---|---|
+| `Record` の中の合算（読み直した後を含む） | 受理していない | false | 変わらない | `Record` に渡し直す |
+| 読み込み・復号 | 受理済み | true | 変わらない。`Unreadable` になり、書かない | `Save` |
+| 符号化・書き込み | 受理済み | true | 変わらない（書き込みは保存領域が原子的なら） | `Save` |
+| `Save`・`RemakeConfirmed` の中 | 前に受理した分は残る | — | 変わらない | `Save` |
+
+例外を受け止めて続ける作品は、受理したかを `Record(delta, out accepted)` で受け取る。例外の型・`HasUnsaved`・`Total` では見分けられない（同じ型の例外が別の処理から出る。前の未保存分や飽和で、受理しても値が変わらないことがある）。例外なしで戻れば、保存の成否に依らず `accepted` は true なので、受け止めない作品は `Record(delta)` でよい。
+
+```csharp
+var accepted = false;
+try { Show(_save.Record(delta, out accepted)); }
+catch (Exception ex)
+{
+    // 受理済みなら次は Save()。未受理なら delta を持っておき、次も Record に渡す
+    _pendingDelta = accepted ? (Wins?)null : delta;
+    Report(ex);
+}
+```
+
+コンストラクタの中の読み込み・復号の例外では、`TallySave` が作られない。ファイルは変わらない。
+
+## FileSaveStore の大きさの上限
+
+`new FileSaveStore(path, maxBytes)`。上限のないコンストラクタの動きは前と同じ。
+
+- 単位はファイルの実際のバイト数（UTF-8）。BOM があれば 3 バイトも数える。ちょうどまで読み書きできる。
+- 超えるファイルは全部を読まずに `Failed` にする（`SaveSlot` では `Unreadable` になり、守られる）。超える内容は一時ファイルを作る前に断る。
+- 長さは 1 回だけ見て、確かめた値で場所を取る。読んでいる間に伸びても、読むのは上限 ＋ 1 バイトまで。
+- **選び方：** コーデックの上限が文字数（`string.Length`）なら、`3L * 文字数の上限 + 3` を基準にする（UTF-16 の 1 単位は UTF-8 で最大 3 バイト、BOM が 3 バイト）。文字数はファイル全体で数える。本文だけの上限なら、見出し・署名・改行も足す。小さすぎると、前に書けたセーブが読めなくなる。
+- 値は作品ごとに、移すときに決める（共通の既定値は置かない）。その作品が書ける最大のセーブを、符号化・保存・読み直しできることを作品のテストで確かめる。
+
+## 前提と互換性
+
+- 書くプロセスは 1 つ。複数のプロセスの排他はしない。`Valid`・`Missing` と確かめた後に外から変わったファイルは、読み直すまで分からない。メインスレッドから使う。
+- 操作と操作の間で止まっても、古い内容か新しい内容のどちらかが残る。電源断を含む永続性は保証しない。
+- `SaveSlot`・`TallySave<T>` は文字列の中身を変えない。コーデックを変えずに載せ替えれば、形式・版・指紋・パスはそのままで、既存のセーブを読める。
+
+## 利用例
+
+### 通算記録
+
+```csharp
+_save = new TallySave<Wins>(store, new Wins(0, 0), w => Codec.Encode(config, w), Decode, Wins.Merge);
+
+void OnFinished(Wins delta) => Show(_save.Record(delta)); // 1 試合に 1 回
+void OnRetry() => Show(_save.Save());                     // _save.HasUnsaved のとき
+void OnRemakeConfirmed() => Show(_save.RemakeConfirmed()); // _save.CanRemake のとき、確認の「はい」から
+
+// 知らせる場所は 1 か所にする
+void Show(SaveWriteResult result) => Notice = result.Saved ? "" : "保存できませんでした：" + result.Reason;
+```
+
+### スナップショット
+
+全体は [SnapshotUsageTests.cs](Tests/SnapshotUsageTests.cs) の `SnapshotFlow`。
+
+```csharp
+/// 読み直す。無い・読めないと見ていたセーブが読めたら true。
+bool ReadTitle()
+{
+    var nothingToContinue = _slot.Existing == ExistingSave.Missing || _slot.NeedsConfirm;
+    var existing = _slot.Load<Snapshot>(Decode, out var value);
+    _stored = existing == ExistingSave.Valid ? value : null;
+    var found = nothingToContinue && existing == ExistingSave.Valid;
+    Found = existing == ExistingSave.Valid && (Found || found);
+    return found;
+}
+```
+
+- **「はじめから」の前に必ず読み直す。** `NeedsConfirm` のときに加えて、`Found`（「無い」「読めない」と見せた後にセーブが現れた）のときも、始めずに確認を出す。`Missing` と見た後に現れたセーブは、読み直せば `Valid` になり `SaveSlot` は書き込みを許すので、ここは作品が守る。
+- `Found` は、確認を取り消しても残し、「つづきから」で始めるか上書きしたときに消す。
+- 確認の「はい」でも先に読み直し、その間に現れたら上書きしない。
+- 未保存の印と中身は作品が一緒に持つ。未保存のままタイトルへ戻るときは、再試行・破棄・取り消しを選ばせる。
+
+## テスト
+
+```powershell
+dotnet test "packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj"
+```
+
+モデルとの照合は、ふだんは 1,000 シード × 30 操作。20,000 シードは次で流す。落ちたら、シードと操作列が出る。
+
+```powershell
+dotnet test "packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj" --filter "Name=T05_MatchesTheModel_Full" --logger "console;verbosity=normal"
+```
+
+保存の守りをわざと壊してテストが落ちることの確認（一時フォルダの写しだけを変える。約 30 秒）。ビルドの失敗・テストの中断・結果ファイルの欠落は、検出に数えず失敗にする。
+
+```powershell
+pwsh -NoProfile -File "packages/com.games100.save-text/dotnet~/Test-Mutations.ps1"
+```
+
+Unity（Mono）では `dev test 100 -Unity` の EditMode で流れる。
