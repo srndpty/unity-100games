@@ -12,6 +12,7 @@
     top: 104px;
     color: rgb(255, 236, 170);
     font-size: 20px;
+    white-space: normal;
     -unity-text-align: middle-center;
     text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
 }
@@ -75,6 +76,22 @@
     border-width: 0;
     border-radius: 8px;
 }
+.items.confirm {
+    flex-direction: row;
+    justify-content: center;
+    width: 800px;
+}
+.items.confirm .item {
+    width: 380px;
+    margin: 0;
+}
+.items.confirm .item.confirm-yes {
+    position: absolute;
+    left: 595px;
+    width: 200px;
+    min-width: 0;
+    font-size: 17px;
+}
 .item.cursor {
     background-color: rgb(196, 140, 52);
     color: rgb(24, 18, 8);
@@ -83,6 +100,8 @@
     color: rgb(255, 210, 140);
     font-size: 16px;
     margin-top: 10px;
+    white-space: normal;
+    -unity-text-align: upper-center;
 }
 .menu-guide {
     color: rgba(200, 214, 230, 0.8);
@@ -133,6 +152,17 @@
     bottom: 16px;
     font-size: 20px;
     color: rgb(255, 241, 206);
+}
+.lap-notice {
+    position: absolute;
+    left: 80px;
+    right: 80px;
+    bottom: 52px;
+    font-size: 18px;
+    white-space: normal;
+    -unity-text-align: lower-center;
+    color: rgb(255, 210, 140);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
 }
 .elements Label {
     margin-right: 14px;

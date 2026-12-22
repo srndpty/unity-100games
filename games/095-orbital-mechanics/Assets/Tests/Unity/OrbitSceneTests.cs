@@ -17,6 +17,13 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class OrbitSceneTests
     {
+        // バッチ実行でない（エディタの画面で流す）ときも、遊ぶ人のセーブに触れないように、シーンを読む前に保存先を決める
+        [SetUp]
+        public void SetUp() => OrbitGame.SetStoreForTests(new MemorySaveStore());
+
+        [TearDown]
+        public void TearDown() => OrbitGame.SetStoreForTests(null);
+
         [UnityTest]
         public IEnumerator PilotClearsAllMissionsInTheRealScene()
         {

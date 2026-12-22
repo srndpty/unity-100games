@@ -12,6 +12,7 @@ namespace Game.Unity
         private readonly Label _lapName;
         private readonly Label _lapTitle;
         private readonly Label _lapGuide;
+        private readonly Label _lapNotice;
         private readonly VisualElement _play;
         private readonly VisualElement _menu;
         private readonly Label _mission;
@@ -27,6 +28,8 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
+        private readonly Label _menuGuide;
+        private bool _doneRow;
         private readonly Action<int> _clickItem;
         private string _shownKey = string.Empty;
 
@@ -37,6 +40,7 @@ namespace Game.Unity
             _lapName = root.Q<Label>("lap-name");
             _lapTitle = root.Q<Label>("lap-title");
             _lapGuide = root.Q<Label>("lap-guide");
+            _lapNotice = root.Q<Label>("lap-notice");
             _play = root.Q("play");
             _menu = root.Q("menu");
             _mission = root.Q<Label>("mission");
@@ -52,10 +56,12 @@ namespace Game.Unity
             _body = root.Q<Label>("body");
             _items = root.Q("items");
             _menuNotice = root.Q<Label>("menu-notice");
-            root.Q<Label>("menu-guide").text = Texts.MenuGuide;
+            _menuGuide = root.Q<Label>("menu-guide");
         }
 
         internal VisualElement FirstItem => _items[0];
+
+        internal VisualElement Items => _items;
 
         internal VisualElement Results => _results;
 
@@ -116,7 +122,8 @@ namespace Game.Unity
                 _lapName.text = $"MISSION  {flow.Mission + 1:D2}    /    {Missions.Name(flow.Mission)}";
                 _lapTitle.text = lap.Complete ? "MISSION CLEAR" : $"軌道投入成功   {(int)(lap.Phase * 100)}%";
                 var next = flow.AllCleared ? "結果を見る" : "次のミッションへ";
-                _lapGuide.text = lap.Complete ? $"{flow.Notice}　Enter で{next}" : "自動飛行で惑星を一周中";
+                _lapGuide.text = lap.Complete ? $"　Enter で{next}" : "自動飛行で惑星を一周中";
+                _lapNotice.text = flow.Notice ?? string.Empty;
                 return;
             }
 
@@ -124,7 +131,7 @@ namespace Game.Unity
                 "|",
                 flow.Screen,
                 flow.Cursor,
-                flow.HasSave,
+                flow.MenuVersion,
                 flow.SaveFailed,
                 flow.Notice,
                 flow.TotalFlightTicks);
@@ -153,8 +160,10 @@ namespace Game.Unity
                     flow.Notice ?? string.Empty;
                 if (flow.SaveFailed)
                 {
-                    _notice.text += "　未保存　Esc から再保存";
+                    _notice.text += flow.UnsavedRecords > 0
+                        ? $"　未保存の達成 {flow.UnsavedRecords} 件　Esc から保存" : "　未保存　Esc から再保存";
                 }
+
                 return;
             }
 
@@ -166,26 +175,58 @@ namespace Game.Unity
             }
 
             _title.text = result ? "ALL MISSIONS CLEAR" : Texts.Title;
-            _subtitle.text = result ? "全ミッション達成　／　軌道投入時の記録" : Texts.Subtitle;
+            _subtitle.text = flow.Screen switch
+            {
+                FlowScreen.Result => "全ミッション達成　／　軌道投入時の記録",
+                FlowScreen.OverwriteConfirm => "上書きの確認",
+                FlowScreen.DiscardConfirm => "保存しない確認",
+                _ => Texts.Subtitle,
+            };
             _body.text = flow.Screen switch
             {
                 FlowScreen.HowTo => Texts.HowToBody(flow.Config),
                 FlowScreen.Result => $"合計飛行時間 {Texts.FlightTime(flow.TotalFlightTicks)}（リトライを含む）",
+                FlowScreen.Paused when flow.UnsavedRecords > 0 => "一時停止中\n" + Texts.UnsavedRecords(flow.UnsavedRecords),
                 FlowScreen.Paused => "一時停止中",
+                FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm => flow.ConfirmMessage,
                 _ => string.Empty,
             };
+
+            // 押した行が結果に替わる間は、案内の高さも前のまま保つ。札は中央に置くので、縮むと隣の行が押した所へ動く
+            if (flow.ShowsDoneRow != _doneRow)
+            {
+                _doneRow = flow.ShowsDoneRow;
+                var height = _menuNotice.layout.height;
+                _menuNotice.style.minHeight = _doneRow && float.IsFinite(height) ? height : StyleKeyword.Null;
+            }
+
             _menuNotice.text = result && flow.SaveFailed
-                ? "未保存です。タイトルに戻ると今回の達成記録を失います。"
+                ? $"{flow.Notice}\n未保存です。タイトルに戻ると今回の達成記録を失います。".TrimStart('\n')
                 : flow.Notice ?? string.Empty;
             _items.Clear();
             var items = flow.CurrentItems;
+
+            // 確認は横に並べて「やめる」を中央に置く。縦に並ぶ画面で押した所を続けて押しても、上書き・破棄に当たらない
+            var confirm = flow.Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm;
+            _items.EnableInClassList("confirm", confirm);
+            _menuGuide.text = confirm ? Texts.ConfirmGuide : Texts.MenuGuide;
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
                 var button = new Button(() => _clickItem(index)) { text = items[i] };
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
+                button.EnableInClassList("confirm-yes", confirm && i > 0);
                 _items.Add(button);
+            }
+
+            // 保存の再試行・読み直しに成功すると 1 行増える。先に空けておき、続けて押したクリックが隣の行に当たらないようにする
+            if ((result && flow.SaveFailed) || items[0] == Texts.Reread)
+            {
+                var space = new Label("　");
+                space.AddToClassList("item");
+                space.style.visibility = Visibility.Hidden;
+                _items.Add(space);
             }
         }
     }

@@ -7,6 +7,26 @@ using TileMotion;
 
 namespace Game.App
 {
+    /// <summary>復号と検証を通ったセーブ 1 つ分の進行。遊んでいる進行とは関わらない。</summary>
+    internal sealed class SavedWorld
+    {
+        public SavedWorld(Spacecraft?[] records, int mission, Spacecraft ship, int flightTicks)
+        {
+            Records = records;
+            Mission = mission;
+            Ship = ship;
+            FlightTicks = flightTicks;
+        }
+
+        public Spacecraft?[] Records { get; }
+
+        public int Mission { get; }
+
+        public Spacecraft Ship { get; }
+
+        public int FlightTicks { get; }
+    }
+
     /// <summary>達成状況と機体状態の保存（save-text 形式）。</summary>
     public static class SaveCodec
     {
@@ -14,6 +34,12 @@ namespace Game.App
         public const int Version = 3;
 
         private const int MaxTextLength = 64 * 1024;
+
+        /// <summary>
+        /// ファイルの大きさの上限。受け付ける文字数は UTF-16 の単位で数えるので、UTF-8 では 1 単位が最大 3 バイト、それに BOM の 3 バイト。
+        /// 書けるセーブは 1 KB ほど。
+        /// </summary>
+        public const int MaxFileBytes = (3 * MaxTextLength) + 3;
 
         public static uint Fingerprint(OrbitConfig config)
         {
