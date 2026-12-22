@@ -17,6 +17,12 @@ namespace Game.Core
         public const string Kind = "house";
         public const int Version = 1;
 
+        /// <summary>
+        /// ファイルの大きさの上限（バイト）。敷地が 16 × 12 マスに決まっているので、書けるセーブは最大 5,712 文字（ASCII）。
+        /// 読めるファイルは、項目の数と数の書き方を 1 通りに限るので、改行を CRLF・文字コードを UTF-32 にしても 24 KB に届かない。
+        /// </summary>
+        public const int MaxFileBytes = 64 * 1024;
+
         public static string Encode(Builder builder)
         {
             if (builder == null) { throw new ArgumentNullException(nameof(builder)); }

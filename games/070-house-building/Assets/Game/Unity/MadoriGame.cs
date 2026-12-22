@@ -81,6 +81,11 @@ namespace Game.Unity
             _storeOverride = store;
         }
 
+        /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない（097）。</summary>
+        public static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFile), HouseSaveCodec.MaxFileBytes);
+
         /// <summary>タイトルの家：設計図の命令を Core に直接当てる（描画と Prefab の焼き込みが同じ関数を使う）。</summary>
         public static Builder TitleHouse(HouseRules rules)
         {
@@ -117,7 +122,7 @@ namespace Game.Unity
             var stageError = _stage.Mismatch();
             if (stageError != null) { throw new InvalidOperationException("Stage が合いません：" + stageError); }
 
-            Store = _storeOverride ?? (EvidenceCapture.IsRunning ? new MemorySaveStore() : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFile)));
+            Store = _storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
             Flow = new BuildFlow(Settings.ToConfig(), Store, Settings.ToFlowSettings());
             _titleHouse = TitleHouse(Flow.Rules);
 

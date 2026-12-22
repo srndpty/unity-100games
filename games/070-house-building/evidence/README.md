@@ -1,5 +1,20 @@
 # 070 検証記録
 
+## 保存の守り（B-4.3a、2026-12-22）
+
+保存を共通の `SaveSlot` に移した後の検証。コードレビューは承認済み。人が遊ぶ確認はまだ。下の「自動検証」から後は、移行前（2026-12-03）の記録。
+
+| 項目 | 結果 |
+|---|---|
+| dev lint / check | 通過 |
+| dev test | Core 45/45、App 148/148（.NET、Windows。Linux の CI ではファイルの置き換えを妨げる 1 件をスキップ） |
+| Unity EditMode | 441/441（ほかに手動専用の 1 件をスキップ。070 は 200、残りはパッケージ） |
+| Unity PlayMode | 36/36（070 の実シーン 15・test-support 21） |
+| Windows ビルド | 成功（Build GUID `5ba994bac9e24966952bc36298cea17e`） |
+| 撮影の再現 | 2 回撮影し、17 枚の SHA-256 が全て一致。1 回目 `20261222T143516Z-2dc24924`、2 回目 `20261222T143523Z-573910e0` |
+| 移行前との比較 | 01〜12 の 12 枚は、移行前の画像とバイト単位で同じ。13〜17 は今回足した場面 |
+| 変異 | 16 件を全て検出（一時フォルダの写しで実行） |
+
 2026-12-03（セッション 4 の検証、1 回目の試遊の指摘への対応、承認後のレビューの指摘への対応の後の再検証）。人が動作を承認し、状態は「完了」。
 
 ## 自動検証
@@ -57,18 +72,26 @@
 
 | タイトル | 遊び方 | 依頼選び |
 |---|---|---|
-| ![タイトル](captures/16ef85c7f52e8875/01_title.jpg) | ![遊び方](captures/16ef85c7f52e8875/02_howto.jpg) | ![依頼選び](captures/16ef85c7f52e8875/03_briefs.jpg) |
+| ![タイトル](captures/1f0b5ed6031c223e/01_title.jpg) | ![遊び方](captures/1f0b5ed6031c223e/02_howto.jpg) | ![依頼選び](captures/1f0b5ed6031c223e/03_briefs.jpg) |
 
 | 空の敷地 | 壁のドラッグ中 | 壁のない辺に扉（拒否） |
 |---|---|---|
-| ![はじめ](captures/16ef85c7f52e8875/04_start.jpg) | ![壁](captures/16ef85c7f52e8875/05_wall_drag.jpg) | ![扉の拒否](captures/16ef85c7f52e8875/06_door_refused.jpg) |
+| ![はじめ](captures/1f0b5ed6031c223e/04_start.jpg) | ![壁](captures/1f0b5ed6031c223e/05_wall_drag.jpg) | ![扉の拒否](captures/1f0b5ed6031c223e/06_door_refused.jpg) |
 
 | 要件の行を指す（詳しい条件と足りないもの） | テレビ台を R で回す | 設計図どおりに建てた |
 |---|---|---|
-| ![要件の説明](captures/16ef85c7f52e8875/07_help.jpg) | ![回転](captures/16ef85c7f52e8875/08_rotate.jpg) | ![完成](captures/16ef85c7f52e8875/09_built.jpg) |
+| ![要件の説明](captures/1f0b5ed6031c223e/07_help.jpg) | ![回転](captures/1f0b5ed6031c223e/08_rotate.jpg) | ![完成](captures/1f0b5ed6031c223e/09_built.jpg) |
 
 | 戻す | 保存 | 申告して合格 |
 |---|---|---|
-| ![戻す](captures/16ef85c7f52e8875/10_undo.jpg) | ![保存](captures/16ef85c7f52e8875/11_saved.jpg) | ![合格](captures/16ef85c7f52e8875/12_passed.jpg) |
+| ![戻す](captures/1f0b5ed6031c223e/10_undo.jpg) | ![保存](captures/1f0b5ed6031c223e/11_saved.jpg) | ![合格](captures/1f0b5ed6031c223e/12_passed.jpg) |
 
-撮影記録は [current.json](current.json) が指す（2 回目 `20261203T134857Z-186b4fed`）。
+| 読めないセーブで起動 | 読めないセーブには書かない | 上書きの確認 |
+|---|---|---|
+| ![読めない](captures/1f0b5ed6031c223e/13_unreadable.jpg) | ![書かない](captures/1f0b5ed6031c223e/14_save_blocked.jpg) | ![上書き](captures/1f0b5ed6031c223e/15_overwrite.jpg) |
+
+| 破棄の確認 | 読めるようになったセーブの案内 | |
+|---|---|---|
+| ![破棄](captures/1f0b5ed6031c223e/16_discard.jpg) | ![復旧](captures/1f0b5ed6031c223e/17_found.jpg) | |
+
+撮影記録は [current.json](current.json) が指す。
