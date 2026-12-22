@@ -170,7 +170,7 @@ B-4.2 で実装した。コードは [SaveSlot.cs](../../../packages/com.games10
 | `ExistingSave`・`SaveWriteStatus`・`SaveWriteResult` | 既存データの状態と、1 回の保存の結果 |
 | `SaveDecoder<T>` | 作品のコーデック（拒否は false と理由） |
 | `SaveSlot` | `Existing`・`ExistingReason`・`CanWrite`・`NeedsConfirm`・`Load`・`Write`・`WriteConfirmed`・`Delete` |
-| `TallySave<T>` | `Total`・`HasUnsaved`・`Existing`・`ExistingReason`・`CanRemake`・`Record`（`out bool accepted` 付きもある）・`Save`・`RemakeConfirmed` |
+| `TallySave<T>` | `Total`・`HasUnsaved`・`Existing`・`ExistingReason`・`CanRemake`・`Record`（`out bool accepted` 付きもある）・`Save`・`ReloadIfProtected`・`RemakeConfirmed` |
 
 ### 実装で変えたこと（B-4.2）
 
@@ -179,6 +179,12 @@ B-4.2 で実装した。コードは [SaveSlot.cs](../../../packages/com.games10
 | `Record` は受理してから `Save` を呼ぶ | 読み直した後の合算が例外なら、受理する前に戻す | 読み直して初めて分かった既存の分との合算が失敗すると、「合算の例外では受理していない」に反して受理が残り、渡し直すと二重に数えた |
 | 失敗の理由は保存領域・コーデックの文字列のまま | 空なら「理由は分かりません」にする | 結果が失敗なのに案内が空になるのを防ぐ |
 | 利用例 3 は「読めない → 読めた」だけを復旧とみなす | 「無い → 現れた」も同じに扱う | タイトルで「無い」と見せた後に現れたセーブを、「はじめから」が確認なしに上書きした（050 で直した場面と同じ） |
+
+### 書かない読み直し（B-4.3a で追加）
+
+097 で「記録を読みなおす」に `Save()` を使うと、未保存がなくてもファイルを今の形で書き直した（BOM・追加項目・更新日時が変わる）。書き込みに失敗しても「保存した」という出来事も出た。読み込みの復旧と保存を分けるため、`ExistingSave ReloadIfProtected()` を足した。中身は `Save`・`RemakeConfirmed` が使っていた読み直しと同じで、書く手順だけがない。契約はパッケージの README。
+
+`TallySave` を作り直して読む方法は、「読めなかった」履歴が消え、その後に消えた記録を `Missing`（確認なしで書ける）と判断するので使わない。
 
 ### 例外の後に受理したかを伝える方法
 

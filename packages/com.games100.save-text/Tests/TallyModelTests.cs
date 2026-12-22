@@ -46,6 +46,7 @@ namespace SaveText.Tests
             {
                 "Record-Saved", "Record-Failed", "Record-Blocked", "Save-Saved", "Save-Failed", "Save-Blocked",
                 "Remake-Saved", "Remake-Failed", "Remake-Blocked", "作り直し", "読めて合算", "消失", "破損", "復元", "再起動",
+                "Reload-読まない", "Reload-Valid", "Reload-Unreadable", "Reload-Rejected", "Reload-Vanished",
             })
             {
                 Assert.That(seen.ContainsKey(key), Is.True, $"「{key}」が一度も起きていない");
@@ -94,7 +95,7 @@ namespace SaveText.Tests
 
             private void Step()
             {
-                switch (Next(12))
+                switch (Next(14))
                 {
                     case 0:
                         _store.ReadFailure = _store.ReadFailure == null ? "読めない" : null;
@@ -135,6 +136,10 @@ namespace SaveText.Tests
                         var time = 1 + Next(99);
                         _pending.Add(time);
                         Check("Record", _tally.Record(new BestTime(time, 1)), remake: false);
+                        break;
+                    case 10:
+                    case 11:
+                        CheckReload();
                         break;
                     default:
                         Check("Save", _tally.Save(), remake: false);
@@ -187,6 +192,20 @@ namespace SaveText.Tests
                 Compare(operation);
                 Equal(result.Status, expected, "結果");
                 Equal(result.Reason.Length == 0, expected == SaveWriteStatus.Saved, "理由の有無");
+            }
+
+            /// <summary>読み直しは、書けるときでも書かず、未保存の分もそのまま残す。</summary>
+            private void CheckReload()
+            {
+                var reads = !Writable;
+                if (reads) { ReadModel(); }
+                var (writes, deletes) = (_store.WriteCalls, _store.DeleteCalls);
+                var result = _tally.ReloadIfProtected();
+                Mark("Reload-" + (reads ? _existing.ToString() : "読まない"));
+                Compare("Reload");
+                Equal(result, _existing, "読み直しの結果");
+                Equal(_store.WriteCalls, writes, "書き込みの回数");
+                Equal(_store.DeleteCalls, deletes, "削除の回数");
             }
 
             private void Compare(string operation)
