@@ -21,10 +21,12 @@ namespace Game.Unity
         private readonly Label _menuNotice;
         private readonly Action<int> _clickItem;
         private string _shownKey = string.Empty;
+        private CoopFlow _shownFlow;
 
         public CoopHud(VisualElement root, Action<int> clickItem)
         {
             _clickItem = clickItem;
+            Root = root;
             _play = root.Q("play");
             _menu = root.Q("menu");
             _status = root.Q<Label>("status");
@@ -40,6 +42,8 @@ namespace Game.Unity
             _menuNotice = root.Q<Label>("menu-notice");
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
         }
+
+        internal VisualElement Root { get; }
 
         public void Show(CoopFlow flow)
         {
@@ -65,12 +69,14 @@ namespace Game.Unity
                 view.MySwitchProgress,
                 view.PartnerSwitchProgress,
                 view.PartnerConnected,
-                flow.Clears);
-            if (key == _shownKey)
+                flow.Clears,
+                flow.MenuVersion);
+            if (key == _shownKey && flow == _shownFlow)
             {
                 return;
             }
 
+            _shownFlow = flow;
             _shownKey = key;
             var playing = flow.Screen == FlowScreen.Play;
             _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
@@ -88,6 +94,9 @@ namespace Game.Unity
                 return;
             }
 
+            var remake = flow.Screen == FlowScreen.RemakeConfirm;
+            _menu.EnableInClassList("save-menu", flow.ShowsSaveItems || remake);
+            _menu.EnableInClassList("remake", remake);
             _title.text = Texts.Title;
             _subtitle.text = Texts.Subtitle;
             _body.text = flow.Screen switch
@@ -95,6 +104,7 @@ namespace Game.Unity
                 FlowScreen.HowTo => Texts.HowToBody(),
                 FlowScreen.Result => string.Join(
                     "\n", Texts.ResultLines(view.Won, flow.Clears)),
+                FlowScreen.RemakeConfirm => flow.RemakeBody,
                 FlowScreen.Paused => flow.UsesUdp ? "オンライン中は時間が進みます" : "一時停止中",
                 _ => $"通算クリア {flow.Clears}回",
             };
@@ -106,7 +116,9 @@ namespace Game.Unity
                 var index = i;
                 var button = new Button(() => _clickItem(index)) { text = items[i] };
                 button.AddToClassList("item");
+                button.AddToClassList("item-" + i);
                 button.EnableInClassList("cursor", i == flow.Cursor);
+                button.EnableInClassList("done", flow.IsDone(i));
                 _items.Add(button);
             }
         }

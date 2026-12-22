@@ -27,6 +27,10 @@ $mutations = @(
     @{ Name = '12 読む量を残りで抑えない'; File = 'SaveStore.cs'; From = '(int)Math.Min(buffer.Length, remaining + 1)'; To = 'buffer.Length' }
     @{ Name = '13 受理したのに未受理と返す'; File = 'TallySave.cs'; From = '            accepted = true;'; To = '' }
     @{ Name = '14 受理を戻したのに受理済みと返す'; File = 'TallySave.cs'; From = '                accepted = false;'; To = '' }
+    @{ Name = '15 読み直しで書き込む'; File = 'TallySave.cs'
+        From = '            return _slot.Existing;'; To = '            Commit(_slot.Write(_encode(Total))); return _slot.Existing;' }
+    @{ Name = '16 読み直しで未保存分を消す'; File = 'TallySave.cs'
+        From = '            return _slot.Existing;'; To = '            _unsaved = _empty; return _slot.Existing;' }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。

@@ -17,6 +17,19 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class CoopSceneTests
     {
+        private MemorySaveStore _firstStore;
+
+        /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
+        [SetUp]
+        public void SetUp()
+        {
+            _firstStore = new MemorySaveStore();
+            CoopGame.UseStoreForTests(_firstStore);
+        }
+
+        [TearDown]
+        public void TearDown() => CoopGame.UseStoreForTests(null);
+
         [UnityTest]
         public IEnumerator PilotEscapesInTheRealScene()
         {
@@ -246,6 +259,368 @@ namespace Game.Unity.Tests
             flow.Key(time, key, true, (int)key + 1);
             flow.Key(time, key, false, (int)key + 1);
             flow.StepOneTick();
+        }
+
+        /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesTheIsolatedStore()
+        {
+            _firstStore.Content = SaveCodec.Encode(new CoopConfig(), 7);
+            yield return Load();
+            var game = Find();
+            Assert.That(game.FirstStore, Is.SameAs(_firstStore));
+            Assert.That(game.Flow.Clears, Is.EqualTo(7), "Awake の読み込みが差し替えた保存先に届く");
+            var second = Object.Instantiate(game);
+            try
+            {
+                Assert.That(second.FirstStore, Is.SameAs(_firstStore), "複製した進行役の Awake も同じ");
+            }
+            finally
+            {
+                Object.Destroy(second.gameObject);
+            }
+
+            if (Application.isBatchMode)
+            {
+                CoopGame.UseStoreForTests(null);
+                yield return Load();
+                Assert.That(Find().FirstStore, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+            }
+
+            Assert.That(CoopGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var file = (FileSaveStore)CoopGame.CreateStore(isolated: false);
+            Assert.That(file.FilePath, Is.EqualTo(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.persistentDataPath, "two-keys-save.txt"))), "通常プレイは従来の場所");
+        }
+
+        /// <summary>保存し直した後も、押した場所には同じ項目が残る。続けて押したクリックが隣に効かない。</summary>
+        [UnityTest]
+        public IEnumerator RetryItemStaysInPlaceAfterSuccess([Values(true, false)] bool fromTitle)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績", WriteFailure = LongReason };
+            ShowUnsaved(game, store, fromTitle);
+            yield return Settle(game);
+            var root = Root();
+            var retry = Item(root, Texts.RetryItem).worldBound;
+            store.WriteFailure = null;
+            store.Content = SaveCodec.Encode(new CoopConfig(), 9);
+            for (var click = 0; click < 3; click++)
+            {
+                Click(game, root, retry.center);
+                yield return Settle(game);
+            }
+
+            Assert.That(game.Flow.Screen, Is.EqualTo(fromTitle ? FlowScreen.Title : FlowScreen.Result));
+            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(game.Flow.Clears, Is.EqualTo(10));
+            var done = Item(root, Texts.SavedItem).worldBound;
+            Assert.That(done.y, Is.EqualTo(retry.y).Within(0.5f));
+            Assert.That(root.Q<Label>("menu-notice").text, Is.Empty);
+        }
+
+        /// <summary>「つくりなおす」は、確認を開いた項目とも、ふだんの項目とも重ならない所に出る。</summary>
+        [UnityTest]
+        public IEnumerator RepeatedClicksNeverPassTheRemakeQuestion([Values(true, false)] bool fromTitle)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績" };
+            ShowUnsaved(game, store, fromTitle);
+            yield return Settle(game);
+            var root = Root();
+            var opener = Item(root, Texts.RemakeItem).worldBound;
+            Click(game, root, opener.center);
+            yield return Settle(game);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            var remake = Item(root, "つくりなおす").worldBound;
+            Assert.That(remake.xMin, Is.GreaterThan(opener.xMax), "開いた項目の右の外");
+            AssertInside(root);
+            for (var click = 0; click < 6; click++)
+            {
+                Click(game, root, opener.center);
+                yield return Settle(game);
+            }
+
+            Assert.That(store.Content, Is.EqualTo("壊れた成績"));
+            Assert.That(store.Writes, Is.Zero);
+        }
+
+        /// <summary>つくりなおした後に続けて押しても、同じ場所にあるのは結果の表示だけ。</summary>
+        [UnityTest]
+        public IEnumerator RemakeByMouseThenRepeatedClicksDoNothingElse()
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績" };
+            ShowUnsaved(game, store, true);
+            yield return Settle(game);
+            var root = Root();
+            Click(game, root, Item(root, Texts.RemakeItem).worldBound.center);
+            yield return Settle(game);
+            var remake = Item(root, "つくりなおす").worldBound.center;
+            for (var click = 0; click < 4; click++)
+            {
+                Click(game, root, remake);
+                yield return Settle(game);
+            }
+
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(root.Q<Label>("body").text, Is.EqualTo(Texts.Remade(1)));
+        }
+
+        /// <summary>長い失敗理由が 2 つ重なっても、全ての項目と案内が画面に収まる。</summary>
+        [UnityTest]
+        public IEnumerator LongReasonsKeepEveryItemOnScreen([Values(true, false)] bool fromTitle)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績", WriteFailure = LongReason };
+            ShowUnsaved(game, store, fromTitle);
+            SelectItem(game, Texts.RemakeItem);
+            SelectItem(game, "つくりなおす");
+            yield return Settle(game);
+            AssertInside(Root());
+            SelectItem(game, Texts.Return);
+            yield return Settle(game);
+            Assert.That(game.Flow.CurrentItems, Has.Member(Texts.RemakeItem));
+            AssertInside(Root());
+        }
+
+        /// <summary>ロックした実ファイル（専用の一時フォルダ）を、実キーの長押しで保存し直す。</summary>
+        [UnityTest]
+        public IEnumerator HeldEnterRetriesALockedFileOnce()
+        {
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "g097-scene-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            using var keyboard = new TestKeyboard();
+            try
+            {
+                var path = System.IO.Path.Combine(folder, "two-keys-save.txt");
+                System.IO.File.WriteAllText(path, SaveCodec.Encode(new CoopConfig(), 9));
+                yield return Load();
+                var game = Find();
+                using (new System.IO.FileStream(
+                    path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+                {
+                    ShowUnsaved(game, new FileSaveStore(path, SaveCodec.MaxFileBytes), true);
+                }
+
+                game.Flow.Start(InputState.currentTime);
+                game.Manual = false;
+                game.OnApplicationFocus(true);
+                yield return null;
+                yield return null;
+                for (var i = 0; i < Texts.TitleItems.Length; i++) { yield return keyboard.Tap(Key.DownArrow); }
+                yield return WaitFor(() => game.Flow.Cursor == Texts.TitleItems.Length);
+                Assert.That(game.Flow.CurrentItems[game.Flow.Cursor], Is.EqualTo(Texts.RetryItem));
+                keyboard.Hold(Key.Enter);
+                yield return WaitFor(() => game.Flow.IsDone(game.Flow.Cursor));
+                var until = Time.realtimeSinceStartup + 0.5f;
+                while (Time.realtimeSinceStartup < until) { yield return null; }
+                keyboard.Hold();
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Title));
+                Assert.That(game.Flow.IsDone(game.Flow.Cursor), Is.True);
+                Assert.That(
+                    SaveCodec.TryDecode(System.IO.File.ReadAllText(path), new CoopConfig(), out var clears, out var reason),
+                    Is.True, reason);
+                Assert.That(clears, Is.EqualTo(10));
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>
+        /// UI Toolkit のポインタイベントから、Button の clicked、進行役、Flow までの実際の経路で、やり直した項目の
+        /// 位置を押し続ける。各クリックがその位置のボタンに届いたことも数える。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PointerClicksOnTheFinishedItemDoNothingElse(
+            [Values("結果で保存", "タイトルで保存", "タイトルで読みなおし")] string scene)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績" };
+            var reread = scene == "タイトルで読みなおし";
+            if (reread)
+            {
+                store.ReadFailure = "ロック中";
+                game.ReinitializeForCaptureOrTests(store);
+                store.ReadFailure = null;
+            }
+            else
+            {
+                store.Content = SaveCodec.Encode(new CoopConfig(), 9);
+                store.WriteFailure = "書き込み不可";
+                ShowUnsaved(game, store, scene == "タイトルで保存");
+                store.WriteFailure = null;
+            }
+
+            yield return PlayForReal(game);
+            var root = Root();
+            var screen = game.Flow.Screen;
+            var point = Item(root, reread ? Texts.RereadItem : Texts.RetryItem).worldBound.center;
+            Assert.That(PointerClick(root, point), Is.EqualTo(1));
+            Assert.That(PointerClick(root, point), Is.EqualTo(1), "同じフレームの 2 回目");
+            yield return WaitFor(() => game.Flow.IsDone(game.Flow.Cursor));
+            yield return Ticks(game, 2);
+            for (var click = 0; click < 5; click++)
+            {
+                Assert.That(PointerClick(root, point), Is.EqualTo(1), "結果の表示に届く");
+                yield return Ticks(game, 2);
+                Assert.That(game.Flow.Screen, Is.EqualTo(screen));
+                Assert.That(game.Flow.IsDone(game.Flow.Cursor), Is.True);
+            }
+
+            Assert.That(store.Writes, Is.EqualTo(reread ? 0 : 1));
+            Assert.That(store.Content, Is.EqualTo(reread ? "壊れた成績" : SaveCodec.Encode(new CoopConfig(), 10)));
+        }
+
+        /// <summary>同じ経路で、確認を開いた位置を押し続けても通過せず、「つくりなおす」を押したときだけ書く。</summary>
+        [UnityTest]
+        public IEnumerator PointerClicksNeverPassTheRemakeQuestion([Values(true, false)] bool fromTitle)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績" };
+            ShowUnsaved(game, store, fromTitle);
+            yield return PlayForReal(game);
+            var root = Root();
+            var opener = Item(root, Texts.RemakeItem).worldBound.center;
+            Assert.That(PointerClick(root, opener), Is.EqualTo(1));
+            Assert.That(PointerClick(root, opener), Is.EqualTo(1), "同じフレームの 2 回目");
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.RemakeConfirm);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            for (var click = 0; click < 6; click++)
+            {
+                yield return Ticks(game, 2);
+                PointerClick(root, opener);
+            }
+
+            yield return Ticks(game, 2);
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo("壊れた成績"));
+            if (game.Flow.Screen != FlowScreen.RemakeConfirm)
+            {
+                PointerClick(root, Item(root, Texts.RemakeItem).worldBound.center);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.RemakeConfirm);
+                yield return Ticks(game, 2);
+            }
+
+            Assert.That(PointerClick(root, Item(root, "つくりなおす").worldBound.center), Is.EqualTo(1));
+            yield return WaitFor(() => store.Writes == 1);
+            Assert.That(store.Content, Is.EqualTo(SaveCodec.Encode(new CoopConfig(), 1)));
+        }
+
+        /// <summary>台本ではなく、実際の時計と入力で進める状態にする。</summary>
+        private static IEnumerator PlayForReal(CoopGame game)
+        {
+            game.Flow.Start(InputState.currentTime);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return Settle(game);
+            yield return Ticks(game, 2);
+        }
+
+        private static IEnumerator Ticks(CoopGame game, int count)
+        {
+            var until = game.Flow.Tick + count;
+            yield return WaitFor(() => game.Flow.Tick >= until);
+            Assert.That(game.Flow.Tick, Is.GreaterThanOrEqualTo(until), "時計が進む");
+            yield return null;
+        }
+
+        /// <summary>その位置にある要素へポインタの押下と解放を送り、clicked が呼ばれたボタンの数を返す。</summary>
+        private static int PointerClick(VisualElement root, Vector2 position)
+        {
+            var target = root.panel.Pick(position);
+            if (target == null) { return 0; }
+            var clicked = 0;
+            var button = target as Button ?? target.GetFirstAncestorOfType<Button>();
+            void Count() => clicked++;
+            if (button != null) { button.clicked += Count; }
+            var pointer = new Event { type = EventType.MouseDown, mousePosition = position, button = 0 };
+            using (var down = PointerDownEvent.GetPooled(pointer)) { target.SendEvent(down); }
+            pointer.type = EventType.MouseUp;
+            using (var up = PointerUpEvent.GetPooled(pointer)) { target.SendEvent(up); }
+            if (button != null) { button.clicked -= Count; }
+            return clicked;
+        }
+
+        private static readonly string LongReason =
+            "The process cannot access the file 'C:\\Users\\" + new string('あ', 400) + "' because it is being used by another process.";
+
+        private static void ShowUnsaved(CoopGame game, ISaveStore store, bool fromTitle)
+        {
+            game.ReinitializeForCaptureOrTests(store);
+            var pilot = new Pilot(game.Flow);
+            pilot.RunToEnd();
+            Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
+            if (fromTitle) { SelectItem(game, "タイトルへ"); }
+        }
+
+        private static void SelectItem(CoopGame game, string label)
+        {
+            var flow = game.Flow;
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, Array.IndexOf(flow.CurrentItems, label));
+            flow.StepOneTick();
+        }
+
+        /// <summary>その位置に見えている項目を押す（項目がなければ何もしない）。</summary>
+        private static void Click(CoopGame game, VisualElement root, Vector2 position)
+        {
+            var items = root.Q("items");
+            for (var i = 0; i < items.childCount; i++)
+            {
+                if (items[i].worldBound.Contains(position))
+                {
+                    game.Flow.MenuClick(game.Flow.TimeOf(game.Flow.Tick) + 0.001, i);
+                    game.Flow.StepOneTick();
+                    return;
+                }
+            }
+        }
+
+        private static IEnumerator Settle(CoopGame game)
+        {
+            game.Render();
+            for (var i = 0; i < 3; i++) { yield return null; }
+        }
+
+        private static VisualElement Root() => Object.FindAnyObjectByType<CoopGame>().Hud.Root;
+
+        private static Button Item(VisualElement root, string label)
+        {
+            var found = root.Q("items").Query<Button>().Where(button => button.text == label).First();
+            Assert.That(found, Is.Not.Null, label);
+            return found;
+        }
+
+        private static void AssertInside(VisualElement root)
+        {
+            var screen = root.worldBound;
+            Assert.That(screen.height, Is.GreaterThan(100));
+            var card = root.Q("menu")[0].worldBound;
+            root.Q("menu").Query<VisualElement>().ForEach(element =>
+            {
+                if (element is not (Button or Label) || element.worldBound.height <= 0) { return; }
+                var bound = element.worldBound;
+                Assert.That(bound.yMin, Is.GreaterThanOrEqualTo(screen.yMin - 0.5f), element.name);
+                Assert.That(bound.yMax, Is.LessThanOrEqualTo(screen.yMax + 0.5f), element.name);
+                Assert.That(bound.xMin, Is.GreaterThanOrEqualTo(card.xMin - 0.5f), element.name);
+                Assert.That(bound.xMax, Is.LessThanOrEqualTo(card.xMax + 0.5f), element.name);
+            });
+            var items = root.Q("items");
+            for (var i = 0; i < items.childCount; i++)
+            {
+                Assert.That(items[i].worldBound.height, Is.GreaterThan(30), "潰れていない");
+            }
         }
 
         private static IEnumerator Load()

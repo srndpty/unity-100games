@@ -1,26 +1,32 @@
 # 097 オンライン協力パズルの検証記録
 
-Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回撮影し、7 枚の SHA-256 がすべて一致した。7 枚は互いに異なる。
+Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回（`20261222T100039Z-36a9c0ab` と公開中の `20261222T100053Z-cb00b47a`）撮影し、11 枚の SHA-256 がすべて一致した。11 枚は互いに異なる。
+
+保存処理を `TallySave<int>` へ移した後の撮影で、始めの 7 枚は移行前（画像世代 `8d3e0135441f12d6`）と SHA-256 が一致する。
 
 - [公開中の画像世代と撮影記録](current.json)
-- [撮影マニフェスト](runs/20261218T184248Z-6b7f4708/manifest.json)
-- ビルド GUID は `127a45cb121c542da983539f52f14165d`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
+- [撮影マニフェスト](runs/20261222T100053Z-cb00b47a/manifest.json)
+- ビルド GUID は `5a3291020f9f497586a090c816cb4380`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
 
 ## 画面
 
-前半は仮想相手と図書係で進み、最後の 1 枚は仮想相手と実行係を選んだ画面。青い行は仮想相手からの伝言。
+前半は仮想相手と図書係で進み、7 枚目は仮想相手と実行係を選んだ画面。青い行は仮想相手からの伝言。最後の 4 枚は、壊れた記録がある状態でクリアし、つくりなおすまで。
 
-- [タイトル](captures/8d3e0135441f12d6/00-title.jpg)
-- [あそびかた](captures/8d3e0135441f12d6/01-howto.jpg)
-- [問1：記号の順序](captures/8d3e0135441f12d6/02-puzzle1.jpg)
-- [問2：ダイヤル合わせ](captures/8d3e0135441f12d6/03-puzzle2.jpg)
-- [問3：同時スイッチ](captures/8d3e0135441f12d6/04-puzzle3.jpg)
-- [脱出成功](captures/8d3e0135441f12d6/05-result.jpg)
-- [実行係の操作盤](captures/8d3e0135441f12d6/06-operator.jpg)
+- [タイトル](captures/dce06c6c35c71833/00-title.jpg)
+- [あそびかた](captures/dce06c6c35c71833/01-howto.jpg)
+- [問1：記号の順序](captures/dce06c6c35c71833/02-puzzle1.jpg)
+- [問2：ダイヤル合わせ](captures/dce06c6c35c71833/03-puzzle2.jpg)
+- [問3：同時スイッチ](captures/dce06c6c35c71833/04-puzzle3.jpg)
+- [脱出成功](captures/dce06c6c35c71833/05-result.jpg)
+- [実行係の操作盤](captures/dce06c6c35c71833/06-operator.jpg)
+- [読めない記録と未保存のクリア（結果画面）](captures/dce06c6c35c71833/07-unsaved-result.jpg)
+- [未保存のクリア（タイトル）](captures/dce06c6c35c71833/08-unsaved-title.jpg)
+- [つくりなおしの確認](captures/dce06c6c35c71833/09-remake-question.jpg)
+- [つくりなおした後](captures/dce06c6c35c71833/10-remade.jpg)
 
 ## 自動検証
 
-`dev lint 097`・`dev check 097` 通過。.NET は Core 11/11・App 20/20、Unity は EditMode 122/122・PlayMode 22/22。
+`dev lint 097`・`dev check 097` 通過。.NET は Core 11/11・App 93/93、Unity は EditMode 345 件成功・1 件スキップ（共通パッケージの明示実行テスト）・PlayMode 41/41。
 
 | 確認項目 | テスト |
 |---|---|
@@ -29,7 +35,13 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 | 2 クライアントの完走 | `TwoUdpPeersCompleteAllThreePuzzles`。Windows の PlayMode で 127.0.0.1 の UDP を使用。ホストと参加側のソケットを別々に開き、途中で参加側を開き直して、両者の結果画面・3 扉・クリア回数を照合。遅延・ジッタ・欠損率は注入せず、無通信だけを検証 |
 | 仮想相手の完走と保存 | `PilotEscapesInTheRealScene`、`RecordSurvivesReload`。結果表示とクリア回数 1 の読み戻しを確認 |
 | 保存失敗と復旧 | `FailedClearSaveCanBeRetriedFromResult`。失敗通知と未保存を確認し、結果画面から再保存。新しい Flow がクリア回数 1 を読み戻す |
-| 既存セーブの保護 | `UnreadableSaveIsPreservedUntilSuccessfulExplicitRetry`、`InvalidExistingSaveIsNeverOverwrittenByClearOrRetry`。起動時の読み込み失敗、破損、指紋不一致で既存記録を保持し、ロック解除後の明示的な再保存では既存 12 回に今回の 1 回を一度だけ加える |
+| 既存セーブの保護 | `UnreadableSaveIsPreservedUntilSuccessfulExplicitRetry`、`InvalidExistingSaveIsNeverOverwrittenByClearOrRetry`。起動時の読み込み失敗、破損、指紋不一致で既存記録を保持し、復旧後の再保存では既存 12 回に今回の 1 回を一度だけ加える |
+| 連続した失敗・復旧・つくりなおし | `SaveRetryTests`・`RemakeTests`・`SaveContractTests`。60 シードの乱択で、失敗・復旧・破損・消失・つくりなおし・画面の行き来を混ぜ、素朴に数えた回数とファイルの中身を照合 |
+| 決定の持ち越し | `MashingConfirmAfterASuccessfulRetryDoesNothingElse`、`HoldingConfirmRetriesOnce`、`SecondInputInTheSameFrameIsDropped`、`HeldOrMashedConfirmNeverPassesTheQuestion`。PlayMode の `RetryItemStaysInPlaceAfterSuccess`・`RepeatedClicksNeverPassTheRemakeQuestion` で項目の位置も確認（クリックは見えている項目の位置から Flow に送る）。`PointerClicksOnTheFinishedItemDoNothingElse`・`PointerClicksNeverPassTheRemakeQuestion` は UI Toolkit のポインタイベントから Button、進行役、Flow までを通す |
+| 未保存がないまま読めなくなったときの復旧 | `SaveReloadTests`、`LockedFileIsReadFromTheTitleWithoutAnyClear`（実ファイル。通常・BOM 付き・追加項目付きのどれも、読み直しの前後でバイト列が一致し、書き込みも削除も 0 回） |
+| 保存形式と大きさ | `SaveFileTests`。移行前のコードが書いた文字列と 1 文字も違わず、上限 1 バイト超・BOM・最大の文字数を実ファイルで確認 |
+| 保存先の隔離 | `FirstReadUsesTheIsolatedStore`。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る |
+| 実ファイルのロック | `LockedFileIsMergedAfterTheLockIsReleased`、`HeldEnterRetriesALockedFileOnce`（失敗の注入ではなく、専用の一時フォルダのファイルを開いたままにする） |
 | 処理落ち、入力の世代 | `LongFrameDropsSkippedPressesAndKeepsClockAdvancing`、`TitleInputCannotOperateTheNewMatch`。飛ばした時間帯の押下・クリックを破棄して解放を反映し、新しい試合で押し直すまで操作が効かないことを確認 |
 | ホストの無応答・片方向の欠損 | `GuestDetectsSilentHostAndRecoversWhenRepliesResume`、`OneWayPacketLossStopsTimer`。App テストで Host→Guest を全損させ、Guest→Host の送信が続いても双方が切断を検出し制限時間が止まることを確認 |
 | 状態の順序逆転・試合の切替 | `OutOfOrderSnapshotsCannotRewindPuzzleOrSameTickDial`、`PreviousMatchRpcAndSnapshotAreRejectedAfterRematch`。古い問題・同じ Tick 内のダイヤル状態・重複パケットを破棄し、再戦後は前試合の RPC と状態を拒否 |

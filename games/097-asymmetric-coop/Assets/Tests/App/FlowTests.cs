@@ -289,7 +289,6 @@ namespace Game.App.Tests
             var store = new MemorySaveStore { Content = original, ReadFailure = "ロック中" };
             var flow = NewFlow(store);
             Assert.That(flow.Notice, Does.Contain("ロック中"));
-            store.ReadFailure = null;
 
             var pilot = new Pilot(flow);
             pilot.RunToEnd();
@@ -298,6 +297,7 @@ namespace Game.App.Tests
             Assert.That(store.Writes, Is.Zero);
             Assert.That(store.Content, Is.EqualTo(original));
 
+            store.ReadFailure = null;
             store.WriteFailure = "書き込み不可";
             RetrySave(flow);
             Assert.That(flow.Notice, Does.Contain("書き込み不可"));

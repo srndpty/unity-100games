@@ -72,6 +72,52 @@ namespace Game.Unity
 
             game.Render();
             await capture.ShootAsync("06-operator", "実行係の操作盤");
+
+            await ShootUnreadableRecord(capture, game);
+        }
+
+        /// <summary>読めない記録と未保存のクリア：結果・タイトル・つくりなおしの確認とその後。</summary>
+        private static async Awaitable ShootUnreadableRecord(CaptureContext capture, CoopGame game)
+        {
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = "壊れた成績" });
+            var pilot = new Pilot(game.Flow);
+            pilot.RunToEnd();
+            if (!pilot.Finish())
+            {
+                throw new InvalidOperationException(
+                    "撮影の操縦が失敗しました：" + string.Join(" / ", pilot.Failures));
+            }
+
+            game.Render();
+            await capture.ShootAsync("07-unsaved-result", "読めない記録と未保存のクリア（結果画面）");
+            Select(game, "タイトルへ", FlowScreen.Title);
+            await capture.ShootAsync("08-unsaved-title", "未保存のクリア（タイトル）");
+            Select(game, Texts.RemakeItem, FlowScreen.RemakeConfirm);
+            await capture.ShootAsync("09-remake-question", "つくりなおしの確認（既定はやめる）");
+            Select(game, "つくりなおす", FlowScreen.RemakeConfirm);
+            if (game.Flow.Notice != null)
+            {
+                throw new InvalidOperationException("撮影で記録をつくりなおせません：" + game.Flow.Notice);
+            }
+
+            await capture.ShootAsync("10-remade", "つくりなおした後");
+        }
+
+        private static void Select(CoopGame game, string label, FlowScreen expected)
+        {
+            var index = Array.IndexOf(game.Flow.CurrentItems, label);
+            for (var i = 0; i < game.Flow.CurrentItems.Length && game.Flow.Cursor != index; i++)
+            {
+                Tap(game, FlowKey.Down);
+            }
+
+            Tap(game, FlowKey.Confirm);
+            if (index < 0 || game.Flow.Screen != expected)
+            {
+                throw new InvalidOperationException($"撮影で「{label}」を選べません。");
+            }
+
+            game.Render();
         }
 
         private static void Tap(CoopGame game, FlowKey key)

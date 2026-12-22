@@ -329,6 +329,148 @@ namespace SaveText.Tests
             Assert.That(rig.Disk(), Is.EqualTo(new BestTime(300, 11)));
         }
 
+        /// <summary>読み直しだけでは、ファイルに触れない（失敗した分も含めて、試したことがない）。</summary>
+        private static void OnlyRead(Rig rig, string? content)
+        {
+            Assert.That(rig.Store.WriteCalls, Is.EqualTo(0));
+            Assert.That(rig.Store.DeleteCalls, Is.EqualTo(0));
+            Assert.That(rig.Store.Content, Is.EqualTo(content));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void T19_Reload_RestoresTheRecord_WithoutWriting(bool rejected, bool unsaved)
+        {
+            var rig = WithOldRecord();
+            var good = rig.Store.Content;
+            if (rejected) { rig.Store.Content = "壊れている"; }
+            else { rig.Store.ReadFailure = "ロック中"; }
+            var broken = rig.Store.Content;
+            var tally = rig.Open();
+            if (unsaved) { tally.Record(_play); }
+            var (best, clears) = unsaved ? (300, 1) : (int.MaxValue, 0);
+            var existing = rejected ? ExistingSave.Rejected : ExistingSave.Unreadable;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(tally.ReloadIfProtected(), Is.EqualTo(existing), "まだ読めない");
+                State(tally, best, clears, unsaved, existing);
+                Assert.That(tally.ExistingReason, Is.Not.Empty);
+                Assert.That(tally.CanRemake, Is.EqualTo(rejected));
+                OnlyRead(rig, broken);
+            }
+
+            rig.Store.ReadFailure = null;
+            rig.Store.Content = good;
+            rig.EncodeThrows = true; // 符号化を呼ばない
+            rig.Store.WriteThrows = true;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(tally.ReloadIfProtected(), Is.EqualTo(ExistingSave.Valid));
+                State(tally, unsaved ? 300 : 500, unsaved ? 10 : 9, unsaved, ExistingSave.Valid);
+                Assert.That(tally.ExistingReason, Is.Empty);
+                OnlyRead(rig, good);
+            }
+
+            Assert.That(rig.Open().Total, Is.EqualTo(_old), "未保存の分は、まだファイルにない");
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void T19_Reload_ThenSaveOrRecord_CountsEverythingOnce(bool unsaved, bool record)
+        {
+            var rig = WithOldRecord();
+            rig.Store.ReadFailure = "ロック中";
+            var tally = rig.Open();
+            if (unsaved) { tally.Record(_play); }
+            rig.Store.ReadFailure = null;
+            tally.ReloadIfProtected();
+            tally.ReloadIfProtected();
+            var result = record ? tally.Record(new BestTime(400, 1)) : tally.Save();
+            Assert.That(result.Saved, Is.True);
+            var expected = new BestTime(unsaved ? 300 : record ? 400 : 500, 9 + (unsaved ? 1 : 0) + (record ? 1 : 0));
+            State(tally, expected.Best, expected.Clears, false, ExistingSave.Valid);
+            Assert.That(rig.Disk(), Is.EqualTo(expected));
+            tally.ReloadIfProtected();
+            State(tally, expected.Best, expected.Clears, false, ExistingSave.Valid);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void T19_Reload_KeepsVanishedProtected(bool unsaved)
+        {
+            var rig = WithOldRecord();
+            rig.Store.ReadFailure = "ロック中";
+            var tally = rig.Open();
+            if (unsaved) { tally.Record(_play); }
+            rig.Store.ReadFailure = null;
+            rig.Store.Content = null;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(tally.ReloadIfProtected(), Is.EqualTo(ExistingSave.Vanished), "初めから無いことにしない");
+                State(tally, unsaved ? 300 : int.MaxValue, unsaved ? 1 : 0, unsaved, ExistingSave.Vanished);
+                OnlyRead(rig, null);
+            }
+
+            Assert.That(tally.Save().Status, Is.EqualTo(SaveWriteStatus.Blocked));
+            Assert.That(tally.CanRemake, Is.True);
+            OnlyRead(rig, null);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void T19_Reload_DoesNotReadWhenNothingIsProtected(bool missing)
+        {
+            var rig = missing ? new Rig() : WithOldRecord();
+            var tally = rig.Open();
+            rig.Store.WriteFailure = "容量不足";
+            tally.Record(_play);
+            var reads = rig.Store.Reads;
+            var writes = rig.Store.WriteCalls;
+            var existing = missing ? ExistingSave.Missing : ExistingSave.Valid;
+            rig.Store.ReadThrows = true;
+            Assert.That(tally.ReloadIfProtected(), Is.EqualTo(existing));
+            State(tally, 300, missing ? 1 : 10, true, existing);
+            Assert.That(rig.Store.Reads, Is.EqualTo(reads));
+            Assert.That(rig.Store.WriteCalls, Is.EqualTo(writes));
+        }
+
+        [TestCase(Fault.Decode, false)]
+        [TestCase(Fault.Decode, true)]
+        [TestCase(Fault.Read, false)]
+        [TestCase(Fault.Read, true)]
+        [TestCase(Fault.MergeAfterReload, false)]
+        [TestCase(Fault.MergeAfterReload, true)]
+        public void T19_Reload_IsRetriedAfterAnException(Fault fault, bool unsaved)
+        {
+            var rig = WithOldRecord();
+            rig.Store.ReadFailure = "ロック中";
+            var before = rig.Store.Content;
+            var tally = rig.Open();
+            if (unsaved) { tally.Record(_play); }
+            rig.Store.ReadFailure = null;
+            Break(rig, fault);
+
+            // 合算の例外は、既存の記録を読めた後に起きる
+            var existing = fault == Fault.MergeAfterReload ? ExistingSave.Valid : ExistingSave.Unreadable;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.Throws<InjectedException>(() => tally.ReloadIfProtected());
+                State(tally, unsaved ? 300 : int.MaxValue, unsaved ? 1 : 0, unsaved, existing);
+                OnlyRead(rig, before);
+            }
+
+            Break(rig, null);
+            Assert.That(tally.ReloadIfProtected(), Is.EqualTo(ExistingSave.Valid));
+            State(tally, unsaved ? 300 : 500, unsaved ? 10 : 9, unsaved, ExistingSave.Valid);
+            OnlyRead(rig, before);
+            Assert.That(tally.Save().Saved, Is.True);
+            Assert.That(rig.Disk(), Is.EqualTo(new BestTime(unsaved ? 300 : 500, unsaved ? 10 : 9)), "二重に数えない");
+        }
+
         public enum Fault
         {
             MergeUnsaved,

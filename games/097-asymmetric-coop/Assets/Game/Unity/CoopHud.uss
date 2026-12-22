@@ -79,10 +79,42 @@
     background-color: rgb(196, 140, 52);
     color: rgb(24, 18, 8);
 }
+.item.done {
+    background-color: rgba(52, 64, 86, 0.4);
+    color: rgb(170, 220, 180);
+}
+.item.done.cursor {
+    background-color: rgb(104, 82, 44);
+    color: rgb(220, 240, 220);
+}
 .menu-notice {
     color: rgb(255, 210, 140);
     font-size: 16px;
     margin-top: 10px;
+    white-space: normal;
+}
+/* 保存の項目がある間は上端をそろえ、案内や項目が増減しても項目の位置を動かさない（続けて押したクリックが隣に効かない）。 */
+.save-menu {
+    justify-content: flex-start;
+    padding-top: 12px;
+}
+/* 「やめる」を中央の列に、「つくりなおす」をその右の外に置く。前の画面の項目と重ならず、二度押しで通過しない。 */
+.remake .body {
+    min-height: 112px;
+}
+.remake .items {
+    flex-direction: row;
+    padding-left: 236px;
+}
+.remake .item {
+    width: 320px;
+    margin-left: 0;
+    margin-right: 0;
+}
+.remake .item-1 {
+    width: 220px;
+    min-width: 220px;
+    margin-left: 16px;
 }
 .menu-guide {
     color: rgba(200, 214, 230, 0.8);

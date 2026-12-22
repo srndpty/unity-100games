@@ -2,9 +2,9 @@
     "Product": "Coop",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "27a45cb121c542da983539f52f14165d",
+    "BuildGuid": "5a3291020f9f497586a090c816cb4380",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-18T18:42:47.4315984Z",
+    "CapturedAtUtc": "2026-12-22T10:00:51.9072199Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -54,6 +54,26 @@
             "File": "06-operator.jpg",
             "Sha256": "e9bc79f8640cf8be82866ef71e322d87c137b3d81b7e64ef7382994c6c21c455",
             "Note": "実行係の操作盤"
+        },
+        {
+            "File": "07-unsaved-result.jpg",
+            "Sha256": "0fad594e44cac0efeffb0b8842477f96bc2491abf750bc3d8964b51ec71e52c7",
+            "Note": "読めない記録と未保存のクリア（結果画面）"
+        },
+        {
+            "File": "08-unsaved-title.jpg",
+            "Sha256": "299c6a4ab69947072cc738a7c1a6cf7f8f11952039fdc21457cfd08698878b47",
+            "Note": "未保存のクリア（タイトル）"
+        },
+        {
+            "File": "09-remake-question.jpg",
+            "Sha256": "b44f36b1cdeea7eedf15b51e0a8f7ae199af1a35b5d6cf019daf13785b81c570",
+            "Note": "つくりなおしの確認（既定はやめる）"
+        },
+        {
+            "File": "10-remade.jpg",
+            "Sha256": "a6a6165987159c76770274cfb71385344f82ac7c39ac845bc3e956e85912a94a",
+            "Note": "つくりなおした後"
         }
     ]
 }

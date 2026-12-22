@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Game.Core;
 
@@ -28,7 +29,83 @@ namespace Game.App
         public static string[] PauseItems => new[] { "つづける", "タイトルへ" };
 
         public static string[] ResultItems => new[] { "もう一度", "タイトルへ" };
-        public static string[] UnsavedResultItems => new[] { "もう一度", "タイトルへ", "保存をやり直す" };
+        public static string[] RemakeItems => new[] { "やめる", "つくりなおす" };
+
+        public const string RetryItem = "保存をやり直す";
+        public const string SavedItem = "保存しました";
+        public const string NotSavedItem = "保存できませんでした";
+        public const string RereadItem = "記録を読みなおす";
+        public const string ReadItem = "記録を読めました";
+        public const string NotReadItem = "記録を読めませんでした";
+        public const string RemakeItem = "読めない記録をつくりなおす";
+        public const string Return = "もどる";
+
+        /// <summary>画面に出す失敗理由の長さの上限。長いパスで項目が画面から出ないようにする。</summary>
+        private const int MaxReasonLength = 120;
+
+        public static string RemakeQuestion(int unsaved) => string.Join("\n", new[]
+        {
+            "読めない成績の代わりに、新しい記録をつくります。",
+            "失われるもの：読めない記録に入っていた通算クリア",
+            $"残るもの：今回の起動でまだ保存していないクリア {unsaved}回",
+            "元の記録を読めるようになっていたら、捨てずに合算して保存します。",
+        });
+
+        public static string Remade(int clears) => $"記録を保存しました。\n通算クリア {clears}回";
+
+        public static string Reread(int clears) => $"元の記録を読めました。\n通算クリア {clears}回";
+
+        /// <param name="unsaved">未保存のクリアがある。</param>
+        /// <param name="next">前の画面にある、続きの項目。</param>
+        public static string RemakeFailed(bool unsaved, string next) => string.Join("\n", new[]
+        {
+            "記録を保存できませんでした。",
+            unsaved ? "ファイルは変えていません。未保存のクリアも残っています。" : "ファイルは変えていません。",
+            $"続けるには、前の画面の「{next}」を選んでください。",
+        });
+
+        public static string ReadNotice(string reason, bool vanished) =>
+            $"成績を読み込めませんでした：{Shorten(reason)}" + (vanished ? string.Empty : " 元の記録を保護しています。");
+
+        /// <summary>未保存と失敗の理由。知らせることがなければ null。</summary>
+        /// <param name="unsaved">書けたと確かめていないクリアがある。</param>
+        /// <param name="unsavedClears">その回数。分からなければ null。</param>
+        /// <param name="writeFailure">直近の書き込みの失敗の理由。</param>
+        /// <param name="readNotice">既存の記録を読めないことの案内。</param>
+        public static string? SaveNotice(bool unsaved, int? unsavedClears, string? writeFailure, string? readNotice)
+        {
+            var lines = new List<string>();
+            if (unsaved)
+            {
+                var count = unsavedClears is int clears ? $"クリア {clears}回" : "クリア";
+                lines.Add($"未保存の{count}があります。このまま終了すると失われます。");
+            }
+
+            if (writeFailure != null)
+            {
+                lines.Add($"保存できませんでした：{Shorten(writeFailure)}");
+            }
+
+            if (readNotice != null)
+            {
+                lines.Add(readNotice);
+            }
+
+            return lines.Count > 0 ? string.Join("\n", lines) : null;
+        }
+
+        /// <summary>改行をつぶし、長ければ中ほどを省く（OS の説明は末尾に理由がある）。</summary>
+        private static string Shorten(string reason)
+        {
+            var line = reason.Replace("\r", string.Empty).Replace('\n', ' ');
+            if (line.Length <= MaxReasonLength)
+            {
+                return line;
+            }
+
+            var half = MaxReasonLength / 2;
+            return line.Substring(0, half) + "…" + line.Substring(line.Length - half + 1);
+        }
 
         public static string HowToBody() => string.Join("\n", new[]
         {

@@ -12,9 +12,16 @@ namespace Game.App
         public const string Kind = "asymmetric-coop";
         public const int Version = 1;
 
-        internal const int MaxClears = 1000000;
+        public const int MaxClears = 1000000;
 
+        /// <summary>見出し・署名・改行も含めたファイル全体の文字数（UTF-16 の単位数）の上限。</summary>
         private const int MaxTextLength = 64 * 1024;
+
+        /// <summary>
+        /// ファイルのバイト数の上限。文字数の上限まで受け付けるデータを拒否しない大きさにする
+        /// （UTF-16 の 1 単位は UTF-8 で最大 3 バイト、BOM が 3 バイト）。
+        /// </summary>
+        public const int MaxFileBytes = (int)((3L * MaxTextLength) + 3);
 
         public static uint Fingerprint(CoopConfig config)
         {
@@ -27,6 +34,9 @@ namespace Game.App
             config.MixInto(ref hash);
             return hash.Value;
         }
+
+        /// <summary>クリア回数の合算（上限で止まる足し算）。</summary>
+        public static int Merge(int a, int b) => (int)Math.Min(MaxClears, (long)a + b);
 
         public static string Encode(CoopConfig config, int clears)
         {
