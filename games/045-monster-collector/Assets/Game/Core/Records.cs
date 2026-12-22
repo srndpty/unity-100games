@@ -36,6 +36,15 @@ namespace Game.Core
             return new Records(Clears == int.MaxValue ? Clears : Clears + 1, best, Math.Max(BestCaught, caught));
         }
 
+        /// <summary>2 つの記録を合わせる（回数は飽和させて足し、最短・最多は良い方）。Empty を合わせても変わらない。</summary>
+        public static Records Merge(Records a, Records b)
+        {
+            if (a == null) { throw new ArgumentNullException(nameof(a)); }
+            if (b == null) { throw new ArgumentNullException(nameof(b)); }
+            var best = a.BestTicks == 0 ? b.BestTicks : b.BestTicks == 0 ? a.BestTicks : Math.Min(a.BestTicks, b.BestTicks);
+            return new Records((int)Math.Min(int.MaxValue, (long)a.Clears + b.Clears), best, Math.Max(a.BestCaught, b.BestCaught));
+        }
+
         public string Encode()
         {
             var b = new StringBuilder();
@@ -48,7 +57,7 @@ namespace Game.Core
             return body + "checksum=" + SaveCodec.Checksum(body).ToString("x8", CultureInfo.InvariantCulture) + "\n";
         }
 
-        /// <summary>読めなければ理由を返す（壊れた記録は無視して空から数え直す）。</summary>
+        /// <summary>読めなければ理由を返す（壊れた記録を捨てるかは呼び出し側が決める）。</summary>
         public static bool TryDecode(string? text, int speciesCount, out Records records, out string reason)
         {
             records = Empty;

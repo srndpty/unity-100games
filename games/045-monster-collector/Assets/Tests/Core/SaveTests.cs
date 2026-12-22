@@ -181,6 +181,23 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void MergedRecordsAddClears_KeepTheBest_AndSaturate()
+        {
+            var a = Records.Empty.WithClear(5000, 4).WithClear(7000, 6);
+            var b = Records.Empty.WithClear(4000, 2);
+            foreach (var m in new[] { Records.Merge(a, b), Records.Merge(b, a) })
+            {
+                Assert.That(m.Clears, Is.EqualTo(3));
+                Assert.That(m.BestTicks, Is.EqualTo(4000));
+                Assert.That(m.BestCaught, Is.EqualTo(6));
+            }
+
+            Assert.That(Records.Merge(a, Records.Empty).Encode(), Is.EqualTo(a.Encode()), "空を合わせても変わらない");
+            Assert.That(Records.Merge(Records.Empty, a).Encode(), Is.EqualTo(a.Encode()));
+            Assert.That(Records.Merge(new Records(int.MaxValue, 1, 0), b).Clears, Is.EqualTo(int.MaxValue));
+        }
+
+        [Test]
         public void RecordsKeepTheBest_AndRejectBrokenText()
         {
             var r = Records.Empty.WithClear(5000, 4).WithClear(7000, 6).WithClear(4000, 2);

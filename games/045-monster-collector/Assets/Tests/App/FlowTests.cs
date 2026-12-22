@@ -161,15 +161,28 @@ namespace Game.App.Tests
             Assert.That(flow.WorldTouchedByAutoplay, Is.True);
         }
 
-        /// <summary>レビュー P3-2：記録の書き込みに失敗したら、前の記録のまま理由を出す。</summary>
+        /// <summary>記録の書き込みに失敗したら、ファイルは前のまま理由を出し、このクリアは未保存として持ち続けて保存しなおせる。</summary>
         [Test]
-        public void RecordWriteFailureIsShownAndKeepsTheOldRecords()
+        public void RecordWriteFailureIsShownAndKeepsTheClearUnsaved()
         {
-            var records = new MemorySaveStore { WriteFailure = "ディスクがいっぱいです" };
+            var records = new MemorySaveStore();
+            records.TryWrite(Records.Empty.WithClear(900_000_000, 3).Encode(), out _);
+            var before = records.Content;
+            records.WriteFailure = "ディスクがいっぱいです";
             var flow = AppLab.Flow(1, records: records);
             AppLab.RunUntil(flow, new Autopilot(), f => f.Screen == FlowScreen.Result, AutopilotTests.MaxTicks);
-            Assert.That(flow.Records.Clears, Is.Zero);
+            Assert.That(records.Content, Is.EqualTo(before), "ファイルは前の記録のまま");
             Assert.That(flow.ResultNotice.Contains("ディスクがいっぱいです", System.StringComparison.Ordinal), Is.True);
+            Assert.That(flow.HasUnsavedRecords, Is.True);
+            Assert.That(flow.Records.Clears, Is.EqualTo(2), "画面にはこのクリアも合わせて出す");
+            Assert.That(flow.RecordNotice.Contains("クリアが 1 回", System.StringComparison.Ordinal), Is.True, flow.RecordNotice);
+
+            records.WriteFailure = null;
+            Confirm(flow);
+            Assert.That(flow.HasUnsavedRecords, Is.False);
+            Assert.That(flow.RecordNotice, Is.Empty);
+            Assert.That(records.Content!.Contains("clears=2", System.StringComparison.Ordinal), Is.True, records.Content);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
         }
 
         /// <summary>レビュー P2-2：一時停止中に押した方向キーは、再開しても歩かない。離して押し直すと歩く。</summary>

@@ -51,13 +51,17 @@ namespace Game.Unity
             failure = string.Empty;
             try
             {
-                if (!File.Exists(_filePath))
-                {
-                    return SaveReadStatus.Missing;
-                }
-
+                // File.Exists は権限がないときも false を返すので使わない。直接読み、ファイル・フォルダが無いときだけ「無い」とする（061）。
                 content = File.ReadAllText(_filePath, Utf8NoBom);
                 return SaveReadStatus.Loaded;
+            }
+            catch (FileNotFoundException)
+            {
+                return SaveReadStatus.Missing;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return SaveReadStatus.Missing;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

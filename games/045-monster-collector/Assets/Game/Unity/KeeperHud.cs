@@ -24,9 +24,10 @@ namespace Game.Unity
         private static readonly Color Danger = new(1f, 0.46f, 0.42f, 1f);
 
         private readonly VisualElement _title;
-        private readonly Row[] _titleRows = new Row[3];
+        private readonly Row[] _titleRows = new Row[5];
         private readonly Label _titleNotice;
         private readonly Label _titleRecords;
+        private readonly Label _titleRecordNotice;
         private readonly VisualElement _howTo;
         private readonly VisualElement _fieldTop;
         private readonly Label _fieldPlace;
@@ -58,6 +59,7 @@ namespace Game.Unity
         private readonly Label _battleNotice;
         private readonly VisualElement _result;
         private readonly Label _resultBody;
+        private readonly Row[] _resultRows = new Row[3];
         private readonly VisualElement _pause;
         private readonly Label _autoplay;
 
@@ -104,6 +106,10 @@ namespace Game.Unity
             _titleRecords = Text("title-records", 22, Muted);
             _titleRecords.style.marginTop = 8;
             _title.Add(_titleRecords);
+            _titleRecordNotice = Text("title-record-notice", 22, Danger);
+            _titleRecordNotice.style.marginTop = 8;
+            _titleRecordNotice.style.whiteSpace = WhiteSpace.Normal;
+            _title.Add(_titleRecordNotice);
 
             // あそびかた
             _howTo = Panel("howto", root);
@@ -241,6 +247,11 @@ namespace Game.Unity
             _resultBody = Text("result-body", 28, Light);
             _resultBody.style.whiteSpace = WhiteSpace.Normal;
             _result.Add(_resultBody);
+            for (int i = 0; i < _resultRows.Length; i++)
+            {
+                _resultRows[i] = new Row("result-row-" + i, 28, false);
+                _result.Add(_resultRows[i].Root);
+            }
 
             // 一時停止
             _pause = Panel("pause", root);
@@ -291,7 +302,7 @@ namespace Game.Unity
             Show(_battleMessage, battle);
             Show(_battleMenu, battle && flow.BattleMenu != BattleMenu.Playing);
             var menuScreen = screen == FlowScreen.FieldMenu || screen == FlowScreen.Party || screen == FlowScreen.Dex || screen == FlowScreen.CenterMenu ||
-                screen == FlowScreen.Storage || screen == FlowScreen.LearnMove || screen == FlowScreen.StarterPick;
+                screen == FlowScreen.Storage || screen == FlowScreen.LearnMove || screen == FlowScreen.StarterPick || screen == FlowScreen.RecordConfirm;
             Show(_menu, menuScreen && !flow.InDialogue);
             Show(_dialog, flow.InDialogue && screen != FlowScreen.Battle);
 
@@ -303,13 +314,23 @@ namespace Game.Unity
                     _titleRecords.text = flow.Records.Clears == 0
                         ? "記録：まだ クリアしていない"
                         : $"記録：クリア {flow.Records.Clears} 回　最短 {flow.FormatTime(flow.Records.BestTicks)}　最多 {flow.Records.BestCaught} 種";
+                    _titleRecordNotice.text = flow.RecordNotice;
+                    Show(_titleRecordNotice, flow.RecordNotice.Length > 0);
                     break;
                 case FlowScreen.Result:
                     var w = world!;
                     _resultBody.text =
                         $"遊んだ時間　{flow.FormatTime(flow.ResultTicks)}\n捕まえた種類　{w.CaughtCount} / {data.Species.Count}\n戦闘　{w.BattleCount} 回（負け {w.Losses} 回）\n手持ち　{PartyLine(w)}\n\n" +
                         $"最短記録 {flow.FormatTime(flow.Records.BestTicks)}　最多 {flow.Records.BestCaught} 種　クリア {flow.Records.Clears} 回\n" +
-                        (flow.ResultNotice.Length > 0 ? flow.ResultNotice + "\n" : string.Empty) + "\n決定キーで タイトルへ";
+                        (flow.ResultNotice.Length > 0 ? flow.ResultNotice + "\n" : string.Empty) +
+                        (flow.Items.Count > 1 ? string.Empty : "\n決定キーで タイトルへ");
+                    RenderRows(_resultRows, flow, false);
+                    foreach (var row in _resultRows)
+                    {
+                        // 選ぶものが「タイトルへ」だけなら、項目を並べず本文の案内で済ませる。
+                        if (flow.Items.Count <= 1) { Show(row.Root, false); }
+                    }
+
                     break;
             }
 

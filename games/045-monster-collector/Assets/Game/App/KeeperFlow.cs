@@ -19,6 +19,9 @@ namespace Game.App
         Battle = 10,
         LearnMove = 11,
         Result = 12,
+
+        /// <summary>読めないクリア記録を捨てて作り直すかの確認（結果画面かタイトルから開く）。</summary>
+        RecordConfirm = 13,
     }
 
     /// <summary>戦闘画面のメニューの段。<see cref="Playing"/> は出来事を見せている間（入力は文送りだけ）。</summary>
@@ -91,6 +94,31 @@ namespace Game.App
         private Direction? _tapStep;
         private int _bumpCooldown;
         private double _playAccumulator;
+        private RecordFile _recordFile;
+        private string _recordFailure = string.Empty;
+
+        /// <summary>直近の書き込みに失敗した理由。書けたら、または書く前に読めずに止めたら空に戻す。</summary>
+        private string _recordWriteFailure = string.Empty;
+        private string _resultMessage = string.Empty;
+        private Records _storedRecords = Records.Empty;
+        private Records _unsavedRecords = Records.Empty;
+        private FlowScreen _confirmFrom;
+
+        /// <summary>クリア記録のファイルについて、最後に読んで分かったこと。Writable のほかは、確かめずに書かない。</summary>
+        private enum RecordFile
+        {
+            /// <summary>無い（読めなかったことはない）か、読めた。</summary>
+            Writable,
+
+            /// <summary>I/O の失敗で読めない（後で読めるかもしれない）。</summary>
+            Unreadable,
+
+            /// <summary>読めたが、壊れている・版が違うなどで復号できない。</summary>
+            Rejected,
+
+            /// <summary>読めなかったファイルが、その後に無くなった。</summary>
+            Vanished,
+        }
 
         public KeeperFlow(MonsterData data, ISaveStore save, ISaveStore records, int initialSeed, FlowSettings? settings = null)
         {
@@ -137,7 +165,23 @@ namespace Game.App
         /// <summary>タイトルの案内（セーブが読めない理由など）。</summary>
         public string TitleNotice { get; private set; } = string.Empty;
 
+        /// <summary>画面に出すクリア記録。ファイルにあると分かっている分と、まだ書けていない分を合わせたもの。</summary>
         public Records Records { get; private set; } = Records.Empty;
+
+        /// <summary>まだファイルに書けていないクリアがある。</summary>
+        public bool HasUnsavedRecords => _unsavedRecords.Clears > 0;
+
+        /// <summary>クリア記録の案内（読めない理由・書けなかった理由・未保存の数を 1 行ずつ）。冒険のセーブの案内（<see cref="TitleNotice"/>）とは分ける。</summary>
+        public string RecordNotice
+        {
+            get
+            {
+                var read = _recordFile == RecordFile.Writable ? string.Empty : $"クリア記録を 読み込めません（{_recordFailure}）。元の記録は そのまま 残しています";
+                var write = _recordWriteFailure.Length == 0 ? string.Empty : $"クリアの記録の 保存に 失敗した（{_recordWriteFailure}）";
+                var unsaved = HasUnsavedRecords ? $"まだ 保存できていない クリアが {_unsavedRecords.Clears} 回 あります" : string.Empty;
+                return JoinLines(JoinLines(read, write), unsaved);
+            }
+        }
 
         /// <summary>結果画面に出したクリアの記録（この回）。</summary>
         public long ResultTicks { get; private set; }
@@ -154,8 +198,8 @@ namespace Game.App
         /// <summary>今の冒険を自動プレイが進めたことがあるか（はじめから・つづきからで消える）。</summary>
         public bool WorldTouchedByAutoplay { get; private set; }
 
-        /// <summary>結果画面の記録についての案内（記録しなかった・保存に失敗した）。</summary>
-        public string ResultNotice { get; private set; } = string.Empty;
+        /// <summary>結果画面に出す案内の全て（記録しなかった・保存した、の後に <see cref="RecordNotice"/>）。</summary>
+        public string ResultNotice => JoinLines(_resultMessage, RecordNotice);
 
         public long TotalTicks { get; private set; }
 
@@ -254,7 +298,7 @@ namespace Game.App
             if (InGame) { IsPaused = true; }
         }
 
-        private bool InGame => Screen != FlowScreen.Title && Screen != FlowScreen.HowTo && Screen != FlowScreen.Result;
+        private bool InGame => Screen != FlowScreen.Title && Screen != FlowScreen.HowTo && Screen != FlowScreen.Result && Screen != FlowScreen.RecordConfirm;
 
         private void ClearHeld()
         {
@@ -419,7 +463,8 @@ namespace Game.App
                 case FlowScreen.Storage: ConfirmStorage(); break;
                 case FlowScreen.Battle: ConfirmBattle(); break;
                 case FlowScreen.LearnMove: ConfirmLearn(); break;
-                case FlowScreen.Result: GoTitle(); break;
+                case FlowScreen.Result: ConfirmResult(); break;
+                case FlowScreen.RecordConfirm: ConfirmRemake(); break;
             }
         }
 
@@ -448,6 +493,7 @@ namespace Game.App
                 case FlowScreen.CenterMenu: CloseToField(); break;
                 case FlowScreen.Storage: OpenCenterMenu(); break;
                 case FlowScreen.Battle: CancelBattle(); break;
+                case FlowScreen.RecordConfirm: CloseRemake(); break;
                 default: return;
             }
 
@@ -509,6 +555,8 @@ namespace Game.App
         {
             NewGame,
             Continue,
+            SaveRecords,
+            RemakeRecords,
             HowTo,
         }
 
@@ -530,17 +578,19 @@ namespace Game.App
                     break;
             }
 
-            Records = Records.Empty;
-            if (_records.TryRead(out var rec, out _) == SaveReadStatus.Loaded && Records.TryDecode(rec, Data.Species.Count, out var r, out _))
-            {
-                Records = r;
-            }
+            ReadRecords();
+            BuildTitleOptions();
+            if (Screen == FlowScreen.Title) { BuildTitleItems(); }
+        }
 
+        private void BuildTitleOptions()
+        {
             _titleOptions.Clear();
             _titleOptions.Add(TitleOption.NewGame);
             if (HasSave) { _titleOptions.Add(TitleOption.Continue); }
+            if (HasUnsavedRecords) { _titleOptions.Add(TitleOption.SaveRecords); }
+            if (CanRemakeRecords) { _titleOptions.Add(TitleOption.RemakeRecords); }
             _titleOptions.Add(TitleOption.HowTo);
-            if (Screen == FlowScreen.Title) { BuildTitleItems(); }
         }
 
         private void BuildTitleItems()
@@ -548,7 +598,7 @@ namespace Game.App
             _items = new List<MenuItem>();
             foreach (var o in _titleOptions)
             {
-                _items.Add(new MenuItem(o switch { TitleOption.NewGame => "はじめから", TitleOption.Continue => "つづきから", _ => "あそびかた" }, true));
+                _items.Add(new MenuItem(o switch { TitleOption.NewGame => "はじめから", TitleOption.Continue => "つづきから", TitleOption.SaveRecords => SaveRecordsLabel, TitleOption.RemakeRecords => RemakeRecordsLabel, _ => "あそびかた" }, true));
             }
 
             Cursor = HasSave ? 1 : 0;
@@ -578,6 +628,14 @@ namespace Game.App
                     break;
                 case TitleOption.Continue:
                     ContinueGame();
+                    break;
+                case TitleOption.SaveRecords:
+                    SaveRecords(confirmed: false);
+                    BuildTitleOptions();
+                    BuildTitleItems();
+                    break;
+                case TitleOption.RemakeRecords:
+                    OpenRemake();
                     break;
                 default:
                     Screen = FlowScreen.HowTo;
@@ -1041,22 +1099,178 @@ namespace Game.App
         {
             var w = World!;
             ResultTicks = w.PlayTicks;
-            ResultNotice = string.Empty;
+            _resultMessage = string.Empty;
             if (WorldTouchedByAutoplay)
             {
-                ResultNotice = "自動プレイの クリアは 記録しない";
+                _resultMessage = "自動プレイの クリアは 記録しない";
             }
             else
             {
-                // 書き込めてから記録を更新する（失敗したら前の記録のまま、理由を出す）。
-                var updated = Records.WithClear(w.PlayTicks, w.CaughtCount);
-                if (_records.TryWrite(updated.Encode(), out var failure)) { Records = updated; }
-                else { ResultNotice = $"クリアしたが 記録の保存に 失敗した（{failure}）"; }
+                // 書けるまでは未保存の分として持ち続ける（失敗してもこのクリアを失わない）。
+                _unsavedRecords = _unsavedRecords.WithClear(w.PlayTicks, w.CaughtCount);
+                Records = Records.Merge(_storedRecords, _unsavedRecords);
+                SaveRecords(confirmed: false);
             }
+
+            OpenResult();
+        }
+
+        private void OpenResult()
+        {
             Screen = FlowScreen.Result;
-            _items = new List<MenuItem> { new("タイトルへ", true) };
+            _resultOptions.Clear();
+            if (HasUnsavedRecords) { _resultOptions.Add(ResultOption.SaveRecords); }
+            if (HasUnsavedRecords && CanRemakeRecords) { _resultOptions.Add(ResultOption.RemakeRecords); }
+            _resultOptions.Add(ResultOption.Title);
+            _items = new List<MenuItem>();
+            foreach (var o in _resultOptions)
+            {
+                _items.Add(new MenuItem(o switch { ResultOption.SaveRecords => SaveRecordsLabel, ResultOption.RemakeRecords => RemakeRecordsLabel, _ => "タイトルへ" }, true));
+            }
+
             Cursor = 0;
             Heading = string.Empty;
+        }
+
+        private void ConfirmResult()
+        {
+            if (!CursorEnabled(out var i)) { return; }
+            switch (_resultOptions[i])
+            {
+                case ResultOption.SaveRecords:
+                    if (SaveRecords(confirmed: false)) { _resultMessage = "クリアの記録を 保存した"; }
+                    OpenResult();
+                    break;
+                case ResultOption.RemakeRecords:
+                    OpenRemake();
+                    break;
+                default:
+                    GoTitle();
+                    break;
+            }
+        }
+
+        // --- クリア記録 ---
+
+        private const string SaveRecordsLabel = "クリアの記録を 保存しなおす";
+        private const string RemakeRecordsLabel = "クリアの記録を つくりなおす";
+        private const int MaxReasonLength = 80;
+
+        private enum ResultOption
+        {
+            SaveRecords,
+            RemakeRecords,
+            Title,
+        }
+
+        private readonly List<ResultOption> _resultOptions = new();
+
+        /// <summary>待っても読めるようにならない記録だけ、捨てて作り直せる。</summary>
+        private bool CanRemakeRecords => _recordFile is RecordFile.Rejected or RecordFile.Vanished;
+
+        /// <summary>
+        /// 記録を読み直す。読めたら「ファイルにある分」を置き換えるだけで、未保存の分は足し込まないので、何度読み直しても二重に数えない。
+        /// </summary>
+        private void ReadRecords()
+        {
+            switch (_records.TryRead(out var content, out var failure))
+            {
+                case SaveReadStatus.Loaded:
+                    if (Records.TryDecode(content, Data.Species.Count, out var stored, out var reason))
+                    {
+                        _storedRecords = stored;
+                        SetRecordFile(RecordFile.Writable, string.Empty);
+                    }
+                    else
+                    {
+                        SetRecordFile(RecordFile.Rejected, reason);
+                    }
+
+                    break;
+                case SaveReadStatus.Missing when _recordFile == RecordFile.Writable:
+                    _storedRecords = Records.Empty;
+                    break;
+                case SaveReadStatus.Missing:
+                    SetRecordFile(RecordFile.Vanished, "読めなかった記録が 見つからなくなった");
+                    break;
+                default:
+                    SetRecordFile(RecordFile.Unreadable, failure);
+                    break;
+            }
+
+            Records = Records.Merge(_storedRecords, _unsavedRecords);
+
+            // 元の記録が読めて書くものもないなら、前の失敗（作り直しの失敗など）はもう知らせない。
+            if (_recordFile == RecordFile.Writable && !HasUnsavedRecords) { _recordWriteFailure = string.Empty; }
+        }
+
+        private void SetRecordFile(RecordFile state, string failure)
+        {
+            _recordFile = state;
+            _recordFailure = Shorten(failure);
+        }
+
+        private static string JoinLines(string a, string b) => a.Length == 0 ? b : b.Length == 0 ? a : a + "\n" + b;
+
+        /// <summary>I/O の理由にはファイルの場所が入って長くなる。画面の項目を押し出さない長さで切る。</summary>
+        private static string Shorten(string reason) => reason.Length <= MaxReasonLength ? reason : reason.Substring(0, MaxReasonLength) + "…";
+
+        /// <summary>
+        /// 記録を書く。読めていない記録があれば先に読み直し、まだ読めなければ書かない。
+        /// <paramref name="confirmed"/> は、作り直すと確かめたこの 1 回だけ、復号できない・無くなった記録の代わりに書く。
+        /// </summary>
+        private bool SaveRecords(bool confirmed)
+        {
+            _resultMessage = string.Empty;
+            _recordWriteFailure = string.Empty;
+            if (_recordFile != RecordFile.Writable) { ReadRecords(); }
+            if (_recordFile != RecordFile.Writable && !(confirmed && CanRemakeRecords))
+            {
+                Cues.Reject++;
+                return false;
+            }
+
+            if (!_records.TryWrite(Records.Encode(), out var failure))
+            {
+                _recordWriteFailure = Shorten(failure);
+                Cues.Reject++;
+                return false;
+            }
+
+            SetRecordFile(RecordFile.Writable, string.Empty);
+            _storedRecords = Records;
+            _unsavedRecords = Records.Empty;
+            return true;
+        }
+
+        private void OpenRemake()
+        {
+            _confirmFrom = Screen;
+            Screen = FlowScreen.RecordConfirm;
+            _items = new List<MenuItem> { new("やめる", true), new("つくりなおす", true) };
+            Cursor = 0;
+            Heading = $"読み込めない クリア記録（{_recordFailure}）を すてて、新しく つくりなおしますか？　元の記録は もどせません。";
+        }
+
+        private void ConfirmRemake()
+        {
+            if (!CursorEnabled(out var i)) { return; }
+            if (i == 1) { SaveRecords(confirmed: true); }
+            CloseRemake();
+        }
+
+        private void CloseRemake()
+        {
+            if (_confirmFrom == FlowScreen.Result)
+            {
+                OpenResult();
+                return;
+            }
+
+            Screen = FlowScreen.Title;
+            Heading = string.Empty;
+            BuildTitleOptions();
+            BuildTitleItems();
         }
 
         // --- 表示用 ---

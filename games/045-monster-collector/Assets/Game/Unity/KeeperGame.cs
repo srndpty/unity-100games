@@ -242,7 +242,7 @@ namespace Game.Unity
             }
             else
             {
-                var playing = world != null && screen != FlowScreen.Title && screen != FlowScreen.HowTo && screen != FlowScreen.Result && screen != FlowScreen.StarterPick;
+                var playing = world != null && screen != FlowScreen.Title && screen != FlowScreen.HowTo && screen != FlowScreen.Result && screen != FlowScreen.RecordConfirm && screen != FlowScreen.StarterPick;
                 var mapId = playing ? world!.Explorer.MapId : Data.Rules.StartMapId;
                 KeeperMapStage? active = null;
                 foreach (var s in _mapStages)

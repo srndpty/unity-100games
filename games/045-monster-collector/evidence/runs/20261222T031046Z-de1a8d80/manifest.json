@@ -2,9 +2,9 @@
     "Product": "THORNWILD KEEPERS",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "eec2dbeb38844b9086190ccaa8e9ca24",
+    "BuildGuid": "901cc9e03d5e4b6f813bda2333fa8813",
     "Seed": 1,
-    "CapturedAtUtc": "2026-11-26T18:17:26.4982623Z",
+    "CapturedAtUtc": "2026-12-22T03:10:44.8812887Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -128,6 +128,26 @@
             "File": "21_title_broken_save.jpg",
             "Sha256": "e5aa07f7127d20b3de747f7e7122f6e36e3b755c586eb3ec1b6a9c509fb9b0a2",
             "Note": "壊れたセーブの案内（つづきからを出さない）"
+        },
+        {
+            "File": "22_title_broken_records.jpg",
+            "Sha256": "b0f5fb94eb1e83625ab9d732d2bfc1cdb6d2c0d6fabe043d81eea2ea351e426c",
+            "Note": "読めないクリア記録の案内（元の記録は残す）"
+        },
+        {
+            "File": "23_records_confirm.jpg",
+            "Sha256": "3486d7c2ceb016e3fb4da945ea2ef4bf1bcb3e899ad2589e0163f3d13d0d7933",
+            "Note": "クリア記録を作り直す確認（既定はやめる）"
+        },
+        {
+            "File": "24_result_unsaved.jpg",
+            "Sha256": "fda53eedfdce33c7b02398a28fc9473cad788c992d4d6b7c10b77f947f218a40",
+            "Note": "読めない記録を残したままの結果（保存しなおせる） (seed=524866043, playTick=37841, battles=146)"
+        },
+        {
+            "File": "25_title_write_failed.jpg",
+            "Sha256": "c0979ea794c074985031c2b5891a9cca763a133a17f2662315a6714da697ce16",
+            "Note": "タイトルから保存しなおして失敗した案内（理由と未保存の数）"
         }
     ]
 }
