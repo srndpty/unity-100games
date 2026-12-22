@@ -26,6 +26,47 @@ namespace Game.App
             _ => "",
         };
 
+        /// <summary>タイトル：既存のセーブを読めない。知らせることがなければ空。</summary>
+        public static string CannotRead(SaveSlotStatus status, string reason) => status switch
+        {
+            SaveSlotStatus.IoFailed => $"セーブの読み込みに失敗しました：{reason}\nセーブは元のまま残っています。このまま始めると、保存を保留します。",
+            SaveSlotStatus.Corrupted => $"セーブデータが壊れています：{reason}\nファイルは元のまま残っています。作り直す前に確かめます。",
+            SaveSlotStatus.Vanished => $"{reason}。\n作り直す前に確かめます。",
+            _ => "",
+        };
+
+        /// <summary>タイトル：「無い・読めない」と見せたセーブが読めた。</summary>
+        public static string FoundSave(IncrementalGame saved) => $"セーブが見つかりました（{Describe(saved)}）。「つづきから」で始められます。";
+
+        /// <summary>プレイ中：保存を保留している。</summary>
+        public static string SaveHeld(SaveSlotStatus status) => status switch
+        {
+            SaveSlotStatus.IoFailed => "保存を保留中：既存のセーブを読めません（K で読み直して保存）",
+            SaveSlotStatus.Valid => "保存を保留中：別のセーブが見つかりました（K で上書きを確認）",
+            _ => "保存を保留中：既存のセーブが壊れているか、消えています（K で作り直しを確認）",
+        };
+
+        /// <summary>結果画面：保存できていない理由と、次にできること。</summary>
+        public static string ResultUnsaved(string failure, string hold)
+        {
+            var reason = failure.Length > 0 ? failure : "クリア状態の保存が未完了です。";
+            return reason + "\n" + (hold.Length > 0 ? hold : "K でもう一度保存できます。");
+        }
+
+        public static string OverwriteQuestion(ConfirmKind kind, SaveSlotStatus status, string reason, IncrementalGame? saved)
+        {
+            var target = saved != null ? $"今あるセーブ（{Describe(saved)}）は失われます。"
+                : status == SaveSlotStatus.Vanished ? $"{reason}。新しいセーブを作ります。"
+                : status == SaveSlotStatus.Corrupted ? $"壊れているセーブ（{reason}）は失われます。"
+                : "今あるセーブは失われます。";
+            return target + (kind == ConfirmKind.StartNew ? "\n最初から始めて上書きしますか？" : "\n今の進行で上書きしますか？");
+        }
+
+        public static string OverwriteStopped(string reason) => $"上書きしていません：{reason}";
+
+        private static string Describe(IncrementalGame game) =>
+            $"累計 {DecimalMath.FormatShort(game.TotalProduced)} 歯車・施設 {game.TotalFacilitiesOwned()} 基";
+
         public static string FormatDuration(long totalSeconds)
         {
             if (totalSeconds < 0) { totalSeconds = 0; }

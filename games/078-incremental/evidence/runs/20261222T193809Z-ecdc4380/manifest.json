@@ -1,0 +1,99 @@
+{
+    "Product": "ZenmaiKobo",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "b2795e04a3cc4a35ab5dfd6944d545bc",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-22T19:38:07.2419842Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "seed",
+            "Value": "1"
+        },
+        {
+            "Key": "goalAmount",
+            "Value": "1000000"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "2c3fb2f7480910f249c029465c58f88755ad17bf4cac60867970962b8b34f502",
+            "Note": "タイトル画面（初回起動）"
+        },
+        {
+            "File": "02-howto.jpg",
+            "Sha256": "d1b3c59264ebd45f9d41338405517d3b126cfa08dbca947b751b25a29fc26d8f",
+            "Note": "遊び方画面"
+        },
+        {
+            "File": "03-early.jpg",
+            "Sha256": "98c77f2b88161c4b1fbdcdc41082f20ef79aeb198c9e2c5050455c05f2fe33d2",
+            "Note": "序盤プレイ（施設1基購入後）"
+        },
+        {
+            "File": "04-midgame.jpg",
+            "Sha256": "8b32b3fb2a2a1dd35e4f2a460d238982713c71f9c8de72d14e79ffb6bf932e62",
+            "Note": "中盤プレイ（施設・強化購入後）"
+        },
+        {
+            "File": "05-refusal.jpg",
+            "Sha256": "8d0747be9c9b5c94eb7f1297b3aa36e9188a9a0cf8b659d7c7509d549786c677",
+            "Note": "残高不足による購入拒否"
+        },
+        {
+            "File": "06-offline.jpg",
+            "Sha256": "81f380538ae15252f19c7fe86adbd7f1cba451155049b0bc483119dad58cdbe7",
+            "Note": "オフライン進行（+600秒精算バナー表示）"
+        },
+        {
+            "File": "07-negative-time.jpg",
+            "Sha256": "64a236ca6ccf30aa3c54c8f6d6b2ce5aa4822ceff45004d57d7434f1aa4c4e3b",
+            "Note": "負の経過時間（-300秒）拒否の警告表示"
+        },
+        {
+            "File": "08-paused.jpg",
+            "Sha256": "a03b6f505abdc7a05e20671519cef4eb4d65d2df5e1e93b90e7777dacb048c2f",
+            "Note": "一時停止メニュー"
+        },
+        {
+            "File": "09-result.jpg",
+            "Sha256": "fde5eca99953b6b9a1006120370b7038b92dce2eff41dbe53232e9d3c4b9dbd4",
+            "Note": "目標生産量到達の結果画面"
+        },
+        {
+            "File": "10-unreadable.jpg",
+            "Sha256": "60013ff2ad2a44610899af04e061b80e3478fbd7e803f05beb41921e2a2a62c0",
+            "Note": "セーブを読めないタイトル（既定は読み直し）"
+        },
+        {
+            "File": "11-held.jpg",
+            "Sha256": "15f4624a7db39ac559eadd99a93a1a45c6acb861d185d8e52600e0a0c1656430",
+            "Note": "読めない間は保存を保留（手動の保存も書かない）"
+        },
+        {
+            "File": "12-overwrite.jpg",
+            "Sha256": "51f11d9ce3f93d7ac8f407f3e4141a98e6f9208cc854c6cfcb9d5b0e65da3d93",
+            "Note": "復旧したセーブの上書きを確かめる（初めは「やめる」）"
+        },
+        {
+            "File": "13-start-new.jpg",
+            "Sha256": "5b269cc69a5e6abb06e55087125facc6ab83b36c96e697b53c5c22f74f2fcf4b",
+            "Note": "「さいしょから」の確認"
+        },
+        {
+            "File": "14-settle-failed.jpg",
+            "Sha256": "63075693466565b62fa8908b940455360feff1aa3dd0521f444af622c3f9fb1a",
+            "Note": "オフライン精算を保存できず、始めずに留まる"
+        },
+        {
+            "File": "15-result-held.jpg",
+            "Sha256": "02fdebf3dde0e5153272883a46732b8d3c9bfa88fe717b035fa52075cfb2ef98",
+            "Note": "保存を保留したまま目標に届いた結果画面"
+        }
+    ]
+}

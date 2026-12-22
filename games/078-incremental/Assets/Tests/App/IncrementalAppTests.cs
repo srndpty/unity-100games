@@ -199,7 +199,13 @@ namespace Game.App.Tests
             Assert.That(flow.CanContinue, Is.False);
             Assert.That(flow.Apply(Intent.ContinueSave()), Is.False);
 
+            // 壊れたセーブも、確かめてから作り直す（F01）
+            for (var i = 0; i < 4; i++) { flow.StepRealTime(0.25f); }
             Assert.That(flow.Apply(Intent.StartNew()), Is.True);
+            Assert.That(flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            Assert.That(store.Content, Is.EqualTo("broken-data\n"));
+            for (var i = 0; i < 4; i++) { flow.StepRealTime(0.25f); }
+            Assert.That(flow.Apply(Intent.ConfirmYes()), Is.True);
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.Playing));
             Assert.That(flow.SaveStatus, Is.EqualTo(SaveSlotStatus.Valid));
         }

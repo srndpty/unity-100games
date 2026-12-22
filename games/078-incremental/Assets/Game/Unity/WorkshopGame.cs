@@ -105,7 +105,7 @@ namespace Game.Unity
 
             Store = _storeOverride ?? (EvidenceCapture.IsRunning
                 ? new MemorySaveStore()
-                : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName)));
+                : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), IncrementalSaveCodec.MaxFileBytes));
             Clock = _clockOverride ?? (EvidenceCapture.IsRunning
                 ? new FakeClock(1_700_000_000)
                 : new SystemClock());
@@ -148,7 +148,7 @@ namespace Game.Unity
             }
             else if (!EvidenceCapture.IsRunning && Flow != null && Flow.Screen == ScreenState.Playing)
             {
-                Flow.Apply(Intent.ManualSave());
+                Flow.Apply(Intent.AutoSave());
                 Flow.ConsumeEvent();
             }
         }
@@ -158,7 +158,7 @@ namespace Game.Unity
             if (!EvidenceCapture.IsRunning && Flow != null
                 && (Flow.Screen == ScreenState.Playing || Flow.Screen == ScreenState.Paused || (Flow.Screen == ScreenState.Result && !Flow.IsResultSaved)))
             {
-                Flow.Apply(Intent.ManualSave());
+                Flow.Apply(Intent.AutoSave());
             }
         }
 
@@ -201,6 +201,7 @@ namespace Game.Unity
             BindKey("<Keyboard>/enter", HandleConfirmAction);
             BindKey("<Keyboard>/numpadEnter", HandleConfirmAction);
             BindKey("<Keyboard>/escape", HandleEscape);
+            BindKey("<Keyboard>/y", () => Dispatch(Intent.ConfirmYes()));
             BindKey("<Keyboard>/k", () => Dispatch(Intent.ManualSave()));
 
             for (var i = 0; i < IncrementalConfig.FacilityCount; i++)
@@ -248,7 +249,10 @@ namespace Game.Unity
             switch (Flow.Screen)
             {
                 case ScreenState.Title:
-                    Dispatch(Flow.CanContinue ? Intent.ContinueSave() : Intent.StartNew());
+                    Dispatch(Flow.DefaultTitleIntent);
+                    break;
+                case ScreenState.Confirm:
+                    Dispatch(Intent.ConfirmNo());
                     break;
                 case ScreenState.Playing:
                     Dispatch(Intent.ClickProduce());
@@ -261,7 +265,10 @@ namespace Game.Unity
             switch (Flow.Screen)
             {
                 case ScreenState.Title:
-                    Dispatch(Flow.CanContinue ? Intent.ContinueSave() : Intent.StartNew());
+                    Dispatch(Flow.DefaultTitleIntent);
+                    break;
+                case ScreenState.Confirm:
+                    Dispatch(Intent.ConfirmNo());
                     break;
                 case ScreenState.Playing:
                     Dispatch(Intent.ClickProduce());
@@ -278,6 +285,9 @@ namespace Game.Unity
             {
                 case ScreenState.HowToPlay:
                     Dispatch(Intent.CloseHowToPlay());
+                    break;
+                case ScreenState.Confirm:
+                    Dispatch(Intent.ConfirmNo());
                     break;
                 case ScreenState.Playing:
                     Dispatch(Intent.Pause());
