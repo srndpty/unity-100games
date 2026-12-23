@@ -73,11 +73,17 @@ namespace Game.Unity
         private readonly VisualElement _howTo;
         private readonly VisualElement _pause;
         private readonly Row[] _pauseRows = new Row[ShopFlow.PauseCount];
+        private readonly Label _pauseProblem;
+        private readonly Label _saveWarning;
+        private readonly VisualElement _confirm;
+        private readonly Label _confirmQuestion;
+        private readonly Row[] _confirmRows = new Row[ShopFlow.ConfirmCount];
         private readonly VisualElement _result;
         private readonly Label _outcome;
         private readonly Label _stars;
         private readonly Label _detail;
         private readonly Label _days;
+        private readonly Label _resultNotice;
         private readonly Row[] _resultRows = new Row[ShopFlow.ResultCount];
 
         public KoganeHud(VisualElement root, Font? font)
@@ -255,6 +261,8 @@ namespace Game.Unity
             menu.Add(titleHint);
             _titleNotice = Text("title-notice", 24, Alert);
             _titleNotice.style.marginTop = 16;
+            _titleNotice.style.maxWidth = 1500;
+            _titleNotice.style.whiteSpace = WhiteSpace.Normal;
             _title.Add(_titleNotice);
 
             // 遊び方
@@ -300,6 +308,38 @@ namespace Game.Unity
                 pauseBox.Add(_pauseRows[i].Root);
             }
 
+            _pauseProblem = Text("pause-problem", 24, Alert);
+            _pauseProblem.style.marginTop = 10;
+            _pauseProblem.style.whiteSpace = WhiteSpace.Normal;
+            pauseBox.Add(_pauseProblem);
+
+            // 今朝のセーブがない印（取引の案内とは別の場所に、保存できるまで出す）
+            _saveWarning = Text("save-warning", 24, Alert);
+            _saveWarning.text = "※ 今朝のセーブができていません（Esc で理由とやり直し）";
+            _saveWarning.style.position = Position.Absolute;
+            _saveWarning.style.top = 92;
+            _saveWarning.style.right = 16;
+            _saveWarning.style.paddingLeft = 12;
+            _saveWarning.style.paddingRight = 12;
+            _saveWarning.style.backgroundColor = WindowBg;
+            root.Add(_saveWarning);
+
+            // 上書き・保存せずに離れることの確認
+            _confirm = Overlay("confirm");
+            root.Add(_confirm);
+            var confirmBox = Window("confirm-box");
+            confirmBox.style.width = 1100;
+            _confirm.Add(confirmBox);
+            _confirmQuestion = Text("confirm-question", 28, Light);
+            _confirmQuestion.style.whiteSpace = WhiteSpace.Normal;
+            _confirmQuestion.style.marginBottom = 16;
+            confirmBox.Add(_confirmQuestion);
+            for (var i = 0; i < _confirmRows.Length; i++)
+            {
+                _confirmRows[i] = new Row("confirm-row-" + i, 32);
+                confirmBox.Add(_confirmRows[i].Root);
+            }
+
             // 結果
             _result = Overlay("result");
             _result.style.backgroundColor = new Color(0f, 0f, 0f, 0.65f);
@@ -321,6 +361,10 @@ namespace Game.Unity
             _days.style.whiteSpace = WhiteSpace.Normal;
             _days.style.marginBottom = 14;
             resultBox.Add(_days);
+            _resultNotice = Text("result-notice", 24, Alert);
+            _resultNotice.style.whiteSpace = WhiteSpace.Normal;
+            _resultNotice.style.marginBottom = 12;
+            resultBox.Add(_resultNotice);
             for (var i = 0; i < _resultRows.Length; i++)
             {
                 _resultRows[i] = new Row("result-row-" + i, 32);
@@ -346,13 +390,17 @@ namespace Game.Unity
         /// <summary>品の行の文（テストで Core と照合する）。</summary>
         public string RowText(int item) => _rows[item].Text;
 
-        /// <summary>一時停止の「タイトルへ」の行：どの朝から続けられるか。今朝のセーブに失敗していれば、失う進みを書く（P2-5）。</summary>
+        /// <summary>一時停止の「タイトルへ」の行：どの朝から続けられるか、失う進みがあるか（P2-5）。今朝のセーブがなければ、選んだ後に確かめる。</summary>
         public static string PauseTitleText(ShopFlow flow)
         {
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
-            if (flow.SavedDay == 0) { return "タイトルへ（セーブがないので、はじめからになります）"; }
-            if (flow.SaveBehind) { return $"タイトルへ（セーブは {flow.SavedDay} 日目の朝。今朝のセーブに失敗したので、{flow.SavedDay} 日目からの進みを失います）"; }
-            return $"タイトルへ（{flow.SavedDay} 日目の朝のセーブから続けられます）";
+            return flow.Standing switch
+            {
+                SaveStanding.Current => $"タイトルへ（{flow.SavedDay} 日目の朝のセーブから続けられます）",
+                SaveStanding.DayInProgress => $"タイトルへ（今日の進みは残りません。続きは {flow.SavedDay} 日目の朝から）",
+                SaveStanding.Behind => $"タイトルへ（今朝のセーブがありません。続きは {flow.SavedDay} 日目の朝から）",
+                _ => "タイトルへ（この店のセーブがありません）",
+            };
         }
 
         public static string Money(long amount) => amount.ToString("N0", CultureInfo.InvariantCulture) + " G";
@@ -384,6 +432,7 @@ namespace Game.Unity
             FlowScreen.Title => _titleRows[i].Root.worldBound,
             FlowScreen.Paused => _pauseRows[i].Root.worldBound,
             FlowScreen.Result => _resultRows[i].Root.worldBound,
+            FlowScreen.Confirm => _confirmRows[i].Root.worldBound,
             _ => Rect.zero,
         };
 
@@ -401,6 +450,8 @@ namespace Game.Unity
                     return MenuHit(_pauseRows, p, flow);
                 case FlowScreen.Result:
                     return MenuHit(_resultRows, p, flow);
+                case FlowScreen.Confirm:
+                    return MenuHit(_confirmRows, p, flow);
                 case FlowScreen.HowTo:
                     return Intent.Pick(PickTarget.Next, 0, flow.PickVersion);
                 default:
@@ -438,11 +489,13 @@ namespace Game.Unity
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var screen = flow.Screen;
             var run = flow.Run;
-            var inGame = run != null && screen is FlowScreen.Morning or FlowScreen.Business or FlowScreen.Night or FlowScreen.Paused or FlowScreen.Result;
+            var inGame = run != null && screen is FlowScreen.Morning or FlowScreen.Business or FlowScreen.Night or FlowScreen.Paused or FlowScreen.Result or FlowScreen.Confirm;
             Show(_title, screen == FlowScreen.Title);
             Show(_howTo, screen == FlowScreen.HowTo);
             Show(_pause, screen == FlowScreen.Paused);
             Show(_result, screen == FlowScreen.Result);
+            Show(_confirm, screen == FlowScreen.Confirm);
+            Show(_saveWarning, flow.SaveFailed && (screen is FlowScreen.Morning or FlowScreen.Business or FlowScreen.Night));
             Show(_top, inGame);
             Show(_bottom, inGame && screen != FlowScreen.Result);
             Show(_morning, screen == FlowScreen.Morning);
@@ -457,12 +510,30 @@ namespace Game.Unity
                 _titleRows[ShopFlow.TitleHowTo].Set("遊び方", flow.MenuCursor == ShopFlow.TitleHowTo);
                 _titleRows[ShopFlow.TitleQuit].Set("終了", flow.MenuCursor == ShopFlow.TitleQuit);
                 _titleNotice.text = flow.Notice;
+                _titleNotice.style.color = flow.NoticeIsWarning ? Alert : Good;
             }
 
             if (screen == FlowScreen.Paused)
             {
                 _pauseRows[ShopFlow.PauseResume].Set("再開", flow.MenuCursor == ShopFlow.PauseResume);
                 _pauseRows[ShopFlow.PauseTitle].Set(PauseTitleText(flow), flow.MenuCursor == ShopFlow.PauseTitle);
+                _pauseRows[ShopFlow.PauseSave].Set("今朝のセーブをやり直す", flow.MenuCursor == ShopFlow.PauseSave);
+                Show(_pauseRows[ShopFlow.PauseSave].Root, flow.PauseItems > ShopFlow.PauseSave);
+                Show(_pauseProblem, flow.SaveFailed);
+                _pauseProblem.text = flow.SaveProblem + "\nセーブに入るのは今朝の始めの状態です。遊び続ければ、次の朝にもやり直します";
+            }
+
+            if (screen == FlowScreen.Confirm)
+            {
+                _confirmQuestion.text = flow.ConfirmQuestion;
+                _confirmRows[ShopFlow.ConfirmNo].Set("やめる", flow.MenuCursor == ShopFlow.ConfirmNo);
+                var yes = flow.Confirming switch
+                {
+                    ConfirmKind.StartNew => "置き換えて、はじめから",
+                    ConfirmKind.SaveMorning => "今朝のセーブで置き換える",
+                    _ => "セーブせずにタイトルへ",
+                };
+                _confirmRows[ShopFlow.ConfirmYes].Set(yes, flow.MenuCursor == ShopFlow.ConfirmYes);
             }
 
             if (!inGame) { return; }
@@ -578,6 +649,8 @@ namespace Game.Unity
             }
 
             _days.text = b.ToString();
+            _resultNotice.text = flow.Notice;
+            Show(_resultNotice, flow.Notice.Length > 0);
             _resultRows[ShopFlow.ResultAgain].Set("もう一度（新しい 7 日間）", flow.MenuCursor == ShopFlow.ResultAgain);
             _resultRows[ShopFlow.ResultTitle].Set("タイトルへ", flow.MenuCursor == ShopFlow.ResultTitle);
         }

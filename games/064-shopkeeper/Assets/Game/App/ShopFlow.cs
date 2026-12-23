@@ -21,6 +21,46 @@ namespace Game.App
 
         Paused,
         Result,
+
+        /// <summary>上書き・保存せずに離れることの確認（<see cref="ShopFlow.Confirming"/>）。</summary>
+        Confirm,
+    }
+
+    /// <summary>確かめている操作。</summary>
+    public enum ConfirmKind
+    {
+        None,
+
+        /// <summary>既存のセーブを新しい店で置き換えて始める。</summary>
+        StartNew,
+
+        /// <summary>既存のセーブを今朝の状態で置き換える。</summary>
+        SaveMorning,
+
+        /// <summary>今朝のセーブがないままタイトルへ戻る。</summary>
+        LeaveTitle,
+    }
+
+    /// <summary>今の店をタイトルへ戻ったときに、どこから続けられるか。</summary>
+    public enum SaveStanding
+    {
+        /// <summary>遊んでいない・試合が終わった。</summary>
+        None,
+
+        /// <summary>今朝のセーブがあり、その後は何もしていない。</summary>
+        Current,
+
+        /// <summary>今朝のセーブはあるが、その後の今日の進みは入っていない。</summary>
+        DayInProgress,
+
+        /// <summary>今朝のセーブに失敗し、この店の前の朝のセーブだけがある。</summary>
+        Behind,
+
+        /// <summary>この店は 1 度も保存できていない（書き込みの失敗）。</summary>
+        NeverSaved,
+
+        /// <summary>この店は 1 度も保存できていない（読めない・別のセーブを守るために保留している）。</summary>
+        Held,
     }
 
     /// <summary>営業の画面の段。客が入ってくる → カウンターで交渉 → 帰る → 次の客。</summary>
@@ -93,7 +133,8 @@ namespace Game.App
     /// 画面の流れと、プレイヤーの操作を Core へ渡す窓口。
     /// 入力は意図の列にため、起きた時刻を含む Tick に効かせる（022・056）。その時刻までの Tick で画面・試合・クリックの版が変わったら、その入力と残りを捨てる（060・061）。
     /// Tick が進むのは朝・営業・夜の画面だけ（客の出入りの演出と案内の時計）。一時停止・フォーカス喪失の間は止まる（044）。
-    /// セーブは毎朝の始めに書き、試合が終わったら消す。
+    /// セーブは新しい店の始めと毎朝の始めに書き、試合が終わったら消す。営業の途中は保存しない（続きからは、最後に保存できた朝に戻る）。
+    /// 既存のセーブは <see cref="SnapshotSave{T}"/> が守る。読めない・別のセーブには、確かめるまで書かず、書けた・引き継いだセーブだけを消す。
     /// </summary>
     public sealed class ShopFlow
     {
@@ -105,21 +146,44 @@ namespace Game.App
 
         public const int PauseResume = 0;
         public const int PauseTitle = 1;
-        public const int PauseCount = 2;
+
+        /// <summary>今朝のセーブがないときだけ出す。</summary>
+        public const int PauseSave = 2;
+        public const int PauseCount = 3;
+
+        public const int ConfirmNo = 0;
+        public const int ConfirmYes = 1;
+        public const int ConfirmCount = 2;
+
+        /// <summary>確認を開いた・閉じた直後に、決定・戻る・クリックを捨てる時間（秒）。ダブルクリックと連打が次の画面に効かない。</summary>
+        public const double ConfirmGuardSeconds = 0.5;
 
         public const int ResultAgain = 0;
         public const int ResultTitle = 1;
         public const int ResultCount = 2;
 
         private readonly ShopRules _rules;
-        private readonly ISaveStore _store;
+        private readonly SnapshotSave<ShopRun> _save;
         private readonly FlowSettings _settings;
         private const int LogSize = 16;
 
         private readonly Queue<Intent> _intents = new();
         private readonly List<CommandRecord> _log = new();
-        private ShopRun? _saved;
-        private bool _staleSave;
+
+        /// <summary>今の店が最後に書けた・引き継いだセーブを消す権限。1 度も書けていなければ null。</summary>
+        private SaveOwnership? _ownSave;
+
+        /// <summary>終わった試合の、まだ消せていないセーブを消す権限。</summary>
+        private SaveOwnership? _staleSave;
+
+        /// <summary>今朝の始めの状態（符号化した文字列）。営業中に保存し直すときも、書くのはこれ。</summary>
+        private string _morning = "";
+        private int _ownDay;
+        private bool _dayTouched;
+        private OverwriteTicket? _confirmTicket;
+        private string? _confirmTarget;
+        private FlowScreen _confirmFrom;
+        private double _guardUntil = double.NaN;
         private int _nextSeed;
         private double _now = double.NaN;
         private double _origin;
@@ -137,10 +201,10 @@ namespace Game.App
             errors.AddRange(settings.Validate());
             if (errors.Count > 0) { throw new ArgumentException("設定が範囲外です: " + string.Join(" / ", errors)); }
             _rules = ShopRules.Create(config);
-            _store = store ?? throw new ArgumentNullException(nameof(store));
             _settings = settings.Copy();
             _nextSeed = firstSeed;
-            ReadSave();
+            _save = new SnapshotSave<ShopRun>(store, Decode);
+            DescribeSave();
         }
 
         public ShopRules Rules => _rules;
@@ -170,18 +234,36 @@ namespace Game.App
         /// <summary>試合の通し番号（表示の更新で試合の切り替えを見分ける、052）。読み込みでも進む。</summary>
         public int Serial { get; private set; }
 
-        public bool CanContinue => _saved != null;
+        /// <summary>「続きから」で遊べるセーブがある（終わった試合の消し残しは数えない）。</summary>
+        public bool CanContinue => _staleSave == null && _save.Existing == ExistingSave.Valid;
 
-        /// <summary>保存領域にある（続きから戻れる）朝の日。セーブがなければ 0。</summary>
-        public int SavedDay => _saved?.Day ?? 0;
+        /// <summary>戻れる朝の日。遊んでいる間は今の店のセーブだけを数え、別の試合のセーブは数えない。なければ 0。</summary>
+        public int SavedDay => Run != null ? _ownDay : CanContinue ? _save.Stored?.Day ?? 0 : 0;
 
-        /// <summary>今朝のセーブに失敗した（一時停止の画面に残す。案内のように時間で消さない）。</summary>
-        public bool SaveFailed { get; private set; }
+        /// <summary>今朝のセーブがない理由。保存できていれば空。取引の案内（<see cref="Notice"/>）とは別に、保存できるまで出し続ける。</summary>
+        public string SaveProblem { get; private set; } = "";
 
-        /// <summary>遊んでいる日より前の朝のセーブしかない（タイトルへ戻ると今日の進みを失う）。</summary>
+        /// <summary>今朝のセーブに失敗した・保留している。</summary>
+        public bool SaveFailed => SaveProblem.Length > 0;
+
+        /// <summary>今の店には、遊んでいる日より前の朝のセーブしかない（1 つもない場合を含む）。</summary>
         public bool SaveBehind => Run != null && SavedDay < Run.Day;
 
-        /// <summary>画面に出す案内（拒否の理由・交渉の結果・セーブの失敗など）。空なら出さない。</summary>
+        public SaveStanding Standing =>
+            Run == null || Run.Finished ? SaveStanding.None
+            : !SaveFailed ? (_dayTouched ? SaveStanding.DayInProgress : SaveStanding.Current)
+            : _ownDay > 0 ? SaveStanding.Behind
+            : _save.IsProtected ? SaveStanding.Held : SaveStanding.NeverSaved;
+
+        /// <summary>一時停止の項目の数。</summary>
+        public int PauseItems => SaveFailed ? PauseCount : PauseSave;
+
+        public ConfirmKind Confirming { get; private set; }
+
+        /// <summary>確認の画面に出す文。</summary>
+        public string ConfirmQuestion { get; private set; } = "";
+
+        /// <summary>画面に出す案内（拒否の理由・交渉の結果、タイトルと結果ではセーブの読み込み・削除の結果）。空なら出さない。</summary>
         public string Notice { get; private set; } = "";
 
         /// <summary>案内が拒否・失敗か（赤で出す）。</summary>
@@ -288,6 +370,14 @@ namespace Game.App
                     break;
                 }
 
+                // 確認を開いた・閉じた直後の決定とクリックは、前の画面に向けた連打とみなす。選ぶ操作は止めない
+                if (time < _guardUntil && (intent.IsPointer || intent.Key is InputKey.Confirm or InputKey.Cancel))
+                {
+                    // 初めの選択が「やめる」のキーと違い、クリックは「はい」を直に指しうるので、確認の間は連打が続く限り受け付けない
+                    if (intent.IsPointer && Screen == FlowScreen.Confirm) { _guardUntil = time + ConfirmGuardSeconds; }
+                    continue;
+                }
+
                 ApplyOne(intent);
             }
 
@@ -324,14 +414,29 @@ namespace Game.App
             if (IsTicking) { Pause(); }
         }
 
-        /// <summary>撮影とテスト：新しい試合をはじめる（タイトルの「はじめから」と同じ）。</summary>
+        /// <summary>
+        /// 新しい店をはじめる（タイトルの「はじめから」・結果の「もう一度」・撮影とテスト）。
+        /// 失うかもしれないセーブがあれば、始めずに確かめる。読めないだけなら始めて、保存を保留する。
+        /// タイトルと結果のほかでは何もしない（今の店を捨てない。確認中に呼んでも、確認の相手と戻り先を上書きしない）。
+        /// </summary>
         public void StartNew()
         {
-            var seed = _nextSeed;
+            if (Screen is not (FlowScreen.Title or FlowScreen.Result)) { return; }
+            RemoveStale();
 
-            // 再プレイは新しいシード（時刻を読み直さず、起動時の値から試合ごとに進める、010）
-            _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
-            Begin(new ShopRun(_rules, seed));
+            // 案内した後の変化（復旧・別のセーブ）を見落とさない
+            var existing = _save.Reload();
+            var onlyStale = _staleSave != null && existing == ExistingSave.Valid && !_save.Found && Same(_save.Content, _staleSave.Content);
+            if (existing != ExistingSave.Missing && existing != ExistingSave.Unreadable && !onlyStale)
+            {
+                // 消し残しが片付いたなら、前の失敗の案内を確認の後ろと戻った先に残さない
+                if (_staleSave == null) { ClearNotice(); }
+                OpenConfirm(ConfirmKind.StartNew);
+                return;
+            }
+
+            BeginNew(NewRun(), null);
+            WriteMorning();
         }
 
         // ---- 内部：時計 ----
@@ -401,8 +506,12 @@ namespace Game.App
         {
             var screen = Screen;
             var pick = PickVersion;
-            Apply(intent);
-            if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
+            try { Apply(intent); }
+            finally
+            {
+                // 保存領域の例外で抜けても、前の画面の入力を残さない
+                if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
+            }
         }
 
         private void Apply(Intent intent)
@@ -434,7 +543,11 @@ namespace Game.App
                     break;
                 case FlowScreen.Paused:
                     if (IsKey(intent, InputKey.Cancel)) { Resume(); }
-                    else { Menu(intent, PauseCount, ConfirmPause); }
+                    else { Menu(intent, PauseItems, ConfirmPause); }
+                    break;
+                case FlowScreen.Confirm:
+                    if (IsKey(intent, InputKey.Cancel)) { CancelConfirm(); }
+                    else { Menu(intent, ConfirmCount, DecideConfirm); }
                     break;
                 case FlowScreen.Result:
                     Menu(intent, ResultCount, ConfirmResult);
@@ -580,6 +693,7 @@ namespace Game.App
                 return o;
             }
 
+            _dayTouched = true;
             var run = Run!;
             foreach (var e in run.Events)
             {
@@ -665,15 +779,7 @@ namespace Game.App
                     StartNew();
                     break;
                 case TitleContinue:
-                    if (_saved == null)
-                    {
-                        Cues.Reject++;
-                        if (Notice.Length == 0) { SetNotice("続きのセーブがありません", true); }
-                        break;
-                    }
-
-                    Cues.Choose++;
-                    Begin(_saved.Clone());
+                    Continue();
                     break;
                 case TitleHowTo:
                     Cues.Choose++;
@@ -690,8 +796,22 @@ namespace Game.App
         private void ConfirmPause()
         {
             Cues.Choose++;
-            if (MenuCursor == PauseResume) { Resume(); }
-            else { ToTitle(); }
+            switch (MenuCursor)
+            {
+                case PauseResume:
+                    Resume();
+                    break;
+                case PauseTitle:
+                    // 今朝のセーブがあれば、失うのは今日の進みだけ（項目の文で知らせる）。なければ確かめる
+                    if (SaveFailed) { OpenConfirm(ConfirmKind.LeaveTitle); }
+                    else { ToTitle(); }
+                    break;
+                case PauseSave:
+                    RetrySave();
+                    break;
+                default:
+                    throw new InvalidOperationException($"未知の項目 {MenuCursor}");
+            }
         }
 
         private void ConfirmResult()
@@ -701,22 +821,59 @@ namespace Game.App
             else { ToTitle(); }
         }
 
-        private void Begin(ShopRun run)
+        private ShopRun NewRun() => new(_rules, _nextSeed);
+
+        private void BeginNew(ShopRun run, SaveOwnership? ownSave)
+        {
+            // 再プレイは新しいシード（時刻を読み直さず、起動時の値から試合ごとに進める、010）
+            _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
+            Begin(run, ownSave);
+        }
+
+        /// <summary>続きから：読めたセーブを引き継ぐ。セーブはその朝の始めの状態そのものなので、書き直さない。</summary>
+        private void Continue()
+        {
+            if (!RemoveStale())
+            {
+                Cues.Reject++;
+                return;
+            }
+
+            // 見つけたセーブは TryTake が読み直す
+            if (!_save.Found) { _save.Reload(); }
+            if (_save.Existing == ExistingSave.Valid && _save.TryTake(out var run, out var ownSave))
+            {
+                Cues.Choose++;
+                Begin(run, ownSave);
+                return;
+            }
+
+            Cues.Reject++;
+            ClearNotice();
+            if (_save.Existing == ExistingSave.Missing) { SetNotice("続きのセーブがありません", true); }
+            else { DescribeSave(); }
+        }
+
+        /// <summary>試合の始め（どれも朝）。<paramref name="ownSave"/> は、この朝の状態で既に保存されているセーブの権限（なければ null）。</summary>
+        private void Begin(ShopRun run, SaveOwnership? ownSave)
         {
             Run = run;
             Serial++;
-            Row = 0;
             ClearVisit();
-            Notice = "";
-            NoticeTicks = 0;
-            EnterMorning();
+            _ownSave = ownSave;
+            _ownDay = ownSave != null ? run.Day : 0;
+            SaveProblem = "";
+            EnterMorning(ownSave?.Content ?? ShopSaveCodec.Encode(run));
         }
 
-        /// <summary>朝に入る：セーブを書く（書けなくても今の店は捨てず、案内だけ出す）。</summary>
-        private void EnterMorning()
+        /// <summary>朝に入る。保存は、画面を替えた後に呼び出し側が行う。</summary>
+        private void EnterMorning(string content)
         {
+            _morning = content;
+            _dayTouched = false;
+            Row = 0;
+            ClearNotice();
             SetScreen(FlowScreen.Morning);
-            WriteSave(Run!);
         }
 
         private void OpenShop()
@@ -785,17 +942,17 @@ namespace Game.App
             Cues.Choose++;
             if (run.Finished)
             {
-                DeleteSave();
+                ClearNotice();
                 if (run.Succeeded) { Cues.Success++; }
                 else { Cues.Failure++; }
                 MenuCursor = ResultAgain;
                 SetScreen(FlowScreen.Result);
+                RetireSave();
                 return;
             }
 
-            Row = 0;
-            ClearNotice();
-            EnterMorning();
+            EnterMorning(ShopSaveCodec.Encode(run));
+            WriteMorning();
         }
 
         private void Pause()
@@ -816,12 +973,155 @@ namespace Game.App
             Run = null;
             ClearVisit();
             MenuCursor = TitleStart;
-            var notice = Notice;
-            var warning = NoticeIsWarning;
-            Notice = "";
-            ReadSave();
-            if (notice.Length > 0 && Notice.Length == 0 && warning) { Notice = notice; NoticeIsWarning = true; }
+            _ownSave = null;
+            _ownDay = 0;
+            SaveProblem = "";
+            ClearNotice();
+
+            // 保存領域が例外を投げても、店のない一時停止・結果や、相手を忘れた確認の画面を残さない
             SetScreen(FlowScreen.Title);
+            try
+            {
+                if (RemoveStale()) { _save.Reload(); }
+            }
+            finally
+            {
+                if (_staleSave == null) { DescribeSave(); }
+                else if (Notice.Length == 0) { SetNotice("終わった試合のセーブを消し終えていません（次に始める・続けるときにやり直します）", true); }
+            }
+        }
+
+        // ---- 内部：確認 ----
+
+        /// <summary>確認を開く。相手は、今説明するセーブに固定する。</summary>
+        private void OpenConfirm(ConfirmKind kind)
+        {
+            var overwrites = kind != ConfirmKind.LeaveTitle;
+            _confirmTicket = overwrites ? _save.AskOverwrite() : null;
+            _confirmTarget = overwrites ? _save.Content : null;
+            _confirmFrom = Screen;
+            Confirming = kind;
+            ConfirmQuestion = Question(kind);
+            MenuCursor = ConfirmNo;
+            _guardUntil = _now + ConfirmGuardSeconds;
+            SetScreen(FlowScreen.Confirm);
+        }
+
+        private string Question(ConfirmKind kind)
+        {
+            if (kind == ConfirmKind.LeaveTitle)
+            {
+                return _ownDay == 0
+                    ? "この店は一度もセーブできていません。\nタイトルへ戻ると、この店の進みを全て失います。"
+                    : $"今朝のセーブができていません。\nタイトルへ戻ると、{_ownDay} 日目の朝より後の進みを失います。";
+            }
+
+            var what = _save.Existing switch
+            {
+                ExistingSave.Valid => _save.Stored == null ? "既存のセーブがあります。" : $"{_save.Stored.Day} 日目の朝（所持金 {_save.Stored.Funds} G）のセーブがあります。",
+                ExistingSave.Vanished => "読めなかったセーブが見つからなくなりました。戻ってくるかもしれません。",
+                _ => $"既存のセーブを読めません：{_save.ExistingReason}",
+            };
+            return what + (kind == ConfirmKind.StartNew ? "\n新しい店のセーブで置き換えます。" : $"\n今の店の {Run!.Day} 日目の朝のセーブで置き換えます。") + "元には戻せません。";
+        }
+
+        private FlowScreen CloseConfirm()
+        {
+            Confirming = ConfirmKind.None;
+            ConfirmQuestion = "";
+            _confirmTicket = null;
+            _confirmTarget = null;
+            _guardUntil = _now + ConfirmGuardSeconds;
+            return _confirmFrom;
+        }
+
+        private void CancelConfirm()
+        {
+            Cues.Choose++;
+            _save.CancelOverwrite();
+            var kind = Confirming;
+            Back(CloseConfirm(), kind);
+        }
+
+        private void Back(FlowScreen from, ConfirmKind kind)
+        {
+            if (from == FlowScreen.Title)
+            {
+                ToTitle();
+                return;
+            }
+
+            MenuCursor = kind == ConfirmKind.LeaveTitle ? PauseTitle : kind == ConfirmKind.SaveMorning ? PauseSave : ResultAgain;
+            SetScreen(from);
+        }
+
+        private void DecideConfirm()
+        {
+            if (MenuCursor == ConfirmNo)
+            {
+                CancelConfirm();
+                return;
+            }
+
+            Cues.Choose++;
+            var (kind, ticket, target) = (Confirming, _confirmTicket, _confirmTarget);
+            var from = CloseConfirm();
+            if (kind == ConfirmKind.LeaveTitle)
+            {
+                ToTitle();
+                return;
+            }
+
+            var run = kind == ConfirmKind.StartNew ? NewRun() : null;
+            SaveOwnership? saved;
+            string reason;
+            try { saved = Overwrite(ticket, target, run != null ? ShopSaveCodec.Encode(run) : _morning, out reason); }
+            catch
+            {
+                // 相手を忘れた確認の画面を残さない
+                Back(from, kind);
+                throw;
+            }
+
+            if (saved != null)
+            {
+                if (run != null)
+                {
+                    _staleSave = null;
+                    BeginNew(run, saved);
+                    return;
+                }
+
+                Saved(saved);
+                BackToPause();
+                return;
+            }
+
+            // 許可はこの 1 回だけ。始めずに、元の画面で理由を出す
+            Cues.Reject++;
+            Back(from, kind);
+            if (kind == ConfirmKind.SaveMorning)
+            {
+                SetSaveProblem($"セーブを置き換えませんでした：{reason}");
+                return;
+            }
+
+            SetNotice($"セーブを置き換えられないので、始めませんでした：{reason}" + (Notice.Length > 0 ? "\n" + Notice : ""), true);
+        }
+
+        /// <summary>確かめた相手と同じときだけ、1 回書く。書けなければ null。</summary>
+        private SaveOwnership? Overwrite(OverwriteTicket? ticket, string? target, string content, out string reason)
+        {
+            // 起動から読めているセーブには券が無いので、同じ相手かをここで比べる
+            if (ticket == null && (_save.Reload() != ExistingSave.Valid || !Same(_save.Content, target)))
+            {
+                reason = "確かめている間に、既存のセーブが変わりました";
+                return null;
+            }
+
+            var result = ticket != null ? _save.WriteConfirmed(ticket, content, out var ownership) : _save.Write(content, out ownership);
+            reason = result.Reason;
+            return ownership;
         }
 
         private void SetScreen(FlowScreen screen)
@@ -851,61 +1151,126 @@ namespace Game.App
 
         // ---- 内部：セーブ ----
 
-        private void ReadSave()
+        private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.Ordinal);
+
+        private bool Decode(string content, out ShopRun value, out string reason)
         {
-            _saved = null;
-            if (_staleSave)
-            {
-                // 終わった試合のセーブを消せていない。消し直せるまで「続きから」に出さない（061）
-                if (!_store.TryDelete(out var deleteFailure))
-                {
-                    SetNotice($"終わった試合のセーブを消せません：{deleteFailure}", true);
-                    return;
-                }
+            var ok = ShopSaveCodec.TryDecode(_rules, content, out var run, out var error);
+            value = run!;
+            reason = error?.ToString() ?? "";
+            return ok;
+        }
 
-                _staleSave = false;
-            }
-
-            switch (_store.TryRead(out var text, out var failure))
+        /// <summary>最後に読んだ結果をタイトルの案内にする（読み直さない）。</summary>
+        private void DescribeSave()
+        {
+            switch (_save.Existing)
             {
-                case SaveReadStatus.Missing:
-                    return;
-                case SaveReadStatus.Failed:
-                    SetNotice($"セーブを読めません：{failure}", true);
-                    return;
+                case ExistingSave.Unreadable:
+                    SetNotice($"セーブを読めません：{_save.ExistingReason}\n「続きから」で読み直せます", true);
+                    break;
+                case ExistingSave.Rejected:
+                    SetNotice($"セーブを読めません：{_save.ExistingReason}", true);
+                    break;
+                case ExistingSave.Vanished:
+                    SetNotice(_save.ExistingReason, true);
+                    break;
+                case ExistingSave.Valid when _save.Found:
+                    SetNotice($"セーブが見つかりました（{_save.Stored!.Day} 日目の朝）。「続きから」で遊べます", false);
+                    break;
                 default:
-                    if (ShopSaveCodec.TryDecode(_rules, text, out var s, out var error))
-                    {
-                        _saved = s;
-                        return;
-                    }
-
-                    SetNotice($"セーブを読めません：{error}", true);
-                    return;
+                    break;
             }
         }
 
-        private void WriteSave(ShopRun s)
+        /// <summary>今朝の始めの状態を、確かめずに書く。書けなければ理由を <see cref="SaveProblem"/> に出して false（今の店は捨てない）。</summary>
+        private bool WriteMorning()
         {
-            if (_store.TryWrite(ShopSaveCodec.Encode(s), out var failure))
+            // 例外で抜けたときに「保存できた」と見せない
+            SetSaveProblem("朝のセーブを終えられませんでした");
+
+            // 消せずに残した前の試合のセーブが、読めなかった間に「別のセーブ」扱いになっていれば、先に片付ける
+            // 片付けられない間は保存も断られ、理由は SaveProblem に出る。取引の案内（Notice）には触れない
+            if (_save.IsProtected) { TryRemoveStale(out _); }
+            var result = _save.Write(_morning, out var ownership);
+            if (ownership != null)
             {
-                _saved = s.Clone();
-                _staleSave = false;
-                SaveFailed = false;
+                Saved(ownership);
+                return true;
+            }
+
+            SetSaveProblem(result.Status == SaveWriteStatus.Blocked ? $"セーブを保留しています：{result.Reason}" : $"朝のセーブに失敗しました：{result.Reason}");
+            return false;
+        }
+
+        /// <summary>一時停止から、今朝のセーブをやり直す。営業の途中でも、書くのは今朝の始めの状態。</summary>
+        private void RetrySave()
+        {
+            if (WriteMorning())
+            {
+                BackToPause();
                 return;
             }
 
-            SaveFailed = true;
-            Version++;
-            SetNotice($"朝のセーブに失敗しました：{failure}（このまま遊べます）", true);
+            Cues.Reject++;
+            if (_save.CanAskOverwrite) { OpenConfirm(ConfirmKind.SaveMorning); }
         }
 
-        private void DeleteSave()
+        /// <summary>保存できたので項目が減る。並びがずれた所への 2 回目のクリック・決定は効かせない。</summary>
+        private void BackToPause()
         {
-            _saved = null;
-            if (_store.TryDelete(out var failure)) { return; }
-            _staleSave = true;
-            SetNotice($"セーブを消せませんでした：{failure}", true);
+            MenuCursor = PauseResume;
+            _guardUntil = _now + ConfirmGuardSeconds;
+            SetScreen(FlowScreen.Paused);
+        }
+
+        private void Saved(SaveOwnership ownership)
+        {
+            _ownSave = ownership;
+            _ownDay = Run!.Day;
+            _staleSave = null;
+            SaveProblem = "";
+            Version++;
+        }
+
+        private void SetSaveProblem(string text)
+        {
+            SaveProblem = text;
+            Version++;
+        }
+
+        /// <summary>終わった試合のセーブを消す。今の店のセーブを消す権限を持っていなければ、保存先に何があっても消さない。</summary>
+        private void RetireSave()
+        {
+            SaveProblem = "";
+            if (_ownSave != null) { _staleSave = _ownSave; }
+            _ownSave = null;
+            _ownDay = 0;
+            RemoveStale();
+        }
+
+        /// <summary>消し残しを片付け、残っているかもしれなければ案内に出して false（遊んでいない画面で使う）。</summary>
+        private bool RemoveStale()
+        {
+            if (TryRemoveStale(out var reason)) { return true; }
+            SetNotice($"終わった試合のセーブを消せません：{reason}", true);
+            return false;
+        }
+
+        /// <summary>終わった試合のセーブが残っていれば消す。別のセーブに替わっていれば消さずに忘れる。残っているかもしれなければ false。</summary>
+        private bool TryRemoveStale(out string reason)
+        {
+            reason = "";
+            if (_staleSave == null) { return true; }
+            var result = _save.Delete(_staleSave);
+            if (result.Completed)
+            {
+                _staleSave = null;
+                return true;
+            }
+
+            reason = result.Reason;
+            return false;
         }
     }
 }

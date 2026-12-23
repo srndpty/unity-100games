@@ -155,7 +155,7 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 
 この表は、テストの名前と、失敗注入を使う箇所を読んで付けた。B-4.3 で各作品に着手するときに、もう一度確かめる。
 
-064 には、050 と同じ次の場面を足す（061・078 は済み）：読めないときに「はじめから」を選んでも、確認の前にファイルが変わらない／確認の間・操作説明の間・上書きの失敗の後に復旧しても、次の「はじめから」が確かめる／復旧したセーブで始めた後は確認が残らない。
+064 には、050 と同じ次の場面を足す（061・064・078 とも済み）：読めないときに「はじめから」を選んでも、確認の前にファイルが変わらない／確認の間・操作説明の間・上書きの失敗の後に復旧しても、次の「はじめから」が確かめる／復旧したセーブで始めた後は確認が残らない。
 
 096〜100 には、書けない理由と未保存の数が結果画面とタイトルの両方に 1 回ずつ出ることと、つくりなおし（T7 の各場面）を足す。
 
@@ -208,6 +208,31 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 - UI のボタンの連続クリックは、061 がキーボード専用でボタンを持たないので対象外。
 - モデルは、ファイル・見たもの・最後に書いたセーブ・消し残しだけを持ち、製品の状態を読まない。毎操作、画面・「続きから」・保存できていない印・農場・日・ファイル・書いた回数・消した回数を比べる。
 - 変異は 48 通り（1〜48）。45 通りは単独で検出した。残る 3 通り（始める・終わる・タイトルへ戻るのそれぞれで、前の権限を手放さない）は守りが重なっているので単独では害がなく、3 つとも外すと検出する。
+
+### 064（B-4.3b）
+
+| 場面 | テスト |
+|---|---|
+| F05 の再現（修正前に 12 件のうち 11 件が失敗） | `OverwriteRegressionTests` |
+| 起動・新規開始・確認中の差し替え・確認後の書き込み失敗 | `Launch_…`、`StartNew_AsksBeforeReplacingAnything`（9 通り）、`SaveReplacedWhileConfirming_…`（8 通り）、`ConfirmedStartThatCannotWrite_…` |
+| 続きから | `Continue_TakesTheSaveThatIsThereNow_AndOwnsIt`、`Continue_IsTheWayToReread_…` |
+| 戻れる朝の 5 つの状態、別の店のセーブを数えない | `Standing_TellsWhereThisShopCanReturnTo` |
+| 営業中の保存し直し（書くのは今朝の状態、営業は変わらない） | `Retry_DuringBusiness_WritesThisMorning_…`、`Retry_AsksBeforeReplacingARecoveredSave` |
+| 保存せずに離れる、取引の案内と混ざらない | `LeavingWithoutThisMorningsSave_AsksFirst`、`SaveProblemAndTradeNotice_AreSeparate` |
+| 新規開始をタイトル・結果のほかから呼ぶ、二重に呼ぶ | `StartNew_OutsideTheTitleAndResult_ChangesNothing`（9 画面 × 確認の答え 2。呼ばない場合と最後まで比べる）、`StartNewTwice_ThenCancel_…` |
+| 保存し直しても取引の案内が残る | `Retry_KeepsTheTradeNotice`（6 通り）、`Retry_WithAnUndeletableLeftover_…`、`ResultNotice_IsClearedOnceTheLeftoverIsSettled` |
+| 終わりの削除・消し直し・差し替え | `FailedDelete_…`（2 種）、`SaveReplacedBeforeFinishing_…`、`SaveReplacedBetweenTheRetryAndTheStart_…` |
+| 保存領域の例外 | `StoreExceptionTests`。16 場面 × 読む・書く・消す × 1〜4 回目。例外が起きた数も固定し、起きない組を成功に数えない |
+| クリックの連打・古い版・閉じた直後、キーの連打、同じフレームの両順序、フォーカス | `ClickMashing_NeverConfirms`（3 種の確認）、`KeyMashing_…`、`KeyAndClickOfOneFrame_…` |
+| 営業の操作に待ちがない | `OrdinaryTrade_HasNoDelay`、`AfterTheConfirm_TradeClicksWorkAgainWithinHalfASecond` |
+| 仮想マウスと実 UI の経路 | PlayMode 5 件（ダブルクリック・長押し、長い理由の配置と案内の分離、壊れたセーブの長い理由、結果の削除失敗、保存先の隔離） |
+| 実ファイル | `RealFile_LockRecoverSaveDeleteAndRestart` |
+| 最大のセーブ・上限・旧コードのセーブ | `SaveSizeTests`。検証を通る最大の設定で 13 日ぶんの台帳を埋める。旧コードのセーブは改行 2 × 文字コード 5 × 上限の有無 2 |
+| 参照モデル | `SaveModelTests`。1,000 シード × 80 操作（全件は 20,000） |
+
+- モデルは、ファイル・見たもの・最後に書いたセーブ・消し残しだけを持ち、製品の状態を読まない。毎操作、画面・確認・「続きから」・戻れる日・5 つの状態・ファイル・書いた回数・消した回数を比べる。
+- 店の状態（資金・在庫・台帳・乱数）は、保存が一度も失敗しない別の店とハッシュで比べる。保存の成功・失敗・保留で営業の結果が変わらないことも、これで確かめる。
+- 変異は 58 通りと、そのうち 3 つの組が 1 つ（番号 1〜59、21 が組）。55 通りは単独で検出した。「やり直した後に受付を止めない」は初め見逃し、テストを足した。残る 3 通り（18〜20。始める・終わる・タイトルへ戻るのそれぞれで、前の権限を手放さない）は守りが重なっているので単独では害がなく、3 つとも外すと検出する。
 
 ### 045・046・050（B-4.1b で追加した）
 

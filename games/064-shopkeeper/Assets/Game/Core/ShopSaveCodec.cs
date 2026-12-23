@@ -19,6 +19,18 @@ namespace Game.Core
         /// <summary>台帳の行数の上限（読み込みで資源を使い切らないため）。Core が 1 朝の取引数を制限して保証する値と同じ（書いたセーブは必ず読める）。</summary>
         public const int MaxEntries = ShopConfig.MaxLedgerEntries;
 
+        /// <summary>台帳の 1 行の最長（改行を含む）：<c>e14419=3,13,9,99,99999,29</c>。数は検証を通る設定の最大の桁（1 回の数量 99・値段 99,999・客 30 人まで）。</summary>
+        public const int LongestEntryChars = 26;
+
+        /// <summary>台帳の外の行（見出し・要約・日ごとの客・チェックサム）の合計の上限。</summary>
+        public const int OtherChars = 512;
+
+        /// <summary>
+        /// セーブファイルの大きさの上限（バイト）。検証を通る設定で最も長いセーブを、読める中で最も大きい書き方
+        /// （行ごとに CR が 1 文字増え、1 文字 4 バイトの UTF-32 で、BOM が 4 バイト）にしても収まる。CR の分は、台帳の外の行では <see cref="OtherChars"/> に含める。
+        /// </summary>
+        public const int MaxFileBytes = 4 + (4 * (((LongestEntryChars + 1) * MaxEntries) + OtherChars));
+
         public static string Encode(ShopRun s)
         {
             if (s == null) { throw new ArgumentNullException(nameof(s)); }

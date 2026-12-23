@@ -335,6 +335,194 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Run.StateHash(), Is.EqualTo(morning));
         }
 
+        private const string LongReason = "The process cannot access the file 'C:\\Users\\someone\\AppData\\LocalLow\\Games100\\064 Shopkeeper\\とても長い名前のフォルダ\\kogane_save.txt' because it is being used by another process. 別のプロセスがファイルを使っているため、このファイルを開けません。しばらく待ってからもう一度試してください。";
+
+        /// <summary>シーンの試合と同じ規則で作った、2 日目の朝のセーブ。</summary>
+        private string MorningSave()
+        {
+            var store = new MemorySaveStore();
+            var flow = new ShopFlow(_settings.ToConfig(), store, 77, _settings.ToFlowSettings());
+            flow.StartNew();
+            var merchant = new Merchant();
+            for (var i = 0; i < 20_000 && flow.Run!.Day < 2; i++)
+            {
+                foreach (var intent in merchant.Next(flow)) { flow.Enqueue(intent); }
+                flow.StepTicks(1);
+            }
+
+            Assert.That(flow.Run!.Day, Is.EqualTo(2));
+            return store.Content!;
+        }
+
+        private void AssertInside(string name, string container)
+        {
+            Assert.That(Visible(name), Is.True, name);
+            var inner = Hud.Root.Q(name).worldBound;
+            var outer = Hud.Root.Q(container).worldBound;
+            Assert.That(inner.width > 1f && inner.height > 1f, Is.True, $"{name} が潰れている {inner}");
+            Assert.That(
+                inner.xMin >= outer.xMin - 1f && inner.xMax <= outer.xMax + 1f && inner.yMin >= outer.yMin - 1f && inner.yMax <= outer.yMax + 1f,
+                Is.True,
+                $"{name} {inner} が {container} {outer} からはみ出す");
+        }
+
+        private string Text(string name) => Hud.Root.Q<Label>(name).text;
+
+        /// <summary>製品と同じ時計で、実際のマウスの経路を通して 1 回クリックする（Tick をテストから進めない）。</summary>
+        private IEnumerator RealClick(Vector2 panelPoint)
+        {
+            yield return _mouse.Click(_game.ScreenOfPanel(panelPoint)!.Value);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ExistingSaveIsNotOverwrittenByDoubleClicksOrHeldKeys()
+        {
+            var save = MorningSave();
+            _store.Content = save;
+            yield return LoadScene();
+            Time.timeScale = 1f;
+            var start = Hud.MenuRowBounds(FlowScreen.Title, ShopFlow.TitleStart).center;
+            yield return RealClick(start);
+            Assert.That(Flow.Confirming, Is.EqualTo(ConfirmKind.StartNew));
+            Assert.That(Visible("confirm") && !Visible("title"), Is.True);
+            Assert.That(Text("confirm-question"), Does.Contain("2 日目"));
+            Assert.That((Text("confirm-row-0-cursor"), Text("confirm-row-0-label"), Text("confirm-row-1-label")), Is.EqualTo(("▶", "やめる", "置き換えて、はじめから")));
+            AssertInside("confirm-box", "confirm");
+
+            // 開いた直後から「はい」の上で 1 秒余り連打しても決まらない（実際のマウスの押下だけで試す）
+            var yes = Hud.MenuRowBounds(FlowScreen.Confirm, ShopFlow.ConfirmYes).center;
+            var until = Time.realtimeSinceStartup + 1.2f;
+            while (Time.realtimeSinceStartup < until) { yield return RealClick(yes); }
+            Assert.That((Flow.Confirming, _store.Content), Is.EqualTo((ConfirmKind.StartNew, save)));
+
+            // 間を空けてから「やめる」。閉じた直後のクリックは、背後のタイトルの項目に効かない
+            yield return new WaitForSecondsRealtime((float)ShopFlow.ConfirmGuardSeconds + 0.1f);
+            yield return RealClick(Hud.MenuRowBounds(FlowScreen.Confirm, ShopFlow.ConfirmNo).center);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            yield return RealClick(Hud.MenuRowBounds(FlowScreen.Title, ShopFlow.TitleContinue).center);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+
+            // Enter を押したままでも、確認の先へ進まない
+            yield return new WaitForSecondsRealtime((float)ShopFlow.ConfirmGuardSeconds + 0.1f);
+            yield return _keyboard.Tap(Key.UpArrow);
+            while (Flow.MenuCursor != ShopFlow.TitleStart) { yield return _keyboard.Tap(Key.UpArrow); }
+            _keyboard.Hold(Key.Enter);
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.That((Flow.Confirming, Flow.MenuCursor), Is.EqualTo((ConfirmKind.StartNew, ShopFlow.ConfirmNo)));
+            _keyboard.Hold();
+            yield return null;
+            Assert.That(_store.Content, Is.EqualTo(save));
+
+            // 間を空けた「はい」のクリックで始まる。その直後のクリックで仕入れたり開店したりしない
+            yield return RealClick(Hud.MenuRowBounds(FlowScreen.Confirm, ShopFlow.ConfirmYes).center);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Morning));
+            Assert.That(_store.Content, Is.Not.EqualTo(save));
+            yield return Frames(1);
+            var executed = Flow.Executed;
+            yield return RealClick(Hud.ButtonBounds(PickTarget.Buy, 0).center);
+            yield return RealClick(Hud.ButtonBounds(PickTarget.Open, 0).center);
+            Assert.That((Flow.Screen, Flow.Executed), Is.EqualTo((FlowScreen.Morning, executed)));
+            yield return new WaitForSecondsRealtime((float)ShopFlow.ConfirmGuardSeconds + 0.1f);
+            yield return RealClick(Hud.ButtonBounds(PickTarget.Buy, 0).center);
+            Assert.That(Flow.Run!.Warehouse[0], Is.EqualTo(1), "間を空ければ、すぐ効く");
+        }
+
+        [UnityTest]
+        public IEnumerator SaveProblemStaysVisibleWithLongReasonsAndCanBeRetried()
+        {
+            var save = MorningSave();
+            _store.Content = save;
+            _store.ReadFailure = LongReason;
+            yield return LoadScene();
+            Assert.That(Text("title-notice"), Does.Contain(LongReason));
+            AssertInside("title-notice", "title");
+            yield return Start();
+            var warning = Hud.Root.Q("save-warning").worldBound;
+            Assert.That(Visible("save-warning") && warning.xMax <= Hud.Root.worldBound.xMax, Is.True, warning.ToString());
+
+            // バッチ実行の画面は 4:3 なので、対象で最も狭い 16:10（高さ 1080 のときの幅 1728）で品の表の右に収まる幅かを見る
+            var right = Hud.Root.worldBound.xMax - warning.xMax;
+            Assert.That(warning.width + right, Is.LessThan((Hud.Root.worldBound.height * 1.6f) - Hud.Root.Q("morning").worldBound.xMax), "品の表に重ならない");
+
+            // 取引の案内が出ても、保存できていない印は残る
+            yield return ClickButton(PickTarget.Buy, 0);
+            Assert.That(Hud.NoticeText, Does.Contain("仕入れました"));
+            Assert.That(Visible("save-warning"), Is.True);
+            yield return ClickButton(PickTarget.Shelve, 0);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Business));
+            Assert.That(Visible("save-warning"), Is.True);
+
+            yield return Press(Key.Escape);
+            Assert.That(Text("pause-problem"), Does.Contain(LongReason));
+            foreach (var name in new[] { "pause-problem", "pause-row-0", "pause-row-1", "pause-row-2" }) { AssertInside(name, "pause-menu"); }
+            AssertInside("pause-row-1-label", "pause-row-1");
+            AssertInside("pause-menu", "pause");
+
+            // 保存せずに離れるのは確かめる
+            yield return ClickPanel(Hud.MenuRowBounds(FlowScreen.Paused, ShopFlow.PauseTitle));
+            Assert.That((Flow.Confirming, Text("confirm-row-1-label")), Is.EqualTo((ConfirmKind.LeaveTitle, "セーブせずにタイトルへ")));
+            Assert.That(Stage.CustomerVisible, Is.True, "確認の後ろの客は消えない");
+            yield return ClickPanel(Hud.MenuRowBounds(FlowScreen.Confirm, ShopFlow.ConfirmNo));
+
+            // 読めるようになったら、確かめて今朝の状態で置き換える
+            _store.ReadFailure = null;
+            yield return ClickPanel(Hud.MenuRowBounds(FlowScreen.Paused, ShopFlow.PauseSave));
+            Assert.That((Flow.Confirming, Text("confirm-row-1-label"), _store.Content), Is.EqualTo((ConfirmKind.SaveMorning, "今朝のセーブで置き換える", save)));
+            yield return ClickPanel(Hud.MenuRowBounds(FlowScreen.Confirm, ShopFlow.ConfirmYes));
+            Assert.That((Flow.Screen, Flow.Standing), Is.EqualTo((FlowScreen.Paused, SaveStanding.DayInProgress)));
+            Assert.That(_store.Content, Is.Not.EqualTo(save));
+            Assert.That(Visible("pause-row-2") || Visible("pause-problem"), Is.False, "保存できていれば出ない");
+            Assert.That(Text("pause-row-1-label"), Does.Contain("今日の進みは残りません"));
+            AssertInside("pause-row-1-label", "pause-row-1");
+            yield return Press(Key.Escape);
+            Assert.That((Flow.Screen, Visible("save-warning")), Is.EqualTo((FlowScreen.Business, false)));
+        }
+
+        [UnityTest]
+        public IEnumerator BrokenSaveWithALongReasonFitsTheConfirm()
+        {
+            _store.Content = "kind=" + LongReason + LongReason + "\nchecksum=00000000\n";
+            yield return LoadScene();
+            yield return ClickPanel(Hud.MenuRowBounds(FlowScreen.Title, ShopFlow.TitleStart));
+            Assert.That(Flow.Confirming, Is.EqualTo(ConfirmKind.StartNew));
+            foreach (var name in new[] { "confirm-question", "confirm-row-0", "confirm-row-1" }) { AssertInside(name, "confirm-box"); }
+            AssertInside("confirm-box", "confirm");
+        }
+
+        [UnityTest]
+        public IEnumerator UndeletableFinishedSaveIsShownOnTheResult()
+        {
+            _settings.Days = 1;
+            yield return LoadScene();
+            yield return Start();
+            var merchant = new Merchant();
+            yield return Drive(merchant, () => Flow.Screen == FlowScreen.Night, 20_000);
+            _store.WriteFailure = LongReason;
+            yield return Drive(merchant, () => Flow.Screen == FlowScreen.Result, 100);
+            yield return Frames(2);
+            Assert.That(Text("result-notice"), Does.Contain(LongReason));
+            foreach (var name in new[] { "result-notice", "result-row-0", "result-row-1" }) { AssertInside(name, "result-box"); }
+            AssertInside("result-box", "result");
+            _store.WriteFailure = null;
+            yield return ClickPanel(Hud.MenuRowBounds(FlowScreen.Result, ShopFlow.ResultTitle));
+            Assert.That((Flow.Screen, Flow.CanContinue, _store.Content, Text("title-notice")), Is.EqualTo((FlowScreen.Title, false, (string?)null, "")));
+        }
+
+        /// <summary>差し替えがなくても、バッチ実行では本物の保存先を使わない。最初の読み込みから一時領域。</summary>
+        [UnityTest]
+        public IEnumerator WithoutOverridesTheBatchRunUsesOnlyTheTemporaryFolder()
+        {
+            KoganeGame.SetOverridesForTests(3, _settings, null);
+            if (!Application.isBatchMode) { Assert.Ignore("GUI のエディタでは本物の保存先になるので、読み込まない"); }
+            yield return LoadScene();
+            var path = ((FileSaveStore)_game.Store).FilePath;
+            Assert.That(path, Does.StartWith(System.IO.Path.GetFullPath(Application.temporaryCachePath)));
+            Assert.That(path, Does.Not.StartWith(System.IO.Path.GetFullPath(Application.persistentDataPath)));
+            _game.Store.TryDelete(out _);
+        }
+
         [UnityTest]
         public IEnumerator QuitFromTitle()
         {

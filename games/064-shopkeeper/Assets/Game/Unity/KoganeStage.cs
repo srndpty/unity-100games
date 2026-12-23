@@ -113,7 +113,7 @@ namespace Game.Unity
         private void ShowCustomer(ShopFlow flow, ShopRun? run)
         {
             var v = flow.Visitor;
-            var visible = run != null && v != null && flow.Visit != Visit.None && flow.Screen is FlowScreen.Business or FlowScreen.Paused;
+            var visible = run != null && v != null && flow.Visit != Visit.None && flow.Screen is FlowScreen.Business or FlowScreen.Paused or FlowScreen.Confirm;
             _customer!.enabled = visible;
             _hand!.enabled = false;
             if (!visible) { return; }
