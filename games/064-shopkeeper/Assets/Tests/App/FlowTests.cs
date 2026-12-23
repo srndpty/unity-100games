@@ -375,7 +375,8 @@ namespace Game.App.Tests
             var flow = Flow(store);
             flow.StartNew();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Morning));
-            Assert.That(flow.Notice, Does.StartWith("朝のセーブに失敗しました"));
+            Assert.That(flow.SaveProblem, Does.StartWith("朝のセーブに失敗しました"));
+            Assert.That(flow.Notice, Is.Empty, "取引の案内とは混ぜない");
             Assert.That(flow.CanContinue, Is.False);
 
             var done = new MemorySaveStore();

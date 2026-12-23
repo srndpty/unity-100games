@@ -2,9 +2,9 @@
     "Product": "KoganeShop",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "d69a793b9b224d90b6faf2284aa76919",
+    "BuildGuid": "658a9caa8a624f4191a94500f86e65c1",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-01T12:00:15.8731877Z",
+    "CapturedAtUtc": "2026-12-23T06:18:08.4864901Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -58,7 +58,7 @@
         },
         {
             "File": "09_pause.jpg",
-            "Sha256": "d0cb76e56d9a14ea48ded5d890b5430b2573c4519a804ac9cc87b6a80899b1e9",
+            "Sha256": "e02884fcbd6256f3125aec7339d66314b72cb48ef84fc28fa01dce3c0926df85",
             "Note": "一時停止 (day=1, funds=485, hash=0x6B959BE7)"
         },
         {
