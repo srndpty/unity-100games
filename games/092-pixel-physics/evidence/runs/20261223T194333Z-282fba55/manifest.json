@@ -2,9 +2,9 @@
     "Product": "Sandlab",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "414341fbb40441eea82d3fd432d54485",
+    "BuildGuid": "9d74d8a04d6c4e3bbc10bca198bceee6",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T20:12:44.4073820Z",
+    "CapturedAtUtc": "2026-12-23T19:43:31.6338608Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -43,7 +43,7 @@
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "e433b886ba11d5fefb6de3ee70bc6c941116512c9afd4f445a4c96517ef46771",
+            "Sha256": "fc4c08e47d7bac9e8d3e5db95eefe9fdfe6f0825faf227b1cef398bd991c68e2",
             "Note": "あそびかた"
         },
         {

@@ -18,6 +18,12 @@ namespace Game.App
 
         private const int MaxTextLength = 1024 * 1024;
 
+        /// <summary>
+        /// ファイルの大きさの上限。受け付ける文字数は UTF-16 の単位で数えるので、UTF-8 では 1 単位が最大 3 バイト、それに BOM の 3 バイト。
+        /// 書けるセーブは、どの盤面でも 600 KB に収まる（セルは 1 つ 4 文字、火の寿命は 1 つ 12 文字まで）。
+        /// </summary>
+        public const int MaxFileBytes = (3 * MaxTextLength) + 3;
+
         public static uint Fingerprint(SandConfig config)
         {
             if (config == null)

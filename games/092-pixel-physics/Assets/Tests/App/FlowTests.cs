@@ -124,10 +124,12 @@ namespace Game.App.Tests
         {
             var store = new MemorySaveStore { Content = "garbage" };
             var flow = NewFlow(store);
-            Assert.That(flow.HasSave, Is.True);
+            Assert.That(flow.HasSave, Is.False, "復号まで通ったセーブだけを「ある」とする");
+            Assert.That(flow.SaveMessage, Does.StartWith("セーブが壊れています"));
             Tap(flow, FlowKey.Confirm);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
-            Assert.That(flow.Notice, Does.Contain("読めません"));
+            Assert.That(flow.Notice, Is.EqualTo(Texts.StillUnreadable));
+            Assert.That(store.Content, Is.EqualTo("garbage"));
         }
 
         [Test]
