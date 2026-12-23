@@ -1,7 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="SandHud.uss" />
     <ui:VisualElement name="play" class="play">
-        <ui:Label name="goals" class="goals" />
+        <ui:VisualElement class="goal-panel" picking-mode="Ignore">
+            <ui:Label name="goals" class="goals" />
+            <ui:Label name="save-message" class="save-message" />
+        </ui:VisualElement>
         <ui:Label name="notice" class="notice" />
         <ui:VisualElement name="palette" class="palette" />
         <ui:Label name="keys" class="keys" />
@@ -12,6 +15,7 @@
             <ui:Label name="subtitle" class="subtitle" />
             <ui:Label name="body" class="body" />
             <ui:VisualElement name="items" class="items" />
+            <ui:Label name="menu-save-message" class="menu-notice" />
             <ui:Label name="menu-notice" class="menu-notice" />
             <ui:Label name="menu-guide" class="menu-guide" />
         </ui:VisualElement>

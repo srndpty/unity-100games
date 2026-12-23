@@ -22,6 +22,9 @@ namespace Game.Unity
     public sealed class SandGame : MonoBehaviour
     {
         internal const string FontFamily = "BIZ UDPGothic";
+        internal const string SaveFile = "sandlab-save.txt";
+
+        private static ISaveStore _storeOverride;
 
         [SerializeField] private SandSettings settings;
         [SerializeField] private Camera view;
@@ -47,6 +50,16 @@ namespace Game.Unity
         internal SandHud Hud => _hud;
 
         internal SandSettings Settings => settings;
+
+        internal ISaveStore Store { get; private set; }
+
+        /// <summary>シーンを読み込む前に、最初から使う保存先を決める。テストの後に null で戻す。</summary>
+        internal static void SetStoreForTests(ISaveStore store) => _storeOverride = store;
+
+        /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFile), SaveCodec.MaxFileBytes);
 
         /// <summary>撮影・テストが Tick を直接進めるとき、時計と人の入力を止める。</summary>
         internal bool Manual { get; set; }
@@ -76,6 +89,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store, int seed)
         {
             Manual = true;
+            Store = store;
             _flow = new SandFlow(settings.Rules, settings.Flow, store, seed);
             _flow.Start(0);
             _shownRun = null;
@@ -147,9 +161,8 @@ namespace Game.Unity
 
             ValidateConfiguration();
             EnsureTexture();
-            var store = new FileSaveStore(
-                Path.Combine(Application.persistentDataPath, "sandlab-save.txt"));
-            _flow = new SandFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
+            Store = _storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            _flow = new SandFlow(settings.Rules, settings.Flow, Store, settings.FirstSeed);
             _flow.Start(InputState.currentTime);
             if (!AudioPolicy.ShouldMute)
             {
@@ -180,11 +193,11 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new SandHud(root, item =>
+            _hud = new SandHud(root, (version, item) =>
             {
-                if (_flow != null && !Manual)
+                if (AcceptInput)
                 {
-                    _flow.MenuClick(InputState.currentTime, item);
+                    _flow.MenuClick(InputState.currentTime, version, item);
                 }
             });
             Render();

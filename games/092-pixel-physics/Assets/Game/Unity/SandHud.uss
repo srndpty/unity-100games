@@ -5,14 +5,27 @@
     top: 0;
     bottom: 0;
 }
-.goals {
+.goal-panel {
     position: absolute;
     left: 16px;
     top: 12px;
+    align-items: flex-start;
+}
+.goals {
     padding: 8px 12px;
     background-color: rgba(20, 24, 32, 0.72);
     color: rgb(240, 244, 248);
     font-size: 17px;
+    border-radius: 8px;
+    white-space: normal;
+}
+.save-message {
+    max-width: 440px;
+    margin-top: 6px;
+    padding: 6px 12px;
+    background-color: rgba(20, 24, 32, 0.72);
+    color: rgb(255, 210, 140);
+    font-size: 14px;
     border-radius: 8px;
     white-space: normal;
 }
@@ -122,9 +135,24 @@
     color: rgb(255, 210, 140);
     font-size: 16px;
     margin-top: 10px;
+    white-space: normal;
 }
 .menu-guide {
     color: rgba(200, 214, 230, 0.8);
+    font-size: 14px;
+    margin-top: 8px;
+}
+.compact .title {
+    font-size: 34px;
+}
+.compact .subtitle {
+    margin-bottom: 8px;
+}
+.compact .item {
+    font-size: 18px;
+    padding: 6px 16px;
+}
+.compact .menu-notice {
     font-size: 14px;
     margin-top: 8px;
 }

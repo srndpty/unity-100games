@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using SaveText;
 
 namespace Game.App
 {
@@ -33,7 +34,7 @@ namespace Game.App
         public Pilot(SandFlow flow)
         {
             _flow = flow ?? throw new ArgumentNullException(nameof(flow));
-            if (flow.Screen != FlowScreen.Title || flow.HasSave)
+            if (flow.Screen != FlowScreen.Title || flow.Existing != ExistingSave.Missing)
             {
                 throw new InvalidOperationException("操縦役はセーブのないタイトルから始める。");
             }
