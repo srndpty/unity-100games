@@ -1,12 +1,13 @@
 using System;
 using Game.Core;
+using NUnit.Framework;
 using SaveText;
 
 namespace Game.App.Tests
 {
     internal static class AppLab
     {
-        public static FarmFlow NewFlow(int seed = 7, FarmConfig? config = null, MemorySaveStore? store = null) =>
+        public static FarmFlow NewFlow(int seed = 7, FarmConfig? config = null, ISaveStore? store = null) =>
             new(config ?? new FarmConfig(), store ?? new MemorySaveStore(), seed);
 
         /// <summary>操縦役で結果の画面まで進める（Tick の上限つき）。</summary>
@@ -123,6 +124,20 @@ namespace Game.App.Tests
         {
             GoFace(flow, DayScheduler.Wake.X, DayScheduler.Wake.Y, Dir.Up);
             Tap(flow, InputButton.Use);
+        }
+
+        /// <summary>「はじめから」で出た確認に「はい」と答えて始める。</summary>
+        public static void StartOver(FarmFlow flow)
+        {
+            StartFarm(flow);
+            Assert.That((flow.Screen, flow.Confirming, flow.MenuCursor), Is.EqualTo((FlowScreen.Confirm, ConfirmKind.StartNew, FarmFlow.ConfirmNo)));
+            AnswerYes(flow);
+        }
+
+        public static void AnswerYes(FarmFlow flow)
+        {
+            Tap(flow, InputButton.Down);
+            Tap(flow, InputButton.Confirm);
         }
 
         public static void StartFarm(FarmFlow flow)

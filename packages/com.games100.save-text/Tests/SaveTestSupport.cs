@@ -27,6 +27,14 @@ namespace SaveText.Tests
 
         public bool WriteThrows { get; set; }
 
+        /// <summary>消去だけの失敗。</summary>
+        public string? DeleteFailure { get; set; }
+
+        /// <summary>DeleteFailure・DeleteThrows のとき、実際には消えている。</summary>
+        public bool DeleteLands { get; set; }
+
+        public bool DeleteThrows { get; set; }
+
         public int Reads { get; private set; }
 
         public int WriteCalls { get; private set; }
@@ -50,7 +58,11 @@ namespace SaveText.Tests
         public bool TryDelete(out string failure)
         {
             DeleteCalls++;
-            return _inner.TryDelete(out failure);
+            if (DeleteLands) { _inner.Content = null; }
+            if (DeleteThrows) { throw new InjectedException(); }
+            if (DeleteFailure == null) { return _inner.TryDelete(out failure); }
+            failure = DeleteFailure;
+            return false;
         }
     }
 

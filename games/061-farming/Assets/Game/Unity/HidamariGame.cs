@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using Game.App;
+using Game.Core;
 using Game.Unity.Evidence;
 using SaveText;
 using UnityEngine;
@@ -71,10 +72,10 @@ namespace Game.Unity
             if (EvidenceCapture.IsRunning || Application.isBatchMode)
             {
                 var dir = Path.Combine(Application.temporaryCachePath, "hidamari_isolated_" + Process.GetCurrentProcess().Id);
-                return new FileSaveStore(Path.Combine(dir, SaveFileName));
+                return new FileSaveStore(Path.Combine(dir, SaveFileName), FarmSaveCodec.MaxFileBytes);
             }
 
-            return new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
+            return new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), FarmSaveCodec.MaxFileBytes);
         }
 
         /// <summary>最初のシードを差し替えて Flow を作り直す（撮影・テスト）。</summary>

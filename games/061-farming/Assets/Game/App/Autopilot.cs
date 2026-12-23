@@ -119,6 +119,11 @@ namespace Game.App
                 case FlowScreen.Paused:
                     Tap(flow, InputButton.Cancel);
                     return;
+                case FlowScreen.Confirm:
+                    // 操縦役は既存のセーブを上書きしない
+                    if (_failures.Count == 0 || _failures[^1] != flow.ConfirmQuestion) { _failures.Add(flow.ConfirmQuestion); }
+                    Tap(flow, InputButton.Cancel);
+                    return;
                 case FlowScreen.Night:
                     Tap(flow, InputButton.Confirm);
                     return;

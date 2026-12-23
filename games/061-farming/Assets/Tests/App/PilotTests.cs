@@ -55,6 +55,7 @@ namespace Game.App.Tests
             AppLab.Tap(flow, InputButton.Down);
             AppLab.Tap(flow, InputButton.Confirm);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            AppLab.StartOver(flow); // 前の試合のセーブがあるので確かめる
             var second = AppLab.RunToResult(flow, pilot);
 
             int nextSeed = unchecked((first * 1103515245) + 12345);

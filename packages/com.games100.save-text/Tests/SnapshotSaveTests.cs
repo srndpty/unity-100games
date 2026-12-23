@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 
 namespace SaveText.Tests
@@ -490,6 +491,237 @@ namespace SaveText.Tests
             }
         }
 
+        /// <summary>_a の権限を持ったまま、保存先がどう見えているか。</summary>
+        public enum Held
+        {
+            Written,
+            Taken,
+            Reread,
+            Unreadable,
+            Found,
+            OtherFound,
+            Rejected,
+            Vanished,
+            Missing,
+        }
+
+        private static (SnapshotSave<Progress> Save, SaveOwnership Right) Hold(Held held, ProbeStore store)
+        {
+            SnapshotSave<Progress> save;
+            SaveOwnership? right;
+            if (held == Held.Taken)
+            {
+                store.Content = _a;
+                save = Open(store);
+                Assert.That(save.TryTake(out _, out right), Is.True);
+            }
+            else
+            {
+                save = Open(store);
+                Assert.That(save.Write(_a, out right).Saved, Is.True);
+            }
+
+            if (held is Held.Unreadable or Held.Found)
+            {
+                store.ReadFailure = "ロック中";
+                save.Reload();
+                if (held == Held.Found) { store.ReadFailure = null; }
+            }
+            else if (held is Held.Rejected or Held.Vanished or Held.OtherFound) { store.Content = Broken1; }
+            else if (held == Held.Missing) { store.Content = null; }
+            if (held is not (Held.Written or Held.Taken)) { save.Reload(); }
+            if (held is Held.Vanished or Held.OtherFound)
+            {
+                store.Content = held == Held.Vanished ? null : _b;
+                save.Reload();
+            }
+
+            return (save, right!);
+        }
+
+        /// <summary>権限を得た後の見え方 × 直前の変化の全ての組。消すのは、今あるセーブが権限のものと同じときだけ。</summary>
+        [Test]
+        public void S14_Delete_OnlyRemovesTheSaveItOwns()
+        {
+            foreach (var held in new[] { Held.Written, Held.Taken, Held.Reread, Held.Unreadable, Held.Found, Held.OtherFound, Held.Rejected, Held.Vanished, Held.Missing })
+            {
+                foreach (var now in new[] { _a, _b, Broken2, null, "ロック中" })
+                {
+                    var trace = $"{held} → {now ?? "なし"}";
+                    var store = new ProbeStore();
+                    var (save, right) = Hold(held, store);
+                    var locked = now == "ロック中";
+                    store.ReadFailure = locked ? now : null;
+                    if (!locked) { store.Content = now; }
+                    var (before, writes, reads) = (store.Content, store.WriteCalls, store.Reads);
+                    var match = now == _a;
+                    var expected = locked ? SaveDeleteStatus.Failed : match || now == null ? SaveDeleteStatus.Deleted : SaveDeleteStatus.Replaced;
+                    var result = save.Delete(right);
+                    Assert.That((result.Status, result.Completed), Is.EqualTo((expected, !locked)), trace);
+                    Assert.That(result.Reason.Length == 0, Is.EqualTo(expected == SaveDeleteStatus.Deleted), trace);
+                    Assert.That((store.DeleteCalls, store.WriteCalls, store.Reads - reads), Is.EqualTo((match ? 1 : 0, writes, 1)), trace);
+                    Assert.That(store.Content, Is.EqualTo(match ? null : before), trace);
+                    if (match) { Assert.That((save.Existing, save.Content, save.Stored, save.Found), Is.EqualTo((ExistingSave.Missing, (string?)null, (Progress?)null, false)), trace); }
+
+                    // 消さなかったセーブは、次の確かめない保存からも守る
+                    if (expected != SaveDeleteStatus.Deleted)
+                    {
+                        Assert.That(save.IsProtected, Is.True, trace);
+                        Assert.That(save.Write(_mine).Status, Is.EqualTo(SaveWriteStatus.Blocked), trace);
+                    }
+
+                    if (locked) { continue; }
+
+                    // 完了した権限は、同じ文字列のセーブが戻ってきても使えない
+                    store.Content = _a;
+                    reads = store.Reads;
+                    Assert.That((save.Delete(right).Status, store.Content, store.Reads), Is.EqualTo((SaveDeleteStatus.Replaced, _a, reads)), trace);
+                }
+            }
+        }
+
+        /// <summary>読んだだけ・見つけただけ・保存に失敗しただけでは、権限が渡らない。成功したときだけ渡る。</summary>
+        [Test]
+        public void S15_OwnershipComesOnlyFromASuccessfulSaveOrTake()
+        {
+            Assert.That(typeof(SaveOwnership).GetConstructors(), Is.Empty);
+            foreach (var start in _starts)
+            {
+                foreach (var failure in new[] { null, "容量不足" })
+                {
+                    var trace = $"{start}、書き込みの失敗 {failure ?? "なし"}";
+                    var store = new ProbeStore();
+                    var save = Begin(start, store);
+                    save.Reload();
+                    store.WriteFailure = failure;
+                    var ticket = save.AskOverwrite();
+                    var result = save.Write(_mine, out var right);
+                    Assert.That(right?.Content, Is.EqualTo(result.Saved ? _mine : null), trace);
+
+                    store = new ProbeStore();
+                    save = Begin(start, store);
+                    Assert.That((save.TryTake(out _, out right), right?.Content), Is.EqualTo(WasReadable(start) ? (true, _a) : (false, (string?)null)), trace);
+
+                    store = new ProbeStore();
+                    save = Begin(start, store);
+                    ticket = save.AskOverwrite();
+                    if (ticket == null) { continue; }
+                    store.WriteFailure = failure;
+                    result = save.WriteConfirmed(ticket, _mine, out right);
+                    Assert.That((result.Saved, right?.Content), Is.EqualTo((failure == null, failure == null ? _mine : null)), trace);
+                    Assert.That((save.WriteConfirmed(ticket, _mine, out right).Status, right), Is.EqualTo((SaveWriteStatus.Blocked, (SaveOwnership?)null)), trace);
+                }
+            }
+        }
+
+        [Test]
+        public void S16_FailedDelete_IsRetriedWithTheSameOwnership([Values(false, true)] bool throws, [Values(false, true)] bool lands)
+        {
+            var store = new ProbeStore();
+            var save = Open(store);
+            save.Write(_a, out var right);
+            (store.DeleteFailure, store.DeleteThrows, store.DeleteLands) = ("ロック中", throws, lands);
+            if (throws) { Assert.Throws<InjectedException>(() => save.Delete(right!)); }
+            else
+            {
+                var result = save.Delete(right!);
+                Assert.That((result.Status, result.Completed, result.Reason), Is.EqualTo((SaveDeleteStatus.Failed, false, "ロック中")));
+            }
+
+            (store.DeleteFailure, store.DeleteThrows, store.DeleteLands) = (null, false, false);
+            Assert.That(store.Content, Is.EqualTo(lands ? null : _a));
+
+            // 新しい進行の保存に失敗・例外になっても、前の削除のやり直しは失わない
+            store.WriteFailure = "容量不足";
+            Assert.That((save.Write(_b, out var none).Status, none), Is.EqualTo((SaveWriteStatus.Failed, (SaveOwnership?)null)));
+            (store.WriteFailure, store.WriteThrows) = (null, true);
+            Assert.Throws<InjectedException>(() => save.Write(_b));
+            store.WriteThrows = false;
+            Assert.That((save.Delete(right!).Status, save.Existing, store.Content, store.DeleteCalls), Is.EqualTo((SaveDeleteStatus.Deleted, ExistingSave.Missing, (string?)null, lands ? 1 : 2)));
+            Assert.That(save.Write(_b).Saved, Is.True, "消した後は、確かめずに新しく書ける");
+        }
+
+        /// <summary>次の保存・引き継ぎが成功したら、書いた文字列が同じでも前の権限では消せない。別の保存先の権限も使えない。</summary>
+        [Test]
+        public void S17_OldAndForeignOwnerships_NeverReachTheStore()
+        {
+            var store = new ProbeStore();
+            var save = Open(store);
+            save.Write(_a, out var first);
+            save.Write(_a, out var second);
+            save.Reload();
+            Assert.That(save.TryTake(out _, out var third), Is.True);
+            store.Content = Broken1;
+            save.Reload();
+            Assert.That(save.WriteConfirmed(save.AskOverwrite()!, _a, out var fourth).Saved, Is.True);
+            save.Write(_a);
+            var other = Open(store);
+            Assert.That(other.TryTake(out _, out var foreign), Is.True);
+            var reads = store.Reads;
+            foreach (var old in new[] { first, second, third, fourth })
+            {
+                var result = save.Delete(old!);
+                Assert.That((result.Status, result.Completed, result.Reason.Length > 0), Is.EqualTo((SaveDeleteStatus.Replaced, true, true)));
+            }
+
+            var refused = save.Delete(foreign!);
+            Assert.That((refused.Status, refused.Completed, refused.Reason.Length > 0), Is.EqualTo((SaveDeleteStatus.NotAttempted, false, true)));
+            Assert.That((store.Content, store.Reads, store.DeleteCalls, save.Existing, save.Found), Is.EqualTo((_a, reads, 0, ExistingSave.Valid, false)));
+            Assert.That(other.Delete(foreign!).Status, Is.EqualTo(SaveDeleteStatus.Deleted), "断られた権限は、元の保存先ではまだ使える");
+
+            // 読む途中の例外でも権限は残る。見つけたセーブの確認中に自分のセーブを消したら、その確認は使えない
+            save.Write(_b, out var last);
+            store.ReadThrows = true;
+            Assert.Throws<InjectedException>(() => save.Delete(last!));
+            store.ReadThrows = false;
+            save.Reload();
+            var ticket = save.AskOverwrite()!;
+            Assert.That((save.Found, save.Delete(last!).Status), Is.EqualTo((true, SaveDeleteStatus.Deleted)));
+            Assert.That(save.WriteConfirmed(ticket, _mine).Status, Is.EqualTo(SaveWriteStatus.Blocked));
+        }
+
+        [Test]
+        public void S18_RealFile_DeleteIsRefusedWhileLocked_AndSparesAReplacement()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "snapshot-save-tests-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new FileSaveStore(Path.Combine(dir, "save.txt"), 4096);
+                var save = Open(store);
+                Assert.That(save.Write(_a, out var right).Saved, Is.True);
+                using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    // 読めるが消せない（Windows）。消せる環境では Deleted になる
+                    Assert.That(save.Delete(right!).Status, Is.EqualTo(File.Exists(store.FilePath) ? SaveDeleteStatus.Failed : SaveDeleteStatus.Deleted));
+                }
+
+                File.WriteAllText(store.FilePath, _b);
+                Assert.That(save.Delete(right!).Status, Is.EqualTo(SaveDeleteStatus.Replaced));
+                Assert.That(File.ReadAllText(store.FilePath), Is.EqualTo(_b));
+                Assert.That(save.TryTake(out _, out right), Is.True);
+                Assert.That(save.Delete(right!).Status, Is.EqualTo(SaveDeleteStatus.Deleted));
+                Assert.That(File.Exists(store.FilePath), Is.False);
+                Assert.That(Open(store).Existing, Is.EqualTo(ExistingSave.Missing));
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) { Directory.Delete(dir, recursive: true); }
+            }
+        }
+
+        /// <summary>完了とみなすのは Deleted と Replaced だけ。試していない・失敗・知らない値では、呼び出し側が権限を捨てない。</summary>
+        [Test]
+        public void S19_OnlyDeletedAndReplaced_AreCompleted()
+        {
+            Assert.That((default(SaveDeleteResult).Status, default(SaveDeleteResult).Reason), Is.EqualTo((SaveDeleteStatus.NotAttempted, "")));
+            for (var status = -1; status < 100; status++)
+            {
+                var result = (SaveDeleteResult)Activator.CreateInstance(
+                    typeof(SaveDeleteResult), BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { (SaveDeleteStatus)status, "" }, null)!;
+                Assert.That(result.Completed, Is.EqualTo((SaveDeleteStatus)status is SaveDeleteStatus.Deleted or SaveDeleteStatus.Replaced), $"{status}");
+            }
+        }
+
         [Test]
         public void S13_Misuse_Throws()
         {
@@ -500,6 +732,7 @@ namespace SaveText.Tests
             Assert.Throws<ArgumentException>(() => save.Write(""), "守っている間でも引数の誤りは隠さない");
             Assert.Throws<ArgumentException>(() => save.Write(null!));
             Assert.Throws<ArgumentNullException>(() => save.WriteConfirmed(null!, _mine));
+            Assert.Throws<ArgumentNullException>(() => save.Delete(null!));
 
             static bool Null(string content, out Progress value, out string reason)
             {
@@ -542,6 +775,8 @@ namespace SaveText.Tests
                 "Write-Saved", "Write-Failed", "Write-Blocked", "Write-例外", "Take-true", "Take-false", "Take-例外", "Reload-例外",
                 "Ask-あり", "Ask-なし", "Confirm-Saved", "Confirm-Failed", "Confirm-例外", "Confirm-相手が変わった", "Confirm-読めない",
                 "Confirm-古い券", "Confirm-別の保存先の券", "Cancel", "再起動", "見つけたセーブ",
+                "Delete-Deleted", "Delete-既に無い", "Delete-Replaced", "Delete-Failed", "Delete-例外", "Delete-成立したのに失敗",
+                "Delete-失効した権限", "Delete-別の保存先の権限", "Delete-見つけた印のまま", "Delete-同じ文字列の古い権限",
             })
             {
                 Assert.That(seen.ContainsKey(key), Is.True, $"「{key}」が一度も起きていない");
@@ -568,6 +803,10 @@ namespace SaveText.Tests
             private bool _mine;
             private bool _danger;
             private bool _inHand;
+            private int _deletes;
+            private readonly List<(SaveOwnership Right, string Text)> _rights = new();
+            private readonly SaveOwnership _foreignRight;
+            private int _live = -1; // 有効な権限の番号
             private OverwriteTicket? _ticket;
             private string? _targetText;
             private bool _targetGood;
@@ -577,6 +816,8 @@ namespace SaveText.Tests
                 (_seed, _seen) = (seed, seen);
                 _random = unchecked(((uint)seed + 1) * 2654435761u) | 1u;
                 _foreign = new SnapshotSave<Progress>(new ProbeStore { Content = "壊れている" }, Progress.Decode).AskOverwrite()!;
+                new SnapshotSave<Progress>(new ProbeStore(), Progress.Decode).Write(Progress.Encode(1), out var foreign);
+                _foreignRight = foreign!;
                 SetFile(_outside[Next(_outside.Length)]);
                 _locked = Next(3) == 0;
                 Restart();
@@ -595,7 +836,7 @@ namespace SaveText.Tests
 
             private void Step()
             {
-                switch (Next(16))
+                switch (Next(18))
                 {
                     case 0:
                     case 1:
@@ -649,6 +890,10 @@ namespace SaveText.Tests
                         Mark("Cancel");
                         Log("Cancel");
                         break;
+                    case 14:
+                    case 15:
+                        Delete();
+                        break;
                     default:
                         Confirm();
                         break;
@@ -662,7 +907,8 @@ namespace SaveText.Tests
                 _store.ReadFailure = _locked ? "読めない" : null;
                 Read(first: true);
                 _save = new SnapshotSave<Progress>(_store, Progress.Decode);
-                _ticket = null;
+                (_ticket, _live) = (null, -1);
+                _rights.Clear();
                 Mark("再起動");
                 Log("再起動");
                 Compare();
@@ -700,8 +946,9 @@ namespace SaveText.Tests
 
                 // 自分のセーブでも、前に渡した・書いた後なら読み直す
                 if (!_mine || !_inHand) { Read(first: false); }
-                var ok = _save.TryTake(out var value);
+                var ok = _save.TryTake(out var value, out var right);
                 Equal(ok, Good(_text), "引き継げたか");
+                Grant(right, ok ? _text : null);
                 if (ok)
                 {
                     Equal(Progress.Encode(value.Day), _text!, "引き継いだ中身");
@@ -723,8 +970,68 @@ namespace SaveText.Tests
                     return;
                 }
 
+                // ときどき前と同じ文字列を書く（文字列が同じでも、前の権限では消せない）
+                if (_live >= 0 && Next(4) == 0) { content = _rights[_live].Text; }
                 if (!_mine) { Read(first: false); }
-                Finish("Write", Protected ? SaveWriteStatus.Blocked : null, content, _save.Write(content));
+                var blocked = Protected;
+                Finish("Write", blocked ? SaveWriteStatus.Blocked : null, content, _save.Write(content, out var right), right);
+            }
+
+            /// <summary>成功したときだけ権限が渡り、それだけが有効になる。</summary>
+            private void Grant(SaveOwnership? right, string? text)
+            {
+                Equal(right?.Content ?? "（なし）", text ?? "（なし）", "権限の文字列");
+                if (right == null) { return; }
+                _live = _rights.Count;
+                _rights.Add((right, text!));
+            }
+
+            /// <summary>渡すのは、有効な・失効した・別の保存先の権限のどれか。消えるのは、有効な権限のものが今もあるときだけ。</summary>
+            private void Delete()
+            {
+                var pick = _live >= 0 && Next(3) > 0 ? _live : _rights.Count > 0 && Next(4) > 0 ? Next(_rights.Count) : -1;
+                if (pick != _live || pick < 0)
+                {
+                    var reads = _store.Reads;
+                    var refused = _save.Delete(pick < 0 ? _foreignRight : _rights[pick].Right);
+                    Mark(pick < 0 ? "Delete-別の保存先の権限" : _text == _rights[pick].Text ? "Delete-同じ文字列の古い権限" : "Delete-失効した権限");
+                    Log("Delete 使えない権限");
+                    Equal(refused.Status, pick < 0 ? SaveDeleteStatus.NotAttempted : SaveDeleteStatus.Replaced, "使えない権限の結果");
+                    Equal(_store.Reads, reads, "読まない");
+                    return;
+                }
+
+                var (right, content) = _rights[pick];
+                if (Throwing(read: true, () => _save.Delete(right)))
+                {
+                    Mark("Delete-例外");
+                    Log("Delete 例外");
+                    return;
+                }
+
+                Read(first: false);
+                var match = !_unreadable && _text == content;
+                if (match && Found) { Mark("Delete-見つけた印のまま"); }
+                var lands = match && Next(4) == 0;
+                _store.DeleteLands = lands;
+                _store.DeleteFailure = lands || Next(4) == 0 ? "消せない" : null;
+                var fails = _store.DeleteFailure != null || _store.WriteFailure != null;
+                var expected = _unreadable || (match && fails) ? SaveDeleteStatus.Failed
+                    : match || _text == null ? SaveDeleteStatus.Deleted
+                    : SaveDeleteStatus.Replaced;
+                if (match) { _deletes++; }
+                var result = _save.Delete(right);
+                (_store.DeleteLands, _store.DeleteFailure) = (false, null);
+                Mark(lands ? "Delete-成立したのに失敗" : expected == SaveDeleteStatus.Deleted && !match ? "Delete-既に無い" : "Delete-" + expected);
+                Log("Delete");
+                Equal(result.Status, expected, "削除の結果");
+                Equal(result.Reason.Length == 0, expected == SaveDeleteStatus.Deleted, "削除の理由の有無");
+                if (match && (lands || !fails)) { SetModelFile(null); }
+                if (expected != SaveDeleteStatus.Failed) { _live = -1; }
+                if (expected == SaveDeleteStatus.Replaced) { _mine = false; }
+                if (expected != SaveDeleteStatus.Deleted) { return; }
+                _ticket = null;
+                if (match) { (_text, _mine, _danger, _inHand) = (null, false, false, false); }
             }
 
             private void Confirm()
@@ -736,7 +1043,7 @@ namespace SaveText.Tests
                 {
                     var reads = _store.Reads;
                     Mark(ReferenceEquals(ticket, _foreign) ? "Confirm-別の保存先の券" : "Confirm-古い券");
-                    Finish("Confirm", SaveWriteStatus.Blocked, content, _save.WriteConfirmed(ticket, content));
+                    Finish("Confirm", SaveWriteStatus.Blocked, content, _save.WriteConfirmed(ticket, content, out var none), none);
                     Equal(_store.Reads, reads, "読まない");
                     return;
                 }
@@ -753,11 +1060,11 @@ namespace SaveText.Tests
                 // 消えたセーブを確かめた（相手が null）なら、今も「消えた」のままのときだけ同じ相手
                 var same = !_unreadable && _text == _targetText && Good(_text) == _targetGood && Protected;
                 if (!same) { Mark(_unreadable ? "Confirm-読めない" : "Confirm-相手が変わった"); }
-                Finish("Confirm", same ? null : SaveWriteStatus.Blocked, content, _save.WriteConfirmed(ticket, content));
+                Finish("Confirm", same ? null : SaveWriteStatus.Blocked, content, _save.WriteConfirmed(ticket, content, out var right), right);
             }
 
             /// <summary>expected が null なら、保存領域まで届くはず。</summary>
-            private void Finish(string operation, SaveWriteStatus? expected, string content, SaveWriteResult result)
+            private void Finish(string operation, SaveWriteStatus? expected, string content, SaveWriteResult result, SaveOwnership? right)
             {
                 var status = expected ?? (_store.WriteFailure == null ? SaveWriteStatus.Saved : SaveWriteStatus.Failed);
                 if (status == SaveWriteStatus.Saved)
@@ -769,6 +1076,7 @@ namespace SaveText.Tests
                 Mark(operation + "-" + status);
                 Log(operation);
                 Equal(result.Status, status, "結果");
+                Grant(right, status == SaveWriteStatus.Saved ? content : null);
                 Equal(result.Reason.Length == 0, status == SaveWriteStatus.Saved, "理由の有無");
             }
 
@@ -776,7 +1084,7 @@ namespace SaveText.Tests
             {
                 _store.ReadFailure = _locked ? "読めない" : null;
                 Equal(_store.Content ?? "（なし）", _file ?? "（なし）", "ファイル");
-                Equal(_store.DeleteCalls, 0, "削除");
+                Equal(_store.DeleteCalls, _deletes, "削除");
                 Equal(_save.Content ?? "（なし）", _text ?? "（なし）", "読んだ文字列");
                 Equal(_save.Found, Found, "見つけた印");
                 Equal(_save.IsProtected, Protected, "守っているか");
