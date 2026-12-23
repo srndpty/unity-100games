@@ -23,6 +23,9 @@ namespace Game.Unity
     public sealed class VoxelGame : MonoBehaviour
     {
         internal const string FontFamily = "BIZ UDPGothic";
+        internal const string SaveFile = "chunkfield-save.txt";
+
+        private static ISaveStore storeOverride;
 
         [SerializeField] private VoxelSettings settings;
         [SerializeField] private ChunkView[] chunks;
@@ -47,6 +50,8 @@ namespace Game.Unity
 
         internal VoxelHud Hud => display;
 
+        internal ISaveStore Store { get; private set; }
+
         internal VoxelSettings Settings => settings;
 
         internal ChunkView[] Chunks => chunks;
@@ -56,6 +61,14 @@ namespace Game.Unity
 
         /// <summary>撮影用のカメラ上書き（全景など）。null で通常の一人称。</summary>
         internal (Vector3 Position, Quaternion Rotation)? CameraOverride { get; set; }
+
+        /// <summary>シーンを読み込む前に、最初から使う保存先を決める。テストの後に null で戻す。</summary>
+        internal static void SetStoreForTests(ISaveStore store) => storeOverride = store;
+
+        /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(System.IO.Path.Combine(Application.persistentDataPath, SaveFile), SaveCodec.MaxFileBytes);
 
         public void Configure(VoxelSettings tuning, ChunkView[] views, Camera camera, PanelRenderer renderer,
             AudioSource sound, Material material, LineRenderer box)
@@ -98,9 +111,8 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            var store = new FileSaveStore(
-                System.IO.Path.Combine(Application.persistentDataPath, "chunkfield-save.txt"));
-            flow = new VoxelFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
+            Store = storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            flow = new VoxelFlow(settings.Rules, settings.Flow, Store, settings.FirstSeed);
             flow.Start(InputState.currentTime);
             view.fieldOfView = settings.FieldOfView;
             if (!AudioPolicy.ShouldMute)
@@ -146,9 +158,10 @@ namespace Game.Unity
         }
 
         /// <summary>撮影・テスト用：保存領域とシードを差し替えてタイトルから始める（実時間・人の入力は止める）。</summary>
-        internal void ReinitializeForCaptureOrTests(SaveText.ISaveStore store, int seed)
+        internal void ReinitializeForCaptureOrTests(ISaveStore store, int seed)
         {
             Manual = true;
+            Store = store;
             flow = new VoxelFlow(settings.Rules, settings.Flow, store, seed);
             flow.Start(0);
             shownRun = null;
@@ -167,14 +180,14 @@ namespace Game.Unity
             Render();
         }
 
-        private void ClickItem(int item)
+        private void ClickItem(int version, int item)
         {
             if (!AcceptInput)
             {
                 return;
             }
 
-            flow.Click(InputState.currentTime, flow.ScreenVersion, item);
+            flow.Click(InputState.currentTime, version, item);
         }
 
         private void OnEnable()

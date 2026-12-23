@@ -108,3 +108,14 @@
 .item.cursor { background-color: rgb(140, 200, 96); color: rgb(24, 36, 18); -unity-font-style: bold; }
 .menu-notice { font-size: 16px; color: rgb(255, 220, 130); margin-top: 14px; white-space: normal; }
 .menu-guide { font-size: 13px; color: rgb(196, 216, 170); margin-top: 10px; }
+.save-message {
+    font-size: 14px;
+    color: rgb(255, 220, 130);
+    margin-top: 8px;
+    max-width: 440px;
+    white-space: normal;
+}
+.compact .title { font-size: 34px; }
+.compact .body { margin-top: 10px; margin-bottom: 8px; }
+.compact .item { height: 34px; margin-top: 4px; font-size: 18px; }
+.compact .menu-notice { font-size: 14px; margin-top: 8px; }

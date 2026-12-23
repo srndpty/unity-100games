@@ -20,11 +20,13 @@ namespace Game.Unity
         private readonly Label body;
         private readonly VisualElement items;
         private readonly Label menuNotice;
-        private readonly Action<int> clickItem;
+        private readonly Label saveMessage;
+        private readonly Label menuSaveMessage;
+        private readonly Action<int, int> clickItem;
         private readonly VisualElement[] slots = new VisualElement[BlockTiles.KindCount];
         private string shownKey = string.Empty;
 
-        public VoxelHud(VisualElement root, Action<int> clickItem)
+        public VoxelHud(VisualElement root, Action<int, int> clickItem)
         {
             this.clickItem = clickItem;
             play = root.Q("play");
@@ -39,6 +41,8 @@ namespace Game.Unity
             body = root.Q<Label>("body");
             items = root.Q("items");
             menuNotice = root.Q<Label>("menu-notice");
+            saveMessage = root.Q<Label>("save-message");
+            menuSaveMessage = root.Q<Label>("menu-save-message");
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
             for (var kind = 1; kind <= BlockTiles.KindCount; kind++)
             {
@@ -65,8 +69,10 @@ namespace Game.Unity
                 "|",
                 flow.Screen,
                 flow.Cursor,
-                flow.HasSave,
-                flow.NoticeShown ? flow.Notice : string.Empty,
+                flow.ScreenVersion,
+                flow.SaveFailed,
+                flow.SaveMessage,
+                NoticeOf(flow),
                 run?.Selected,
                 run?.MinedCount,
                 run?.PlacedCount,
@@ -86,8 +92,8 @@ namespace Game.Unity
             {
                 goals.text = string.Join("\n", Texts.GoalLines(run));
                 reticle.EnableInClassList("target", run.TryTarget(out _));
-                notice.text = flow.NoticeShown ? flow.Notice : string.Empty;
-                notice.style.display = notice.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                SetOrHide(notice, NoticeOf(flow));
+                SetOrHide(saveMessage, flow.SaveMessage);
                 for (var kind = 1; kind <= BlockTiles.KindCount; kind++)
                 {
                     slots[kind - 1].EnableInClassList("selected", run.Selected == (BlockKind)kind);
@@ -101,47 +107,61 @@ namespace Game.Unity
 
         private void ShowMenu(VoxelFlow flow)
         {
-            IReadOnlyList<string> menuItems;
             switch (flow.Screen)
             {
                 case FlowScreen.HowTo:
                     title.text = "あそびかた";
                     subtitle.text = Texts.Title;
                     body.text = string.Join("\n\n", Texts.HowTo) + "\n\n" + Texts.KeyGuide;
-                    menuItems = Texts.HowToItems;
                     break;
                 case FlowScreen.Paused:
                     title.text = "一時停止";
                     subtitle.text = Texts.Title;
                     body.text = flow.Run != null ? string.Join("\n", Texts.GoalLines(flow.Run)) : string.Empty;
-                    menuItems = Texts.PauseItems;
                     break;
                 case FlowScreen.Result:
                     title.text = Texts.GoalAchieved;
                     subtitle.text = Texts.Title;
                     body.text = flow.Run != null ? string.Join("\n", Texts.ResultLines(flow.Run)) : string.Empty;
-                    menuItems = Texts.ResultItems;
+                    break;
+                case FlowScreen.Confirm:
+                    title.text = Texts.ConfirmTitle(flow.Confirming);
+                    subtitle.text = Texts.Title;
+                    body.text = flow.ConfirmMessage;
                     break;
                 default:
                     title.text = Texts.Title;
                     subtitle.text = Texts.Subtitle;
                     body.text = Texts.KeyGuide;
-                    menuItems = Texts.TitleItems(flow.HasSave);
                     break;
             }
 
+            // 確認の見出しは長く、保存の知らせが出ている間は行も増えるので、低い画面でも収まる大きさにする。
+            items.parent.EnableInClassList("compact", flow.Screen == FlowScreen.Confirm || flow.SaveMessage.Length > 0);
+            var menuItems = flow.Items;
+            var version = flow.ScreenVersion;
             items.Clear();
             for (var i = 0; i < menuItems.Count; i++)
             {
                 var index = i;
-                var button = new Button(() => clickItem(index)) { text = menuItems[i] };
+                var button = new Button(() => clickItem(version, index)) { text = menuItems[i], focusable = false };
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 items.Add(button);
             }
 
-            menuNotice.text = flow.NoticeShown ? flow.Notice : string.Empty;
-            menuNotice.style.display = menuNotice.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            SetOrHide(menuSaveMessage, flow.Screen == FlowScreen.Confirm ? string.Empty : flow.SaveMessage);
+            SetOrHide(menuNotice, NoticeOf(flow));
+        }
+
+        /// <summary>期限のある案内。保存の知らせと同じ文なら、2 か所に出さない。</summary>
+        private static string NoticeOf(VoxelFlow flow) =>
+            flow.NoticeShown && flow.Notice != flow.SaveMessage ? flow.Notice : string.Empty;
+
+        private static void SetOrHide(Label label, string text)
+        {
+            label.text = text;
+            label.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
     }
 }
