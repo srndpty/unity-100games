@@ -58,17 +58,59 @@ $mutations = @(
     @{ Name = '29 引き継いだ値を持ち続ける'; File = 'SnapshotSave.cs'
         From = "            Stored = null;`n            Found = false;`n            _open"; To = "            Found = false;`n            _open" }
     @{ Name = '30 引き継いでも券が残る'; File = 'SnapshotSave.cs'
-        From = "            Found = false;`n            _open = null;`n            return true;"; To = "            Found = false;`n            return true;" }
+        From = "            Found = false;`n            _open = null;`n            ownership = _owned"; To = "            Found = false;`n            ownership = _owned" }
     @{ Name = '31 引き継ぐ前に読み直さない'; File = 'SnapshotSave.cs'
         From = 'if (!IsOwn || Stored == null) { Reload(); }'; To = 'if (Stored == null) { Reload(); }' }
     @{ Name = '32 渡したセーブを自分のものにしない'; File = 'SnapshotSave.cs'
-        From = "            Found = false;`n            _open = null;`n            return true;"; To = "            _open = null;`n            return true;" }
+        From = "            Found = false;`n            _open = null;`n            ownership = _owned"; To = "            _open = null;`n            ownership = _owned" }
     @{ Name = '33 書けなくても守りを外す'; File = 'SnapshotSave.cs'
         From = '            if (result.Saved)'; To = '            if (result.Status != SaveWriteStatus.Blocked)' }
     @{ Name = '34 復号の null を通す'; File = 'SnapshotSave.cs'
         From = 'if (value == null) { throw'; To = 'if (value == null && content.Length == 0) { throw' }
     @{ Name = '35 確認を開いた時ではなく、次の読み直しで相手を決める'; File = 'SnapshotSave.cs'
         From = "_open = null;`n            Require(content);`n            Reload();"; To = "_open = null;`n            Require(content);`n            Reload();`n            ticket = AskOverwrite() ?? ticket;" }
+    @{ Name = '36 消す前に読み直さない'; File = 'SnapshotSave.cs'
+        From = "Reload();`n            if (Existing == ExistingSave.Unreadable) { return new SaveDeleteResult(SaveDeleteStatus.Failed, ExistingReason); }"; To = 'if (Existing == ExistingSave.Unreadable) { return new SaveDeleteResult(SaveDeleteStatus.Failed, ExistingReason); }' }
+    @{ Name = '37 中身を比べずに消す'; File = 'SnapshotSave.cs'
+        From = 'if (Content != null && !string.Equals(Content, ownership.Content, StringComparison.Ordinal))'; To = 'if (Content != null && Existing != ExistingSave.Valid)' }
+    @{ Name = '38 消せなくても消えたことにする'; File = 'SnapshotSave.cs'
+        From = 'if (!_slot.Delete(out var failure)) { return new SaveDeleteResult(SaveDeleteStatus.Failed, failure); }'; To = '_slot.Delete(out _);' }
+    @{ Name = '39 消さなかった別のセーブを守らない'; File = 'SnapshotSave.cs'
+        From = "                Found = Existing == ExistingSave.Valid;`n"; To = '' }
+    @{ Name = '40 読めないのに消えたことにする'; File = 'SnapshotSave.cs'
+        From = 'if (Existing == ExistingSave.Unreadable) { return new SaveDeleteResult(SaveDeleteStatus.Failed, ExistingReason); }'; To = 'if (Existing == ExistingSave.Unreadable) { return new SaveDeleteResult(SaveDeleteStatus.Deleted, ""); }' }
+    @{ Name = '41 消した後も見つけた印を残す'; File = 'SnapshotSave.cs'
+        From = "                Stored = null;`n                Found = false;`n            }`n`n            _open"; To = "                Stored = null;`n            }`n`n            _open" }
+    @{ Name = '42 消した後も中身を持ち続ける'; File = 'SnapshotSave.cs'
+        From = "failure); }`n                Content = null;`n                Stored = null;"; To = 'failure); }' }
+    @{ Name = '43 別のセーブがあるのに消えたことにする'; File = 'SnapshotSave.cs'
+        From = 'return new SaveDeleteResult(SaveDeleteStatus.Replaced, Found ? FoundReason : ExistingReason);'; To = 'return new SaveDeleteResult(SaveDeleteStatus.Deleted, "");' }
+    @{ Name = '44 別の保存先の権限を受け付ける'; File = 'SnapshotSave.cs'
+        From = 'if (!ReferenceEquals(ownership.Owner, this))'; To = 'if (ownership.Content.Length == 0)' }
+    @{ Name = '45 失効した権限を受け付ける'; File = 'SnapshotSave.cs'
+        From = 'if (!ReferenceEquals(ownership, _owned))'; To = 'if (ownership.Content.Length == 0)' }
+    @{ Name = '46 失効を文字列で判定する'; File = 'SnapshotSave.cs'
+        From = 'if (!ReferenceEquals(ownership, _owned))'; To = 'if (ownership.Content != _owned?.Content)' }
+    @{ Name = '47 保存に失敗すると前の権限を失う'; File = 'SnapshotSave.cs'
+        From = "ownership = null;`n            if (result.Saved)"; To = "ownership = _owned = result.Saved ? _owned : null;`n            if (result.Saved)" }
+    @{ Name = '48 保存に失敗しても権限を渡す'; File = 'SnapshotSave.cs'
+        From = "ownership = null;`n            if (result.Saved)"; To = "ownership = new SaveOwnership(this, content);`n            if (result.Saved)" }
+    @{ Name = '49 保存しても前の権限を失効させない'; File = 'SnapshotSave.cs'
+        From = '                ownership = _owned = new SaveOwnership(this, content);'; To = "                ownership = new SaveOwnership(this, content);`n                _owned ??= ownership;" }
+    @{ Name = '50 引き継いでも前の権限を失効させない'; File = 'SnapshotSave.cs'
+        From = 'ownership = _owned = new SaveOwnership(this, Content!);'; To = "ownership = new SaveOwnership(this, Content!);`n            _owned ??= ownership;" }
+    @{ Name = '51 別のセーブに替わった後も権限を残す'; File = 'SnapshotSave.cs'
+        From = "                _owned = null;`n                return"; To = '                return' }
+    @{ Name = '52 消した後も権限を残す'; File = 'SnapshotSave.cs'
+        From = "            _open = null;`n            _owned = null;"; To = '            _open = null;' }
+    @{ Name = '53 消せなかった権限を失効させる'; File = 'SnapshotSave.cs'
+        From = "Reload();`n            if (Existing == ExistingSave.Unreadable) { return new SaveDeleteResult(SaveDeleteStatus.Failed, ExistingReason); }"; To = "var given = _owned;`n            _owned = null;`n            Reload();`n            if (Existing == ExistingSave.Unreadable) { return new SaveDeleteResult(SaveDeleteStatus.Failed, ExistingReason); }" }
+    @{ Name = '54 失敗以外を全て完了とみなす'; File = 'SnapshotSave.cs'
+        From = 'Completed => Status == SaveDeleteStatus.Deleted || Status == SaveDeleteStatus.Replaced;'; To = 'Completed => Status != SaveDeleteStatus.Failed;' }
+    @{ Name = '55 引き継げなくても権限を渡す'; File = 'SnapshotSave.cs'
+        From = 'if (Stored == null) { return false; }'; To = 'if (Stored == null) { ownership = _owned; return false; }' }
+    @{ Name = '56 消した後も開いた確認を残す'; File = 'SnapshotSave.cs'
+        From = "            _open = null;`n            _owned = null;"; To = '            _owned = null;' }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。

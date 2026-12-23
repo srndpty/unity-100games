@@ -20,6 +20,24 @@ namespace Game.App
         Night,
 
         Result,
+
+        /// <summary>既存のセーブの上書き・保存せずに離れることの確認（初めに選んでいるのは「やめる」）。</summary>
+        Confirm,
+    }
+
+    /// <summary>何を確かめているか。</summary>
+    public enum ConfirmKind
+    {
+        None,
+
+        /// <summary>既存のセーブを上書きして、新しい農場を始める。</summary>
+        StartNew,
+
+        /// <summary>既存のセーブを上書きして、今の農場を保存しタイトルへ戻る。</summary>
+        SaveTitle,
+
+        /// <summary>今の農場を保存せずにタイトルへ戻る。</summary>
+        LeaveTitle,
     }
 
     /// <summary>夜の報告。夜の処理の出来事から作る。</summary>
@@ -55,6 +73,7 @@ namespace Game.App
     /// 入力は意図の列にため、起きた時刻を含む Tick に効かせる（022・056 と同じ時計）。意図を当てはめて画面が変わったら、同じフレームにたまった残りの意図を捨てる。
     /// 時間で進むのは農場の画面の歩きだけ。店・一時停止・夜の報告・フォーカス喪失の間は Tick が止まる（044）。
     /// セーブは毎朝（夜の報告に移るとき）・はじめた日の朝・「セーブしてタイトルへ」で書き、試合が終わったら消す。
+    /// 既存のセーブを守るのは <see cref="SnapshotSave{T}"/>。自動の保存は確認を開かず、守っている間は書かずに <see cref="SaveProblem"/> で知らせる。
     /// </summary>
     public sealed class FarmFlow
     {
@@ -66,22 +85,38 @@ namespace Game.App
 
         public const int PauseResume = 0;
         public const int PauseSaveTitle = 1;
-        public const int PauseCount = 2;
+
+        /// <summary>保存できていないときだけ出る項目（<see cref="PauseItems"/>）。</summary>
+        public const int PauseLeave = 2;
+        public const int PauseCount = 3;
 
         public const int ResultAgain = 0;
         public const int ResultTitle = 1;
         public const int ResultCount = 2;
 
+        public const int ConfirmNo = 0;
+        public const int ConfirmYes = 1;
+        public const int ConfirmCount = 2;
+
+        /// <summary>確認を開いた・閉じた後に、決定・使う・戻るを受け付けない秒数（連打が次の画面へ漏れない）。</summary>
+        public const double ConfirmGuardSeconds = 0.5;
+
         private readonly FarmRules _rules;
-        private readonly ISaveStore _store;
+        private readonly SnapshotSave<FarmState> _save;
         private readonly FlowSettings _settings;
         private readonly Queue<Intent> _intents = new();
         private readonly List<(InputButton Button, int Key)> _held = new();
         private readonly List<FarmCommand> _pending = new();
-        private FarmState? _saved;
 
-        /// <summary>終わった試合のセーブを消せなかった（読み直しても「続きから」に出さず、次に読むときに消し直す）。</summary>
-        private bool _staleSave;
+        /// <summary>今の農場のセーブ（最後に保存した、続きからなら引き継いだもの）を消す権限。一度も保存できていなければ null。</summary>
+        private SaveOwnership? _ownSave;
+
+        /// <summary>消せなかった、終わった試合のセーブを消す権限。消えるまで「続きから」に出さず、次に読むときに消し直す。</summary>
+        private SaveOwnership? _staleSave;
+        private OverwriteTicket? _confirmTicket;
+        private string? _confirmTarget;
+        private FlowScreen _confirmFrom;
+        private double _guardUntil = double.NegativeInfinity;
         private int _nextSeed;
         private double _now = double.NaN;
         private double _origin;
@@ -97,10 +132,10 @@ namespace Game.App
             errors.AddRange(settings.Validate());
             if (errors.Count > 0) { throw new ArgumentException("設定が範囲外です: " + string.Join(" / ", errors)); }
             _rules = FarmRules.Create(config);
-            _store = store ?? throw new ArgumentNullException(nameof(store));
             _settings = settings.Copy();
             _nextSeed = firstSeed;
-            ReadSave();
+            _save = new SnapshotSave<FarmState>(store, Decode);
+            DescribeSave();
         }
 
         public FarmRules Rules => _rules;
@@ -125,7 +160,17 @@ namespace Game.App
         public int Serial { get; private set; }
 
         /// <summary>「続きから」で読めるセーブがある。</summary>
-        public bool CanContinue => _saved != null;
+        public bool CanContinue => _staleSave == null && _save.Existing == ExistingSave.Valid;
+
+        /// <summary>今の農場の最後の保存ができていない理由と、やり直し方。保存できていれば空。</summary>
+        public string SaveProblem { get; private set; } = "";
+
+        /// <summary>一時停止の項目の数。</summary>
+        public int PauseItems => SaveProblem.Length > 0 ? PauseCount : PauseLeave;
+
+        public ConfirmKind Confirming { get; private set; }
+
+        public string ConfirmQuestion { get; private set; } = "";
 
         /// <summary>画面に出す案内（拒否の理由・セーブの失敗など）。空なら出さない。</summary>
         public string Notice { get; private set; } = "";
@@ -197,6 +242,7 @@ namespace Game.App
                     break;
                 }
 
+                if (time < _guardUntil && IsDecision(intent)) { continue; }
                 ApplyOne(intent);
             }
 
@@ -225,6 +271,9 @@ namespace Game.App
             ReleaseAll();
             if (Screen == FlowScreen.Farm) { Pause(); }
         }
+
+        private static bool IsDecision(Intent intent) =>
+            intent.Pressed && intent.Button is InputButton.Confirm or InputButton.Use or InputButton.Cancel;
 
         // ---- 内部：時計 ----
 
@@ -313,11 +362,13 @@ namespace Game.App
                 LastNight = new NightReport(s.Finished ? s.Day : s.Day - 1, sales, grew, matured, rain, s.Finished);
                 Notice = "";
                 NoticeTicks = 0;
-                if (s.Finished) { DeleteSave(); }
-                else { WriteSave(s, "朝のセーブ"); }
                 ReleaseAll();
                 MenuCursor = 0;
                 SetScreen(FlowScreen.Night);
+
+                // 保存領域が例外を投げても夜の報告から進められるよう、画面を替えてから保存する
+                if (s.Finished) { RetireSave(); }
+                else { WriteSave(s, "朝のセーブ"); }
             }
             else if (shop)
             {
@@ -360,13 +411,17 @@ namespace Game.App
                     break;
                 case FlowScreen.Paused:
                     if (intent.Button == InputButton.Cancel) { Resume(); }
-                    else { Menu(intent, PauseCount, ConfirmPause); }
+                    else { Menu(intent, PauseItems, ConfirmPause); }
                     break;
                 case FlowScreen.Night:
                     if (intent.Button is InputButton.Confirm or InputButton.Use) { EndNight(); }
                     break;
                 case FlowScreen.Result:
                     Menu(intent, ResultCount, ConfirmResult);
+                    break;
+                case FlowScreen.Confirm:
+                    if (intent.Button == InputButton.Cancel) { CancelConfirm(); }
+                    else { Menu(intent, ConfirmCount, DecideConfirm); }
                     break;
                 default:
                     throw new InvalidOperationException($"未知の画面 {Screen}");
@@ -484,15 +539,7 @@ namespace Game.App
                     StartNew();
                     break;
                 case TitleContinue:
-                    if (_saved == null)
-                    {
-                        Cues.Reject++;
-                        if (Notice.Length == 0) { SetNotice("続きのセーブがありません"); }
-                        break;
-                    }
-
-                    Cues.Choose++;
-                    Begin(_saved.Clone());
+                    Continue();
                     break;
                 case TitleHowTo:
                     Cues.Choose++;
@@ -515,10 +562,22 @@ namespace Game.App
                 return;
             }
 
+            if (MenuCursor == PauseLeave)
+            {
+                OpenConfirm(ConfirmKind.LeaveTitle);
+                return;
+            }
+
             // 書けなかったら一時停止に留まる（今の農場を捨てない）。理由を出し、やり直すか農場へ戻れる
             if (WriteSave(State!, "セーブ"))
             {
                 ToTitle();
+                return;
+            }
+
+            if (_save.CanAskOverwrite)
+            {
+                OpenConfirm(ConfirmKind.SaveTitle);
                 return;
             }
 
@@ -532,26 +591,199 @@ namespace Game.App
             else { ToTitle(); }
         }
 
+        /// <summary>
+        /// 新しい農場。失うセーブが無ければすぐ始める。読めないセーブがある間も始められるが、保存は保留する（ファイルに触れない）。
+        /// 読めた・壊れた・消えたセーブがあれば確かめる。
+        /// </summary>
         private void StartNew()
         {
-            var seed = _nextSeed;
+            RemoveStale();
 
-            // 再プレイは新しいシード（時刻を読み直さず、起動時の値から試合ごとに進める、010）
-            _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
-            var s = new FarmState(_rules, seed);
-            WriteSave(s, "はじめのセーブ");
-            Begin(s);
+            // 案内した後の変化（復旧・別のセーブ）を見落とさない
+            var existing = _save.Reload();
+            var onlyStale = _staleSave != null && existing == ExistingSave.Valid && !_save.Found && Same(_save.Content, _staleSave.Content);
+            if (existing != ExistingSave.Missing && existing != ExistingSave.Unreadable && !onlyStale)
+            {
+                OpenConfirm(ConfirmKind.StartNew);
+                return;
+            }
+
+            BeginNew(NewFarm(), null);
+            WriteSave(State!, "はじめのセーブ");
         }
 
-        private void Begin(FarmState s)
+        private FarmState NewFarm() => new(_rules, _nextSeed);
+
+        private void BeginNew(FarmState s, SaveOwnership? ownSave)
+        {
+            // 再プレイは新しいシード（時刻を読み直さず、起動時の値から試合ごとに進める、010）
+            _nextSeed = unchecked((_nextSeed * 1103515245) + 12345);
+            Begin(s, ownSave);
+        }
+
+        private void Continue()
+        {
+            if (!RemoveStale())
+            {
+                Cues.Reject++;
+                return;
+            }
+
+            // 見つけたセーブは TryTake が読み直す
+            if (!_save.Found) { _save.Reload(); }
+            if (_save.Existing == ExistingSave.Valid && _save.TryTake(out var s, out var ownSave))
+            {
+                Cues.Choose++;
+                Begin(s, ownSave);
+                return;
+            }
+
+            Cues.Reject++;
+            Notice = "";
+            if (_save.Existing == ExistingSave.Missing) { SetNotice("続きのセーブがありません"); }
+            else { DescribeSave(); }
+        }
+
+        private void Begin(FarmState s, SaveOwnership? ownSave)
         {
             State = s;
             Serial++;
             LastNight = null;
             ShopCursor = 0;
             ShopCount = 1;
+            _ownSave = ownSave;
+            SaveProblem = "";
+            Notice = "";
             ReleaseAll();
             SetScreen(FlowScreen.Farm);
+        }
+
+        // ---- 内部：確認 ----
+
+        /// <summary>確認を開く。相手は、今説明するセーブに固定する。</summary>
+        private void OpenConfirm(ConfirmKind kind)
+        {
+            var overwrites = kind != ConfirmKind.LeaveTitle;
+            _confirmTicket = overwrites ? _save.AskOverwrite() : null;
+            _confirmTarget = overwrites ? _save.Content : null;
+            _confirmFrom = Screen;
+            Confirming = kind;
+            ConfirmQuestion = Question(kind);
+            MenuCursor = ConfirmNo;
+            _guardUntil = _now + ConfirmGuardSeconds;
+            SetScreen(FlowScreen.Confirm);
+        }
+
+        private string Question(ConfirmKind kind)
+        {
+            if (kind == ConfirmKind.LeaveTitle)
+            {
+                return _ownSave == null
+                    ? "この農場は一度もセーブできていません。タイトルへ戻ると失われます。"
+                    : "最後にセーブした後の進行は、タイトルへ戻ると失われます。";
+            }
+
+            var what = _save.Existing switch
+            {
+                ExistingSave.Valid => _save.Stored == null ? "既存のセーブがあります。" : $"{_save.Stored.Day} 日目（所持金 {_save.Stored.Money} G）のセーブがあります。",
+                ExistingSave.Vanished => "読めなかったセーブが見つからなくなりました。戻ってくるかもしれません。",
+                _ => $"既存のセーブを読めません：{_save.ExistingReason}",
+            };
+            return what + (kind == ConfirmKind.StartNew ? "\n新しい農場のセーブで置き換えます。" : "\n今の農場のセーブで置き換えます。") + "元には戻せません。";
+        }
+
+        private FlowScreen CloseConfirm()
+        {
+            Confirming = ConfirmKind.None;
+            ConfirmQuestion = "";
+            _confirmTicket = null;
+            _confirmTarget = null;
+            _guardUntil = _now + ConfirmGuardSeconds;
+            return _confirmFrom;
+        }
+
+        private void CancelConfirm()
+        {
+            Cues.Choose++;
+            _save.CancelOverwrite();
+            var kind = Confirming;
+            Back(CloseConfirm(), kind);
+        }
+
+        private void Back(FlowScreen from, ConfirmKind kind)
+        {
+            if (from == FlowScreen.Title)
+            {
+                ToTitle();
+                return;
+            }
+
+            MenuCursor = kind == ConfirmKind.LeaveTitle ? PauseLeave : kind == ConfirmKind.SaveTitle ? PauseSaveTitle : ResultAgain;
+            SetScreen(from);
+        }
+
+        private void DecideConfirm()
+        {
+            if (MenuCursor == ConfirmNo)
+            {
+                CancelConfirm();
+                return;
+            }
+
+            Cues.Choose++;
+            var (kind, ticket, target) = (Confirming, _confirmTicket, _confirmTarget);
+            var from = CloseConfirm();
+            if (kind == ConfirmKind.LeaveTitle)
+            {
+                ToTitle();
+                return;
+            }
+
+            var s = kind == ConfirmKind.StartNew ? NewFarm() : State!;
+            var content = FarmSaveCodec.Encode(s);
+            SaveOwnership? saved;
+            string reason;
+            try { saved = Overwrite(ticket, target, content, out reason); }
+            catch
+            {
+                // 相手を忘れた確認の画面を残さない
+                Back(from, kind);
+                throw;
+            }
+
+            if (saved != null)
+            {
+                Saved(saved);
+                if (kind == ConfirmKind.StartNew) { BeginNew(s, saved); }
+                else { ToTitle(); }
+                return;
+            }
+
+            // 許可はこの 1 回だけ。始めず・離れずに、元の画面で理由を出す
+            Cues.Reject++;
+            Back(from, kind);
+            if (kind == ConfirmKind.SaveTitle)
+            {
+                SetSaveProblem($"セーブを置き換えませんでした：{reason}");
+                return;
+            }
+
+            SetNotice($"セーブを置き換えられないので、始めませんでした：{reason}" + (Notice.Length > 0 ? "\n" + Notice : ""));
+        }
+
+        /// <summary>確かめた相手と同じときだけ、1 回書く。書けなければ null。</summary>
+        private SaveOwnership? Overwrite(OverwriteTicket? ticket, string? target, string content, out string reason)
+        {
+            // 起動から読めているセーブには券が無いので、同じ相手かをここで比べる
+            if (ticket == null && (_save.Reload() != ExistingSave.Valid || !Same(_save.Content, target)))
+            {
+                reason = "確かめている間に、既存のセーブが変わりました";
+                return null;
+            }
+
+            var result = ticket != null ? _save.WriteConfirmed(ticket, content, out var ownership) : _save.Write(content, out ownership);
+            reason = result.Reason;
+            return ownership;
         }
 
         private void EndNight()
@@ -590,10 +822,21 @@ namespace Game.App
             LastNight = null;
             MenuCursor = TitleStart;
             ReleaseAll();
-            var notice = Notice;
-            ReadSave();
-            if (notice.Length > 0 && Notice.Length == 0) { Notice = notice; }
+            _ownSave = null;
+            SaveProblem = "";
+            Notice = "";
+
+            // 保存領域が例外を投げても、農場のない一時停止・結果や、相手を忘れた確認の画面を残さない
             SetScreen(FlowScreen.Title);
+            try
+            {
+                if (RemoveStale()) { _save.Reload(); }
+            }
+            finally
+            {
+                if (_staleSave == null) { DescribeSave(); }
+                else if (Notice.Length == 0) { SetNotice("終わった試合のセーブを消し終えていません（次に始める・続けるときにやり直します）"); }
+            }
         }
 
         private void ReleaseAll()
@@ -618,60 +861,93 @@ namespace Game.App
 
         // ---- 内部：セーブ ----
 
-        private void ReadSave()
+        private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.Ordinal);
+
+        private bool Decode(string content, out FarmState value, out string reason)
         {
-            _saved = null;
-            if (_staleSave)
-            {
-                // 終わった試合のセーブを消せていない。消し直せるまで「続きから」に出さない
-                if (!_store.TryDelete(out var deleteFailure))
-                {
-                    SetNotice($"終わった試合のセーブを消せません：{deleteFailure}");
-                    return;
-                }
+            var ok = FarmSaveCodec.TryDecode(_rules, content, out var s, out var error);
+            value = s!;
+            reason = error?.ToString() ?? "";
+            return ok;
+        }
 
-                _staleSave = false;
-            }
-
-            switch (_store.TryRead(out var text, out var failure))
+        /// <summary>最後に読んだ結果をタイトルの案内にする（読み直さない）。</summary>
+        private void DescribeSave()
+        {
+            switch (_save.Existing)
             {
-                case SaveReadStatus.Missing:
-                    return;
-                case SaveReadStatus.Failed:
-                    SetNotice($"セーブを読めません：{failure}");
-                    return;
+                case ExistingSave.Unreadable:
+                    SetNotice($"セーブを読めません：{_save.ExistingReason}\n「続きから」で読み直せます");
+                    break;
+                case ExistingSave.Rejected:
+                    SetNotice($"セーブを読めません：{_save.ExistingReason}");
+                    break;
+                case ExistingSave.Vanished:
+                    SetNotice(_save.ExistingReason);
+                    break;
+                case ExistingSave.Valid when _save.Found:
+                    SetNotice($"セーブが見つかりました（{_save.Stored!.Day} 日目）。「続きから」で遊べます");
+                    break;
                 default:
-                    if (FarmSaveCodec.TryDecode(_rules, text, out var s, out var error))
-                    {
-                        _saved = s;
-                        return;
-                    }
-
-                    SetNotice($"セーブを読めません：{error}");
-                    return;
+                    break;
             }
         }
 
-        /// <summary>セーブを書く。書けたら true。書けなければ理由を案内に出して false（呼び出し側は今の状態を捨てない）。</summary>
+        /// <summary>確かめずにセーブを書く。書けたら true。書けなければ理由を出して false（呼び出し側は今の状態を捨てない）。</summary>
         private bool WriteSave(FarmState s, string what)
         {
-            if (_store.TryWrite(FarmSaveCodec.Encode(s), out var failure))
+            // 消せずに残した前の試合のセーブが、読めなかった間に「別のセーブ」扱いになっていれば、先に片付ける
+            if (_save.IsProtected) { RemoveStale(); }
+            var content = FarmSaveCodec.Encode(s);
+            SaveProblem = $"{what}を終えられませんでした"; // 例外で抜けたときに「保存できた」と見せない
+            var result = _save.Write(content, out var ownership);
+            if (ownership != null)
             {
-                _saved = s.Clone();
-                _staleSave = false;
+                Saved(ownership);
                 return true;
             }
 
-            SetNotice($"{what}に失敗しました：{failure}");
+            SetSaveProblem(result.Status == SaveWriteStatus.Blocked
+                ? $"セーブを保留しています：{result.Reason}（一時停止の「セーブしてタイトルへ」でやり直せます）"
+                : $"{what}に失敗しました：{result.Reason}");
             return false;
         }
 
-        private void DeleteSave()
+        private void Saved(SaveOwnership ownership)
         {
-            _saved = null;
-            if (_store.TryDelete(out var failure)) { return; }
-            _staleSave = true;
-            SetNotice($"セーブを消せませんでした：{failure}");
+            _ownSave = ownership;
+            _staleSave = null;
+            SaveProblem = "";
+        }
+
+        private void SetSaveProblem(string text)
+        {
+            SaveProblem = text;
+            SetNotice(text);
+        }
+
+        /// <summary>終わった試合のセーブを消す。今の農場のセーブを消す権限を持っていなければ、保存先に何があっても消さない。</summary>
+        private void RetireSave()
+        {
+            SaveProblem = "";
+            if (_ownSave != null) { _staleSave = _ownSave; }
+            _ownSave = null;
+            RemoveStale();
+        }
+
+        /// <summary>終わった試合のセーブが残っていれば消す。別のセーブに替わっていれば消さずに忘れる。残っているかもしれなければ false。</summary>
+        private bool RemoveStale()
+        {
+            if (_staleSave == null) { return true; }
+            var result = _save.Delete(_staleSave);
+            if (result.Completed)
+            {
+                _staleSave = null;
+                return true;
+            }
+
+            SetNotice($"終わった試合のセーブを消せません：{result.Reason}");
+            return false;
         }
     }
 }

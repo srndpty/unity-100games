@@ -43,7 +43,7 @@
 | `Rejected`・`Vanished` | 復号を拒否した・読めなかった後に消えた | 読み直して断る | 確かめられる |
 | `Unreadable` | I/O の失敗か例外 | 読み直して断る | null（後で読めるかもしれない） |
 
-- 作ると同時に 1 回読むので、`Unread` にはならない。削除の口は持たない。
+- 作ると同時に 1 回読むので、`Unread` にはならない。
 - **`Write` は必要なら自分で読み直す。** 作品が判定を書き忘れても、守っているセーブには書かず `Blocked` を返す。読み直して守るものが無くなっていれば書く。
 - **`Reload` は書き込み・削除をしない。** 今の進行も、開いている確認の相手も変えない。
 - 確認をやめる・書けない・読み直してまた読めた、では `Found` は true のまま。
@@ -73,6 +73,50 @@ _save.CancelOverwrite();                              // 「やめる」
 - 使い終えた・やめた・開き直す前の・別の `SnapshotSave` の券では、保存領域を読みも書きもせず `Blocked` を返す。
 - 中身だけが違う壊れたセーブどうしも、文字列で見分ける。
 - `AskOverwrite` は読み直さない。画面で説明する `Existing`・`ExistingReason`・`Stored` と同じ時点のものが相手になるよう、続けて呼ぶ。
+
+### 終わった進行のセーブを消す
+
+消すには権限（`SaveOwnership`）が要る。権限は、保存・引き継ぎに**成功したとき**の `out` でだけ受け取れる。
+
+| 呼び出し | 権限 |
+|---|---|
+| `Write(content, out ownership)`・`WriteConfirmed(ticket, content, out ownership)` が Saved | 書いたセーブの権限 |
+| `TryTake(out value, out ownership)` が true | 引き継いだセーブの権限 |
+| 上の 3 つが失敗・`Reload`・起動時に読めた・`Found` | 渡さない（null）。前の権限はそのまま |
+
+- 有効なのは最後に渡した 1 つだけ。次の保存・引き継ぎが成功するか、削除が完了すると失効する。`out` のない `Write` などで成功しても失効する。書いた文字列が同じでも、前の権限では消せない。
+- `Delete(ownership)` は直前に必ず読み直し、保存先が `ownership.Content` と 1 文字も違わないときだけ消す。
+
+| `SaveDeleteResult.Status` | 起きたこと | `Completed` |
+|---|---|---|
+| `Deleted` | 消した、または既に無かった。券と `Content` は残さない | true |
+| `Replaced` | 権限のセーブは残っていない。別のセーブ・壊れたセーブがある（読めれば `Found` として守る）、または権限が失効している（読みもしない） | true |
+| `Failed` | 読めない・消せない。残っているかもしれない。同じ権限で呼び直せる（例外のときも） | false |
+| `NotAttempted` | 別の `SnapshotSave` の権限。何も読まず消していない | false |
+
+- **権限を捨ててよいのは `Completed` のときだけ。** `Failed` 以外、のように判定しない。
+- 前からあったセーブを消したいなら、先に `TryTake` で引き継ぐ。採用せずに消す口はない。
+- 失敗と返ったのに実際は消えていた場合は、次の `Delete` か `Reload` で無いと分かる。
+- 比べてから消すまでの間の差し替えは防げない（単一ライターの前提）。外から全く同じ文字列に書き直されたセーブは、見分けずに消す。
+- 消せなかった権限を持っておくこと、消えるまで「続きから」に出さないことは、作品が行う。
+
+```csharp
+// 保存・引き継ぎで受け取った権限を _own に、新しい進行を始めたら _own = null
+void OnFinished()
+{
+    _stale = _own ?? _stale;                  // 1 度も保存できていなければ、消すものは無い
+    _own = null;
+    RetryDelete();                            // タイトルへ戻るとき・続きから・はじめからでも、先に呼ぶ
+}
+
+void RetryDelete()
+{
+    if (_stale == null) { return; }
+    var result = _save.Delete(_stale);
+    if (result.Completed) { _stale = null; }
+    else { ShowCannotDelete(result.Reason); }
+}
+```
 
 ### 値の持ち主
 
@@ -211,7 +255,7 @@ void OnNo() => _save.CancelOverwrite();
 - 自動保存は `Write` だけを呼び、`Blocked` なら画面を遮らずに保留を知らせる。
 - 確認の画面が出ている間の保存の要求は、作品が断る（相手は替わらないが、守るものが無くなっていれば書けてしまう）。
 - 未保存の印と中身は作品が一緒に持つ。未保存のままタイトルへ戻るときは、再試行・破棄・取り消しを選ばせる。
-- 実際の作品は 070 の `BuildFlow`（手動だけ）と 095 の `OrbitFlow`（自動と手動）。`SaveSlot` を直接使う場合の手順は [SnapshotUsageTests.cs](Tests/SnapshotUsageTests.cs) に残してある。
+- 実際の作品は 070 の `BuildFlow`（手動だけ）、095 の `OrbitFlow`（自動と手動）、061 の `FarmFlow`（毎朝の自動保存と、終わったときの削除）。`SaveSlot` を直接使う場合の手順は [SnapshotUsageTests.cs](Tests/SnapshotUsageTests.cs) に残してある。
 
 ## テスト
 

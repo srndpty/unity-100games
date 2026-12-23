@@ -49,12 +49,17 @@ namespace Game.Unity
         private readonly Label _shopInfo;
         private readonly VisualElement _pause;
         private readonly Row[] _pauseRows = new Row[FarmFlow.PauseCount];
+        private readonly Label _pauseProblem;
+        private readonly VisualElement _confirm;
+        private readonly Label _confirmQuestion;
+        private readonly Row[] _confirmRows = new Row[FarmFlow.ConfirmCount];
         private readonly VisualElement _night;
         private readonly Label _nightTitle;
         private readonly Label _nightBody;
         private readonly VisualElement _result;
         private readonly Label _outcome;
         private readonly Label _detail;
+        private readonly Label _resultNotice;
         private readonly Row[] _resultRows = new Row[FarmFlow.ResultCount];
 
         public HidamariHud(VisualElement root, Font? font)
@@ -138,9 +143,16 @@ namespace Game.Unity
             _bottom.Add(line2);
             _target = Text("target", 26, Accent);
             _target.style.flexGrow = 1;
+            _target.style.flexShrink = 0;
             line2.Add(_target);
             _notice = Text("notice", 26, Alert);
             _notice.style.unityTextAlign = TextAnchor.MiddleRight;
+
+            // 長い理由は 1 行に切り詰める（全文は一時停止の画面に出す）
+            _notice.style.maxWidth = 1240;
+            _notice.style.whiteSpace = WhiteSpace.NoWrap;
+            _notice.style.overflow = Overflow.Hidden;
+            _notice.style.textOverflow = TextOverflow.Ellipsis;
             line2.Add(_notice);
             _hint = Text("hint", 22, Muted);
             _bottom.Add(_hint);
@@ -261,10 +273,30 @@ namespace Game.Unity
                 pauseBox.Add(_pauseRows[i].Root);
             }
 
+            _pauseProblem = Text("pause-problem", 24, Alert);
+            _pauseProblem.style.marginTop = 8;
+            _pauseProblem.style.whiteSpace = WhiteSpace.Normal;
+            pauseBox.Add(_pauseProblem);
             var pauseHint = Text("pause-hint", 22, Muted);
             pauseHint.text = "押していた移動キーは押し直してください";
             pauseHint.style.marginTop = 8;
             pauseBox.Add(pauseHint);
+
+            // 上書き・保存せずに離れることの確認
+            _confirm = Overlay("confirm");
+            root.Add(_confirm);
+            var confirmBox = Window("confirm-box");
+            confirmBox.style.width = 1000;
+            _confirm.Add(confirmBox);
+            _confirmQuestion = Text("confirm-question", 28, Light);
+            _confirmQuestion.style.whiteSpace = WhiteSpace.Normal;
+            _confirmQuestion.style.marginBottom = 16;
+            confirmBox.Add(_confirmQuestion);
+            for (var i = 0; i < _confirmRows.Length; i++)
+            {
+                _confirmRows[i] = new Row("confirm-row-" + i, 32);
+                confirmBox.Add(_confirmRows[i].Root);
+            }
 
             // 夜の報告
             _night = Overlay("night");
@@ -293,6 +325,10 @@ namespace Game.Unity
             _detail.style.whiteSpace = WhiteSpace.Normal;
             _detail.style.marginBottom = 16;
             resultBox.Add(_detail);
+            _resultNotice = Text("result-notice", 24, Alert);
+            _resultNotice.style.whiteSpace = WhiteSpace.Normal;
+            _resultNotice.style.marginBottom = 12;
+            resultBox.Add(_resultNotice);
             for (var i = 0; i < _resultRows.Length; i++)
             {
                 _resultRows[i] = new Row("result-row-" + i, 32);
@@ -310,11 +346,12 @@ namespace Game.Unity
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var screen = flow.Screen;
             var s = flow.State;
-            var inGame = s != null && screen is FlowScreen.Farm or FlowScreen.Shop or FlowScreen.Paused or FlowScreen.Night or FlowScreen.Result;
+            var inGame = s != null && screen is FlowScreen.Farm or FlowScreen.Shop or FlowScreen.Paused or FlowScreen.Night or FlowScreen.Result or FlowScreen.Confirm;
             Show(_title, screen == FlowScreen.Title);
             Show(_howTo, screen == FlowScreen.HowTo);
             Show(_shop, screen == FlowScreen.Shop);
             Show(_pause, screen == FlowScreen.Paused);
+            Show(_confirm, screen == FlowScreen.Confirm);
             Show(_night, screen == FlowScreen.Night);
             Show(_result, screen == FlowScreen.Result);
             Show(_top, inGame);
@@ -334,6 +371,23 @@ namespace Game.Unity
             {
                 _pauseRows[FarmFlow.PauseResume].Set("再開", flow.MenuCursor == FarmFlow.PauseResume, true);
                 _pauseRows[FarmFlow.PauseSaveTitle].Set("セーブしてタイトルへ", flow.MenuCursor == FarmFlow.PauseSaveTitle, true);
+                _pauseRows[FarmFlow.PauseLeave].Set("セーブせずにタイトルへ", flow.MenuCursor == FarmFlow.PauseLeave, true);
+                Show(_pauseRows[FarmFlow.PauseLeave].Root, flow.PauseItems > FarmFlow.PauseLeave);
+                _pauseProblem.text = flow.SaveProblem;
+                Show(_pauseProblem, flow.SaveProblem.Length > 0);
+            }
+
+            if (screen == FlowScreen.Confirm)
+            {
+                _confirmQuestion.text = flow.ConfirmQuestion;
+                _confirmRows[FarmFlow.ConfirmNo].Set("やめる", flow.MenuCursor == FarmFlow.ConfirmNo, true);
+                var yes = flow.Confirming switch
+                {
+                    ConfirmKind.StartNew => "置き換えて、はじめから",
+                    ConfirmKind.SaveTitle => "置き換えて、タイトルへ",
+                    _ => "セーブせずにタイトルへ",
+                };
+                _confirmRows[FarmFlow.ConfirmYes].Set(yes, flow.MenuCursor == FarmFlow.ConfirmYes, true);
             }
 
             if (!inGame) { return; }
@@ -376,7 +430,7 @@ namespace Game.Unity
             _bag.text = bag.ToString();
             _target.text = TargetText(s);
             _notice.text = flow.Notice;
-            _hint.text = "WASD・矢印：歩く ／ Space・J：使う ／ 1・2・3：道具 ／ Q・E：種 ／ Esc：一時停止";
+            _hint.text = "WASD・矢印：歩く ／ Space・J：使う ／ 1・2・3：道具 ／ Q・E：種 ／ Esc：一時停止" + (flow.SaveProblem.Length > 0 ? "　※ セーブできていません" : "");
         }
 
         private static string Tool(bool selected, string label) => selected ? $"［{label}］" : label;
@@ -442,7 +496,7 @@ namespace Game.Unity
             {
                 b.Append(n.RainTomorrow ? "朝は雨。耕した土に水が入った\n" : "朝は晴れ\n");
                 if (flow.Notice.Length > 0) { b.Append(flow.Notice).Append('\n'); }
-                b.Append("\nEnter・Space で ").Append(s.Day).Append(" 日目の朝へ（セーブしました）");
+                b.Append("\nEnter・Space で ").Append(s.Day).Append(" 日目の朝へ").Append(flow.SaveProblem.Length > 0 ? "（セーブできていません）" : "（セーブしました）");
             }
 
             _nightBody.text = b.ToString();
@@ -462,6 +516,8 @@ namespace Game.Unity
             }
 
             _detail.text = b.ToString();
+            _resultNotice.text = flow.Notice;
+            Show(_resultNotice, flow.Notice.Length > 0);
             _resultRows[FarmFlow.ResultAgain].Set("もう一度（新しい天気）", flow.MenuCursor == FarmFlow.ResultAgain, true);
             _resultRows[FarmFlow.ResultTitle].Set("タイトルへ", flow.MenuCursor == FarmFlow.ResultTitle, true);
         }

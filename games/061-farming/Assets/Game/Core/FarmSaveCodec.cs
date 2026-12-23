@@ -15,6 +15,11 @@ namespace Game.Core
         public const string Kind = "farm-061";
         public const int Version = 2;
 
+        /// <summary>
+        /// セーブファイルの大きさの上限（バイト）。検証を通る設定で最も長いセーブを、読める中で最も大きい書き方（CRLF・UTF-32・BOM）にしても収まる。
+        /// </summary>
+        public const int MaxFileBytes = 8 * 1024;
+
         /// <summary>読み込む Tick の上限（60 Tick/秒で 500 年余り。以後の Step で桁あふれしない）。</summary>
         public const long MaxTick = 1_000_000_000_000L;
 

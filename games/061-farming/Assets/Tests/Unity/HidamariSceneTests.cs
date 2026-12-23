@@ -440,6 +440,188 @@ namespace Game.Unity.Tests
             Assert.That(Flow.State!.PlotAt(8, 2).Watered, Is.False);
         }
 
+        /// <summary>シーンの試合と同じ規則で作った、2 日目の朝のセーブ。</summary>
+        private string MorningSave()
+        {
+            var store = new MemorySaveStore();
+            var flow = new FarmFlow(_settings.ToConfig(), store, 77, _settings.ToFlowSettings());
+            var pilot = new Autopilot();
+            for (var i = 0; i < 20_000 && flow.Screen != FlowScreen.Night; i++)
+            {
+                pilot.Drive(flow);
+                flow.StepTicks(1);
+            }
+
+            Assert.That(flow.State!.Day, Is.EqualTo(2));
+            return store.Content!;
+        }
+
+        private const string LongReason = "The process cannot access the file 'C:\\Users\\someone\\AppData\\LocalLow\\Games100\\061 Farming\\とても長い名前のフォルダ\\hidamari-save.txt' because it is being used by another process. 別のプロセスがファイルを使っているため、このファイルを開けません。しばらく待ってからもう一度試してください。";
+
+        private void AssertInside(string name, string container)
+        {
+            var inner = Hud.Q(name).worldBound;
+            var outer = Hud.Q(container).worldBound;
+            Assert.That(inner.width > 1f && inner.height > 1f, Is.True, $"{name} が潰れている {inner}");
+            Assert.That(
+                inner.xMin >= outer.xMin - 1f && inner.xMax <= outer.xMax + 1f && inner.yMin >= outer.yMin - 1f && inner.yMax <= outer.yMax + 1f,
+                Is.True,
+                $"{name} {inner} が {container} {outer} からはみ出す");
+        }
+
+        [UnityTest]
+        public IEnumerator 既存のセーブがあるとはじめからは確かめて長押しと連打では上書きしない()
+        {
+            var save = MorningSave();
+            _store.Content = save;
+            yield return LoadScene();
+            _keyboard.Hold(Key.Enter);
+            yield return Ticks(1);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return Ticks(60);
+            Assert.That((Flow.Screen, Flow.MenuCursor), Is.EqualTo((FlowScreen.Confirm, FarmFlow.ConfirmNo)), "押したままでは決まらない");
+            _keyboard.Hold();
+            yield return null;
+            Assert.That(Visible("confirm") && !Visible("title"), Is.True);
+            StringAssert.Contains("2 日目", Text("confirm-question"));
+            Assert.That((Text("confirm-row-0-cursor"), Text("confirm-row-0-label"), Text("confirm-row-1-label")), Is.EqualTo(("▶", "やめる", "置き換えて、はじめから")));
+            for (var i = 0; i < 10; i++) { yield return Press(i % 2 == 0 ? Key.Space : Key.Enter); }
+            Assert.That((Flow.State, _store.Content), Is.EqualTo(((FarmState?)null, save)));
+
+            // 同じフレームに押しても、確認の先へ進まない
+            while (Flow.Screen != FlowScreen.Title) { yield return Press(Key.Escape); }
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold(Key.Enter, Key.DownArrow);
+            _keyboard.Hold(Key.Enter, Key.DownArrow, Key.Space);
+            yield return Ticks(1);
+            _keyboard.Hold();
+            yield return null;
+            Assert.That((Flow.Screen, Flow.MenuCursor, _store.Content), Is.EqualTo((FlowScreen.Confirm, FarmFlow.ConfirmNo, save)));
+
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Farm));
+            Assert.That(Visible("confirm"), Is.False);
+            Assert.That(_store.Content, Is.Not.EqualTo(save));
+        }
+
+        /// <summary>製品と同じ時計で進める。確認を閉じた直後の Esc で農場へ戻らない。</summary>
+        [UnityTest]
+        public IEnumerator 実時間でも確認を閉じた直後の操作は次の画面で効かない()
+        {
+            _store.Content = MorningSave();
+            yield return LoadScene();
+            Time.timeScale = 1f;
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return _keyboard.Tap(Key.Escape);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Confirm), "開いた直後");
+            yield return new WaitForSecondsRealtime((float)FarmFlow.ConfirmGuardSeconds + 0.1f);
+            yield return _keyboard.Tap(Key.Escape);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title), "閉じた直後");
+        }
+
+        [UnityTest]
+        public IEnumerator 保存できない理由は長くても画面に収まり成功したら消える()
+        {
+            var save = MorningSave();
+            _store.Content = save;
+            _store.ReadFailure = LongReason;
+            yield return LoadScene();
+            yield return null;
+            StringAssert.Contains(LongReason, Text("title-notice"));
+            AssertInside("title-notice", "title");
+            AssertInside("title-hint", "title");
+
+            yield return StartFarm();
+            yield return null;
+            AssertInside("notice", "bottom");
+            AssertInside("hint", "bottom");
+            Assert.That(Hud.Q("notice").worldBound.xMin, Is.GreaterThanOrEqualTo(Hud.Q("target").worldBound.xMax - 1f), "対象の説明に重ならない");
+            StringAssert.Contains("セーブできていません", Text("hint"));
+
+            yield return GoFace(DayScheduler.Wake.X, DayScheduler.Wake.Y, Dir.Up);
+            yield return Press(Key.Space);
+            yield return null;
+            StringAssert.Contains("（セーブできていません）", Text("night-body"));
+            AssertInside("night-body", "night-box");
+            AssertInside("night-box", "night");
+            yield return Press(Key.Enter);
+
+            yield return Press(Key.Escape);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            StringAssert.Contains(LongReason, Text("pause-problem"));
+            foreach (var name in new[] { "pause-problem", "pause-hint", "pause-row-0", "pause-row-1", "pause-row-2" }) { AssertInside(name, "pause-menu"); }
+            AssertInside("pause-menu", "pause");
+            Assert.That(Text("pause-row-2-label"), Is.EqualTo("セーブせずにタイトルへ"));
+
+            // 壊れたセーブの長い理由（確認の画面）
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Text("confirm-row-1-label"), Is.EqualTo("セーブせずにタイトルへ"));
+            foreach (var name in new[] { "confirm-question", "confirm-row-0", "confirm-row-1" }) { AssertInside(name, "confirm-box"); }
+            yield return Press(Key.Escape);
+
+            // 読めるようになったので、確かめて置き換える。失敗の案内はどこにも残らない
+            _store.ReadFailure = null;
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Text("confirm-row-1-label"), Is.EqualTo("置き換えて、タイトルへ"));
+            Assert.That(_store.Content, Is.EqualTo(save));
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That((Flow.Screen, Text("title-notice")), Is.EqualTo((FlowScreen.Title, "")));
+            Assert.That(_store.Content, Is.Not.EqualTo(save));
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return Press(Key.Escape);
+            Assert.That(Visible("pause-row-2") || Visible("pause-problem"), Is.False, "保存できていれば出ない");
+        }
+
+        [UnityTest]
+        public IEnumerator 終わった試合のセーブを消せないと結果に理由を出しタイトルで消し直す()
+        {
+            yield return RunPilot(new Autopilot(), () => Flow.Screen == FlowScreen.Farm && Flow.State!.Day == 7);
+            _store.WriteFailure = LongReason;
+            yield return RunPilot(new Autopilot(), () => Flow.Screen == FlowScreen.Result);
+            yield return null;
+            Assert.That(Visible("result-notice"), Is.True);
+            StringAssert.Contains(LongReason, Text("result-notice"));
+            foreach (var name in new[] { "result-notice", "result-row-0", "result-row-1" }) { AssertInside(name, "result-box"); }
+            AssertInside("result-box", "result");
+            _store.WriteFailure = null;
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That((Flow.Screen, Flow.CanContinue, _store.Content, Text("title-notice")), Is.EqualTo((FlowScreen.Title, false, (string?)null, "")));
+        }
+
+        /// <summary>差し替えがなくても、バッチ実行では本物の保存先を使わない。最初の読み込みから一時領域。</summary>
+        [UnityTest]
+        public IEnumerator 差し替えのない起動は一時領域のセーブだけを使う()
+        {
+            HidamariGame.SetOverridesForTests(3, _settings, null);
+            if (!Application.isBatchMode)
+            {
+                Assert.Ignore("GUI のエディタでは本物の保存先になるので、読み込まない");
+            }
+
+            yield return LoadScene();
+            var path = ((FileSaveStore)_game.Store).FilePath;
+            StringAssert.StartsWith(System.IO.Path.GetFullPath(Application.temporaryCachePath), path);
+            Assert.That(path, Does.Not.StartWith(System.IO.Path.GetFullPath(Application.persistentDataPath)));
+            _game.Store.TryDelete(out _);
+        }
+
         [UnityTest]
         public IEnumerator タイトルの終了で終了の処理を呼ぶ()
         {
