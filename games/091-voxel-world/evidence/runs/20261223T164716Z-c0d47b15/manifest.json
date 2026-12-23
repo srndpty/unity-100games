@@ -2,9 +2,9 @@
     "Product": "Chunkfield",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "d87bf7b36ad1499a91695ba12e3b45d9",
+    "BuildGuid": "9581c447139345ae87cf42df9d1f14be",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-15T16:40:29.4040746Z",
+    "CapturedAtUtc": "2026-12-23T16:47:15.6179592Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -46,12 +46,12 @@
     "Shots": [
         {
             "File": "00-title.jpg",
-            "Sha256": "4cfc849c5eb5f93bcb24d1a2a6e2df76ae17ad006f4e043c80a8075af25597ec",
+            "Sha256": "0cb40e4e560f2ad24ba11ba4f174382fa5a4dd1585c783da3183c9b55c57c09a",
             "Note": "タイトル（世界の全景）"
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "00b55f719b462e7f739923581ad0326fa22e64f78ce3fe150c4d42114d0bbddd",
+            "Sha256": "2c805a4e9ad568adfd48c3c66476aad21f238cd2f9233133c2dc9a3e850fae12",
             "Note": "あそびかた"
         },
         {
@@ -86,7 +86,7 @@
         },
         {
             "File": "08-pause.jpg",
-            "Sha256": "c596b47d1603da0d913a395cc50914e042956983e488c4a96d54dd9ed5031f34",
+            "Sha256": "2fa60bb4e8d8baf849e756db7ad1c23c0f373f9361a61b556ca76cf804e4fad1",
             "Note": "続けて建築に戻って一時停止（保存メニュー）"
         }
     ]

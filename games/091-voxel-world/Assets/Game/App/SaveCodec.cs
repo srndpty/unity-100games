@@ -23,6 +23,12 @@ namespace Game.App
 
         private const int MaxTextLength = 1024 * 1024;
 
+        /// <summary>
+        /// ファイルの大きさの上限。受け付ける文字数は UTF-16 の単位で数えるので、UTF-8 では 1 単位が最大 3 バイト、それに BOM の 3 バイト。
+        /// 書けるセーブ（編集が上限の 20000 件）は 200 KB に収まる。
+        /// </summary>
+        public const int MaxFileBytes = (3 * MaxTextLength) + 3;
+
         /// <summary>規則と世界の大きさの指紋。設定が変われば古いセーブは読めない。</summary>
         public static uint Fingerprint(VoxelConfig config)
         {

@@ -233,7 +233,8 @@ namespace Game.App.Tests
         {
             var store = new MemorySaveStore { Content = "kind=voxel-world\nversion=1\n" };
             var flow = NewFlow(store);
-            Assert.That(flow.HasSave, Is.True);
+            Assert.That(flow.HasSave, Is.False, "復号まで通らないものは「つづきから」に出さない");
+            Assert.That(flow.SaveMessage, Is.Not.Empty, "選ぶ前から理由が読める");
             Tap(flow, FlowKey.Confirm);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(flow.NoticeShown, Is.True);
