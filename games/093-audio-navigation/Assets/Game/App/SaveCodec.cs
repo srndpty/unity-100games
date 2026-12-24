@@ -20,6 +20,12 @@ namespace Game.App
 
         private const int MaxTextLength = 64 * 1024;
 
+        /// <summary>
+        /// ファイルの大きさの上限。受け付ける文字数は UTF-16 の単位で数えるので、UTF-8 では 1 単位が最大 3 バイト、それに BOM の 3 バイト。
+        /// 書けるセーブは、どの値でも 1 KB に収まる（数の行が 14 と見出しだけ）。
+        /// </summary>
+        public const int MaxFileBytes = (3 * MaxTextLength) + 3;
+
         public static uint Fingerprint(EchoConfig config)
         {
             if (config == null)

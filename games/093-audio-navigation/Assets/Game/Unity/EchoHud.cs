@@ -23,10 +23,12 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
-        private readonly Action<int> _clickItem;
+        private readonly Label _saveMessage;
+        private readonly Label _menuSaveMessage;
+        private readonly Action<int, int> _clickItem;
         private string _shownKey = string.Empty;
 
-        public EchoHud(VisualElement root, Action<int> clickItem)
+        public EchoHud(VisualElement root, Action<int, int> clickItem)
         {
             _clickItem = clickItem;
             _play = root.Q("play");
@@ -44,18 +46,24 @@ namespace Game.Unity
             _body = root.Q<Label>("body");
             _items = root.Q("items");
             _menuNotice = root.Q<Label>("menu-notice");
+            _saveMessage = root.Q<Label>("save-message");
+            _menuSaveMessage = root.Q<Label>("menu-save-message");
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
         }
+
+        internal VisualElement Items => _items;
 
         public void Show(EchoFlow flow)
         {
             var run = flow.Run;
             var cue = run?.GoalCue();
+            var saveMessage = Texts.WithClears(flow.SaveMessage, flow.UnsavedClears);
             var key = string.Join(
                 "|",
                 flow.Screen,
                 flow.Cursor,
-                flow.HasSave,
+                flow.ScreenVersion,
+                saveMessage,
                 flow.Notice,
                 flow.Assist,
                 flow.DebugCues,
@@ -76,7 +84,8 @@ namespace Game.Unity
             if (playing && run != null && cue != null)
             {
                 _stage.text = Texts.StageLine(run);
-                _notice.text = flow.Notice ?? string.Empty;
+                _notice.text = NoticeOf(flow);
+                SetOrHide(_saveMessage, saveMessage);
                 _assist.style.display = flow.Assist ? DisplayStyle.Flex : DisplayStyle.None;
                 if (flow.Assist)
                 {
@@ -111,7 +120,7 @@ namespace Game.Unity
                 return;
             }
 
-            _title.text = Texts.Title;
+            _title.text = flow.Screen == FlowScreen.Confirm ? Texts.ConfirmTitle(flow.Confirming) : Texts.Title;
             _subtitle.text = Texts.Subtitle;
             _body.text = flow.Screen switch
             {
@@ -120,19 +129,35 @@ namespace Game.Unity
                     $"第 {run.Stage} 問を解きました。\n衝突 {run.TotalCollisions} 回",
                 FlowScreen.Result when run != null => string.Join("\n", Texts.ResultLines(run)),
                 FlowScreen.Paused => "一時停止中",
+                FlowScreen.Confirm => flow.ConfirmMessage,
                 _ => string.Empty,
             };
-            _menuNotice.text = flow.Notice ?? string.Empty;
+            _menuNotice.text = NoticeOf(flow);
+            SetOrHide(_menuSaveMessage, flow.Screen == FlowScreen.Confirm ? string.Empty : saveMessage);
+
+            // 確認の見出しは長く、保存の知らせが出ている間は行も増えるので、低い画面でも収まる大きさにする。
+            _items.parent.EnableInClassList("compact", flow.Screen == FlowScreen.Confirm || saveMessage.Length > 0);
             _items.Clear();
             var items = flow.CurrentItems;
+            var version = flow.ScreenVersion;
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
-                var button = new Button(() => _clickItem(index)) { text = items[i] };
+                var button = new Button(() => _clickItem(version, index)) { text = items[i], focusable = false };
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 _items.Add(button);
             }
+        }
+
+        /// <summary>遊びの案内。保存の知らせと同じ文なら、2 か所に出さない。</summary>
+        private static string NoticeOf(EchoFlow flow) =>
+            flow.Notice == null || flow.Notice == flow.SaveMessage ? string.Empty : flow.Notice;
+
+        private static void SetOrHide(Label label, string text)
+        {
+            label.text = text;
+            label.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         /// <summary>補助矢印の回転（度、右回りが正）。上向き = 正面。</summary>

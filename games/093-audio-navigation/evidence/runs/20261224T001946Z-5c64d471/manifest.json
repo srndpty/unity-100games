@@ -2,9 +2,9 @@
     "Product": "Echowalk",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "5942216a191d47529919dd6364a90f47",
+    "BuildGuid": "5907540834844dcba35a6f05cdbf4a60",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-16T14:13:44.1216978Z",
+    "CapturedAtUtc": "2026-12-24T00:19:45.6113074Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -43,22 +43,22 @@
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "67b82097988fdfef0f8e4751d6a3ad3fe718a62e74031ececfb42f8a4c2d4a0f",
+            "Sha256": "0be7c1676c0bf1db6000610be7356ea39cff0d009077cbada20c757012adf387",
             "Note": "あそびかた"
         },
         {
             "File": "02-stage1.jpg",
-            "Sha256": "6372c2f989554ceeaccdd21516fc9071b942d9f080c3575d4a05d454073e0a3a",
+            "Sha256": "ad81f42f2093fcc346d17eb19a907cd3d72503838382212b2079e752da14afd4",
             "Note": "第 1 問の暗闇"
         },
         {
             "File": "07-assist.jpg",
-            "Sha256": "8fb69acbdea1612c9bfe2c5e0b75c949f0b25269c6abc749e71f3aa0e77644a3",
+            "Sha256": "324373eaddcde85c20e5a72ece8ab9fa175173874167ceb39808c312a5f056de",
             "Note": "補助表示と音響表示"
         },
         {
             "File": "03-stage2.jpg",
-            "Sha256": "96665c35c697a2f0c158a9e850d1e7e5ee35f8c64443ddf8e1090700de19904b",
+            "Sha256": "c4ef4eb6bf83b57d3ac0b3834a4bdd63ea902f4253565b34f85c3ee2835a80fd",
             "Note": "第 2 問の暗闇"
         },
         {
@@ -68,17 +68,17 @@
         },
         {
             "File": "05-stage4.jpg",
-            "Sha256": "3262507872cf0c5cac30028064ee510b0cc580621c8f6d12dda5813c267a5752",
+            "Sha256": "82762025aa1530e1a9d0c93192059b1e7bc1f8f1c4a6868ed080428525a37c84",
             "Note": "第 4 問の暗闇"
         },
         {
             "File": "06-stage5.jpg",
-            "Sha256": "73d3b6a1f2782b4139a68ff4b038d187538850100cfe641ef8430068edb3872a",
+            "Sha256": "01fff224d3865de8c99fc230423897423ae60b3a974b62cf545f5cb679215f04",
             "Note": "第 5 問の暗闇"
         },
         {
             "File": "08-result.jpg",
-            "Sha256": "bc7b6658d7530dabf3d490373caf00880a03d8ddd0a0552b2c444d4858ef80d8",
+            "Sha256": "bfe06370d11140abeecd85b04810dc01f62eac29f70a2e4c426550d6dacbc6b9",
             "Note": "5 問を解いた結果"
         }
     ]
