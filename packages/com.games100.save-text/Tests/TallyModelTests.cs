@@ -47,6 +47,7 @@ namespace SaveText.Tests
                 "Record-Saved", "Record-Failed", "Record-Blocked", "Save-Saved", "Save-Failed", "Save-Blocked",
                 "Remake-Saved", "Remake-Failed", "Remake-Blocked", "作り直し", "読めて合算", "消失", "破損", "復元", "再起動",
                 "Reload-読まない", "Reload-Valid", "Reload-Unreadable", "Reload-Rejected", "Reload-Vanished",
+                "RemakeUnlessRestored-Saved", "RemakeUnlessRestored-Failed", "RemakeUnlessRestored-Blocked", "戻ったので書かない",
             })
             {
                 Assert.That(seen.ContainsKey(key), Is.True, $"「{key}」が一度も起きていない");
@@ -95,7 +96,7 @@ namespace SaveText.Tests
 
             private void Step()
             {
-                switch (Next(14))
+                switch (Next(16))
                 {
                     case 0:
                         _store.ReadFailure = _store.ReadFailure == null ? "読めない" : null;
@@ -129,6 +130,10 @@ namespace SaveText.Tests
                     case 5:
                     case 6:
                         Check("Remake", _tally.RemakeConfirmed(), remake: true);
+                        break;
+                    case 14:
+                    case 15:
+                        CheckRemakeUnlessRestored();
                         break;
                     case 7:
                     case 8:
@@ -192,6 +197,26 @@ namespace SaveText.Tests
                 Compare(operation);
                 Equal(result.Status, expected, "結果");
                 Equal(result.Reason.Length == 0, expected == SaveWriteStatus.Saved, "理由の有無");
+            }
+
+            /// <summary>読めていて足す試合もなければ何もしない。ほかは RemakeConfirmed と同じ。</summary>
+            private void CheckRemakeUnlessRestored()
+            {
+                var writes = _store.WriteCalls;
+                var result = _tally.RemakeUnlessRestored();
+                var reads = !Writable;
+                if (reads) { ReadModel(); }
+                if (!Writable || _pending.Count > 0)
+                {
+                    // 読み直しは済んだので、モデルにもう一度読ませても同じ状態になる
+                    Check("RemakeUnlessRestored", result, remake: true);
+                    return;
+                }
+
+                if (reads) { Mark("戻ったので書かない"); }
+                Compare("RemakeUnlessRestored");
+                Equal(result.Status, SaveWriteStatus.NotAttempted, "結果");
+                Equal(_store.WriteCalls, writes, "書き込みの回数");
             }
 
             /// <summary>読み直しは、書けるときでも書かず、未保存の分もそのまま残す。</summary>

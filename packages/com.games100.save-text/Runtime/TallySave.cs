@@ -118,6 +118,22 @@ namespace SaveText
         public SaveWriteResult RemakeConfirmed()
         {
             Reload();
+            return WriteRemade();
+        }
+
+        /// <summary>
+        /// <see cref="RemakeConfirmed"/> と同じ操作。ただし、書くか決めるのと同じ 1 回の読み直しで元の記録が戻り（既に読めている・
+        /// 初めから無いときも）、未保存の分もなければ、書かずに <see cref="SaveWriteStatus.NotAttempted"/> を返す。
+        /// 戻った記録は 1 バイトも変わらない。読み直してから書くまでの間に外で変わったことは分からない（単一ライターが前提）。
+        /// </summary>
+        public SaveWriteResult RemakeUnlessRestored()
+        {
+            Reload();
+            return _slot.CanWrite && !HasUnsaved ? default : WriteRemade();
+        }
+
+        private SaveWriteResult WriteRemade()
+        {
             var content = _encode(Total);
             return Commit(CanRemake ? _slot.WriteConfirmed(content) : _slot.Write(content));
         }

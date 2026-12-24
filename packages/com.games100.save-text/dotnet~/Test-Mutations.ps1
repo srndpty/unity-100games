@@ -111,6 +111,14 @@ $mutations = @(
         From = 'if (Stored == null) { return false; }'; To = 'if (Stored == null) { ownership = _owned; return false; }' }
     @{ Name = '56 消した後も開いた確認を残す'; File = 'SnapshotSave.cs'
         From = "            _open = null;`n            _owned = null;"; To = '            _owned = null;' }
+    @{ Name = '57 戻った記録を書き直す'; File = 'TallySave.cs'
+        From = 'return _slot.CanWrite && !HasUnsaved ? default : WriteRemade();'; To = 'return WriteRemade();' }
+    @{ Name = '58 戻ったら未保存の分があっても書かない'; File = 'TallySave.cs'
+        From = '_slot.CanWrite && !HasUnsaved ? default'; To = '_slot.CanWrite ? default' }
+    @{ Name = '59 足す分がなければ作り直さない'; File = 'TallySave.cs'
+        From = '_slot.CanWrite && !HasUnsaved ? default'; To = '!HasUnsaved ? default' }
+    @{ Name = '60 判定と書き込みで読み直しを分ける'; File = 'TallySave.cs'
+        From = '? default : WriteRemade();'; To = '? default : RemakeConfirmed();' }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。

@@ -170,7 +170,7 @@ B-4.2 で実装した。コードは [SaveSlot.cs](../../../packages/com.games10
 | `ExistingSave`・`SaveWriteStatus`・`SaveWriteResult` | 既存データの状態と、1 回の保存の結果 |
 | `SaveDecoder<T>` | 作品のコーデック（拒否は false と理由） |
 | `SaveSlot` | `Existing`・`ExistingReason`・`CanWrite`・`NeedsConfirm`・`Load`・`Write`・`WriteConfirmed`・`Delete` |
-| `TallySave<T>` | `Total`・`HasUnsaved`・`Existing`・`ExistingReason`・`CanRemake`・`Record`（`out bool accepted` 付きもある）・`Save`・`ReloadIfProtected`・`RemakeConfirmed` |
+| `TallySave<T>` | `Total`・`HasUnsaved`・`Existing`・`ExistingReason`・`CanRemake`・`Record`（`out bool accepted` 付きもある）・`Save`・`ReloadIfProtected`・`RemakeConfirmed`・`RemakeUnlessRestored` |
 
 ### 実装で変えたこと（B-4.2）
 
@@ -223,6 +223,15 @@ B-4.2 で実装した。コードは [SaveSlot.cs](../../../packages/com.games10
 | 読み直しても拒否・消失のまま | 未保存の分だけの記録を書く。未保存がなければ空の記録になる |
 | 読み直したら I/O の失敗に変わっていた | 書かない（Blocked） |
 | 書き込みに失敗した | 元のファイルも未保存の分も残る。もう一度書くには、もう一度確かめる |
+
+**`RemakeUnlessRestored`（B-4.3c の 099 で追加）。** 上の「読めた」で未保存がないとき、`RemakeConfirmed` は正常な記録を今の形で書き直す（BOM・追加項目が消える）。099 は先に `ReloadIfProtected()` を呼んで避けたが、読み直しが 2 回になり、2 回目に戻った記録を書き直した（レビュー P2-1 で再現）。
+
+| 案 | 判断 |
+|---|---|
+| A. `RemakeConfirmed` の契約を変える | 不採用。097 は結果の `Saved` で「保存しました」と「読めました」を分けている。戻り値の意味が変わると、097 の表示とテストも変わる |
+| B. 小さな口を足す | **採用**。判定と書き込みを、共通側の 1 回の読み直しで済ませる。結果は既にある `NotAttempted` で表せる。097 は変わらない |
+| C. 099 側で解決する | 不可。何回目の読み直しで戻っても避けるには、`RemakeConfirmed` が中で読んだ結果を、書く前に知る必要がある。保存領域や符号化の関数に割り込めばできるが、回避処理になる |
+| D. 制限として書くだけ | 不採用。今回の範囲は防げる。残る「読み直してから書くまで」の間だけを、単一ライターの前提の制限とする |
 
 079・080 の初期化は下書きも消す別の機能で、変えない。
 
