@@ -5,6 +5,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -31,7 +32,7 @@ namespace Game.App.Tests
         public void RestoredRecordIsNotRewritten([Values("通常", "BOM", "追加項目")] string kind)
         {
             File.WriteAllText(SavePath, Broken);
-            var calls = new CountingStore(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
+            var calls = new ProbeStore(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
             var flow = SaveSteps.NewFlow(calls);
             SaveSteps.Choose(flow, SaveSteps.Remake);
             var config = new CoopConfig();
@@ -42,13 +43,13 @@ namespace Game.App.Tests
                     SaveLines.Line("clears", "9") + SaveLines.Line("extra", "残す"));
             File.WriteAllText(SavePath, text, new UTF8Encoding(kind == "BOM"));
             var before = File.ReadAllBytes(SavePath);
-            var reads = calls.Reads;
+            var reads = calls.ReadCalls;
             flow.TakeEvents();
             SaveSteps.Choose(flow, "つくりなおす");
 
             Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(before));
             calls.AssertOnlyRead();
-            Assert.That(calls.Reads, Is.EqualTo(reads + 1));
+            Assert.That(calls.ReadCalls, Is.EqualTo(reads + 1));
             Assert.That(SaveSteps.SaveEvents(flow), Is.Empty, "書いていないので、保存したとは知らせない");
             Assert.That(flow.Clears, Is.EqualTo(9));
             Assert.That(flow.Notice, Is.Null);
@@ -70,16 +71,18 @@ namespace Game.App.Tests
             [Values("正常", "破損", "消失", "読めない")] string second,
             [Values(0, 2)] int unsaved)
         {
-            var store = new ChangingStore();
+            var memory = new MemorySaveStore { Content = Broken };
+            var script = new ScriptedReadStore(memory);
+            var store = new ProbeStore(script) { DeleteThrows = true };
             var flow = SaveSteps.NewFlow(store);
             for (var i = 0; i < unsaved; i++) { SaveSteps.Clear(flow); }
             SaveSteps.Choose(flow, SaveSteps.Remake);
-            store.Next = new[] { first, second };
-            store.Reads = 0;
+            script.Script(State(first), State(second));
+            var reads = store.ReadCalls;
             flow.TakeEvents();
             SaveSteps.Choose(flow, "つくりなおす");
 
-            Assert.That(store.Reads, Is.EqualTo(1));
+            Assert.That(store.ReadCalls, Is.EqualTo(reads + 1));
             int? written = first switch
             {
                 "正常" when unsaved == 0 => null,
@@ -87,8 +90,8 @@ namespace Game.App.Tests
                 "読めない" => null,
                 _ => unsaved,
             };
-            Assert.That(store.Writes, Is.EqualTo(written == null ? 0 : 1));
-            Assert.That(store.Written, Is.EqualTo(written is { } count ? SaveSteps.Saved(count) : null));
+            Assert.That(store.WriteCalls, Is.EqualTo(written == null ? 0 : 1));
+            Assert.That(memory.Content, Is.EqualTo(written is { } count ? SaveSteps.Saved(count) : Broken));
             Assert.That(SaveSteps.SaveEvents(flow), Is.EqualTo(
                 written != null ? new[] { FlowEvent.Saved }
                 : first == "読めない" ? new[] { FlowEvent.SaveFailed }
@@ -97,39 +100,12 @@ namespace Game.App.Tests
             Assert.That((flow.Notice ?? "").Contains("未保存", StringComparison.Ordinal), Is.EqualTo(first == "読めない" && unsaved > 0));
         }
 
-        /// <summary>読むたびに、決めた順の状態を返す保存先（決める前は壊れている）。</summary>
-        private sealed class ChangingStore : ISaveStore
+        private static ScriptedRead State(string name) => name switch
         {
-            public string[] Next { get; set; } = { "破損" };
-
-            public int Reads { get; set; }
-
-            public int Writes { get; private set; }
-
-            public string? Written { get; private set; }
-
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                var state = Next[Math.Min(Reads++, Next.Length - 1)];
-                content = state switch { "正常" => SaveSteps.Saved(9), "破損" => Broken, _ => "" };
-                failure = state == "読めない" ? "ロック中" : "";
-                return state switch
-                {
-                    "読めない" => SaveReadStatus.Failed,
-                    "消失" => SaveReadStatus.Missing,
-                    _ => SaveReadStatus.Loaded,
-                };
-            }
-
-            public bool TryWrite(string content, out string failure)
-            {
-                Writes++;
-                Written = content;
-                failure = "";
-                return true;
-            }
-
-            public bool TryDelete(out string failure) => throw new NotSupportedException("消さない");
-        }
+            "正常" => ScriptedRead.Loaded(SaveSteps.Saved(9)),
+            "破損" => ScriptedRead.Loaded(Broken),
+            "消失" => ScriptedRead.Missing,
+            _ => ScriptedRead.Failed("ロック中"),
+        };
     }
 }

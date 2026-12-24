@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Game.App;
+using Game.Core;
 using NUnit.Framework;
 
 namespace Game.App.Tests
@@ -75,6 +76,49 @@ namespace Game.App.Tests
         [TestCase(long.MaxValue, int.MaxValue)]
         public void OneClearNeverLooksUnrecorded(long elapsed, int best) =>
             AssertSame(GripRecord.OfClear(elapsed), new GripRecord(1, best));
+
+        /// <summary>保存できる記録どうしの合算は、必ず保存できる。書いた記録を自分で拒否しない。</summary>
+        [Test]
+        public void EveryMergedRecordCanBeSavedAndReadBack()
+        {
+            var config = new GripConfig();
+            var valid = _samples.Where(r => SaveCodec.TryDecode(
+                SaveCodec.Encode(config, r.BestTicks, r.Clears), config, out _, out _, out _)).ToArray();
+            Assert.That(valid, Has.Length.GreaterThan(30));
+            foreach (var a in valid)
+            {
+                foreach (var b in valid)
+                {
+                    var merged = GripRecord.Merge(a, b);
+                    Assert.That(
+                        SaveCodec.TryDecode(
+                            SaveCodec.Encode(config, merged.BestTicks, merged.Clears), config,
+                            out var best, out var clears, out var reason),
+                        Is.True, reason);
+                    AssertSame(new GripRecord(clears, best), merged);
+                }
+            }
+        }
+
+        /// <summary>
+        /// どんな整数でも合算は例外を出さず、同じ引数なら同じ結果になる。Flow が、未受理のクリアを別に持たない根拠。
+        /// </summary>
+        [Test]
+        public void MergeNeverThrowsAndDependsOnlyOnItsArguments()
+        {
+            var numbers = new[] { int.MinValue, -1, 0, 1, 2, 3600, Max - 1, Max, Max + 1, int.MaxValue };
+            var records = (from clears in numbers from best in numbers select new GripRecord(clears, best)).ToArray();
+            foreach (var a in records)
+            {
+                foreach (var b in records)
+                {
+                    var first = GripRecord.Merge(a, b);
+                    AssertSame(GripRecord.Merge(a, b), first);
+                    if (a.Clears >= 0 && b.Clears >= 0) { Assert.That(first.Clears, Is.InRange(0, Max), "桁あふれしない"); }
+                    if (a.BestTicks >= 0 && b.BestTicks >= 0) { Assert.That(first.BestTicks, Is.GreaterThanOrEqualTo(0)); }
+                }
+            }
+        }
 
         /// <summary>何回かのクリアを、どうまとめて足しても、1 回ずつ数えた結果になる。</summary>
         [Test]

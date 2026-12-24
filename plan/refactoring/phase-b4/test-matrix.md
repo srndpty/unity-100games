@@ -509,6 +509,68 @@ P1 ではなく、この 11 作品に残っているもの：045 の回復所の
 | 061（修正後。読む前に止める） | 0 | 0 | 0 | 1 バイトも変わらない |
 | 残りの 15 作品（台本の始めの確認で止まる） | 1 | 0 | 0 | 1 バイトも変わらない |
 
+## 復旧の共通化（B-4.3d-3）
+
+| 確かめること | 場所 |
+|---|---|
+| 記録の状態 5 通り × 未保存の有無で選べる操作と、選べない操作を呼んでも何も変わらないこと | `TallyRecoveryTests.OnlyTheseActionsCanBeChosen` |
+| 操作 × 読み直した結果ごとの結末。読む 1 回・書く回数・追加項目のある記録が 1 文字も変わらないこと | `EachOutcomeIsToldApart` |
+| 書けない理由が残る・消える | `WriteFailureStays…`・`OldWriteFailure…`・`ReloadClears…` |
+| 例外の結末・理由・元の型とスタックトレース、読み直しの例外を保存の失敗にしないこと | `ExceptionsAreClassifiedAndRethrown`・`ExceptionWhileReloading…`・`EncodingException…` |
+| 選べない操作も混ぜた乱択（独立したモデル。1,500 通り × 40 手） | `RandomOperationsMatchTheModel` |
+| 099 の合算が例外を出さず、保存できる記録どうしなら必ず読み戻せる | `GripRecordTests` に 2 件追加 |
+| 099 の結果の文（保存できた・未保存を含む・今回の起動ぶん） | `ResultTellsUnsavedTotalsApart` |
+
+099 から外したテストと、代わりの保証：
+
+| 外したテスト | 代わり |
+|---|---|
+| `RejectedClearIsKeptAndRecordedLater`（合算の例外の後に渡し直す） | 製品の合算は例外を出さない：`MergeNeverThrowsAndDependsOnlyOnItsArguments`。共通側の受理の契約は `TallySaveTests` に残る。読む・書く例外の後に二重に数えないことは `ClearIsCountedOnceAfterAnException` に残る |
+| `RemakeIsOfferedOnlyAfterEveryClearIsAccepted`（未受理の間はつくりなおしを出さない） | 未受理の状態がなくなった。未保存があるときのつくりなおしは `RecordRecoveredDuringTheQuestionIsKept` と参照モデルに残る |
+
+壊し方：共通側は `Test-Mutations.ps1` の 61〜76（未保存があっても読み直させる、断らない、例外を握りつぶす・包む、戻った記録を書き直す、など 16 種）を足し、1〜76 を全て検出した。作品側は 099・100 の App の写しで 18 種ずつ（出来事を出さない・余分に出す、確かめずに書く、項目を 1 つずらす、連打を捨てない、古い版のクリックを効かせる、同じクリアを渡し直す、など）と、099 の合算 3 種を全て検出した。
+
+## テスト用の保存先の共通化（B-4.3d-4）
+
+| 確かめること | 場所（`TestSupportTests`。87 件） |
+|---|---|
+| 引数・結果・例外（同じ物・スタックトレース）をそのまま通し、余分に呼ばない | `ReadPassesTheResultThrough`・`WriteAndDeletePassThrough`・`ExceptionsOfTheInnerStorePassThrough` |
+| 失敗・例外で呼び出し回数が増え、成功の回数は増えない。解除で元に戻る | `InjectedFailureLastsUntilCleared`・`InjectedExceptionLastsUntilCleared` |
+| 決めた回だけ 1 回だけ投げる。取り消し・負の値・優先順位 | `ThrowsOnlyAtTheChosenCall`・`ThrowAtCanBeCancelled…`・`ExceptionWinsOverFailure`・`ChosenCallAdvancesWhile…` |
+| 直前の処理が投げても決めた回が進む。処理の中で決めた回は次から数える | `ChosenCallAdvancesEvenIfTheBeforeHookThrows`・`ChosenCallSetInTheBeforeHook…` |
+| 直前・直後の処理の順序と回数、処理の例外 | `BeforeHooks…`・`CallsAreCountedEvenIf…`・`AfterWriteRunsOnce…` |
+| 包んだ保存先への副作用（メモリ・実ファイル）、消してから失敗 | `MemoryContentsChangeOnlyOnSuccess`・`WrapsRealFiles`・`DeleteLandsDeletesExactlyOnce` |
+| 消してからの失敗と、消せなかったこと・包んだ保存先の例外を見分ける | `DeleteLandsReports…`・`DeleteLandsKeeps…`・`DeleteLandsOnlyChecks…` |
+| `MemorySaveStore` の失敗と `Writes` の意味が元のまま | `MemoryFailuresKeepTheirOwnMeaning` |
+| インスタンスの独立 | `ProbesDoNotShareState` |
+| 読み込みの順序、使い切った後の読み込み | `ScriptedReads…`・`ScriptedStorePasses…`・`ExtraReadsAreCountedByTheProbe` |
+
+期待値は、独立した記録用の `Recorder` の記録から決める。
+
+**部品への変異**：`Test-Mutations.ps1` の 77〜107（失敗・例外を数えない、失敗も成功に数える、決めた回をずらす、失敗でも包んだ保存先を呼ぶ、余分に読む、処理を呼ばない、例外を握りつぶす、状態を共有する、予定を繰り返す、決めた回を直前の処理の後で進める、消せなかったことを知らせない、など 31 種）を足し、1〜107 を全て検出した。
+
+**製品への変異を移行の前後で比べた結果**：共通の保存部品に同じ変異を入れ、落ちた App テストの名前の集合と件数が、7 作品 × 11 種の全ての組で前後一致した。数字は落ちた件数（前後とも同じ）。
+
+| 変異 | 061 | 070 | 094 | 095 | 097 | 099 | 100 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 保護中に書き込む（`SaveSlot`） | 0 | 0 | 0 | 0 | 53 | 87 | 97 |
+| 合算型：確認なしで作り直す | 0 | 0 | 0 | 0 | 37 | 73 | 80 |
+| 写し型：確認なしで上書き | 8 | 76 | 63 | 116 | 0 | 0 | 0 |
+| 追加で読み込む | 13 | 0 | 9 | 12 | 41 | 72 | 72 |
+| 失敗した書き込みをもう一度試す | 5 | 0 | 19 | 54 | 0 | 6 | 9 |
+| 書く前に削除を呼ぶ | 29 | 0 | 20 | 24 | 20 | 58 | 58 |
+| 未保存分を消す | 0 | 0 | 0 | 0 | 45 | 63 | 75 |
+| 同じ分を二重に足す | 0 | 0 | 0 | 0 | 44 | 65 | 82 |
+| 書き込みの例外を握りつぶす | 4 | 0 | 15 | 0 | 0 | 7 | 7 |
+| 拒否したファイルを書き直す | 14 | 24 | 45 | 66 | 46 | 49 | 49 |
+| 別のセーブでも消す | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+0 の多くは、その作品が使わない経路（写し型は `TallySave` を使わない。061・070・094・095 は `SnapshotSave` が先に止める）。`ProbeStore` を「成功した書き込みだけ数える」に壊すと、利用側でも 061・094・095・099・100 が落ちる（070・097 は落ちないので、部品のテストが守る）。
+
+**Player への混入**：093・099 の Windows ビルドの全ファイルに、部品のアセンブリ名・型名・文言と NUnit・Editor のテスト実行の名前が 1 つもない。同じ探し方で、Editor 側の `SaveText.TestSupport.dll` からは型名が見つかり、ビルドの `SaveText.dll` からは製品の型が見つかることも確かめた。
+
+**Unity**：移した 12 作品の EditMode と、PlayMode のテストを変えた 093・099・100 の PlayMode が全て通った。094 の EditMode の終了コード 1 は既知の問題（失敗 0 件。`plan/TODO.md`）。
+
 ## Unity で確かめること
 
 - 撮影・バッチ実行の間、保存先が実際の `persistentDataPath` にならない（F16。作品ごとの PlayMode）。

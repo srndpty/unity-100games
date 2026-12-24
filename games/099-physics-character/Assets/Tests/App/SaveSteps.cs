@@ -122,47 +122,4 @@ namespace Game.App.Tests
         public static bool Says(GripFlow flow, string text) =>
             flow.Notice != null && flow.Notice.Contains(text, StringComparison.Ordinal);
     }
-
-    /// <summary>呼ばれた回数を数え、決めた回で例外を投げる保存先。</summary>
-    internal sealed class ProbeStore : ISaveStore
-    {
-        public ProbeStore(string? content = null) => Memory = new MemorySaveStore { Content = content };
-
-        public MemorySaveStore Memory { get; }
-
-        public string? Content => Memory.Content;
-
-        public int Reads { get; private set; }
-
-        public int Writes { get; private set; }
-
-        public int Deletes { get; private set; }
-
-        public bool ThrowOnRead { get; set; }
-
-        public bool ThrowOnWrite { get; set; }
-
-        public Action? BeforeWrite { get; set; }
-
-        public SaveReadStatus TryRead(out string content, out string failure)
-        {
-            Reads++;
-            if (ThrowOnRead) { throw new NotSupportedException("読む"); }
-            return Memory.TryRead(out content, out failure);
-        }
-
-        public bool TryWrite(string content, out string failure)
-        {
-            Writes++;
-            BeforeWrite?.Invoke();
-            if (ThrowOnWrite) { throw new NotSupportedException("書く"); }
-            return Memory.TryWrite(content, out failure);
-        }
-
-        public bool TryDelete(out string failure)
-        {
-            Deletes++;
-            return Memory.TryDelete(out failure);
-        }
-    }
 }

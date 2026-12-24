@@ -6,7 +6,7 @@
     "Game.App",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "SaveText",
+    "SaveText", "SaveText.TestSupport",
     "IntGeometry"
   ],
   "includePlatforms": [

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Core;
 using NUnit.Framework;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -330,8 +331,8 @@ namespace Game.App.Tests
                 Same(flow.SaveProblem.Length > 0, m.Unsaved, "保存できていない印");
                 Same(flow.State == null ? 0 : flow.State.Seed, m.Playing ? m.Seed : 0, "農場");
                 Same(flow.State == null ? 0 : flow.State.Finished ? 8 : flow.State.Day, m.Playing ? m.Day : 0, "日");
-                Same(store.Writes, m.Writes, "書いた回数");
-                Same(store.Deletes, m.Deletes, "消した回数");
+                Same(store.WriteCalls, m.Writes, "書いた回数");
+                Same(store.DeleteCalls, m.Deletes, "消した回数");
                 if (!(m.Disk is Save disk))
                 {
                     Same(store.Content, (string?)m.Disk, "ファイル");

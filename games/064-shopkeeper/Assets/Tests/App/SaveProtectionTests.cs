@@ -3,6 +3,7 @@ using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -52,7 +53,7 @@ namespace Game.App.Tests
             var flow = FlowLab.NewFlow(store);
             Assert.That((flow.CanContinue, flow.SavedDay), Is.EqualTo((canContinue, canContinue ? 3 : 0)));
             Assert.That(notice.Length == 0 ? flow.Notice.Length == 0 : Has(flow.Notice, notice), Is.True, flow.Notice);
-            Assert.That((store.Reads, store.Writes, store.Deletes), Is.EqualTo((1, 0, 0)));
+            Assert.That((store.ReadCalls, store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0, 0)));
         }
 
         /// <summary>起動の時の状態 → 新規開始を選ぶ時の状態。失うかもしれないセーブがあれば確かめ、やめれば何も変わらない。</summary>
@@ -75,12 +76,12 @@ namespace Game.App.Tests
                 FlowLab.Start(flow);
                 Assert.That((flow.Screen, flow.Confirming, flow.MenuCursor, flow.Run), Is.EqualTo((FlowScreen.Confirm, ConfirmKind.StartNew, ShopFlow.ConfirmNo, (ShopRun?)null)));
                 FlowLab.Tap(flow, cancel);
-                Assert.That((flow.Screen, store.Content, store.Writes, store.Deletes), Is.EqualTo((FlowScreen.Title, Text(now), 0, 0)));
+                Assert.That((flow.Screen, store.Content, store.WriteCalls, store.DeleteCalls), Is.EqualTo((FlowScreen.Title, Text(now), 0, 0)));
             }
 
             FlowLab.Start(flow);
             Yes(flow);
-            Assert.That((flow.Screen, flow.SaveProblem, flow.Standing, store.Writes, store.Deletes), Is.EqualTo((FlowScreen.Morning, "", SaveStanding.Current, 1, 0)), "書くのは 1 回だけ");
+            Assert.That((flow.Screen, flow.SaveProblem, flow.Standing, store.WriteCalls, store.DeleteCalls), Is.EqualTo((FlowScreen.Morning, "", SaveStanding.Current, 1, 0)), "書くのは 1 回だけ");
             Assert.That((Read(store.Content).Seed, Read(store.Content).Day), Is.EqualTo((7, 1)), "やめてもシードを使わない");
         }
 
@@ -100,7 +101,7 @@ namespace Game.App.Tests
             var content = then == Locked ? store.Content : Text(then);
             store.BeforeRead = () => (store.Content, store.ReadFailure) = (content, then == Locked ? Locked : null);
             Yes(flow);
-            Assert.That((flow.Screen, flow.Run, store.Content, store.Writes), Is.EqualTo((FlowScreen.Title, (ShopRun?)null, content, 0)));
+            Assert.That((flow.Screen, flow.Run, store.Content, store.WriteCalls), Is.EqualTo((FlowScreen.Title, (ShopRun?)null, content, 0)));
             Assert.That(Has(flow.Notice, "始めませんでした"), Is.True, flow.Notice);
             store.ReadFailure = null;
             if (content == null) { return; }
@@ -116,7 +117,7 @@ namespace Game.App.Tests
             var flow = FlowLab.NewFlow(store);
             FlowLab.Start(flow);
             Yes(flow);
-            Assert.That((flow.Screen, flow.Run, store.Content, store.Writes), Is.EqualTo((FlowScreen.Title, (ShopRun?)null, Text(first), 1)));
+            Assert.That((flow.Screen, flow.Run, store.Content, store.WriteCalls), Is.EqualTo((FlowScreen.Title, (ShopRun?)null, Text(first), 1)));
             Assert.That(Has(flow.Notice, Full), Is.True);
             store.WriteFailure = null;
             FlowLab.Start(flow);
@@ -183,7 +184,7 @@ namespace Game.App.Tests
 
         private static string Describe(ShopFlow f, ProbeStore s) => string.Join(" / ",
             f.Screen, f.Confirming, f.ConfirmQuestion, f.MenuCursor, f.Version, f.PickVersion, f.Serial, f.Executed, f.Run?.Seed, f.Run?.Day, f.Run?.StateHash(),
-            f.Visit, f.VisitTicks, f.OfferPrice, f.Standing, f.SavedDay, f.CanContinue, f.SaveProblem, f.Notice, f.NoticeTicks, s.Content, s.Reads, s.Writes, s.Deletes);
+            f.Visit, f.VisitTicks, f.OfferPrice, f.Standing, f.SavedDay, f.CanContinue, f.SaveProblem, f.Notice, f.NoticeTicks, s.Content, s.ReadCalls, s.WriteCalls, s.DeleteCalls);
 
         /// <summary>
         /// 新規開始はタイトルと結果からだけ。ほかの画面で呼んでも、呼ばなかった場合と同じ状態のまま。
@@ -272,11 +273,11 @@ namespace Game.App.Tests
             store.Content = _b;
             FlowLab.Choose(flow, ShopFlow.TitleContinue);
             Assert.That((flow.Run!.Seed, flow.Run.Day, flow.SavedDay, flow.Standing), Is.EqualTo((12, 2, 2, SaveStanding.Current)));
-            Assert.That((store.Reads, store.Writes), Is.EqualTo((2, 0)), "読んだ直後に同じ内容を書かない");
+            Assert.That((store.ReadCalls, store.WriteCalls), Is.EqualTo((2, 0)), "読んだ直後に同じ内容を書かない");
             FlowLab.PlayDay(flow);
-            Assert.That((Read(store.Content).Seed, Read(store.Content).Day, store.Reads, store.Writes), Is.EqualTo((12, 3, 2, 1)));
+            Assert.That((Read(store.Content).Seed, Read(store.Content).Day, store.ReadCalls, store.WriteCalls), Is.EqualTo((12, 3, 2, 1)));
             FlowLab.PlayToResult(flow);
-            Assert.That((store.Content, store.Deletes), Is.EqualTo(((string?)null, 1)));
+            Assert.That((store.Content, store.DeleteCalls), Is.EqualTo(((string?)null, 1)));
         }
 
         [Test]
@@ -355,7 +356,7 @@ namespace Game.App.Tests
             var flow = Playing(store);
             FlowLab.Tap(flow, InputKey.Cancel);
             FlowLab.Choose(flow, ShopFlow.PauseSave);
-            Assert.That((flow.Screen, store.Writes), Is.EqualTo((FlowScreen.Paused, 0)), "読めない間は確認も出さない");
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, 0)), "読めない間は確認も出さない");
             store.ReadFailure = null;
             FlowLab.Tap(flow, InputKey.Confirm);
             Assert.That((flow.Confirming, flow.MenuCursor), Is.EqualTo((ConfirmKind.SaveMorning, ShopFlow.ConfirmNo)));
@@ -370,7 +371,7 @@ namespace Game.App.Tests
             store.WriteFailure = null;
             FlowLab.Tap(flow, InputKey.Confirm);
             Yes(flow);
-            Assert.That((flow.Screen, flow.Standing, store.Writes), Is.EqualTo((FlowScreen.Paused, SaveStanding.Current, 2)));
+            Assert.That((flow.Screen, flow.Standing, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, SaveStanding.Current, 2)));
             Assert.That(Read(store.Content).Seed, Is.EqualTo(7));
         }
 
@@ -389,7 +390,7 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, flow.Run!.Day, flow.MenuCursor), Is.EqualTo((FlowScreen.Paused, 2, ShopFlow.PauseTitle)));
             FlowLab.Tap(flow, InputKey.Confirm);
             Yes(flow);
-            Assert.That((flow.Screen, flow.CanContinue, flow.SavedDay, flow.SaveProblem, store.Content, store.Deletes), Is.EqualTo((FlowScreen.Title, true, 1, "", saved, 0)));
+            Assert.That((flow.Screen, flow.CanContinue, flow.SavedDay, flow.SaveProblem, store.Content, store.DeleteCalls), Is.EqualTo((FlowScreen.Title, true, 1, "", saved, 0)));
         }
 
         /// <summary>取引の案内と、保存できていない印は、互いに消さない。</summary>
@@ -476,7 +477,7 @@ namespace Game.App.Tests
             FlowLab.Choose(flow, ShopFlow.ResultTitle);
             if (landed)
             {
-                Assert.That((store.Content, flow.CanContinue, flow.Notice, store.Deletes), Is.EqualTo(((string?)null, false, "", 1)), "消えていたのに失敗と返っていた");
+                Assert.That((store.Content, flow.CanContinue, flow.Notice, store.DeleteCalls), Is.EqualTo(((string?)null, false, "", 1)), "消えていたのに失敗と返っていた");
                 return;
             }
 
@@ -499,10 +500,10 @@ namespace Game.App.Tests
             if (!fromResult) { FlowLab.Start(flow); }
             Assert.That((flow.Screen, flow.SaveProblem), Is.EqualTo((FlowScreen.Morning, "")), "失うセーブは無いので確かめない");
             store.DeleteFailure = null;
-            var deletes = store.Deletes;
+            var deletes = store.DeleteCalls;
             FlowLab.Tap(flow, InputKey.Cancel);
             FlowLab.Choose(flow, ShopFlow.PauseTitle);
-            Assert.That((flow.CanContinue, flow.SavedDay, store.Deletes), Is.EqualTo((true, 1, deletes)));
+            Assert.That((flow.CanContinue, flow.SavedDay, store.DeleteCalls), Is.EqualTo((true, 1, deletes)));
         }
 
         /// <summary>消し直しに失敗した直後、新規開始の読み直しまでの間に別のセーブへ替わった。消し残しとみなさずに確かめる。</summary>
@@ -528,7 +529,7 @@ namespace Game.App.Tests
             while (flow.Run!.Day < 7) { FlowLab.PlayDay(flow); }
             store.Content = Text(replacement);
             FlowLab.PlayToResult(flow);
-            Assert.That((store.Content, store.Deletes), Is.EqualTo((Text(replacement), 0)));
+            Assert.That((store.Content, store.DeleteCalls), Is.EqualTo((Text(replacement), 0)));
             FlowLab.Choose(flow, ShopFlow.ResultTitle);
             Assert.That(flow.CanContinue, Is.EqualTo(replacement == "B"));
         }
@@ -596,7 +597,7 @@ namespace Game.App.Tests
             }
 
             Assert.That(opened, Is.GreaterThan(100));
-            Assert.That((flow.Run, store.Content, store.Writes), Is.EqualTo(((ShopRun?)null, _a, 0)));
+            Assert.That((flow.Run, store.Content, store.WriteCalls), Is.EqualTo(((ShopRun?)null, _a, 0)));
         }
 
         /// <summary>同じフレームのキーとクリックの両方の順序。確認の先へ進まない。</summary>
@@ -623,7 +624,7 @@ namespace Game.App.Tests
             flow.OnFocusChanged(true, 12);
             flow.Enqueue(Intent.Pick(PickTarget.Menu, ShopFlow.ConfirmYes, flow.PickVersion, 12.05));
             flow.Advance(12.1);
-            Assert.That((flow.Screen, flow.MenuCursor, store.Writes), Is.EqualTo((FlowScreen.Confirm, ShopFlow.ConfirmNo, 0)));
+            Assert.That((flow.Screen, flow.MenuCursor, store.WriteCalls), Is.EqualTo((FlowScreen.Confirm, ShopFlow.ConfirmNo, 0)));
         }
 
         /// <summary>「今朝のセーブをやり直す」の二度押し。成功した直後の 2 回目で、営業を再開したりタイトルへ戻ったりしない。</summary>
@@ -643,7 +644,7 @@ namespace Game.App.Tests
                 flow.Advance(time);
             }
 
-            Assert.That((flow.Screen, flow.Standing, store.Writes), Is.EqualTo((FlowScreen.Paused, SaveStanding.Current, 2)));
+            Assert.That((flow.Screen, flow.Standing, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, SaveStanding.Current, 2)));
             flow.Enqueue(Intent.Press(InputKey.Confirm, 21));
             flow.Advance(21);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Morning), "間を空ければ再開できる");

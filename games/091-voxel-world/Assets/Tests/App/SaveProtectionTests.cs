@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -30,7 +31,7 @@ namespace Game.App.Tests
             Assert.That(flow.ConfirmMessage.Contains("失うセーブ：0.0 秒", StringComparison.Ordinal), Is.True, flow.ConfirmMessage);
             No(flow);
             Assert.That((flow.Screen, flow.Cursor, flow.Run, flow.Confirming), Is.EqualTo((FlowScreen.Title, 1, default(VoxelRun), ConfirmKind.None)));
-            Assert.That((store.Writes, store.Deletes, store.Memory.Content), Is.EqualTo((0, 0, _a)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, _a)));
             Pick(flow, Texts.Continue);
             Assert.That(flow.Run!.Seed, Is.EqualTo(7));
         }
@@ -46,9 +47,9 @@ namespace Game.App.Tests
             Pick(flow, Texts.NewWorld);
             Yes(flow);
             Assert.That((flow.Screen, flow.Run!.Seed, flow.SaveFailed), Is.EqualTo((FlowScreen.Play, 42, false)));
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((0, _a)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((0, _a)));
             Pause(flow, Texts.Save);
-            Assert.That((flow.Screen, store.Writes, store.Memory.Content), Is.EqualTo((FlowScreen.Paused, 1, Encode(flow.Run!))));
+            Assert.That((flow.Screen, store.WriteCalls, store.Memory.Content), Is.EqualTo((FlowScreen.Paused, 1, Encode(flow.Run!))));
         }
 
         [Test]
@@ -63,7 +64,7 @@ namespace Game.App.Tests
             Yes(flow);
             Assert.That((flow.Screen, flow.Run, flow.Confirming), Is.EqualTo((FlowScreen.Title, default(VoxelRun), ConfirmKind.None)));
             Assert.That(flow.Notice.Contains(now == Locked ? "読めなくなりました" : "変わりました", StringComparison.Ordinal), Is.True, flow.Notice);
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((0, content)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((0, content)));
 
             // 前の答えを流用しない：読めるセーブがあれば、改めて確かめる
             Pick(flow, Texts.NewWorld);
@@ -83,7 +84,7 @@ namespace Game.App.Tests
             store.Memory.ReadFailure = null;
             var content = store.Memory.Content = later == "B" ? _b : later;
             Assert.That(flow.SaveNow(), Is.False);
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((0, content)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((0, content)));
         }
 
         [Test]
@@ -117,7 +118,7 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, flow.SaveFailed, flow.HasUnsaved), Is.EqualTo((FlowScreen.Result, true, true)));
             store.Memory.ReadFailure = null;
             Assert.That(flow.SaveNow(), Is.False);
-            var writes = store.Writes;
+            var writes = store.WriteCalls;
             foreach (var item in new[] { Texts.RetrySave, Texts.NewWorld, "タイトルへ" })
             {
                 Pick(flow, item);
@@ -125,7 +126,7 @@ namespace Game.App.Tests
                 No(flow);
             }
 
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((writes, content)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((writes, content)));
             Pick(flow, Texts.RetrySave);
             Yes(flow);
             Assert.That((flow.Screen, flow.SaveFailed, flow.HasUnsaved), Is.EqualTo((FlowScreen.Result, false, false)));
@@ -145,11 +146,11 @@ namespace Game.App.Tests
             store.Memory.Content = _b;
             Yes(flow);
             Pick(flow, Texts.RetrySave);
-            var writes = store.Writes;
+            var writes = store.WriteCalls;
             var content = store.Memory.Content = later == "A" ? _a : later == "消えた" ? null : later == Locked ? _b : later;
             store.Memory.ReadFailure = later == Locked ? Locked : null;
             Yes(flow);
-            Assert.That((flow.Screen, flow.SaveFailed, store.Writes, store.Memory.Content), Is.EqualTo((FlowScreen.Result, true, writes, content)));
+            Assert.That((flow.Screen, flow.SaveFailed, store.WriteCalls, store.Memory.Content), Is.EqualTo((FlowScreen.Result, true, writes, content)));
             store.Memory.ReadFailure = null;
             Pick(flow, Texts.RetrySave);
             Assert.That(flow.Screen, Is.EqualTo(later == "消えた" ? FlowScreen.Result : FlowScreen.Confirm));
@@ -178,7 +179,7 @@ namespace Game.App.Tests
             store.Memory.ReadFailure = now == Locked ? Locked : null;
             flow.TakeEvents();
             Assert.That(flow.SaveNow(), Is.False);
-            Assert.That((flow.Screen, store.Writes, store.Memory.Content), Is.EqualTo((FlowScreen.Play, 0, content)));
+            Assert.That((flow.Screen, store.WriteCalls, store.Memory.Content), Is.EqualTo((FlowScreen.Play, 0, content)));
             Assert.That((flow.SaveFailed, flow.HasUnsaved), Is.EqualTo((true, true)));
             Assert.That(flow.SaveMessage.Contains("保留", StringComparison.Ordinal), Is.True, flow.SaveMessage);
             Assert.That(SaveEvents(flow), Is.EqualTo(new[] { FlowEvent.SaveFailed }));
@@ -193,7 +194,7 @@ namespace Game.App.Tests
             var flow = NewFlow(store);
             StartNew(flow);
             Pause(flow, Texts.Save);
-            Assert.That((flow.Screen, flow.SaveFailed, store.Writes), Is.EqualTo((FlowScreen.Paused, true, 0)));
+            Assert.That((flow.Screen, flow.SaveFailed, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, true, 0)));
             store.Memory.ReadFailure = null;
             Pick(flow, Texts.SaveAndTitle);
             Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.Overwrite));
@@ -202,7 +203,7 @@ namespace Game.App.Tests
             Pick(flow, Texts.SaveAndTitle);
             var expected = Encode(flow.Run!);
             Yes(flow);
-            Assert.That((flow.Screen, store.Writes, store.Memory.Content), Is.EqualTo((FlowScreen.Title, 1, expected)));
+            Assert.That((flow.Screen, store.WriteCalls, store.Memory.Content), Is.EqualTo((FlowScreen.Title, 1, expected)));
             Assert.That((flow.HasSave, flow.FoundSave, flow.SaveMessage), Is.EqualTo((true, false, string.Empty)));
         }
 
@@ -223,13 +224,13 @@ namespace Game.App.Tests
             var content = now == Locked ? Content(asked) : Content(now);
             store.Memory.Content = content;
             store.Memory.ReadFailure = now == Locked ? Locked : null;
-            var (reads, message, notice) = (store.Reads, flow.ConfirmMessage, flow.Notice);
+            var (reads, message, notice) = (store.ReadCalls, flow.ConfirmMessage, flow.Notice);
             flow.TakeEvents();
             Assert.That(flow.SaveNow(), Is.False);
-            Assert.That((store.Reads, flow.ConfirmMessage, flow.Notice, flow.TakeEvents().Count), Is.EqualTo((reads, message, notice, 0)));
+            Assert.That((store.ReadCalls, flow.ConfirmMessage, flow.Notice, flow.TakeEvents().Count), Is.EqualTo((reads, message, notice, 0)));
             Yes(flow);
             var same = asked == now;
-            Assert.That((flow.Screen, store.Writes, flow.SaveFailed), Is.EqualTo((FlowScreen.Paused, same ? 1 : 0, !same)));
+            Assert.That((flow.Screen, store.WriteCalls, flow.SaveFailed), Is.EqualTo((FlowScreen.Paused, same ? 1 : 0, !same)));
             if (!same) { Assert.That(store.Memory.Content, Is.EqualTo(content)); }
         }
 
@@ -242,10 +243,10 @@ namespace Game.App.Tests
             store.Memory.WriteFailure = "容量が足りません";
             Pause(flow, Texts.Save);
             Yes(flow);
-            Assert.That((flow.Screen, flow.SaveFailed, store.Writes), Is.EqualTo((FlowScreen.Paused, true, 1)));
+            Assert.That((flow.Screen, flow.SaveFailed, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, true, 1)));
             store.Memory.WriteFailure = null;
             Assert.That(flow.SaveNow(), Is.False);
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((1, Broken)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((1, Broken)));
         }
 
         // ---- 失敗と復旧 ----
@@ -306,11 +307,11 @@ namespace Game.App.Tests
             store.Memory.ReadFailure = null;
             Pick(flow, Texts.Reread);
             Assert.That((flow.Screen, flow.HasSave, flow.FoundSave), Is.EqualTo((FlowScreen.Title, true, true)));
-            Assert.That((store.Writes, store.Deletes, SaveEvents(flow).Count), Is.EqualTo((0, 0, 0)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, SaveEvents(flow).Count), Is.EqualTo((0, 0, 0)));
             Pick(flow, Texts.Continue);
             Assert.That(flow.Run!.Seed, Is.EqualTo(7));
             Pause(flow, Texts.Save);
-            Assert.That((flow.SaveFailed, store.Writes), Is.EqualTo((false, 1)), "引き継いだセーブには確かめずに書ける");
+            Assert.That((flow.SaveFailed, store.WriteCalls), Is.EqualTo((false, 1)), "引き継いだセーブには確かめずに書ける");
         }
 
         /// <summary>続きからを選んだ時に読めなければ、始めずにタイトルへ留まる。</summary>
@@ -337,7 +338,7 @@ namespace Game.App.Tests
             var flow = Continue(store);
             Achieve(flow);
             Assert.That(flow.Run!.Edits.Count, Is.EqualTo(SaveCodec.MaxEdits + 1));
-            Assert.That((flow.SaveFailed, store.Writes), Is.EqualTo((true, 0)));
+            Assert.That((flow.SaveFailed, store.WriteCalls), Is.EqualTo((true, 0)));
             Assert.That(flow.SaveMessage.Contains("編集が多すぎて", StringComparison.Ordinal), Is.True);
             ToResult(flow);
             Pick(flow, "タイトルへ");
@@ -562,7 +563,7 @@ namespace Game.App.Tests
                 Wait(flow, 8);
             }
 
-            Assert.That((flow.Screen, flow.Cursor, store.Writes), Is.EqualTo((FlowScreen.Paused, 1, 0)));
+            Assert.That((flow.Screen, flow.Cursor, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, 1, 0)));
         }
 
         /// <summary>確かめて始めた直後の連打では掘らないが、押し続けていても決まった間だけで、遊びを止め続けない。</summary>
@@ -616,7 +617,7 @@ namespace Game.App.Tests
             Wait(flow);
             AssertAsking(flow);
             Tap(flow, FlowKey.Back);
-            Assert.That((flow.Screen, store.Writes), Is.EqualTo((FlowScreen.Title, 0)));
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.Title, 0)));
         }
 
         /// <summary>ふだんの保存・再開・一時停止には、受け付けない時間を入れない。</summary>

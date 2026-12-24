@@ -5,6 +5,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -112,7 +113,7 @@ namespace Game.App.Tests
             var before = File.ReadAllBytes(SavePath);
             var written = Encoding.UTF8.GetBytes(SaveCodec.Encode(GoldenConfig, 9));
             Assert.That(before, kind == "通常" ? Is.EqualTo(written) : Is.Not.EqualTo(written), "書き直せば変わる");
-            var calls = new CountingStore(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
+            var calls = new ProbeStore(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
             CoopFlow flow;
             using (new FileStream(SavePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {

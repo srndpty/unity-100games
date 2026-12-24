@@ -4,6 +4,7 @@ using System.Linq;
 using Game.App;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -26,7 +27,7 @@ namespace Game.App.Tests
             store.Memory.Content = found switch { "破損" => SaveSteps.Broken, "消失" => null, _ => store.Content };
             var before = store.Content;
             SaveSteps.Choose(flow, SaveSteps.Reread);
-            Assert.That(store.Writes + store.Deletes, Is.Zero);
+            Assert.That(store.WriteCalls + store.DeleteCalls, Is.Zero);
             Assert.That(store.Content, Is.EqualTo(before));
             Assert.That(SaveSteps.SaveEvents(flow), Is.Empty);
             Assert.That(flow.HasUnsaved, Is.False);
@@ -67,7 +68,7 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(screen));
             Assert.That(flow.CurrentItems, Has.Member(SaveSteps.Remake));
             Assert.That(store.Content, Is.EqualTo(SaveSteps.Broken));
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
         }
 
         /// <summary>確認の間に正常な記録が戻った：足すクリアがなければ読むだけ、あれば合算する。</summary>
@@ -83,7 +84,7 @@ namespace Game.App.Tests
             SaveSteps.Choose(flow, SaveSteps.RemakeYes);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo(unsaved ? (8, SaveSteps.Both) : (7, SaveSteps.Bridge)));
             Assert.That(SaveSteps.Shown(flow), Is.EqualTo(unsaved ? (8, 2) : (7, 1)));
-            Assert.That(store.Writes, Is.EqualTo(unsaved ? 1 : 0), "足す分がなければ書き直さない");
+            Assert.That(store.WriteCalls, Is.EqualTo(unsaved ? 1 : 0), "足す分がなければ書き直さない");
             Assert.That(SaveSteps.SaveEvents(flow), Is.EqualTo(unsaved ? new[] { FlowEvent.Saved } : Array.Empty<FlowEvent>()));
             Assert.That(flow.Outcome, Is.EqualTo(unsaved ? Texts.Saved : Texts.ReadBack));
         }
@@ -97,7 +98,7 @@ namespace Game.App.Tests
             SaveSteps.Choose(flow, SaveSteps.Remake);
             store.Memory.ReadFailure = Locked;
             SaveSteps.Choose(flow, SaveSteps.RemakeYes);
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
             Assert.That(flow.CurrentItems, Has.No.Member(SaveSteps.Remake));
             Assert.That(flow.CurrentItems, Has.Member(unsaved ? SaveSteps.Retry : SaveSteps.Reread));
             Assert.That(SaveSteps.Says(flow, Locked), Is.True);
@@ -153,7 +154,7 @@ namespace Game.App.Tests
             store.Memory.WriteFailure = null;
             SaveSteps.Choose(flow, SaveSteps.Retry);
             Assert.That(flow.HasUnsaved, Is.False);
-            Assert.That(store.Writes, Is.EqualTo(2));
+            Assert.That(store.WriteCalls, Is.EqualTo(2));
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((1000000, SaveSteps.Both)));
         }
 
@@ -317,13 +318,13 @@ namespace Game.App.Tests
             };
             SaveSteps.MoveTo(flow, label);
             Press(flow, how, 0);
-            var after = (flow.Screen, string.Join("|", flow.CurrentItems), store.Writes, store.Reads, store.Content);
+            var after = (flow.Screen, string.Join("|", flow.CurrentItems), store.WriteCalls, store.ReadCalls, store.Content);
             for (var i = 1; i < 40; i++)
             {
                 for (var wait = 0; wait < i % 20; wait++) { flow.StepOneTick(); }
                 Press(flow, how, i);
                 Assert.That(
-                    (flow.Screen, string.Join("|", flow.CurrentItems), store.Writes, store.Reads, store.Content),
+                    (flow.Screen, string.Join("|", flow.CurrentItems), store.WriteCalls, store.ReadCalls, store.Content),
                     Is.EqualTo(after), $"{i} 回目");
             }
 
@@ -331,7 +332,7 @@ namespace Game.App.Tests
             SaveSteps.Rest(flow);
             var cursor = flow.CurrentItems[flow.Cursor];
             SaveSteps.Tap(flow, FlowKey.Confirm);
-            var acted = (flow.Screen, string.Join("|", flow.CurrentItems), store.Writes, store.Reads, store.Content);
+            var acted = (flow.Screen, string.Join("|", flow.CurrentItems), store.WriteCalls, store.ReadCalls, store.Content);
             Assert.That(acted, Is.Not.EqualTo(after), cursor);
         }
 
@@ -358,12 +359,12 @@ namespace Game.App.Tests
                 _ => SaveSteps.RemakeYes,
             });
             SaveSteps.Rest(flow);
-            var before = (flow.Screen, flow.Cursor, flow.MenuVersion, store.Reads, store.Writes);
+            var before = (flow.Screen, flow.Cursor, flow.MenuVersion, store.ReadCalls, store.WriteCalls);
             for (var index = 0; index < 5; index++)
             {
                 flow.MenuClick(SaveSteps.Now(flow), old, index);
                 flow.StepOneTick();
-                Assert.That((flow.Screen, flow.Cursor, flow.MenuVersion, store.Reads, store.Writes), Is.EqualTo(before), $"{index} 番目");
+                Assert.That((flow.Screen, flow.Cursor, flow.MenuVersion, store.ReadCalls, store.WriteCalls), Is.EqualTo(before), $"{index} 番目");
             }
 
             flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 0);
@@ -427,7 +428,7 @@ namespace Game.App.Tests
             SaveSteps.Clear(flow, CrossingRoute.FloatingPlank);
             SaveSteps.Rest(flow);
             SaveSteps.MoveTo(flow, SaveSteps.Retry);
-            var writes = store.Writes;
+            var writes = store.WriteCalls;
             flow.Key(SaveSteps.Now(flow), FlowKey.Confirm, true, 1);
             for (var i = 0; i < 200; i++)
             {
@@ -435,11 +436,11 @@ namespace Game.App.Tests
                 flow.Key(SaveSteps.Now(flow), FlowKey.Confirm, true, 1);
             }
 
-            Assert.That(store.Writes, Is.EqualTo(writes + 1));
+            Assert.That(store.WriteCalls, Is.EqualTo(writes + 1));
             flow.Key(SaveSteps.Now(flow), FlowKey.Confirm, false, 1);
             flow.StepOneTick();
             SaveSteps.Tap(flow, FlowKey.Confirm);
-            Assert.That(store.Writes, Is.EqualTo(writes + 2));
+            Assert.That(store.WriteCalls, Is.EqualTo(writes + 2));
         }
 
         /// <summary>フォーカスを失うと待っていた入力は消え、戻って押し直せば効く。確認の画面はそのまま残る。</summary>
@@ -457,7 +458,7 @@ namespace Game.App.Tests
             flow.FocusLost();
             SaveSteps.Rest(flow);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
             SaveSteps.Tap(flow, FlowKey.Confirm);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((1, SaveSteps.Plank)));
         }

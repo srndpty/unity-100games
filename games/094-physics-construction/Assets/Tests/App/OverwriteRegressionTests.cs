@@ -3,6 +3,7 @@ using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -188,7 +189,7 @@ namespace Game.App.Tests
         [Test]
         public void ExceptionInTheAutosave_DoesNotStopTheChallenge()
         {
-            var flow = Launch(new ThrowingStore(SavedRun()));
+            var flow = Launch(new ProbeStore(SavedRun()) { WriteThrows = true, DeleteThrows = true });
             Pick(flow, "つづきから");
             var last = flow.Tick;
             Assert.Throws<NotSupportedException>(() =>
@@ -215,23 +216,6 @@ namespace Game.App.Tests
             Tap(flow, FlowKey.NextChallenge);
             Tap(flow, FlowKey.Back);
             Assert.That(flow.CurrentItems.Length, Is.EqualTo(4), "保存できていないことが、一時停止の項目に残る");
-        }
-
-        private sealed class ThrowingStore : ISaveStore
-        {
-            private readonly string _content;
-
-            public ThrowingStore(string content) => _content = content;
-
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                (content, failure) = (_content, string.Empty);
-                return SaveReadStatus.Loaded;
-            }
-
-            public bool TryWrite(string content, out string failure) => throw new NotSupportedException("書く");
-
-            public bool TryDelete(out string failure) => throw new NotSupportedException("消す");
         }
     }
 }

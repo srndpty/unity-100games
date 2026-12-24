@@ -4,6 +4,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -265,7 +266,7 @@ namespace Game.Unity.Tests
         public IEnumerator StoreExceptionAtTheGoalStillFinishesTheRun()
         {
             yield return Load();
-            var game = BeginLiveRun(new ThrowingStore());
+            var game = BeginLiveRun(new ProbeStore { WriteThrows = true, DeleteThrows = true });
             game.Flow.ObserveSwitch(true);
             game.Flow.ObserveSection(0);
             game.Flow.ObserveSection(1);
@@ -288,19 +289,6 @@ namespace Game.Unity.Tests
             Assert.That(game.Flow.Clears, Is.EqualTo(1));
             Assert.That(game.Hud.Root.Q<Label>("menu-notice").text, Does.Contain("書く"));
             Item(game.Hud.Root, Texts.RetryItem);
-        }
-
-        private sealed class ThrowingStore : ISaveStore
-        {
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                content = failure = "";
-                return SaveReadStatus.Missing;
-            }
-
-            public bool TryWrite(string content, out string failure) => throw new NotSupportedException("書く");
-
-            public bool TryDelete(out string failure) => throw new NotSupportedException("消す");
         }
 
         private static string Record(int best, int clears) => SaveCodec.Encode(new GripConfig(), best, clears);

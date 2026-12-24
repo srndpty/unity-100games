@@ -2,6 +2,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -255,16 +256,16 @@ namespace Game.App.Tests
         {
             // P2-1 回帰：保存障害が 15 秒継続してもオートセーブは 10 秒周期の 1 回だけ試行される
             var config = IncrementalConfig.CreateDefault();
-            var store = new CountingFailSaveStore();
+            var store = new ProbeStore();
             var clock = new FakeClock(BaseUtc);
             var flow = new IncrementalFlow(config, store, clock);
             flow.Apply(Intent.StartNew());
 
-            store.WriteAttempts = 0;
-            store.FailWrites = true;
+            var writes = store.WriteCalls;
+            store.WriteFailure = "書き込み障害";
 
             flow.StepFixedTicks(IncrementalConfig.TickRate * 15);
-            Assert.That(store.WriteAttempts, Is.EqualTo(1));
+            Assert.That(store.WriteCalls, Is.EqualTo(writes + 1));
         }
 
         [Test]
@@ -323,47 +324,6 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(ScreenState.Result));
             Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.GoalReached));
             Assert.That(flow.ConsumeEvent(), Is.EqualTo(FlowEventKind.None));
-        }
-
-        private sealed class CountingFailSaveStore : ISaveStore
-        {
-            public bool FailWrites { get; set; }
-            public int WriteAttempts { get; set; }
-            private string? _content;
-
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                failure = "";
-                if (_content == null)
-                {
-                    content = "";
-                    return SaveReadStatus.Missing;
-                }
-
-                content = _content;
-                return SaveReadStatus.Loaded;
-            }
-
-            public bool TryWrite(string content, out string failure)
-            {
-                WriteAttempts++;
-                if (FailWrites)
-                {
-                    failure = "書き込み障害";
-                    return false;
-                }
-
-                _content = content;
-                failure = "";
-                return true;
-            }
-
-            public bool TryDelete(out string failure)
-            {
-                _content = null;
-                failure = "";
-                return true;
-            }
         }
     }
 }

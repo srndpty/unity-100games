@@ -9,7 +9,7 @@
     "Unity.InputSystem",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "SaveText"
+    "SaveText", "SaveText.TestSupport"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

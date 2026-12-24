@@ -2,13 +2,17 @@
     "Product": "Grip Climber",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "617855647f7e46238cb2ee9f527ba48b",
+    "BuildGuid": "da4ad5ea710242a9b14163690d75025c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-24T03:49:19.1335715Z",
+    "CapturedAtUtc": "2026-12-24T16:18:31.6040368Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "tickRate",

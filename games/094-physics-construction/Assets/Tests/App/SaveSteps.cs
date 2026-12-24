@@ -4,6 +4,7 @@ using System.Linq;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -205,52 +206,5 @@ namespace Game.App.Tests
 
         public static List<FlowEvent> SaveEvents(ContraptionFlow flow) =>
             flow.TakeEvents().FindAll(x => x is FlowEvent.Saved or FlowEvent.SaveFailed);
-    }
-
-    /// <summary>読み書きの回数を数え、決めた回数目に例外を投げるメモリの保存領域。</summary>
-    internal sealed class ProbeStore : ISaveStore
-    {
-        public ProbeStore(string? content = null) => Memory = new MemorySaveStore { Content = content };
-
-        public MemorySaveStore Memory { get; }
-
-        public int Reads { get; private set; }
-
-        public int Writes { get; private set; }
-
-        public int Deletes { get; private set; }
-
-        /// <summary>今から数えて何回目の読み込みで投げるか（0 は投げない）。</summary>
-        public int ThrowOnRead { get; set; }
-
-        public int ThrowOnWrite { get; set; }
-
-        public bool ThrowEveryWrite { get; set; }
-
-        /// <summary>次の 1 回の書き込みの直前に行うこと。</summary>
-        public Action? BeforeWrite { get; set; }
-
-        public SaveReadStatus TryRead(out string content, out string failure)
-        {
-            Reads++;
-            if (ThrowOnRead > 0 && --ThrowOnRead == 0) { throw new NotSupportedException("読む"); }
-            return Memory.TryRead(out content, out failure);
-        }
-
-        public bool TryWrite(string content, out string failure)
-        {
-            Writes++;
-            var before = BeforeWrite;
-            BeforeWrite = null;
-            before?.Invoke();
-            if (ThrowEveryWrite || (ThrowOnWrite > 0 && --ThrowOnWrite == 0)) { throw new NotSupportedException($"書く {Writes}"); }
-            return Memory.TryWrite(content, out failure);
-        }
-
-        public bool TryDelete(out string failure)
-        {
-            Deletes++;
-            return Memory.TryDelete(out failure);
-        }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using Game.App;
 using NUnit.Framework;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -18,8 +19,8 @@ namespace Game.App.Tests
             if (kind == "書けない") { store.Memory.WriteFailure = "書き込み不可"; }
             if (kind is "読めない" or "読む例外") { store.Memory.ReadFailure = "ロック中"; }
             var flow = SaveSteps.NewFlow(store);
-            store.ThrowOnRead = kind == "読む例外";
-            store.ThrowOnWrite = kind == "書く例外";
+            store.ReadThrows = kind == "読む例外";
+            store.WriteThrows = kind == "書く例外";
             Assert.That(RunTrace.Of(flow, out var errors), Is.EqualTo(expected));
             Assert.That(errors, Is.EqualTo(kind.EndsWith("例外", StringComparison.Ordinal) ? 1 : 0));
             Assert.That(flow.Clears, Is.EqualTo(kind is "書けない" or "書く例外" ? 8 : 1));
@@ -37,7 +38,7 @@ namespace Game.App.Tests
                 Assert.That(flow.TakeEvents(), Has.Member(FlowEvent.Goal));
             };
             SaveSteps.Clear(flow, CrossingRoute.Bridge);
-            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
         }
 
         /// <summary>読む・書く例外の後は受理済み。何度やり直しても 1 回だけ数える。</summary>
@@ -48,8 +49,8 @@ namespace Game.App.Tests
             if (onRead) { store.Memory.ReadFailure = "ロック中"; }
             var flow = SaveSteps.NewFlow(store);
             store.Memory.ReadFailure = null;
-            store.ThrowOnRead = onRead;
-            store.ThrowOnWrite = !onRead;
+            store.ReadThrows = onRead;
+            store.WriteThrows = !onRead;
             Assert.That(SaveSteps.Clear(flow, CrossingRoute.FloatingPlank), Is.Not.Null);
             for (var i = 0; i < repeats; i++)
             {
@@ -61,7 +62,7 @@ namespace Game.App.Tests
                 Assert.That(store.Content, Is.EqualTo(SaveSteps.Saved(7, SaveSteps.Bridge)));
             }
 
-            store.ThrowOnRead = store.ThrowOnWrite = false;
+            store.ReadThrows = store.WriteThrows = false;
             SaveSteps.Clear(flow, CrossingRoute.Bridge);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((9, SaveSteps.Both)));
             Assert.That(flow.HasUnsaved, Is.False);
@@ -72,7 +73,7 @@ namespace Game.App.Tests
         [Test]
         public void MenuStaysUsableAfterAnException()
         {
-            var store = new ProbeStore(SaveSteps.Saved(7, SaveSteps.Bridge)) { ThrowOnWrite = true };
+            var store = new ProbeStore(SaveSteps.Saved(7, SaveSteps.Bridge)) { WriteThrows = true };
             var flow = SaveSteps.NewFlow(store);
             SaveSteps.Clear(flow, CrossingRoute.FloatingPlank);
             SaveSteps.Rest(flow);
@@ -84,9 +85,9 @@ namespace Game.App.Tests
             Assert.That(flow.Tick, Is.EqualTo(tick + 1));
             Assert.That(flow.MenuVersion, Is.GreaterThan(version));
             Assert.That(SaveSteps.SaveEvents(flow), Is.EqualTo(new[] { FlowEvent.SaveFailed }));
-            var writes = store.Writes;
+            var writes = store.WriteCalls;
             for (var i = 0; i < 5; i++) { SaveSteps.Tap(flow, FlowKey.Confirm); }
-            Assert.That(store.Writes, Is.EqualTo(writes));
+            Assert.That(store.WriteCalls, Is.EqualTo(writes));
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
         }
 
@@ -99,7 +100,7 @@ namespace Game.App.Tests
             SaveSteps.Clear(flow, CrossingRoute.FloatingPlank);
             SaveSteps.Choose(flow, SaveSteps.Remake);
             store.Memory.Content = SaveSteps.Saved(7, SaveSteps.Bridge);
-            store.ThrowOnWrite = true;
+            store.WriteThrows = true;
             Assert.That(SaveSteps.Catch(() => SaveSteps.Choose(flow, SaveSteps.RemakeYes)), Is.Not.Null);
             Assert.That(flow.Outcome, Is.Null);
             Assert.That(SaveSteps.Shown(flow), Is.EqualTo((8, 2)));
@@ -114,14 +115,14 @@ namespace Game.App.Tests
             if (!remake) { store.Memory.ReadFailure = "ロック中"; }
             var flow = SaveSteps.NewFlow(store);
             store.Memory.ReadFailure = null;
-            store.ThrowOnRead = true;
+            store.ReadThrows = true;
             if (remake) { SaveSteps.Choose(flow, SaveSteps.Remake); }
             Assert.That(
                 SaveSteps.Catch(() => SaveSteps.Choose(flow, remake ? SaveSteps.RemakeYes : SaveSteps.Reread)), Is.Not.Null);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
             Assert.That(flow.Notice, Is.Not.Null);
-            store.ThrowOnRead = false;
+            store.ReadThrows = false;
             store.Memory.Content = SaveSteps.Saved(7, SaveSteps.Bridge);
             SaveSteps.Choose(flow, SaveSteps.Reread);
             Assert.That(SaveSteps.Shown(flow), Is.EqualTo((7, 1)));

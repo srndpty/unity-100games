@@ -1,6 +1,7 @@
 using System;
 using Game.Core;
 using NUnit.Framework;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -27,7 +28,7 @@ namespace Game.App.Tests
         {
             store.Memory.Content = now switch { Other => _c, Rotten => Broken, Gone => null, _ => _b };
             store.Memory.ReadFailure = now == Unread ? Locked : null;
-            store.ThrowOnRead = now == Thrown ? 1 : 0;
+            store.ThrowAtRead = now == Thrown ? 1 : 0;
         }
 
         /// <summary>結果の画面に、世界も選んでいた行もそのまま残り、保存済みと見せていない。</summary>
@@ -43,7 +44,7 @@ namespace Game.App.Tests
         /// </summary>
         private static void AssertProtected(ProbeStore store, VoxelFlow flow, bool mayWriteFreely = false)
         {
-            var (run, disk, writes) = (flow.Run!, store.Memory.Content, store.Writes);
+            var (run, disk, writes) = (flow.Run!, store.Memory.Content, store.WriteCalls);
             if (mayWriteFreely)
             {
                 Pick(flow, Texts.RetrySave);
@@ -66,7 +67,7 @@ namespace Game.App.Tests
                 AssertKept(flow, run, flow.Cursor, item);
             }
 
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((writes, disk)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((writes, disk)));
             store.Memory.ReadFailure = null;
             Pick(flow, Texts.RetrySave);
             Yes(flow);
@@ -94,11 +95,11 @@ namespace Game.App.Tests
         {
             var store = new ProbeStore(_almost);
             var flow = Guarding(store);
-            var (run, writes) = (flow.Run!, store.Writes);
+            var (run, writes) = (flow.Run!, store.WriteCalls);
             Pick(flow, item);
             for (var i = 0; i < times; i++)
             {
-                store.ThrowOnRead = 1;
+                store.ThrowAtRead = 1;
                 Assert.Throws<NotSupportedException>(() =>
                 {
                     if (flow.Screen == FlowScreen.Confirm) { Yes(flow); }
@@ -108,7 +109,7 @@ namespace Game.App.Tests
                 Assert.That(flow.Items[flow.Cursor], Is.EqualTo(item));
             }
 
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((writes, _b)));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((writes, _b)));
             Put(store, later);
             AssertProtected(store, flow);
         }
@@ -120,7 +121,7 @@ namespace Game.App.Tests
             var store = new ProbeStore(_almost);
             var flow = Guarding(store);
             Pick(flow, Texts.RetrySave);
-            store.ThrowOnRead = 1;
+            store.ThrowAtRead = 1;
             Assert.Throws<NotSupportedException>(() => Yes(flow));
             store.Memory.Content = _almost;
             Pick(flow, Texts.RetrySave);
@@ -136,7 +137,7 @@ namespace Game.App.Tests
             Pick(flow, Texts.RetrySave);
             if (thrown)
             {
-                store.ThrowOnWrite = 1;
+                store.ThrowAtWrite = 1;
                 Assert.Throws<NotSupportedException>(() => Yes(flow));
             }
             else
@@ -159,7 +160,7 @@ namespace Game.App.Tests
             var store = new ProbeStore(_almost);
             var flow = Finished(store);
             Pick(flow, Texts.NewWorld);
-            store.ThrowOnRead = 1;
+            store.ThrowAtRead = 1;
             Assert.Throws<NotSupportedException>(() => Yes(flow));
             AssertKept(flow, flow.Run!, 1, "例外の後");
             Put(store, later);
@@ -173,11 +174,11 @@ namespace Game.App.Tests
         {
             var store = new ProbeStore(_almost);
             var flow = Finished(store);
-            var (run, round, writes) = (flow.Run!, flow.Round, store.Writes);
+            var (run, round, writes) = (flow.Run!, flow.Round, store.WriteCalls);
             store.AfterWrite = () => Put(store, now);
             if (now == Thrown) { Assert.Throws<NotSupportedException>(() => Pick(flow, Texts.NewWorld)); }
             else { Pick(flow, Texts.NewWorld); }
-            Assert.That((store.Writes, flow.Round), Is.EqualTo((writes + 1, round)));
+            Assert.That((store.WriteCalls, flow.Round), Is.EqualTo((writes + 1, round)));
             AssertKept(flow, run, 1, now);
             Assert.That(
                 flow.SaveMessage.StartsWith("始めていません", StringComparison.Ordinal) || flow.SaveMessage == Texts.ReadUnfinished,
@@ -189,7 +190,7 @@ namespace Game.App.Tests
                 Tap(flow, FlowKey.Confirm);
                 Tap(flow, FlowKey.Jump);
                 AssertKept(flow, run, 1, "連打");
-                Assert.That(store.Writes, Is.EqualTo(writes + 1));
+                Assert.That(store.WriteCalls, Is.EqualTo(writes + 1));
             }
 
             AssertProtected(store, flow, mayWriteFreely: now == Gone);

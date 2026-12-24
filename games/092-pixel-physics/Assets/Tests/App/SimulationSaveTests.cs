@@ -6,6 +6,7 @@ using Game.Core;
 using IntGeometry;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -126,12 +127,12 @@ namespace Game.App.Tests
             }
 
             Assert.That(run.Goal.All, Is.True);
-            Assert.That((store.Writes, store.Memory.Content), Is.EqualTo((1, Encode(run))));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((1, Encode(run))));
             Assert.That((flow.HasUnsaved, flow.SaveFailed, flow.Notice), Is.EqualTo((false, false, Texts.GoalAchieved)));
             Assert.That(flow.TakeEvents().FindAll(x => x is FlowEvent.GoalAchieved or FlowEvent.Saved),
                 Is.EqualTo(new[] { FlowEvent.GoalAchieved, FlowEvent.Saved }));
             Wait(flow, 120);
-            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
         }
 
         /// <summary>達成した Tick のうちに C で初期化しても、達成した世界の自動保存は失われない。</summary>
@@ -144,11 +145,11 @@ namespace Game.App.Tests
             Brush(flow, 20, 135);
             Press(flow, FlowKey.Reset, after: 0.003);
             flow.StepOneTick();
-            Assert.That((flow.Run!.Goal.All, flow.Run.World.Tick, store.Writes), Is.EqualTo((false, 1L, 1)));
+            Assert.That((flow.Run!.Goal.All, flow.Run.World.Tick, store.WriteCalls), Is.EqualTo((false, 1L, 1)));
             Assert.That(SaveCodec.TryDecode(store.Memory.Content, new SandConfig(), out var saved, out _), Is.True);
             Assert.That((saved!.Goal.All, saved.World.EditedCells), Is.EqualTo((true, 529L)));
             Wait(flow, 100);
-            Assert.That((flow.Screen, store.Writes), Is.EqualTo((FlowScreen.Play, 1)));
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.Play, 1)));
         }
 
         // ---- 保存の結果と世界 ----
@@ -194,7 +195,7 @@ namespace Game.App.Tests
                         var at = flows.IndexOf(flow);
                         if (names[at] == "例外")
                         {
-                            stores[at].ThrowOnWrite = 1;
+                            stores[at].ThrowAtWrite = 1;
                             Assert.Throws<NotSupportedException>(() => flow.SaveNow());
                         }
                         else
@@ -231,7 +232,7 @@ namespace Game.App.Tests
             }
             else
             {
-                store.ThrowOnWrite = 1;
+                store.ThrowAtWrite = 1;
                 Assert.Throws<NotSupportedException>(() => Achieve(bad));
             }
 
@@ -412,7 +413,7 @@ namespace Game.App.Tests
             store.Memory.WriteFailure = "容量が足りません";
             Assert.That(flow.SaveNow(), Is.False);
             Wait(flow, 10);
-            var (reads, writes) = (store.Reads, store.Writes);
+            var (reads, writes) = (store.ReadCalls, store.WriteCalls);
             var start = GC.GetAllocatedBytesForCurrentThread();
             Encode(flow.Run!);
             var encode = GC.GetAllocatedBytesForCurrentThread() - start;
@@ -426,7 +427,7 @@ namespace Game.App.Tests
 
             var play = (GC.GetAllocatedBytesForCurrentThread() - start) / 600;
             TestContext.Out.WriteLine($"符号化 1 回 {encode} バイト、1 Tick {play} バイト");
-            Assert.That((store.Reads, store.Writes), Is.EqualTo((reads, writes)));
+            Assert.That((store.ReadCalls, store.WriteCalls), Is.EqualTo((reads, writes)));
             if (encode > 0)
             {
                 Assert.That(encode, Is.GreaterThan(100_000));

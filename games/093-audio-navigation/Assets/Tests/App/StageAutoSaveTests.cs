@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -25,14 +26,14 @@ namespace Game.App.Tests
             var flow = Continue(store);
             flow.TakeEvents();
             StepIntoTheGoal(flow);
-            Assert.That((store.Writes, Tally(flow), store.Memory.Content), Is.EqualTo((1, (1, 0), Encode(flow.Run!))));
+            Assert.That((store.WriteCalls, Tally(flow), store.Memory.Content), Is.EqualTo((1, (1, 0), Encode(flow.Run!))));
             var events = flow.TakeEvents();
             Assert.That((Count(events, FlowEvent.StageClear), Count(events, FlowEvent.Saved)), Is.EqualTo((1, 1)));
             ToClearScreen(flow);
             Wait(flow, 100);
             Tap(flow, FlowKey.Confirm);
             Wait(flow, 100);
-            Assert.That((flow.Screen, store.Writes, Tally(flow)), Is.EqualTo((FlowScreen.Play, 1, (1, 0))));
+            Assert.That((flow.Screen, store.WriteCalls, Tally(flow)), Is.EqualTo((FlowScreen.Play, 1, (1, 0))));
             Assert.That(flow.TakeEvents().Exists(x => x is FlowEvent.StageClear or FlowEvent.Saved or FlowEvent.SaveFailed), Is.False);
         }
 
@@ -84,7 +85,7 @@ namespace Game.App.Tests
                 WalkBeforeTheGoal(flow);
                 flow.TakeEvents();
                 store.Memory.WriteFailure = outcome == "失敗" ? DiskFull : null;
-                store.ThrowOnWrite = outcome == "例外" ? 1 : 0;
+                store.ThrowAtWrite = outcome == "例外" ? 1 : 0;
 
                 var thrown = 0;
                 var events = new List<FlowEvent>();
@@ -160,11 +161,11 @@ namespace Game.App.Tests
             Hold(flow, FlowKey.Up, true);
             Press(flow, FlowKey.Back, 0.002);
             Wait(flow, 5);
-            Assert.That((flow.Screen, flow.Run!.Stage, store.Writes, Tally(flow)), Is.EqualTo((FlowScreen.Paused, 0, 0, (0, 0))));
+            Assert.That((flow.Screen, flow.Run!.Stage, store.WriteCalls, Tally(flow)), Is.EqualTo((FlowScreen.Paused, 0, 0, (0, 0))));
             Hold(flow, FlowKey.Up, false);
             Tap(flow, FlowKey.Back);
             StepIntoTheGoal(flow);
-            Assert.That((store.Writes, Tally(flow)), Is.EqualTo((1, (1, 0))));
+            Assert.That((store.WriteCalls, Tally(flow)), Is.EqualTo((1, (1, 0))));
         }
 
         /// <summary>クリアの待ちの間に止めても、もう一度書かず、待ちの残りから続く。手動で保存しても自動の数に入れない。</summary>
@@ -178,13 +179,13 @@ namespace Game.App.Tests
             Wait(flow, 10);
             Tap(flow, FlowKey.Back);
             Pick(flow, Texts.Resume);
-            Assert.That((store.Writes, flow.HasUnsaved), Is.EqualTo((1, false)));
+            Assert.That((store.WriteCalls, flow.HasUnsaved), Is.EqualTo((1, false)));
             Tap(flow, FlowKey.Back);
             Pick(flow, Texts.Save);
-            Assert.That((store.Writes, Tally(flow), store.Memory.Content), Is.EqualTo((2, (1, 0), saved)));
+            Assert.That((store.WriteCalls, Tally(flow), store.Memory.Content), Is.EqualTo((2, (1, 0), saved)));
             Pick(flow, Texts.Resume);
             ToClearScreen(flow);
-            Assert.That((store.Writes, Tally(flow)), Is.EqualTo((2, (1, 0))));
+            Assert.That((store.WriteCalls, Tally(flow)), Is.EqualTo((2, (1, 0))));
         }
 
         // ---- 集計 ----
@@ -216,17 +217,17 @@ namespace Game.App.Tests
 
             store.Memory.ReadFailure = outcome == "読めない" ? Locked : null;
             store.Memory.WriteFailure = outcome == "失敗" ? DiskFull : null;
-            store.ThrowOnWrite = outcome == "例外" ? 1 : 0;
-            store.ThrowOnRead = outcome == "読む例外" ? 1 : 0;
+            store.ThrowAtWrite = outcome == "例外" ? 1 : 0;
+            store.ThrowAtRead = outcome == "読む例外" ? 1 : 0;
             var disk = store.Memory.Content;
             if (outcome is "例外" or "読む例外") { Assert.Throws<NotSupportedException>(() => SolveStage(flow)); }
             else { SolveStage(flow); }
-            Assert.That((Tally(flow), store.Writes), Is.EqualTo(((saves, failures), writes)));
+            Assert.That((Tally(flow), store.WriteCalls), Is.EqualTo(((saves, failures), writes)));
             Assert.That((flow.SaveFailed, flow.UnsavedClears), Is.EqualTo((failures == 1, failures == 1 ? "第 1 問" : string.Empty)));
             Assert.That(store.Memory.Content == disk, Is.EqualTo(failures == 1));
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "確認の画面を勝手に開かない");
             ToClearScreen(flow);
-            Assert.That((Tally(flow), store.Writes), Is.EqualTo(((saves, failures), writes)), "勝手に繰り返さない");
+            Assert.That((Tally(flow), store.WriteCalls), Is.EqualTo(((saves, failures), writes)), "勝手に繰り返さない");
         }
 
         /// <summary>数は探索ごと。やり直しや手動の保存では変わらず、新しい探索と続きからで 0 に戻る。</summary>
@@ -287,7 +288,7 @@ namespace Game.App.Tests
             {
                 if (outcome == "例外")
                 {
-                    store.ThrowOnWrite = 1;
+                    store.ThrowAtWrite = 1;
                     Assert.Throws<NotSupportedException>(() => SolveStage(flow));
                 }
                 else
@@ -383,7 +384,7 @@ namespace Game.App.Tests
             var saved = store.Memory.Content;
             Tap(flow, item == Texts.PlayAgain ? FlowKey.Confirm : FlowKey.Down);
             if (item == Texts.ToTitle) { Tap(flow, FlowKey.Confirm); }
-            Assert.That((flow.Screen, store.Writes, store.Memory.Content), Is.EqualTo((item == Texts.ToTitle ? FlowScreen.Title : FlowScreen.Play, 1, saved)));
+            Assert.That((flow.Screen, store.WriteCalls, store.Memory.Content), Is.EqualTo((item == Texts.ToTitle ? FlowScreen.Title : FlowScreen.Play, 1, saved)));
             Assert.That(flow.Run?.Stage, Is.EqualTo(item == Texts.ToTitle ? default(int?) : 0));
         }
 
@@ -419,7 +420,7 @@ namespace Game.App.Tests
             var saved = store.Memory.Content;
             void AssertUnchanged(string when)
             {
-                Assert.That((flow.HasUnsaved, flow.SaveFailed, store.Writes, Encode(flow.Run!)), Is.EqualTo((false, false, 1, saved)), when);
+                Assert.That((flow.HasUnsaved, flow.SaveFailed, store.WriteCalls, Encode(flow.Run!)), Is.EqualTo((false, false, 1, saved)), when);
             }
 
             AssertUnchanged("保存の直後");
@@ -494,7 +495,7 @@ namespace Game.App.Tests
             var store = new ProbeStore(AlmostClear());
             var flow = Continue(store);
             flow.TakeEvents();
-            store.ThrowOnWrite = 1;
+            store.ThrowAtWrite = 1;
             Press(flow, FlowKey.Ping);
             Assert.Throws<NotSupportedException>(() => StepIntoTheGoal(flow));
             var pings = flow.TakePings();

@@ -3,6 +3,7 @@ using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -96,7 +97,7 @@ namespace Game.App.Tests
         public void F05_FinishingAGameThatWasNeverSaved_DoesNotDeleteTheOldSave()
         {
             var original = ProgressedSave();
-            var store = new UnwritableStore(original) { ReadFailure = Locked };
+            var store = new ProbeStore(original) { ReadFailure = Locked, WriteFailure = "容量が足りません" };
             var flow = AppLab.NewFlow(store: store);
             AppLab.StartFarm(flow);
             SleepToResult(flow);
@@ -126,36 +127,6 @@ namespace Game.App.Tests
             finally
             {
                 Directory.Delete(folder, recursive: true);
-            }
-        }
-
-        /// <summary>書けないが、消すことはできる保存領域。</summary>
-        private sealed class UnwritableStore : ISaveStore
-        {
-            public UnwritableStore(string content) => Content = content;
-
-            public string? Content { get; private set; }
-
-            public string? ReadFailure { get; set; }
-
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                content = ReadFailure == null ? Content ?? "" : "";
-                failure = ReadFailure ?? "";
-                return ReadFailure != null ? SaveReadStatus.Failed : Content == null ? SaveReadStatus.Missing : SaveReadStatus.Loaded;
-            }
-
-            public bool TryWrite(string content, out string failure)
-            {
-                failure = "容量が足りません";
-                return false;
-            }
-
-            public bool TryDelete(out string failure)
-            {
-                Content = null;
-                failure = "";
-                return true;
             }
         }
     }

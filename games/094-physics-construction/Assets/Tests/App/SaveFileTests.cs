@@ -5,6 +5,7 @@ using System.Text;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -89,13 +90,13 @@ namespace Game.App.Tests
             while (!pilot.Done)
             {
                 pilot.Step();
-                if (store.Writes == written.Count) { continue; }
+                if (store.WriteCalls == written.Count) { continue; }
                 written.Add(store.Memory.Content!);
                 goals.Add((flow.Tick, flow.Simulation!.Hash()));
             }
 
             Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
-            Assert.That(store.Writes, Is.EqualTo(3));
+            Assert.That(store.WriteCalls, Is.EqualTo(3));
             Assert.That((written[0], written[2]), Is.EqualTo((GoldenFirst, GoldenFinished)));
             Assert.That(written[1].EndsWith("checksum=" + GoldenSecondChecksum + "\n", StringComparison.Ordinal), Is.True);
             Assert.That(goals, Is.EqualTo(new[] { (387L, 3397448623u), (889L, 215791638u), (1475L, 973731808u) }));

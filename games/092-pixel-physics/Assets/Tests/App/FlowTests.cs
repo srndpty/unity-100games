@@ -2,6 +2,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -530,12 +531,13 @@ namespace Game.App.Tests
         [Test]
         public void FailedAutoSaveFailsThePilotEvenIfLaterSavesWork()
         {
-            var store = new FailFirstWriteStore();
+            var store = new ProbeStore { WriteFailure = "書き込めません（テスト）" };
+            store.BeforeWrite = () => store.BeforeWrite = () => store.WriteFailure = null; // 2 回目の書き込みの直前に直る
             var flow = new SandFlow(new SandConfig(), new FlowSettings(), store, 2026);
             flow.Start(0);
             var pilot = new Pilot(flow);
             pilot.RunToEnd();
-            Assert.That(store.Writes, Is.GreaterThan(1), "自動保存の後に手動保存もした");
+            Assert.That(store.WriteCalls, Is.GreaterThan(1), "自動保存の後に手動保存もした");
             Assert.That(flow.HasSave, Is.True, "手動保存は成功した");
             Assert.That(pilot.Finish(), Is.False);
             Assert.That(pilot.Failures, Has.Member("達成時の自動保存がない"));
@@ -559,31 +561,6 @@ namespace Game.App.Tests
             pilot.RunToEnd();
             Assert.That(pilot.Finish(), Is.False);
             Assert.That(pilot.Failures, Has.Some.StartsWith("送ったブラシの操作が当たらない"));
-        }
-
-        /// <summary>最初の書き込みだけ失敗する保存領域。</summary>
-        private sealed class FailFirstWriteStore : ISaveStore
-        {
-            private readonly MemorySaveStore _inner = new();
-
-            public int Writes { get; private set; }
-
-            public SaveReadStatus TryRead(out string content, out string failure) =>
-                _inner.TryRead(out content, out failure);
-
-            public bool TryWrite(string content, out string failure)
-            {
-                Writes++;
-                if (Writes == 1)
-                {
-                    failure = "書き込めません（テスト）";
-                    return false;
-                }
-
-                return _inner.TryWrite(content, out failure);
-            }
-
-            public bool TryDelete(out string failure) => _inner.TryDelete(out failure);
         }
 
         [Test]

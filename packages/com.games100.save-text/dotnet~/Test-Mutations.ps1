@@ -119,6 +119,100 @@ $mutations = @(
         From = '_slot.CanWrite && !HasUnsaved ? default'; To = '!HasUnsaved ? default' }
     @{ Name = '60 判定と書き込みで読み直しを分ける'; File = 'TallySave.cs'
         From = '? default : WriteRemade();'; To = '? default : RemakeConfirmed();' }
+    @{ Name = '61 復旧：未保存の分があっても読み直しだけを選ばせる'; File = 'TallyRecovery.cs'
+        From = 'ExistingSave.Unreadable && !HasUnsaved,'; To = 'ExistingSave.Unreadable,' }
+    @{ Name = '62 復旧：I/O の失敗でも作り直しを選ばせる'; File = 'TallyRecovery.cs'
+        From = '=> _records.CanRemake,'; To = '=> ReadFailure != null,' }
+    @{ Name = '63 復旧：選べない操作を断らない'; File = 'TallyRecovery.cs'
+        From = 'if (Can(action)) { return true; }'; To = 'if (action != RecoveryAction.None) { return true; }' }
+    @{ Name = '64 復旧：断っても前の結末のまま'; File = 'TallyRecovery.cs'
+        From = "            Result = RecoveryResult.NotAttempted;`n"; To = '' }
+    @{ Name = '65 復旧：守って何もしなかったのを失敗にする'; File = 'TallyRecovery.cs'
+        From = "                    SaveWriteStatus.Blocked when !HasUnsaved => RecoveryResult.StillProtected,`n"; To = '' }
+    @{ Name = '66 復旧：未保存の分が残ったのを失敗にしない'; File = 'TallyRecovery.cs'
+        From = 'Blocked when !HasUnsaved =>'; To = 'Blocked =>' }
+    @{ Name = '67 復旧：読み戻しただけで保存できたとする'; File = 'TallyRecovery.cs'
+        From = 'NotAttempted => RecoveryResult.Restored'; To = 'NotAttempted => RecoveryResult.Saved' }
+    @{ Name = '68 復旧：例外を握りつぶす'; File = 'TallyRecovery.cs'
+        From = "                throw;`n"; To = '' }
+    @{ Name = '69 復旧：例外を別の例外に包む'; File = 'TallyRecovery.cs'
+        From = '                throw;'; To = '                throw new InvalidOperationException(error.Message);' }
+    @{ Name = '70 復旧：例外のとき結末を決めない'; File = 'TallyRecovery.cs'
+        From = "                Result = RecoveryResult.Failed;`n"; To = '' }
+    @{ Name = '71 復旧：例外の理由を残さない'; File = 'TallyRecovery.cs'
+        From = "                WriteFailure = error.Message;`n"; To = '' }
+    @{ Name = '72 復旧：読み直しても古い書けない理由を残す'; File = 'TallyRecovery.cs'
+        From = "            WriteFailure = null;`n"; To = '' }
+    @{ Name = '73 復旧：書けた後も古い書けない理由を残す'; File = 'TallyRecovery.cs'
+        From = '? result.Reason : null;'; To = '? result.Reason : WriteFailure;' }
+    @{ Name = '74 復旧：読み直しの例外で前の結末のまま'; File = 'TallyRecovery.cs'
+        From = "            Result = RecoveryResult.StillProtected;`n"; To = '' }
+    @{ Name = '75 復旧：つくりなおしで戻った記録を書き直す'; File = 'TallyRecovery.cs'
+        From = '_records.RemakeUnlessRestored)'; To = '_records.RemakeConfirmed)' }
+    @{ Name = '76 復旧：読み直しで書く'; File = 'TallyRecovery.cs'
+        From = '_records.ReloadIfProtected() == ExistingSave.Valid'; To = '_records.Save().Saved' }
+    @{ Name = '77 部品：失敗した書き込みを呼び出しに数えない'; File = '../TestSupport/ProbeStore.cs'
+        From = '            WriteCalls++;'; To = '            if (WriteFailure == null) { WriteCalls++; }' }
+    @{ Name = '78 部品：例外の読み込みを呼び出しに数えない'; File = '../TestSupport/ProbeStore.cs'
+        From = '            ReadCalls++;'; To = '            if (!ReadThrows) { ReadCalls++; }' }
+    @{ Name = '79 部品：正常な消去だけを数える'; File = '../TestSupport/ProbeStore.cs'
+        From = '            DeleteCalls++;'; To = '            if (DeleteFailure == null && !DeleteThrows) { DeleteCalls++; }' }
+    @{ Name = '80 部品：失敗した書き込みも成功に数える'; File = '../TestSupport/ProbeStore.cs'
+        From = '            if (!_inner.TryWrite(content, out failure)) { return false; }'; To = '            if (!_inner.TryWrite(content, out failure)) { SuccessfulWrites++; return false; }' }
+    @{ Name = '81 部品：決めた回を 1 回ずらす'; File = '../TestSupport/ProbeStore.cs'
+        From = '--remaining == 0'; To = '--remaining == 1' }
+    @{ Name = '82 部品：起こした失敗でも包んだ保存先に書く'; File = '../TestSupport/ProbeStore.cs'
+        From = '                failure = WriteFailure;'; To = '                _inner.TryWrite(content, out _); failure = WriteFailure;' }
+    @{ Name = '83 部品：起こした失敗でも必ず消す'; File = '../TestSupport/ProbeStore.cs'
+        From = 'if (DeleteLands && !_inner'; To = 'if (!_inner' }
+    @{ Name = '84 部品：消してから失敗を伝えない'; File = '../TestSupport/ProbeStore.cs'
+        From = 'if (DeleteLands && !_inner.TryDelete(out var reason))'; To = 'if (DeleteLands && !DeleteLands && !_inner.TryDelete(out var reason))' }
+    @{ Name = '85 部品：余分に読む'; File = '../TestSupport/ProbeStore.cs'
+        From = 'if (ReadFailure == null) { return'; To = 'if (ReadFailure == null) { _inner.TryRead(out _, out _); return' }
+    @{ Name = '86 部品：読む直前の処理を呼ばない'; File = '../TestSupport/ProbeStore.cs'
+        From = "            BeforeRead = null;`n            before?.Invoke();"; To = '            BeforeRead = null;' }
+    @{ Name = '87 部品：書く直前の処理を呼ばない'; File = '../TestSupport/ProbeStore.cs'
+        From = "            BeforeWrite = null;`n            before?.Invoke();"; To = '            BeforeWrite = null;' }
+    @{ Name = '88 部品：書けた直後の処理を呼ばない'; File = '../TestSupport/ProbeStore.cs'
+        From = '            after?.Invoke();'; To = '' }
+    @{ Name = '89 部品：直前の処理を毎回行う'; File = '../TestSupport/ProbeStore.cs'
+        From = '            BeforeWrite = null;'; To = '' }
+    @{ Name = '90 部品：起こす例外を握りつぶす'; File = '../TestSupport/ProbeStore.cs'
+        From = '{ throw Inject($"書く {WriteCalls}"); }'; To = '{ failure = "例外"; return false; }' }
+    @{ Name = '91 部品：包んだ保存先の例外を握りつぶす'; File = '../TestSupport/ProbeStore.cs'
+        From = 'return _inner.TryRead(out content, out failure); }'; To = 'try { return _inner.TryRead(out content, out failure); } catch (Exception e) { content = ""; failure = e.Message; return SaveReadStatus.Failed; } }' }
+    @{ Name = '92 部品：回数を全てのインスタンスで共有する'; File = '../TestSupport/ProbeStore.cs'
+        From = 'public int WriteCalls { get; private set; }'; To = 'private static int _shared; public int WriteCalls { get => _shared; private set => _shared = value; }' }
+    @{ Name = '93 部品：決めた回を全てのインスタンスで共有する'; File = '../TestSupport/ProbeStore.cs'
+        From = 'private int _throwAtWrite;'; To = 'private static int _throwAtWrite;' }
+    @{ Name = '94 部品：失敗を例外より優先する'; File = '../TestSupport/ProbeStore.cs'
+        From = 'if (due || ReadThrows)'; To = 'if ((due || ReadThrows) && ReadFailure == null)' }
+    @{ Name = '95 部品：毎回の例外の間は決めた回を進めない'; File = '../TestSupport/ProbeStore.cs'
+        From = 'var due = Due(ref _throwAtWrite);'; To = 'var due = !WriteThrows && Due(ref _throwAtWrite);' }
+    @{ Name = '96 部品：起こした例外を見分けられない'; File = '../TestSupport/ProbeStore.cs'
+        From = 'LastInjected = new'; To = 'new' }
+    @{ Name = '97 部品：予定を使い切ったら包んだ保存先を読む'; File = '../TestSupport/ScriptedReadStore.cs'
+        From = '{ throw new InvalidOperationException("予定にない読み込み"); }'; To = '{ return _inner.TryRead(out content, out failure); }' }
+    @{ Name = '98 部品：最後の予定を繰り返す'; File = '../TestSupport/ScriptedReadStore.cs'
+        From = '_reads.Dequeue();'; To = '_reads.Count > 1 ? _reads.Dequeue() : _reads.Peek();' }
+    @{ Name = '99 部品：予定の順を逆にする'; File = '../TestSupport/ScriptedReadStore.cs'
+        From = 'new Queue<ScriptedRead>(reads);'; To = 'new Queue<ScriptedRead>(System.Linq.Enumerable.Reverse(reads));' }
+    @{ Name = '100 部品：読む直前の処理の後で決めた回を進める'; File = '../TestSupport/ProbeStore.cs'
+        From = "            var due = Due(ref _throwAtRead);`n            var before = BeforeRead;`n            BeforeRead = null;`n            before?.Invoke();"; To = "            var before = BeforeRead;`n            BeforeRead = null;`n            before?.Invoke();`n            var due = Due(ref _throwAtRead);" }
+    @{ Name = '101 部品：書く直前の処理の後で決めた回を進める'; File = '../TestSupport/ProbeStore.cs'
+        From = "            var due = Due(ref _throwAtWrite);`n            var before = BeforeWrite;`n            BeforeWrite = null;`n            before?.Invoke();"; To = "            var before = BeforeWrite;`n            BeforeWrite = null;`n            before?.Invoke();`n            var due = Due(ref _throwAtWrite);" }
+    @{ Name = '102 部品：決めた例外を直前の処理の例外より優先する'; File = '../TestSupport/ProbeStore.cs'
+        From = "            BeforeWrite = null;`n            before?.Invoke();"; To = "            BeforeWrite = null;`n            if (due) { throw Inject(`$`"書く {WriteCalls}`"); }`n            before?.Invoke();" }
+    @{ Name = '103 部品：消せなかったことを知らせない'; File = '../TestSupport/ProbeStore.cs'
+        From = '                throw new InvalidOperationException($"DeleteLands'; To = '                _ = new InvalidOperationException($"DeleteLands' }
+    @{ Name = '104 部品：消せなかったことを、起こした例外と同じ扱いにする'; File = '../TestSupport/ProbeStore.cs'
+        From = 'throw new InvalidOperationException($"DeleteLands の前提が成り立たない：包んだ保存先が消せなかった（{reason}）")'; To = 'throw Inject($"消す {DeleteCalls}")' }
+    @{ Name = '105 部品：消せなければもう一度消す'; File = '../TestSupport/ProbeStore.cs'
+        From = 'if (DeleteLands && !_inner.TryDelete(out var reason))'; To = 'if (DeleteLands && !_inner.TryDelete(out var reason) && !_inner.TryDelete(out reason))' }
+    @{ Name = '106 部品：消す前に読む'; File = '../TestSupport/ProbeStore.cs'
+        From = 'if (DeleteLands && !_inner'; To = 'if (DeleteLands && _inner.TryRead(out _, out _) >= 0 && !_inner' }
+    @{ Name = '107 部品：消すときの包んだ保存先の例外を握りつぶす'; File = '../TestSupport/ProbeStore.cs'
+        From = '            if (DeleteLands && !_inner.TryDelete(out var reason))'; To = '            var reason = ""; var landed = true; try { if (DeleteLands) { landed = _inner.TryDelete(out reason); } } catch (Exception) { } if (!landed)' }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。
@@ -160,8 +254,8 @@ try {
         $null = New-Item -ItemType Directory -Force $package, (Join-Path $root 'build')
         Copy-Item (Join-Path $using:repo '.editorconfig'), (Join-Path $using:repo 'global.json') $root
         Copy-Item (Join-Path $using:repo 'build/*.props') (Join-Path $root 'build')
-        foreach ($dir in 'Runtime', 'Tests') { Copy-Item (Join-Path $using:repo "packages/$using:name/$dir") $package -Recurse }
-        foreach ($project in 'SaveText', 'SaveText.Tests') {
+        foreach ($dir in 'Runtime', 'Tests', 'TestSupport') { Copy-Item (Join-Path $using:repo "packages/$using:name/$dir") $package -Recurse }
+        foreach ($project in 'SaveText', 'SaveText.TestSupport', 'SaveText.Tests') {
             $target = New-Item -ItemType Directory -Force (Join-Path $package "dotnet~/$project")
             Copy-Item (Join-Path $using:repo "packages/$using:name/dotnet~/$project/$project.csproj") $target
         }

@@ -4,6 +4,7 @@ using Game.Core;
 using IntGeometry;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -82,7 +83,7 @@ namespace Game.App.Tests
                 Key(flow, InputKey.Back);
             }
 
-            Assert.That((store.WriteCalls, store.Deletes, memory.Content), Is.EqualTo((0, 0, _a)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, memory.Content), Is.EqualTo((0, 0, _a)));
         }
 
         [Test]
@@ -404,7 +405,7 @@ namespace Game.App.Tests
             memory.ReadFailure = now == Locked ? Locked : null;
             void AssertKept(string when)
             {
-                Assert.That((store.WriteCalls, store.Deletes, memory.Content), Is.EqualTo((0, 0, content)), when);
+                Assert.That((store.WriteCalls, store.DeleteCalls, memory.Content), Is.EqualTo((0, 0, content)), when);
                 Assert.That(flow.Builder, Is.SameAs(builder), when);
                 Assert.That((HouseSaveCodec.Encode(builder), flow.HasUnsaved, flow.Cues.Save), Is.EqualTo((house, true, 0)), when);
             }
@@ -620,11 +621,11 @@ namespace Game.App.Tests
                 Assert.That(builder.StateHash(), Is.EqualTo(hash), "取り消しの履歴も残る");
             }
 
-            Assert.That((store.WriteCalls, store.Deletes), Is.EqualTo((0, 0)));
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((0, 0)));
             Pick(flow, row);
             Yes(flow);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
-            Assert.That((store.WriteCalls, store.Deletes), Is.EqualTo((0, 0)), "捨てる許可で書かない・消さない");
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((0, 0)), "捨てる許可で書かない・消さない");
         }
 
         /// <summary>破棄を許した後でも、上書きは改めて確かめる。</summary>

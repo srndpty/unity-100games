@@ -6,43 +6,6 @@ using SaveText;
 
 namespace Game.App.Tests
 {
-    /// <summary>呼ばれた回数と、最後に読んだ結果を数える保存領域（書き込みは失敗した分も数える）。</summary>
-    internal sealed class ProbeStore : ISaveStore
-    {
-        private readonly ISaveStore _inner;
-
-        public ProbeStore(ISaveStore inner) => _inner = inner;
-
-        public int Reads { get; private set; }
-
-        public int WriteCalls { get; private set; }
-
-        public int Deletes { get; private set; }
-
-        /// <summary>読んだ直後に呼ぶ（読んでから書くまでの間の変化を起こす）。</summary>
-        public Action<SaveReadStatus, string>? OnRead { get; set; }
-
-        public SaveReadStatus TryRead(out string content, out string failure)
-        {
-            Reads++;
-            var status = _inner.TryRead(out content, out failure);
-            OnRead?.Invoke(status, content);
-            return status;
-        }
-
-        public bool TryWrite(string content, out string failure)
-        {
-            WriteCalls++;
-            return _inner.TryWrite(content, out failure);
-        }
-
-        public bool TryDelete(out string failure)
-        {
-            Deletes++;
-            return _inner.TryDelete(out failure);
-        }
-    }
-
     /// <summary>保存のテストで共通の手順。操作は全てメニューの意図で送る。</summary>
     internal static class SaveSteps
     {

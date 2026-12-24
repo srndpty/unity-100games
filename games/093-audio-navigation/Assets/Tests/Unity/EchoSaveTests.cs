@@ -7,6 +7,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -336,19 +337,19 @@ namespace Game.Unity.Tests
         {
             yield return Load();
             var game = Object.FindAnyObjectByType<EchoGame>();
-            var store = new ThrowingStore { Memory = { Content = AlmostClear(game) } };
+            var store = new ProbeStore(AlmostClear(game));
             game.ReinitializeForCaptureOrTests(store, game.Settings.FirstSeed);
             var flow = game.Flow;
             yield return Choose(game, 0);
             store.Memory.WriteFailure = outcome == "失敗" ? "容量が足りません" : null;
-            store.Throws = outcome == "例外";
+            store.WriteThrows = outcome == "例外";
             var effects = game.EffectsPlayed;
             var time = flow.TimeOf(flow.Tick) + 0.001;
             flow.Key(time, FlowKey.Ping, true, 2);
             flow.Key(time, FlowKey.Up, true, 1);
             if (outcome == "例外") { Assert.Throws<NotSupportedException>(() => flow.StepOneTick()); }
             else { flow.StepOneTick(); }
-            store.Throws = false;
+            store.WriteThrows = false;
             game.Render();
             Assert.That((flow.Run.Stage, game.EffectsPlayed - effects), Is.EqualTo((1, 2)));
             Assert.That(flow.SaveFailed, Is.EqualTo(outcome != "成功"));
@@ -399,7 +400,7 @@ namespace Game.Unity.Tests
         {
             yield return Load();
             var game = Object.FindAnyObjectByType<EchoGame>();
-            var store = new ThrowingStore { Memory = { Content = AlmostClear(game) } };
+            var store = new ProbeStore(AlmostClear(game));
             game.ReinitializeForCaptureOrTests(store, game.Settings.FirstSeed);
             var flow = game.Flow;
             yield return Choose(game, 0);
@@ -431,7 +432,7 @@ namespace Game.Unity.Tests
             yield return Settle(game);
             yield return Live(game);
             LogAssert.Expect(LogType.Exception, new Regex("NotSupportedException"));
-            store.Throws = true;
+            store.WriteThrows = true;
             if (operation == "自動") { flow.Key(InputState.currentTime, FlowKey.Up, true, 90); }
             else { Click(game, 1); }
             yield return WaitFor(() => flow.SaveMessage == Texts.SaveUnfinished);
@@ -588,23 +589,6 @@ namespace Game.Unity.Tests
 
                 Assert.That(message.Overlaps(bound), Is.False, $"{name} {bound} / {message}");
             }
-        }
-
-        private sealed class ThrowingStore : ISaveStore
-        {
-            public MemorySaveStore Memory { get; } = new();
-
-            public bool Throws { get; set; }
-
-            public SaveReadStatus TryRead(out string content, out string failure) => Memory.TryRead(out content, out failure);
-
-            public bool TryWrite(string content, out string failure)
-            {
-                if (Throws) { throw new NotSupportedException("書く"); }
-                return Memory.TryWrite(content, out failure);
-            }
-
-            public bool TryDelete(out string failure) => Memory.TryDelete(out failure);
         }
 
         private static string World(int seed)

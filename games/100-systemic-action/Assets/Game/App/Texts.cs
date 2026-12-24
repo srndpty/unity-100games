@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Game.Core;
+using SaveText;
 
 namespace Game.App
 {
@@ -25,6 +27,15 @@ namespace Game.App
         public const string RemakeItem = "読めない記録をつくりなおす";
         public const string Saved = "記録を保存しました。";
         public const string ReadBack = "元の記録を読めました。";
+
+        /// <summary>保存の操作の項目名。選んだ操作は、名前ではなく <see cref="RecoveryAction"/> で見分ける。</summary>
+        public static string SaveItem(RecoveryAction action) => action switch
+        {
+            RecoveryAction.Retry => RetryItem,
+            RecoveryAction.Reload => RereadItem,
+            RecoveryAction.Remake => RemakeItem,
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
 
         /// <summary>画面に出す失敗理由の長さの上限。長いパスで項目が画面から出ないようにする。</summary>
         private const int MaxReasonLength = 120;
@@ -114,12 +125,12 @@ namespace Game.App
 
             if (writeFailure != null)
             {
-                lines.Add($"保存できませんでした：{Shorten(writeFailure)}");
+                lines.Add($"保存できませんでした：{FailureReason.OneLine(writeFailure, MaxReasonLength)}");
             }
 
             if (readFailure != null)
             {
-                lines.Add($"記録を読み込めませんでした：{Shorten(readFailure)} 元の記録を保護しています。");
+                lines.Add($"記録を読み込めませんでした：{FailureReason.OneLine(readFailure, MaxReasonLength)} 元の記録を保護しています。");
             }
 
             return lines.Count > 0 ? string.Join("\n", lines) : null;
@@ -130,18 +141,5 @@ namespace Game.App
             unsaved ? "未保存のクリアがあります。"
             : unreadable ? "元の記録を読めていません。"
             : null;
-
-        /// <summary>改行をつぶし、長ければ中ほどを省く（OS の説明は末尾に理由がある）。</summary>
-        private static string Shorten(string reason)
-        {
-            var line = reason.Replace("\r", string.Empty).Replace('\n', ' ');
-            if (line.Length <= MaxReasonLength)
-            {
-                return line;
-            }
-
-            var half = MaxReasonLength / 2;
-            return line.Substring(0, half) + "…" + line.Substring(line.Length - half + 1);
-        }
     }
 }
