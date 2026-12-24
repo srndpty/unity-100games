@@ -173,8 +173,8 @@ namespace Game.App.Tests
         {
             var flow = NewFlow();
             flow.Start(0);
-            flow.MenuClick(0.5, 3);
-            flow.MenuClick(1.0, 0);
+            flow.MenuClick(0.5, flow.MenuVersion, 3);
+            flow.MenuClick(1.0, flow.MenuVersion, 0);
             flow.Advance(1.001);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
             flow.StepOneTick();
@@ -409,7 +409,7 @@ namespace Game.App.Tests
 
         private static void Click(DeductionFlow flow, int index)
         {
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, index);
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, index);
             flow.StepOneTick();
         }
 
@@ -435,10 +435,12 @@ namespace Game.App.Tests
             var expectedImpostor = 5 + flow.ImpostorWins;
             store.ReadFailure = null;
             store.WriteFailure = "書込失敗";
+            SaveSteps.Rest(flow);
             Click(flow, 1);
             Assert.That(flow.CurrentItems, Has.Member("保存を再試行"));
             Assert.That(store.Content, Is.EqualTo(saved));
             store.WriteFailure = null;
+            SaveSteps.Rest(flow);
             Click(flow, 1);
 
             Assert.That(flow.CurrentItems, Has.No.Member("保存を再試行"));

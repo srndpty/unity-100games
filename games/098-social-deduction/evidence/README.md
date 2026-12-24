@@ -1,10 +1,10 @@
 # 098 正体隠匿対戦 検証記録
 
-Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回撮影し、JPEG 5 枚の SHA-256 がすべて一致した。
+Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回撮影し、JPEG 5 枚の SHA-256 がすべて一致した（1 回目は `20261224T210749Z-dad90f19`）。保存処理の移行（B-4.4a）の前の画像ともバイト単位で同じ。
 
 - [公開中の画像世代と撮影記録](current.json)
-- [撮影マニフェスト](runs/20261224T095741Z-d8520b04/manifest.json)
-- ビルド GUID は `953652d001cd49dcb513d90c10756263`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
+- [撮影マニフェスト](runs/20261224T210755Z-a0e12d62/manifest.json)
+- ビルド GUID は `0a2a0ab4478649bea09563bbf3d29dec`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
 
 ## 画面
 
@@ -18,7 +18,7 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 
 ## 自動検証
 
-`dev lint 098`・`dev check 098` 通過。.NET は Core 13/13・App 20/20、Unity は EditMode 251/251（Core 13・App 20・共通パッケージ 218。ほかに手で流す 2 件）・PlayMode 29/29（`DeductionSceneTests` 8・`TestKeyboardTests` 21）。
+`dev lint 098`・`dev check 098` 通過。.NET は Core 13/13・App 287/287（ほかに手で流す 1 件）、Unity は EditMode 655/655（ほかに手で流す 3 件）・PlayMode 51/51。
 
 | 確認項目 | テスト |
 |---|---|
@@ -34,6 +34,7 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 | 画面遷移・フォーカス喪失 | `TitleToMatchAndPause`、`FocusLossPauses` |
 | 保存往復と途中切断拒否 | `RoundTrip`、`EveryTruncationRejected` |
 | 操縦役の完走と保存・実入力 | `PilotFinishesMatch`、`PlayabilityCheck`、`PilotFinishesMatchInTheRealScene`、`RealKeyboardInput`、`RecordSurvivesReload` |
+| 保存の失敗・復旧と通信の共存 | `SaveRegressionTests`・`SaveProtectionTests`・`StoreExceptionTests`・`NetRecordTests`・`SaveFileTests`・`SaveModelTests`、PlayMode の `RealUdpMatchSurvivesStoreExceptions` など |
 | 描画（頂点カラー・シェーダー）・音声リセット | `BoardIsDrawnWithVertexColors`、`AudioResetReplacesGeneratedToneOncePerFrame` |
 | 設定検証・フォルダ識別子 | `ConfigValidation`、`IdMatchesProjectFolder` |
 
@@ -45,10 +46,10 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 | **移動経路** | 該当なし | 部屋番号（0〜5）の離散移動であり、連続移動や衝突掃引を持たない |
 | **生成音** | 既存テストで足りる | `AudioResetReplacesGeneratedToneOncePerFrame` で音声構成変更時の古いクリップ破棄と再生成を確認済み |
 | **処理落ち** | 確認済み | 飛ばした区間の単発操作・クリックを破棄し、押下と解放の保持状態を順に反映。補正の二重適用と区間終端の入力も回帰テストで確認 |
-| **入力の世代** | 不足 | `DeductionFlow` に `_screenVersion` と `_stale` は実装されているが、同一 Tick の追加入力や押しっぱなしの負例テストがない |
-| **保存失敗** | 不足 | `DeductionFlow` に `_savePending`・`_saveReadNotice` による保護と再保存は実装されているが、失敗・復旧・既存セーブ保護のテストがない |
+| **入力の世代** | 確認済み | メニューは `SaveProtectionTests`（同じ Tick・連打・長押し・フォーカス喪失・古いボタン）と `NetRecordTests`（受信で画面や項目が変わる場合） |
+| **保存失敗** | 確認済み | 失敗・保留・破損・例外と復旧、既存の記録の保護を `SaveProtectionTests`・`StoreExceptionTests`・`SaveModelTests` で確認 |
 | **完走の判定** | 既存テストで足りる | `PilotFinishesMatchInTheRealScene` で結果画面と HUD 本文を、`RecordSurvivesReload` で `MemorySaveStore` からの読み戻しを確認（ただし `Pilot.Finish` 自体は保存領域を直接照合しない） |
-| **復元時の不変条件** | 不足 | `SaveCodec` は `0..MaxWins` とチェックサム・指紋を検査するが、正しいチェックサムを付けた範囲外値や指紋不一致のテストがない |
+| **復元時の不変条件** | 確認済み | 正しいチェックサムを付けた範囲外・欠落の拒否を `SaveFileTests` の `InvalidRecordIsKept` で確認 |
 | **設定と実装** | 不足 | `DeductionConfig.Validate` と `Playability.Check` はあるが、全項目の上下限や `DeductionSettings` との突き合わせは未検証 |
 | **状態の複製** | 不足 | `HashTracksTaskProgressAndVoteTargets` と `HashTracksSeenActionsRegardlessOfInsertOrder` で状態ハッシュを、`HudUpdatesPartialTaskAndEqualLengthLog` で HUD を確認。権威状態を復元する複製は未検証 |
 
