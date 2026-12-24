@@ -36,7 +36,7 @@ namespace Game.App.Tests
             flow.Start(0);
             flow.Key(0.3, FlowKey.Confirm, true);
             flow.Key(0.4, FlowKey.Confirm, false);
-            flow.MenuClick(0.5, 0);
+            flow.MenuClick(0.5, flow.MenuVersion, 0);
             flow.Advance(1);
             flow.Advance(1.1);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
@@ -138,7 +138,7 @@ namespace Game.App.Tests
             Assert.That(flow.Notice, Does.Contain("書き込み失敗"));
             Assert.That(store.Content, Is.EqualTo(previous));
             store.WriteFailure = null;
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 1);
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, 1);
             flow.StepOneTick();
 
             var reloaded = new ShrineFlow(config, new FlowSettings(), store);

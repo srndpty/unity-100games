@@ -20,12 +20,15 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
-        private readonly Action<int> _clickItem;
+        private readonly Action<int, int> _clickItem;
         private string _shownKey = string.Empty;
+        private ShrineFlow _shownFlow;
 
-        public ShrineHud(VisualElement root, Action<int> clickItem)
+        /// <param name="clickItem">項目を描いた時の <see cref="ShrineFlow.MenuVersion"/> と、項目の番号。</param>
+        public ShrineHud(VisualElement root, Action<int, int> clickItem)
         {
             _clickItem = clickItem;
+            Root = root;
             _play = root.Q("play");
             _menu = root.Q("menu");
             _status = root.Q<Label>("status");
@@ -42,26 +45,27 @@ namespace Game.Unity
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
         }
 
+        internal VisualElement Root { get; }
+
         public void Show(ShrineFlow flow, int target)
         {
             var status = Texts.Objective(flow.Session, flow.Route);
             var key = string.Join(
                 "|",
                 flow.Screen,
+                flow.MenuVersion,
                 flow.Cursor,
-                flow.Notice,
                 status,
                 target,
                 flow.Selected,
                 flow.Route,
-                flow.LastEffectFeedback,
-                flow.Clears,
-                flow.Solutions);
-            if (key == _shownKey)
+                flow.LastEffectFeedback);
+            if (key == _shownKey && flow == _shownFlow)
             {
                 return;
             }
 
+            _shownFlow = flow;
             _shownKey = key;
             var playing = flow.Screen == FlowScreen.Play;
             _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
@@ -88,19 +92,23 @@ namespace Game.Unity
             {
                 FlowScreen.HowTo => Texts.HowToBody(),
                 FlowScreen.Result => string.Join(
-                    "\n", Texts.ResultLines(flow.Clears, flow.Solutions, flow.Route == CrossingRoute.FloatingPlank)),
+                    "\n", Texts.ResultLines(
+                        flow.Clears, flow.Solutions, flow.Route == CrossingRoute.FloatingPlank,
+                        flow.IsProtected, flow.HasUnsaved)),
                 FlowScreen.Paused => "一時停止中",
+                FlowScreen.RemakeConfirm => Texts.RemakeQuestion(flow.Clears, flow.Solutions),
                 _ => flow.Clears > 0
-                    ? $"通算{flow.Clears}回クリア／解法{flow.Solutions}種"
+                    ? Texts.RecordLine(flow.Clears, flow.Solutions, flow.IsProtected)
                     : "素材の作用で祭壇を目指せ。",
             };
-            _menuNotice.text = flow.Notice ?? string.Empty;
+            _menuNotice.text = flow.Notice ?? flow.Outcome ?? string.Empty;
             _items.Clear();
             var items = flow.CurrentItems;
+            var version = flow.MenuVersion;
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
-                var button = new Button(() => _clickItem(index)) { text = items[i] };
+                var button = new Button(() => _clickItem(version, index)) { text = items[i] };
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 _items.Add(button);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Game.Core;
 
@@ -13,6 +14,20 @@ namespace Game.App
             "WASD 移動　Space ジャンプ　1 火　2 水　3 風　4 電気　Tab 対象　E 放つ　Esc ポーズ";
 
         public static string[] TitleItems => new[] { "スタート", "あそびかた" };
+
+        public static string[] ResultItems => new[] { "もう一度", "タイトルへ" };
+
+        /// <summary>つくりなおしの確認。既定は「やめる」。</summary>
+        public static string[] RemakeItems => new[] { "やめる", "つくりなおす" };
+
+        public const string RetryItem = "保存を再試行";
+        public const string RereadItem = "記録を読みなおす";
+        public const string RemakeItem = "読めない記録をつくりなおす";
+        public const string Saved = "記録を保存しました。";
+        public const string ReadBack = "元の記録を読めました。";
+
+        /// <summary>画面に出す失敗理由の長さの上限。長いパスで項目が画面から出ないようにする。</summary>
+        private const int MaxReasonLength = 120;
 
         public static string HowToBody() => string.Join(
             "\n",
@@ -62,12 +77,71 @@ namespace Game.App
                 $"祭壇{Mark(shrine.AltarReady)}";
         }
 
-        public static string[] ResultLines(int clears, int solutions, bool floatedRoute = false) => new[]
+        /// <param name="partial">元の記録を読めていないので、今回の起動ぶんだけを出す。</param>
+        /// <param name="unsaved">書けたと確かめていないクリアがある。「記録した」とは書かない。</param>
+        public static string[] ResultLines(
+            int clears, int solutions, bool floatedRoute = false, bool partial = false, bool unsaved = false) => new[]
         {
             "祭壇に到達した！",
             floatedRoute ? "今回の経路　浮いた板" : "今回の経路　木の橋",
-            $"通算{clears.ToString(CultureInfo.InvariantCulture)}回クリア" +
-            $"／解法{solutions.ToString(CultureInfo.InvariantCulture)}種を記録",
+            RecordLine(clears, solutions, partial) + (partial ? "" : unsaved ? "（未保存分を含む）" : "を記録"),
         };
+
+        public static string RecordLine(int clears, int solutions, bool partial) =>
+            (partial ? "今回の起動ぶん：" : "通算") +
+            $"{clears.ToString(CultureInfo.InvariantCulture)}回クリア" +
+            $"／解法{solutions.ToString(CultureInfo.InvariantCulture)}種";
+
+        /// <summary>つくりなおしの確認の本文。引数は、読めない記録に含まれない今回の起動ぶん。</summary>
+        public static string RemakeQuestion(int clears, int solutions) => string.Join(
+            "\n",
+            "読めない記録の代わりに、新しい記録をつくります。",
+            "失われるもの：読めない記録に入っていたクリア回数と解法",
+            "残るもの：" + (clears > 0 ? RecordLine(clears, solutions, true) : "なし（0回から数えます）"),
+            "元の記録を読めるようになっていたら、捨てずに残します。");
+
+        /// <summary>タイトルと結果画面に出す、未保存と失敗の理由。知らせることがなければ null。</summary>
+        /// <param name="unsaved">書けたと確かめていないクリアがある。</param>
+        /// <param name="writeFailure">直近の書き込みが失敗した理由。</param>
+        /// <param name="readFailure">元の記録を読めない理由。読めていれば null。</param>
+        public static string? SaveNotice(bool unsaved, string? writeFailure, string? readFailure)
+        {
+            var lines = new List<string>();
+            if (unsaved)
+            {
+                lines.Add("未保存のクリアと解法があります。このまま終了すると失われます。");
+            }
+
+            if (writeFailure != null)
+            {
+                lines.Add($"保存できませんでした：{Shorten(writeFailure)}");
+            }
+
+            if (readFailure != null)
+            {
+                lines.Add($"記録を読み込めませんでした：{Shorten(readFailure)} 元の記録を保護しています。");
+            }
+
+            return lines.Count > 0 ? string.Join("\n", lines) : null;
+        }
+
+        /// <summary>遊んでいる間などの短い案内。理由と操作はタイトルと結果画面に出す。</summary>
+        public static string? ShortSaveNotice(bool unsaved, bool unreadable) =>
+            unsaved ? "未保存のクリアがあります。"
+            : unreadable ? "元の記録を読めていません。"
+            : null;
+
+        /// <summary>改行をつぶし、長ければ中ほどを省く（OS の説明は末尾に理由がある）。</summary>
+        private static string Shorten(string reason)
+        {
+            var line = reason.Replace("\r", string.Empty).Replace('\n', ' ');
+            if (line.Length <= MaxReasonLength)
+            {
+                return line;
+            }
+
+            var half = MaxReasonLength / 2;
+            return line.Substring(0, half) + "…" + line.Substring(line.Length - half + 1);
+        }
     }
 }

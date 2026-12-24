@@ -14,6 +14,12 @@ namespace Game.Unity
         public async Awaitable RunAsync(CaptureContext capture)
         {
             var game = GetComponent<ShrineGame>();
+            if (game.FirstStore is not MemorySaveStore)
+            {
+                // 本物の記録を読むと画像が変わる。ここだけが、バッチ実行でない撮影の隔離を確かめられる
+                throw new InvalidOperationException("撮影の始めに、隔離していない保存先を読みました。");
+            }
+
             capture.Record("tickRate", "60 Hz");
             capture.Record(
                 "mechanisms",

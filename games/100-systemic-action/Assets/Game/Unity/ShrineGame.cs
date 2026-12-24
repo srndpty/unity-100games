@@ -23,6 +23,10 @@ namespace Game.Unity
     {
         internal const string FontFamily = "BIZ UDPGothic";
 
+        private const string SaveFileName = "element-shrine-save.txt";
+
+        private static ISaveStore _storeForTests;
+
         [SerializeField] private ShrineSettings settings;
         [SerializeField] private Camera view;
         [SerializeField] private PanelRenderer panel;
@@ -76,6 +80,17 @@ namespace Game.Unity
         internal int ActiveEffects => _effects.ActivePulses;
 
         internal bool Manual { get; set; }
+
+        /// <summary>Awake が最初に読んだ保存先。</summary>
+        internal ISaveStore FirstStore { get; private set; }
+
+        /// <summary>シーンを読み込む前に、Awake が使う保存先を決める。null で元に戻す。</summary>
+        internal static void UseStoreForTests(ISaveStore store) => _storeForTests = store;
+
+        /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), SaveCodec.MaxFileBytes);
 
         public void Configure(
             ShrineSettings tuning, Camera camera, PanelRenderer renderer,
@@ -357,10 +372,8 @@ namespace Game.Unity
             }
             _doorHeight = objects[Shrine.AltarDoor].transform.position.y;
             _effects = new ShrineEffects(transform);
-            _flow = new ShrineFlow(
-                settings.Rules, settings.Flow,
-                new FileSaveStore(Path.Combine(
-                    Application.persistentDataPath, "element-shrine-save.txt")));
+            FirstStore = _storeForTests ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            _flow = new ShrineFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _spawn = player.position;
             _spawnRotation = player.rotation;
@@ -415,36 +428,14 @@ namespace Game.Unity
                 var previous = _flow.Session;
                 RefreshMovementBlocks();
                 ReadInput();
-                _flow.Advance(InputState.currentTime);
-                UpdatePause();
-                UpdateCursor();
-                if (previous != _flow.Session || player.position.y < -3f)
+                try
                 {
-                    _flow.ResetCrossing();
-                    player.position = _spawn;
-                    player.rotation = _spawnRotation;
-                    player.linearVelocity = Vector3.zero;
-                    player.angularVelocity = Vector3.zero;
-                    _target = -1;
-                    _targetCollider = null;
-                    _tabTarget = false;
-                    _jumpRequested = false;
-                    _moveIntent = Vector3.zero;
-                    _yaw = 90f;
-                    _pitch = 18f;
-                    BlockHeldMovement();
+                    _flow.Advance(InputState.currentTime);
                 }
-                if (previous != _flow.Session || _box.position.y < -3f)
+                finally
                 {
-                    _box.position = _boxSpawn;
-                    _box.rotation = _boxRotation;
-                    _box.linearVelocity = Vector3.zero;
-                    _box.angularVelocity = Vector3.zero;
-                }
-                if (previous != _flow.Session)
-                {
-                    SyncVisuals();
-                    Physics.SyncTransforms();
+                    // 保存の例外で抜けるときも、済んだ画面の移動とやり直しに体と箱を合わせる
+                    FollowFlow(previous);
                 }
             }
 
@@ -455,6 +446,40 @@ namespace Game.Unity
 
             UpdateCamera();
             Render(Manual || EvidenceCapture.IsRunning ? 0f : Time.deltaTime);
+        }
+
+        private void FollowFlow(Shrine previous)
+        {
+            UpdatePause();
+            UpdateCursor();
+            if (previous != _flow.Session || player.position.y < -3f)
+            {
+                _flow.ResetCrossing();
+                player.position = _spawn;
+                player.rotation = _spawnRotation;
+                player.linearVelocity = Vector3.zero;
+                player.angularVelocity = Vector3.zero;
+                _target = -1;
+                _targetCollider = null;
+                _tabTarget = false;
+                _jumpRequested = false;
+                _moveIntent = Vector3.zero;
+                _yaw = 90f;
+                _pitch = 18f;
+                BlockHeldMovement();
+            }
+            if (previous != _flow.Session || _box.position.y < -3f)
+            {
+                _box.position = _boxSpawn;
+                _box.rotation = _boxRotation;
+                _box.linearVelocity = Vector3.zero;
+                _box.angularVelocity = Vector3.zero;
+            }
+            if (previous != _flow.Session)
+            {
+                SyncVisuals();
+                Physics.SyncTransforms();
+            }
         }
 
         private void UpdateCursor() =>
@@ -815,11 +840,11 @@ namespace Game.Unity
             {
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
-            _hud = new ShrineHud(root, index =>
+            _hud = new ShrineHud(root, (version, index) =>
             {
                 if (!Manual && !EvidenceCapture.IsRunning && _focused && Time.frameCount > _ignoreUntilFrame)
                 {
-                    _flow.MenuClick(InputState.currentTime, index);
+                    _flow.MenuClick(InputState.currentTime, version, index);
                 }
             });
             Render();
