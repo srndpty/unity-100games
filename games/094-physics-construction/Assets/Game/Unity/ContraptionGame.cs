@@ -22,6 +22,9 @@ namespace Game.Unity
     public sealed class ContraptionGame : MonoBehaviour
     {
         internal const string FontFamily = "BIZ UDPGothic";
+        internal const string SaveFile = "contraption-save.txt";
+
+        private static ISaveStore _storeOverride;
 
         [SerializeField] private ContraptionSettings settings;
         [SerializeField] private Camera view;
@@ -45,6 +48,16 @@ namespace Game.Unity
         internal ContraptionHud Hud => _hud;
 
         internal ContraptionSettings Settings => settings;
+
+        internal ISaveStore Store { get; private set; }
+
+        /// <summary>シーンを読み込む前に、最初から使う保存先を決める。テストの後に null で戻す。</summary>
+        internal static void SetStoreForTests(ISaveStore store) => _storeOverride = store;
+
+        /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFile), SaveCodec.MaxFileBytes);
 
         internal bool Manual { get; set; }
 
@@ -74,6 +87,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store)
         {
             Manual = true;
+            Store = store;
             _flow = new ContraptionFlow(settings.Rules, settings.Flow, store);
             _flow.Start(0);
             Render();
@@ -160,9 +174,8 @@ namespace Game.Unity
             ValidateConfiguration();
             BuildAudio();
 
-            var store = new FileSaveStore(
-                Path.Combine(Application.persistentDataPath, "contraption-save.txt"));
-            _flow = new ContraptionFlow(settings.Rules, settings.Flow, store);
+            Store = _storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            _flow = new ContraptionFlow(settings.Rules, settings.Flow, Store);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
             if (_font == null)

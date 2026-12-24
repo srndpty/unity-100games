@@ -21,6 +21,8 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
+        private readonly Label _saveMessage;
+        private readonly Label _menuSaveMessage;
         private string _shownKey = string.Empty;
 
         public ContraptionHud(VisualElement root)
@@ -44,8 +46,13 @@ namespace Game.Unity
             _body = root.Q<Label>("body");
             _items = root.Q("items");
             _menuNotice = root.Q<Label>("menu-notice");
+            _saveMessage = root.Q<Label>("save-message");
+            _menuSaveMessage = root.Q<Label>("menu-save-message");
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
         }
+
+        /// <summary>メニューの項目の置き場。テスト用。</summary>
+        internal VisualElement Items => _items;
 
         /// <summary>
         /// 画面座標（左下が原点）の下にあるパレットの部品。なければ <see cref="Part.Empty"/>。
@@ -114,11 +121,13 @@ namespace Game.Unity
 
         public void Show(ContraptionFlow flow)
         {
+            var saveMessage = Texts.WithClears(flow.SaveMessage, flow.UnsavedClears);
             var key = string.Join(
                 "|",
                 flow.Screen,
                 flow.Cursor,
-                flow.HasSave,
+                flow.ScreenVersion,
+                saveMessage,
                 flow.Notice,
                 flow.Challenge,
                 flow.Selected,
@@ -146,6 +155,7 @@ namespace Game.Unity
                     _challenge.text += "　" + Texts.RunLine(flow.Simulation);
                 }
                 _notice.text = flow.Notice ?? string.Empty;
+                SetOrHide(_saveMessage, saveMessage);
                 _keys.text = flow.Screen == FlowScreen.Edit ? Texts.EditGuide : Texts.RunGuide;
                 // 部品の選択は編集の操作なので、実行中は隠す。
                 _palette.style.display =
@@ -158,16 +168,18 @@ namespace Game.Unity
                 return;
             }
 
-            _title.text = Texts.Title;
+            _title.text = flow.Screen == FlowScreen.Confirm ? Texts.ConfirmTitle(flow.Confirming) : Texts.Title;
             _subtitle.text = Texts.Subtitle;
             _body.text = flow.Screen switch
             {
                 FlowScreen.HowTo => Texts.HowToBody(flow.Config),
                 FlowScreen.Result => string.Join("\n", Texts.ResultLines(flow.TotalRunTicks)),
                 FlowScreen.Paused => "一時停止中",
+                FlowScreen.Confirm => flow.ConfirmMessage,
                 _ => string.Empty,
             };
             _menuNotice.text = flow.Notice ?? string.Empty;
+            SetOrHide(_menuSaveMessage, flow.Screen == FlowScreen.Confirm ? string.Empty : saveMessage);
             _items.Clear();
             var items = flow.CurrentItems;
             for (var i = 0; i < items.Length; i++)
@@ -178,6 +190,12 @@ namespace Game.Unity
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 _items.Add(button);
             }
+        }
+
+        private static void SetOrHide(Label label, string text)
+        {
+            label.text = text;
+            label.style.display = text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
     }
 }

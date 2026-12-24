@@ -347,8 +347,8 @@ namespace Game.App.Tests
                 pilot.Step();
             }
 
-            Assert.That(flow.Unsaved, Is.True);
-            Assert.That(flow.Notice, Does.Contain("保存できていません"), "次の課題へ移っても知らせを消さない");
+            Assert.That(flow.SaveFailed, Is.True);
+            Assert.That(flow.SaveMessage, Does.Contain("保存できていません"), "次の課題へ移っても知らせを消さない");
 
             store.WriteFailure = null;
             while (!(flow.Screen == FlowScreen.Edit && Clears(flow, 2)))
@@ -357,7 +357,7 @@ namespace Game.App.Tests
                 pilot.Step();
             }
 
-            Assert.That(flow.Unsaved, Is.False, "保存できたら知らせを出さない");
+            Assert.That(flow.SaveFailed, Is.False, "保存できたら知らせを出さない");
             Assert.That(flow.Notice, Is.Null);
 
             store.WriteFailure = "ディスクがいっぱいです";
@@ -367,17 +367,17 @@ namespace Game.App.Tests
                 pilot.Step();
             }
 
-            Assert.That(flow.Unsaved, Is.True);
-            Assert.That(flow.Notice, Does.Contain("失われます"), "タイトルへ戻ると失われることを知らせる");
+            Assert.That(flow.SaveFailed, Is.True);
+            Assert.That(flow.SaveMessage, Does.Contain("失われます"), "タイトルへ戻ると失われることを知らせる");
             Assert.That(flow.CurrentItems[0], Is.EqualTo(Texts.RetrySave));
             Assert.That(flow.Cursor, Is.EqualTo(0));
             Tap(flow, FlowKey.Confirm);
-            Assert.That(flow.Unsaved, Is.True, "まだ書き込めない");
+            Assert.That(flow.SaveFailed, Is.True, "まだ書き込めない");
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
 
             store.WriteFailure = null;
             Tap(flow, FlowKey.Confirm);
-            Assert.That(flow.Unsaved, Is.False);
+            Assert.That(flow.SaveFailed, Is.False);
             Assert.That(flow.CurrentItems, Has.No.Member(Texts.RetrySave));
             Assert.That(flow.Notice, Is.EqualTo("保存しました。"));
             Assert.That(store.TryRead(out var text, out _), Is.EqualTo(SaveReadStatus.Loaded));
