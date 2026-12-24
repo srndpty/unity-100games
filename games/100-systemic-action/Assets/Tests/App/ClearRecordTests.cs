@@ -3,6 +3,7 @@ using System.Linq;
 using Game.App;
 using Game.Core;
 using NUnit.Framework;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -20,7 +21,7 @@ namespace Game.App.Tests
                 SaveSteps.Clear(flow, route);
                 Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((run, mask)));
                 Assert.That(flow.Route, Is.EqualTo(route));
-                Assert.That(store.Writes, Is.EqualTo(run));
+                Assert.That(store.WriteCalls, Is.EqualTo(run));
             }
         }
 
@@ -101,7 +102,7 @@ namespace Game.App.Tests
             flow.ObserveCrossingBank(east: true);
             flow.ReachAltar();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "足場が未確定");
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
             flow.ObserveCrossingSupport(CrossingRoute.FloatingPlank);
             flow.ReachAltar();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play), "対岸に着くまでは候補のまま");
@@ -138,7 +139,7 @@ namespace Game.App.Tests
         {
             var store = new ProbeStore();
             if (kind == "失敗") { store.Memory.WriteFailure = "書き込み不可"; }
-            store.ThrowOnWrite = kind == "例外";
+            store.WriteThrows = kind == "例外";
             var flow = SaveSteps.NewFlow(store);
             SaveSteps.Clear(flow, CrossingRoute.Bridge);
             for (var i = 0; i < 3; i++)
@@ -148,10 +149,10 @@ namespace Game.App.Tests
             }
 
             Assert.That(flow.Clears, Is.EqualTo(1));
-            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
             Assert.That(flow.TakeEvents().Count(e => e == FlowEvent.Goal), Is.EqualTo(1));
             store.Memory.WriteFailure = null;
-            store.ThrowOnWrite = false;
+            store.WriteThrows = false;
             SaveSteps.Clear(flow, CrossingRoute.Bridge);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((2, SaveSteps.Bridge)));
             Assert.That(flow.TakeEvents().Count(e => e == FlowEvent.Goal), Is.EqualTo(1));

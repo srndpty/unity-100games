@@ -47,7 +47,7 @@ namespace Game.App
 
         private readonly SystemicConfig _config;
         private readonly FlowSettings _settings;
-        private readonly TallySave<ShrineRecord> _records;
+        private readonly TallyRecovery<ShrineRecord> _records;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
@@ -59,18 +59,15 @@ namespace Game.App
         private int _guardTicks;
         private FlowScreen _remakeFrom;
 
-        /// <summary>直近の書き込みが失敗した理由（表示だけに使う）。</summary>
-        private string? _writeFailure;
-
         public ShrineFlow(SystemicConfig config, FlowSettings settings, ISaveStore store)
         {
             config.Validate();
             settings.Validate();
             _config = config.Copy();
             _settings = settings.Copy();
-            _records = new TallySave<ShrineRecord>(
+            _records = new TallyRecovery<ShrineRecord>(new TallySave<ShrineRecord>(
                 store, default, record => SaveCodec.Encode(_config, record.Clears, record.SolutionMask),
-                Decode, ShrineRecord.Merge);
+                Decode, ShrineRecord.Merge));
             Session = new Shrine(config);
             RenewMenu();
         }
@@ -92,8 +89,7 @@ namespace Game.App
         public bool HasUnsaved => _records.HasUnsaved;
 
         /// <summary>元の記録を読めていない。<see cref="Clears"/> と <see cref="Solutions"/> は今回の起動ぶんだけになる。</summary>
-        public bool IsProtected =>
-            _records.Existing is ExistingSave.Unreadable or ExistingSave.Rejected or ExistingSave.Vanished;
+        public bool IsProtected => _records.ReadFailure != null;
 
         public long Tick => _tick;
 
@@ -363,7 +359,7 @@ namespace Game.App
             SetScreen(FlowScreen.Result);
             try
             {
-                // 合算は例外を出さないので、例外で抜けても受理済み。やり直しは Save だけを呼び、同じクリアを渡し直さない
+                // 合算は例外を出さないので、例外で抜けても受理済み。やり直しは Retry だけを呼び、同じクリアを渡し直さない
                 Save(() => _records.Record(clear));
             }
             finally
@@ -382,54 +378,34 @@ namespace Game.App
         }
 
         /// <summary>
-        /// 1 回の保存の結果を、表示と出来事に 1 回だけ写す。例外は写してから伝える。
+        /// 1 回の操作の結末を、表示と出来事に 1 回だけ写す。例外でも写してから伝わる。
         /// 出来事は、書けたか、書けずに失うものが残るときだけ出す（元の記録が戻っただけ・守って何もしなかったときは出さない）。
         /// </summary>
-        private void Save(Func<SaveWriteResult> write)
+        private void Save(Action operate)
         {
             try
             {
-                var result = write();
-                _writeFailure = result.Status == SaveWriteStatus.Failed ? result.Reason : null;
-                if (result.Saved)
-                {
-                    Outcome = Texts.Saved;
-                    _events.Add(FlowEvent.Saved);
-                }
-                else if (result.Status == SaveWriteStatus.NotAttempted)
-                {
-                    Outcome = Texts.ReadBack;
-                }
-                else if (HasUnsaved || result.Status == SaveWriteStatus.Failed)
-                {
-                    _events.Add(FlowEvent.SaveFailed);
-                }
+                operate();
             }
-            catch (Exception error)
+            finally
             {
-                _writeFailure = error.Message;
-                _events.Add(FlowEvent.SaveFailed);
-                throw;
+                Outcome = _records.Result switch
+                {
+                    RecoveryResult.Saved => Texts.Saved,
+                    RecoveryResult.Restored => Texts.ReadBack,
+                    _ => null,
+                };
+                if (_records.Result is RecoveryResult.Saved or RecoveryResult.Failed)
+                {
+                    _events.Add(_records.Result == RecoveryResult.Saved ? FlowEvent.Saved : FlowEvent.SaveFailed);
+                }
             }
         }
 
-        /// <summary>元の記録を読み直す。書かないので、保存の成否は知らせない。</summary>
-        private void Reread()
-        {
-            _writeFailure = null;
-            if (_records.ReloadIfProtected() == ExistingSave.Valid)
-            {
-                Outcome = Texts.ReadBack;
-            }
-        }
-
-        /// <summary>
-        /// 確認の間に元の記録が読めるようになり、足すクリアもなければ、書き直さない。読み直しと書くかの判定は、共通側の 1 回の読み込みで済ませる。
-        /// </summary>
         private void Remake()
         {
             SetScreen(_remakeFrom);
-            Save(_records.RemakeUnlessRestored);
+            Save(_records.RemakeConfirmed);
         }
 
         /// <summary>保存の操作を行い、例外でも項目を作り直す。続けて押した決定が次の項目に効かないよう、しばらく止める。</summary>
@@ -442,40 +418,21 @@ namespace Game.App
             finally
             {
                 _guardTicks = GuardTicks;
-                Cursor = SaveItems().Length > 0 ? SaveItemIndex : 0;
+                Cursor = SaveActions().Length > 0 ? SaveItemIndex : 0;
                 RenewMenu();
             }
         }
 
         private int SaveItemIndex => Screen == FlowScreen.Title ? Texts.TitleItems.Length : 1;
 
-        private string[] SaveItems()
-        {
-            var items = new List<string>();
-            if (Screen is FlowScreen.Title or FlowScreen.Result)
-            {
-                if (HasUnsaved)
-                {
-                    items.Add(Texts.RetryItem);
-                }
-                else if (_records.Existing == ExistingSave.Unreadable)
-                {
-                    items.Add(Texts.RereadItem);
-                }
-
-                if (_records.CanRemake)
-                {
-                    items.Add(Texts.RemakeItem);
-                }
-            }
-
-            return items.ToArray();
-        }
+        /// <summary>この画面に出す保存の操作。<see cref="SaveItemIndex"/> から並ぶ。</summary>
+        private RecoveryAction[] SaveActions() =>
+            Screen is FlowScreen.Title or FlowScreen.Result ? _records.Available() : Array.Empty<RecoveryAction>();
 
         private string[] WithSaveItems(string[] menu)
         {
             var items = new List<string>(menu);
-            items.InsertRange(SaveItemIndex, SaveItems());
+            items.InsertRange(SaveItemIndex, Array.ConvertAll(SaveActions(), Texts.SaveItem));
             return items.ToArray();
         }
 
@@ -600,18 +557,12 @@ namespace Game.App
         private void Activate()
         {
             _events.Add(FlowEvent.MenuConfirm);
-            switch (CurrentItems[Cursor])
+            var saveActions = SaveActions();
+            var saveAction = Cursor - SaveItemIndex;
+            if (saveAction >= 0 && saveAction < saveActions.Length)
             {
-                case Texts.RetryItem:
-                    RunSaveMenu(() => Save(_records.Save));
-                    return;
-                case Texts.RereadItem:
-                    RunSaveMenu(Reread);
-                    return;
-                case Texts.RemakeItem:
-                    _remakeFrom = Screen;
-                    RunSaveMenu(() => SetScreen(FlowScreen.RemakeConfirm));
-                    return;
+                Choose(saveActions[saveAction]);
+                return;
             }
 
             switch (Screen)
@@ -664,6 +615,24 @@ namespace Game.App
             }
         }
 
+        /// <summary>保存の項目を選んだ。つくりなおしは、確認の画面を開くだけにする。</summary>
+        private void Choose(RecoveryAction action)
+        {
+            switch (action)
+            {
+                case RecoveryAction.Retry:
+                    RunSaveMenu(() => Save(_records.Retry));
+                    break;
+                case RecoveryAction.Reload:
+                    RunSaveMenu(() => Save(_records.Reload));
+                    break;
+                case RecoveryAction.Remake:
+                    _remakeFrom = Screen;
+                    RunSaveMenu(() => SetScreen(FlowScreen.RemakeConfirm));
+                    break;
+            }
+        }
+
         private void StartRun() => ResetSession(FlowScreen.Play);
 
         private void ResetSession(FlowScreen screen)
@@ -691,7 +660,7 @@ namespace Game.App
             Notice = Screen switch
             {
                 FlowScreen.Title or FlowScreen.Result =>
-                    Texts.SaveNotice(HasUnsaved, _writeFailure, IsProtected ? _records.ExistingReason : null),
+                    Texts.SaveNotice(HasUnsaved, _records.WriteFailure, _records.ReadFailure),
                 FlowScreen.RemakeConfirm => null,
                 _ => Texts.ShortSaveNotice(HasUnsaved, IsProtected),
             };

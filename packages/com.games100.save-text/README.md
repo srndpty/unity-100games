@@ -6,9 +6,12 @@
 |---|---|
 | `SaveLines`・`SaveError` | 文字列の形式。`key=value` の行、チェックサム、種類・版・指紋の照合 |
 | `ISaveStore`・`FileSaveStore`・`MemorySaveStore` | 文字列の置き場所。I/O の失敗を結果で返す |
+| `ProbeStore`・`ScriptedReadStore` | テスト専用（別のアセンブリ）。回数の観測と、失敗・例外・読み込み結果の注入 |
 | `SaveSlot` | 既存のセーブを上書き・削除してよいかを決める。中身の型も未保存の変更も知らない |
 | `SnapshotSave<T>` | 進行のスナップショット（続きから遊ぶセーブ）。中で `SaveSlot` を使い、今の進行のものと分かっていないセーブを、確かめた相手と同じときだけ上書きする |
 | `TallySave<T>` | 通算記録（勝敗・最短・回数）。中で `SaveSlot` を使い、未保存の分を 1 回だけ合算する |
+| `TallyRecovery<T>` | `TallySave<T>` の復旧。今選べる操作を決め、結末を分類する |
+| `FailureReason` | 失敗の理由を 1 行にし、長ければ中ほどを省く |
 
 進行のスナップショットは `SnapshotSave<T>`、試合ごとに足していく記録は `TallySave<T>` を使う。`SaveSlot` はこの 2 つの土台で、作品から直接は使わない。画面・案内の文・保存の時期・置き場所は作品が決める。
 
@@ -212,6 +215,42 @@ catch (Exception ex)
 
 コンストラクタの中の読み込み・復号の例外では、`TallySave` が作られない。ファイルは変わらない。
 
+## TallyRecovery
+
+`TallySave<T>` を渡して作り、以後はここを通して使う。記録の状態は持たず、毎回 `TallySave<T>` から求める。自分で持つのは、直近の書けない理由と結末だけ。画面・文言・確認・カーソル・出来事は作品が決める。
+
+| 操作 | `Available()` に出るとき | 動き |
+|---|---|---|
+| `Record(delta)` | いつでも呼べる | 1 試合ぶんを受理して保存する |
+| `Retry()` | 未保存の分がある | 書き直す。守っていれば先に読み直す |
+| `Reload()` | `Unreadable` で、未保存の分がない | 読むだけで書かない |
+| `RemakeConfirmed()` | `CanRemake`（`Rejected`・`Vanished`） | プレイヤーが確かめた 1 回だけ呼ぶ。`RemakeUnlessRestored()` と同じ |
+
+選べない操作を呼んでも、保存領域に触れず、記録も理由も変えない。`Result` は `NotAttempted` になる。
+
+| `Result` | 起きたこと | 作品の知らせ方 |
+|---|---|---|
+| `NotAttempted` | 何も試していない（default） | 知らせない |
+| `Saved` | 書けた | 保存できた |
+| `Failed` | 書けなかった、例外、または守ったため未保存の分が残った | 保存できなかった |
+| `Restored` | 元の記録を読めた。書いていない | 「読めました」。保存の出来事は出さない |
+| `StillProtected` | 読めないまま。未保存の分はない | `ReadFailure` を出す。保存の出来事は出さない |
+
+例外はそのまま伝わる。`Result` は例外でも先に決まるので、finally で 1 回だけ写す。
+
+```csharp
+void Save(Action operate)
+{
+    try { operate(); }                 // 例：Save(_records.Retry)
+    finally { Show(_records.Result); } // 1 回だけ
+}
+```
+
+- `Reload()` の例外は保存の失敗ではないので `StillProtected` になる。`Record`・`Retry`・`RemakeConfirmed` の例外は `Failed` で、`WriteFailure` に理由が残る。
+- `WriteFailure` は、断られずに行った次の操作で消える。守って書かなかったときは `ReadFailure` だけになる。
+- 合算が例外を出さない記録で使う。出しうるなら受理されたかが分からないので、`TallySave.Record(delta, out accepted)` を直接使う。
+- 連打を捨てる処理は持たない（作品の入力の仕事）。
+
 ## FileSaveStore の大きさの上限
 
 `new FileSaveStore(path, maxBytes)`。上限のないコンストラクタの動きは前と同じ。
@@ -268,6 +307,40 @@ void OnNo() => _save.CancelOverwrite();
 - 確認の画面が出ている間の保存の要求は、作品が断る（相手は替わらないが、守るものが無くなっていれば書けてしまう）。
 - 未保存の印と中身は作品が一緒に持つ。未保存のままタイトルへ戻るときは、再試行・破棄・取り消しを選ばせる。
 - 実際の作品は 070 の `BuildFlow`（手動だけ）、095 の `OrbitFlow`（自動と手動）、061 の `FarmFlow`（毎朝の自動保存と、終わったときの削除）。`SaveSlot` を直接使う場合の手順は [SnapshotUsageTests.cs](Tests/SnapshotUsageTests.cs) に残してある。
+
+## テスト用の保存先（TestSupport）
+
+`SaveText.TestSupport` は、作品とこのパッケージのテストだけが使う。`UNITY_INCLUDE_TESTS` と `autoReferenced: false` で、通常の Player と製品のアセンブリには入らない。NUnit・UnityEngine・Editor に依存しない。
+
+| 型 | 役割 |
+|---|---|
+| `ProbeStore` | 保存先を包み、呼ばれた回数を数え、決めた失敗・例外だけを起こす。`new ProbeStore(中身)` はメモリ、`new ProbeStore(保存先)` は実ファイルなども包む |
+| `ScriptedReadStore` | 読み込みの結果を予定した順に 1 回ずつ返す。予定を使い切った後の読み込みは例外。数えるときは `ProbeStore` で包む |
+
+**回数の意味**
+
+| 名前 | 増えるとき |
+|---|---|
+| `ReadCalls`・`WriteCalls`・`DeleteCalls` | 呼ばれるたび。成功、失敗、例外、直前の処理の例外の全て。`Missing` の読み込みと、記録がなくて何も消さなかった正常終了も含む |
+| `SuccessfulWrites` | 包んだ保存先が書けたと返したときだけ |
+| `MemorySaveStore.Writes` | 成功した書き込みだけ（元からの意味。変えていない） |
+
+「書いていない」ことは `WriteCalls` で確かめる。成功の回数では、書こうとして失敗したときも 0 になる。読み込みと消去の成功の回数は、使うテストがないので持たない。
+
+**1 回の呼び出しの順序**：数える（`ThrowAt…` の残りも、ここで進める）→ 直前の処理（`BeforeRead`・`BeforeWrite`）→ 例外 → 失敗 → 包んだ保存先 → 直後の処理（`AfterWrite`）。
+
+- 例外は `ReadThrows` など（true の間ずっと）と `ThrowAtRead` など（今から数えて n 回目に 1 回だけ）。失敗は `ReadFailure` など（null に戻すまで）。両方を決めたら例外になる。`ThrowAt…` は、`…Throws` で投げている間も進む。
+- 直前の処理が例外を投げたら、その例外をそのまま伝える。その呼び出しも `ThrowAt…` の 1 回に数えるので、`ThrowAtWrite = 1` と重なった例外は出ずに終わり、次の呼び出しへずれない。
+- 直前の処理の中で決めた `…Throws`・`…Failure` は、その呼び出しに効く。`ThrowAt…` は次の呼び出しから数える（その呼び出しで投げるかは、処理の前に決まっていて、中で 0 にしても取り消せない）。
+- 直前・直後の処理は 1 回だけ。続けるなら処理の中で設定し直す。`AfterWrite` は書けるまで残る。
+- 起こした失敗・例外では、包んだ保存先を呼ばない。`DeleteLands` だけは、実際に消してから失敗・例外を伝える。
+- `DeleteLands` で包んだ保存先が消せなかったら、「消えたのに失敗」を再現できていないので、`InvalidOperationException`（「DeleteLands の前提が成り立たない」）で知らせる。`LastInjected` には入らない。包んだ保存先が例外を投げたら、その例外をそのまま通す。どちらも消去は 1 回だけで、確かめるための読み込みはしない。
+- 起こす例外は `NotSupportedException`（保存領域が結果に変えない種類）で、文言は「書く 2」のように操作と呼び出しの番号。`LastInjected` と同じ物かどうかで、包んだ保存先が投げた例外と見分けられる。
+- `Memory.WriteFailure` は `MemorySaveStore` の失敗で、書き込みと消去の両方に効く。`ProbeStore.WriteFailure` は書き込みだけに効く。
+
+使う側は、テストの asmdef の `references` に `SaveText.TestSupport`、`dotnet/App.Tests` の csproj に `SaveText.TestSupport.csproj` の `ProjectReference` を足す（`testables` の `com.games100.save-text` も要る）。
+
+セーブの中身、状態の名前、参照モデル、期待値の計算は作品のテストに置く。このパッケージのテストは、検証の土台を独立に保つため、`SaveTestSupport.cs` の自前の保存先を使い続ける。
 
 ## テスト
 

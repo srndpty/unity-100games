@@ -3,6 +3,7 @@ using System.Linq;
 using Game.App;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -65,7 +66,7 @@ namespace Game.App.Tests
         public void RecordLockedAtStartupIsReadFromTheTitle()
         {
             var store = new MemorySaveStore { Content = SaveSteps.Saved(9), ReadFailure = "ロック中" };
-            var calls = new CountingStore(store);
+            var calls = new ProbeStore(store);
             var flow = SaveSteps.NewFlow(calls);
             Assert.That(flow.Clears, Is.Zero);
             for (var i = 0; i < 3; i++)
@@ -127,7 +128,7 @@ namespace Game.App.Tests
             [Values("正常", "破損", "消失")] string recovered, [Values(true, false)] bool byKey)
         {
             var store = new MemorySaveStore { Content = SaveSteps.Saved(9), ReadFailure = "ロック中" };
-            var calls = new CountingStore(store);
+            var calls = new ProbeStore(store);
             var flow = SaveSteps.NewFlow(calls);
             store.ReadFailure = null;
             store.Content = recovered switch { "正常" => SaveSteps.Saved(9), "破損" => Broken, _ => null };
@@ -135,7 +136,7 @@ namespace Game.App.Tests
             var index = SaveSteps.IndexOf(flow, Reread);
             SaveSteps.MoveTo(flow, Reread);
             flow.TakeEvents();
-            var reads = calls.Reads;
+            var reads = calls.ReadCalls;
             for (var i = 0; i < 10; i++)
             {
                 if (byKey)
@@ -155,7 +156,7 @@ namespace Game.App.Tests
             Assert.That(flow.Cursor, Is.EqualTo(index));
             Assert.That(flow.IsDone(index), Is.True);
             Assert.That(store.Content, Is.EqualTo(before));
-            Assert.That(calls.Reads, Is.EqualTo(reads + 1), "読み直したのは最初の 1 回だけ");
+            Assert.That(calls.ReadCalls, Is.EqualTo(reads + 1), "読み直したのは最初の 1 回だけ");
             Assert.That(SaveSteps.SaveEvents(flow), Is.Empty);
             calls.AssertOnlyRead();
         }
@@ -189,10 +190,10 @@ namespace Game.App.Tests
             Assert.That(body.Contains("未保存のクリア", StringComparison.Ordinal), Is.EqualTo(unsaved), body);
         }
 
-        private static (CoopFlow Flow, MemorySaveStore Store, CountingStore Calls) BlockedRemake()
+        private static (CoopFlow Flow, MemorySaveStore Store, ProbeStore Calls) BlockedRemake()
         {
             var store = new MemorySaveStore { Content = Broken };
-            var calls = new CountingStore(store);
+            var calls = new ProbeStore(store);
             var flow = SaveSteps.NewFlow(calls);
             SaveSteps.Choose(flow, SaveSteps.Remake);
             store.ReadFailure = "ロック中";

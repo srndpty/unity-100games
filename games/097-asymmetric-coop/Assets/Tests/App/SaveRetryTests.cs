@@ -5,6 +5,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -71,43 +72,12 @@ namespace Game.App.Tests
 
         public static List<FlowEvent> SaveEvents(CoopFlow flow) =>
             flow.TakeEvents().Where(e => e == FlowEvent.Saved || e == FlowEvent.SaveFailed).ToList();
-    }
 
-    /// <summary>失敗した分も含めて、呼ばれた回数を数える保存領域。</summary>
-    internal sealed class CountingStore : ISaveStore
-    {
-        private readonly ISaveStore _inner;
-
-        public CountingStore(ISaveStore inner) => _inner = inner;
-
-        public int Reads { get; private set; }
-
-        public int WriteCalls { get; private set; }
-
-        public int DeleteCalls { get; private set; }
-
-        public SaveReadStatus TryRead(out string content, out string failure)
+        /// <summary>読んだだけ。失敗した書き込み・消去も試していない。</summary>
+        public static void AssertOnlyRead(this ProbeStore store)
         {
-            Reads++;
-            return _inner.TryRead(out content, out failure);
-        }
-
-        public bool TryWrite(string content, out string failure)
-        {
-            WriteCalls++;
-            return _inner.TryWrite(content, out failure);
-        }
-
-        public bool TryDelete(out string failure)
-        {
-            DeleteCalls++;
-            return _inner.TryDelete(out failure);
-        }
-
-        public void AssertOnlyRead()
-        {
-            Assert.That(WriteCalls, Is.Zero, "書き込みを試さない");
-            Assert.That(DeleteCalls, Is.Zero, "削除を試さない");
+            Assert.That(store.WriteCalls, Is.Zero, "書き込みを試さない");
+            Assert.That(store.DeleteCalls, Is.Zero, "削除を試さない");
         }
     }
 

@@ -78,7 +78,8 @@ namespace Game.Unity
                 FlowScreen.Result => string.Join(
                     "\n",
                     Texts.ResultLines(
-                        flow.Session.ElapsedTicks, flow.BestTicks, flow.Clears, flow.IsProtected)),
+                        flow.Session.ElapsedTicks, flow.BestTicks, flow.Clears,
+                        flow.IsProtected, flow.HasUnsaved)),
                 FlowScreen.Paused => "一時停止中",
                 FlowScreen.RemakeConfirm => Texts.RemakeQuestion(flow.BestTicks, flow.Clears),
                 _ => flow.BestTicks > 0

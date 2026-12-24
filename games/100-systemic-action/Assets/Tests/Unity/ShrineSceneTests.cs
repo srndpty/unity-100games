@@ -4,6 +4,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -266,7 +267,7 @@ namespace Game.Unity.Tests
             using var keyboard = new TestKeyboard();
             yield return Load();
             var game = Find();
-            game.ReinitializeForCaptureOrTests(new ThrowingStore());
+            game.ReinitializeForCaptureOrTests(new ProbeStore { WriteThrows = true, DeleteThrows = true });
             yield return PlayForReal(game);
             yield return keyboard.Tap(Key.Enter);
             yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
@@ -344,7 +345,7 @@ namespace Game.Unity.Tests
         {
             yield return Load();
             var game = Find();
-            game.ReinitializeForCaptureOrTests(new ThrowingStore());
+            game.ReinitializeForCaptureOrTests(new ProbeStore { WriteThrows = true, DeleteThrows = true });
             var flow = game.Flow;
             Press(flow, FlowKey.Confirm);
             ReadyAltar(flow);
@@ -399,19 +400,6 @@ namespace Game.Unity.Tests
             flow.SelectEffect(Effect.Water);
             flow.ApplyEffect(Shrine.Plank);
             Assert.That(flow.Session.AltarReady, Is.True);
-        }
-
-        private sealed class ThrowingStore : ISaveStore
-        {
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                content = failure = "";
-                return SaveReadStatus.Missing;
-            }
-
-            public bool TryWrite(string content, out string failure) => throw new NotSupportedException("書く");
-
-            public bool TryDelete(out string failure) => throw new NotSupportedException("消す");
         }
 
         private static string Record(int clears, int mask) => SaveCodec.Encode(new SystemicConfig(), clears, mask);

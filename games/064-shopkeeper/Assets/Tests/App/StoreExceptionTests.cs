@@ -1,6 +1,7 @@
 using System;
 using Game.Core;
 using NUnit.Framework;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -176,10 +177,10 @@ namespace Game.App.Tests
                     var flow = Prepare(scene, store);
                     AssertConsistent(flow, store, trace);
                     var hash = flow.Run?.StateHash();
-                    store.ThrowAt(op == 0 ? nth : 0, op == 1 ? nth : 0, op == 2 ? nth : 0);
+                    (store.ThrowAtRead, store.ThrowAtWrite, store.ThrowAtDelete) = (op == 0 ? nth : 0, op == 1 ? nth : 0, op == 2 ? nth : 0);
                     try { FlowLab.Tap(flow, scene is Scene.CancelStart or Scene.HowToToTitle ? InputKey.Cancel : InputKey.Confirm); }
                     catch (NotSupportedException) { thrown[op]++; }
-                    store.ThrowAt(0, 0, 0);
+                    (store.ThrowAtRead, store.ThrowAtWrite, store.ThrowAtDelete) = (0, 0, 0);
                     AssertConsistent(flow, store, trace);
                     if (scene is Scene.Retry or Scene.RetryFindsAnotherSave or Scene.ConfirmedRetry) { Assert.That(flow.Run!.StateHash(), Is.EqualTo(hash), trace); }
                     Recover(flow, store, trace);
@@ -227,7 +228,7 @@ namespace Game.App.Tests
         {
             var store = new ProbeStore();
             var flow = Prepare(Scene.NextMorning, store);
-            store.ThrowAt(0, 1, 0);
+            (store.ThrowAtRead, store.ThrowAtWrite, store.ThrowAtDelete) = (0, 1, 0);
             flow.Enqueue(Intent.Press(InputKey.Confirm));
             flow.Enqueue(Intent.Press(InputKey.Confirm));
             Assert.Throws<NotSupportedException>(flow.FlushIntents);

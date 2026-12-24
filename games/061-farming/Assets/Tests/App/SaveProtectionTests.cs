@@ -3,6 +3,7 @@ using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -69,7 +70,7 @@ namespace Game.App.Tests
             var flow = AppLab.NewFlow(store: store);
             Assert.That(flow.CanContinue, Is.EqualTo(canContinue));
             Assert.That(notice.Length == 0 ? flow.Notice.Length == 0 : Has(flow.Notice, notice), Is.True, flow.Notice);
-            Assert.That((store.Reads, store.Writes, store.Deletes), Is.EqualTo((1, 0, 0)));
+            Assert.That((store.ReadCalls, store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0, 0)));
         }
 
         /// <summary>起動の時の状態 → 新規開始を選ぶ時の状態。失うかもしれないセーブがあれば確かめ、やめれば何も変わらない。</summary>
@@ -95,11 +96,11 @@ namespace Game.App.Tests
                 Assert.That((flow.Screen, flow.Confirming, flow.MenuCursor, flow.State), Is.EqualTo((FlowScreen.Confirm, ConfirmKind.StartNew, FarmFlow.ConfirmNo, (FarmState?)null)));
                 Assert.That(flow.ConfirmQuestion, Is.Not.Empty);
                 AppLab.Tap(flow, cancel);
-                Assert.That((flow.Screen, flow.Confirming, store.Content, store.Writes, store.Deletes), Is.EqualTo((FlowScreen.Title, ConfirmKind.None, Text(now), 0, 0)));
+                Assert.That((flow.Screen, flow.Confirming, store.Content, store.WriteCalls, store.DeleteCalls), Is.EqualTo((FlowScreen.Title, ConfirmKind.None, Text(now), 0, 0)));
             }
 
             AppLab.StartOver(flow);
-            Assert.That((flow.Screen, flow.SaveProblem, flow.Notice, store.Writes, store.Deletes), Is.EqualTo((FlowScreen.Farm, "", "", 1, 0)));
+            Assert.That((flow.Screen, flow.SaveProblem, flow.Notice, store.WriteCalls, store.DeleteCalls), Is.EqualTo((FlowScreen.Farm, "", "", 1, 0)));
             var saved = Read(flow, store.Content);
             Assert.That((saved.Seed, saved.Day), Is.EqualTo((flow.State!.Seed, 1)));
             Assert.That(saved.Seed, Is.EqualTo(7), "やめてもシードを使わない");
@@ -125,7 +126,7 @@ namespace Game.App.Tests
                 store.ReadFailure = then == Locked ? Locked : null;
             };
             AppLab.AnswerYes(flow);
-            Assert.That((flow.Screen, flow.State, store.Content, store.Writes), Is.EqualTo((FlowScreen.Title, (FarmState?)null, content, 0)));
+            Assert.That((flow.Screen, flow.State, store.Content, store.WriteCalls), Is.EqualTo((FlowScreen.Title, (FarmState?)null, content, 0)));
             Assert.That(Has(flow.Notice, "始めませんでした"), Is.True, flow.Notice);
             store.ReadFailure = null;
             if (content == null) { return; }
@@ -140,7 +141,7 @@ namespace Game.App.Tests
             var store = new ProbeStore { Content = Text(first), WriteFailure = "容量が足りません" };
             var flow = AppLab.NewFlow(store: store);
             AppLab.StartOver(flow);
-            Assert.That((flow.Screen, flow.State, store.Content, store.Writes), Is.EqualTo((FlowScreen.Title, (FarmState?)null, Text(first), 1)));
+            Assert.That((flow.Screen, flow.State, store.Content, store.WriteCalls), Is.EqualTo((FlowScreen.Title, (FarmState?)null, Text(first), 1)));
             Assert.That(Has(flow.Notice, "容量が足りません"), Is.True);
             store.WriteFailure = null;
             AppLab.StartFarm(flow);
@@ -158,9 +159,9 @@ namespace Game.App.Tests
             var flow = AppLab.NewFlow(store: store);
             store.Content = _b;
             Choose(flow, FarmFlow.TitleContinue);
-            Assert.That((flow.Screen, flow.State!.Seed, flow.State.Day, store.Reads, store.Writes), Is.EqualTo((FlowScreen.Farm, 12, 3, 2, 0)));
+            Assert.That((flow.Screen, flow.State!.Seed, flow.State.Day, store.ReadCalls, store.WriteCalls), Is.EqualTo((FlowScreen.Farm, 12, 3, 2, 0)));
             OverwriteRegressionTests.SleepToMorning(flow);
-            Assert.That((Read(flow, store.Content).Seed, Read(flow, store.Content).Day, store.Reads), Is.EqualTo((12, 4, 2)));
+            Assert.That((Read(flow, store.Content).Seed, Read(flow, store.Content).Day, store.ReadCalls), Is.EqualTo((12, 4, 2)));
         }
 
         [Test]
@@ -180,7 +181,7 @@ namespace Game.App.Tests
             OverwriteRegressionTests.SleepToMorning(flow);
             Assert.That(Read(flow, store.Content).Day, Is.EqualTo(4));
             OverwriteRegressionTests.SleepToResult(flow);
-            Assert.That((store.Content, store.Deletes), Is.EqualTo(((string?)null, 1)));
+            Assert.That((store.Content, store.DeleteCalls), Is.EqualTo(((string?)null, 1)));
         }
 
         // ---- 保留・未保存 ----
@@ -194,12 +195,12 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Farm));
             Assert.That(Has(flow.SaveProblem, "保留") && Has(flow.SaveProblem, Locked) && Has(flow.Notice, "保留"), Is.True);
             OverwriteRegressionTests.SleepToMorning(flow);
-            Assert.That((flow.Screen, flow.State!.Day, store.Content, store.Writes), Is.EqualTo((FlowScreen.Farm, 2, _a, 0)));
+            Assert.That((flow.Screen, flow.State!.Day, store.Content, store.WriteCalls), Is.EqualTo((FlowScreen.Farm, 2, _a, 0)));
 
             // 手動でも、読めない間は書かず、今の農場も捨てない
             var state = flow.State;
             SaveAndTitle(flow);
-            Assert.That((flow.Screen, flow.State, store.Content, store.Writes, flow.PauseItems), Is.EqualTo((FlowScreen.Paused, state, _a, 0, 3)));
+            Assert.That((flow.Screen, flow.State, store.Content, store.WriteCalls, flow.PauseItems), Is.EqualTo((FlowScreen.Paused, state, _a, 0, 3)));
 
             // 読めるようになったら確かめる。やめれば一時停止へ戻る
             store.ReadFailure = null;
@@ -209,7 +210,7 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, flow.MenuCursor, flow.State, store.Content), Is.EqualTo((FlowScreen.Paused, FarmFlow.PauseSaveTitle, state, _a)));
             Choose(flow, FarmFlow.PauseSaveTitle);
             AppLab.AnswerYes(flow);
-            Assert.That((flow.Screen, flow.CanContinue, flow.Notice, store.Writes), Is.EqualTo((FlowScreen.Title, true, "", 1)));
+            Assert.That((flow.Screen, flow.CanContinue, flow.Notice, store.WriteCalls), Is.EqualTo((FlowScreen.Title, true, "", 1)));
             Assert.That((Read(flow, store.Content).Seed, Read(flow, store.Content).Day), Is.EqualTo((7, 2)));
         }
 
@@ -225,7 +226,7 @@ namespace Game.App.Tests
             SaveAndTitle(flow);
             var state = flow.State;
             AppLab.AnswerYes(flow);
-            Assert.That((flow.Screen, flow.State, store.Content, store.Writes), Is.EqualTo((FlowScreen.Paused, state, Broken, 1)));
+            Assert.That((flow.Screen, flow.State, store.Content, store.WriteCalls), Is.EqualTo((FlowScreen.Paused, state, Broken, 1)));
             Assert.That(Has(flow.SaveProblem, "容量が足りません"), Is.True);
             store.WriteFailure = null;
             Choose(flow, FarmFlow.PauseSaveTitle);
@@ -244,7 +245,7 @@ namespace Game.App.Tests
             store.WriteFailure = null;
             AppLab.Tap(flow, InputButton.Confirm);
             OverwriteRegressionTests.SleepToMorning(flow);
-            Assert.That((flow.SaveProblem, flow.Notice, Read(flow, store.Content).Day, store.Writes), Is.EqualTo(("", "", 3, 3)));
+            Assert.That((flow.SaveProblem, flow.Notice, Read(flow, store.Content).Day, store.WriteCalls), Is.EqualTo(("", "", 3, 3)));
 
             // 一時停止で失敗 → 成功。古い失敗をタイトルへ持ち越さない
             store.WriteFailure = "容量が足りません";
@@ -287,7 +288,7 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, flow.State, flow.MenuCursor), Is.EqualTo((FlowScreen.Paused, state, FarmFlow.PauseLeave)));
             AppLab.Tap(flow, InputButton.Confirm);
             AppLab.AnswerYes(flow);
-            Assert.That((flow.Screen, flow.CanContinue, store.Content, store.Deletes), Is.EqualTo((FlowScreen.Title, true, saved, 0)));
+            Assert.That((flow.Screen, flow.CanContinue, store.Content, store.DeleteCalls), Is.EqualTo((FlowScreen.Title, true, saved, 0)));
         }
 
         // ---- 終わった試合のセーブの削除 ----
@@ -307,7 +308,7 @@ namespace Game.App.Tests
             store.Content = old;
             if (recovers) { store.ReadFailure = null; }
             OverwriteRegressionTests.SleepToResult(flow);
-            Assert.That((store.Content, store.Deletes), Is.EqualTo((old, 0)));
+            Assert.That((store.Content, store.DeleteCalls), Is.EqualTo((old, 0)));
             store.ReadFailure = null;
             store.WriteFailure = null;
             ResultToTitle(flow);
@@ -325,7 +326,7 @@ namespace Game.App.Tests
             while (flow.State!.Day < 7) { OverwriteRegressionTests.SleepToMorning(flow); }
             store.BeforeRead = () => store.Content = Text(replacement);
             OverwriteRegressionTests.SleepToResult(flow);
-            Assert.That((store.Content, store.Deletes), Is.EqualTo((Text(replacement), 0)));
+            Assert.That((store.Content, store.DeleteCalls), Is.EqualTo((Text(replacement), 0)));
 
             // 「もう一度」でも、確かめるまで上書きしない
             Choose(flow, FarmFlow.ResultAgain);
@@ -358,7 +359,7 @@ namespace Game.App.Tests
             {
                 // 消えていたのに失敗と返っていた。読み直して「もう無い」と分かる
                 ResultToTitle(flow);
-                Assert.That((flow.CanContinue, flow.Notice, store.Deletes), Is.EqualTo((false, "", 1)));
+                Assert.That((flow.CanContinue, flow.Notice, store.DeleteCalls), Is.EqualTo((false, "", 1)));
                 return;
             }
 
@@ -388,10 +389,10 @@ namespace Game.App.Tests
 
             Assert.That((flow.Screen, flow.SaveProblem, Read(flow, store.Content).Seed), Is.EqualTo((FlowScreen.Farm, "", flow.State!.Seed)));
             store.DeleteFailure = null;
-            var deletes = store.Deletes;
+            var deletes = store.DeleteCalls;
             var seed = flow.State!.Seed;
             SaveAndTitle(flow);
-            Assert.That((flow.CanContinue, store.Deletes, Read(flow, store.Content).Seed), Is.EqualTo((true, deletes, seed)));
+            Assert.That((flow.CanContinue, store.DeleteCalls, Read(flow, store.Content).Seed), Is.EqualTo((true, deletes, seed)));
         }
 
         /// <summary>消し直しに失敗した直後、新規開始の読み直しまでの間に別のセーブへ替わった。消し残しとみなさずに確かめる。</summary>
@@ -491,7 +492,7 @@ namespace Game.App.Tests
             }
 
             Assert.That(opened, Is.GreaterThan(100));
-            Assert.That((flow.State, store.Content, store.Writes, store.Deletes), Is.EqualTo(((FarmState?)null, _a, 0, 0)));
+            Assert.That((flow.State, store.Content, store.WriteCalls, store.DeleteCalls), Is.EqualTo(((FarmState?)null, _a, 0, 0)));
         }
 
         /// <summary>確認を開いた・閉じた直後の決定・使う・戻るは、次の画面で効かない。移動と選択は止めない。</summary>
@@ -527,9 +528,9 @@ namespace Game.App.Tests
             Send(InputButton.Down, 0.1);
             Assert.That(flow.MenuCursor, Is.EqualTo(FarmFlow.ConfirmYes), "選ぶ操作は止めない");
             Send(InputButton.Confirm, 0.1);
-            Assert.That((flow.Screen, store.Writes), Is.EqualTo((FlowScreen.Confirm, 0)));
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.Confirm, 0)));
             Send(InputButton.Confirm, FarmFlow.ConfirmGuardSeconds);
-            Assert.That((flow.Screen, store.Writes), Is.EqualTo((FlowScreen.Title, 1)));
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.Title, 1)));
 
             // 「はい」で始めた直後の Space で畑を耕さない。歩くのは止めない
             Send(InputButton.Confirm, 1);
@@ -558,7 +559,7 @@ namespace Game.App.Tests
             flow.Press(InputButton.Confirm);
             flow.OnFocusChanged(true);
             flow.StepTicks(1);
-            Assert.That((flow.Screen, flow.MenuCursor, store.Writes), Is.EqualTo((FlowScreen.Confirm, FarmFlow.ConfirmNo, 0)));
+            Assert.That((flow.Screen, flow.MenuCursor, store.WriteCalls), Is.EqualTo((FlowScreen.Confirm, FarmFlow.ConfirmNo, 0)));
         }
 
         // ---- 実ファイル ----

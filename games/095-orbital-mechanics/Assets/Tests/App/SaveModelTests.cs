@@ -4,6 +4,7 @@ using Game.Core;
 using IntGeometry;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -127,7 +128,7 @@ namespace Game.App.Tests
             var other = SaveSteps.Cleared(2);
             var starts = new[] { null, a, SaveSteps.Broken };
             var model = new Model(starts[seed % 3], seed % 4 == 0);
-            var store = new SaveSteps.ProbeStore(model.Disk);
+            var store = new ProbeStore(model.Disk);
             store.Memory.ReadFailure = model.ReadFails ? SaveSteps.Locked : null;
             var flow = SaveSteps.NewFlow(store);
             var random = new SeededRandom(seed);
@@ -137,7 +138,7 @@ namespace Game.App.Tests
                 log.Add(Step(random, model, store.Memory, flow, a, other));
                 var trace = $"シード {seed} の {i}: {string.Join(" → ", log.GetRange(Math.Max(0, log.Count - 12), Math.Min(12, log.Count)))}";
                 Assert.That(flow.Screen, Is.EqualTo(model.Screen), trace);
-                Assert.That((store.Memory.Content, store.Writes, store.Deletes), Is.EqualTo((model.Disk, model.Writes, 0)), trace);
+                Assert.That((store.Memory.Content, store.WriteCalls, store.DeleteCalls), Is.EqualTo((model.Disk, model.Writes, 0)), trace);
                 Assert.That(flow.FoundSave, Is.EqualTo(model.Seen == Seen.Found), trace);
                 Assert.That((flow.UnsavedRecords, flow.SaveFailed), Is.EqualTo((model.Unsaved, model.Failed)), trace);
                 if (model.Screen == FlowScreen.Title)

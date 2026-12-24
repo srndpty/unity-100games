@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SaveText/SaveText.csproj" />
+    <ProjectReference Include="../SaveText.TestSupport/SaveText.TestSupport.csproj" />
   </ItemGroup>
 </Project>

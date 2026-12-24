@@ -1,7 +1,7 @@
 {
   "name": "SaveText.Tests",
   "rootNamespace": "SaveText.Tests",
-  "references": ["SaveText", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["SaveText", "SaveText.TestSupport", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

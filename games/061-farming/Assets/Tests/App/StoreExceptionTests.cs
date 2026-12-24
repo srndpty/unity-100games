@@ -1,6 +1,7 @@
 using System;
 using Game.Core;
 using NUnit.Framework;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -133,13 +134,13 @@ namespace Game.App.Tests
                     var flow = Prepare(scene, store);
                     AssertConsistent(flow, trace);
                     var button = scene is Scene.CancelOverwriteFromTitle or Scene.HowTo ? InputButton.Cancel : InputButton.Confirm;
-                    store.ThrowAt(op == Op.Read ? nth : 0, op == Op.Write ? nth : 0, op == Op.Delete ? nth : 0);
+                    (store.ThrowAtRead, store.ThrowAtWrite, store.ThrowAtDelete) = (op == Op.Read ? nth : 0, op == Op.Write ? nth : 0, op == Op.Delete ? nth : 0);
                     var before = store.Content;
                     var threw = false;
                     try { AppLab.Tap(flow, button); }
                     catch (NotSupportedException) { threw = true; }
                     AssertConsistent(flow, trace);
-                    store.ThrowAt(0, 0, 0);
+                    (store.ThrowAtRead, store.ThrowAtWrite, store.ThrowAtDelete) = (0, 0, 0);
                     if (!threw)
                     {
                         Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title), trace);
@@ -187,7 +188,7 @@ namespace Game.App.Tests
             var flow = Prepare(Scene.SaveAndLeave, store);
             var seed = flow.State!.Seed;
             store.ReadFailure = throws ? null : "ロック中";
-            store.ThrowAt(throws ? 1 : 0, 0, 0);
+            (store.ThrowAtRead, store.ThrowAtWrite, store.ThrowAtDelete) = (throws ? 1 : 0, 0, 0);
             if (throws) { Assert.Throws<NotSupportedException>(() => AppLab.Tap(flow, InputButton.Confirm)); }
             else { AppLab.Tap(flow, InputButton.Confirm); }
             AssertConsistent(flow, "保存した後");
@@ -195,7 +196,7 @@ namespace Game.App.Tests
             Assert.That(SaveProtectionTests.Read(flow, store.Content).Seed, Is.EqualTo(seed));
             store.ReadFailure = null;
             SaveProtectionTests.Choose(flow, FarmFlow.TitleContinue);
-            Assert.That((flow.Screen, flow.State!.Seed, store.Deletes), Is.EqualTo((FlowScreen.Farm, seed, 0)));
+            Assert.That((flow.Screen, flow.State!.Seed, store.DeleteCalls), Is.EqualTo((FlowScreen.Farm, seed, 0)));
         }
 
         /// <summary>消し残しの片付けで例外。実際に消えていてもいなくても、やり直せば「続きから」に出ず、別のセーブは消さない。</summary>

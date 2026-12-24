@@ -2,13 +2,17 @@
     "Product": "Element Shrine",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "268742b8c7a6490e85c85db0a3119074",
+    "BuildGuid": "c3c6c50a2188473e839d525265e5691e",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-24T06:06:31.9603730Z",
+    "CapturedAtUtc": "2026-12-24T16:19:14.5221819Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "tickRate",

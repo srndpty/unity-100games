@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SharedSourceDir>$(MSBuildProjectDirectory)/../../TestSupport</SharedSourceDir>
+  </PropertyGroup>
+  <Import Project="../../../../build/Game.Library.props" />
+  <PropertyGroup>
+    <RootNamespace>SaveText.TestSupport</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SaveText/SaveText.csproj" />
+  </ItemGroup>
+</Project>

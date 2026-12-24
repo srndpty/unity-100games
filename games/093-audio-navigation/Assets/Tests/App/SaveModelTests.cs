@@ -5,6 +5,7 @@ using Game.Core;
 using IntGeometry;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -242,7 +243,7 @@ namespace Game.App.Tests
                 log.Add(Step(random, model, store.Memory, flow, almost, other));
                 var trace = $"シード {seed} の {i}: {string.Join(" → ", log.GetRange(Math.Max(0, log.Count - 12), Math.Min(12, log.Count)))}";
                 Assert.That((flow.Screen, flow.Confirming), Is.EqualTo((model.Screen, model.Asking)), trace);
-                Assert.That((store.Memory.Content, store.Writes, store.Deletes), Is.EqualTo((model.Disk, model.Writes, 0)), trace);
+                Assert.That((store.Memory.Content, store.WriteCalls, store.DeleteCalls), Is.EqualTo((model.Disk, model.Writes, 0)), trace);
                 Assert.That((flow.FoundSave, flow.HasSave), Is.EqualTo((model.Seen == Seen.Found, model.Seen is Seen.Own or Seen.Found)), trace);
                 Assert.That(flow.SaveFailed, Is.EqualTo(model.Failed), trace);
                 Assert.That(flow.Run == null ? null : Encode(flow.Run), Is.EqualTo(model.Current), trace);

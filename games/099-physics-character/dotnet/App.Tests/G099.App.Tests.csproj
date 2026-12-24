@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../App/G099.App.csproj" />
     <ProjectReference Include="../Core/G099.Core.csproj" />
+    <ProjectReference Include="../../../../packages/com.games100.save-text/dotnet~/SaveText.TestSupport/SaveText.TestSupport.csproj" />
   </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -56,9 +57,9 @@ namespace Game.App.Tests
 
                 Store.Memory.WriteFailure = result == Fails ? "容量が足りません" : null;
                 Store.Memory.ReadFailure = result == Held ? Locked : null;
-                Store.ThrowOnRead = result == ReadThrows ? 1 : 0;
-                Store.ThrowOnWrite = result == WriteThrows ? 1 : 0;
-                Writes = Store.Writes;
+                Store.ThrowAtRead = result == ReadThrows ? 1 : 0;
+                Store.ThrowAtWrite = result == WriteThrows ? 1 : 0;
+                Writes = Store.WriteCalls;
                 Flow.TakeEvents();
 
                 // 達成した時点（その Tick の Step の前）の盤面
@@ -161,7 +162,7 @@ namespace Game.App.Tests
 
             // 書くのは達成した盤面だけで、新しい世界はそこに混ざらない
             Assert.That(store.Memory.Content, Is.EqualTo(result == Good ? play.Achieved : play.Before));
-            Assert.That(store.Writes - play.Writes, Is.EqualTo(result is Held or ReadThrows ? 0 : 1));
+            Assert.That(store.WriteCalls - play.Writes, Is.EqualTo(result is Held or ReadThrows ? 0 : 1));
             Assert.That(flow.SaveFailed, Is.EqualTo(result != Good));
             Assert.That(flow.SaveMessage.StartsWith(Texts.AchievementLost, StringComparison.Ordinal), Is.EqualTo(result != Good), flow.SaveMessage);
             Assert.That(flow.SaveMessage.Length == 0, Is.EqualTo(result == Good));
@@ -175,7 +176,7 @@ namespace Game.App.Tests
             Assert.That(flow.Notice, Is.EqualTo(good.Flow.Notice));
 
             // 以後も同じに進む：押したままのキーは効かず、離して押し直せば効く。結果の画面へは移らない
-            var writes = store.Writes;
+            var writes = store.WriteCalls;
             for (var i = 0; i < 100; i++)
             {
                 Assert.That(play.State(), Is.EqualTo(good.State()), $"{i}");
@@ -194,7 +195,7 @@ namespace Game.App.Tests
 
             events = flow.TakeEvents();
             Assert.That((Count(events, FlowEvent.Reset), Count(events, FlowEvent.GoalAchieved)), Is.EqualTo((1, 0)));
-            Assert.That((flow.Screen, flow.Selected, store.Writes), Is.EqualTo((FlowScreen.Play, Material.Fire, writes)));
+            Assert.That((flow.Screen, flow.Selected, store.WriteCalls), Is.EqualTo((FlowScreen.Play, Material.Fire, writes)));
 
             // 直った後の保存は今の世界を書く（達成した盤面は戻らない）
             store.Memory.WriteFailure = null;

@@ -3,6 +3,7 @@ using System.IO;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -91,7 +92,7 @@ namespace Game.App.Tests
             var flow = FlowLab.NewFlow(store);
             FlowLab.Start(flow);
             FlowLab.PlayToResult(flow);
-            Assert.That((store.Content, store.Deletes), Is.EqualTo((_original, 0)));
+            Assert.That((store.Content, store.DeleteCalls), Is.EqualTo((_original, 0)));
         }
 
         /// <summary>読めない別の試合のセーブがあっても、今の試合の復帰地点として数えない。</summary>
@@ -112,7 +113,7 @@ namespace Game.App.Tests
             var store = new ProbeStore { Content = _original };
             var flow = FlowLab.NewFlow(store);
             FlowLab.Choose(flow, ShopFlow.TitleContinue);
-            Assert.That((flow.Screen, flow.Run!.Day, store.Writes), Is.EqualTo((FlowScreen.Morning, 3, 0)));
+            Assert.That((flow.Screen, flow.Run!.Day, store.WriteCalls), Is.EqualTo((FlowScreen.Morning, 3, 0)));
         }
 
         /// <summary>接客の案内（買わずに帰った）を、タイトルのセーブの案内として出さない。</summary>

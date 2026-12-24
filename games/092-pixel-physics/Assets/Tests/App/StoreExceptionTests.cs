@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Core;
 using NUnit.Framework;
+using SaveText.TestSupport;
 using static Game.App.Tests.SaveSteps;
 
 namespace Game.App.Tests
@@ -68,8 +69,8 @@ namespace Game.App.Tests
             }
 
             var (disk, run) = (store.Memory.Content, flow.Run);
-            if (read) { store.ThrowOnRead = call; }
-            else { store.ThrowOnWrite = call; }
+            if (read) { store.ThrowAtRead = call; }
+            else { store.ThrowAtWrite = call; }
             var thrown = false;
             try
             {
@@ -80,7 +81,7 @@ namespace Game.App.Tests
                 thrown = true;
             }
 
-            (store.ThrowOnRead, store.ThrowOnWrite) = (0, 0);
+            (store.ThrowAtRead, store.ThrowAtWrite) = (0, 0);
             AssertConsistent(flow, operation);
             var expected = operation switch
             {
@@ -124,12 +125,12 @@ namespace Game.App.Tests
             var store = new ProbeStore(_almost);
             var flow = Continue(store);
             var tick = flow.Run!.World.Tick;
-            store.ThrowOnWrite = 1;
+            store.ThrowAtWrite = 1;
             Assert.Throws<NotSupportedException>(() => Achieve(flow));
             Assert.That((flow.Run.World.Tick, flow.Run.World.EditedCells, flow.Run.Goal.All, flow.Screen), Is.EqualTo((tick + 1, 529L, true, FlowScreen.Play)));
             Assert.That((flow.SaveFailed, flow.HasUnsaved, flow.SaveMessage), Is.EqualTo((true, true, Texts.SaveUnfinished)));
             ToResult(flow);
-            Assert.That(store.Writes, Is.EqualTo(1), "勝手に繰り返さない");
+            Assert.That(store.WriteCalls, Is.EqualTo(1), "勝手に繰り返さない");
             Pick(flow, Texts.RetrySave);
             Assert.That(store.Memory.Content, Is.EqualTo(Encode(flow.Run)));
         }
@@ -141,11 +142,11 @@ namespace Game.App.Tests
             var store = new ProbeStore(_almost);
             var flow = Continue(store);
             Tap(flow, FlowKey.Back);
-            store.ThrowOnWrite = 1;
+            store.ThrowAtWrite = 1;
             Click(flow, flow.ScreenVersion, 1);
             Assert.Throws<NotSupportedException>(() => flow.StepOneTick());
             Wait(flow, 5);
-            Assert.That((store.Writes, flow.SaveFailed, store.Memory.Content), Is.EqualTo((1, true, _almost)));
+            Assert.That((store.WriteCalls, flow.SaveFailed, store.Memory.Content), Is.EqualTo((1, true, _almost)));
         }
 
         /// <summary>結果が分からないまま抜けたことを、読めた・保留したという前の知らせのままにしない。</summary>
@@ -156,11 +157,11 @@ namespace Game.App.Tests
             var flow = NewFlow(store);
             StartNew(flow);
             Pause(flow, Texts.Save);
-            store.ThrowOnWrite = 1;
+            store.ThrowAtWrite = 1;
             Assert.Throws<NotSupportedException>(() => Yes(flow));
             Assert.That((flow.Screen, flow.SaveMessage), Is.EqualTo((FlowScreen.Paused, Texts.SaveUnfinished)));
             Pick(flow, Texts.LeaveWithoutSaving);
-            store.ThrowOnRead = 1;
+            store.ThrowAtRead = 1;
             Assert.Throws<NotSupportedException>(() => Yes(flow));
             Assert.That((flow.Screen, flow.SaveMessage), Is.EqualTo((FlowScreen.Title, Texts.ReadUnfinished)));
         }
@@ -168,7 +169,7 @@ namespace Game.App.Tests
         [Test]
         public void ExceptionAtLaunchIsNotSwallowed()
         {
-            var store = new ProbeStore(_a) { ThrowOnRead = 1 };
+            var store = new ProbeStore(_a) { ThrowAtRead = 1 };
             Assert.Throws<NotSupportedException>(() => NewFlow(store));
             Assert.That(store.Memory.Content, Is.EqualTo(_a));
         }

@@ -4,6 +4,7 @@ using System.Linq;
 using Game.App;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -21,7 +22,7 @@ namespace Game.App.Tests
             SaveSteps.Clear(flow, 5000);
             SaveSteps.Clear(flow, 4000);
             Assert.That(store.Content, Is.EqualTo(SaveSteps.Saved(3000, 7)));
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
             Assert.That(SaveSteps.Shown(flow), Is.EqualTo((4000L, 2)));
         }
 
@@ -70,7 +71,7 @@ namespace Game.App.Tests
             SaveSteps.Clear(flow, 5000);
             SaveSteps.Choose(flow, SaveSteps.Retry);
             Assert.That(store.Content, Is.EqualTo(found));
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
         }
 
         [Test]
@@ -93,14 +94,14 @@ namespace Game.App.Tests
         [Test]
         public void StoreExceptionDoesNotLeaveTheClearInPlay()
         {
-            var store = new ProbeStore { ThrowOnWrite = true };
+            var store = new ProbeStore { WriteThrows = true };
             var flow = SaveSteps.NewFlow(store);
             var error = SaveSteps.Clear(flow, 5000);
             Assert.That(error, Is.Not.Null, "例外は伝える");
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(flow.TakeEvents().Count(e => e == FlowEvent.Goal), Is.EqualTo(1));
             Assert.That(flow.CurrentItems, Has.Member(SaveSteps.Retry));
-            store.ThrowOnWrite = false;
+            store.WriteThrows = false;
             SaveSteps.Choose(flow, SaveSteps.Retry);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((5000L, 1)));
         }
@@ -144,7 +145,7 @@ namespace Game.App.Tests
 
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((5000L, 1)));
-            Assert.That(store.Writes, Is.EqualTo(2), "失敗した 1 回と成功した 1 回だけ");
+            Assert.That((store.WriteCalls, store.SuccessfulWrites), Is.EqualTo((2, 1)), "失敗した 1 回と成功した 1 回だけ");
         }
 
         /// <summary>F09：壊れた・消えた記録を、確かめてからつくりなおせる。</summary>
@@ -173,7 +174,7 @@ namespace Game.App.Tests
             store.Memory.ReadFailure = null;
             SaveSteps.Choose(flow, SaveSteps.Reread);
             Assert.That(SaveSteps.Shown(flow), Is.EqualTo((3000L, 7)));
-            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
         }
     }
 }

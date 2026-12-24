@@ -602,6 +602,7 @@
   <Folder Name="/packages/">
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry.Tests/IntGeometry.Tests.csproj" />
     <Project Path="packages/com.games100.int-geometry/dotnet~/IntGeometry/IntGeometry.csproj" />
+    <Project Path="packages/com.games100.save-text/dotnet~/SaveText.TestSupport/SaveText.TestSupport.csproj" />
     <Project Path="packages/com.games100.save-text/dotnet~/SaveText.Tests/SaveText.Tests.csproj" />
     <Project Path="packages/com.games100.save-text/dotnet~/SaveText/SaveText.csproj" />
     <Project Path="packages/com.games100.tile-motion/dotnet~/TileMotion.Tests/TileMotion.Tests.csproj" />

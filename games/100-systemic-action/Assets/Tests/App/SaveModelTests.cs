@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Game.App;
 using NUnit.Framework;
+using SaveText.TestSupport;
 
 namespace Game.App.Tests
 {
@@ -60,8 +61,8 @@ namespace Game.App.Tests
                 Assert.That(flow.IsProtected, Is.EqualTo(model.Protected), message);
                 Assert.That(flow.HasUnsaved, Is.EqualTo(model.Unsaved.Count > 0), message);
                 Assert.That(store.Content, Is.EqualTo(model.File), message);
-                Assert.That(store.Writes, Is.EqualTo(model.Writes), message);
-                Assert.That(store.Deletes, Is.Zero, message);
+                Assert.That(store.WriteCalls, Is.EqualTo(model.Writes), message);
+                Assert.That(store.DeleteCalls, Is.Zero, message);
                 if (flow.Screen is FlowScreen.Title or FlowScreen.Result)
                 {
                     Assert.That(flow.CurrentItems.Contains(SaveSteps.Retry), Is.EqualTo(model.Unsaved.Count > 0), message);
@@ -87,7 +88,7 @@ namespace Game.App.Tests
                     return "書き込み " + !model.WriteFails;
                 case 2:
                     model.Throws = !model.Throws;
-                    store.ThrowOnWrite = model.Throws;
+                    store.WriteThrows = model.Throws;
                     return "例外 " + model.Throws;
                 case 3 when model.Known is not ("正常" or "無い"):
                     var clears = random.Next(1, 9);

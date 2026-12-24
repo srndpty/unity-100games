@@ -145,51 +145,5 @@ namespace Game.App.Tests
             ToResult(flow);
             return flow;
         }
-
-        /// <summary>読み書きの回数を数え、決めた回の呼び出しで例外を投げる保存先。</summary>
-        public sealed class ProbeStore : ISaveStore
-        {
-            public ProbeStore(string? content = null) => Memory = new MemorySaveStore { Content = content };
-
-            public MemorySaveStore Memory { get; }
-
-            public int Reads { get; private set; }
-
-            public int Writes { get; private set; }
-
-            public int Deletes { get; private set; }
-
-            /// <summary>あと何回目の呼び出しで投げるか（0 なら投げない）。</summary>
-            public int ThrowOnRead { get; set; }
-
-            public int ThrowOnWrite { get; set; }
-
-            /// <summary>次に書けた直後に 1 回だけ行う（保存と読み直しの間の差し替え）。</summary>
-            public Action? AfterWrite { get; set; }
-
-            public SaveReadStatus TryRead(out string content, out string failure)
-            {
-                Reads++;
-                if (ThrowOnRead > 0 && --ThrowOnRead == 0) { throw new NotSupportedException("読む"); }
-                return Memory.TryRead(out content, out failure);
-            }
-
-            public bool TryWrite(string content, out string failure)
-            {
-                Writes++;
-                if (ThrowOnWrite > 0 && --ThrowOnWrite == 0) { throw new NotSupportedException("書く"); }
-                if (!Memory.TryWrite(content, out failure)) { return false; }
-                var after = AfterWrite;
-                AfterWrite = null;
-                after?.Invoke();
-                return true;
-            }
-
-            public bool TryDelete(out string failure)
-            {
-                Deletes++;
-                return Memory.TryDelete(out failure);
-            }
-        }
     }
 }

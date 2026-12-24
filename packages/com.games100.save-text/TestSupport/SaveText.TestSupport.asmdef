@@ -1,0 +1,14 @@
+{
+  "name": "SaveText.TestSupport",
+  "rootNamespace": "SaveText.TestSupport",
+  "references": ["SaveText"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+  "versionDefines": [],
+  "noEngineReferences": true
+}
