@@ -141,7 +141,7 @@ void RetryDelete()
 保存済みの分と未保存の分を分けて持ち、`Total` はこの 2 つの合算になる。
 
 - `Record(delta)` は 1 試合ぶんを受理して保存する。**同じ試合を 2 回渡さない。** やり直すのは `Save()` で、記録は増えない。
-- 読めていない間は、`Record`・`Save`・`RemakeConfirmed` のたびに先に読み直す。読めたら、元の記録と未保存の分を 1 回だけ合算して書く。
+- 読めていない間は、`Record`・`Save`・`RemakeConfirmed` （`RemakeUnlessRestored` も）のたびに先に読み直す。読めたら、元の記録と未保存の分を 1 回だけ合算して書く。
 - `HasUnsaved` は「書けたと確かめていない記録がある」。直近の結果（戻り値）とは別の事実。未保存の分はメモリにあるだけなので、書けないまま終了すると失う。
 - 再試行の項目は `HasUnsaved`、作り直しの項目は `CanRemake` から出す。
 - 未保存の分がなく `Existing` が `Unreadable` なら、読み直しの項目を出して `ReloadIfProtected()` を呼ぶ。
@@ -173,6 +173,18 @@ void RetryDelete()
 - 書く前に読み直す。読めたら合算して書く。まだ `Rejected`・`Vanished` なら未保存の分から作る。`Unreadable` に変わっていたら書かない。
 - 失敗したら元のファイルと未保存の分が残る。次の `Save` は、前の確認を使わない。
 
+`RemakeUnlessRestored()` は同じ操作で、元の記録が戻っていて未保存の分もなければ、書かずに `NotAttempted` を返す。BOM や追加項目があるファイルも 1 バイトも変わらない。
+
+| 読み直した結果 | 未保存なし | 未保存あり |
+|---|---|---|
+| `Valid` | **書かない（`NotAttempted`）**。`RemakeConfirmed` は今の形で書き直す | 1 回だけ合算して書く |
+| `Rejected`・`Vanished` | 空の記録を書く | 未保存の分から書く |
+| `Unreadable` | 書かない（`Blocked`） | 書かない（`Blocked`） |
+
+- 新しく使う作品は、こちらを選ぶ。`RemakeConfirmed` の動きは変えていない。
+- `ReloadIfProtected()` を先に呼んで分けない。2 回読むことになり、2 回目に戻った記録を書き直しうる。
+- 読み直してから書くまでの間に外で戻った記録は、分からずに上書きする（単一ライターが前提）。
+
 ### 例外
 
 I/O の失敗と復号の拒否は戻り値。例外は、引数の誤り（null・空の内容）と、作品の関数や保存領域が投げたもの、つまりプログラムの誤りだけで、そのまま伝える。
@@ -182,7 +194,7 @@ I/O の失敗と復号の拒否は戻り値。例外は、引数の誤り（null
 | `Record` の中の合算（読み直した後を含む） | 受理していない | false | 変わらない | `Record` に渡し直す |
 | 読み込み・復号 | 受理済み | true | 変わらない。`Unreadable` になり、書かない | `Save` |
 | 符号化・書き込み | 受理済み | true | 変わらない（書き込みは保存領域が原子的なら） | `Save` |
-| `Save`・`RemakeConfirmed` の中 | 前に受理した分は残る | — | 変わらない | `Save` |
+| `Save`・`RemakeConfirmed`・`RemakeUnlessRestored` の中 | 前に受理した分は残る | — | 変わらない | `Save` |
 | `ReloadIfProtected` の中（読み込み・復号・合算） | 前に受理した分は残る | — | 変わらない | `ReloadIfProtected` |
 
 例外を受け止めて続ける作品は、受理したかを `Record(delta, out accepted)` で受け取る。例外の型・`HasUnsaved`・`Total` では見分けられない（同じ型の例外が別の処理から出る。前の未保存分や飽和で、受理しても値が変わらないことがある）。例外なしで戻れば、保存の成否に依らず `accepted` は true なので、受け止めない作品は `Record(delta)` でよい。

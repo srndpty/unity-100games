@@ -46,7 +46,7 @@ namespace Game.App.Tests
             flow.Start(0);
             flow.Key(0.3, FlowKey.Confirm, true);
             flow.Key(0.4, FlowKey.Confirm, false);
-            flow.MenuClick(0.5, 0);
+            flow.MenuClick(0.5, flow.MenuVersion, 0);
             flow.Advance(1);
             flow.Advance(1.1);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
@@ -61,7 +61,7 @@ namespace Game.App.Tests
             var store = new MemorySaveStore();
             var flow = new GripFlow(config, new FlowSettings(), store);
             flow.Start(0);
-            flow.MenuClick(0, 0);
+            flow.MenuClick(0, flow.MenuVersion, 0);
             flow.Advance(1);
             Assert.That(flow.Tick, Is.EqualTo(8));
             Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(60));
@@ -71,7 +71,7 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
             Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(75));
 
-            flow.MenuClick(4, 0);
+            flow.MenuClick(4, flow.MenuVersion, 0);
             flow.Advance(4.125);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
             Assert.That(flow.Session.ElapsedTicks, Is.EqualTo(82));
@@ -90,7 +90,7 @@ namespace Game.App.Tests
         {
             var flow = NewFlow();
             flow.Start(0);
-            flow.MenuClick(0.001, 1);
+            flow.MenuClick(0.001, flow.MenuVersion, 1);
             flow.Key(0.002, FlowKey.Confirm, true);
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.HowTo));
@@ -208,7 +208,7 @@ namespace Game.App.Tests
             Assert.That(store.Writes, Is.Zero);
 
             store.WriteFailure = null;
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 1);
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, 1);
             flow.StepOneTick();
             Assert.That(flow.Notice, Is.Null);
             Assert.That(store.Writes, Is.EqualTo(1));

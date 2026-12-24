@@ -12,6 +12,7 @@ namespace Game.App
         Play,
         Paused,
         Result,
+        RemakeConfirm,
     }
 
     public enum FlowKey
@@ -37,9 +38,12 @@ namespace Game.App
     /// <summary>画面遷移と進行。物理の観測は Unity 層から受ける。</summary>
     public sealed class GripFlow
     {
+        /// <summary>保存の項目を選んだ後、決定とクリックを受け付けない Tick。</summary>
+        public const int GuardTicks = 30;
+
         private readonly GripConfig _config;
         private readonly FlowSettings _settings;
-        private readonly ISaveStore _store;
+        private readonly TallySave<GripRecord> _records;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
         private readonly HashSet<(FlowKey Key, int Source)> _held = new();
@@ -50,20 +54,33 @@ namespace Game.App
         private long _tick;
         private int _screenVersion;
         private long _inputSeq;
-        private bool _recorded;
-        private bool _savePending;
-        private string? _saveReadNotice;
-        private string? _notice;
+        private int _guardTicks;
+        private FlowScreen _remakeFrom;
+
+        /// <summary>合算の例外で <see cref="_records"/> がまだ受理していないクリア。受理されたら null にする。</summary>
+        private GripRecord? _unaccepted;
+
+        /// <summary>直近の書き込みが失敗した理由（表示だけに使う）。</summary>
+        private string? _writeFailure;
 
         public GripFlow(GripConfig config, FlowSettings settings, ISaveStore store)
+            : this(config, settings, store, GripRecord.Merge)
+        {
+        }
+
+        /// <summary>合算の失敗を起こすテストのための口。</summary>
+        internal GripFlow(
+            GripConfig config, FlowSettings settings, ISaveStore store,
+            Func<GripRecord, GripRecord, GripRecord> merge)
         {
             config.Validate();
             settings.Validate();
             _config = config.Copy();
             _settings = settings.Copy();
-            _store = store ?? throw new ArgumentNullException(nameof(store));
-            ReadSaved(allowMissing: true);
+            _records = new TallySave<GripRecord>(
+                store, default, record => SaveCodec.Encode(_config, record.BestTicks, record.Clears), Decode, merge);
             Session = new GripSession(config);
+            RenewMenu();
         }
 
         public FlowScreen Screen { get; private set; } = FlowScreen.Title;
@@ -72,28 +89,37 @@ namespace Game.App
 
         public GripSession Session { get; private set; }
 
-        public long BestTicks { get; private set; }
+        public long BestTicks => _records.Total.BestTicks;
 
-        public int Clears { get; private set; }
+        public int Clears => _records.Total.Clears;
+
+        /// <summary>書けたと確かめていないクリアがある。</summary>
+        public bool HasUnsaved => _records.HasUnsaved || _unaccepted != null;
+
+        /// <summary>元の記録を読めていない。<see cref="Clears"/> と <see cref="BestTicks"/> は今回の起動ぶんだけになる。</summary>
+        public bool IsProtected =>
+            _records.Existing is ExistingSave.Unreadable or ExistingSave.Rejected or ExistingSave.Vanished;
 
         public long Tick => _tick;
 
         public GripConfig Config => _config.Copy();
 
-        public string? Notice
-        {
-            get => _saveReadNotice ?? _notice;
-            private set => _notice = value;
-        }
+        /// <summary>未保存・失敗の案内。画面か保存の状態が変わったときだけ作り直す。</summary>
+        public string? Notice { get; private set; }
+
+        /// <summary>この画面で行った保存・読み直しに成功した知らせ。画面を移ると消える（成功すると、保存の項目はなくなる）。</summary>
+        public string? Outcome { get; private set; }
+
+        /// <summary>画面か項目が変わるたびに進む版。</summary>
+        public int MenuVersion => _screenVersion;
 
         public string[] CurrentItems => Screen switch
         {
-            FlowScreen.Title => Texts.TitleItems,
+            FlowScreen.Title => WithSaveItems(Texts.TitleItems),
             FlowScreen.HowTo => new[] { "戻る" },
             FlowScreen.Paused => new[] { "続ける", "タイトルへ" },
-            FlowScreen.Result => _savePending
-                ? new[] { "もう一度", "保存を再試行", "タイトルへ" }
-                : new[] { "もう一度", "タイトルへ" },
+            FlowScreen.Result => WithSaveItems(Texts.ResultItems),
+            FlowScreen.RemakeConfirm => Texts.RemakeItems,
             _ => Array.Empty<string>(),
         };
 
@@ -120,13 +146,14 @@ namespace Game.App
             SortQueue();
         }
 
-        public void MenuClick(double time, int index)
+        /// <summary>メニューの項目のクリック。<paramref name="menuVersion"/> は、その項目を描いた時の <see cref="MenuVersion"/>。</summary>
+        public void MenuClick(double time, int menuVersion, int index)
         {
             _queue.Add(new Input
             {
                 Time = time,
                 X = index,
-                Version = _screenVersion,
+                Version = menuVersion,
                 Seq = _inputSeq++,
                 IsClick = true,
             });
@@ -186,18 +213,25 @@ namespace Game.App
             UpdateElapsed(now);
         }
 
+        /// <summary>1 Tick 進める。保存の例外が出ても時計は進み、残りの入力は次の Tick で当てる。</summary>
         public void StepOneTick()
         {
             var tickEnd = TimeOf(_tick + 1);
-            while (_queue.Count > 0 && _queue[0].Time < tickEnd)
+            try
             {
-                var input = _queue[0];
-                _queue.RemoveAt(0);
-                Apply(input);
+                while (_queue.Count > 0 && _queue[0].Time < tickEnd)
+                {
+                    var input = _queue[0];
+                    _queue.RemoveAt(0);
+                    Apply(input);
+                }
             }
-
-            _tick++;
-            UpdateElapsed(tickEnd);
+            finally
+            {
+                _guardTicks = Math.Max(0, _guardTicks - 1);
+                _tick++;
+                UpdateElapsed(tickEnd);
+            }
         }
 
         private void UpdateElapsed(double now)
@@ -257,77 +291,168 @@ namespace Game.App
             return -1;
         }
 
-        public bool SaveNow()
-        {
-            if (_saveReadNotice != null && !ReadSaved(allowMissing: false))
-            {
-                _savePending = true;
-                _events.Add(FlowEvent.SaveFailed);
-                return false;
-            }
-
-            if (!_store.TryWrite(
-                    SaveCodec.Encode(_config, (int)Math.Min(BestTicks, int.MaxValue), Clears),
-                    out var failure))
-            {
-                _savePending = true;
-                Notice = $"保存できませんでした：{failure}";
-                _events.Add(FlowEvent.SaveFailed);
-                return false;
-            }
-
-            _savePending = false;
-            Notice = null;
-            _events.Add(FlowEvent.Saved);
-            return true;
-        }
-
+        /// <summary>
+        /// ゴールした。画面と出来事を先に決めてから保存するので、保存の成否も例外も進行を変えない。
+        /// 区間の達成は <see cref="GripSession.CompleteSection"/> が 1 回だけ受け付けるので、1 プレイで 1 回だけ来る。
+        /// </summary>
         private void Finish(double now)
         {
-            if (!_recorded)
-            {
-                _recorded = true;
-                Clears = Math.Min(SaveCodec.MaxValue, Clears + 1);
-                if (BestTicks == 0 || Session.ElapsedTicks < BestTicks)
-                {
-                    BestTicks = Math.Max(1, Session.ElapsedTicks);
-                }
-
-                SaveNow();
-            }
-
             _events.Add(FlowEvent.Goal);
             SetScreen(FlowScreen.Result, now);
+            var clear = GripRecord.OfClear(Session.ElapsedTicks);
+            _unaccepted = _unaccepted is { } kept ? GripRecord.Merge(kept, clear) : clear;
+            try
+            {
+                Save(Submit);
+            }
+            finally
+            {
+                // 保存できたことは、保存の操作をしたときだけ知らせる
+                Outcome = null;
+                RenewMenu();
+            }
         }
 
-        private bool ReadSaved(bool allowMissing)
+        private bool Decode(string content, out GripRecord record, out string reason)
         {
-            var read = _store.TryRead(out var content, out var failure);
-            if (read == SaveReadStatus.Missing && allowMissing)
+            var ok = SaveCodec.TryDecode(content, _config, out var best, out var clears, out reason);
+            record = new GripRecord(clears, best);
+            return ok;
+        }
+
+        /// <summary>まだ受理されていないクリアは渡し直し、受理済みの分は書き直すだけにする（二重に数えない）。</summary>
+        private SaveWriteResult Submit()
+        {
+            if (_unaccepted is not { } clear)
             {
-                return true;
+                return _records.Save();
             }
 
-            if (read == SaveReadStatus.Loaded &&
-                SaveCodec.TryDecode(content, _config, out var best, out var clears, out failure))
+            var accepted = false;
+            try
             {
-                if (best > 0 && (BestTicks == 0 || best < BestTicks))
+                return _records.Record(clear, out accepted);
+            }
+            finally
+            {
+                if (accepted)
                 {
-                    BestTicks = best;
+                    _unaccepted = null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 1 回の保存の結果を、表示と出来事に 1 回だけ写す。例外は写してから伝える。
+        /// 出来事は、書けたか、書けずに失うものが残るときだけ出す（元の記録が戻っただけ・守って何もしなかったときは出さない）。
+        /// </summary>
+        private void Save(Func<SaveWriteResult> write)
+        {
+            try
+            {
+                var result = write();
+                _writeFailure = result.Status == SaveWriteStatus.Failed ? result.Reason : null;
+                if (result.Saved)
+                {
+                    Outcome = Texts.Saved;
+                    _events.Add(FlowEvent.Saved);
+                }
+                else if (result.Status == SaveWriteStatus.NotAttempted)
+                {
+                    Outcome = Texts.ReadBack;
+                }
+                else if (HasUnsaved || result.Status == SaveWriteStatus.Failed)
+                {
+                    _events.Add(FlowEvent.SaveFailed);
+                }
+            }
+            catch (Exception error)
+            {
+                _writeFailure = error.Message;
+                _events.Add(FlowEvent.SaveFailed);
+                throw;
+            }
+        }
+
+        /// <summary>元の記録を読み直す。書かないので、保存の成否は知らせない。</summary>
+        private void Reread()
+        {
+            _writeFailure = null;
+            if (_records.ReloadIfProtected() == ExistingSave.Valid)
+            {
+                Outcome = Texts.ReadBack;
+            }
+        }
+
+        /// <summary>
+        /// 確認の間に元の記録が読めるようになり、足すクリアもなければ、書き直さない。読み直しと書くかの判定は、共通側の 1 回の読み込みで済ませる。
+        /// </summary>
+        private void Remake(double time)
+        {
+            SetScreen(_remakeFrom, time);
+            Save(_records.RemakeUnlessRestored);
+        }
+
+        /// <summary>保存の操作を行い、例外でも項目を作り直す。続けて押した決定が次の項目に効かないよう、しばらく止める。</summary>
+        private void RunSaveMenu(Action action)
+        {
+            try
+            {
+                action();
+            }
+            finally
+            {
+                _guardTicks = GuardTicks;
+                Cursor = SaveItems().Length > 0 ? SaveItemIndex : 0;
+                RenewMenu();
+            }
+        }
+
+        private int SaveItemIndex => Screen == FlowScreen.Title ? Texts.TitleItems.Length : 1;
+
+        private string[] SaveItems()
+        {
+            var items = new List<string>();
+            if (Screen is FlowScreen.Title or FlowScreen.Result)
+            {
+                if (HasUnsaved)
+                {
+                    items.Add(Texts.RetryItem);
+                }
+                else if (_records.Existing == ExistingSave.Unreadable)
+                {
+                    items.Add(Texts.RereadItem);
                 }
 
-                Clears = Math.Min(SaveCodec.MaxValue, Clears + clears);
-                _saveReadNotice = null;
-                return true;
+                // 未受理のクリアは、つくりなおしで書く中身に入らない。先に再試行で受理させる
+                if (_records.CanRemake && _unaccepted == null)
+                {
+                    items.Add(Texts.RemakeItem);
+                }
             }
 
-            if (read == SaveReadStatus.Missing)
+            return items.ToArray();
+        }
+
+        private string[] WithSaveItems(string[] menu)
+        {
+            var items = new List<string>(menu);
+            items.InsertRange(SaveItemIndex, SaveItems());
+            return items.ToArray();
+        }
+
+        /// <summary>
+        /// 保存の操作の直後の決定とクリックを、前の項目に向けた連打とみなして捨てるか。押す間が空くまで続ける。
+        /// </summary>
+        private bool Suppressed()
+        {
+            if (_guardTicks <= 0)
             {
-                failure = "既存のセーブが見つかりません。";
+                return false;
             }
 
-            _saveReadNotice = $"記録を読み込めませんでした：{failure} 元の記録を保護しています。";
-            return false;
+            _guardTicks = GuardTicks;
+            return true;
         }
 
         private void Apply(Input input)
@@ -335,7 +460,7 @@ namespace Game.App
             if (input.IsClick)
             {
                 if (input.Version == _screenVersion && Screen != FlowScreen.Play &&
-                    input.X >= 0 && input.X < CurrentItems.Length)
+                    input.X >= 0 && input.X < CurrentItems.Length && !Suppressed())
                 {
                     Cursor = input.X;
                     Activate(input.Time);
@@ -377,7 +502,11 @@ namespace Game.App
                     MoveCursor(1);
                     break;
                 case FlowKey.Confirm:
-                    Activate(input.Time);
+                    if (!Suppressed())
+                    {
+                        Activate(input.Time);
+                    }
+
                     break;
                 case FlowKey.Back:
                     if (Screen == FlowScreen.HowTo)
@@ -388,6 +517,11 @@ namespace Game.App
                     else if (Screen == FlowScreen.Paused)
                     {
                         SetScreen(FlowScreen.Play, input.Time);
+                        _events.Add(FlowEvent.MenuBack);
+                    }
+                    else if (Screen == FlowScreen.RemakeConfirm)
+                    {
+                        RunSaveMenu(() => SetScreen(_remakeFrom, input.Time));
                         _events.Add(FlowEvent.MenuBack);
                     }
 
@@ -410,6 +544,20 @@ namespace Game.App
         private void Activate(double time)
         {
             _events.Add(FlowEvent.MenuConfirm);
+            switch (CurrentItems[Cursor])
+            {
+                case Texts.RetryItem:
+                    RunSaveMenu(() => Save(Submit));
+                    return;
+                case Texts.RereadItem:
+                    RunSaveMenu(Reread);
+                    return;
+                case Texts.RemakeItem:
+                    _remakeFrom = Screen;
+                    RunSaveMenu(() => SetScreen(FlowScreen.RemakeConfirm, time));
+                    return;
+            }
+
             switch (Screen)
             {
                 case FlowScreen.Title:
@@ -430,11 +578,7 @@ namespace Game.App
                     SetScreen(Cursor == 0 ? FlowScreen.Play : FlowScreen.Title, time);
                     break;
                 case FlowScreen.Result:
-                    if (_savePending && Cursor == 1)
-                    {
-                        SaveNow();
-                    }
-                    else if (Cursor == 0)
+                    if (Cursor == 0)
                     {
                         StartRun(time);
                     }
@@ -444,13 +588,23 @@ namespace Game.App
                     }
 
                     break;
+                case FlowScreen.RemakeConfirm:
+                    if (Cursor == 1)
+                    {
+                        RunSaveMenu(() => Remake(time));
+                    }
+                    else
+                    {
+                        RunSaveMenu(() => SetScreen(_remakeFrom, time));
+                    }
+
+                    break;
             }
         }
 
         private void StartRun(double time)
         {
             Session = new GripSession(_config);
-            _recorded = false;
             _completedPlaySeconds = 0d;
             SetScreen(FlowScreen.Play, time);
         }
@@ -469,6 +623,20 @@ namespace Game.App
 
             Screen = screen;
             Cursor = 0;
+            Outcome = null;
+            RenewMenu();
+        }
+
+        /// <summary>画面か項目の意味が変わった。前に押した入力は効かせず、押したままのキーは押し直しを求める。</summary>
+        private void RenewMenu()
+        {
+            Notice = Screen switch
+            {
+                FlowScreen.Title or FlowScreen.Result =>
+                    Texts.SaveNotice(HasUnsaved, _writeFailure, IsProtected ? _records.ExistingReason : null),
+                FlowScreen.RemakeConfirm => null,
+                _ => Texts.ShortSaveNotice(HasUnsaved, IsProtected),
+            };
             _screenVersion++;
             foreach (var held in _held)
             {

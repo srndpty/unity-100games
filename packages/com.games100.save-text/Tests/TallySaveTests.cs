@@ -198,6 +198,57 @@ namespace SaveText.Tests
             Assert.That(rig.Disk(), Is.EqualTo(BestTime.Empty));
         }
 
+        /// <summary>確かめた後の 1 回の読み直しだけで決める。戻っていて足す分がなければ書かない。</summary>
+        [Test]
+        public void T07_RemakeUnlessRestored_DecidesFromOneRead(
+            [Values("戻った", "破損", "消失", "読めない")] string found, [Values(true, false)] bool unsaved)
+        {
+            var rig = new Rig { Store = { Content = "壊れている" } };
+            var tally = rig.Open();
+            if (unsaved) { tally.Record(_play); }
+            rig.Store.Content = found switch { "戻った" => BestTime.Encode(_old), "消失" => null, _ => "壊れている" };
+            rig.Store.ReadFailure = found == "読めない" ? "ロック中" : null;
+            var before = rig.Store.Content;
+            var reads = rig.Store.Reads;
+            var result = tally.RemakeUnlessRestored();
+            Assert.That(rig.Store.Reads, Is.EqualTo(reads + 1));
+            Assert.That(rig.Store.DeleteCalls, Is.EqualTo(0));
+            if (found == "読めない")
+            {
+                Assert.That(result.Status, Is.EqualTo(SaveWriteStatus.Blocked));
+                Assert.That(rig.Store.WriteCalls, Is.EqualTo(0));
+                Assert.That(rig.Store.Content, Is.EqualTo(before));
+                Assert.That(tally.HasUnsaved, Is.EqualTo(unsaved));
+            }
+            else if (found == "戻った" && !unsaved)
+            {
+                Assert.That(result.Status, Is.EqualTo(SaveWriteStatus.NotAttempted));
+                Assert.That(rig.Store.WriteCalls, Is.EqualTo(0));
+                Assert.That(rig.Store.Content, Is.SameAs(before));
+                State(tally, 500, 9, false, ExistingSave.Valid);
+            }
+            else
+            {
+                Assert.That(result.Saved, Is.True);
+                Assert.That(rig.Store.WriteCalls, Is.EqualTo(1));
+                Assert.That(rig.Disk(), Is.EqualTo(
+                    found == "戻った" ? new BestTime(300, 10) : unsaved ? _play : BestTime.Empty));
+                Assert.That(tally.HasUnsaved, Is.False);
+            }
+        }
+
+        [Test]
+        public void T07_RemakeUnlessRestored_WritesNothingWhenThereIsNothingToDo()
+        {
+            foreach (var rig in new[] { WithOldRecord(), new Rig() })
+            {
+                var tally = rig.Open();
+                rig.EncodeThrows = true;
+                Assert.That(tally.RemakeUnlessRestored().Status, Is.EqualTo(SaveWriteStatus.NotAttempted));
+                Assert.That(rig.Store.WriteCalls, Is.EqualTo(0));
+            }
+        }
+
         [Test]
         public void T13_Vanished_IsNotRecreatedSilently()
         {
