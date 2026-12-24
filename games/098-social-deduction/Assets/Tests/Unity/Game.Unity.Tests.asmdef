@@ -8,6 +8,7 @@
     "Games100.TestSupport",
     "Unity.InputSystem",
     "SaveText",
+    "SaveText.TestSupport",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

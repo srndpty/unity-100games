@@ -4,7 +4,10 @@
         <ui:Label name="status" class="status" />
         <ui:Label name="task" class="hint" />
         <ui:Label name="log" class="partner" />
-        <ui:Label name="notice" class="notice" />
+        <ui:VisualElement class="notices">
+            <ui:Label name="transport" class="notice" />
+            <ui:Label name="notice" class="notice" />
+        </ui:VisualElement>
         <ui:Label name="keys" class="keys" />
     </ui:VisualElement>
     <ui:VisualElement name="menu" class="menu">
@@ -13,6 +16,7 @@
             <ui:Label name="subtitle" class="subtitle" />
             <ui:Label name="body" class="body" />
             <ui:VisualElement name="items" class="items" />
+            <ui:Label name="menu-transport" class="menu-notice" />
             <ui:Label name="menu-notice" class="menu-notice" />
             <ui:Label name="menu-guide" class="menu-guide" />
         </ui:VisualElement>

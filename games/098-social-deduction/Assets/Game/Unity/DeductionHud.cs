@@ -18,13 +18,19 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
-        private readonly Action<int> _clickItem;
-        private FlowScreen? _shownScreen;
-        private int _shownItemCount;
+        private readonly Label _transport;
+        private readonly Label _menuTransport;
+        private readonly Action<int, int> _clickItem;
+        private DeductionFlow _shownFlow;
+        private int _shownVersion;
 
-        public DeductionHud(VisualElement root, Action<int> clickItem)
+        /// <param name="clickItem">項目を描いた時の <see cref="DeductionFlow.MenuVersion"/> と、項目の番号。</param>
+        public DeductionHud(VisualElement root, Action<int, int> clickItem)
         {
             _clickItem = clickItem;
+            Root = root;
+            _transport = root.Q<Label>("transport");
+            _menuTransport = root.Q<Label>("menu-transport");
             _play = root.Q("play");
             _menu = root.Q("menu");
             _status = root.Q<Label>("status");
@@ -40,13 +46,16 @@ namespace Game.Unity
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
         }
 
+        internal VisualElement Root { get; }
+
         public void Show(DeductionFlow flow)
         {
             var view = flow.View;
             var playing = flow.Screen == FlowScreen.Play;
-            var screenChanged = _shownScreen != flow.Screen;
-            _shownScreen = flow.Screen;
-            if (screenChanged)
+            var menuChanged = _shownFlow != flow || _shownVersion != flow.MenuVersion;
+            _shownFlow = flow;
+            _shownVersion = flow.MenuVersion;
+            if (menuChanged)
             {
                 _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
                 _menu.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
@@ -61,6 +70,7 @@ namespace Game.Unity
                 var start = Math.Max(0, view.Log.Count - 4);
                 SetText(_log, string.Join("\n", view.Log.GetRange(start, view.Log.Count - start)));
                 SetText(_notice, flow.Notice ?? string.Empty);
+                SetText(_transport, flow.TransportNotice ?? string.Empty);
                 return;
             }
 
@@ -70,20 +80,26 @@ namespace Game.Unity
             {
                 FlowScreen.HowTo => Texts.HowToBody(),
                 FlowScreen.Result => string.Join(
-                    "\n", Texts.ResultLines(view, flow.CrewWins, flow.ImpostorWins)),
+                    "\n",
+                    Texts.ResultLines(view, flow.CrewWins, flow.ImpostorWins, flow.IsProtected, flow.HasUnsaved)),
                 FlowScreen.Paused => flow.UsesUdp ? "オンライン対戦は進行中" : "一時停止中",
-                _ => $"通算 クルー{flow.CrewWins}勝／妨害者{flow.ImpostorWins}勝",
+                FlowScreen.RemakeConfirm => Texts.RemakeQuestion(flow.CrewWins, flow.ImpostorWins),
+                _ => Texts.RecordLine(flow.CrewWins, flow.ImpostorWins, flow.IsProtected, flow.HasUnsaved),
             });
-            SetText(_menuNotice, flow.Notice ?? string.Empty);
+            SetText(_menuNotice, flow.Notice ?? flow.Outcome ?? string.Empty);
+            SetText(_menuTransport, flow.TransportNotice ?? string.Empty);
+
+            // 空の欄の余白で、ふだんのメニューの位置がずれないようにする
+            _menuTransport.style.display = flow.TransportNotice != null ? DisplayStyle.Flex : DisplayStyle.None;
             var items = flow.CurrentItems;
-            if (screenChanged || _shownItemCount != items.Length)
+            if (menuChanged)
             {
                 _items.Clear();
-                _shownItemCount = items.Length;
+                var version = flow.MenuVersion;
                 for (var i = 0; i < items.Length; i++)
                 {
                     var index = i;
-                    var button = new Button(() => _clickItem(index)) { text = items[i] };
+                    var button = new Button(() => _clickItem(version, index)) { text = items[i] };
                     button.AddToClassList("item");
                     _items.Add(button);
                 }

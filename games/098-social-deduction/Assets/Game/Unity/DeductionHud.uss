@@ -5,11 +5,14 @@
     top: 0;
     bottom: 0;
 }
-.notice {
+.notices {
     position: absolute;
     left: 0;
     right: 0;
     top: 104px;
+}
+.notice {
+    white-space: normal;
     color: rgb(255, 236, 170);
     font-size: 20px;
     -unity-text-align: middle-center;
@@ -83,6 +86,7 @@
     color: rgb(255, 210, 140);
     font-size: 16px;
     margin-top: 10px;
+    white-space: normal;
 }
 .menu-guide {
     color: rgba(200, 214, 230, 0.8);

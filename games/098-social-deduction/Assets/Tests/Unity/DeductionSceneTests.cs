@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -269,9 +272,596 @@ namespace Game.Unity.Tests
             Assert.That(root.Q<Label>("log").text, Does.EndWith("P1「P3 が怪しい」"));
         }
 
+        /// <summary>UI のクリックから Flow までの実際の経路で、保存の項目の位置を続けて押す。</summary>
+        [UnityTest]
+        public IEnumerator RepeatedPointerClicksActOnce(
+            [Values("再試行", "読み直し", "確認を開く", "確認をやめる", "つくりなおす")] string action,
+            [Values(true, false)] bool fromTitle)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = Broken };
+            var screen = fromTitle ? FlowScreen.Title : FlowScreen.Result;
+            if (action == "読み直し")
+            {
+                // 結果の画面には未保存の勝敗があるので、読み直しは「再試行」に含まれる
+                if (!fromTitle) { yield break; }
+                store.Content = Record(game, 7, 3);
+                store.ReadFailure = "ロック中";
+                game.ReinitializeForCaptureOrTests(store);
+                store.ReadFailure = null;
+            }
+            else
+            {
+                if (action == "再試行") { (store.Content, store.WriteFailure) = (Record(game, 7, 3), "書き込み不可"); }
+                ShowUnsaved(game, store, fromTitle);
+                store.WriteFailure = null;
+            }
+
+            yield return PlayForReal(game);
+            var root = game.Hud.Root;
+            if (action is "確認をやめる" or "つくりなおす")
+            {
+                Assert.That(PointerClick(root, Item(root, Texts.RemakeItem).worldBound.center), Is.EqualTo(1));
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.RemakeConfirm);
+                yield return Ticks(game, DeductionFlow.GuardTicks + 2);
+            }
+
+            var label = action switch
+            {
+                "再試行" => Texts.RetryItem,
+                "読み直し" => Texts.RereadItem,
+                "確認を開く" => Texts.RemakeItem,
+                "確認をやめる" => "やめる",
+                _ => "つくりなおす",
+            };
+            if (action == "確認を開く") { screen = FlowScreen.RemakeConfirm; }
+            var point = Item(root, label).worldBound.center;
+            Assert.That(PointerClick(root, point), Is.EqualTo(1));
+            PointerClick(root, point);
+            for (var click = 0; click < 8; click++)
+            {
+                yield return Ticks(game, 3);
+                PointerClick(root, point);
+                Assert.That(game.Flow.Screen, Is.EqualTo(screen), $"{click} 回目");
+            }
+
+            yield return Ticks(game, 2);
+            Assert.That(game.Flow.Screen, Is.EqualTo(screen));
+            Assert.That(store.Writes, Is.EqualTo(action is "再試行" or "つくりなおす" ? 1 : 0));
+            var notice = root.Q<Label>("menu-notice").text;
+            switch (action)
+            {
+                case "再試行":
+                    Assert.That(store.Content, Is.EqualTo(Record(game, 8, 3)));
+                    Assert.That(notice, Is.EqualTo(Texts.Saved));
+                    break;
+                case "読み直し":
+                    Assert.That(store.Content, Is.EqualTo(Record(game, 7, 3)));
+                    Assert.That(root.Q<Label>("body").text, Is.EqualTo("通算 クルー7勝／妨害者3勝"));
+                    Assert.That(notice, Is.EqualTo(Texts.ReadBack));
+                    break;
+                case "つくりなおす":
+                    Assert.That(store.Content, Is.EqualTo(Record(game, 1, 0)));
+                    Assert.That(notice, Is.EqualTo(Texts.Saved));
+                    break;
+                default:
+                    Assert.That(store.Content, Is.EqualTo(Broken));
+                    break;
+            }
+        }
+
+        /// <summary>描き直す前のボタンに遅れて届いたクリックは、連打を捨てる時間が過ぎた後でも、新しい項目に効かない。</summary>
+        [UnityTest]
+        public IEnumerator LateClickOnAnOldButtonDoesNothing([Values("再試行", "確認を開く", "確認を閉じる")] string action)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = Broken };
+            if (action == "再試行") { (store.Content, store.WriteFailure) = (Record(game, 7, 3), "書き込み不可"); }
+            ShowUnsaved(game, store, false);
+            store.WriteFailure = null;
+            var flow = game.Flow;
+            if (action == "確認を閉じる") { Choose(game, Texts.RemakeItem); }
+            yield return PlayForReal(game);
+            var root = game.Hud.Root;
+            var old = Item(root, action switch { "再試行" => Texts.RetryItem, "確認を開く" => Texts.RemakeItem, _ => "つくりなおす" });
+            var point = old.worldBound.center;
+
+            // 同じフレームの中で、画面を描かずに Flow だけを進める
+            Choose(game, action switch { "再試行" => Texts.RetryItem, "確認を開く" => Texts.RemakeItem, _ => "やめる" });
+            for (var i = 0; i < DeductionFlow.GuardTicks + 5; i++) { flow.StepOneTick(); }
+            var before = (flow.Screen, store.Writes, string.Join("|", flow.CurrentItems));
+            Assert.That(old.panel, Is.Not.Null, "古いボタンがまだ画面にある");
+            Assert.That(PointerClick(root, point), Is.EqualTo(1));
+            yield return Ticks(game, 3);
+            Assert.That((flow.Screen, store.Writes, string.Join("|", flow.CurrentItems)), Is.EqualTo(before));
+
+            // 描き直したボタンなら効く
+            Assert.That(PointerClick(root, Item(root, flow.CurrentItems[0]).worldBound.center), Is.EqualTo(1));
+            yield return Ticks(game, 3);
+            Assert.That(flow.Screen, Is.Not.EqualTo(before.Screen));
+        }
+
+        /// <summary>保存と通信の長い失敗理由が同時に出ても、全ての項目と案内が画面に収まり、クリックで選べる。</summary>
+        [UnityTest]
+        public IEnumerator LongReasonsKeepEveryItemUsable([Values(true, false)] bool fromTitle)
+        {
+            yield return Load();
+            var game = Find();
+            var reason = string.Concat(Enumerable.Repeat("とても長い失敗の理由 C:/users/someone/very/long/path/", 12));
+            var store = new MemorySaveStore { Content = Broken, WriteFailure = reason };
+            ShowUnsaved(game, store, fromTitle);
+            game.Flow.FailTransport("UDP 通信に失敗しました：" + reason);
+            yield return PlayForReal(game);
+            var root = game.Hud.Root;
+            foreach (var label in new[] { Texts.RemakeItem, "つくりなおす" })
+            {
+                AssertInside(root);
+                Assert.That(PointerClick(root, Item(root, label).worldBound.center), Is.EqualTo(1));
+                yield return Ticks(game, DeductionFlow.GuardTicks + 2);
+            }
+
+            AssertInside(root);
+            var notice = root.Q<Label>("menu-notice");
+            var transport = root.Q<Label>("menu-transport");
+            Assert.That(notice.text.Split('\n'), Has.Length.EqualTo(3), "未保存・書けない・読めない");
+            Assert.That(transport.text, Does.StartWith("UDP 通信に失敗しました"));
+            foreach (var text in new[] { notice, transport })
+            {
+                var unwrapped = text.MeasureTextSize(
+                    text.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
+                Assert.That(text.worldBound.height, Is.GreaterThan(unwrapped.y + 10f), "長い理由は折り返して全て見せる");
+            }
+
+            store.WriteFailure = null;
+            Assert.That(PointerClick(root, Item(root, Texts.RemakeItem).worldBound.center), Is.EqualTo(1));
+            yield return Ticks(game, DeductionFlow.GuardTicks + 2);
+            Assert.That(PointerClick(root, Item(root, "つくりなおす").worldBound.center), Is.EqualTo(1));
+            yield return WaitFor(() => store.Writes == 1);
+            yield return Ticks(game, 2);
+            Assert.That(store.Writes, Is.EqualTo(1));
+            Assert.That(notice.text, Is.EqualTo(Texts.Saved));
+            Assert.That(transport.text, Does.StartWith("UDP 通信に失敗しました"), "保存できても通信の案内は残る");
+        }
+
+        /// <summary>遊んでいる間の未保存と通信の案内は、重ならずに両方出る。</summary>
+        [UnityTest]
+        public IEnumerator PlayShowsBothNoticesSeparately()
+        {
+            yield return Load();
+            var game = Find();
+            ShowUnsaved(game, new MemorySaveStore { WriteFailure = "書き込み不可" }, false);
+            Tap(game, FlowKey.Confirm);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play));
+            game.Flow.FailTransport("UDP 通信に失敗しました：" + new string('長', 300));
+            game.Render();
+            yield return null;
+            yield return null;
+            var root = game.Hud.Root;
+            var (notice, transport) = (root.Q<Label>("notice"), root.Q<Label>("transport"));
+            Assert.That(notice.text, Is.EqualTo("未保存の勝敗があります。"));
+            Assert.That(transport.text, Does.StartWith("UDP 通信に失敗しました"));
+            foreach (var label in new[] { notice, transport })
+            {
+                Assert.That(label.worldBound.height, Is.GreaterThan(5));
+                Assert.That(label.worldBound.xMin, Is.GreaterThanOrEqualTo(root.worldBound.xMin - 0.5f));
+                Assert.That(label.worldBound.xMax, Is.LessThanOrEqualTo(root.worldBound.xMax + 0.5f));
+            }
+
+            Assert.That(notice.worldBound.Overlaps(transport.worldBound), Is.False);
+        }
+
+        /// <summary>ロックした実ファイル（専用の一時フォルダ）を、実キーの長押しで 1 回だけ保存し直す。</summary>
+        [UnityTest]
+        public IEnumerator HeldEnterRetriesALockedFileOnce()
+        {
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "g098-scene-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(folder);
+            using var keyboard = new TestKeyboard();
+            try
+            {
+                yield return Load();
+                var game = Find();
+                var path = System.IO.Path.Combine(folder, "among-rooms-save.txt");
+                System.IO.File.WriteAllText(path, Record(game, 9, 2));
+                using (new System.IO.FileStream(
+                    path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+                {
+                    ShowUnsaved(game, new FileSaveStore(path, SaveCodec.MaxFileBytes), true);
+                }
+
+                yield return PlayForReal(game);
+                for (var i = 1; i <= Texts.TitleItems.Length; i++)
+                {
+                    yield return keyboard.Tap(Key.DownArrow);
+                    yield return WaitFor(() => game.Flow.Cursor == i);
+                }
+
+                Assert.That(game.Flow.CurrentItems[game.Flow.Cursor], Is.EqualTo(Texts.RetryItem));
+                keyboard.Hold(Key.Enter);
+                yield return WaitFor(() => !game.Flow.HasUnsaved);
+                yield return Ticks(game, DeductionFlow.GuardTicks * 2);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Title), "押したままでは次の項目が動かない");
+                Assert.That(System.IO.File.ReadAllText(path), Is.EqualTo(Record(game, 10, 2)));
+                keyboard.Hold();
+                yield return null;
+                yield return null;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "離して押し直せば始まる");
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>
+        /// 実際の UDP と毎フレームの処理で、両方の保存が例外を出しても、結果が届き、確認を開いたまま待て、次の試合へ移る。
+        /// 例外は、それぞれログに 1 回だけ残る。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RealUdpMatchSurvivesStoreExceptions()
+        {
+            yield return Load();
+            var host = Find();
+            var (guest, guestPanel) = CloneWithOwnHud(host);
+            try
+            {
+                var hostStore = new ProbeStore { WriteThrows = true };
+                var guestStore = new ProbeStore(Broken) { WriteThrows = true };
+                host.ReinitializeForCaptureOrTests(hostStore);
+                guest.ReinitializeForCaptureOrTests(guestStore);
+                StartNetworkMatch(host, MatchMode.Host);
+                StartNetworkMatch(guest, MatchMode.Guest);
+                yield return PlayForReal(host);
+                yield return PlayForReal(guest);
+                yield return WaitFor(() => !guest.Flow.WaitingForMatch);
+                Assert.That(guest.Flow.WaitingForMatch, Is.False, "つながる");
+                var port = guest.LocalUdpEndpoint.Port;
+
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException.*書く"));
+                CrewWins(host.Flow.Session);
+                yield return WaitFor(() => guest.Flow.Screen == FlowScreen.Result);
+                Assert.That((host.Flow.Screen, guest.Flow.Screen), Is.EqualTo((FlowScreen.Result, FlowScreen.Result)));
+                Assert.That((host.Flow.CrewWins, guest.Flow.CrewWins), Is.EqualTo((1, 1)));
+                Assert.That((hostStore.WriteCalls, guestStore.WriteCalls), Is.EqualTo((1, 0)), "読めない記録には書かない");
+
+                // 参加側が確認を開いている間も、同じ口でつながり続ける
+                yield return ChooseForReal(guest, Texts.RemakeItem);
+                Assert.That(guest.Flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+                yield return Ticks(guest, 40);
+                Assert.That(guest.LocalUdpEndpoint.Port, Is.EqualTo(port));
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException.*書く"));
+                yield return ChooseForReal(guest, "つくりなおす");
+                Assert.That(guest.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+                Assert.That(guestStore.Content, Is.EqualTo(Broken));
+
+                // もう一度開いた確認は、ホストが次の試合を始めると閉じる
+                yield return ChooseForReal(guest, Texts.RemakeItem);
+                yield return ChooseForReal(host, "もう一度");
+                yield return WaitFor(() => guest.Flow.Screen == FlowScreen.Play);
+                Assert.That((host.Flow.Screen, guest.Flow.Screen), Is.EqualTo((FlowScreen.Play, FlowScreen.Play)));
+
+                // 2 試合目は、ホストは保存でき、参加側は元の記録を読めるようになっている
+                hostStore.WriteThrows = guestStore.WriteThrows = false;
+                guestStore.Memory.Content = Record(guest, 20, 30);
+                CrewWins(host.Flow.Session);
+                yield return WaitFor(() => guest.Flow.Screen == FlowScreen.Result);
+                Assert.That(hostStore.Content, Is.EqualTo(Record(host, 2, 0)));
+                Assert.That(guestStore.Content, Is.EqualTo(Record(guest, 22, 30)));
+                Assert.That(guest.LocalUdpEndpoint.Port, Is.EqualTo(port), "口を開き直していない");
+                Assert.That((host.Flow.TransportNotice, guest.Flow.TransportNotice), Is.EqualTo(((string)null, (string)null)));
+            }
+            finally
+            {
+                host.Manual = guest.Manual = true;
+                host.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                guest.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                Object.Destroy(guest.gameObject);
+                Object.Destroy(guestPanel);
+            }
+        }
+
+        /// <summary>保存の例外が出たそのフレームのうちに、結果を送り、描く。</summary>
+        [UnityTest]
+        public IEnumerator ThrowingFrameStillSendsAndDraws()
+        {
+            yield return Load();
+            var host = Find();
+            host.ReinitializeForCaptureOrTests(new ProbeStore { WriteThrows = true });
+            StartNetworkMatch(host, MatchMode.Host);
+            yield return PlayForReal(host);
+            Assert.That(host.Flow.ReceivePacket(PacketCodec.EncodeAction(
+                new PlayerAction(1, 1, ActionKind.Heartbeat, 0), Guid.Empty, Guid.NewGuid())), Is.True);
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException.*書く"));
+            CrewWins(host.Flow.Session);
+            for (var i = 0; i < 100000 && host.Flow.Screen != FlowScreen.Result; i++) { yield return null; }
+            Assert.That(host.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(host.Flow.TakeOutgoing(), Is.Empty, "次のフレームまで送信を待たせない");
+            Assert.That(host.Flow.TakeEvents(), Is.Empty, "ゴールの音と表示も同じフレームで出す");
+            Assert.That(host.Hud.Root.Q<Label>("body").text, Does.Contain("（未保存分を含む）"));
+            yield return null;
+            Assert.That(
+                host.Hud.Root.Q<Label>("menu-transport").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "空の欄は場所を取らない");
+            host.ReinitializeForCaptureOrTests(new MemorySaveStore());
+        }
+
+        /// <summary>1 回の受け渡しで保存の例外が出ても、たまった受信と送信を済ませてから伝える。</summary>
+        [UnityTest]
+        public IEnumerator PumpFinishesTheExchangeBeforeThrowing()
+        {
+            yield return Load();
+            var host = Find();
+            var guest = Object.Instantiate(host);
+            try
+            {
+                var store = new ProbeStore { WriteThrows = true };
+                host.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                guest.ReinitializeForCaptureOrTests(store);
+                StartNetworkMatch(host, MatchMode.Host);
+                StartNetworkMatch(guest, MatchMode.Guest);
+                for (var i = 0; i < 31; i++)
+                {
+                    guest.Flow.StepOneTick();
+                    Exchange(host, guest);
+                }
+
+                // 結果と次の試合を、参加側が受け取る前に続けて送る
+                CrewWins(host.Flow.Session);
+                host.Flow.StepOneTick();
+                host.PumpUdp();
+                Choose(host, "もう一度");
+                host.PumpUdp();
+                Tap(guest, FlowKey.Back);
+                for (var i = 0; i < 31; i++) { guest.Flow.StepOneTick(); }
+                Assert.That(guest.PumpUdp, Throws.InstanceOf<NotSupportedException>());
+                Assert.That(guest.Flow.Screen, Is.EqualTo(FlowScreen.Play), "例外の後ろにたまっていた次の試合まで届く");
+                Assert.That(guest.Flow.CrewWins, Is.EqualTo(1));
+                Assert.That(guest.Flow.TakeOutgoing(), Is.Empty, "送る分も残さない");
+                Assert.That(guest.PumpUdp, Throws.Nothing);
+            }
+            finally
+            {
+                Object.Destroy(guest.gameObject);
+            }
+        }
+
+        /// <summary>
+        /// 1 つのシーンで 2 台ぶんを描く。複製しただけでは同じ HUD を取り合うので、Awake の前に専用のパネルを渡す。
+        /// </summary>
+        private static (DeductionGame Guest, GameObject Panel) CloneWithOwnHud(DeductionGame host)
+        {
+            var panel = Object.Instantiate(Object.FindAnyObjectByType<PanelRenderer>());
+            host.gameObject.SetActive(false);
+            var guest = Object.Instantiate(host);
+            typeof(DeductionGame).GetField("panel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(guest, panel);
+            host.gameObject.SetActive(true);
+            guest.gameObject.SetActive(true);
+            return (guest, panel.gameObject);
+        }
+
+        /// <summary>同じフレームで再試行と受信の両方の保存が例外を出したら、残りを終えて、先の例外を元のまま伝える。</summary>
+        [UnityTest]
+        public IEnumerator FirstOfTwoSaveErrorsInAFrameIsKept()
+        {
+            yield return Load();
+            var host = Find();
+            var (guest, guestPanel) = CloneWithOwnHud(host);
+            try
+            {
+                var store = new ProbeStore { WriteThrows = true };
+                host.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                guest.ReinitializeForCaptureOrTests(store);
+                yield return WaitFor(() => guest.Hud != null);
+                Connect(host, guest);
+                CrewWins(host.Flow.Session);
+                host.Flow.StepOneTick();
+                host.PumpUdp();
+                Assert.That(guest.PumpUdp, Throws.InstanceOf<NotSupportedException>());
+                Assert.That(guest.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+
+                // 次の試合とその決着を届けておき、同じフレームで再試行も選ぶ
+                Choose(host, "もう一度");
+                CrewWins(host.Flow.Session);
+                host.Flow.StepOneTick();
+                host.PumpUdp();
+                var flow = guest.Flow;
+                for (var i = 0; i < DeductionFlow.GuardTicks + 5; i++) { flow.StepOneTick(); }
+                flow.TakeOutgoing();
+                Exception first = null;
+                store.BeforeWrite = () => store.BeforeWrite = () => first = store.LastInjected;
+                var now = flow.TimeOf(flow.Tick) + 0.001;
+                flow.MenuClick(now, flow.MenuVersion, Array.IndexOf(flow.CurrentItems, Texts.RetryItem));
+                var thrown = Assert.Catch(() => guest.PlayFrame(flow.TimeOf(flow.Tick + 1) + 0.001));
+
+                Assert.That(store.WriteCalls, Is.EqualTo(3), "最初の決着・再試行・次の決着");
+                Assert.That(first, Is.Not.Null.And.Not.SameAs(store.LastInjected));
+                Assert.That(thrown, Is.SameAs(first));
+                Assert.That(thrown.StackTrace, Does.Contain(nameof(ProbeStore.TryWrite)));
+                Assert.That((flow.Screen, flow.CrewWins, flow.HasUnsaved), Is.EqualTo((FlowScreen.Result, 2, true)), "受信まで済む");
+                Assert.That(flow.TakeOutgoing(), Is.Empty, "送信まで済む");
+                Assert.That(guest.Hud.Root.Q<Label>("body").text, Does.Contain("クルー2勝"), "描画まで済む");
+                Assert.That(guest.Hud.Root.Q<Label>("menu-notice").text, Does.Contain("書く 3"), "後の失敗の理由も画面に出る");
+                Assert.That(() => guest.PlayFrame(flow.TimeOf(flow.Tick + 1) + 0.001), Throws.Nothing, "一度だけ伝わる");
+            }
+            finally
+            {
+                Object.Destroy(guest.gameObject);
+                Object.Destroy(guestPanel);
+            }
+        }
+
+        /// <summary>保存以外の例外では、その場で止まり、残りのパケットを当てない。先に起きた保存の例外は、後で伝わる。</summary>
+        [UnityTest]
+        public IEnumerator OtherErrorsStopTheExchangeAtOnce()
+        {
+            yield return Load();
+            var host = Find();
+            var (guest, guestPanel) = CloneWithOwnHud(host);
+            try
+            {
+                var store = new ProbeStore { WriteThrows = true };
+                host.ReinitializeForCaptureOrTests(store);
+                guest.ReinitializeForCaptureOrTests(new MemorySaveStore());
+                Connect(host, guest);
+
+                // 呼びかけと移動を続けて届け、進行の側だけを壊す
+                for (var i = 0; i < 30; i++) { guest.Flow.StepOneTick(); }
+                Tap(guest, FlowKey.Button3);
+                guest.PumpUdp();
+                var session = host.Flow.Session;
+                var property = typeof(DeductionFlow).GetProperty(nameof(DeductionFlow.Session));
+                property.SetValue(host.Flow, null);
+                Assert.That(host.PumpUdp, Throws.InstanceOf<NullReferenceException>());
+                property.SetValue(host.Flow, session);
+                host.PumpUdp();
+                Assert.That(session.ViewFor(1).Players[1].Room, Is.EqualTo(2), "残りのパケットは当てられずに残っていた");
+
+                // 保存の例外の後、同じフレームで別の例外が出る
+                for (var i = 0; i < 30; i++) { guest.Flow.StepOneTick(); }
+                guest.PumpUdp();
+                CrewWins(session);
+                store.BeforeWrite = () => property.SetValue(host.Flow, null);
+                var now = host.Flow.TimeOf(host.Flow.Tick + 1) + 0.001;
+                Assert.That(() => host.PlayFrame(now), Throws.InstanceOf<NullReferenceException>());
+                property.SetValue(host.Flow, session);
+                var later = Assert.Catch(() => host.PlayFrame(now));
+                Assert.That(later, Is.SameAs(store.LastInjected).And.Not.Null, "保存の例外も失わない");
+            }
+            finally
+            {
+                Object.Destroy(guest.gameObject);
+                Object.Destroy(guestPanel);
+            }
+        }
+
+        private static void Connect(DeductionGame host, DeductionGame guest)
+        {
+            StartNetworkMatch(host, MatchMode.Host);
+            StartNetworkMatch(guest, MatchMode.Guest);
+            for (var i = 0; i < 31; i++)
+            {
+                guest.Flow.StepOneTick();
+                Exchange(host, guest);
+            }
+
+            Assert.That(guest.Flow.WaitingForMatch, Is.False, "つながる");
+        }
+
+        private const string Broken = "壊れた記録";
+
+        private static string Record(DeductionGame game, int crew, int impostor) =>
+            SaveCodec.Encode(game.Settings.Rules, crew, impostor);
+
+        /// <summary>始まったばかりの試合を、会議と投票でクルーの勝ちにする。</summary>
+        private static void CrewWins(DeductionSession session)
+        {
+            var sequence = 1000000L;
+            var impostor = Enumerable.Range(0, 4).Single(player => session.ViewFor(player).IAmImpostor);
+            Assert.That(session.Apply(new PlayerAction(0, ++sequence, ActionKind.Emergency, 0)), Is.True);
+            for (var left = session.PhaseTicksLeft; left > 0; left--) { session.Advance(); }
+            for (var player = 0; player < 4; player++)
+            {
+                Assert.That(session.Apply(new PlayerAction(player, ++sequence, ActionKind.Vote, impostor)), Is.True);
+            }
+
+            Assert.That((session.Finished, session.CrewWon), Is.EqualTo((true, true)));
+        }
+
+        private static void ShowUnsaved(DeductionGame game, ISaveStore store, bool fromTitle)
+        {
+            game.ReinitializeForCaptureOrTests(store);
+            Tap(game, FlowKey.Confirm);
+            CrewWins(game.Flow.Session);
+            game.Flow.StepOneTick();
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(game.Flow.HasUnsaved, Is.True);
+            if (fromTitle) { Choose(game, "タイトルへ"); }
+        }
+
+        private static void Choose(DeductionGame game, string label)
+        {
+            var flow = game.Flow;
+            for (var i = 0; i < DeductionFlow.GuardTicks + 5; i++) { flow.StepOneTick(); }
+            for (var i = 0; i < 10 && flow.CurrentItems[flow.Cursor] != label; i++) { Tap(game, FlowKey.Down); }
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(label));
+            Tap(game, FlowKey.Confirm);
+        }
+
+        /// <summary>毎フレームの処理を通して、メニューの項目を選ぶ。</summary>
+        private static IEnumerator ChooseForReal(DeductionGame game, string label)
+        {
+            yield return Ticks(game, DeductionFlow.GuardTicks + 5);
+            var version = game.Flow.MenuVersion;
+            game.Flow.MenuClick(InputState.currentTime, version, Array.IndexOf(game.Flow.CurrentItems, label));
+            yield return WaitFor(() => game.Flow.MenuVersion != version);
+            Assert.That(game.Flow.MenuVersion, Is.Not.EqualTo(version), label);
+        }
+
+        /// <summary>台本ではなく、実際の時計と入力で進める状態にする。</summary>
+        private static IEnumerator PlayForReal(DeductionGame game)
+        {
+            game.Flow.Start(InputState.currentTime);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return Ticks(game, 3);
+        }
+
+        private static IEnumerator Ticks(DeductionGame game, int count)
+        {
+            var until = game.Flow.Tick + count;
+            yield return WaitFor(() => game.Flow.Tick >= until);
+            Assert.That(game.Flow.Tick, Is.GreaterThanOrEqualTo(until), "時計が進む");
+            yield return null;
+            yield return null;
+        }
+
+        /// <summary>その位置にある要素へポインタの押下と解放を送り、clicked が呼ばれたボタンの数を返す。</summary>
+        private static int PointerClick(VisualElement root, Vector2 position)
+        {
+            var target = root.panel.Pick(position);
+            if (target == null) { return 0; }
+            var clicked = 0;
+            var button = target as Button ?? target.GetFirstAncestorOfType<Button>();
+            void Count() => clicked++;
+            if (button != null) { button.clicked += Count; }
+            var pointer = new Event { type = EventType.MouseDown, mousePosition = position, button = 0 };
+            using (var down = PointerDownEvent.GetPooled(pointer)) { target.SendEvent(down); }
+            pointer.type = EventType.MouseUp;
+            using (var up = PointerUpEvent.GetPooled(pointer)) { target.SendEvent(up); }
+            if (button != null) { button.clicked -= Count; }
+            return clicked;
+        }
+
+        private static Button Item(VisualElement root, string label)
+        {
+            var found = root.Q("items").Query<Button>().Where(button => button.text == label).First();
+            Assert.That(found, Is.Not.Null, label);
+            return found;
+        }
+
+        private static void AssertInside(VisualElement root)
+        {
+            var screen = root.worldBound;
+            Assert.That(screen.height, Is.GreaterThan(100));
+            root.Q("menu").Query<VisualElement>().ForEach(element =>
+            {
+                if (element is not (Button or Label) || element.worldBound.height <= 0) { return; }
+                var bound = element.worldBound;
+                Assert.That(bound.yMin, Is.GreaterThanOrEqualTo(screen.yMin - 0.5f), element.name);
+                Assert.That(bound.yMax, Is.LessThanOrEqualTo(screen.yMax + 0.5f), element.name);
+                Assert.That(bound.xMin, Is.GreaterThanOrEqualTo(screen.xMin - 0.5f), element.name);
+                Assert.That(bound.xMax, Is.LessThanOrEqualTo(screen.xMax + 0.5f), element.name);
+            });
+            root.Q("items").Query<Button>().ForEach(button =>
+                Assert.That(button.worldBound.height, Is.GreaterThan(30), "潰れていない"));
+        }
+
         private static void StartNetworkMatch(DeductionGame game, MatchMode mode)
         {
-            game.Flow.MenuClick(0.001, (int)mode);
+            game.Flow.MenuClick(0.001, game.Flow.MenuVersion, (int)mode);
             game.Flow.StepOneTick();
             Assert.That(game.Flow.Mode, Is.EqualTo(mode));
         }
