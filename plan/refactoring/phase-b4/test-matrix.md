@@ -14,7 +14,7 @@
 | App：091・092・093・094・095 | 19・12・8・6・6 |
 | App：096・097・098・099・100 | 9・6・2・7・7 |
 
-091〜095 には、読み込みの失敗（`ReadFailure`）を使うテストがない。F02 が見つからなかった直接の理由になる。
+（調査した時点。今は 5 作品とも足した）091〜095 には、読み込みの失敗（`ReadFailure`）を使うテストがない。F02 が見つからなかった直接の理由になる。
 
 ## パッケージのテスト（B-4.2）
 
@@ -141,17 +141,17 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 保存して再起動で戻る | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | 壊れたデータの拒否 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 起動時の読み込み失敗を知らせる | ○ | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | △ | × | × |
-| 読み込み失敗の後に上書きしない | ○ | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | ○ | × | × |
-| 壊れたデータを確認なしに上書きしない | ○ | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | × | × | × |
+| 起動時の読み込み失敗を知らせる | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | △ | × | × |
+| 読み込み失敗の後に上書きしない | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | × | × |
+| 壊れたデータを確認なしに上書きしない | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | × | × | × |
 | 復旧の後に 1 回だけ合算する | — | — | — | — | — | — | — | — | ○ | ○ | × | × |
 | 書き込み失敗で進行を捨てない | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | 失敗の後に再試行して保存できる | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | 続けて失敗し、数試合分をまとめて保存する | — | — | — | — | — | — | — | × | ○ | × | × | × |
-| 再試行の決定を 2 回押しても、別の項目が動かない | — | — | ○ | ○ | ○ | × | ○ | × | ○ | × | × | × |
+| 再試行の決定を 2 回押しても、別の項目が動かない | — | — | ○ | ○ | ○ | ○ | ○ | × | ○ | × | × | × |
 | 失敗したままタイトルへ戻ったときの表示と再試行 | — | — | — | — | — | — | — | × | ○ | × | × | × |
-| 結果の通知が 1 回だけ | ○ | × | ○ | ○ | ○ | × | ○ | × | ○ | × | × | × |
-| Golden Test | ○ | × | ○ | ○ | ○ | × | ○ | × | ○ | × | × | × |
+| 結果の通知が 1 回だけ | ○ | × | ○ | ○ | ○ | ○ | ○ | × | ○ | × | × | × |
+| Golden Test | ○ | × | ○ | ○ | ○ | ○ | ○ | × | ○ | × | × | × |
 
 この表は、テストの名前と、失敗注入を使う箇所を読んで付けた。B-4.3 で各作品に着手するときに、もう一度確かめる。
 
@@ -312,6 +312,28 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 - Unity 層の変異は 4 通りで、3 通り（保存の成否を鳴らす、一時停止でもループを鳴らす、知らせの幅を広げる）を検出する。残る 1 通り（描いた時ではなく押した時の版をクリックに付ける）は、UI のイベントが描き直しの後に届くので動作が変わらない。
 - 参照モデルは 16 シード × 200 操作（手で流す分は 2,000 シード）。集計と、失うクリアの名前、待ちの間に探索が進まないことも毎操作で照合する。
 
+### 094（B-4.3b）
+
+保護・確認・例外・実ファイルは 091 の表と同じ場面を見る（`SaveProtectionTests`・`StoreExceptionTests`・`SaveFileTests`、PlayMode の `ContraptionSaveTests`）。094 だけのもの：
+
+| 場面 | テスト |
+|---|---|
+| F02・F18 ほかの再現（修正前は 12 件とも失敗） | `OverwriteRegressionTests` |
+| 達成の保存と再開先、演出の間の手動保存・一時停止、次の課題の選び方、画面ごとの保存、写しの独立、未保存の判定と確認の文 | `ProgressSaveTests` |
+| 失敗した後も次の課題へ進み、次の達成で前の分も残る | `LaterSaveCarriesTheEarlierChallenge`、実ファイルの `ProgressSurvivesAnUnusableFolder` |
+| 保存の成功・失敗・保留・例外、途中で止めての保存で、毎 Tick の物理・画面・課題・達成・実行時間が同じ | `SaveResultNeverChangesThePhysics`、`SavingInTheMiddleNeverChangesThePhysics` |
+| 保存できていない達成と編集を、確かめるまで捨てない。やめても物理と編集が変わらない | `UnsavedResultIsDiscardedOnlyAfterAsking`、`CancelledLeaveKeepsTheSimulation` |
+| 「始める」の連打が、始めた直後の盤・部品の札・一時停止に届かない。間が空けば効く | `SecondClickOfTheAnswerDoesNotTouchTheNewMachine`、`GuardHoldsBackOnlyDecisionsAndClicks`、実マウスの `RepeatedMouseClicksNeverAnswerOrEdit` |
+| 確認の後ろの機械・選択・課題に、クリック・ホイール・キーが届かない | `EditingInputDoesNothingDuringTheQuestion`、実マウスの `EditingInputDoesNothingBehindTheQuestion` |
+| メニューのダブルクリックが、始まった盤に部品を置かない。キーで始めたときとキーの操作は待たせない（レビュー P2-2） | `AfterSaveInputTests`、実座標の `DoubleClickOnAMenuItemDoesNotEditTheCellBelow` |
+| 「保存しました。」は、保存する中身が変わると消え、選択・空振りでは残る（レビュー P2-1） | `AfterSaveInputTests`、PlayMode の `SavedNoticeDisappearsWhenTheMachineChanges`、参照モデル（未保存なら出ていない） |
+| 示すものがないとき、未保存の達成の問い合わせが割り当てをしない（レビュー P3-1） | `UnsavedClearsAllocatesNothingWhenThereIsNothingToShow`（.NET だけ） |
+| 移行前のコードで書いたセーブを読み書きして 1 バイトも違わない。3 回の自動保存・達成した Tick・物理のハッシュが移行前と同じ | `SavesFromBeforeTheMigrationAreReadAndWrittenUnchanged`、`EveryAutosaveWritesTheSameBytesAsBefore` |
+| 未保存の達成を演出・次の編集・一時停止で示し、「課題達成！」を隠さず、編集するマスにかからない | PlayMode の `UnsavedClearIsNamedUntilItIsSaved`、`EveryMenuFitsWithLongReasons` |
+
+- 参照モデル（`SaveModelTests`）は 16 シード × 200 操作。機械のマス・達成・課題・実行時間・物理・演出の待ちをモデル側で別に持ち、操作ごとに保存の中身と物理のハッシュまで照合する。手で流す 2,000 シードも一致した（1 組 500 シードで約 5 分）。
+- 変異は App の 91 通りを全て検出する（11 通りはレビュー対応の分）。最初は 6 通りを見逃したので、テストを足した：編集中の自動保存で入力の境目を作る、成否が変わっても画面の版を進めない、読み直しの後と「つづきから」の失敗の後の連打、保存の知らせを 2 回出す、達成だけの差を見ない。レビュー対応では、確認からの始めの待ちが新しい待ちと重複していることが見逃しから分かったので、1 つにまとめた。
+- Unity 層の変異は 3 通り（知らせの幅を広げる、保存の成否だけの変化で描き直さない、未保存の達成の名前を出さない）を検出する。描き直しは最初は見逃したので、テストを足した。4 通り目（確認の画面を詰めて表示する処理を外す）は外しても収まったので、処理の方を削った。保存先を実ファイルに変える変異は、本物のセーブを読むので流していない。
 ### 045・046・050（B-4.1b で追加した）
 
 修正前のコードで失敗することを確かめてから直した（「修正前」の列。成功した 1 件ずつは、変えてはいけない動きを守るテスト）。
@@ -385,6 +407,28 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 - `CancellingBringsBackTheFailureReason`、`CancellingTheOverwriteKeepsOnlyReasonsThatStillHold`、`CancellingKeepsTheCrashNotice`。
 
 参照モデルには確認中の `SaveNow` を足した。壊し方は 10 通り足し、9 通りを検出した。相手の固定だけを外したものは、確認中の `SaveNow` を止める守りと重なるので、公開の口からは差が出ない（両方を外すと検出する）。
+
+## P1 全 11 作品の解決状況（B-4.3b 終了時点、2026-12-24）
+
+当初の P1（F01〜F05）の 11 作品は、全てコードを直し、既存のセーブを失う再現を回帰テストにした。
+
+| 作品 | 指摘 | 失っていたもの | 状況 | 直し方 | 回帰テスト（App） | 修正前のコードでの確認 | 実ファイル・実シーン |
+|---|---|---|---|---|---|---|---|
+| 045 | F03 | クリア記録 | 解決（PR #113） | 作品の中で、読めた分と未保存の分を分けた | `RecordProtectionTests` 16 件 | 先に書いた 10 件のうち 9 件が失敗。レビューで足した 4 件も失敗 | PlayMode 5 件 |
+| 046 | F04 | 既読の記録 | 解決（PR #113） | 作品の中で、読み直して和集合を書く | `ReadLogProtectionTests` 9 件 | 8 件が失敗 | PlayMode 3 件 |
+| 050 | F05 | 進行（「はじめから」の自動保存） | 解決（PR #113） | 作品の中で、始める前に確かめる | `OverwriteProtectionTests` 19 件 | 最初の 9 件のうち 8 件、レビューで足した 10 件のうち 9 件が失敗 | PlayMode 6 件 |
+| 061 | F05 | 農場 | 解決（PR #121） | `SnapshotSave<T>` | `OverwriteRegressionTests` 7 件、`SaveProtectionTests` | 7 件とも失敗 | `F05_RealFileLockedAtLaunch_StartKeepsTheBytes`、PlayMode |
+| 064 | F05 | 店 | 解決（PR #122） | `SnapshotSave<T>` | `OverwriteRegressionTests` 12 件、`SaveProtectionTests` | 11 件が失敗（残る 1 件は変えてはいけない動き） | `F05_RealFileLockedAtLaunch_StartKeepsTheBytes`、PlayMode |
+| 078 | F01 | 工房（新規開始の瞬間） | 解決（PR #120） | `SnapshotSave<T>` | `OverwriteRegressionTests` 4 件、`SaveProtectionTests` | 4 件とも失敗 | `F01_RealFileLockedAtLaunch_StartNewKeepsTheBytes`、PlayMode |
+| 091 | F02 | 世界 | 解決（PR #123） | `SnapshotSave<T>` | `OverwriteRegressionTests` 7 件、`ReplacedSaveTests` | 7 件とも失敗 | `RealFileLockedAtLaunch_IsNotOverwritten`、PlayMode |
+| 092 | F02 | 盤面 | 解決（PR #124） | `SnapshotSave<T>` | `OverwriteRegressionTests` 9 件、`ReplacedSaveTests` | 9 件とも失敗 | 同上 |
+| 093 | F02（F07） | 探索 | 解決（PR #125） | `SnapshotSave<T>` | `OverwriteRegressionTests` 12 件 | 12 件とも失敗 | 同上 |
+| 094 | F02 | 全課題の機械と達成 | 解決（PR #126） | `SnapshotSave<T>` | `OverwriteRegressionTests` 12 件 | 12 件とも失敗 | 同上 |
+| 095 | F02 | 軌道の進行 | 解決（PR #118、共通型への載せ替えは #119） | `SnapshotSave<T>` | `SaveProtectionTests`（`ScenarioA_…`〜`C_…` ほか） | 13 件のうち 10 件が失敗（残りは移行前から正しかった動き） | `SaveFileTests`、PlayMode |
+
+2026-12-24 に、今の作業ツリーで 11 作品の App テストを流し、全て成功した（045：39、046：49、050：57、061：114、064：149、078：87、091：248、092：300、093：399、094：304、095：182）。「修正前のコードでの確認」は各作品を直したときの記録で、今回流し直したのは 094 だけ。
+
+P1 ではなく、この 11 作品に残っているもの：045 の回復所の記録と 046 の F5 が、読めないセーブを手動保存で確かめずに置き換える（F06、P2）、045・046・050 の独自の保存領域（F11 の残り、P2）、061 の消し残しの片付けの例外（F19、P3）。どれも B-4.4 で扱う。
 
 ## Unity で確かめること
 

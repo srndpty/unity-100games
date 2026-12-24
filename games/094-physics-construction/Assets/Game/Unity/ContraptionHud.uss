@@ -82,21 +82,36 @@
     color: rgb(255, 210, 140);
     font-size: 16px;
     margin-top: 10px;
+    white-space: normal;
 }
 .menu-guide {
     color: rgba(200, 214, 230, 0.8);
     font-size: 14px;
     margin-top: 8px;
 }
-.challenge {
+.challenge-panel {
     position: absolute;
     left: 16px;
     top: 12px;
+    align-items: flex-start;
+}
+.challenge {
     padding: 8px 12px;
     background-color: rgba(20, 24, 32, 0.72);
     color: rgb(240, 244, 248);
     font-size: 17px;
     border-radius: 8px;
+}
+/* 16:10 の画面でも、編集するマスの左に収まる幅にする */
+.save-message {
+    max-width: 200px;
+    margin-top: 6px;
+    padding: 6px 12px;
+    background-color: rgba(20, 24, 32, 0.72);
+    color: rgb(255, 210, 140);
+    font-size: 14px;
+    border-radius: 8px;
+    white-space: normal;
 }
 .palette {
     position: absolute;

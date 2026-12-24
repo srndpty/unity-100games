@@ -22,7 +22,7 @@ namespace Game.App
         {
             _flow = flow ?? throw new ArgumentNullException(nameof(flow));
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            if (flow.Screen != FlowScreen.Title || flow.HasSave)
+            if (flow.Screen != FlowScreen.Title || flow.Existing != ExistingSave.Missing)
             {
                 throw new InvalidOperationException("操縦役はセーブのないタイトルから始める。");
             }

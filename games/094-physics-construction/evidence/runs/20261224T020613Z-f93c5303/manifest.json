@@ -2,9 +2,9 @@
     "Product": "Contraption",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "1745631ab74d48fd9fe520e1d21eac0d",
+    "BuildGuid": "b86b14db7b254f549ef4e8175359109c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-16T19:22:11.0417909Z",
+    "CapturedAtUtc": "2026-12-24T02:06:12.1665639Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -31,12 +31,12 @@
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "19bceba11044a6d4036db38ff191d8b5fbcf41880e28a78e9235c5403acc965e",
+            "Sha256": "09658e6e5cc059688716821c165fd35da1ab5c3b3090658b784b96121de1dd1b",
             "Note": "あそびかた"
         },
         {
             "File": "02-challenge1-edit.jpg",
-            "Sha256": "bb3d92c27d2dcf1bd790cee05eb6cd802f61a483408a7163b97ae2d2646a1a7d",
+            "Sha256": "c3a8cb82d5132e934cccf4306c3d11eae087f0593c2754d89c75c64532c34023",
             "Note": "課題 1 の機械を組んだ編集画面"
         },
         {
@@ -46,7 +46,7 @@
         },
         {
             "File": "04-challenge2-edit.jpg",
-            "Sha256": "ac47ebddbdd04d752079ac1a2374d2bedffc8f81bcf288e6c21180f64a57296b",
+            "Sha256": "4ec48124c06f137eb689060a1c45fab900ad5ca6499fb6d04e5ffad7061e4e07",
             "Note": "課題 2 の機械を組んだ編集画面"
         },
         {
@@ -56,7 +56,7 @@
         },
         {
             "File": "06-challenge3-edit.jpg",
-            "Sha256": "f8f0a7077332636540aa9f40332ea253a7f7dc0ffb944804fe39c680f0851eb3",
+            "Sha256": "ac3d97ec55c2d16bc789599277ae97c38e3a88fdfd3b5645f9e8615b4d68f37d",
             "Note": "課題 3 の機械を組んだ編集画面"
         },
         {

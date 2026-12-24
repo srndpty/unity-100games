@@ -1,0 +1,599 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Game.App;
+using Game.Core;
+using NUnit.Framework;
+using SaveText;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
+using Object = UnityEngine.Object;
+
+namespace Game.Unity.Tests
+{
+    /// <summary>実シーンでの保存：保存先の隔離、読めないセーブの保護、確認の画面の配置と実際のキー・マウス。</summary>
+    public sealed class ContraptionSaveTests
+    {
+        private const string Locked = "別のプログラムが使用中です。";
+        private const string Broken = "garbage";
+
+        private string _folder;
+
+        private string SavePath => Path.Combine(_folder, "contraption-save.txt");
+
+        [SetUp]
+        public void SetUp()
+        {
+            _folder = Path.Combine(Path.GetTempPath(), "g094-play-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_folder);
+            ContraptionGame.SetStoreForTests(new MemorySaveStore());
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            ContraptionGame.SetStoreForTests(null);
+            Directory.Delete(_folder, recursive: true);
+        }
+
+        [Test]
+        public void PlayerSaveStaysWhereItWasAndTestsNeverUseIt()
+        {
+            Assert.That(ContraptionGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var store = (FileSaveStore)ContraptionGame.CreateStore(isolated: false);
+            Assert.That(store.FilePath, Is.EqualTo(Path.GetFullPath(Path.Combine(Application.persistentDataPath, "contraption-save.txt"))));
+        }
+
+        [UnityTest]
+        public IEnumerator FirstReadAlreadyUsesTheTestStore()
+        {
+            var store = new MemorySaveStore { ReadFailure = Locked };
+            ContraptionGame.SetStoreForTests(store);
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            Assert.That(game.Store, Is.SameAs(store));
+            Assert.That(game.Flow.Existing, Is.EqualTo(ExistingSave.Unreadable));
+        }
+
+        [UnityTest]
+        public IEnumerator ForgottenOverrideStillAvoidsTheFileInBatchMode()
+        {
+            if (!Application.isBatchMode)
+            {
+                Assert.Ignore("エディタの画面では、差し替えを忘れると実ファイルになるので試さない");
+            }
+
+            ContraptionGame.SetStoreForTests(null);
+            yield return Load();
+            Assert.That(Object.FindAnyObjectByType<ContraptionGame>().Store, Is.TypeOf<MemorySaveStore>());
+        }
+
+        /// <summary>実ファイルをロックしたまま始め、解けた後に、確かめてから上書きする。操作は実際のキーで行う。</summary>
+        [UnityTest]
+        public IEnumerator LockedFileIsProtectedFromTheRealKeyboard()
+        {
+            File.WriteAllText(SavePath, Save(true, false, false));
+            var before = File.ReadAllBytes(SavePath);
+            ContraptionGame.SetStoreForTests(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
+            using var keyboard = new TestKeyboard();
+            ContraptionFlow flow;
+            ContraptionGame game;
+            using (new FileStream(SavePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                yield return Load();
+                game = Object.FindAnyObjectByType<ContraptionGame>();
+                flow = game.Flow;
+                yield return Live(game);
+                Assert.That(flow.CurrentItems[0], Is.EqualTo(Texts.Reread));
+                Assert.That(Has(Text(game, "menu-save-message"), "読めません"), Is.True);
+                yield return keyboard.Tap(Key.DownArrow);
+                yield return WaitFor(() => flow.Cursor == 1);
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+            }
+
+            yield return null;
+            Assert.That(Has(Text(game, "save-message"), "保留"), Is.True);
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            keyboard.Hold(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            yield return Quiet(flow);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Confirm, 0)), "押したままでは進まない");
+            keyboard.Hold();
+            yield return null;
+            Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(before));
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            Assert.That((flow.SaveFailed, flow.HasUnsaved), Is.EqualTo((false, false)), flow.SaveMessage);
+            Assert.That(File.ReadAllBytes(SavePath), Is.Not.EqualTo(before));
+        }
+
+        /// <summary>
+        /// 実際のマウスの連打で、確認の「はい」にも、始めた後の盤のマス・パレットにも当たらない。間を空ければ効く。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator RepeatedMouseClicksNeverAnswerOrEdit()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Object.FindAnyObjectByType<ContraptionGame>();
+                var content = Save(true, false, false);
+                var store = new MemorySaveStore { Content = content };
+                game.ReinitializeForCaptureOrTests(store);
+                yield return Live(game);
+                var flow = game.Flow;
+                yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
+                yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+                yield return null;
+                yield return null;
+                var yes = game.Hud.ScreenCenterOfItem(1);
+                for (var i = 0; i < 12; i++)
+                {
+                    yield return Click(mouse, yes);
+                    yield return Ticks(flow, 6);
+                }
+
+                Assert.That((flow.Screen, store.Content), Is.EqualTo((FlowScreen.Confirm, content)));
+                yield return Quiet(flow);
+                yield return Click(mouse, yes);
+                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+                var cell = game.ScreenOfCell(10, 6);
+                yield return Click(mouse, cell);
+                yield return Click(mouse, game.Hud.ScreenCenterOf(Part.Iron));
+                yield return Ticks(flow, 3);
+                Assert.That((flow.Machine.At(10, 6), flow.Selected), Is.EqualTo((Part.Empty, Part.Wood)), "始めた直後の連打は盤に届かない");
+                yield return Quiet(flow);
+                yield return Click(mouse, cell);
+                yield return WaitFor(() => flow.Machine.At(10, 6) == Part.Wood);
+                Assert.That((flow.Machine.At(10, 6), store.Content), Is.EqualTo((Part.Wood, content)));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        /// <summary>
+        /// メニューの項目の実際の位置をダブルクリックしても、同じ位置にある盤のマスに部品を置かない。
+        /// 2 回目が同じフレームでも、後の Tick でも同じ。間を空ければ、その位置のマスに置ける。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator DoubleClickOnAMenuItemDoesNotEditTheCellBelow(
+            [Values(Texts.Continue, Texts.NewRun, Texts.PlayAgain, Texts.Resume)] string item, [Values(true, false)] bool sameFrame)
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Object.FindAnyObjectByType<ContraptionGame>();
+                var store = new MemorySaveStore
+                {
+                    Content = item == Texts.NewRun ? null : item == Texts.PlayAgain ? Save(true, true, true) : Save(true, false, false),
+                };
+                game.ReinitializeForCaptureOrTests(store);
+                yield return Live(game);
+                var flow = game.Flow;
+                if (item == Texts.PlayAgain || item == Texts.Resume)
+                {
+                    yield return keyboard.Tap(Key.Enter);
+                    yield return WaitFor(() => flow.Screen != FlowScreen.Title);
+                }
+
+                if (item == Texts.Resume)
+                {
+                    yield return keyboard.Tap(Key.Escape);
+                    yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+                }
+
+                yield return Quiet(flow);
+                var index = Array.IndexOf(flow.CurrentItems, item);
+                var point = game.Hud.ScreenCenterOfItem(index);
+                Assert.That(game.Hud.MenuItemAt(point), Is.EqualTo(index));
+                if (sameFrame)
+                {
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
+                    for (var i = 0; i < 2; i++)
+                    {
+                        InputSystem.QueueStateEvent(mouse, new MouseState { position = point }.WithButton(MouseButton.Left));
+                        InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
+                    }
+                }
+                else
+                {
+                    yield return Click(mouse, point);
+                }
+
+                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+                var before = flow.Machine.ToBytes();
+                Assert.That(game.CellAt(point, out var x, out var y), Is.True, "項目の位置は盤の中");
+                TestContext.WriteLine($"{item}：画面 {Screen.width}x{Screen.height} の {point} はマス ({x}, {y})、今は {flow.Machine.At(x, y)}");
+                Assert.That((flow.Machine.At(x, y), game.Hud.PartAt(point)), Is.EqualTo((Part.Empty, Part.Empty)));
+                if (!sameFrame)
+                {
+                    yield return Ticks(flow, 6);
+                    yield return Click(mouse, point);
+                }
+
+                yield return Ticks(flow, 3);
+                Assert.That(flow.Machine.ToBytes(), Is.EqualTo(before), "ダブルクリックで置かない");
+                yield return Quiet(flow);
+                yield return Click(mouse, point);
+                yield return WaitFor(() => flow.Machine.At(x, y) == Part.Wood);
+                Assert.That(flow.Machine.At(x, y), Is.EqualTo(Part.Wood), "間を空ければ置ける");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        /// <summary>「保存しました。」は、編集の画面へ戻っても出ているが、部品を置く・消すと消える。</summary>
+        [UnityTest]
+        public IEnumerator SavedNoticeDisappearsWhenTheMachineChanges([Values(true, false)] bool erase)
+        {
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Save(false, false, false) });
+            var flow = game.Flow;
+            yield return Choose(game, 0);
+            Tap(game, FlowKey.Back);
+            yield return Choose(game, 1);
+            yield return Choose(game, 0);
+            Assert.That((flow.Screen, Text(game, "notice")), Is.EqualTo((FlowScreen.Edit, Texts.Saved)));
+            Tap(game, FlowKey.Digit3);
+            flow.CellClick(flow.TimeOf(flow.Tick) + 0.001, 12, 8, true);
+            flow.StepOneTick();
+            yield return Settle(game);
+            Assert.That(Text(game, "notice"), Is.EqualTo(Texts.Saved), "選択と空振りでは消さない");
+            flow.CellClick(flow.TimeOf(flow.Tick) + 0.001, erase ? 0 : 12, erase ? 0 : 8, erase);
+            flow.StepOneTick();
+            yield return Settle(game);
+            Assert.That((flow.HasUnsaved, Text(game, "notice")), Is.EqualTo((true, "")));
+        }
+
+        /// <summary>確認の間は、左右のクリック・ホイール・数字・Tab・R が後ろの機械に届かない。</summary>
+        [UnityTest]
+        public IEnumerator EditingInputDoesNothingBehindTheQuestion()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Object.FindAnyObjectByType<ContraptionGame>();
+                game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Broken });
+                yield return Live(game);
+                var flow = game.Flow;
+                yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
+                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+                yield return Quiet(flow);
+                yield return keyboard.Tap(Key.Escape);
+                yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+                yield return null;
+                yield return null;
+                yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
+                yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+                yield return Quiet(flow);
+                var (bytes, selected) = (flow.Machine.ToBytes(), flow.Selected);
+                foreach (var cell in new[] { game.ScreenOfCell(0, 0), game.ScreenOfCell(Machine.Width - 1, Machine.Height - 1) })
+                {
+                    Assert.That(game.Hud.MenuItemAt(cell), Is.EqualTo(-1), "項目の外");
+                    yield return Click(mouse, cell);
+                    yield return Click(mouse, cell, MouseButton.Right);
+                }
+
+                InputSystem.QueueStateEvent(mouse, new MouseState { scroll = new Vector2(0, -1) });
+                yield return null;
+                foreach (var key in new[] { Key.Digit8, Key.Tab, Key.R }) { yield return keyboard.Tap(key); }
+                yield return Ticks(flow, 3);
+                Assert.That((flow.Screen, flow.Selected, flow.Challenge, flow.Simulation), Is.EqualTo((FlowScreen.Confirm, selected, 0, default(Simulation))));
+                Assert.That(flow.Machine.ToBytes(), Is.EqualTo(bytes));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        /// <summary>全課題を達成したセーブで「つづきから」を実際のキーとマウスで連打しても、「もう一度」は選ばれない。</summary>
+        [UnityTest]
+        public IEnumerator MashingContinueOnAFinishedSaveStaysOnTheResult()
+        {
+            using var keyboard = new TestKeyboard();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return Load();
+                var game = Object.FindAnyObjectByType<ContraptionGame>();
+                var content = Save(true, true, true);
+                var store = new MemorySaveStore { Content = content };
+                game.ReinitializeForCaptureOrTests(store);
+                yield return Live(game);
+                var flow = game.Flow;
+                for (var i = 0; i < 12; i++)
+                {
+                    // 同じ Tick に続けて届くと、押した時の画面の版だけで捨てられる。人の連打のように Tick を空ける
+                    if (i % 3 == 2) { yield return Click(mouse, game.Hud.ScreenCenterOfItem(0)); }
+                    else { yield return keyboard.Tap(Key.Enter); }
+                    yield return Ticks(flow, 6);
+                }
+
+                Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Result, true, content)));
+                yield return Quiet(flow);
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+                Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Edit, false, content)));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        /// <summary>保存できていない達成は、達成の演出・次の編集・一時停止で名前を示し、達成の案内も隠さない。保存できたら全て消える。</summary>
+        [UnityTest]
+        public IEnumerator UnsavedClearIsNamedUntilItIsSaved()
+        {
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(false, false, false) };
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            const string Unsaved = "未保存の達成：課題 1";
+            yield return Choose(game, 0);
+            store.WriteFailure = new string('長', 400);
+            RunToGoal(game);
+            yield return Settle(game);
+            Assert.That((flow.Screen, flow.GoalPending), Is.EqualTo((FlowScreen.Run, true)));
+            Assert.That(Text(game, "notice"), Is.EqualTo("課題達成！"));
+            Assert.That(Has(Text(game, "save-message"), Unsaved), Is.True);
+            AssertPlayHud(game);
+            while (flow.Screen == FlowScreen.Run) { flow.StepOneTick(); }
+            yield return Settle(game);
+            Assert.That((flow.Screen, flow.Challenge), Is.EqualTo((FlowScreen.Edit, 1)));
+            Assert.That(Has(Text(game, "save-message"), Unsaved), Is.True);
+            AssertPlayHud(game);
+
+            // 編集中に保存の成否だけが変わっても、知らせを描き直す
+            store.WriteFailure = null;
+            Assert.That(flow.SaveNow(), Is.True);
+            yield return Settle(game);
+            Assert.That(Text(game, "save-message"), Is.Empty);
+            store.WriteFailure = new string('長', 400);
+            RunToGoal(game);
+            while (flow.Screen == FlowScreen.Run) { flow.StepOneTick(); }
+            Assert.That((flow.Screen, flow.Challenge), Is.EqualTo((FlowScreen.Edit, 2)));
+            Tap(game, FlowKey.Back);
+            yield return Settle(game);
+            Assert.That(Has(Text(game, "menu-save-message"), "未保存の達成：課題 2"), Is.True);
+            AssertOnScreen(game);
+            store.WriteFailure = null;
+            yield return Choose(game, 1);
+            Assert.That((flow.SaveFailed, Text(game, "menu-save-message"), Text(game, "menu-notice")), Is.EqualTo((false, "", Texts.Saved)));
+            yield return Choose(game, 0);
+            Assert.That((flow.Screen, Text(game, "save-message")), Is.EqualTo((FlowScreen.Edit, "")));
+        }
+
+        /// <summary>理由が長く、項目が最も多いときも、全ての画面の項目と確認の文が画面に収まる。</summary>
+        [UnityTest]
+        public IEnumerator EveryMenuFitsWithLongReasons()
+        {
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var reason = new string('長', 400);
+
+            // 3 課題とも保存できないまま結果まで進む
+            var store = new MemorySaveStore();
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            store.WriteFailure = reason;
+            var pilot = new Pilot(flow, store);
+            while (flow.Screen != FlowScreen.Result && !pilot.Done) { pilot.Step(); }
+            yield return Settle(game);
+            Assert.That((flow.Screen, flow.CurrentItems.Length), Is.EqualTo((FlowScreen.Result, 3)));
+            AssertOnScreen(game);
+            foreach (var (item, kind) in new[] { (1, ConfirmKind.Restart), (2, ConfirmKind.Leave) })
+            {
+                yield return Choose(game, item);
+                Assert.That(flow.Confirming, Is.EqualTo(kind));
+                Assert.That(Has(flow.ConfirmMessage, "課題 1・2・3"), Is.True, flow.ConfirmMessage);
+                AssertOnScreen(game);
+                AssertAllText(game, flow.ConfirmMessage);
+                yield return Choose(game, 0);
+            }
+
+            // 読めない・壊れたセーブのあるタイトルと、一時停止・上書きの確認
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { ReadFailure = reason });
+            yield return Settle(game);
+            AssertOnScreen(game);
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Broken });
+            yield return Settle(game);
+            AssertOnScreen(game);
+            yield return Choose(game, 2);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.HowTo));
+            AssertOnScreen(game);
+            Tap(game, FlowKey.Back);
+            yield return Choose(game, 1);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit));
+            AssertPlayHud(game);
+            Tap(game, FlowKey.Back);
+            yield return Settle(game);
+            Assert.That(game.Flow.CurrentItems.Length, Is.EqualTo(4));
+            AssertOnScreen(game);
+            yield return Choose(game, 1);
+            Assert.That(game.Flow.Confirming, Is.EqualTo(ConfirmKind.Overwrite));
+            AssertOnScreen(game);
+            AssertAllText(game, game.Flow.ConfirmMessage);
+
+            // 読めるセーブがある時の、新規開始の確認
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Save(true, true, false) });
+            yield return Choose(game, 1);
+            Assert.That(game.Flow.Confirming, Is.EqualTo(ConfirmKind.NewRun));
+            AssertOnScreen(game);
+            AssertAllText(game, game.Flow.ConfirmMessage);
+        }
+
+        /// <summary>見本の機械を組んだセーブ。</summary>
+        private static string Save(params bool[] cleared)
+        {
+            var machines = Enumerable.Range(0, cleared.Length).Select(SampleDesigns.For).ToArray();
+            var next = Array.IndexOf(cleared, false);
+            return SaveCodec.Encode(new ContraptionConfig(), machines, cleared, next < 0 ? cleared.Length - 1 : next, 600);
+        }
+
+        private static void RunToGoal(ContraptionGame game)
+        {
+            var flow = game.Flow;
+            Tap(game, FlowKey.ToggleRun);
+            flow.Key(flow.TimeOf(flow.Tick) + 0.001, FlowKey.Right, true, 90);
+            for (var i = 0; i < 3000 && !flow.GoalPending; i++) { flow.StepOneTick(); }
+            flow.Key(flow.TimeOf(flow.Tick) + 0.001, FlowKey.Right, false, 90);
+            Assert.That(flow.GoalPending, Is.True);
+        }
+
+        private static bool Has(string text, string part) => text.Contains(part, StringComparison.Ordinal);
+
+        private static IEnumerator Load()
+        {
+            yield return SceneManager.LoadSceneAsync("Contraption");
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            yield return WaitFor(() => game.Hud != null);
+            Assert.That(game.Hud, Is.Not.Null);
+        }
+
+        /// <summary>台本の時計から実時間の入力に戻す。</summary>
+        private static IEnumerator Live(ContraptionGame game)
+        {
+            game.Flow.Start(InputState.currentTime);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            yield return null;
+        }
+
+        private static IEnumerator Settle(ContraptionGame game)
+        {
+            game.Render();
+            yield return null;
+            yield return null;
+        }
+
+        private static IEnumerator Ticks(ContraptionFlow flow, int count)
+        {
+            var until = flow.Tick + count;
+            yield return WaitFor(() => flow.Tick >= until);
+            Assert.That(flow.Tick, Is.GreaterThanOrEqualTo(until));
+        }
+
+        /// <summary>連打とみなされない間を空ける（実時間）。</summary>
+        private static IEnumerator Quiet(ContraptionFlow flow) => Ticks(flow, ContraptionFlow.GuardTicks + 3);
+
+        private static void Tap(ContraptionGame game, FlowKey key)
+        {
+            var flow = game.Flow;
+            var time = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(time, key, true, (int)key + 1);
+            flow.Key(time, key, false, (int)key + 1);
+            flow.StepOneTick();
+        }
+
+        private static IEnumerator Choose(ContraptionGame game, int item)
+        {
+            var flow = game.Flow;
+            for (var i = 0; i <= ContraptionFlow.GuardTicks; i++) { flow.StepOneTick(); }
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, item);
+            flow.StepOneTick();
+            for (var i = 0; i <= ContraptionFlow.GuardTicks; i++) { flow.StepOneTick(); }
+            yield return Settle(game);
+        }
+
+        private static IEnumerator Click(Mouse mouse, Vector2 position, MouseButton button = MouseButton.Left)
+        {
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position }.WithButton(button));
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            yield return null;
+        }
+
+        private static VisualElement Root(ContraptionGame game) => game.Hud.Items.panel.visualTree;
+
+        private static List<Button> Buttons(ContraptionGame game) => game.Hud.Items.Query<Button>().ToList();
+
+        private static string Text(ContraptionGame game, string name) => Root(game).Q<Label>(name).text;
+
+        private static bool OnScreen(ContraptionGame game, Rect bound)
+        {
+            var screen = Root(game).worldBound;
+            return bound.height > 10 && bound.xMin >= screen.xMin && bound.xMax <= screen.xMax &&
+                bound.yMin >= screen.yMin && bound.yMax <= screen.yMax;
+        }
+
+        private static void AssertOnScreen(ContraptionGame game)
+        {
+            // バッチ実行の画面は 4:3 で縦に長いので、基準の 16:9（1280 × 720）の高さにも収まることを見る
+            var card = game.Hud.Items.parent.worldBound;
+            Assert.That(OnScreen(game, card), Is.True, $"{game.Flow.Screen} 札 {card}");
+            AssertAllText(game, Text(game, "title"));
+            Assert.That(card.height, Is.LessThanOrEqualTo(720f), $"{game.Flow.Screen} 16:9 の高さに収まる");
+            var bottom = float.MinValue;
+            foreach (var button in Buttons(game))
+            {
+                var bound = button.worldBound;
+                Assert.That(bound.height, Is.GreaterThan(24f), $"{button.text} {bound}");
+                Assert.That(bound.yMin >= bottom && bound.yMax <= card.yMax && bound.xMax <= card.xMax, Is.True, $"{button.text} {bound} / {card}");
+                bottom = bound.yMax;
+            }
+        }
+
+        /// <summary>遊ぶ画面の保存の知らせが、16:10 でも編集するマスの左に収まり、ほかの表示と重ならない。</summary>
+        private static void AssertPlayHud(ContraptionGame game)
+        {
+            var root = Root(game);
+            var message = root.Q<Label>("save-message");
+            var bound = message.worldBound;
+            Assert.That(OnScreen(game, bound), Is.True, bound.ToString());
+            Assert.That(bound.xMax, Is.LessThanOrEqualTo(216f), "マスの左端（カメラの中心から 8 m、720 の高さに 16 m、幅 1152）");
+            Assert.That(bound.yMax, Is.LessThanOrEqualTo(720f - 90f), "16:9 の高さで、下のパレットにかからない");
+            Assert.That(root.Q("challenge").worldBound.Overlaps(bound), Is.False);
+            AssertAllText(game, message.text);
+        }
+
+        /// <summary>本文の全ての行が、折り返しも含めて枠の中に描かれている。</summary>
+        private static void AssertAllText(ContraptionGame game, string text)
+        {
+            var label = Root(game).Query<Label>().ToList().Find(x => Has(x.text, text));
+            Assert.That(label, Is.Not.Null, text);
+            var need = label.MeasureTextSize(label.text, label.contentRect.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined);
+            Assert.That(label.contentRect.height + 1, Is.GreaterThanOrEqualTo(need.y), $"{label.contentRect} {need}");
+            Assert.That(need.x, Is.LessThanOrEqualTo(label.contentRect.width + 1), $"{label.contentRect} {need}");
+        }
+
+        private static IEnumerator WaitFor(Func<bool> condition)
+        {
+            var deadline = Time.realtimeSinceStartup + 5;
+            while (!condition() && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+        }
+    }
+}
