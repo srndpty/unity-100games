@@ -72,7 +72,7 @@ namespace Game.Unity.Tests
 
             ContraptionGame.SetStoreForTests(null);
             yield return Load();
-            Assert.That(Object.FindAnyObjectByType<ContraptionGame>().Store, Is.TypeOf<MemorySaveStore>());
+            Assert.That(Object.FindAnyObjectByType<ContraptionGame>().FirstStore, Is.TypeOf<MemorySaveStore>());
         }
 
         /// <summary>実ファイルをロックしたまま始め、解けた後に、確かめてから上書きする。操作は実際のキーで行う。</summary>

@@ -49,7 +49,9 @@ $required = @(
     "Editor/$assembly.Editor.asmdef",
     "Tests/$assembly.Tests.asmdef",
     'Tests/UnitySupportTests.cs',
+    'Tests/SaveIsolationTests.cs',
     'Runtime/AudioPolicy.cs',
+    'Runtime/SaveIsolation.cs',
     'Runtime/WindowsQuitWorkaround.cs',
     'Runtime/AlwaysLinkAssembly.cs',
     'Editor/CsprojNullableSync.cs'

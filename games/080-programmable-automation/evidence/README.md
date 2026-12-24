@@ -1,7 +1,7 @@
 # 080. プログラマブル自動化（シンクロ工房） 動作証跡
 
 - 公開中の画像世代: [`captures/022eeb5f9a764cb9/`](captures/022eeb5f9a764cb9/)
-- 撮影記録: [`runs/20261209T182833Z-18bd2046/manifest.json`](runs/20261209T182833Z-18bd2046/manifest.json)
+- 撮影記録: [`runs/20261224T094906Z-1cb928f8/manifest.json`](runs/20261224T094906Z-1cb928f8/manifest.json)
 - 形式: JPEG（品質 85）、同一ビルド 2 回撮影で画像世代・全 9 枚の SHA-256 一致を確認済み。
 
 | # | 場面 | 画像 |

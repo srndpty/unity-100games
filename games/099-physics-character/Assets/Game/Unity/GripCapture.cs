@@ -13,6 +13,7 @@ namespace Game.Unity
         public async Awaitable RunAsync(CaptureContext capture)
         {
             var game = GetComponent<GripGame>();
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
             capture.Record("tickRate", "60 Hz");
             capture.Record(
                 "sections",

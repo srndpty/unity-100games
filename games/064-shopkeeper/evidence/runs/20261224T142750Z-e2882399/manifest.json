@@ -2,13 +2,17 @@
     "Product": "KoganeShop",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "658a9caa8a624f4191a94500f86e65c1",
+    "BuildGuid": "2bcd8744db334dc1a56e5350c4bcbb8b",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-23T06:18:08.4864901Z",
+    "CapturedAtUtc": "2026-12-24T14:27:49.2183519Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "pilot",

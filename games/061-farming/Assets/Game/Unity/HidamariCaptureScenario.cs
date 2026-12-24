@@ -9,7 +9,7 @@ namespace Game.Unity
 {
     /// <summary>
     /// <c>dev capture 061</c> の撮影台本。シードは <see cref="EvidenceCapture.Seed"/> に固定し、人物は操縦役（<see cref="Autopilot"/>）がキーの意図で動かす。
-    /// 実時間では進めず Tick で進めるので、毎回同じ画像になる。保存領域は撮影ごとの一時領域（<see cref="HidamariGame.DefaultStore"/>）。
+    /// 実時間では進めず Tick で進めるので、毎回同じ画像になる。保存領域は撮影ごとの一時フォルダ（<see cref="IsolatedSaveFolder"/>）。
     /// タイトル・遊び方・1 日目の手順・種屋・植えた畑・夜の報告・実った畑・一時停止・結果を撮る。
     /// </summary>
     public sealed class HidamariCaptureScenario : MonoBehaviour, ICaptureScenario
@@ -21,6 +21,7 @@ namespace Game.Unity
             if (capture == null) { throw new ArgumentNullException(nameof(capture)); }
             var game = FindAnyObjectByType<HidamariGame>();
             if (game == null) { throw new InvalidOperationException("HidamariGame がありません。"); }
+            SaveIsolation.VerifyCapture(capture, HidamariGame.IsIsolated(game.FirstStore));
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
             game.Reinitialize(EvidenceCapture.Seed);
             var flow = game.Flow;

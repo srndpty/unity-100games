@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using Game.App;
 using Game.Core;
@@ -50,6 +49,9 @@ namespace Game.Unity
 
         public ISaveStore Store { get; private set; } = null!;
 
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
         public KoganeHud? Hud => _hud;
 
         public KoganeStage Stage => _stage!;
@@ -64,16 +66,18 @@ namespace Game.Unity
             _storeOverride = store;
         }
 
-        /// <summary>既定の保存領域。ふだんは persistentDataPath、バッチ実行・撮影中は通常プレイのセーブを汚さないよう、プロセスごとの一時領域を使う。</summary>
-        public static FileSaveStore DefaultStore()
-        {
-            if (EvidenceCapture.IsRunning || Application.isBatchMode)
-            {
-                var dir = Path.Combine(Application.temporaryCachePath, "kogane_isolated_" + Process.GetCurrentProcess().Id);
-                return new FileSaveStore(Path.Combine(dir, SaveFileName), ShopSaveCodec.MaxFileBytes);
-            }
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides() => SetOverridesForTests(null, null, null);
 
-            return new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), ShopSaveCodec.MaxFileBytes);
+        /// <summary>
+        /// 最初の保存先。ふだんは persistentDataPath。通常プレイのセーブを汚さないよう、撮影中はメモリ、バッチ実行は一時フォルダを使い、終了時に消す。
+        /// </summary>
+        public static ISaveStore CreateStore(bool isolated)
+        {
+            if (isolated && EvidenceCapture.IsRunning) { return new MemorySaveStore(); }
+            var folder = isolated ? IsolatedSaveFolder.Current : Application.persistentDataPath;
+            return new FileSaveStore(Path.Combine(folder, SaveFileName), ShopSaveCodec.MaxFileBytes);
         }
 
         /// <summary>最初のシードと保存領域を差し替えて Flow を作り直す（撮影・テスト）。</summary>
@@ -99,7 +103,7 @@ namespace Game.Unity
             if (stageError != null) { throw new InvalidOperationException("Stage が合いません：" + stageError); }
 
             // 撮影中は固定のシードとメモリ上のセーブ（遊んでいるセーブに触れない）。ふだんは起動時の値から試合ごとに進める（010）。
-            Store = _storeOverride ?? (EvidenceCapture.IsRunning ? new MemorySaveStore() : DefaultStore());
+            Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
             var seed = EvidenceCapture.IsRunning ? EvidenceCapture.Seed : _seedOverride ?? Environment.TickCount;
             Flow = CreateFlow(seed);
 

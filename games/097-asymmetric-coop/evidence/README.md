@@ -1,12 +1,12 @@
 # 097 オンライン協力パズルの検証記録
 
-Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回（`20261222T100039Z-36a9c0ab` と公開中の `20261222T100053Z-cb00b47a`）撮影し、11 枚の SHA-256 がすべて一致した。11 枚は互いに異なる。
+Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回（`20261224T095625Z-54f3a3d6` と公開中の `20261224T095631Z-fa187d96`）撮影し、11 枚の SHA-256 がすべて一致した。11 枚は互いに異なる。
 
-保存処理を `TallySave<int>` へ移した後の撮影で、始めの 7 枚は移行前（画像世代 `8d3e0135441f12d6`）と SHA-256 が一致する。
+保存処理を `TallySave<int>` へ移した後の撮影で、始めの 7 枚は移行前（画像世代 `8d3e0135441f12d6`）と SHA-256 が一致する。つくりなおしとクリックの修正（B-4.3d-1）の後も、11 枚とも変わらない。
 
 - [公開中の画像世代と撮影記録](current.json)
-- [撮影マニフェスト](runs/20261222T100053Z-cb00b47a/manifest.json)
-- ビルド GUID は `5a3291020f9f497586a090c816cb4380`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
+- [撮影マニフェスト](runs/20261224T095631Z-fa187d96/manifest.json)
+- ビルド GUID は `193e58b187994f348c276cca9b9e6d70`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
 
 ## 画面
 
@@ -26,7 +26,7 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 
 ## 自動検証
 
-`dev lint 097`・`dev check 097` 通過。.NET は Core 11/11・App 93/93、Unity は EditMode 345 件成功・1 件スキップ（共通パッケージの明示実行テスト）・PlayMode 41/41。
+`dev lint 097`・`dev check 097` 通過。.NET は Core 11/11・App 140/140、Unity は EditMode 443 件成功（ほかに、共通パッケージの明示実行テスト 2 件）・PlayMode 46/46。
 
 | 確認項目 | テスト |
 |---|---|
@@ -39,6 +39,8 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 | 連続した失敗・復旧・つくりなおし | `SaveRetryTests`・`RemakeTests`・`SaveContractTests`。60 シードの乱択で、失敗・復旧・破損・消失・つくりなおし・画面の行き来を混ぜ、素朴に数えた回数とファイルの中身を照合 |
 | 決定の持ち越し | `MashingConfirmAfterASuccessfulRetryDoesNothingElse`、`HoldingConfirmRetriesOnce`、`SecondInputInTheSameFrameIsDropped`、`HeldOrMashedConfirmNeverPassesTheQuestion`。PlayMode の `RetryItemStaysInPlaceAfterSuccess`・`RepeatedClicksNeverPassTheRemakeQuestion` で項目の位置も確認（クリックは見えている項目の位置から Flow に送る）。`PointerClicksOnTheFinishedItemDoNothingElse`・`PointerClicksNeverPassTheRemakeQuestion` は UI Toolkit のポインタイベントから Button、進行役、Flow までを通す |
 | 未保存がないまま読めなくなったときの復旧 | `SaveReloadTests`、`LockedFileIsReadFromTheTitleWithoutAnyClear`（実ファイル。通常・BOM 付き・追加項目付きのどれも、読み直しの前後でバイト列が一致し、書き込みも削除も 0 回） |
+| つくりなおしの確認中に戻った記録 | `RestoredRemakeTests`。未保存がなければ、通常・BOM 付き・追加項目付きの実ファイルが 1 バイトも変わらない。読むたびに違う結果でも、確認の後の 1 回の読み直しだけで決める |
+| 描き直す前のボタン | `ButtonsDrawnBeforeAnOperationNeverWork`、PlayMode の `LateClickOnAnOldButtonDoesNothing`。項目の意味が変わった後は、古いボタンのどれを押しても効かない |
 | 保存形式と大きさ | `SaveFileTests`。移行前のコードが書いた文字列と 1 文字も違わず、上限 1 バイト超・BOM・最大の文字数を実ファイルで確認 |
 | 保存先の隔離 | `FirstReadUsesTheIsolatedStore`。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る |
 | 実ファイルのロック | `LockedFileIsMergedAfterTheLockIsReleased`、`HeldEnterRetriesALockedFileOnce`（失敗の注入ではなく、専用の一時フォルダのファイルを開いたままにする） |

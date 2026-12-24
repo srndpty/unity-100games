@@ -2,13 +2,17 @@
     "Product": "HidamariFarm",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "80cd6eb320184d03bae598ecef527833",
+    "BuildGuid": "67a51d41fc5843c1a28b8105a28e5c68",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-22T22:58:14.0682496Z",
+    "CapturedAtUtc": "2026-12-24T14:27:00.7494804Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "pilot",

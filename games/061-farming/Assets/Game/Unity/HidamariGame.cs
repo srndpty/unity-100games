@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using Game.App;
 using Game.Core;
@@ -56,6 +55,9 @@ namespace Game.Unity
 
         public ISaveStore Store { get; private set; } = null!;
 
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
         /// <summary>PlayMode テスト用：シーンを読み直しても同じ最初のシード・設定・保存領域を使う。</summary>
         public static void SetOverridesForTests(int? firstSeed, HidamariSettings? settings, ISaveStore? store)
         {
@@ -64,18 +66,27 @@ namespace Game.Unity
             _storeOverride = store;
         }
 
-        /// <summary>
-        /// 既定の保存領域。ふだんは persistentDataPath、バッチ実行・撮影中は通常プレイのセーブを汚さないよう、プロセスごとの一時領域を使う。
-        /// </summary>
-        public static FileSaveStore DefaultStore()
-        {
-            if (EvidenceCapture.IsRunning || Application.isBatchMode)
-            {
-                var dir = Path.Combine(Application.temporaryCachePath, "hidamari_isolated_" + Process.GetCurrentProcess().Id);
-                return new FileSaveStore(Path.Combine(dir, SaveFileName), FarmSaveCodec.MaxFileBytes);
-            }
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides() => SetOverridesForTests(null, null, null);
 
-            return new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), FarmSaveCodec.MaxFileBytes);
+        /// <summary>
+        /// 最初の保存先。ふだんは persistentDataPath、バッチ実行・撮影中は通常プレイのセーブを汚さないよう一時フォルダを使い、終了時に消す。
+        /// </summary>
+        public static ISaveStore CreateStore(bool isolated)
+        {
+            var folder = isolated ? IsolatedSaveFolder.Current : Application.persistentDataPath;
+            return new FileSaveStore(Path.Combine(folder, SaveFileName), FarmSaveCodec.MaxFileBytes);
+        }
+
+        /// <summary>この実行の一時フォルダを使う保存先か。</summary>
+        public static bool IsIsolated(ISaveStore store) =>
+            store is FileSaveStore file && file.FilePath == Path.GetFullPath(Path.Combine(IsolatedSaveFolder.Current, SaveFileName));
+
+        /// <summary>撮影中に隔離していない保存先を選んだら、読む・書く・消す前に止める。</summary>
+        public static void RequireIsolatedCapture(ISaveStore store, bool capturing)
+        {
+            if (capturing && !IsIsolated(store)) { throw new InvalidOperationException("撮影中に、隔離していない保存先を選びました。"); }
         }
 
         /// <summary>最初のシードを差し替えて Flow を作り直す（撮影・テスト）。</summary>
@@ -99,10 +110,12 @@ namespace Game.Unity
             var stageError = _stage.Mismatch();
             if (stageError != null) { throw new InvalidOperationException("Stage が合いません：" + stageError); }
 
-            Store = _storeOverride ?? DefaultStore();
+            Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
 
-            // 撮影中は固定のシードで、前の撮影のセーブを残さない。ふだんは起動時の値から試合ごとに進める（010）。
-            if (EvidenceCapture.IsRunning) { Store.TryDelete(out _); }
+            // Flow は作るときにセーブを読むので、撮影台本の確認より先にここで確かめる。
+            RequireIsolatedCapture(Store, EvidenceCapture.IsRunning);
+
+            // 撮影中は固定のシード。ふだんは起動時の値から試合ごとに進める（010）。
             var seed = EvidenceCapture.IsRunning ? EvidenceCapture.Seed : _seedOverride ?? Environment.TickCount;
             Flow = CreateFlow(seed);
 

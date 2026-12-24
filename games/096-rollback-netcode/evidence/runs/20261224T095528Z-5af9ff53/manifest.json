@@ -1,0 +1,73 @@
+{
+    "Product": "Rally",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "392618e3704a436c8e88d7ba49bc4152",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-24T09:55:27.5981873Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
+        },
+        {
+            "Key": "tickRate",
+            "Value": "60 Hz"
+        },
+        {
+            "Key": "winScore",
+            "Value": "7"
+        },
+        {
+            "Key": "hashComparisons",
+            "Value": "861"
+        },
+        {
+            "Key": "hashMismatch",
+            "Value": "False"
+        },
+        {
+            "Key": "maxRollbackTicks",
+            "Value": "11"
+        },
+        {
+            "Key": "rollbacks",
+            "Value": "2018"
+        },
+        {
+            "Key": "predictionMisses",
+            "Value": "2018"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "00-title.jpg",
+            "Sha256": "18c692ee5b32ddab5be169f339fc5555d736088f1f44ac76ac3c5c49c4d75d75",
+            "Note": "タイトル"
+        },
+        {
+            "File": "01-howto.jpg",
+            "Sha256": "3486ed0529b45ad31abd88a5135b44667df3f68b93469b05e040ce8353476fb2",
+            "Note": "あそびかた"
+        },
+        {
+            "File": "02-rally.jpg",
+            "Sha256": "4165c3ebefaf2f4b69fbf99c2937e65f365c19a169aade1319f4efa5c4ac798d",
+            "Note": "ラリー中（ロールバック計測表示）"
+        },
+        {
+            "File": "03-midgame.jpg",
+            "Sha256": "278ef6ece792087e6c9f551dd9da54d1a5d6f045939262ad90b4f7121d9a7d2d",
+            "Note": "中盤のスコア"
+        },
+        {
+            "File": "04-result.jpg",
+            "Sha256": "99e3fddce7917393c3a3de855cfd5936a8a39e17ee28c960ee4088cc30600cfe",
+            "Note": "試合結果"
+        }
+    ]
+}

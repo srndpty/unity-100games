@@ -6,8 +6,8 @@
 |---|---|
 | `dev lint 096` / `dev check 096` | 成功 |
 | `dev test 096` | Core 16/16、App 26/26 |
-| Unity EditMode | 133/133（共通パッケージを含む） |
-| Unity PlayMode | 22/22。実シーンで操縦役の完走、キーボード、保存読み戻し、頂点カラー、音声リセットを確認 |
+| Unity EditMode | 335/335（共通パッケージを含む。ほかに手で流す 2 件） |
+| Unity PlayMode | 28/28。実シーンで操縦役の完走、キーボード、保存読み戻し、頂点カラー、音声リセット、最初の読み込みが隔離した保存先であることを確認 |
 | StandaloneWindows64 | ビルド成功。撮影モードで起動し、タイトルから結果まで進行 |
 
 ## 同期とロールバック
@@ -45,10 +45,12 @@
 
 ## 画面
 
-同じ最終ビルドで 2 回撮影し、1280×720 の JPEG 5 枚（品質 85）の SHA-256 が一致した。ビルド GUID `0c43a2e352334f6487535c34295f9148`、画像世代 `f1e009a3f9f3f706`。[撮影記録](runs/20261218T151019Z-03aa9d6c/manifest.json)
+同じ最終ビルドで 2 回撮影し、1280×720 の JPEG 5 枚（品質 85）の SHA-256 が一致した。ビルド GUID `392618e3704a436c8e88d7ba49bc4152`、画像世代 `97ee566dfcecb51c`。[撮影記録](runs/20261224T095528Z-5af9ff53/manifest.json)
 
-- [タイトル](captures/f1e009a3f9f3f706/00-title.jpg)
-- [あそびかた](captures/f1e009a3f9f3f706/01-howto.jpg)
-- [ラリー中とロールバック計測](captures/f1e009a3f9f3f706/02-rally.jpg)
-- [中盤のスコア](captures/f1e009a3f9f3f706/03-midgame.jpg)
-- [試合結果](captures/f1e009a3f9f3f706/04-result.jpg)
+前の世代 `f1e009a3f9f3f706`（2026-12-18）とは、「あそびかた」の文字の縁の数画素だけが違い、ほかの 4 枚は同じ。保存先の隔離（B-4.3d-2）の前のコードを空の保存先で撮っても今の画像と同じになるので、隔離による差ではない。旧世代がなぜ違うかは確かめていない。
+
+- [タイトル](captures/97ee566dfcecb51c/00-title.jpg)
+- [あそびかた](captures/97ee566dfcecb51c/01-howto.jpg)
+- [ラリー中とロールバック計測](captures/97ee566dfcecb51c/02-rally.jpg)
+- [中盤のスコア](captures/97ee566dfcecb51c/03-midgame.jpg)
+- [試合結果](captures/97ee566dfcecb51c/04-result.jpg)

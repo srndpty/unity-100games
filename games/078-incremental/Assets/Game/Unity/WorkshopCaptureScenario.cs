@@ -19,6 +19,7 @@ namespace Game.Unity
         {
             var game = FindAnyObjectByType<WorkshopGame>();
             if (game == null) { throw new InvalidOperationException("WorkshopGame が見つかりません。"); }
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
 
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
 

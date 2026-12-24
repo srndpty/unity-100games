@@ -488,7 +488,7 @@ namespace Game.Unity.Tests
             {
                 MadoriGame.SetOverridesForTests(_settings, null);
                 yield return LoadScene();
-                Assert.That(_game.Store, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+                Assert.That(_game.FirstStore, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
             }
 
             Assert.That(MadoriGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());

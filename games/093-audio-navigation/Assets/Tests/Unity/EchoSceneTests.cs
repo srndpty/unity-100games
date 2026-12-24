@@ -16,6 +16,13 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class EchoSceneTests
     {
+        /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
+        [SetUp]
+        public void SetUp() => EchoGame.SetStoreForTests(new MemorySaveStore());
+
+        [TearDown]
+        public void TearDown() => EchoGame.SetStoreForTests(null);
+
         [UnityTest]
         public IEnumerator PilotSolvesAllStagesInTheRealScene()
         {

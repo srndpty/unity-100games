@@ -21,6 +21,9 @@ namespace Game.Unity.Tests
         public IEnumerator SetUp()
         {
             _keyboard = new TestKeyboard();
+
+            // エディタの画面で流しても本物のセーブを読まないよう、シーンより先に決める
+            CircuitGame.UseStoreForTests(new MemorySaveStore());
             yield return SceneManager.LoadSceneAsync("Circuit", LoadSceneMode.Single);
             yield return null;
 
@@ -45,9 +48,34 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            CircuitGame.UseStoreForTests(null);
             _keyboard?.Dispose();
             _keyboard = null;
             yield return null;
+        }
+
+        /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesTheIsolatedStore()
+        {
+            var store = new MemorySaveStore { ReadFailure = "ロック中" };
+            CircuitGame.UseStoreForTests(store);
+            yield return SceneManager.LoadSceneAsync("Circuit", LoadSceneMode.Single);
+            var game = Object.FindAnyObjectByType<CircuitGame>()!;
+            Assert.That(game.FirstStore, Is.SameAs(store));
+            Assert.That(game.Flow.LoadState, Is.EqualTo(SaveLoadState.LoadFailed), "Awake の読み込みが差し替えた保存先に届く");
+            if (Application.isBatchMode)
+            {
+                CircuitGame.UseStoreForTests(null);
+                yield return SceneManager.LoadSceneAsync("Circuit", LoadSceneMode.Single);
+                game = Object.FindAnyObjectByType<CircuitGame>()!;
+                Assert.That(game.FirstStore, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+            }
+
+            Assert.That(CircuitGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var file = (FileSaveStore)CircuitGame.CreateStore(isolated: false);
+            Assert.That(file.FilePath, Is.EqualTo(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.persistentDataPath, "circuit-save.txt"))), "通常プレイは従来の場所");
         }
 
         [UnityTest]

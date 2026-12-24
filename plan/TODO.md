@@ -4,6 +4,12 @@
 
 ## 未対応
 
+### 094：`dev test 094 -Unity` が、失敗 0 件でも終了コード 1 になる
+
+- **対象：** `games/094-physics-construction/Assets/Tests/App/AfterSaveInputTests.cs` の `UnsavedClearsAllocatesNothingWhenThereIsNothingToShow`
+- **状況：** Mono は割り当てを数えられないので `Assert.Ignore` で飛ばす。そのため全体の結果が `Skipped` になり、`build/DevChecks.ps1` が成功と認めない（PR #126 から。B-4.3d-2 の検証で見つけた）。
+- **対応：** B-4.3d とは別に直す。.NET だけで流すテストにするか、飛ばしたテストを成功と認めるかを決める。
+
 ### 048：発光する素材の `_EMISSION` が保存されていない
 
 - **対象：** `games/048-escape-room/Assets/Game/Unity/Art/*.mat`（`EscapeArtGenerator` が作る Lit の素材）

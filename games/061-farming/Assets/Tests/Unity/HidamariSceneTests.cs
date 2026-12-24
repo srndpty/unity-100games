@@ -616,10 +616,15 @@ namespace Game.Unity.Tests
             }
 
             yield return LoadScene();
-            var path = ((FileSaveStore)_game.Store).FilePath;
+            var path = ((FileSaveStore)_game.FirstStore).FilePath;
             StringAssert.StartsWith(System.IO.Path.GetFullPath(Application.temporaryCachePath), path);
             Assert.That(path, Does.Not.StartWith(System.IO.Path.GetFullPath(Application.persistentDataPath)));
             _game.Store.TryDelete(out _);
+
+            // 撮影の始めの確認が使う判定：一時フォルダの保存先だけを隔離とみなす
+            Assert.That(HidamariGame.IsIsolated(_game.FirstStore), Is.True);
+            Assert.That(HidamariGame.IsIsolated(HidamariGame.CreateStore(isolated: false)), Is.False);
+            Assert.That(HidamariGame.IsIsolated(new MemorySaveStore()), Is.False);
         }
 
         [UnityTest]
@@ -629,6 +634,58 @@ namespace Game.Unity.Tests
             yield return Press(Key.Enter);
             yield return null;
             Assert.That(_quits, Is.EqualTo(1));
+        }
+
+        /// <summary>隔離した保存先は、シーンを読み直しても同じ場所。前の実行が残したフォルダは使わず、消しもしない。</summary>
+        [UnityTest]
+        public IEnumerator IsolatedFolderIsStableAcrossReloadsAndOwnedByThisRun()
+        {
+            if (!Application.isBatchMode) { Assert.Ignore("GUI のエディタでは本物の保存先になるので、読み込まない"); }
+            HidamariGame.SetOverridesForTests(3, _settings, null);
+            yield return LoadScene();
+            var first = ((FileSaveStore)_game.FirstStore).FilePath;
+            Assert.That(_game.Store.TryWrite("前のシーンの記録", out _), Is.True);
+            yield return LoadScene();
+            Assert.That(((FileSaveStore)_game.FirstStore).FilePath, Is.EqualTo(first));
+            _game.Store.TryRead(out var text, out _);
+            Assert.That(text, Is.EqualTo("前のシーンの記録"));
+            Assert.That(_game.Store.TryDelete(out _), Is.True);
+            StringAssert.IsMatch("^hidamari_isolated_[0-9a-f]{32}$", System.IO.Path.GetFileName(IsolatedSaveFolder.Current));
+        }
+
+        /// <summary>片付けの失敗（使用中・権限）は場所と理由を警告に残して続け、想定外の例外は隠さない。</summary>
+        [Test]
+        public void IsolatedFolderDeleteFailuresAreReportedAndUnexpectedOnesAreNotHidden()
+        {
+            var folder = System.IO.Path.Combine(Application.temporaryCachePath, "delete_test_" + System.Guid.NewGuid().ToString("N"));
+            void Delete() => IsolatedSaveFolder.Delete(folder, path => System.IO.Directory.Delete(path, true));
+            Assert.DoesNotThrow(Delete, "一度も保存していない");
+            LogAssert.NoUnexpectedReceived();
+
+            System.IO.Directory.CreateDirectory(folder);
+            var file = System.IO.Path.Combine(folder, "save.txt");
+            using (new System.IO.FileStream(file, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None))
+            {
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(System.IO.Path.GetFileName(folder) + ".*IOException"));
+                Assert.DoesNotThrow(Delete);
+            }
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex(System.IO.Path.GetFileName(folder) + ".*UnauthorizedAccessException 権限"));
+            Assert.DoesNotThrow(() => IsolatedSaveFolder.Delete(folder, _ => throw new System.UnauthorizedAccessException("権限")));
+            Assert.Throws<System.InvalidOperationException>(() => IsolatedSaveFolder.Delete(folder, _ => throw new System.InvalidOperationException()));
+
+            Delete();
+            Assert.That(System.IO.Directory.Exists(folder), Is.False);
+        }
+
+        /// <summary>撮影中に隔離が破れていたら、保存先に一度も触れずに止める。</summary>
+        [Test]
+        public void CaptureStopsBeforeTouchingAStoreThatIsNotIsolated()
+        {
+            var normal = HidamariGame.CreateStore(isolated: false);
+            Assert.Throws<System.InvalidOperationException>(() => HidamariGame.RequireIsolatedCapture(normal, capturing: true));
+            Assert.DoesNotThrow(() => HidamariGame.RequireIsolatedCapture(normal, capturing: false));
+            Assert.DoesNotThrow(() => HidamariGame.RequireIsolatedCapture(HidamariGame.CreateStore(isolated: true), capturing: true));
         }
     }
 }

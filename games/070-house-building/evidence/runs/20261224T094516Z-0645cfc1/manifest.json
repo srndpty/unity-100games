@@ -2,13 +2,17 @@
     "Product": "MadoriKobo",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "7a19157894d740598de520c20d9f9357",
+    "BuildGuid": "fdcf40a6becd445b8357da6a7f34b34c",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-22T18:04:19.9029161Z",
+    "CapturedAtUtc": "2026-12-24T09:45:14.5627687Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "pilot",

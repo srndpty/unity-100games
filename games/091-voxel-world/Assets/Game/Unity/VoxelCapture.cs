@@ -17,6 +17,7 @@ namespace Game.Unity
         public async Awaitable RunAsync(CaptureContext capture)
         {
             var game = GetComponent<VoxelGame>();
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
             capture.Record("tickRate", "60 Hz");
             capture.Record("world", $"{VoxelWorld.SizeX}x{VoxelWorld.SizeY}x{VoxelWorld.SizeZ}");
             capture.Record("chunks", VoxelWorld.ChunkCount.ToString(CultureInfo.InvariantCulture));

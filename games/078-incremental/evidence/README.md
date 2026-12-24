@@ -1,9 +1,9 @@
 # 078. 放置インクリメンタル（ぜんまい工房） 動作証跡
 
 - 公開ポインタ：[current.json](current.json)
-- 撮影記録（manifest）：[manifest.json](runs/20261222T193901Z-5d10ed36/manifest.json)
+- 撮影記録（manifest）：[manifest.json](runs/20261224T094623Z-713b2bde/manifest.json)
 - 画像世代：`d1023416d75450b3`（同一ビルドで 2 回撮影し、全 15 枚の SHA-256 が一致。01〜09 は、保存を `SnapshotSave<T>` に移す前の画像とも同じ）
-- Build GUID：`b2795e04a3cc4a35ab5dfd6944d545bc`
+- Build GUID：`7ddb4386f68f4d3cb203bc6c755270bf`
 - 保存形式：JPEG（品質 85）
 
 ## スクリーンショット一覧

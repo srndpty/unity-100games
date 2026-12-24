@@ -145,7 +145,7 @@ namespace Game.App.Tests
             {
                 var mode = peer.Mode;
                 Tap(peer, FlowKey.Back);
-                peer.MenuClick(peer.TimeOf(peer.Tick) + 0.001, 1);
+                peer.MenuClick(peer.TimeOf(peer.Tick) + 0.001, peer.MenuVersion, 1);
                 peer.StepOneTick();
                 StartNetwork(peer, mode);
             }
@@ -171,7 +171,7 @@ namespace Game.App.Tests
 
         private static void StartNetwork(CoopFlow flow, MatchMode mode)
         {
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, (int)mode);
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, (int)mode);
             flow.StepOneTick();
         }
 
@@ -229,7 +229,7 @@ namespace Game.App.Tests
             flow.Key(0.001, FlowKey.Down, true);
             flow.Key(0.4, FlowKey.Down, false);
             flow.Key(0.5, FlowKey.Confirm, true);
-            flow.MenuClick(0.6, 3);
+            flow.MenuClick(0.6, flow.MenuVersion, 3);
             flow.Advance(1);
 
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
@@ -247,7 +247,7 @@ namespace Game.App.Tests
             var flow = NewFlow();
             var first = new CoopSession(flow.Config, 2027).ViewFor(Role.Librarian).SymbolOrder[0];
             var key = (FlowKey)((int)FlowKey.Button1 + first);
-            flow.MenuClick(0.001, (int)MatchMode.VirtualOperator);
+            flow.MenuClick(0.001, flow.MenuVersion, (int)MatchMode.VirtualOperator);
             flow.Key(0.002, key, true);
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
@@ -274,7 +274,7 @@ namespace Game.App.Tests
             Assert.That(NewFlow(store).Clears, Is.Zero);
 
             store.WriteFailure = null;
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 2);
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, 2);
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(flow.Notice, Is.Null);
@@ -332,7 +332,7 @@ namespace Game.App.Tests
 
         private static void RetrySave(CoopFlow flow)
         {
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 2);
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, 2);
             flow.StepOneTick();
         }
 

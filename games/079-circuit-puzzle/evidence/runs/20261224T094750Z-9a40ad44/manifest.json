@@ -2,13 +2,17 @@
     "Product": "Tiny16Circuit",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "66d77795fae146599f368506c52dd895",
+    "BuildGuid": "3fd91c1df3464b70b20b0f67e4250ee6",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-09T10:49:29.4263866Z",
+    "CapturedAtUtc": "2026-12-24T09:47:49.1942684Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "seed",
