@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using Game.Core;
 using SaveText;
 
@@ -13,6 +14,27 @@ namespace Game.App
         Paused,
         StageClear,
         Result,
+
+        /// <summary>失う物を示して確かめる。何を確かめているかは <see cref="EchoFlow.Confirming"/>。</summary>
+        Confirm,
+    }
+
+    /// <summary>確認の画面で確かめていること。</summary>
+    public enum ConfirmKind
+    {
+        None,
+
+        /// <summary>タイトルから新しい探索を始めると、後の保存で今のセーブを失う。</summary>
+        NewRun,
+
+        /// <summary>手動の保存で、今の探索のものではないセーブを置き換える。</summary>
+        Overwrite,
+
+        /// <summary>保存できていない探索を捨ててタイトルへ戻る。</summary>
+        Leave,
+
+        /// <summary>保存できていない探索を捨てて、結果の画面から新しい探索を始める。</summary>
+        Restart,
     }
 
     public enum FlowKey
@@ -67,11 +89,19 @@ namespace Game.App
         public EchoReturn Echo { get; }
     }
 
+    /// <remarks>
+    /// 既存のセーブの保護は <see cref="SnapshotSave{T}"/> に任せ、保存領域を直接読み書きしない。
+    /// 自分のセーブを読み直すのは、今の探索を持っていないタイトルだけ。結果の画面は保存も読み直しもせずに次へ進むので、
+    /// 091・092 のような「保存したはずのセーブが入れ替わっていた」ときの作品側の守りは要らない。
+    /// </remarks>
     public sealed class EchoFlow
     {
+        /// <summary>確認の開閉・保存のやり直し・読み直しの直後に、決定を受け付けない Tick。</summary>
+        public const int GuardTicks = 30;
+
         private readonly EchoConfig _config;
         private readonly FlowSettings _settings;
-        private readonly ISaveStore _store;
+        private readonly SnapshotSave<EchoRun> _save;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
         private readonly List<PingRecord> _pingsForSound = new();
@@ -88,6 +118,23 @@ namespace Game.App
         private int _menuRepeatTick;
         private int _stageClearWait = -1;
         private int _lastCollisions;
+        private int _guardTicks;
+
+        /// <summary>この Tick に問をクリアした。Tick の終わりに 1 回だけ自動保存する。</summary>
+        private bool _autoSaveDue;
+
+        /// <summary>失っても困らない所（始めた・続けた時点か、最後に保存できた時点）。</summary>
+        private long _keptTick;
+        private int _keptStage;
+
+        private FlowScreen _confirmFrom;
+        private int _confirmRow;
+        private string _confirmYes = string.Empty;
+        private bool _titleAfterSave;
+        private OverwriteTicket? _ticket;
+
+        /// <summary>新規開始の確認で見せた、失うセーブの中身。確認を開いている間だけ持つ。</summary>
+        private string? _target;
 
         public EchoFlow(EchoConfig config, FlowSettings settings, ISaveStore store, int firstSeed)
         {
@@ -95,9 +142,9 @@ namespace Game.App
             settings.Validate();
             _config = config.Copy();
             _settings = settings.Copy();
-            _store = store ?? throw new ArgumentNullException(nameof(store));
             _nextSeed = firstSeed;
-            HasSave = store.TryRead(out _, out _) == SaveReadStatus.Loaded;
+            _save = new SnapshotSave<EchoRun>(store ?? throw new ArgumentNullException(nameof(store)), Decode);
+            AnnounceSave();
         }
 
         public FlowScreen Screen { get; private set; } = FlowScreen.Title;
@@ -106,9 +153,45 @@ namespace Game.App
 
         public EchoRun? Run { get; private set; }
 
-        public bool HasSave { get; private set; }
+        /// <summary>画面が変わるか、同じ画面の項目が変わるたびに増える。</summary>
+        public int ScreenVersion => _screenVersion;
+
+        /// <summary>復号まで通ったセーブがある（「つづきから」を出せる）。</summary>
+        public bool HasSave => _save.Existing == ExistingSave.Valid;
+
+        /// <summary>既存のセーブについて、最後に読んで分かったこと。</summary>
+        public ExistingSave Existing => _save.Existing;
+
+        /// <summary>無い・読めないと見ていたのに、後から読めたセーブがある。続けるか、置き換えを確かめて書けるまで守る。</summary>
+        public bool FoundSave => _save.Found;
+
+        /// <summary>今の探索を保存できていない（失敗したか、既存のセーブを守るために保留している）。保存できるまで残る。</summary>
+        public bool SaveFailed { get; private set; }
+
+        /// <summary>保存・読み込みについての知らせ。遊びの案内（<see cref="Notice"/>）では消えない。</summary>
+        public string SaveMessage { get; private set; } = string.Empty;
+
+        /// <summary>
+        /// 今の探索を捨てると失う、保存の対象の変化があるか。探索を変えるのは <see cref="EchoRun.Step"/> だけで、必ず Tick が進む。
+        /// 音の再生・視点の入力待ち・補助表示は保存の対象ではないので、ここにも入らない。
+        /// </summary>
+        public bool HasUnsaved => Run != null && Run.Tick != _keptTick;
+
+        /// <summary>保存できていない問のクリア（例：第 1〜2 問）。なければ空。</summary>
+        public string UnsavedClears => Run == null ? string.Empty : Texts.Clears(_keptStage, Run.Stage);
+
+        public ConfirmKind Confirming { get; private set; }
+
+        /// <summary>確認の画面の本文。</summary>
+        public string ConfirmMessage { get; private set; } = string.Empty;
 
         public string? Notice { get; private set; }
+
+        /// <summary><see cref="Notice"/> のうち、保存の結果として最後に出したもの。</summary>
+        private string? _saveNotice;
+
+        /// <summary>読めていて、<see cref="SnapshotSave{T}"/> が確かめずに上書きする状態。ほかの状態は、無いときを除いて向こうが守る。</summary>
+        private bool ReadsAsOwn => _save.Existing == ExistingSave.Valid && !_save.Found;
 
         /// <summary>補助表示（方向と距離）。既定はオフ。</summary>
         public bool Assist { get; private set; }
@@ -126,7 +209,10 @@ namespace Game.App
         /// <summary>受け付けた反響ピンの記録（試合ごとに 0 から）。操縦役が返りの音を「聞く」ために読む。</summary>
         public IReadOnlyList<PingRecord> PingLog => _pingLog;
 
-        /// <summary>問をクリアしたときの自動保存の成功数・失敗数（試合ごとに 0 から）。</summary>
+        /// <summary>
+        /// 問をクリアしたときの自動保存の成功数・失敗数（試合ごとに 0 から）。1 回のクリアでどちらかが 1 だけ増える。
+        /// 失敗には、既存のセーブを守るための保留と、保存領域の例外を含む。手動の保存とやり直しは数えない。
+        /// </summary>
         public int AutoSaves { get; private set; }
 
         public int AutoSaveFailures { get; private set; }
@@ -135,11 +221,12 @@ namespace Game.App
 
         public string[] CurrentItems => Screen switch
         {
-            FlowScreen.Title => Texts.TitleItems(HasSave),
+            FlowScreen.Title => Texts.TitleItems(_save.Existing),
             FlowScreen.HowTo => Texts.HowToItems,
-            FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.StageClear => Texts.StageClearItems,
-            FlowScreen.Result => Texts.ResultItems,
+            FlowScreen.Paused => Texts.PauseItems(SaveFailed),
+            FlowScreen.StageClear => Texts.StageClearItems(SaveFailed),
+            FlowScreen.Result => Texts.ResultItems(SaveFailed),
+            FlowScreen.Confirm => Texts.ConfirmItems(_confirmYes),
             _ => Array.Empty<string>(),
         };
 
@@ -180,14 +267,15 @@ namespace Game.App
             SortQueue();
         }
 
-        public void MenuClick(double time, int index)
+        /// <summary>項目のクリック。押した時に描かれていた画面の版を渡す。当てる時に変わっていたら捨てる。</summary>
+        public void MenuClick(double time, int screenVersion, int index)
         {
             _queue.Add(new Input
             {
                 Time = time,
                 Kind = InputKind.MenuClick,
                 X = index,
-                Version = _screenVersion,
+                Version = screenVersion,
                 Seq = _inputSeq++,
             });
             SortQueue();
@@ -237,13 +325,48 @@ namespace Game.App
                 due = _settings.MaxTicksPerFrame;
             }
 
-            for (var i = 0; i < due; i++)
+            StepTicks(due);
+        }
+
+        /// <summary>
+        /// 自動保存の例外だけは、このフレームの残りの Tick を進めてから伝える。Tick は終わっているので続けられ、
+        /// 残りを次のフレームへ回すと、処理落ちの上限を超えて、その区間の時計と入力を飛ばしうる。
+        /// ほかの例外は Tick の途中で起きるので、続けずにその場で伝える。
+        /// </summary>
+        private void StepTicks(long count)
+        {
+            ExceptionDispatchInfo? autoSave = null;
+            for (var i = 0L; i < count; i++)
             {
-                StepOneTick();
+                try
+                {
+                    StepWithoutAutoSave();
+                }
+                catch (Exception later) when (autoSave != null)
+                {
+                    throw new AggregateException(autoSave.SourceException, later);
+                }
+
+                try
+                {
+                    AutoSave();
+                }
+                catch (Exception error)
+                {
+                    autoSave ??= ExceptionDispatchInfo.Capture(error);
+                }
             }
+
+            autoSave?.Throw();
         }
 
         public void StepOneTick()
+        {
+            StepWithoutAutoSave();
+            AutoSave();
+        }
+
+        private void StepWithoutAutoSave()
         {
             var tickEnd = TimeOf(_tick + 1);
             var ping = false;
@@ -278,6 +401,11 @@ namespace Game.App
             else if (Screen != FlowScreen.Play)
             {
                 MenuRepeat();
+            }
+
+            if (_guardTicks > 0)
+            {
+                _guardTicks--;
             }
 
             _tick++;
@@ -329,15 +457,7 @@ namespace Game.App
             if (run.JustClearedStage)
             {
                 _events.Add(FlowEvent.StageClear);
-                if (SaveNow())
-                {
-                    AutoSaves++;
-                }
-                else
-                {
-                    AutoSaveFailures++;
-                }
-
+                _autoSaveDue = true;
                 _stageClearWait = Math.Max(1, _settings.StageClearDelayTicks);
             }
         }
@@ -369,24 +489,62 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 自動の保存。確かめずに書けるときだけ書き、書けなければ探索を持ったまま知らせる（確認の画面は開かない）。
+        /// 確認の画面では、答えを待っている相手と探索を変えないように、読み書きも知らせもせず false を返す。
+        /// </summary>
         public bool SaveNow()
         {
-            if (Run == null)
+            if (Run == null || Screen == FlowScreen.Confirm)
             {
                 return false;
             }
 
-            if (!_store.TryWrite(SaveCodec.Encode(Run, _config), out var failure))
+            var failed = SaveFailed;
+            var saved = Settle(TryWrite(), failed);
+            if (Screen != FlowScreen.Play && failed != SaveFailed)
             {
-                Notice = $"保存できませんでした：{failure}";
-                _events.Add(FlowEvent.SaveFailed);
-                return false;
+                RefreshMenu();
             }
 
-            HasSave = true;
-            Notice = "保存しました。";
-            _events.Add(FlowEvent.Saved);
-            return true;
+            return saved;
+        }
+
+        /// <summary>
+        /// クリアした Tick の自動保存。入力・歩き・クリアの待ち・時計を全て終えた Tick の終わりに 1 回だけ行う。
+        /// 印は書く前に消すので、保存領域が例外を投げても、次の Tick で繰り返さず、問の進み方も変わらない。
+        /// </summary>
+        private void AutoSave()
+        {
+            if (!_autoSaveDue)
+            {
+                return;
+            }
+
+            _autoSaveDue = false;
+            var saved = false;
+            try
+            {
+                saved = SaveNow();
+            }
+            finally
+            {
+                if (saved)
+                {
+                    AutoSaves++;
+                }
+                else
+                {
+                    AutoSaveFailures++;
+                }
+            }
+        }
+
+        private bool Decode(string content, out EchoRun value, out string reason)
+        {
+            var ok = SaveCodec.TryDecode(content, _config, out var run, out reason);
+            value = run!;
+            return ok;
         }
 
         private int Axis(FlowKey positive, FlowKey negative) =>
@@ -424,7 +582,7 @@ namespace Game.App
                     return false;
                 case InputKind.MenuClick:
                     if (Screen != FlowScreen.Play && input.Version == _screenVersion &&
-                        input.X >= 0 && input.X < CurrentItems.Length)
+                        input.X >= 0 && input.X < CurrentItems.Length && !Suppressed())
                     {
                         Cursor = input.X;
                         ConfirmMenu();
@@ -451,7 +609,7 @@ namespace Game.App
                 return false;
             }
 
-            if (input.Version != _screenVersion)
+            if (input.Version != _screenVersion || (input.Key is FlowKey.Confirm or FlowKey.Back && Suppressed()))
             {
                 _stale.Add(id);
                 return false;
@@ -496,6 +654,11 @@ namespace Game.App
                         else if (Screen == FlowScreen.Paused)
                         {
                             SetScreen(FlowScreen.Play);
+                            _events.Add(FlowEvent.MenuBack);
+                        }
+                        else if (Screen == FlowScreen.Confirm)
+                        {
+                            CancelConfirm();
                             _events.Add(FlowEvent.MenuBack);
                         }
 
@@ -552,55 +715,106 @@ namespace Game.App
             switch (Screen)
             {
                 case FlowScreen.Title:
-                    var choice = CurrentItems[Cursor];
-                    if (choice == "つづきから")
-                    {
-                        LoadWorld();
-                    }
-                    else if (choice == "最初から")
-                    {
-                        NewWorld();
-                    }
-                    else
-                    {
-                        SetScreen(FlowScreen.HowTo);
-                    }
-
+                    ConfirmTitle();
                     break;
                 case FlowScreen.HowTo:
                     SetScreen(FlowScreen.Title);
                     break;
                 case FlowScreen.Paused:
-                    if (Cursor == 0)
+                    switch (Cursor)
                     {
-                        SetScreen(FlowScreen.Play);
-                    }
-                    else if (Cursor == 1)
-                    {
-                        SaveNow();
-                    }
-                    else if (SaveNow())
-                    {
-                        Run = null;
-                        SetScreen(FlowScreen.Title);
+                        case 0:
+                            SetScreen(FlowScreen.Play);
+                            break;
+                        case 1:
+                            RequestSave(titleAfter: false);
+                            break;
+                        case 2:
+                            RequestSave(titleAfter: true);
+                            break;
+                        default:
+                            RequestDiscard(ConfirmKind.Leave);
+                            break;
                     }
 
                     break;
                 case FlowScreen.StageClear:
-                    Notice = null;
-                    SetScreen(FlowScreen.Play);
-                    break;
-                case FlowScreen.Result:
                     if (Cursor == 0)
                     {
-                        NewWorld();
+                        Notice = null;
+                        SetScreen(FlowScreen.Play);
                     }
                     else
                     {
-                        Run = null;
-                        SetScreen(FlowScreen.Title);
+                        RequestSave(titleAfter: false);
                     }
 
+                    break;
+                case FlowScreen.Result:
+                    switch (Cursor)
+                    {
+                        case 0:
+                            RequestDiscard(ConfirmKind.Restart);
+                            break;
+                        case 1:
+                            RequestDiscard(ConfirmKind.Leave);
+                            break;
+                        default:
+                            RequestSave(titleAfter: false);
+                            break;
+                    }
+
+                    break;
+                case FlowScreen.Confirm:
+                    AnswerConfirm();
+                    break;
+            }
+        }
+
+        private void ConfirmTitle()
+        {
+            switch (CurrentItems[Cursor])
+            {
+                case Texts.Continue:
+                    LoadRun();
+                    break;
+                case Texts.Reread:
+                    Reread();
+                    break;
+                case Texts.NewRun:
+                    RequestNewRun();
+                    break;
+                default:
+                    SetScreen(FlowScreen.HowTo);
+                    break;
+            }
+        }
+
+        private void AnswerConfirm()
+        {
+            if (Cursor == 0)
+            {
+                CancelConfirm();
+                return;
+            }
+
+            // 先に元の画面へ戻す。保存領域が例外を投げても、相手を失った確認の画面を残さない。
+            var (kind, ticket, target, titleAfter) = (Confirming, _ticket, _target, _titleAfterSave);
+            CloseConfirm();
+            switch (kind)
+            {
+                case ConfirmKind.NewRun:
+                    StartConfirmedRun(target);
+                    break;
+                case ConfirmKind.Overwrite:
+                    Overwrite(ticket!, titleAfter);
+                    break;
+                case ConfirmKind.Restart:
+                    BeginNewRun();
+                    break;
+                default:
+                    ToTitle();
+                    Notice = Texts.LeftWithoutSaving;
                     break;
             }
         }
@@ -613,48 +827,313 @@ namespace Game.App
             AutoSaveFailures = 0;
         }
 
-        private void NewWorld()
+        // ---- 探索の始まりと終わり ----
+
+        /// <summary>
+        /// タイトルから新しい探索を始める。始めた後の保存で失うセーブ（読めて、確かめずに書けるもの）があるときだけ、始める前に確かめる。
+        /// 読めない・壊れた・後から見つけたセーブは、始めた後も <see cref="SnapshotSave{T}"/> が守る。ここでは何も書かない。
+        /// </summary>
+        private void RequestNewRun()
         {
-            ResetRecords();
-            Run = new EchoRun(_config, _nextSeed);
-            _nextSeed++;
-            _lastCollisions = 0;
-            _stageClearWait = -1;
-            Notice = null;
-            SetScreen(FlowScreen.Play);
+            ReadAgain();
+            if (ReadsAsOwn)
+            {
+                _target = _save.Content;
+                OpenConfirm(ConfirmKind.NewRun, Texts.NewRunQuestion(_save.Stored!), "始める");
+                return;
+            }
+
+            BeginNewRun();
         }
 
-        private void LoadWorld()
+        /// <summary>確かめたセーブがそのまま残っているときだけ始める。違えば始めず、答えは使い捨てる（確認を閉じた時に、続けて押した決定は止めてある）。</summary>
+        private void StartConfirmedRun(string? target)
         {
-            var status = _store.TryRead(out var content, out var failure);
-            if (status != SaveReadStatus.Loaded)
+            ReadAgain();
+            if (ReadsAsOwn && string.Equals(_save.Content, target, StringComparison.Ordinal))
             {
-                Notice = status == SaveReadStatus.Missing
-                    ? "セーブデータがありません。"
-                    : $"セーブデータを読めません：{failure}";
-                HasSave = false;
+                BeginNewRun();
                 return;
             }
 
-            if (!SaveCodec.TryDecode(content, _config, out var run, out var reason))
+            RefreshMenu();
+            Notice = Texts.NewRunStopped(_save.Existing, _save.ExistingReason);
+        }
+
+        private void BeginNewRun()
+        {
+            var run = new EchoRun(_config, _nextSeed);
+            _nextSeed++;
+            Begin(run);
+            if (_save.IsProtected)
             {
-                Notice = $"セーブデータを読めません：{reason}";
+                RejectQuietly(HeldMessage());
+            }
+        }
+
+        /// <summary>今あるセーブを読み直して続きから始める。読めなければ理由を出してタイトルに留まる。</summary>
+        private void LoadRun()
+        {
+            // 見つけたセーブは TryTake が読み直す。読めないのに TryTake を呼ぶと、中でもう一度読んで、知らせずに始めうる。
+            if ((!_save.Found && ReadAgain() != ExistingSave.Valid) || !_save.TryTake(out var run))
+            {
+                AnnounceSave();
+                Guard();
+                RefreshMenu();
+                Notice = _save.Existing == ExistingSave.Missing ? Texts.NoSave : Texts.StillUnreadable;
                 return;
             }
 
+            _events.Add(FlowEvent.Loaded);
+            Begin(run);
+            if (run.Finished)
+            {
+                // 結果の画面の先頭は「もう一度」。続けて押した決定で、確かめずに新しい探索を始めない。
+                Guard();
+            }
+        }
+
+        private void Begin(EchoRun run)
+        {
             ResetRecords();
             Run = run;
-            _lastCollisions = run!.TotalCollisions;
+            _lastCollisions = run.TotalCollisions;
             _stageClearWait = -1;
             Notice = null;
-            _events.Add(FlowEvent.Loaded);
+            KeepCurrent();
             SetScreen(run.Finished ? FlowScreen.Result : FlowScreen.Play);
         }
 
-        private void SetScreen(FlowScreen screen)
+        /// <summary>タイトルへ。今の探索は、保存したか、捨てると確かめたもの。画面を替えてから保存領域を読む。</summary>
+        private void ToTitle()
+        {
+            Run = null;
+            _stageClearWait = -1;
+            SaveFailed = false;
+            SetScreen(FlowScreen.Title);
+            ReadAgain();
+        }
+
+        /// <summary>
+        /// 既存のセーブを読み直す。今の探索のないタイトルだけで使い、分かったことを知らせる（例外で抜けたら、確かめられなかったことが残る）。
+        /// </summary>
+        private ExistingSave ReadAgain()
+        {
+            SaveMessage = Texts.ReadUnfinished;
+            _save.Reload();
+            AnnounceSave();
+            return _save.Existing;
+        }
+
+        /// <summary>タイトルで、読めない理由か、読めるようになったことを知らせる。</summary>
+        private void AnnounceSave() =>
+            SaveMessage = _save.Found ? Texts.FoundOnTitle(_save.Stored!)
+                : _save.IsProtected ? Texts.CannotRead(_save.Existing, _save.ExistingReason)
+                : string.Empty;
+
+        private void Reread()
+        {
+            Notice = null;
+            ReadAgain();
+            Guard();
+            RefreshMenu();
+            if (!HasSave)
+            {
+                Notice = Texts.StillUnreadable;
+            }
+        }
+
+        // ---- 今の探索の保存 ----
+
+        /// <summary>確かめずに書いてみる。</summary>
+        private SaveWriteResult TryWrite()
+        {
+            BeginWrite();
+            return _save.Write(SaveCodec.Encode(Run!, _config));
+        }
+
+        /// <summary>
+        /// 書く前に未保存の印を付け、前の保存の結果の案内を消す。印は書けたときだけ外すので、例外で抜けても保存できたと見せない。
+        /// 保存と関わりのない案内（音声の再初期化・補助表示）は残す。
+        /// </summary>
+        private void BeginWrite()
+        {
+            RejectQuietly(Texts.SaveUnfinished);
+            if (Notice == _saveNotice)
+            {
+                Notice = null;
+            }
+        }
+
+        /// <summary>
+        /// 手動の保存。まず確かめずに書けるか試し、壊れた・消えた・別のセーブが相手なら、置き換えてよいか確かめる。
+        /// 読めないだけのセーブには、確かめても書かない（後で読めるかもしれない）。
+        /// </summary>
+        private void RequestSave(bool titleAfter)
+        {
+            var failed = SaveFailed;
+            var result = TryWrite();
+            if (result.Status == SaveWriteStatus.Blocked && _save.AskOverwrite() is { } ticket)
+            {
+                RejectQuietly(HeldMessage());
+                _ticket = ticket;
+                _titleAfterSave = titleAfter;
+                OpenConfirm(
+                    ConfirmKind.Overwrite,
+                    Texts.OverwriteQuestion(_save.Existing, _save.ExistingReason, _save.Stored, Run!),
+                    "置き換える");
+                return;
+            }
+
+            Finish(Settle(result, failed), titleAfter, failed);
+        }
+
+        /// <summary>確かめた相手への 1 回の書き込み。相手が変わっていたら書かずに元の画面へ戻る。</summary>
+        private void Overwrite(OverwriteTicket ticket, bool titleAfter)
+        {
+            BeginWrite();
+            var result = _save.WriteConfirmed(ticket, SaveCodec.Encode(Run!, _config));
+            var changed = result.Status == SaveWriteStatus.Blocked && _save.Existing != ExistingSave.Unreadable;
+            Finish(changed ? Reject(Texts.SaveChanged) : Settle(result, failedBefore: true), titleAfter, failedBefore: true);
+        }
+
+        /// <summary>手動の保存の後始末。項目の並びが変わりうるときは、続けて押した決定を次の項目に当てない。</summary>
+        private void Finish(bool saved, bool titleAfter, bool failedBefore)
+        {
+            if (!saved || failedBefore)
+            {
+                Guard();
+            }
+
+            if (saved && titleAfter)
+            {
+                ToTitle();
+                return;
+            }
+
+            RefreshMenu();
+        }
+
+        /// <summary>1 回の書き込みの結果を 1 回だけ知らせる。</summary>
+        private bool Settle(SaveWriteResult result, bool failedBefore)
+        {
+            if (!result.Saved)
+            {
+                return Reject(result.Status == SaveWriteStatus.Blocked ? HeldMessage() : Texts.SaveFailed(result.Reason));
+            }
+
+            KeepCurrent();
+            Notice = _saveNotice = failedBefore ? Texts.Recovered : Texts.Saved;
+            _events.Add(FlowEvent.Saved);
+            return true;
+        }
+
+        private bool Reject(string message)
+        {
+            RejectQuietly(message);
+            Notice = _saveNotice = message;
+            _events.Add(FlowEvent.SaveFailed);
+            return false;
+        }
+
+        /// <summary>保存できていない印だけを付ける。保存を試して失敗したわけではない（保留・結果待ち）ので、出来事にしない。</summary>
+        private void RejectQuietly(string message)
+        {
+            SaveFailed = true;
+            SaveMessage = message;
+        }
+
+        private string HeldMessage() => Texts.Held(_save.Existing, _save.ExistingReason);
+
+        /// <summary>今の探索を、失っても困らない所として覚え、保存できていない印を全て消す。</summary>
+        private void KeepCurrent()
+        {
+            _keptTick = Run!.Tick;
+            _keptStage = Run.Stage;
+            SaveFailed = false;
+            SaveMessage = string.Empty;
+        }
+
+        // ---- 確認 ----
+
+        /// <summary>今の探索を捨てて、タイトルへ戻る・もう一度始める。保存していない分があるときだけ、失う物を示して確かめる。</summary>
+        private void RequestDiscard(ConfirmKind kind)
+        {
+            if (HasUnsaved)
+            {
+                OpenConfirm(
+                    kind,
+                    Texts.DiscardQuestion(UnsavedClears, Run!.Tick - _keptTick),
+                    kind == ConfirmKind.Restart ? "保存せずに始める" : "保存せずに戻る");
+            }
+            else if (kind == ConfirmKind.Restart)
+            {
+                BeginNewRun();
+            }
+            else
+            {
+                ToTitle();
+            }
+        }
+
+        private void OpenConfirm(ConfirmKind kind, string message, string yes)
+        {
+            _confirmFrom = Screen;
+            _confirmRow = Cursor;
+            _confirmYes = yes;
+            Confirming = kind;
+            ConfirmMessage = message;
+            Notice = null;
+            Guard();
+            SetScreen(FlowScreen.Confirm);
+        }
+
+        /// <summary>確認を閉じ、開いた画面の選んでいた行へ戻す。</summary>
+        private void CloseConfirm()
+        {
+            Confirming = ConfirmKind.None;
+            ConfirmMessage = string.Empty;
+            _ticket = null;
+            _target = null;
+            Guard();
+            SetScreen(_confirmFrom, _confirmRow);
+        }
+
+        private void CancelConfirm()
+        {
+            _save.CancelOverwrite();
+            CloseConfirm();
+        }
+
+        /// <summary>しばらく決定を受け付けない。押す間が空くまで続く（<see cref="Suppressed"/>）。</summary>
+        private void Guard() => _guardTicks = GuardTicks;
+
+        /// <summary>
+        /// 確認の開閉・保存のやり直し・読み直しの直後の決定（Enter・Esc・クリック）を、前の画面に向けた連打とみなして捨てるか。
+        /// メニューでは連打が続く限り捨てる。遊ぶ画面では延ばさず、決まった間だけ一時停止を捨てる。
+        /// </summary>
+        private bool Suppressed()
+        {
+            if (_guardTicks <= 0)
+            {
+                return false;
+            }
+
+            if (Screen != FlowScreen.Play)
+            {
+                Guard();
+            }
+
+            return true;
+        }
+
+        /// <summary>同じ画面の項目が変わった：前の並びを見て押した入力を捨て、選んでいる行を今の項目の中に収める。</summary>
+        private void RefreshMenu() => SetScreen(Screen, Cursor < CurrentItems.Length ? Cursor : 0);
+
+        private void SetScreen(FlowScreen screen, int cursor = 0)
         {
             Screen = screen;
-            Cursor = 0;
+            Cursor = cursor;
             _screenVersion++;
             _stale.Clear();
             foreach (var id in _held)

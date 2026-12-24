@@ -1,7 +1,10 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="EchoHud.uss" />
     <ui:VisualElement name="play" class="play">
-        <ui:Label name="stage" class="stage" />
+        <ui:VisualElement class="stage-panel" picking-mode="Ignore">
+            <ui:Label name="stage" class="stage" />
+            <ui:Label name="save-message" class="save-message" />
+        </ui:VisualElement>
         <ui:Label name="notice" class="notice" />
         <ui:VisualElement name="assist" class="assist">
             <ui:Label name="arrow" class="arrow" text="↑" />
@@ -19,6 +22,7 @@
             <ui:Label name="subtitle" class="subtitle" />
             <ui:Label name="body" class="body" />
             <ui:VisualElement name="items" class="items" />
+            <ui:Label name="menu-save-message" class="menu-notice" />
             <ui:Label name="menu-notice" class="menu-notice" />
             <ui:Label name="menu-guide" class="menu-guide" />
         </ui:VisualElement>

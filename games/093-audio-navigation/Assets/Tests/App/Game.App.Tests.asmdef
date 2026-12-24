@@ -4,6 +4,7 @@
   "references": [
     "Game.Core",
     "Game.App",
+    "IntGeometry",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "SaveText"

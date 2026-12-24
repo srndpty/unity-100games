@@ -24,6 +24,9 @@ namespace Game.Unity
     public sealed class EchoGame : MonoBehaviour
     {
         internal const string FontFamily = "BIZ UDPGothic";
+        internal const string SaveFile = "echowalk-save.txt";
+
+        private static ISaveStore _storeOverride;
 
         [SerializeField] private EchoSettings settings;
         [SerializeField] private Camera view;
@@ -68,7 +71,29 @@ namespace Game.Unity
 
         internal EchoSettings Settings => settings;
 
+        internal ISaveStore Store { get; private set; }
+
+        /// <summary>シーンを読み込む前に、最初から使う保存先を決める。テストの後に null で戻す。</summary>
+        internal static void SetStoreForTests(ISaveStore store) => _storeOverride = store;
+
+        /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFile), SaveCodec.MaxFileBytes);
+
         internal bool Manual { get; set; }
+
+        /// <summary>消音しているか。テストは、出力を絞ってから外し、画面ごとの音量の決め方を確かめる。</summary>
+        internal bool Muted
+        {
+            get => _muted;
+            set => _muted = value;
+        }
+
+        /// <summary>鳴らした効果音の回数（反響の返りと足音を除く。テスト用）。</summary>
+        internal int EffectsPlayed { get; private set; }
+
+        internal IReadOnlyList<AudioSource> LandmarkSources => _landmarkSources;
 
         /// <summary>鐘・目印の音源とそのローパス（音源ごとに別の GameObject。テストが写し方を確かめる）。</summary>
         internal AudioSource BellSource => _bell;
@@ -123,6 +148,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store, int seed)
         {
             Manual = true;
+            Store = store;
             _flow = new EchoFlow(settings.Rules, settings.Flow, store, seed);
             _flow.Start(0);
             _shownStage = -1;
@@ -234,9 +260,8 @@ namespace Game.Unity
 
             ValidateConfiguration();
             SetupAudio();
-            var store = new FileSaveStore(
-                Path.Combine(Application.persistentDataPath, "echowalk-save.txt"));
-            _flow = new EchoFlow(settings.Rules, settings.Flow, store, settings.FirstSeed);
+            Store = _storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            _flow = new EchoFlow(settings.Rules, settings.Flow, Store, settings.FirstSeed);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
             if (_font == null)
@@ -405,11 +430,11 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new EchoHud(root, item =>
+            _hud = new EchoHud(root, (version, item) =>
             {
-                if (_flow != null && !Manual)
+                if (AcceptInput)
                 {
-                    _flow.MenuClick(InputState.currentTime, item);
+                    _flow.MenuClick(InputState.currentTime, version, item);
                 }
             });
             Render();
@@ -651,6 +676,7 @@ namespace Game.Unity
             }
         }
 
+        /// <summary>保存の成否は音にしない：鐘と反響を聞き分ける作品なので、知らせは文字だけにする（クリアの音と同じ Tick にも起きる）。</summary>
         private void PlayEvent(FlowEvent flowEvent)
         {
             if (audioSource == null || _pingClip == null)
@@ -662,19 +688,19 @@ namespace Game.Unity
             switch (flowEvent)
             {
                 case FlowEvent.Collision:
-                    audioSource.PlayOneShot(_thudClip);
+                    PlayEffect(_thudClip);
                     break;
                 case FlowEvent.Ping:
                     PlayPing();
                     break;
                 case FlowEvent.StageClear:
-                    audioSource.PlayOneShot(_clearClip);
+                    PlayEffect(_clearClip);
                     break;
                 case FlowEvent.MenuConfirm:
-                    audioSource.PlayOneShot(_confirmClip);
+                    PlayEffect(_confirmClip);
                     break;
                 case FlowEvent.MenuBack:
-                    audioSource.PlayOneShot(_backClip);
+                    PlayEffect(_backClip);
                     break;
             }
         }
@@ -690,7 +716,7 @@ namespace Game.Unity
         /// </remarks>
         private void PlayPing()
         {
-            audioSource.PlayOneShot(_pingClip);
+            PlayEffect(_pingClip);
             PingsPlayed++;
             if (_pings.Count == 0)
             {
@@ -710,6 +736,12 @@ namespace Game.Unity
             _echoEndsAt = at + _pingClip.length;
             _echoPending = true;
             _echoStage = ping.Stage;
+        }
+
+        private void PlayEffect(AudioClip clip)
+        {
+            audioSource.PlayOneShot(clip);
+            EffectsPlayed++;
         }
 
         private void CancelEcho()

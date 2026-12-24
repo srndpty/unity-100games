@@ -137,21 +137,21 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
 
 ○＝今ある、△＝一部だけ、×＝ない、—＝対象外。× と △ を移行の PR で足す。
 
-| 場面 | 070 | 078 | 091 | 092 | 093・094 | 095 | 096 | 097 | 098 | 099 | 100 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 保存して再起動で戻る | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 壊れたデータの拒否 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 起動時の読み込み失敗を知らせる | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | △ | × | × |
-| 読み込み失敗の後に上書きしない | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | ○ | × | × |
-| 壊れたデータを確認なしに上書きしない | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | × | × | × |
-| 復旧の後に 1 回だけ合算する | — | — | — | — | — | — | — | ○ | ○ | × | × |
-| 書き込み失敗で進行を捨てない | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 失敗の後に再試行して保存できる | ○ | ○ | ○ | ○ | 094 ○・093 × | ○ | ○ | ○ | ○ | ○ | ○ |
-| 続けて失敗し、数試合分をまとめて保存する | — | — | — | — | — | — | × | ○ | × | × | × |
-| 再試行の決定を 2 回押しても、別の項目が動かない | — | — | ○ | ○ | × | ○ | × | ○ | × | × | × |
-| 失敗したままタイトルへ戻ったときの表示と再試行 | — | — | — | — | — | — | × | ○ | × | × | × |
-| 結果の通知が 1 回だけ | ○ | × | ○ | ○ | × | ○ | × | ○ | × | × | × |
-| Golden Test | ○ | × | ○ | ○ | × | ○ | × | ○ | × | × | × |
+| 場面 | 070 | 078 | 091 | 092 | 093 | 094 | 095 | 096 | 097 | 098 | 099 | 100 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 保存して再起動で戻る | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| 壊れたデータの拒否 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| 起動時の読み込み失敗を知らせる | ○ | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | △ | × | × |
+| 読み込み失敗の後に上書きしない | ○ | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | ○ | × | × |
+| 壊れたデータを確認なしに上書きしない | ○ | ○ | ○ | ○ | ○ | × | ○ | ○ | ○ | × | × | × |
+| 復旧の後に 1 回だけ合算する | — | — | — | — | — | — | — | — | ○ | ○ | × | × |
+| 書き込み失敗で進行を捨てない | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| 失敗の後に再試行して保存できる | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| 続けて失敗し、数試合分をまとめて保存する | — | — | — | — | — | — | — | × | ○ | × | × | × |
+| 再試行の決定を 2 回押しても、別の項目が動かない | — | — | ○ | ○ | ○ | × | ○ | × | ○ | × | × | × |
+| 失敗したままタイトルへ戻ったときの表示と再試行 | — | — | — | — | — | — | — | × | ○ | × | × | × |
+| 結果の通知が 1 回だけ | ○ | × | ○ | ○ | ○ | × | ○ | × | ○ | × | × | × |
+| Golden Test | ○ | × | ○ | ○ | ○ | × | ○ | × | ○ | × | × | × |
 
 この表は、テストの名前と、失敗注入を使う箇所を読んで付けた。B-4.3 で各作品に着手するときに、もう一度確かめる。
 
@@ -283,6 +283,34 @@ T5 の操作の内訳（保存・失敗・保護・作り直しなどの回数�
   - 残る 6 通りは動作が変わらない。091 と同じ 2 通り。世界を替える所では必ず印を取り直すので、印と世界の同一性を見なくても同じになる 2 通り（未保存の判定、失う目標）。達成した世界は Tick の終わりに必ず手放すので、始めるとき・タイトルへ戻るときに消さなくても同じになる 2 通り。
 - レビューの指摘の再現：`AchievementResetTests` の 13 件のうち 10 件、`LostGoalTests` の最初の 8 件のうち 5 件が、修正前のコードで失敗した。残りは、保存できたときと、目標を出してはいけないときのテスト。
 - 参照モデルは 16 シード × 300 操作（手で流す分は 2,000 シード）。同じ Tick に水を塗って初期化する操作を含み、2,000 シードのうち 642 回は、塗りで達成した盤面を保存しようとする。
+
+### 093（B-4.3b）
+
+保護・確認・例外・実ファイルは 091 の表と同じ場面を見る（`SaveProtectionTests`・`StoreExceptionTests`・`SaveFileTests`、PlayMode の `EchoSaveTests`）。093 だけのもの：
+
+| 場面 | テスト |
+|---|---|
+| F02・F07 ほかの再現（修正前は 12 件とも失敗） | `OverwriteRegressionTests` |
+| クリアを 1 回だけ保存する（待ち・次の問・一時停止・手動の保存を挟んでも） | `ClearIsSavedExactlyOnce`、`PausingDuringTheClearWaitDoesNotSaveAgain` |
+| 自動保存の集計（成功・失敗・読めない・壊れた・別のセーブ・読み書きの例外。手動とやり直しは数えない） | `EachClearIsCountedOnce`（7 通り）、`TallyIsKeptPerRunAndIgnoresManualSaves` |
+| クリアと同じ Tick・次の Tick の入力 11 通り × 1 フレーム 1・3・8 Tick × 保存の結果 4 通りで、時計・ハッシュ・画面・音の出来事が同じ | `SaveResultNeverChangesTheStageOrTheClock`、`PauseOnTheGoalTickPostponesTheClear` |
+| 失敗中に次の問をクリアして復旧、3 問続けて失敗して結果から復旧 | `NextClearRecoversTheOneThatFailed`、`AllClearsAreRecoveredFromTheResult`（失敗・例外・保留） |
+| 保存した問と、続きからで戻る問・確認の文が一致する | `ContinuingRestoresTheStageThatWasSaved`（途中の問・最終問） |
+| 捨てる確認が、まだ残っていないクリアだけを示す | `DiscardQuestionNamesTheUnsavedClears`（4 通り）、`DiscardQuestionOmitsWhatIsAlreadySaved` |
+| 音の状態は未保存の変化にならない、音の知らせと保存の知らせが互いを消さない | `SoundStateIsNotAnUnsavedChange`、`AudioNoticeAndSaveMessageDoNotReplaceEachOther` |
+| 確認・一時停止の間に歩かず鳴らさない、続けても押し直すまで効かない | `NothingMovesOrSoundsBehindAQuestion`、PlayMode の `HeldKeysDoNothingBehindTheQuestion` |
+| クリアと同じ Tick のピンと保存（例外も）で、鳴るのはピンとクリアの 1 回ずつ | `PingOnTheGoalTickIsHeardOnceEvenWhenTheSaveThrows`、PlayMode の `SavingAddsNoSoundToTheClear` |
+| 鐘・水音・風音と返りが、一時停止・確認・クリアの画面で止まり、続ければ戻る | PlayMode の `NavigationSoundsStopBehindMenusAndComeBack`（出力を 0 に絞って消音を外す） |
+| 未保存のクリアを、遊ぶ画面・クリアの画面で示し、補助・音響の表示と重ならない | PlayMode の `UnsavedClearIsNamedUntilItIsSaved`、`EveryMenuFitsWithLongReasons` |
+| 全問クリア済みのセーブの「つづきから」の連打で「もう一度」を選ばない（入力 4 通り × 間隔 4 通り × 開き方 4 通り）。始めた直後の歩き・視点・ピン・補助は待たせない | `MashingContinueOnAFinishedSaveStaysOnTheResult`（App と、実キー・ボタンの PlayMode）、`PlayAcceptsEverythingRightAfterStarting` |
+| 保存が例外で終わったら前の保存の案内を残さず、ほかの案内は残す | `OldSaveNoticeIsGoneAfterAnException`（15 通り）、`OldSaveNoticeIsGoneAfterAFailedOverwrite`、`OtherNoticesSurviveAnException`、PlayMode の `OldSaveNoticeLeavesTheScreenAfterAnException` |
+| 1 フレームに数 Tick 進めるときの例外：自動保存は残りを進めてから起きた所の記録ごと、入力の途中はその場で、続けて起きたら両方を伝える | `AutosaveExceptionKeepsItsOriginAndTheRestOfTheFrame`、`ExceptionWhileApplyingInputStopsTheFrame`、`LaterExceptionDoesNotHideTheAutosave` |
+| 移行前のコードで書いたセーブ、5 問の自動保存が 1 バイトも違わない | `SavesFromBeforeTheMigration…`（3 通り）、`EveryAutosaveWritesTheSameBytesAsBefore` |
+
+- 変異は App の 77 通りで、76 通りを検出する。残る 1 通り（確かめた上書きの前に案内を消さない）は、確認の画面を開くときに必ず案内を消しているので動作が変わらない。見逃して足したテスト：メニューを開いている間の `SaveNow` で項目が減る、続きからに失敗した後の連打、上書きの確認を開いただけで失敗の出来事を出す。要らないコードだった 2 通りは、コードの方を削った。
+- レビューの指摘の再現：修正前のコードで、App の 81 件（P2-1 が 64、P2-2 が 15、P3-1 が 2）と PlayMode の 4 件が失敗した。PlayMode の連打は、バッチ実行の短いフレームでは同じ Tick に収まって画面の版だけで捨てられ、修正前でも通ったので、Tick を空けて送る。
+- Unity 層の変異は 4 通りで、3 通り（保存の成否を鳴らす、一時停止でもループを鳴らす、知らせの幅を広げる）を検出する。残る 1 通り（描いた時ではなく押した時の版をクリックに付ける）は、UI のイベントが描き直しの後に届くので動作が変わらない。
+- 参照モデルは 16 シード × 200 操作（手で流す分は 2,000 シード）。集計と、失うクリアの名前、待ちの間に探索が進まないことも毎操作で照合する。
 
 ### 045・046・050（B-4.1b で追加した）
 
