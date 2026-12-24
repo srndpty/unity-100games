@@ -83,6 +83,7 @@
     color: rgb(255, 210, 140);
     font-size: 16px;
     margin-top: 10px;
+    white-space: normal;
 }
 .menu-guide {
     color: rgba(200, 214, 230, 0.8);

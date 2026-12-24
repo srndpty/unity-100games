@@ -2,9 +2,9 @@
     "Product": "Grip Climber",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "53058c0006694a51833012b42409c2b2",
+    "BuildGuid": "617855647f7e46238cb2ee9f527ba48b",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-19T14:46:16.0905288Z",
+    "CapturedAtUtc": "2026-12-24T03:49:19.1335715Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -22,7 +22,7 @@
     "Shots": [
         {
             "File": "00-title.jpg",
-            "Sha256": "b8cdef8663eac9b778927bc2219129890869d1f623307c64132bab4af43e5bef",
+            "Sha256": "a131f46ced93df448245855cc188cda2f40449fc5e0a6e3c528d8dc7472196e2",
             "Note": "タイトル"
         },
         {
@@ -32,17 +32,17 @@
         },
         {
             "File": "02-section0.jpg",
-            "Sha256": "b8603e532b922349b413c1f9d937954d65f323dfecc8a972aeeaca524e19fe14",
+            "Sha256": "21643fa2205bd71470d77c139ee774d2dfa4b32ca1bf8e376d5ccbb263cb5240",
             "Note": "①運搬：箱をスイッチへ"
         },
         {
             "File": "03-section1.jpg",
-            "Sha256": "f237e02945ccdb8caa23e2b3c03c914147709c51f077b555fd0fbfd0170d0d5f",
+            "Sha256": "4811ff8e4d8a730e836835707aa1b0ea997518f6444c85607a409c57874e5e01",
             "Note": "②登攀：壁を登れ"
         },
         {
             "File": "04-section2.jpg",
-            "Sha256": "228e8e42d6c3ffa58b3828af0304934c46c6e38b0581d1033d273c605faaf880",
+            "Sha256": "182a782fb3f1909a6fefcafee0cfd2eb2a8988c9f1ea41e18648d62871e1f4d4",
             "Note": "③ゴール台へ"
         },
         {

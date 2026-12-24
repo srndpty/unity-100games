@@ -17,12 +17,15 @@ namespace Game.Unity
         private readonly Label _body;
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
-        private readonly Action<int> _clickItem;
+        private readonly Action<int, int> _clickItem;
         private string _shownKey = string.Empty;
+        private GripFlow _shownFlow;
 
-        public GripHud(VisualElement root, Action<int> clickItem)
+        /// <param name="clickItem">項目を描いた時の <see cref="GripFlow.MenuVersion"/> と、項目の番号。</param>
+        public GripHud(VisualElement root, Action<int, int> clickItem)
         {
             _clickItem = clickItem;
+            Root = root;
             _play = root.Q("play");
             _menu = root.Q("menu");
             _status = root.Q<Label>("status");
@@ -36,24 +39,26 @@ namespace Game.Unity
             root.Q<Label>("menu-guide").text = Texts.MenuGuide;
         }
 
+        internal VisualElement Root { get; }
+
         public void Show(GripFlow flow)
         {
             var key = string.Join(
                 "|",
                 flow.Screen,
+                flow.MenuVersion,
                 flow.Cursor,
-                flow.Notice,
                 flow.Session.Section,
                 flow.Session.ElapsedTicks / 6,
                 flow.Session.DoorOpen,
                 flow.Session.StateOf(Hand.Left),
-                flow.Session.StateOf(Hand.Right),
-                flow.Clears);
-            if (key == _shownKey)
+                flow.Session.StateOf(Hand.Right));
+            if (key == _shownKey && flow == _shownFlow)
             {
                 return;
             }
 
+            _shownFlow = flow;
             _shownKey = key;
             var playing = flow.Screen == FlowScreen.Play;
             _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
@@ -73,19 +78,21 @@ namespace Game.Unity
                 FlowScreen.Result => string.Join(
                     "\n",
                     Texts.ResultLines(
-                        flow.Session.ElapsedTicks, flow.BestTicks, flow.Clears)),
+                        flow.Session.ElapsedTicks, flow.BestTicks, flow.Clears, flow.IsProtected)),
                 FlowScreen.Paused => "一時停止中",
+                FlowScreen.RemakeConfirm => Texts.RemakeQuestion(flow.BestTicks, flow.Clears),
                 _ => flow.BestTicks > 0
-                    ? $"ベスト {(flow.BestTicks / 60.0):0.0}秒／通算{flow.Clears}回"
+                    ? Texts.RecordLine(flow.BestTicks, flow.Clears, flow.IsProtected)
                     : "両手で掴んで、運んで、登れ。",
             };
-            _menuNotice.text = flow.Notice ?? string.Empty;
+            _menuNotice.text = flow.Notice ?? flow.Outcome ?? string.Empty;
             _items.Clear();
             var items = flow.CurrentItems;
+            var version = flow.MenuVersion;
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
-                var button = new Button(() => _clickItem(index)) { text = items[i] };
+                var button = new Button(() => _clickItem(version, index)) { text = items[i] };
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 _items.Add(button);

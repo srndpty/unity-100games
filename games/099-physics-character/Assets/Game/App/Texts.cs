@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Game.Core;
 
@@ -13,6 +14,20 @@ namespace Game.App
             "WASD 移動　マウス 視点　左/右長押し 左手/右手で掴む　Space ジャンプ　R 復帰　Esc メニュー";
 
         public static string[] TitleItems => new[] { "スタート", "あそびかた" };
+
+        public static string[] ResultItems => new[] { "もう一度", "タイトルへ" };
+
+        /// <summary>つくりなおしの確認。既定は「やめる」。</summary>
+        public static string[] RemakeItems => new[] { "やめる", "つくりなおす" };
+
+        public const string RetryItem = "保存を再試行";
+        public const string RereadItem = "記録を読みなおす";
+        public const string RemakeItem = "読めない記録をつくりなおす";
+        public const string Saved = "記録を保存しました。";
+        public const string ReadBack = "元の記録を読めました。";
+
+        /// <summary>画面に出す失敗理由の長さの上限。長いパスで項目が画面から出ないようにする。</summary>
+        private const int MaxReasonLength = 120;
 
         public static string HowToBody() => string.Join(
             "\n",
@@ -42,15 +57,73 @@ namespace Game.App
         private static string GripLabel(GripSession session, Hand hand) =>
             session.StateOf(hand) == GripState.Gripping ? "：掴み中" : "：自由";
 
-        public static string[] ResultLines(long ticks, long bestTicks, int clears) =>
+        /// <param name="partial">元の記録を読めていないので、今回の起動ぶんだけを出す。</param>
+        public static string[] ResultLines(long ticks, long bestTicks, int clears, bool partial = false) =>
             new[]
             {
                 "クリア！",
-                $"タイム {(ticks / 60.0).ToString("0.0", CultureInfo.InvariantCulture)}秒",
-                bestTicks > 0
-                    ? $"ベスト {(bestTicks / 60.0).ToString("0.0", CultureInfo.InvariantCulture)}秒" +
-                      $"／通算{clears.ToString(CultureInfo.InvariantCulture)}回"
-                    : $"通算{clears.ToString(CultureInfo.InvariantCulture)}回",
+                $"タイム {Seconds(ticks)}秒",
+                RecordLine(bestTicks, clears, partial),
             };
+
+        public static string RecordLine(long bestTicks, int clears, bool partial) =>
+            (partial ? "今回の起動ぶん：" : string.Empty) +
+            (bestTicks > 0 ? $"ベスト {Seconds(bestTicks)}秒／" : string.Empty) +
+            $"{(partial ? "クリア" : "通算")}{clears.ToString(CultureInfo.InvariantCulture)}回";
+
+        /// <summary>つくりなおしの確認の本文。引数は、読めない記録に含まれない今回の起動ぶん。</summary>
+        public static string RemakeQuestion(long bestTicks, int clears) => string.Join(
+            "\n",
+            "読めない記録の代わりに、新しい記録をつくります。",
+            "失われるもの：読めない記録に入っていたベストタイムとクリア回数",
+            "残るもの：" + (clears > 0 ? RecordLine(bestTicks, clears, true) : "なし（0回から数えます）"),
+            "元の記録を読めるようになっていたら、捨てずに残します。");
+
+        /// <summary>タイトルと結果画面に出す、未保存と失敗の理由。知らせることがなければ null。</summary>
+        /// <param name="unsaved">書けたと確かめていないクリアがある。</param>
+        /// <param name="writeFailure">直近の書き込みが失敗した理由。</param>
+        /// <param name="readFailure">元の記録を読めない理由。読めていれば null。</param>
+        public static string? SaveNotice(bool unsaved, string? writeFailure, string? readFailure)
+        {
+            var lines = new List<string>();
+            if (unsaved)
+            {
+                lines.Add("未保存のクリアとタイムがあります。このまま終了すると失われます。");
+            }
+
+            if (writeFailure != null)
+            {
+                lines.Add($"保存できませんでした：{Shorten(writeFailure)}");
+            }
+
+            if (readFailure != null)
+            {
+                lines.Add($"記録を読み込めませんでした：{Shorten(readFailure)} 元の記録を保護しています。");
+            }
+
+            return lines.Count > 0 ? string.Join("\n", lines) : null;
+        }
+
+        /// <summary>遊んでいる間などの短い案内。理由と操作はタイトルと結果画面に出す。</summary>
+        public static string? ShortSaveNotice(bool unsaved, bool unreadable) =>
+            unsaved ? "未保存のクリアがあります。"
+            : unreadable ? "元の記録を読めていません。"
+            : null;
+
+        /// <summary>改行をつぶし、長ければ中ほどを省く（OS の説明は末尾に理由がある）。</summary>
+        private static string Shorten(string reason)
+        {
+            var line = reason.Replace("\r", string.Empty).Replace('\n', ' ');
+            if (line.Length <= MaxReasonLength)
+            {
+                return line;
+            }
+
+            var half = MaxReasonLength / 2;
+            return line.Substring(0, half) + "…" + line.Substring(line.Length - half + 1);
+        }
+
+        private static string Seconds(long ticks) =>
+            (ticks / 60.0).ToString("0.0", CultureInfo.InvariantCulture);
     }
 }

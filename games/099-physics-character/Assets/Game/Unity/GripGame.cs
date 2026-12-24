@@ -23,6 +23,10 @@ namespace Game.Unity
     {
         internal const string FontFamily = "BIZ UDPGothic";
 
+        private const string SaveFileName = "grip-climber-save.txt";
+
+        private static ISaveStore _storeForTests;
+
         [SerializeField] private GripSettings settings;
         [SerializeField] private Camera view;
         [SerializeField] private PanelRenderer panel;
@@ -69,6 +73,17 @@ namespace Game.Unity
         internal AudioClip Tone => _tone;
 
         internal bool Manual { get; set; }
+
+        /// <summary>Awake が最初に読んだ保存先。</summary>
+        internal ISaveStore FirstStore { get; private set; }
+
+        /// <summary>シーンを読み込む前に、Awake が使う保存先を決める。null で元に戻す。</summary>
+        internal static void UseStoreForTests(ISaveStore store) => _storeForTests = store;
+
+        /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), SaveCodec.MaxFileBytes);
 
         internal bool HasJoint(Hand hand) => _joints[(int)hand] != null;
 
@@ -234,10 +249,8 @@ namespace Game.Unity
             Physics.IgnoreCollision(_bodyCollider, leftCollider);
             Physics.IgnoreCollision(_bodyCollider, rightCollider);
             Physics.IgnoreCollision(leftCollider, rightCollider);
-            _flow = new GripFlow(
-                settings.Rules, settings.Flow,
-                new FileSaveStore(Path.Combine(
-                    Application.persistentDataPath, "grip-climber-save.txt")));
+            FirstStore = _storeForTests ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            _flow = new GripFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
             panel.RegisterUIReloadCallback(OnHudReload);
@@ -638,8 +651,15 @@ namespace Game.Unity
             if (_flow.Session.Section == 2 && body.position.x >= platform.center.x &&
                 IsStandingOn(goal))
             {
-                _flow.ObserveSection(2, InputState.currentTime);
-                ClearPhysicalInput();
+                try
+                {
+                    _flow.ObserveSection(2, InputState.currentTime);
+                }
+                finally
+                {
+                    // 保存の例外で抜けるときも、クリアは済んでいるので手を離す
+                    ClearPhysicalInput();
+                }
             }
         }
 
@@ -753,12 +773,12 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new GripHud(root, index =>
+            _hud = new GripHud(root, (version, index) =>
             {
                 if (!Manual && !EvidenceCapture.IsRunning && _focused &&
                     Time.frameCount > _ignoreUntilFrame)
                 {
-                    _flow.MenuClick(InputState.currentTime, index);
+                    _flow.MenuClick(InputState.currentTime, version, index);
                 }
             });
             Render();
