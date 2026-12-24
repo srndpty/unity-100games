@@ -24,6 +24,9 @@ namespace Game.Unity
     public sealed class DeductionGame : MonoBehaviour
     {
         internal const string FontFamily = "BIZ UDPGothic";
+        private const string SaveFileName = "among-rooms-save.txt";
+
+        private static ISaveStore _storeForTests;
 
         [SerializeField] private DeductionSettings settings;
         [SerializeField] private Camera view;
@@ -56,6 +59,21 @@ namespace Game.Unity
         internal AudioClip Tone => _tone;
 
         internal bool Manual { get; set; }
+
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        internal ISaveStore FirstStore { get; private set; }
+
+        /// <summary>シーンを読み込む前に、Awake が使う保存先を決める。null で元に戻す。</summary>
+        internal static void UseStoreForTests(ISaveStore store) => _storeForTests = store;
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => _storeForTests = null;
+
+        /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
+        internal static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
 
         public void Configure(
             DeductionSettings tuning, Camera camera, PanelRenderer renderer,
@@ -134,12 +152,11 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            var store = new FileSaveStore(
-                Path.Combine(Application.persistentDataPath, "among-rooms-save.txt"));
+            FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
             var seed = EvidenceCapture.IsRunning
                 ? EvidenceCapture.Seed
                 : BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0);
-            _flow = new DeductionFlow(settings.Rules, settings.Flow, store, seed);
+            _flow = new DeductionFlow(settings.Rules, settings.Flow, FirstStore, seed);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
             if (_font == null)

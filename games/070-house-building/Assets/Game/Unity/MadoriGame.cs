@@ -62,6 +62,9 @@ namespace Game.Unity
         /// <summary>保存先（テストと撮影では差し替える）。</summary>
         public ISaveStore Store { get; private set; } = null!;
 
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
         /// <summary>マウスの代わりに使う敷地の点（撮影とテスト）。null ならマウスの位置。</summary>
         public Vec2i? HoverOverride { get; set; }
 
@@ -80,6 +83,10 @@ namespace Game.Unity
             _settingsOverride = settings;
             _storeOverride = store;
         }
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides() => SetOverridesForTests(null, null);
 
         /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない（097）。</summary>
         public static ISaveStore CreateStore(bool isolated) => isolated
@@ -122,7 +129,7 @@ namespace Game.Unity
             var stageError = _stage.Mismatch();
             if (stageError != null) { throw new InvalidOperationException("Stage が合いません：" + stageError); }
 
-            Store = _storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
             Flow = new BuildFlow(Settings.ToConfig(), Store, Settings.ToFlowSettings());
             _titleHouse = TitleHouse(Flow.Rules);
 

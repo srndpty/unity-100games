@@ -303,7 +303,8 @@ namespace Game.Unity.Tests
         {
             yield return Load();
             var game = Find();
-            game.ReinitializeForCaptureOrTests(new MemorySaveStore { WriteFailure = "書き込み不可" });
+            var store = new MemorySaveStore { Content = Record(7, 1), WriteFailure = "書き込み不可" };
+            game.ReinitializeForCaptureOrTests(store);
             var player = GameObject.Find("Player").GetComponent<Rigidbody>();
             var start = player.position;
             Press(game.Flow, FlowKey.Confirm);
@@ -322,7 +323,19 @@ namespace Game.Unity.Tests
             var body = game.Hud.Root.Q<Label>("body").text;
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(body, Does.Contain("今回の経路　浮いた板"));
-            Assert.That(body, Does.Contain("通算1回クリア／解法1種（未保存分を含む）"));
+            Assert.That(body, Does.Contain("通算8回クリア／解法2種（未保存分を含む）"));
+            AssertInside(game.Hud.Root);
+
+            // 保存し直しても今回の経路と解法はそのままで、遊び直すと空に戻る
+            store.WriteFailure = null;
+            Choose(game.Flow, Texts.RetryItem);
+            yield return Ticks(game, 2);
+            Assert.That(store.Content, Is.EqualTo(Record(8, 3)), "橋の記録に、浮いた板が加わる");
+            body = game.Hud.Root.Q<Label>("body").text;
+            Assert.That(body, Does.Contain("今回の経路　浮いた板"));
+            Assert.That(body, Does.Contain("通算8回クリア／解法2種を記録"));
+            Choose(game.Flow, "もう一度");
+            Assert.That((game.Flow.Screen, game.Flow.Route), Is.EqualTo((FlowScreen.Play, CrossingRoute.None)));
         }
 
         /// <summary>1 フレームの中でタイトルへ戻った後に保存の例外が出ても、体は始めの位置へ戻る。</summary>

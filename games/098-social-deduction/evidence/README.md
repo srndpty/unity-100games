@@ -3,8 +3,8 @@
 Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×720、JPEG 品質 85。同じビルドで 2 回撮影し、JPEG 5 枚の SHA-256 がすべて一致した。
 
 - [公開中の画像世代と撮影記録](current.json)
-- [撮影マニフェスト](runs/20261219T100330Z-415d63f0/manifest.json)
-- ビルド GUID は `317f5c91d8c3433cbb30a9138480dead`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
+- [撮影マニフェスト](runs/20261224T095741Z-d8520b04/manifest.json)
+- ビルド GUID は `953652d001cd49dcb513d90c10756263`。ビルドは終了コード 0。Unity CLI のライセンス検証警告が出たが、生成したプレイヤーは起動し、撮影台本を完走した。
 
 ## 画面
 
@@ -18,7 +18,7 @@ Unity 6000.6.9f1 の Windows x64 ビルドで撮影。固定シード 1、1280×
 
 ## 自動検証
 
-`dev lint 098`・`dev check 098` 通過。.NET は Core 13/13・App 19/19、Unity は EditMode 63/63（Core 13・App 19・`SaveText` 21・`TileMotion` 10）・PlayMode 23/23（`DeductionSceneTests` 7・`EvidencePublisherTests` 16）。
+`dev lint 098`・`dev check 098` 通過。.NET は Core 13/13・App 20/20、Unity は EditMode 251/251（Core 13・App 20・共通パッケージ 218。ほかに手で流す 2 件）・PlayMode 29/29（`DeductionSceneTests` 8・`TestKeyboardTests` 21）。
 
 | 確認項目 | テスト |
 |---|---|

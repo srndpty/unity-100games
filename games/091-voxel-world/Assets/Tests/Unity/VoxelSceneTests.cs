@@ -16,6 +16,13 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・境界編集の両チャンク更新・実入力・タイトル復帰。</summary>
     public sealed class VoxelSceneTests
     {
+        /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
+        [SetUp]
+        public void SetUp() => VoxelGame.SetStoreForTests(new MemorySaveStore());
+
+        [TearDown]
+        public void TearDown() => VoxelGame.SetStoreForTests(null);
+
         [UnityTest]
         public IEnumerator PilotCompletesLoopInTheRealScene()
         {

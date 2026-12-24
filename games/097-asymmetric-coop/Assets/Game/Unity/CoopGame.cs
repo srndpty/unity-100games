@@ -67,6 +67,10 @@ namespace Game.Unity
         /// </summary>
         internal static void UseStoreForTests(ISaveStore store) => _storeForTests = store;
 
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => _storeForTests = null;
+
         /// <summary>最初の保存先。撮影・バッチ実行ではファイルを使わず、通常プレイのセーブを読みも書きもしない。</summary>
         internal static ISaveStore CreateStore(bool isolated) => isolated
             ? new MemorySaveStore()
@@ -149,7 +153,7 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            FirstStore = _storeForTests ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
             _flow = new CoopFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
@@ -169,11 +173,11 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new CoopHud(root, item =>
+            _hud = new CoopHud(root, (menuVersion, item) =>
             {
                 if (AcceptInput)
                 {
-                    _flow.MenuClick(InputState.currentTime, item);
+                    _flow.MenuClick(InputState.currentTime, menuVersion, item);
                 }
             });
             Render();

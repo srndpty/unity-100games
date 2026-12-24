@@ -2,7 +2,7 @@
   "name": "com.games100.unity-support",
   "version": "0.1.0",
   "displayName": "Games100 Unity Support",
-  "description": "音の消音方針、Windows Player の終了回避、IDE 用 csproj の Nullable 同期。",
+  "description": "音の消音方針、Windows Player の終了回避、IDE 用 csproj の Nullable 同期、撮影・バッチ実行での保存先の隔離。",
   "unity": "6000.6",
   "dependencies": {
     "com.games100.evidence": "file:../com.games100.evidence"

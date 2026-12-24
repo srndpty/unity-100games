@@ -144,10 +144,10 @@ namespace Game.App.Tests
                     continue;
                 }
 
-                flow.MenuClick(SaveSteps.Now(flow), index);
+                flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, index);
 
                 // 1 回目と同じフレームの 2 回目は、結果が出る前の画面に向けたもの
-                flow.MenuClick(SaveSteps.Now(flow) + 0.001, i == 0 ? 0 : index);
+                flow.MenuClick(SaveSteps.Now(flow) + 0.001, flow.MenuVersion, i == 0 ? 0 : index);
                 flow.StepOneTick();
             }
 

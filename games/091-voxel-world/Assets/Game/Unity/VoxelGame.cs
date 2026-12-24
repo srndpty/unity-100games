@@ -52,6 +52,9 @@ namespace Game.Unity
 
         internal ISaveStore Store { get; private set; }
 
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        internal ISaveStore FirstStore { get; private set; }
+
         internal VoxelSettings Settings => settings;
 
         internal ChunkView[] Chunks => chunks;
@@ -64,6 +67,10 @@ namespace Game.Unity
 
         /// <summary>シーンを読み込む前に、最初から使う保存先を決める。テストの後に null で戻す。</summary>
         internal static void SetStoreForTests(ISaveStore store) => storeOverride = store;
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => storeOverride = null;
 
         /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない。</summary>
         internal static ISaveStore CreateStore(bool isolated) => isolated
@@ -111,7 +118,7 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
-            Store = storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            Store = FirstStore = SaveIsolation.Choose(storeOverride, CreateStore);
             flow = new VoxelFlow(settings.Rules, settings.Flow, Store, settings.FirstSeed);
             flow.Start(InputState.currentTime);
             view.fieldOfView = settings.FieldOfView;

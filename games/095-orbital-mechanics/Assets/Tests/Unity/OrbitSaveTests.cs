@@ -69,7 +69,7 @@ namespace Game.Unity.Tests
 
             OrbitGame.SetStoreForTests(null);
             yield return Load();
-            Assert.That(Object.FindAnyObjectByType<OrbitGame>().Store, Is.TypeOf<MemorySaveStore>());
+            Assert.That(Object.FindAnyObjectByType<OrbitGame>().FirstStore, Is.TypeOf<MemorySaveStore>());
         }
 
         /// <summary>実ファイルをロックしたまま始めて達成し、解けた後に、確かめてから上書きする。操作は実際のキーで行う。</summary>

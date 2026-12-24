@@ -73,8 +73,15 @@ namespace Game.Unity
 
         internal ISaveStore Store { get; private set; }
 
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        internal ISaveStore FirstStore { get; private set; }
+
         /// <summary>シーンを読み込む前に、最初から使う保存先を決める。テストの後に null で戻す。</summary>
         internal static void SetStoreForTests(ISaveStore store) => _storeOverride = store;
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => _storeOverride = null;
 
         /// <summary>最初の保存先。撮影・バッチ実行（差し替えを忘れたテストも）ではファイルを使わず、遊ぶ人のセーブを読みも書きもしない。</summary>
         internal static ISaveStore CreateStore(bool isolated) => isolated
@@ -260,7 +267,7 @@ namespace Game.Unity
 
             ValidateConfiguration();
             SetupAudio();
-            Store = _storeOverride ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
             _flow = new EchoFlow(settings.Rules, settings.Flow, Store, settings.FirstSeed);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");

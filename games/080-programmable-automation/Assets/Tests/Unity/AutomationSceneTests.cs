@@ -17,9 +17,14 @@ namespace Game.Unity.Tests
     {
         private TestKeyboard? _keyboard;
 
+        /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
+        [SetUp]
+        public void SetUp() => AutomationGame.UseStoreForTests(new MemorySaveStore());
+
         [TearDown]
         public void TearDown()
         {
+            AutomationGame.UseStoreForTests(null);
             _keyboard?.Dispose();
             _keyboard = null;
         }
@@ -47,6 +52,30 @@ namespace Game.Unity.Tests
             Assert.That(game.Stage, Is.Not.Null, "AutomationStage がシーンにありません。");
             game.Reinitialize(new MemorySaveStore());
             onLoaded(game);
+        }
+
+        /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesTheIsolatedStore()
+        {
+            var store = new MemorySaveStore { ReadFailure = "ロック中" };
+            AutomationGame.UseStoreForTests(store);
+            yield return SceneManager.LoadSceneAsync("Automation", LoadSceneMode.Single);
+            var game = Object.FindAnyObjectByType<AutomationGame>()!;
+            Assert.That(game.FirstStore, Is.SameAs(store));
+            Assert.That(game.Flow.SaveLoadFailed, Is.True, "Awake の読み込みが差し替えた保存先に届く");
+            if (Application.isBatchMode)
+            {
+                AutomationGame.UseStoreForTests(null);
+                yield return SceneManager.LoadSceneAsync("Automation", LoadSceneMode.Single);
+                game = Object.FindAnyObjectByType<AutomationGame>()!;
+                Assert.That(game.FirstStore, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+            }
+
+            Assert.That(AutomationGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var file = (FileSaveStore)AutomationGame.CreateStore(isolated: false);
+            Assert.That(file.FilePath, Is.EqualTo(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.persistentDataPath, "synchro-kobo-save.txt"))), "通常プレイは従来の場所");
         }
 
         [UnityTest]

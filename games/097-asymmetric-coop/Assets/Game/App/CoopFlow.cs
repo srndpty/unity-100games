@@ -230,14 +230,17 @@ namespace Game.App
             SortQueue();
         }
 
-        public void MenuClick(double time, int index)
+        /// <param name="time">押した時刻。</param>
+        /// <param name="menuVersion">押したボタンを描いた時の <see cref="MenuVersion"/>。描き直す前の古いボタンは効かない。</param>
+        /// <param name="index">項目の番号。</param>
+        public void MenuClick(double time, int menuVersion, int index)
         {
             _queue.Add(new Input
             {
                 Time = time,
                 Kind = InputKind.MenuClick,
                 X = index,
-                Version = _screenVersion,
+                Version = menuVersion,
                 Seq = _inputSeq++,
             });
             SortQueue();
@@ -468,9 +471,10 @@ namespace Game.App
             SetScreen(FlowScreen.RemakeConfirm);
         }
 
+        /// <summary>確認の間に元の記録が戻っていて、未保存のクリアもなければ、書かずにそのまま使う。</summary>
         private void Remake()
         {
-            var result = _records.RemakeConfirmed();
+            var result = _records.RemakeUnlessRestored();
             _outcome = !Report(result) ? Texts.NotSavedItem : result.Saved ? Texts.SavedItem : Texts.ReadItem;
             RenewMenu();
         }

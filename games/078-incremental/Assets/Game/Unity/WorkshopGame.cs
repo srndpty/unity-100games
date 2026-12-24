@@ -39,6 +39,10 @@ namespace Game.Unity
         public IncrementalFlow Flow { get; private set; } = null!;
         public IncrementalSettings Settings => _settingsOverride ?? _settings!;
         public ISaveStore Store { get; private set; } = null!;
+
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
         public IClock Clock { get; private set; } = null!;
         public WorkshopHud? Hud => _hud;
         public WorkshopStage Stage => _stage!;
@@ -50,6 +54,15 @@ namespace Game.Unity
             _storeOverride = store;
             _clockOverride = clock;
         }
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides() => SetOverridesForTests(null, null, null);
+
+        /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
+        public static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), IncrementalSaveCodec.MaxFileBytes);
 
         public void Reinitialize(ISaveStore store, IClock clock)
         {
@@ -103,9 +116,9 @@ namespace Game.Unity
             var mismatch = _stage.Mismatch();
             if (mismatch != null) { throw new InvalidOperationException("WorkshopStage が合いません：" + mismatch); }
 
-            Store = _storeOverride ?? (EvidenceCapture.IsRunning
-                ? new MemorySaveStore()
-                : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), IncrementalSaveCodec.MaxFileBytes));
+            Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
+
+            // 時計を止めるのは撮影だけ。バッチ実行は、保存先は隔離しても時計は本物のまま
             Clock = _clockOverride ?? (EvidenceCapture.IsRunning
                 ? new FakeClock(1_700_000_000)
                 : new SystemClock());

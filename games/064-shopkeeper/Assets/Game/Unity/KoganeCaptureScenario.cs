@@ -23,6 +23,7 @@ namespace Game.Unity
             if (capture == null) { throw new ArgumentNullException(nameof(capture)); }
             var game = FindAnyObjectByType<KoganeGame>();
             if (game == null) { throw new InvalidOperationException("KoganeGame がありません。"); }
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
             game.Reinitialize(EvidenceCapture.Seed, new MemorySaveStore());
             var flow = game.Flow;

@@ -17,6 +17,7 @@ namespace Game.Unity
         {
             var game = FindAnyObjectByType<AutomationGame>();
             if (game == null) { throw new InvalidOperationException("AutomationGame が見つかりません。"); }
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
 
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
 

@@ -22,6 +22,10 @@ namespace Game.Unity
         [SerializeField] private AutomationStage? _stage;
 
         private AutomationFlow? _flow;
+        private const string SaveFileName = "synchro-kobo-save.txt";
+
+        private static ISaveStore? _storeForTests;
+
         private AutomationHud? _hud;
         private AutomationAudio? _audio;
         private Font? _uiFont;
@@ -35,6 +39,21 @@ namespace Game.Unity
         public AutomationFlow Flow => _flow ?? throw new InvalidOperationException("AutomationFlow が初期化されていません。");
         public AutomationHud? Hud => _hud;
         public AutomationStage? Stage => _stage;
+
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
+        /// <summary>シーンを読み込む前に、Awake が使う保存先を決める。null で元に戻す。</summary>
+        public static void UseStoreForTests(ISaveStore? store) => _storeForTests = store;
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => _storeForTests = null;
+
+        /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
+        public static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
 
         public bool CanAcceptClick() =>
             _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
@@ -76,13 +95,10 @@ namespace Game.Unity
         {
             if (_camera == null) { _camera = Camera.main; }
 
-            var savePath = Path.Combine(Application.persistentDataPath, "synchro-kobo-save.txt");
-            var store = EvidenceCapture.IsRunning
-                ? (ISaveStore)new MemorySaveStore()
-                : new FileSaveStore(savePath);
+            FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
 
             var config = _settings != null ? _settings.ToConfig() : AutomationConfig.CreateDefault();
-            _flow = new AutomationFlow(config, store);
+            _flow = new AutomationFlow(config, FirstStore);
             _audio = new AutomationAudio(gameObject, _settings != null ? _settings.SoundVolume : 0.25f);
 
             _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Meiryo", "MS Gothic" }, 18);

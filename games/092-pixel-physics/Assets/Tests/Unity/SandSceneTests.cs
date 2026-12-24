@@ -17,6 +17,13 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・座標の一致・実入力・タイトル復帰。</summary>
     public sealed class SandSceneTests
     {
+        /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
+        [SetUp]
+        public void SetUp() => SandGame.SetStoreForTests(new MemorySaveStore());
+
+        [TearDown]
+        public void TearDown() => SandGame.SetStoreForTests(null);
+
         [UnityTest]
         public IEnumerator PilotCompletesLoopInTheRealScene()
         {

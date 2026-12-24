@@ -298,14 +298,51 @@ namespace Game.App.Tests
             flow.TakeEvents();
             var time = SaveSteps.Now(flow);
             if (kind == "key") { flow.Key(time, FlowKey.Confirm, true, 1); }
-            else { flow.MenuClick(time, flow.Cursor); }
-            if (kind == "click") { flow.MenuClick(time + 0.001, 0); }
+            else { flow.MenuClick(time, flow.MenuVersion, flow.Cursor); }
+            if (kind == "click") { flow.MenuClick(time + 0.001, flow.MenuVersion, 0); }
             else { flow.Key(time + 0.001, FlowKey.Confirm, true, 2); }
-            flow.MenuClick(time + 0.002, flow.Cursor);
+            flow.MenuClick(time + 0.002, flow.MenuVersion, flow.Cursor);
             flow.StepOneTick();
 
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
             Assert.That(SaveSteps.SaveEvents(flow), Has.Count.EqualTo(1));
+        }
+
+        /// <summary>項目の意味が変わる前に描いたボタンは、どの項目も、いつ押しても効かない。描き直したボタンは効く。</summary>
+        [Test]
+        public void ButtonsDrawnBeforeAnOperationNeverWork(
+            [Values("成功した再試行", "失敗した再試行", "読みなおし", "確認を開く", "確認をやめる", "つくりなおす")] string action,
+            [Values(1, 200)] int delay)
+        {
+            var store = new MemorySaveStore { Content = "壊れた成績" };
+            if (action.EndsWith("再試行", StringComparison.Ordinal)) { (store.Content, store.WriteFailure) = (SaveSteps.Saved(9), "書き込み不可"); }
+            if (action == "読みなおし") { store.ReadFailure = "ロック中"; }
+            var flow = SaveSteps.NewFlow(store);
+            if (action != "読みなおし") { SaveSteps.Clear(flow); }
+            store.ReadFailure = null;
+            if (action == "成功した再試行") { store.WriteFailure = null; }
+            if (action is "確認をやめる" or "つくりなおす") { SaveSteps.Choose(flow, SaveSteps.Remake); }
+            var (version, count) = (flow.MenuVersion, flow.CurrentItems.Length);
+            SaveSteps.Choose(flow, action switch
+            {
+                "読みなおし" => "記録を読みなおす",
+                "確認を開く" => SaveSteps.Remake,
+                "確認をやめる" => "やめる",
+                "つくりなおす" => "つくりなおす",
+                _ => SaveSteps.Retry,
+            });
+            for (var i = 0; i < delay; i++) { flow.StepOneTick(); }
+            var before = (flow.Screen, flow.Cursor, flow.MenuVersion, store.Writes, store.Content);
+            for (var i = 0; i < count; i++)
+            {
+                flow.MenuClick(SaveSteps.Now(flow), version, i);
+                flow.StepOneTick();
+                Assert.That((flow.Screen, flow.Cursor, flow.MenuVersion, store.Writes, store.Content), Is.EqualTo(before), $"{i} 番目");
+            }
+
+            flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 0);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.Not.EqualTo(before.Screen));
         }
 
         private static (CoopFlow Flow, MemorySaveStore Store) Unsaved(bool fromTitle)

@@ -19,6 +19,43 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class DeductionSceneTests
     {
+        private MemorySaveStore _firstStore;
+
+        /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
+        [SetUp]
+        public void SetUp()
+        {
+            _firstStore = new MemorySaveStore();
+            DeductionGame.UseStoreForTests(_firstStore);
+        }
+
+        [TearDown]
+        public void TearDown() => DeductionGame.UseStoreForTests(null);
+
+        /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesTheIsolatedStore()
+        {
+            yield return Load();
+            var settings = Find().Settings;
+            _firstStore.Content = SaveCodec.Encode(settings.Rules, 7, 3);
+            yield return Load();
+            var game = Find();
+            Assert.That(game.FirstStore, Is.SameAs(_firstStore));
+            Assert.That((game.Flow.CrewWins, game.Flow.ImpostorWins), Is.EqualTo((7, 3)), "Awake の読み込みが差し替えた保存先に届く");
+            if (Application.isBatchMode)
+            {
+                DeductionGame.UseStoreForTests(null);
+                yield return Load();
+                Assert.That(Find().FirstStore, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+            }
+
+            Assert.That(DeductionGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var file = (FileSaveStore)DeductionGame.CreateStore(isolated: false);
+            Assert.That(file.FilePath, Is.EqualTo(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.persistentDataPath, "among-rooms-save.txt"))), "通常プレイは従来の場所");
+        }
+
         [UnityTest]
         public IEnumerator PilotFinishesMatchInTheRealScene()
         {

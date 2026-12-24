@@ -240,7 +240,7 @@ namespace Game.Unity.Tests
 
         private static void StartNetworkMatch(CoopGame game, MatchMode mode)
         {
-            game.Flow.MenuClick(0.001, (int)mode);
+            game.Flow.MenuClick(0.001, game.Flow.MenuVersion, (int)mode);
             game.Flow.StepOneTick();
             Assert.That(game.Flow.Mode, Is.EqualTo(mode));
         }
@@ -518,6 +518,52 @@ namespace Game.Unity.Tests
             Assert.That(store.Content, Is.EqualTo(SaveCodec.Encode(new CoopConfig(), 1)));
         }
 
+        /// <summary>項目の意味が変わった後、描き直す前の古いボタンに届いたクリックは、どれも効かない。</summary>
+        [UnityTest]
+        public IEnumerator LateClickOnAnOldButtonDoesNothing(
+            [Values("再試行", "読みなおし", "確認を開く", "確認をやめる", "つくりなおす")] string action)
+        {
+            yield return Load();
+            var game = Find();
+            var store = new MemorySaveStore { Content = "壊れた成績" };
+            if (action == "再試行") { (store.Content, store.WriteFailure) = (SaveCodec.Encode(new CoopConfig(), 9), "書き込み不可"); }
+            if (action == "読みなおし") { store.ReadFailure = "ロック中"; }
+            if (action == "読みなおし") { game.ReinitializeForCaptureOrTests(store); }
+            else { ShowUnsaved(game, store, false); }
+            (store.ReadFailure, store.WriteFailure) = (null, null);
+            var flow = game.Flow;
+            if (action is "確認をやめる" or "つくりなおす") { SelectItem(game, Texts.RemakeItem); }
+            yield return PlayForReal(game);
+            var root = Root();
+            var items = root.Q("items");
+            var old = new Button[items.childCount];
+            for (var i = 0; i < old.Length; i++) { old[i] = (Button)items[i]; }
+
+            // 同じフレームの中で、画面を描かずに Flow だけを進める
+            SelectItem(game, action switch
+            {
+                "再試行" => Texts.RetryItem,
+                "読みなおし" => Texts.RereadItem,
+                "確認を開く" => Texts.RemakeItem,
+                "確認をやめる" => "やめる",
+                _ => "つくりなおす",
+            });
+            var before = (flow.Screen, store.Writes, string.Join("|", flow.CurrentItems));
+            foreach (var button in old)
+            {
+                Assert.That(button.panel, Is.Not.Null, "古いボタンがまだ画面にある");
+                Assert.That(PointerClick(root, button.worldBound.center), Is.EqualTo(1), button.text);
+            }
+
+            yield return Ticks(game, 3);
+            Assert.That((flow.Screen, store.Writes, string.Join("|", flow.CurrentItems)), Is.EqualTo(before));
+
+            // 描き直したボタンなら効く
+            Assert.That(PointerClick(root, Item(root, flow.CurrentItems[0]).worldBound.center), Is.EqualTo(1));
+            yield return Ticks(game, 3);
+            Assert.That(flow.Screen, Is.Not.EqualTo(before.Screen));
+        }
+
         /// <summary>台本ではなく、実際の時計と入力で進める状態にする。</summary>
         private static IEnumerator PlayForReal(CoopGame game)
         {
@@ -568,7 +614,7 @@ namespace Game.Unity.Tests
         private static void SelectItem(CoopGame game, string label)
         {
             var flow = game.Flow;
-            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, Array.IndexOf(flow.CurrentItems, label));
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.MenuVersion, Array.IndexOf(flow.CurrentItems, label));
             flow.StepOneTick();
         }
 
@@ -580,7 +626,7 @@ namespace Game.Unity.Tests
             {
                 if (items[i].worldBound.Contains(position))
                 {
-                    game.Flow.MenuClick(game.Flow.TimeOf(game.Flow.Tick) + 0.001, i);
+                    game.Flow.MenuClick(game.Flow.TimeOf(game.Flow.Tick) + 0.001, game.Flow.MenuVersion, i);
                     game.Flow.StepOneTick();
                     return;
                 }

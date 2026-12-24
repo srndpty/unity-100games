@@ -73,7 +73,7 @@ namespace Game.App.Tests
             SaveSteps.Clear(flow);
             Assert.That(flow.CurrentItems, Has.Member(SaveSteps.Retry));
             Assert.That(flow.CurrentItems, Has.No.Member(SaveSteps.Remake));
-            flow.MenuClick(SaveSteps.Now(flow), flow.CurrentItems.Length);
+            flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, flow.CurrentItems.Length);
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
         }
@@ -199,9 +199,9 @@ namespace Game.App.Tests
             var store = new MemorySaveStore { Content = Broken };
             var flow = SaveSteps.NewFlow(store);
             var time = SaveSteps.Now(flow);
-            flow.MenuClick(time, SaveSteps.IndexOf(flow, SaveSteps.Remake));
-            flow.MenuClick(time + 0.001, 1);
-            flow.MenuClick(time + 0.002, 0);
+            flow.MenuClick(time, flow.MenuVersion, SaveSteps.IndexOf(flow, SaveSteps.Remake));
+            flow.MenuClick(time + 0.001, flow.MenuVersion, 1);
+            flow.MenuClick(time + 0.002, flow.MenuVersion, 0);
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
             Assert.That(store.Content, Is.EqualTo(Broken));
@@ -217,8 +217,8 @@ namespace Game.App.Tests
             Open(flow);
             flow.TakeEvents();
             var time = SaveSteps.Now(flow);
-            flow.MenuClick(time, 1);
-            flow.MenuClick(time + 0.001, 0);
+            flow.MenuClick(time, flow.MenuVersion, 1);
+            flow.MenuClick(time + 0.001, flow.MenuVersion, 0);
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
             Assert.That(flow.IsDone(1), Is.True);
@@ -247,13 +247,13 @@ namespace Game.App.Tests
             var store = new MemorySaveStore { Content = Broken };
             var flow = new CoopFlow(config, new FlowSettings(), store);
             flow.Start(0);
-            flow.MenuClick(SaveSteps.Now(flow), (int)mode);
+            flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, (int)mode);
             flow.StepOneTick();
             if (mode == MatchMode.Host)
             {
                 var guest = new CoopFlow(config, new FlowSettings(), new MemorySaveStore());
                 guest.Start(0);
-                guest.MenuClick(SaveSteps.Now(guest), (int)MatchMode.Guest);
+                guest.MenuClick(SaveSteps.Now(guest), guest.MenuVersion, (int)MatchMode.Guest);
                 for (var i = 0; i < 300 && flow.Screen == FlowScreen.Play; i++)
                 {
                     guest.StepOneTick();

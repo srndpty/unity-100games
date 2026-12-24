@@ -80,6 +80,10 @@ namespace Game.Unity
         /// <summary>シーンを読み込む前に、Awake が使う保存先を決める。null で元に戻す。</summary>
         internal static void UseStoreForTests(ISaveStore store) => _storeForTests = store;
 
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => _storeForTests = null;
+
         /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
         internal static ISaveStore CreateStore(bool isolated) => isolated
             ? new MemorySaveStore()
@@ -249,7 +253,7 @@ namespace Game.Unity
             Physics.IgnoreCollision(_bodyCollider, leftCollider);
             Physics.IgnoreCollision(_bodyCollider, rightCollider);
             Physics.IgnoreCollision(leftCollider, rightCollider);
-            FirstStore = _storeForTests ?? CreateStore(EvidenceCapture.IsRunning || Application.isBatchMode);
+            FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
             _flow = new GripFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");

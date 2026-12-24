@@ -24,6 +24,7 @@ namespace Game.Unity
             if (capture == null) { throw new ArgumentNullException(nameof(capture)); }
             var game = FindAnyObjectByType<MadoriGame>();
             if (game == null) { throw new InvalidOperationException("MadoriGame がありません。"); }
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
             game.Reinitialize();
             var flow = game.Flow;

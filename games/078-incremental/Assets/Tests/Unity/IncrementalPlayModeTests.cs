@@ -23,6 +23,9 @@ namespace Game.Unity.Tests
         public void SetUp()
         {
             _keyboard = new TestKeyboard();
+
+            // エディタの画面で流しても本物のセーブを読まないよう、シーンより先に決める
+            WorkshopGame.SetOverridesForTests(null, new MemorySaveStore(), null);
         }
 
         [TearDown]
@@ -36,6 +39,31 @@ namespace Game.Unity.Tests
                 Object.DestroyImmediate(_tempSettings);
                 _tempSettings = null;
             }
+        }
+
+        /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesTheIsolatedStore()
+        {
+            var store = new MemorySaveStore { ReadFailure = "ロック中" };
+            WorkshopGame.SetOverridesForTests(null, store, null);
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            Assert.That(game.FirstStore, Is.SameAs(store));
+            Assert.That(game.Flow.SaveStatus, Is.EqualTo(SaveSlotStatus.IoFailed), "Awake の読み込みが差し替えた保存先に届く");
+            if (Application.isBatchMode)
+            {
+                WorkshopGame.SetOverridesForTests(null, null, null);
+                yield return LoadScene();
+                game = Object.FindAnyObjectByType<WorkshopGame>()!;
+                Assert.That(game.FirstStore, Is.TypeOf<MemorySaveStore>(), "差し替えを忘れても、バッチ実行ではファイルを使わない");
+                Assert.That(game.Clock, Is.TypeOf<SystemClock>(), "時計を止めるのは撮影だけ");
+            }
+
+            Assert.That(WorkshopGame.CreateStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var file = (FileSaveStore)WorkshopGame.CreateStore(isolated: false);
+            Assert.That(file.FilePath, Is.EqualTo(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(Application.persistentDataPath, "incremental.sav"))), "通常プレイは従来の場所");
         }
 
         [UnityTest]

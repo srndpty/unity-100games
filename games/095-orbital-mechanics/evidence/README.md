@@ -58,7 +58,7 @@ Windows の .NET 版 Core で半径 150、初速 √(98000/150) を固定小数�
 
 ## 画面
 
-[撮影記録](runs/20261222T182754Z-139439f1/manifest.json)　ビルド GUID e0a7117955484c92bc691329f3323e1a　画像世代 fdb8d5df2c0626b3
+[撮影記録](runs/20261224T095417Z-89a3022c/manifest.json)　ビルド GUID 2392196478b745faa329e7647a91e63f　画像世代 fdb8d5df2c0626b3
 
 - [タイトル（Tick 0）](captures/fdb8d5df2c0626b3/00-title.jpg)
 - [あそびかた（Tick 2）](captures/fdb8d5df2c0626b3/01-howto.jpg)

@@ -22,6 +22,10 @@ namespace Game.Unity
         [SerializeField] private CircuitStage? _stage;
 
         private CircuitFlow? _flow;
+        private const string SaveFileName = "circuit-save.txt";
+
+        private static ISaveStore? _storeForTests;
+
         private CircuitHud? _hud;
         private CircuitAudio? _audio;
         private Font? _uiFont;
@@ -34,6 +38,21 @@ namespace Game.Unity
         public CircuitFlow Flow => _flow ?? throw new InvalidOperationException("CircuitFlow が初期化されていません。");
         public CircuitHud? Hud => _hud;
         public CircuitStage? Stage => _stage;
+
+        /// <summary>Awake が最初に使った保存先（隔離の確認用。後の差し替えでは変わらない）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
+        /// <summary>シーンを読み込む前に、Awake が使う保存先を決める。null で元に戻す。</summary>
+        public static void UseStoreForTests(ISaveStore? store) => _storeForTests = store;
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearStoreForTests() => _storeForTests = null;
+
+        /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
+        public static ISaveStore CreateStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
 
         public void Reinitialize(ISaveStore store)
         {
@@ -75,13 +94,10 @@ namespace Game.Unity
                 _camera = Camera.main;
             }
 
-            var savePath = Path.Combine(Application.persistentDataPath, "circuit-save.txt");
-            var store = EvidenceCapture.IsRunning
-                ? (ISaveStore)new MemorySaveStore()
-                : new FileSaveStore(savePath);
+            FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
 
             var config = _settings != null ? _settings.ToConfig() : new CircuitConfig();
-            _flow = new CircuitFlow(config.ToRules(), PuzzleCatalog.CreateDefault(), store);
+            _flow = new CircuitFlow(config.ToRules(), PuzzleCatalog.CreateDefault(), FirstStore);
             _audio = new CircuitAudio(gameObject, _settings != null ? _settings.SoundVolume : 0.25f);
 
             _uiFont = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Meiryo", "MS Gothic" }, 18);
