@@ -14,30 +14,51 @@
 | Windows ビルド | 成功、StandaloneWindows64 |
 | ビルド起動 | dev capture で起動・全 15 場面撮影・正常終了 |
 | 証跡 | JPEG 品質 85、15 枚 |
-| 撮影再現 | 同一ビルド `b7c30a0ec8af4102b734d3b61b9c168e` の連続 2 回で 15 枚すべての SHA-256 が完全一致。画像世代 `fe9cf2cce37ade99`。撮影 ID `20261125T202042Z-cdd01810` と `20261125T202115Z-206b6e10`（[最新の記録](current.json)） |
+| 撮影再現 | 同一ビルド `b7c30a0ec8af4102b734d3b61b9c168e` の連続 2 回で 15 枚すべての SHA-256 が完全一致。画像世代 `fe9cf2cce37ade99`。撮影 ID `20261125T202042Z-cdd01810` と `20261125T202115Z-206b6e10` |
 | 固定ハッシュ | 操縦役のシード 1 完走（2,448 Tick・218 歩・14 戦、データ指紋 `0xAF9AE773`）の最終状態ハッシュ `0x87AC4C76` が .NET・Mono・実機撮影の 3 環境で一致 |
 | 性能 | フィールド定常進行 180 Tick：Core の Step p95 0.000 ms、描画の更新 p95 0.017 ms。描画フレームの GC 割り当て増分は 24 フレーム中 0 フレーム（4096 バイトを割り当てた確認フレームは 5368 バイトとして検出）。Unity エディタのバッチ実行、Mono、`ProfilerRecorder` の「GC Allocated In Frame」 |
 
-撮影の台本（`EmberlockCaptureScenario`）は隔離された一時セーブ領域を使い、シード 1 と Tick 進行だけで全 15 場面を決定的に撮影する。
+撮影の台本（`EmberlockCaptureScenario`）は隔離したセーブ領域（メモリ）を使い、シード 1 と Tick 進行だけで全 16 場面を決定的に撮影する。
+
+上の表は、完成した時点の記録として残している。
+
+## 保存領域を共通版に替えた後（2026-12-25）
+
+独自の保存領域を `com.games100.save-text` に替え、読めない・壊れたセーブを教会の「いのる」で無断で上書きしないようにした。保存形式とゲームの規則は変えていない。
+
+| 項目 | 結果 |
+|---|---|
+| dev test | 成功。Core 22/22、App 195/195 |
+| Unity EditMode | 676/676（ほかに、手で流す全件の照合 2 件を飛ばす。パッケージ 459・Core 22・App 195） |
+| Unity PlayMode | 31/31（実シーン 10、共通の仮想キーボード 21） |
+| Windows ビルド | 成功 |
+| 撮影再現 | 同一ビルド `28cb32f9791c43068ef27bcac85d1074` の 2 回の撮影で 16 枚の SHA-256 が一致した。公開しているのは 2 回目（撮影 ID `20261225T044844Z-cb50055a`、画像世代 `3d9c4df9edf6ccb6`、[最新の記録](current.json)）。画像の重複はない |
+| 前の画像との比較 | 前の世代 `fe9cf2cce37ade99` の 15 枚とバイト単位で一致した。増えたのは上書きの確認（16）だけ。レビュー対応の前のビルド `5ec3ad5aa2ab4721b90e93b2b992326b` の 16 枚とも一致した |
+| 保存先 | 撮影の最初に、隔離した保存先から読んだことを台本が確かめた |
+| 保存形式 | 修正の前後のコードで同じ状態を書いた 336 ファイルがバイト単位で一致し、5,863 件の読み込みの判定（受理・拒否の理由）も一致した |
 
 ## 画面
 
 | 01. タイトル | 02. あそびかた | 03. 灯守りの町（フィールド） |
 |---|---|---|
-| ![タイトル](captures/fe9cf2cce37ade99/01_title.jpg) | ![あそびかた](captures/fe9cf2cce37ade99/02_howto.jpg) | ![灯守りの町](captures/fe9cf2cce37ade99/03_town_field.jpg) |
+| ![タイトル](captures/3d9c4df9edf6ccb6/01_title.jpg) | ![あそびかた](captures/3d9c4df9edf6ccb6/02_howto.jpg) | ![灯守りの町](captures/3d9c4df9edf6ccb6/03_town_field.jpg) |
 
 | 04. よろず屋（購入・即時装備差分） | 05. 灯の教会（セーブ完了） | 06. 坑道 B1F（宝箱取得） |
 |---|---|---|
-| ![よろず屋](captures/fe9cf2cce37ade99/04_shop_equip.jpg) | ![教会セーブ](captures/fe9cf2cce37ade99/05_church_save.jpg) | ![宝箱取得](captures/fe9cf2cce37ade99/06_dungeon_chest.jpg) |
+| ![よろず屋](captures/3d9c4df9edf6ccb6/04_shop_equip.jpg) | ![教会セーブ](captures/3d9c4df9edf6ccb6/05_church_save.jpg) | ![宝箱取得](captures/3d9c4df9edf6ccb6/06_dungeon_chest.jpg) |
 
 | 07. 通常戦闘（コマンド選択） | 08. 呪文ダメージ演出 | 09. レベルアップ表示 |
 |---|---|---|
-| ![戦闘コマンド](captures/fe9cf2cce37ade99/07_battle_command.jpg) | ![呪文ダメージ](captures/fe9cf2cce37ade99/08_battle_spell_hit.jpg) | ![レベルアップ](captures/fe9cf2cce37ade99/09_level_up.jpg) |
+| ![戦闘コマンド](captures/3d9c4df9edf6ccb6/07_battle_command.jpg) | ![呪文ダメージ](captures/3d9c4df9edf6ccb6/08_battle_spell_hit.jpg) | ![レベルアップ](captures/3d9c4df9edf6ccb6/09_level_up.jpg) |
 
 | 10. MP 不足グレーアウトと拒否表示 | 11. 全滅後の教会復帰（所持金半減） | 12. 焔鎖の魔将ヴァルグ戦 |
 |---|---|---|
-| ![MP不足](captures/fe9cf2cce37ade99/10_battle_mp_shortage.jpg) | ![全滅教会復帰](captures/fe9cf2cce37ade99/11_wipeout_church.jpg) | ![ボス戦](captures/fe9cf2cce37ade99/12_boss_valug.jpg) |
+| ![MP不足](captures/3d9c4df9edf6ccb6/10_battle_mp_shortage.jpg) | ![全滅教会復帰](captures/3d9c4df9edf6ccb6/11_wipeout_church.jpg) | ![ボス戦](captures/3d9c4df9edf6ccb6/12_boss_valug.jpg) |
 
 | 13. エンディング | 14. 冒険の記録（リザルト） | 15. 破損セーブ検知タイトル |
 |---|---|---|
-| ![エンディング](captures/fe9cf2cce37ade99/13_ending.jpg) | ![リザルト](captures/fe9cf2cce37ade99/14_result.jpg) | ![破損セーブ検知](captures/fe9cf2cce37ade99/15_title_corrupt_save.jpg) |
+| ![エンディング](captures/3d9c4df9edf6ccb6/13_ending.jpg) | ![リザルト](captures/3d9c4df9edf6ccb6/14_result.jpg) | ![破損セーブ検知](captures/3d9c4df9edf6ccb6/15_title_corrupt_save.jpg) |
+
+| 16. セーブの上書きの確認 |
+|---|
+| ![上書きの確認](captures/3d9c4df9edf6ccb6/16_church_overwrite.jpg) |

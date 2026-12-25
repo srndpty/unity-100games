@@ -1,16 +1,16 @@
 #nullable enable
 using System;
-using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 
 namespace Game.Unity
 {
     /// <summary>
     /// <c>dev capture 041</c> 用の決定論的証跡撮影台本。
-    /// 乱数シード <see cref="EvidenceCapture.Seed"/> と Tick 進行だけで全 14 場面を撮影する。
+    /// 乱数シード <see cref="EvidenceCapture.Seed"/> と Tick 進行だけで全 16 場面を撮影する。
     /// </summary>
     public sealed class EmberlockCaptureScenario : MonoBehaviour, ICaptureScenario
     {
@@ -30,14 +30,9 @@ namespace Game.Unity
             // UI Toolkit の UXML 読み込み完了を待つ（PanelRenderer の知見）
             await capture.WaitUntilAsync(() => game.HudRoot != null, 10f);
 
-            var captureDir = Path.Combine(Application.temporaryCachePath, "emberlock_capture_save");
-            if (Directory.Exists(captureDir))
-            {
-                Directory.Delete(captureDir, recursive: true);
-            }
-
-            var isolatedStore = new FileSaveStore(Path.Combine(captureDir, "capture_save.txt"));
-            game.ReinitializeWithSaveStore(isolatedStore, EvidenceCapture.Seed);
+            SaveIsolation.VerifyCapture(capture, game.FirstSaveStore is MemorySaveStore);
+            var store = new MemorySaveStore();
+            game.ReinitializeWithSaveStore(store, EvidenceCapture.Seed);
 
             capture.Record("dataFingerprint", game.Data.Fingerprint.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
             capture.Record("stepTicks", game.Settings.StepTicks.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -287,16 +282,23 @@ namespace Game.Unity
             await capture.ShootAsync("14_result", $"Result screen (tick={game.Flow.World!.PlayTicks}, hash=0x{game.Flow.World.Hash():X8})");
 
             // 15. 破損セーブ検知タイトル画面
-            if (!isolatedStore.TryWrite("version=1\ncorrupted_capture_test_without_checksum", out var writeError))
-            {
-                throw new InvalidOperationException($"破損セーブを書き込めませんでした：{writeError}");
-            }
-
+            store.Content = "version=1\ncorrupted_capture_test_without_checksum";
             game.Flow.RefreshTitleState();
             game.Render();
             await capture.ShootAsync("15_title_corrupt_save", "Title screen with corrupt save warning & Continue hidden");
 
-            isolatedStore.Delete();
+            // 16. 読めないセーブを残したまま、教会で上書きの確認を開く（何も書かない）
+            game.Flow.StartNewGameWithSeed(EvidenceCapture.Seed);
+            game.Flow.World!.Explorer.WarpTo("town", 14, 5, Direction.Up);
+            game.Flow.TapButton(InputButton.Confirm); // 教会を開く
+            game.Flow.TapButton(InputButton.Confirm); // いのる（セーブ）
+            if (game.Flow.ChurchMode != ChurchSubMode.OverwriteConfirm)
+            {
+                throw new InvalidOperationException("上書きの確認が開きませんでした。");
+            }
+
+            game.Render();
+            await capture.ShootAsync("16_church_overwrite", "Overwrite confirmation for an unreadable save (default: cancel)");
         }
     }
 }

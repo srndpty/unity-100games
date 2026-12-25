@@ -6,6 +6,7 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using NUnit.Framework;
+using SaveText;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -31,7 +32,7 @@ namespace Game.Unity.Tests
         {
             _tempSaveDir = Path.Combine(Path.GetTempPath(), "emberlock_playmode_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempSaveDir);
-            _saveStore = new FileSaveStore(Path.Combine(_tempSaveDir, "save_slot.txt"));
+            _saveStore = new FileSaveStore(Path.Combine(_tempSaveDir, "save_slot.txt"), QuestFlow.MaxSaveFileBytes);
             EmberlockGame.SetSaveStoreOverrideForTests(_saveStore);
 
             _keyboard = new TestKeyboard();
@@ -257,21 +258,12 @@ namespace Game.Unity.Tests
             yield return _keyboard.Tap(Key.Enter);
             Assert.That(_game.Flow.Screen, Is.EqualTo(QuestScreen.Church));
             yield return _keyboard.Tap(Key.Enter); // いのる（セーブ）
-            Assert.That(_saveStore.Exists, Is.True);
+            Assert.That(File.Exists(_saveStore.FilePath), Is.True);
 
             var expectedHash = world.Hash();
 
             // シーンを再読込し、タイトルの「つづきから」をキーボードで選んで完全一致を検証
-            yield return SceneManager.LoadSceneAsync(SceneName);
-            yield return null;
-            _game = Object.FindAnyObjectByType<EmberlockGame>();
-            for (var i = 0; i < 60 && _game.HudRoot == null; i++)
-            {
-                yield return null;
-            }
-
-            Time.timeScale = 0f;
-            _game.Render();
+            yield return ReloadScene();
 
             Assert.That(_game.Flow.HasValidSave, Is.True);
             Assert.That(_game.Flow.TitleOptions[0], Is.EqualTo(TitleOptionKind.Continue));
@@ -288,16 +280,7 @@ namespace Game.Unity.Tests
         {
             Assert.That(_saveStore.TryWrite("version=1\nmap=town\ntruncated_without_checksum", out _), Is.True);
 
-            yield return SceneManager.LoadSceneAsync(SceneName);
-            yield return null;
-            _game = Object.FindAnyObjectByType<EmberlockGame>();
-            for (var i = 0; i < 60 && _game.HudRoot == null; i++)
-            {
-                yield return null;
-            }
-
-            Time.timeScale = 0f;
-            _game.Render();
+            yield return ReloadScene();
 
             Assert.That(_game.Flow.HasValidSave, Is.False);
             Assert.That(_game.Flow.TitleOptions, Has.No.Member(TitleOptionKind.Continue));
@@ -408,6 +391,107 @@ namespace Game.Unity.Tests
             Assert.That(stepMs[Samples * 95 / 100], Is.LessThan(2.0));
             Assert.That(renderMs[Samples * 95 / 100], Is.LessThan(2.0));
             Assert.That(nonZeroFrames, Is.LessThanOrEqualTo(Frames / 4));
+        }
+
+        /// <summary>最初に読む保存先から隔離されている。本物の保存先は、作り方だけを確かめて読まない。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesAnIsolatedStore()
+        {
+            Assert.That(_game.FirstSaveStore, Is.SameAs(_saveStore));
+            if (Application.isBatchMode)
+            {
+                EmberlockGame.SetSaveStoreOverrideForTests(null);
+                yield return ReloadScene();
+                Assert.That(_game.FirstSaveStore, Is.TypeOf<MemorySaveStore>());
+                Assert.That(_game.SaveStore, Is.SameAs(_game.FirstSaveStore));
+            }
+
+            Assert.That(EmberlockGame.CreateSaveStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var real = EmberlockGame.CreateSaveStore(isolated: false);
+            Assert.That(real, Is.TypeOf<FileSaveStore>());
+            Assert.That(Path.GetFullPath(((FileSaveStore)real).FilePath), Is.EqualTo(Path.GetFullPath(Path.Combine(Application.persistentDataPath, "save_slot1.txt"))), "移す前と同じ場所");
+        }
+
+        /// <summary>起動のときロックされていたセーブは、実ファイルとキー操作でも黙って置き換えない。確認は画面に収まり、項目名は選び直しても動かない。</summary>
+        [UnityTest]
+        public IEnumerator LockedSaveIsKept_AndOverwrittenOnlyAfterTheQuestion()
+        {
+            yield return StartNewGameFromTitle();
+            yield return OpenChurch();
+            yield return _keyboard.Tap(Key.Enter);
+            var old = File.ReadAllText(_saveStore.FilePath);
+            using (new FileStream(_saveStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                yield return ReloadScene();
+                yield return null;
+                AssertInsidePanel("corrupt-save-notice");
+                AssertInsidePanel("title-row-1");
+                yield return StartNewGameFromTitle();
+                yield return OpenChurch();
+                yield return _keyboard.Tap(Key.Enter);
+                Assert.That((_game.Flow.AudioCues.Save, _game.Flow.ChurchMode), Is.EqualTo((0, ChurchSubMode.Root)));
+            }
+
+            _game.Flow.World!.AddGold(5);
+            _game.Flow.StepTicks(QuestFlow.GuardTicks);
+            yield return _keyboard.Tap(Key.Enter);
+            _game.Render();
+            yield return null;
+            Assert.That(_game.Flow.ChurchMode, Is.EqualTo(ChurchSubMode.OverwriteConfirm));
+            var no = _game.HudRoot!.Q<Label>("right-row-0-label");
+            var yes = _game.HudRoot.Q<Label>("right-row-1-label");
+            Assert.That((no.text, yes.text), Is.EqualTo(("やめる", "上書きする")));
+            Assert.That(_game.HudRoot.Q<Label>("right-row-0-cursor").text.Trim(), Is.Not.Empty, "既定はやめる");
+            Assert.That(_game.HudRoot.Q<Label>("right-summary").text, Is.EqualTo(_game.Flow.OverwriteQuestion));
+            AssertInsidePanel("right-summary");
+            AssertInsidePanel("right-row-1");
+            var x = (no.worldBound.xMin, yes.worldBound.xMin);
+
+            _game.Flow.StepTicks(QuestFlow.GuardTicks);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That((_game.Flow.ChurchMode, File.ReadAllText(_saveStore.FilePath)), Is.EqualTo((ChurchSubMode.Root, old)));
+            _game.Flow.StepTicks(QuestFlow.GuardTicks);
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.DownArrow);
+            _game.Render();
+            yield return null;
+            Assert.That((no.worldBound.xMin, yes.worldBound.xMin), Is.EqualTo(x));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That((_game.Flow.AudioCues.Save, _game.Flow.ChurchMode), Is.EqualTo((1, ChurchSubMode.Root)));
+            Assert.That(File.ReadAllText(_saveStore.FilePath), Is.Not.EqualTo(old));
+
+            // 確認・蘇生・退出を混ぜず、教会から歩いて出られる
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(QuestScreen.Field));
+        }
+
+        private IEnumerator OpenChurch()
+        {
+            _game.Flow.World!.Explorer.WarpTo("town", 14, 5, Direction.Up);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(QuestScreen.Church));
+        }
+
+        private void AssertInsidePanel(string name)
+        {
+            var b = _game.HudRoot!.Q(name).worldBound;
+            var all = _game.HudRoot.panel.visualTree.worldBound;
+            Assert.That(b.height, Is.GreaterThan(10f), name);
+            Assert.That(b.xMin >= all.xMin && b.xMax <= all.xMax && b.yMin >= all.yMin && b.yMax <= all.yMax, Is.True, $"{name}: {b} / {all}");
+        }
+
+        private IEnumerator ReloadScene()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneName);
+            yield return null;
+            _game = Object.FindAnyObjectByType<EmberlockGame>();
+            for (var i = 0; i < 60 && _game.HudRoot == null; i++)
+            {
+                yield return null;
+            }
+
+            Time.timeScale = 0f;
+            _game.Render();
         }
 
         private IEnumerator StartNewGameFromTitle()

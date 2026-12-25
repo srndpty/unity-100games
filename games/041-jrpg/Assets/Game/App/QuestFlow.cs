@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Runtime.ExceptionServices;
 using Game.Core;
 using IntGeometry;
+using SaveText;
 
 namespace Game.App
 {
@@ -54,6 +56,9 @@ namespace Game.App
     {
         Root = 0,
         ReviveTarget = 1,
+
+        /// <summary>今の冒険のものと分からないセーブを、上書きするかの確認。</summary>
+        OverwriteConfirm = 2,
     }
 
     public readonly struct SellCandidate
@@ -82,16 +87,33 @@ namespace Game.App
     {
         public const int MaxTicksPerFrame = 6;
 
+        /// <summary>
+        /// 上書きの確認を開いた・閉じた直後と、「つづきから」に失敗した直後に、決定の連打を捨てる Tick。
+        /// 捨てるのは決定だけで、方向キーを押せばすぐ選べる。連打しても延びない。
+        /// </summary>
+        public const int GuardTicks = 30;
+
+        /// <summary>
+        /// セーブとして読むバイト数の上限。書ける最大のセーブは約 1,050 文字で、
+        /// 1 文字 4 バイト（UTF-32）・CRLF・BOM に変換されていても収まる。超えたら「読めない」として守る。
+        /// </summary>
+        public const int MaxSaveFileBytes = 64 * 1024;
+
+        private const int MaxReasonLength = 80;
+
         private static readonly string[] _campRootLabels = { "つよさ", "じゅもん", "どうぐ", "そうび", "とじる", "タイトルへ" };
         private static readonly string[] _shopRootLabels = { "かう", "うる", "やめる" };
         private static readonly string[] _innLabels = { "泊まる", "やめる" };
         private static readonly string[] _churchRootLabels = { "いのる（セーブ）", "蘇生する", "やめる" };
         private static readonly string[] _pauseLabels = { "ゲームに戻る", "タイトルへ戻る" };
+        private static readonly string[] _overwriteLabels = { "やめる", "上書きする" };
+        private static readonly string[] _writeAnewLabels = { "やめる", "新しく刻む" };
 
-        private readonly ISaveStore _saveStore;
+        private readonly SnapshotSave<World> _adventure;
+        private readonly List<Exception> _storeErrors = new();
         private readonly int _eventDurationTicks;
         private readonly uint[] _heldKeyMasks = new uint[8];
-        private readonly List<Intent> _pendingIntents = new(16);
+        private readonly List<(Intent Intent, int Version)> _pendingIntents = new(16);
         private readonly KeyRepeatTracker _menuRepeat = new(initialDelayTicks: 16, intervalTicks: 6);
 
         private TitleOptionKind[] _titleOptions = Array.Empty<TitleOptionKind>();
@@ -106,15 +128,21 @@ namespace Game.App
         private string _pendingBossGroupId = string.Empty;
         private bool _campTargetRequiresDead;
         private string _stagingActionId = string.Empty;
+        private OverwriteTicket? _overwrite;
+        private long _totalTicks;
+        private long _guardUntil;
+
+        /// <summary><see cref="Guard"/> のたびに進む版。それより前に受け取った決定と方向では、替わった後の項目を選ばない。</summary>
+        private int _menuVersion;
 
         public QuestFlow(GameData data, ISaveStore saveStore, int initialSeed = 1, int eventDurationTicks = 18)
         {
             Data = data ?? throw new ArgumentNullException(nameof(data));
-            _saveStore = saveStore ?? throw new ArgumentNullException(nameof(saveStore));
+            _adventure = new SnapshotSave<World>(saveStore ?? throw new ArgumentNullException(nameof(saveStore)), DecodeAdventure);
             _eventDurationTicks = Math.Max(1, eventDurationTicks);
             _nextSeedState = new RandomSeries(initialSeed).State;
             _titleOptionsView = Array.AsReadOnly(_titleOptions);
-            RefreshTitleState();
+            ShowTitle();
         }
 
         public GameData Data { get; }
@@ -156,6 +184,11 @@ namespace Game.App
         public int ChurchRootCursor { get; private set; }
         public int ChurchTargetCursor { get; private set; }
 
+        /// <summary>上書きの確認の文・項目・カーソル（<see cref="ChurchSubMode.OverwriteConfirm"/> の間だけ使う）。</summary>
+        public string OverwriteQuestion { get; private set; } = string.Empty;
+        public IReadOnlyList<string> OverwriteLabels { get; private set; } = _overwriteLabels;
+        public int OverwriteCursor { get; private set; }
+
         // 統計・音響カウンタ
         public double UnscaledPlaySeconds { get; private set; }
         public AudioCueCounter AudioCues { get; } = new();
@@ -182,7 +215,14 @@ namespace Game.App
                 return;
             }
 
-            _pendingIntents.Add(intent);
+            // 時刻の順に、同じ時刻なら受け取った順に並べる（List.Sort は安定でなく、17 件以上で同じ時刻の順が入れ替わる）
+            var at = _pendingIntents.Count;
+            while (at > 0 && _pendingIntents[at - 1].Intent.Time > intent.Time)
+            {
+                at--;
+            }
+
+            _pendingIntents.Insert(at, (intent, _menuVersion));
         }
 
         /// <summary>テスト・自動操縦向けに、現在時刻でキー押下または解放を即時反映する。</summary>
@@ -193,14 +233,22 @@ namespace Game.App
                 return;
             }
 
-            ApplyKeyChange(button, Math.Clamp(keySlot, 0, 31), pressed);
+            ApplyKeyChange(button, Math.Clamp(keySlot, 0, 31), pressed, _menuVersion);
+            ThrowStoreErrors();
         }
 
         /// <summary>テスト・自動操縦向けに 1 回の押下＋解放を送る。</summary>
         public void TapButton(InputButton button, int keySlot = 0)
         {
-            SendButton(button, pressed: true, keySlot);
-            SendButton(button, pressed: false, keySlot);
+            if (!_hasFocus)
+            {
+                return;
+            }
+
+            var slot = Math.Clamp(keySlot, 0, 31);
+            ApplyKeyChange(button, slot, pressed: true, _menuVersion);
+            ApplyKeyChange(button, slot, pressed: false, _menuVersion);
+            ThrowStoreErrors();
         }
 
         /// <summary>明示的なシードで新規ゲームを開始する（撮影・決定論テスト用）。</summary>
@@ -234,14 +282,9 @@ namespace Game.App
             }
 
             var ticksUsedThisFrame = 0;
-            if (_pendingIntents.Count > 1)
-            {
-                _pendingIntents.Sort((a, b) => a.Time.CompareTo(b.Time));
-            }
-
             for (var i = 0; i < _pendingIntents.Count; i++)
             {
-                var intent = _pendingIntents[i];
+                var (intent, version) = _pendingIntents[i];
                 if (intent.Time > _clockTime)
                 {
                     AdvanceClockTo(intent.Time, ref ticksUsedThisFrame);
@@ -249,7 +292,7 @@ namespace Game.App
 
                 if (_hasFocus)
                 {
-                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed);
+                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, version);
                 }
             }
 
@@ -259,22 +302,25 @@ namespace Game.App
             {
                 AdvanceClockTo(currentTimeSeconds, ref ticksUsedThisFrame);
             }
+
+            ThrowStoreErrors();
         }
 
         /// <summary>保留中の入力イベントを時計を進めずに時刻順で反映する（Time.timeScale == 0 のテスト駆動用）。</summary>
         public void FlushPendingIntents()
         {
-            if (_pendingIntents.Count > 1)
-            {
-                _pendingIntents.Sort((a, b) => a.Time.CompareTo(b.Time));
-            }
+            ApplyPendingIntents();
+            ThrowStoreErrors();
+        }
 
+        private void ApplyPendingIntents()
+        {
             for (var i = 0; i < _pendingIntents.Count; i++)
             {
                 if (_hasFocus)
                 {
-                    var intent = _pendingIntents[i];
-                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed);
+                    var (intent, version) = _pendingIntents[i];
+                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, version);
                 }
             }
 
@@ -284,11 +330,13 @@ namespace Game.App
         /// <summary>テスト・撮影台本向けに指定 Tick 数だけ決定的に進める。</summary>
         public void StepTicks(int ticks = 1)
         {
-            FlushPendingIntents();
+            ApplyPendingIntents();
             for (var i = 0; i < ticks; i++)
             {
                 StepSingleTick();
             }
+
+            ThrowStoreErrors();
         }
 
         public void OnFocusChanged(bool hasFocus)
@@ -315,35 +363,48 @@ namespace Game.App
             }
         }
 
+        /// <summary>冒険をやめてタイトルを開き、セーブを読み直す（書かない）。</summary>
         public void RefreshTitleState()
+        {
+            GoTitle();
+            ThrowStoreErrors();
+        }
+
+        private void GoTitle()
+        {
+            UseStore(() => _adventure.Reload());
+            ShowTitle();
+        }
+
+        /// <summary>一時的に読めなかったセーブは、ここで読み直す（新しく始めずに「つづきから」をやり直せるように）。</summary>
+        private void CloseHowTo()
+        {
+            Screen = QuestScreen.Title;
+            if (_adventure.Existing == ExistingSave.Unreadable)
+            {
+                GoTitle();
+                Guard();
+            }
+        }
+
+        /// <summary>タイトルを開き、最後に読んで分かったことから案内と項目を作る（読まない）。</summary>
+        private void ShowTitle()
         {
             ClearAllInputs();
             ResetAdventureState();
             Screen = QuestScreen.Title;
 
-            HasValidSave = false;
-            CorruptSaveNotice = string.Empty;
-            _titleOptions = new[] { TitleOptionKind.NewGame, TitleOptionKind.HowTo };
-            switch (_saveStore.TryRead(out var raw, out var readError))
+            HasValidSave = _adventure.Existing == ExistingSave.Valid;
+            _titleOptions = HasValidSave
+                ? new[] { TitleOptionKind.Continue, TitleOptionKind.NewGame, TitleOptionKind.HowTo }
+                : new[] { TitleOptionKind.NewGame, TitleOptionKind.HowTo };
+            CorruptSaveNotice = _adventure.Existing switch
             {
-                case SaveReadStatus.Loaded:
-                    if (SaveCodec.TryDecode(Data, raw, out _, out var saveErr))
-                    {
-                        HasValidSave = true;
-                        _titleOptions = new[] { TitleOptionKind.Continue, TitleOptionKind.NewGame, TitleOptionKind.HowTo };
-                    }
-                    else
-                    {
-                        CorruptSaveNotice = $"セーブデータが破損しているため読み込めません。（{saveErr!.Message}）";
-                    }
-
-                    break;
-
-                case SaveReadStatus.Failed:
-                    CorruptSaveNotice = $"セーブファイルを読み込めません。（{readError}）";
-                    break;
-            }
-
+                ExistingSave.Rejected => $"セーブデータが破損しているため読み込めません。（{Shorten(_adventure.ExistingReason)}）",
+                ExistingSave.Unreadable => $"セーブファイルを読み込めません。（{Shorten(_adventure.ExistingReason)}）\n「あそびかた」から戻ると、もう一度読み込みます。",
+                ExistingSave.Vanished => "読み込めなかったセーブファイルが見つからなくなりました。",
+                _ => string.Empty,
+            };
             _titleOptionsView = Array.AsReadOnly(_titleOptions);
             TitleCursor = 0;
         }
@@ -571,6 +632,7 @@ namespace Game.App
 
         private void StepSingleTick()
         {
+            _totalTicks++;
             if (IsPaused)
             {
                 if (_menuRepeat.TickRepeat(CurrentHeldDirection(), out var pauseDir))
@@ -651,8 +713,16 @@ namespace Game.App
             }
         }
 
-        private void ApplyKeyChange(InputButton button, int keySlot, bool pressed)
+        private void ApplyKeyChange(InputButton button, int keySlot, bool pressed, int version)
         {
+            // 確認を開く・閉じる前に受け取った決定と方向は、同じフレームに届いていても、替わった後の教会の項目には当てない。
+            // キャンセル・解放と、フィールドへ戻った後の操作は当てる。
+            var stale = pressed && version != _menuVersion && Screen == QuestScreen.Church;
+            if (stale && button <= InputButton.Left)
+            {
+                return;
+            }
+
             var idx = (int)button;
             var prevMask = _heldKeyMasks[idx];
             var bit = 1u << keySlot;
@@ -700,7 +770,11 @@ namespace Game.App
             switch (button)
             {
                 case InputButton.Confirm:
-                    HandleConfirm();
+                    if (!stale && !IsGuarding)
+                    {
+                        HandleConfirm();
+                    }
+
                     break;
 
                 case InputButton.Cancel:
@@ -740,7 +814,7 @@ namespace Game.App
                 else
                 {
                     AudioCues.Confirm++;
-                    RefreshTitleState();
+                    GoTitle();
                 }
             }
         }
@@ -754,6 +828,7 @@ namespace Game.App
 
         private void HandleDirectionalPress(Direction dir)
         {
+            _guardUntil = 0;
             var delta = (dir == Direction.Down || dir == Direction.Right) ? 1 : -1;
             switch (Screen)
             {
@@ -813,7 +888,7 @@ namespace Game.App
 
                 case QuestScreen.HowTo:
                     AudioCues.Confirm++;
-                    Screen = QuestScreen.Title;
+                    CloseHowTo();
                     break;
 
                 case QuestScreen.Field:
@@ -866,7 +941,7 @@ namespace Game.App
 
                 case QuestScreen.Result:
                     AudioCues.Confirm++;
-                    RefreshTitleState();
+                    GoTitle();
                     break;
             }
         }
@@ -877,7 +952,7 @@ namespace Game.App
             {
                 case QuestScreen.HowTo:
                     AudioCues.Cancel++;
-                    Screen = QuestScreen.Title;
+                    CloseHowTo();
                     break;
 
                 case QuestScreen.Field:
@@ -911,6 +986,11 @@ namespace Game.App
                     {
                         ChurchMode = ChurchSubMode.Root;
                         AudioCues.Cancel++;
+                    }
+                    else if (ChurchMode == ChurchSubMode.OverwriteConfirm)
+                    {
+                        AudioCues.Cancel++;
+                        CloseOverwrite();
                     }
                     else
                     {
@@ -966,18 +1046,28 @@ namespace Game.App
 
                 case TitleOptionKind.Continue:
                     {
-                        if (_saveStore.TryRead(out var raw, out _) != SaveReadStatus.Loaded ||
-                            !SaveCodec.TryDecode(Data, raw, out var restored, out _))
+                        World? restored = null;
+                        UseStore(() =>
+                        {
+                            // 案内した後の変化を見落とさないよう、選んだときに読み直す
+                            _adventure.Reload();
+                            if (_adventure.TryTake(out var taken))
+                            {
+                                restored = taken;
+                            }
+                        });
+                        if (restored == null)
                         {
                             AudioCues.Reject++;
-                            RefreshTitleState();
+                            ShowTitle();
+                            Guard();
                             return;
                         }
 
                         AudioCues.Confirm++;
                         ClearAllInputs();
                         ResetAdventureState();
-                        World = restored!;
+                        World = restored;
                         UnscaledPlaySeconds = World.PlayTicks / (double)Data.Rules.TickRate;
                         FieldBanner = $"{World.CurrentMap.Name} から冒険を再開した。";
                         Screen = QuestScreen.Field;
@@ -1196,7 +1286,7 @@ namespace Game.App
                             break;
                         case 5: // タイトルへ
                             AudioCues.Confirm++;
-                            RefreshTitleState();
+                            GoTitle();
                             break;
                     }
 
@@ -1695,6 +1785,11 @@ namespace Game.App
                 ChurchRootCursor = Wrap(ChurchRootCursor + delta, _churchRootLabels.Length);
                 AudioCues.CursorMove++;
             }
+            else if (ChurchMode == ChurchSubMode.OverwriteConfirm)
+            {
+                OverwriteCursor = Wrap(OverwriteCursor + delta, OverwriteLabels.Count);
+                AudioCues.CursorMove++;
+            }
             else
             {
                 var fallen = GetFallenMemberIndices();
@@ -1713,27 +1808,18 @@ namespace Game.App
                 return;
             }
 
+            if (ChurchMode == ChurchSubMode.OverwriteConfirm)
+            {
+                ConfirmOverwrite(World);
+                return;
+            }
+
             if (ChurchMode == ChurchSubMode.Root)
             {
                 switch (ChurchRootCursor)
                 {
                     case 0: // セーブ
-                        if (!SaveCodec.TryEncodeAtChurch(World, out var saveText, out var saveErr))
-                        {
-                            MenuFeedback = saveErr!.Message;
-                            AudioCues.Reject++;
-                        }
-                        else if (!_saveStore.TryWrite(saveText, out var writeError))
-                        {
-                            MenuFeedback = $"記録を刻めなかった……（{writeError}）";
-                            AudioCues.Reject++;
-                        }
-                        else
-                        {
-                            MenuFeedback = "冒険の記録を灯に刻んだ！（セーブ完了）";
-                            AudioCues.Save++;
-                        }
-
+                        SaveAtChurch(World);
                         break;
 
                     case 1: // 蘇生
@@ -1788,6 +1874,152 @@ namespace Game.App
                 MenuFeedback = TownErrorText.Describe(err);
                 AudioCues.Reject++;
             }
+        }
+
+        /// <summary>
+        /// 冒険を記録する。先に読み直し、読めなければ書かない。壊れている・消えた・別のセーブが現れたときは、上書きの確認を開く。
+        /// </summary>
+        private void SaveAtChurch(World world)
+        {
+            if (!SaveCodec.TryEncodeAtChurch(world, out var text, out var refused))
+            {
+                RejectSave(refused!.Message);
+                return;
+            }
+
+            SaveWriteResult result = default;
+            var error = UseStore(() =>
+            {
+                // 今の冒険のものと分かっていないセーブは Write が読み直す
+                if (_adventure.Existing == ExistingSave.Valid && !_adventure.Found)
+                {
+                    _adventure.Reload();
+                }
+
+                result = _adventure.Write(text);
+            });
+            _overwrite = result.Status == SaveWriteStatus.Blocked ? _adventure.AskOverwrite() : null;
+            if (_overwrite == null)
+            {
+                FinishSave(result, error);
+            }
+            else
+            {
+                OpenOverwrite();
+            }
+        }
+
+        private void OpenOverwrite()
+        {
+            const string lost = "上書きすると、元のセーブは戻せません。";
+            OverwriteLabels = _adventure.Existing == ExistingSave.Vanished ? _writeAnewLabels : _overwriteLabels;
+            OverwriteQuestion = _adventure.Existing switch
+            {
+                ExistingSave.Valid => $"今の冒険とは別のセーブがあります。\n{lost}",
+                ExistingSave.Rejected => $"今あるセーブは読み込めません。\n（{Shorten(_adventure.ExistingReason)}）\n{lost}",
+                _ => "読み込めなかったセーブが見つからなくなりました。\n今の冒険を新しく刻みますか？",
+            };
+            OverwriteCursor = 0;
+            MenuFeedback = string.Empty;
+            ChurchMode = ChurchSubMode.OverwriteConfirm;
+            AudioCues.Confirm++;
+            Guard();
+        }
+
+        /// <summary>確かめたこの 1 回だけ上書きする。確かめた相手と変わっていたら書かず、もう一度「いのる」を選ぶまで確認も開かない。</summary>
+        private void ConfirmOverwrite(World world)
+        {
+            var ticket = _overwrite!;
+            var agreed = OverwriteCursor == 1;
+            CloseOverwrite();
+            if (!agreed)
+            {
+                AudioCues.Cancel++;
+                return;
+            }
+
+            if (!SaveCodec.TryEncodeAtChurch(world, out var text, out var refused))
+            {
+                RejectSave(refused!.Message);
+                return;
+            }
+
+            SaveWriteResult result = default;
+            var error = UseStore(() => result = _adventure.WriteConfirmed(ticket, text));
+            FinishSave(result, error);
+        }
+
+        /// <summary>教会のメニューへ戻す。前のカーソル（いのる）はそのままで、確認の間に押した方向キーは押し直すまで効かない。</summary>
+        private void CloseOverwrite()
+        {
+            _overwrite = null;
+            MenuFeedback = string.Empty;
+            ChurchMode = ChurchSubMode.Root;
+            Guard();
+        }
+
+        private void FinishSave(SaveWriteResult result, string? error)
+        {
+            if (!result.Saved)
+            {
+                RejectSave($"記録を刻めなかった……（{Shorten(error ?? result.Reason)}）");
+                return;
+            }
+
+            MenuFeedback = "冒険の記録を灯に刻んだ！（セーブ完了）";
+            AudioCues.Save++;
+        }
+
+        private void RejectSave(string reason)
+        {
+            MenuFeedback = reason;
+            AudioCues.Reject++;
+        }
+
+        private static string Shorten(string reason) => FailureReason.OneLine(reason, MaxReasonLength);
+
+        private bool DecodeAdventure(string content, out World value, out string reason)
+        {
+            var ok = SaveCodec.TryDecode(Data, content, out var world, out var error);
+            value = world!;
+            reason = error?.Message ?? string.Empty;
+            return ok;
+        }
+
+        /// <summary>
+        /// 保存先を使う。保存先が例外を投げても、失敗として画面と状態を決め、残りの入力と Tick を進めてから、
+        /// 呼ばれた入口（<see cref="ThrowStoreErrors"/>）で投げ直す。遊びの進み方は、失敗を値で返したときと同じになる。
+        /// </summary>
+        /// <returns>例外の理由。投げなければ null。</returns>
+        private string? UseStore(Action use)
+        {
+            try
+            {
+                use();
+                return null;
+            }
+            catch (Exception error)
+            {
+                _storeErrors.Add(error);
+                return error.Message;
+            }
+        }
+
+        private void ThrowStoreErrors()
+        {
+            if (_storeErrors.Count == 0)
+            {
+                return;
+            }
+
+            var errors = _storeErrors.ToArray();
+            _storeErrors.Clear();
+            if (errors.Length == 1)
+            {
+                ExceptionDispatchInfo.Capture(errors[0]).Throw();
+            }
+
+            throw new AggregateException(errors);
         }
 
         private void BeginBattle(string groupId, string openingMessage)
@@ -1866,7 +2098,20 @@ namespace Game.App
             _ => Direction.Left,
         };
 
+        private bool IsConfirmingOverwrite => Screen == QuestScreen.Church && ChurchMode == ChurchSubMode.OverwriteConfirm;
+
+        private bool IsGuarding => _totalTicks < _guardUntil && (Screen == QuestScreen.Church || Screen == QuestScreen.Title);
+
+        /// <summary>メニューが替わった所。前に受け取った決定と方向、押したままの方向、決定の連打を、替わった後の項目に当てない。</summary>
+        private void Guard()
+        {
+            _guardUntil = _totalTicks + GuardTicks;
+            _menuVersion++;
+            ClearHeldDirectionsAndFieldBuffer();
+        }
+
         private bool CanPauseCurrentScreen() =>
+            !IsConfirmingOverwrite &&
             Screen != QuestScreen.Title &&
             Screen != QuestScreen.HowTo &&
             Screen != QuestScreen.Result &&
@@ -1875,6 +2120,7 @@ namespace Game.App
         private bool IsCountingPlayTime() =>
             World != null &&
             !IsPaused &&
+            !IsConfirmingOverwrite &&
             Screen != QuestScreen.Title &&
             Screen != QuestScreen.HowTo &&
             Screen != QuestScreen.Ending &&
@@ -1892,6 +2138,9 @@ namespace Game.App
             _stagingActionId = string.Empty;
             DialogueSpeaker = string.Empty;
             DialogueMessage = string.Empty;
+            ChurchMode = ChurchSubMode.Root;
+            _overwrite = null;
+            _guardUntil = 0;
         }
 
         private void ClearAllInputs()

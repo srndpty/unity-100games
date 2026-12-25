@@ -111,6 +111,13 @@ namespace Game.App
 
         private static void DriveChurch(QuestFlow flow)
         {
+            // 操縦役はセーブしない。確認が開いていても、上書きを決めずに戻る。
+            if (flow.ChurchMode == ChurchSubMode.OverwriteConfirm)
+            {
+                flow.TapButton(InputButton.Cancel);
+                return;
+            }
+
             var world = flow.World!;
             var fallen = flow.GetFallenMemberIndices();
             if (fallen.Count > 0)
