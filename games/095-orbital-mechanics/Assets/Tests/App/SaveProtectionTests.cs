@@ -192,16 +192,16 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
         }
 
-        /// <summary>現行の仕様：起動から読めていたセーブは、「最初から」の達成で確かめずに置き換わる。</summary>
+        /// <summary>起動から読めていたセーブは、「最初から」で確かめた後、最初の達成で置き換わる。</summary>
         [Test]
-        public void KnownSaveIsReplacedByTheNewGameAsBefore()
+        public void KnownSaveIsReplacedByTheNewGameOnceConfirmed()
         {
             var store = new ProbeStore(_a);
             var flow = NewFlow(store);
-            StartNew(flow);
-            Assert.That(flow.Notice, Is.Null);
+            StartOver(flow);
+            Assert.That((flow.Notice, store.WriteCalls), Is.EqualTo((default(string), 0)));
             Achieve(flow);
-            Assert.That((store.ReadCalls, store.WriteCalls, flow.SaveFailed), Is.EqualTo((1, 1, false)));
+            Assert.That((store.ReadCalls, store.WriteCalls, flow.SaveFailed), Is.EqualTo((4, 1, false)), "起動・確認を開く・決める・書く直前に読む");
             Next(flow);
             AssertSameWorld(Restart(store), flow);
         }
@@ -717,7 +717,8 @@ namespace Game.App.Tests
         {
             var store = new MemorySaveStore { Content = broken ? Broken : _a, ReadFailure = readFailure };
             var flow = NewFlow(store);
-            StartNew(flow);
+            if (held) { StartNew(flow); }
+            else { StartOver(flow); }
             Assert.That(flow.Notice, Is.EqualTo(held ? Texts.HoldingFromStart : null));
         }
 

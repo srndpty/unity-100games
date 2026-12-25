@@ -64,7 +64,16 @@ namespace Game.App.Tests
 
             private bool Guarded => _stranger || _seen is Seen.Broken or Seen.Locked or Seen.Lost;
 
-            public void Boot() => Look();
+            /// <summary>読めているセーブを確かめた回数。</summary>
+            public int KnownAsked { get; private set; }
+
+            private int First => CanContinue ? 1 : 0;
+
+            public void Boot()
+            {
+                Look();
+                Cursor = First;
+            }
 
             public void New(string first)
             {
@@ -75,8 +84,9 @@ namespace Game.App.Tests
                     return;
                 }
 
-                if (Guarded)
+                if (Guarded || CanContinue)
                 {
+                    KnownAsked += Guarded ? 0 : 1;
                     Screen = FlowScreen.OverwriteConfirm;
                     Cursor = 0;
                     (_askLocked, _askSeen, _askText) = (_seen == Seen.Locked, _seen, _text);
@@ -133,11 +143,11 @@ namespace Game.App.Tests
             public void Title()
             {
                 Screen = FlowScreen.Title;
-                Cursor = 0;
                 Unsaved = false;
                 _own = null;
                 Remove();
-                if (LookForNews()) { Cursor = 1; }
+                LookForNews();
+                Cursor = First;
             }
 
             public void Save(string text)
@@ -225,6 +235,7 @@ namespace Game.App.Tests
             var held = 0;
             var midway = 0;
             var offered = 0;
+            var known = 0;
             for (int session = 0; session < 1500; session++)
             {
                 var rng = new SeededRandom(9000 + session);
@@ -336,10 +347,12 @@ namespace Game.App.Tests
                     Assert.That(f.SaveProblem.Length > 0, Is.EqualTo(model.Unsaved), $"未保存の印 {session}{log}");
                     if (cursor) { Assert.That((f.MenuCursor, SaveSteps.CanContinue(f)), Is.EqualTo((model.Cursor, model.CanContinue)), $"{session}{log}"); }
                 }
+
+                known += model.KnownAsked;
             }
 
-            TestContext.WriteLine($"確認 {questions}・遊び {starts}・ED {ends}・未保存 {held}・途中の変化 {midway}・勧めた {offered}");
-            foreach (var n in new[] { questions, starts, ends, held, midway, offered }) { Assert.That(n, Is.GreaterThan(500), "主な場面を通っている"); }
+            TestContext.WriteLine($"読めているセーブの確認 {known}・確認 {questions}・遊び {starts}・ED {ends}・未保存 {held}・途中の変化 {midway}・勧めた {offered}");
+            foreach (var n in new[] { known, questions, starts, ends, held, midway, offered }) { Assert.That(n, Is.GreaterThan(500), "主な場面を通っている"); }
         }
 
         private static void Morning(SummerFlow f, Model model)

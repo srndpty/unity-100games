@@ -98,10 +98,11 @@ namespace Game.App.Tests
         [Test]
         public void SummerThatNeverSaved_LeavesTheOlderSaveAlone()
         {
-            var store = new ProbeStore(_old);
+            var store = new ProbeStore();
             var f = SaveSteps.Open(store);
             store.WriteFailure = "容量";
             SaveSteps.New(f);
+            store.Content = _old;
             SaveSteps.Finish(f);
             Assert.That((store.Content, store.DeleteCalls), Is.EqualTo((_old, 0)));
         }
@@ -338,6 +339,7 @@ namespace Game.App.Tests
             store.ReadFailure = null;
             AppLab.ClickNow(f, SaveSteps.Yes);
             Assert.That((f.Screen, f.MenuCursor, store.Content), Is.EqualTo((FlowScreen.Title, SummerFlow.TitleContinue, _old)));
+            SaveSteps.WaitGuard(f);
             AppLab.Tap(f, InputButton.Confirm);
             Assert.That(f.Day, Is.EqualTo(4));
         }

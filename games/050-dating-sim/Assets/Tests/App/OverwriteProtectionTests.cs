@@ -53,6 +53,7 @@ namespace Game.App.Tests
             Assert.That(store.Content, Is.EqualTo(before), "読めるようになったセーブを上書きしない");
             Assert.That(f.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(f.TitleItems[SummerFlow.TitleContinue].Enabled, Is.True);
+            SaveSteps.WaitGuard(f);
             AppLab.Tap(f, InputButton.Confirm);
             Assert.That(f.Screen, Is.EqualTo(FlowScreen.Playing));
             Assert.That(f.Day, Is.EqualTo(4), "決定をもう一度押すと「つづきから」になる");
@@ -215,19 +216,21 @@ namespace Game.App.Tests
             var before = Saved();
             var store = new MemorySaveStore { Content = before };
             var f = CancelAfterRecovery(store, how);
-            Assert.That(f.MenuCursor, Is.EqualTo(SummerFlow.TitleContinue), "直後の決定は「つづきから」");
+            Assert.That(f.MenuCursor, Is.EqualTo(SummerFlow.TitleContinue), "次の決定は「つづきから」");
             Assert.That(f.Notice.Contains("読めるようになりました", StringComparison.Ordinal), Is.True, f.Notice);
+            SaveSteps.WaitGuard(f);
             AppLab.Tap(f, InputButton.Confirm);
             Assert.That(f.Screen, Is.EqualTo(FlowScreen.Playing));
             Assert.That(f.Day, Is.EqualTo(4));
 
-            // 続きから始めたら保護は終わり。タイトルへ戻った後の「はじめから」は、ふつうのセーブと同じく確かめない。
+            // 続きから始めたら「見つけたセーブ」の保護は終わり。タイトルへ戻った後の「はじめから」は、ふつうのセーブと同じく確かめる。
             AppLab.Tap(f, InputButton.Cancel);
             AppLab.ClickNow(f, SummerFlow.PauseTitle);
             Assert.That(f.Screen, Is.EqualTo(FlowScreen.Title));
-            Assert.That(f.MenuCursor, Is.EqualTo(SummerFlow.TitleNew));
+            Assert.That(f.MenuCursor, Is.EqualTo(SummerFlow.TitleContinue));
             AppLab.ClickNow(f, SummerFlow.TitleNew);
-            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That((f.Screen, store.Content), Is.EqualTo((FlowScreen.OverwriteConfirm, before)));
+            Assert.That(f.OverwriteMessage, Does.StartWith("今のセーブ（4 日目の朝から）"));
         }
 
         [Test]
@@ -314,16 +317,13 @@ namespace Game.App.Tests
         }
 
         [Test]
-        public void NoSave_OrReadableSave_StartsWithoutAsking()
+        public void NoSave_StartsWithoutAsking()
         {
-            foreach (var content in new[] { null, Saved() })
-            {
-                var store = new MemorySaveStore { Content = content };
-                var f = AppLab.Flow(store);
-                AppLab.ClickNow(f, SummerFlow.TitleNew);
-                Assert.That(f.Screen, Is.EqualTo(FlowScreen.Playing));
-                Assert.That(DayOf(store.Content), Is.EqualTo(1));
-            }
+            var store = new MemorySaveStore();
+            var f = AppLab.Flow(store);
+            AppLab.ClickNow(f, SummerFlow.TitleNew);
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(DayOf(store.Content), Is.EqualTo(1));
         }
 
         /// <summary>決まった回数だけ読み込みに失敗する、または書き込みの失敗と同時に読めるようになる保存領域。</summary>

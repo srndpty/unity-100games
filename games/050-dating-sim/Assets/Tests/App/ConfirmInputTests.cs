@@ -66,7 +66,41 @@ namespace Game.App.Tests
             AppLab.Tap(f, InputButton.Down);
             AppLab.Tap(f, InputButton.Up);
             AppLab.Tap(f, InputButton.Confirm);
-            Assert.That((f.Screen, f.Day), Is.EqualTo((FlowScreen.Playing, 1)), "方向キーで選び直せばすぐ始まる");
+            Assert.That((f.Screen, f.Day), Is.EqualTo((FlowScreen.Playing, from == "結果" ? 1 : 4)), "方向キーで選び直せばすぐ始まる（セーブがあれば「つづきから」）");
+        }
+
+        /// <summary>戻った・選んだ時にセーブが読めるようになっても、同じ決定の連打で再開して朝の行動まで選ばない。方向キー・クリック・時間が経った後ならすぐ選べる。</summary>
+        [Test]
+        public void MashingConfirmIntoARecoveredSave_StartsNothing(
+            [Values("操作説明", "確認のやめる", "はじめから")] string from, [Values(1, 5, 29)] int gap, [Values("方向キー", "クリック", "待つ")] string then)
+        {
+            var store = new ProbeStore(_old) { ReadFailure = "ロック" };
+            var f = SaveSteps.Open(store);
+            if (from == "操作説明") { AppLab.ClickNow(f, SummerFlow.TitleHowTo); }
+            else if (from == "確認のやめる") { SaveSteps.New(f); }
+            store.ReadFailure = null;
+            for (int t = 0; t < SummerFlow.GuardTicks; t += gap)
+            {
+                f.Press(InputButton.Confirm);
+                f.StepTicks(t + gap < SummerFlow.GuardTicks ? gap : 0);
+            }
+
+            Assert.That((f.Screen, f.Commands, store.WriteCalls, store.Content), Is.EqualTo((FlowScreen.Title, 0, 0, _old)));
+            Assert.That((f.MenuCursor, f.Notice.Contains("読めるようになりました", System.StringComparison.Ordinal)), Is.EqualTo((SummerFlow.TitleContinue, true)));
+            if (then == "クリック") { SaveSteps.Continue(f); }
+            else
+            {
+                if (then == "待つ") { f.StepTicks(SummerFlow.GuardTicks); }
+                else
+                {
+                    AppLab.Tap(f, InputButton.Down);
+                    AppLab.Tap(f, InputButton.Up);
+                }
+
+                AppLab.Tap(f, InputButton.Confirm);
+            }
+
+            Assert.That((f.Screen, f.Day, f.Commands), Is.EqualTo((FlowScreen.Playing, 4, 0)));
         }
 
         [Test]
@@ -88,7 +122,6 @@ namespace Game.App.Tests
         {
             var store = new ProbeStore(_old);
             var f = SaveSteps.Open(store);
-            AppLab.Tap(f, InputButton.Down);
             store.ReadFailure = "ロック";
             for (int i = 0; i < 20; i++)
             {
@@ -108,11 +141,7 @@ namespace Game.App.Tests
             var store = new ProbeStore(found ? null : _old);
             var f = SaveSteps.Open(store);
             if (found) { store.Content = _old; }
-            else
-            {
-                AppLab.Tap(f, InputButton.Down);
-                store.ReadFailure = "ロック";
-            }
+            else { store.ReadFailure = "ロック"; }
 
             foreach (var b in new[] { InputButton.Confirm, InputButton.Up, InputButton.Confirm }) { f.Press(b); }
             f.FlushIntents();

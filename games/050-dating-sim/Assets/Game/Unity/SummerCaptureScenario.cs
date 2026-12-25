@@ -11,7 +11,7 @@ namespace Game.Unity
     /// <summary>
     /// <c>dev capture 050</c> の撮影台本。シードは <see cref="EvidenceCapture.Seed"/> に固定し、先輩の方針の操縦役で
     /// 入力（クリック・キー）と Tick だけを進めるので、毎回同じ画像になる。
-    /// 1 日目の朝・結果・文字送り・出会い・選択肢・詳細・日曜の拒否・つづきから・夏祭り・流星群・ED・結果画面・壊れたセーブを撮る。
+    /// 1 日目の朝・結果・文字送り・出会い・選択肢・詳細・日曜の拒否・つづきから・夏祭り・流星群・ED・結果画面・壊れたセーブ・29 日目のセーブがあるタイトルと上書きの確認を撮る。
     /// </summary>
     public sealed class SummerCaptureScenario : MonoBehaviour, ICaptureScenario
     {
@@ -126,6 +126,8 @@ namespace Game.Unity
             await Shoot("13_poster", "15 日目の夜の夏祭りの予告（お金が要る）");
             Until(() => flow.IsChoice && flow.SceneIndex == book.EventIndex("e_festival_sumi"), "夏祭りの誘い");
             await Shoot("14_festival", "20 日目の夏祭り（先輩の誘い）");
+            Until(() => flow.View == PlayView.Morning && flow.Day == 29, "29 日目の朝");
+            var lateSave = store.Content;
             Until(() => flow.SceneIndex == book.EventIndex("e_meteor") && flow.IsRevealed, "流星群");
             await Shoot("15_meteor", "30 日目の夜の流星群");
             Until(() => flow.View == PlayView.Ending && flow.SpeakerId.Length > 0 && flow.IsRevealed, "ED の台詞");
@@ -141,6 +143,16 @@ namespace Game.Unity
             await Shoot("18_title_broken_save", "壊れたセーブの案内（つづきからを選べない）");
             Tap(InputButton.Confirm);
             await Shoot("19_overwrite_confirm", "読めないセーブを上書きする確認（既定はやめる）");
+
+            store = new MemorySaveStore { Content = lateSave };
+            game.Reinitialize(store, EvidenceCapture.Seed);
+            flow = game.Flow;
+            if (flow.MenuCursor != SummerFlow.TitleContinue) { throw new InvalidOperationException("「つづきから」に合っていません"); }
+            await Shoot("20_title_known_save", "29 日目のセーブがあるタイトル（既定はつづきから）");
+            Tap(InputButton.Up);
+            Tap(InputButton.Confirm);
+            await Shoot("21_known_save_confirm", "「はじめから」で遊べるセーブを上書きする確認（既定はやめる）");
+            if (flow.Screen != FlowScreen.OverwriteConfirm || store.Content != lateSave) { throw new InvalidOperationException("確認の前にセーブが変わりました"); }
         }
     }
 }

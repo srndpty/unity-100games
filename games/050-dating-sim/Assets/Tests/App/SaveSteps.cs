@@ -46,6 +46,14 @@ namespace Game.App.Tests
 
         public static void New(SummerFlow f) => AppLab.ClickNow(f, SummerFlow.TitleNew);
 
+        /// <summary>遊べるセーブがあるときの「はじめから」。確かめてから始める。</summary>
+        public static void NewOver(SummerFlow f)
+        {
+            New(f);
+            Assert.That((f.Screen, f.MenuCursor), Is.EqualTo((FlowScreen.OverwriteConfirm, Cancel)));
+            AppLab.ClickNow(f, Yes);
+        }
+
         public static void Continue(SummerFlow f) => AppLab.ClickNow(f, SummerFlow.TitleContinue);
 
         public static void HowToAndBack(SummerFlow f)
@@ -53,6 +61,9 @@ namespace Game.App.Tests
             AppLab.ClickNow(f, SummerFlow.TitleHowTo);
             AppLab.Tap(f, InputButton.Cancel);
         }
+
+        /// <summary>タイトルへ戻った・セーブを見つけた直後の、連打を受け付けない間が過ぎるのを待つ。</summary>
+        public static void WaitGuard(SummerFlow f) => f.StepTicks(SummerFlow.GuardTicks);
 
         public static void Leave(SummerFlow f)
         {

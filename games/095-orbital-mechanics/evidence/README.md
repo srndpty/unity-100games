@@ -1,14 +1,14 @@
 # 095 宇宙軌道シミュレーション 検証記録
 
-2026-12-23（日本時間）に Windows で実行。保存を `SnapshotSave<T>` に載せ替えた後、同じビルドの 2 回の撮影で 22 枚すべての SHA-256 が一致した。載せ替える前の画像とも全て同じ。
+2026-12-26（日本時間）に Windows で実行。「最初から」の確認を足した後、同じビルドの 2 回の撮影で 24 枚すべての SHA-256 が一致した。前の 22 枚は全て同じで、22・23 を足した。
 
 | 検証 | 結果 |
 |---|---|
 | dev lint / check 095 | 成功 |
-| dev test 095 | Core 31/31、App 182/182 |
-| Unity 6000.6.9f1 EditMode | 477/477（共通パッケージを含む。ほかに Explicit 2 件） |
-| PlayMode | 38/38。実シーンで 3 ミッション達成、仮想キーボード、UI Toolkit のポインターイベント、保存と再開、頂点カラーを確認 |
-| StandaloneWindows64 | ビルド成功。撮影モードで起動し、メモリ上の保存領域でタイトルから結果まで進行。続けて、読めない・壊れたセーブ、書き込みの失敗、確認の画面を撮影。22 枚の JPEG の SHA-256 を照合 |
+| dev test 095 | Core 31/31、App 279/279 |
+| Unity 6000.6.9f1 EditMode | 775/775（共通パッケージを含む。ほかに Explicit 6 件） |
+| PlayMode | 41/41。実シーンで 3 ミッション達成、仮想キーボード、UI Toolkit のポインターイベント、保存と再開、頂点カラーを確認 |
+| StandaloneWindows64 | ビルド成功。撮影モードで起動し、メモリ上の保存領域でタイトルから結果まで進行。続けて、読めない・壊れたセーブ、書き込みの失敗、確認の画面を撮影。24 枚の JPEG の SHA-256 を照合 |
 
 ## PR #96 の再検証
 
@@ -56,29 +56,41 @@ Windows の .NET 版 Core で半径 150、初速 √(98000/150) を固定小数�
 - レビューの指摘（確認の相手の固定、読み直しの後の連打、やめた後の失敗の理由）を直した。12・13・20 番の画像は行の位置を保つための余白で変わり、21 番を足した。ほかの 18 枚は直す前と一致した。
 - 既存の 12 枚（00〜11）は、前の世代 250126fd375758ec と SHA-256 が変わった。画素の差は最大 8/255 で、見た目は同じ。移行前のコード（保存先だけメモリに差し替え）を同じ PC で撮ると、12 枚とも今回の画像と一致したので、差は撮影の環境によるもので、移行によるものではない。環境の何が変わったかは調べていない。
 
+## 読めているセーブを失う前に確かめる（2026-12-26）
+
+- 「最初から」と、読んだだけの記録からの「もう一度」で確かめるように仕様を変えた。始めただけでは書かず、同意は確かめたセーブへの最初の 1 回の保存にだけ効く。
+- 新しい `NewGameConsentTests` は、修正前のコードで 72 件中 69 件が失敗した。始めた後の最初の達成と手動の保存のどちらでも、元のセーブが置き換わることを確かめた。
+- 「もう一度」は確認の画面を足さず、選んだことを今の記録への 1 回だけの同意とみなす。その後に別のセーブに替わった・最初の保存に失敗したときに元のファイルが残ることを、新しい 18 件で確かめた（直す前は 16 件が失敗）。
+- 参照モデルに、確認・1 回だけの同意・遊んでいる間の外からの入れ替わりを足した。固定の 24 シード × 400 操作に加え、2,000 シード × 400 操作で一致した。
+- 前のセーブの有無と書き込みの成否を変えても、同じ操縦で毎 Tick の機体・画面・合計時間が一致した。
+- 2 回の撮影は `20261225T171301Z-e43c3730` と、公開している `20261225T171307Z-1a2eb113`。
+- 保存形式は変えていない（コーデックは変更なし）。移行前のコードで書いた 3 種のセーブも今までどおり読める。
+
 ## 画面
 
-[撮影記録](runs/20261224T095417Z-89a3022c/manifest.json)　ビルド GUID 2392196478b745faa329e7647a91e63f　画像世代 fdb8d5df2c0626b3
+[公開中の撮影記録](current.json)　ビルド GUID 7c24ecab8c98416aac89b0ac2ce83ccd　画像世代 767c90ca9e9cd7ac
 
-- [タイトル（Tick 0）](captures/fdb8d5df2c0626b3/00-title.jpg)
-- [あそびかた（Tick 2）](captures/fdb8d5df2c0626b3/01-howto.jpg)
-- [ミッション 1 の上昇と予測線（Tick 230）](captures/fdb8d5df2c0626b3/02-mission1-climb.jpg)
-- [ミッション 1 の軌道（Tick 670）](captures/fdb8d5df2c0626b3/03-mission1-orbit.jpg)
-- [ミッション 1 の周回後（Tick 1060）](captures/fdb8d5df2c0626b3/08-mission1-clear.jpg)
-- [ミッション 2 の上昇と予測線（Tick 1279）](captures/fdb8d5df2c0626b3/04-mission2-climb.jpg)
-- [ミッション 2 の軌道（Tick 2506）](captures/fdb8d5df2c0626b3/05-mission2-orbit.jpg)
-- [ミッション 2 の周回後（Tick 2896）](captures/fdb8d5df2c0626b3/09-mission2-clear.jpg)
-- [ミッション 3 の上昇と予測線（Tick 3115）](captures/fdb8d5df2c0626b3/06-mission3-climb.jpg)
-- [ミッション 3 の軌道（Tick 6769）](captures/fdb8d5df2c0626b3/07-mission3-orbit.jpg)
-- [ミッション 3 の周回後（Tick 7159）](captures/fdb8d5df2c0626b3/10-mission3-clear.jpg)
-- [3 ミッション達成の結果（Tick 7160）](captures/fdb8d5df2c0626b3/11-result.jpg)
-- [タイトル：壊れたセーブ（Tick 0）](captures/fdb8d5df2c0626b3/12-broken.jpg)
-- [タイトル：セーブを読めない（Tick 0）](captures/fdb8d5df2c0626b3/13-unreadable.jpg)
-- [達成したが自動保存を保留（Tick 1058）](captures/fdb8d5df2c0626b3/14-autosave-held.jpg)
-- [一時停止：未保存の達成（Tick 1060）](captures/fdb8d5df2c0626b3/15-paused-unsaved.jpg)
-- [上書きの確認（Tick 1062）](captures/fdb8d5df2c0626b3/16-overwrite.jpg)
-- [破棄の確認（Tick 1066）](captures/fdb8d5df2c0626b3/17-discard.jpg)
-- [タイトル：後から読めたセーブ（Tick 1068）](captures/fdb8d5df2c0626b3/18-found.jpg)
-- [結果：保存できていない（Tick 7157）](captures/fdb8d5df2c0626b3/19-result-unsaved.jpg)
-- [結果：保存し直した（Tick 7158）](captures/fdb8d5df2c0626b3/20-result-saved.jpg)
-- [タイトル：読み直せた（Tick 1）](captures/fdb8d5df2c0626b3/21-reread.jpg)
+- [タイトル（Tick 0）](captures/767c90ca9e9cd7ac/00-title.jpg)
+- [あそびかた（Tick 2）](captures/767c90ca9e9cd7ac/01-howto.jpg)
+- [ミッション 1 の上昇と予測線（Tick 230）](captures/767c90ca9e9cd7ac/02-mission1-climb.jpg)
+- [ミッション 1 の軌道（Tick 670）](captures/767c90ca9e9cd7ac/03-mission1-orbit.jpg)
+- [ミッション 1 の周回後（Tick 1060）](captures/767c90ca9e9cd7ac/08-mission1-clear.jpg)
+- [ミッション 2 の上昇と予測線（Tick 1279）](captures/767c90ca9e9cd7ac/04-mission2-climb.jpg)
+- [ミッション 2 の軌道（Tick 2506）](captures/767c90ca9e9cd7ac/05-mission2-orbit.jpg)
+- [ミッション 2 の周回後（Tick 2896）](captures/767c90ca9e9cd7ac/09-mission2-clear.jpg)
+- [ミッション 3 の上昇と予測線（Tick 3115）](captures/767c90ca9e9cd7ac/06-mission3-climb.jpg)
+- [ミッション 3 の軌道（Tick 6769）](captures/767c90ca9e9cd7ac/07-mission3-orbit.jpg)
+- [ミッション 3 の周回後（Tick 7159）](captures/767c90ca9e9cd7ac/10-mission3-clear.jpg)
+- [3 ミッション達成の結果（Tick 7160）](captures/767c90ca9e9cd7ac/11-result.jpg)
+- [タイトル：壊れたセーブ（Tick 0）](captures/767c90ca9e9cd7ac/12-broken.jpg)
+- [タイトル：セーブを読めない（Tick 0）](captures/767c90ca9e9cd7ac/13-unreadable.jpg)
+- [達成したが自動保存を保留（Tick 1058）](captures/767c90ca9e9cd7ac/14-autosave-held.jpg)
+- [一時停止：未保存の達成（Tick 1060）](captures/767c90ca9e9cd7ac/15-paused-unsaved.jpg)
+- [上書きの確認（Tick 1062）](captures/767c90ca9e9cd7ac/16-overwrite.jpg)
+- [破棄の確認（Tick 1066）](captures/767c90ca9e9cd7ac/17-discard.jpg)
+- [タイトル：後から読めたセーブ（Tick 1068）](captures/767c90ca9e9cd7ac/18-found.jpg)
+- [結果：保存できていない（Tick 7157）](captures/767c90ca9e9cd7ac/19-result-unsaved.jpg)
+- [結果：保存し直した（Tick 7158）](captures/767c90ca9e9cd7ac/20-result-saved.jpg)
+- [タイトル：読み直せた（Tick 1）](captures/767c90ca9e9cd7ac/21-reread.jpg)
+- [タイトル：読めているセーブ（Tick 0）](captures/767c90ca9e9cd7ac/22-known-save.jpg)
+- [最初から始める確認（Tick 2）](captures/767c90ca9e9cd7ac/23-new-game-confirm.jpg)

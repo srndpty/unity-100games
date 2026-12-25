@@ -422,6 +422,9 @@ namespace Game.Unity.Tests
             yield return Click(ScreenPointIn(Hud.Q("title-row-0")));
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(File.ReadAllText(path), Is.EqualTo(before), "読めるようになったら上書きしない");
+
+            // 見つけた直後の 0.5 秒は、続けて押した決定では再開しない
+            Flow.StepTicks(SummerFlow.GuardTicks);
             yield return Press(Key.Enter);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
             Assert.That(Flow.Summer!.Seed, Is.EqualTo(777), "つづきから");
@@ -465,6 +468,8 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm), "「はじめから」は確かめる");
             yield return Press(Key.Escape);
             Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            Assert.That(Flow.MenuCursor, Is.EqualTo(SummerFlow.TitleContinue), "遊べるセーブがあれば「つづきから」に合わせる");
+            yield return Press(Key.UpArrow);
             yield return Press(Key.DownArrow);
             yield return Press(Key.Enter);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
@@ -597,11 +602,76 @@ namespace Game.Unity.Tests
         {
             var before = WriteOldSave();
             yield return LoadScene();
-            yield return Press(Key.DownArrow);
+            Assert.That(Flow.MenuCursor, Is.EqualTo(SummerFlow.TitleContinue));
             yield return Press(Key.DownArrow);
             for (int i = 0; i < 10; i++) { yield return Press(Key.Enter); }
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(before));
+        }
+
+        // ---- 読めている「つづきから」のセーブ（F22） ----
+
+        /// <summary>起動して Enter を 1 回押すと「つづきから」。既存のセーブは変わらない。</summary>
+        [UnityTest]
+        public IEnumerator KnownSave_FirstEnterContinuesIt()
+        {
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.Enter);
+            Assert.That((Flow.Screen, Flow.Summer!.Seed), Is.EqualTo((FlowScreen.Playing, 777)));
+            Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(before));
+        }
+
+        /// <summary>「はじめから」は、押したままでも同じフレームの続きの入力でも、確認を開くだけ。描いた後に選んで初めて書き換わる。</summary>
+        [UnityTest]
+        public IEnumerator KnownSave_IsReplacedOnlyByAnswering_FromTheKeyboard()
+        {
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.UpArrow);
+            yield return PressInOneFrame(Key.Enter, Key.DownArrow, Key.Enter);
+            Assert.That((Flow.Screen, Flow.MenuCursor), Is.EqualTo((FlowScreen.OverwriteConfirm, SummerFlow.OverwriteCancel)));
+            yield return Press(Key.Escape);
+            yield return Press(Key.UpArrow);
+            _keyboard.Hold(Key.Enter);
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                Flow.StepTicks(4);
+            }
+
+            _keyboard.Hold();
+            yield return null;
+            _game.Render();
+            yield return null;
+            Assert.That((Flow.Screen, Flow.MenuCursor), Is.EqualTo((FlowScreen.OverwriteConfirm, SummerFlow.OverwriteCancel)));
+            Assert.That(Hud.Q<Label>("pause-body").text.StartsWith("今のセーブ（1 日目の朝から）を上書きして", StringComparison.Ordinal), Is.True);
+            Assert.That(Hud.Q<Label>("pause-row-1-label").text, Is.EqualTo("上書きしてはじめる"));
+            AssertInside("pause-body", "pause-menu");
+            AssertInside("pause-row-1", "pause-menu");
+            Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(before));
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That((Flow.Screen, Flow.Day), Is.EqualTo((FlowScreen.Playing, 1)));
+            Assert.That(File.ReadAllText(_store.FilePath), Is.Not.EqualTo(before));
+        }
+
+        /// <summary>「はじめから」の場所を続けてクリックしても、確認の答えにも、やめた後の「つづきから」にも当たらない。</summary>
+        [UnityTest]
+        public IEnumerator KnownSave_SurvivesRepeatedClicks()
+        {
+            var before = WriteOldSave();
+            yield return LoadScene();
+            var place = ScreenPointIn(Hud.Q("title-row-0"));
+            for (int i = 0; i < 6; i++) { yield return Click(place); }
+            Assert.That((Flow.Screen, File.ReadAllText(_store.FilePath)), Is.EqualTo((FlowScreen.OverwriteConfirm, before)));
+            var cancel = ScreenPointIn(Hud.Q("pause-row-0"));
+            for (int i = 0; i < 4; i++) { yield return Click(cancel); }
+            Assert.That((Flow.Screen, File.ReadAllText(_store.FilePath)), Is.EqualTo((FlowScreen.Title, before)));
+            yield return Click(ScreenPointIn(Hud.Q("title-row-0")));
+            yield return Click(ScreenPointIn(Hud.Q("pause-row-1")));
+            Assert.That((Flow.Screen, Flow.Day), Is.EqualTo((FlowScreen.Playing, 1)));
+            Assert.That(File.ReadAllText(_store.FilePath), Is.Not.EqualTo(before));
         }
 
         /// <summary>長い理由でも、確認・一時停止・案内・タイトルの説明が枠に収まり、選択肢が見えている。</summary>

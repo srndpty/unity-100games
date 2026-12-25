@@ -381,7 +381,7 @@ namespace Game.Unity
 
             if (screen == FlowScreen.Paused || overwrite)
             {
-                // 一時停止と、読めないセーブを上書きする確認は、同じ 2 項目の窓を使う。一時停止の文は、セーブできていないときだけ出す。
+                // 一時停止と、既存のセーブを上書きする確認は、同じ 2 項目の窓を使う。一時停止の文は、セーブできていないときだけ出す。
                 _pauseTitle.text = overwrite ? "上書きしてはじめますか？" : "一時停止";
                 _pauseBody.text = overwrite ? flow.OverwriteMessage : flow.PauseMessage;
                 _pauseBox.style.width = _pauseBody.text.Length > 0 ? 900 : 480;

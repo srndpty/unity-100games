@@ -100,7 +100,7 @@ namespace Game.App.Tests
             var first = f.Summer!.Seed;
             AppLab.Tap(f, InputButton.Cancel);
             AppLab.ClickNow(f, SummerFlow.PauseTitle);
-            AppLab.ClickNow(f, SummerFlow.TitleNew);
+            SaveSteps.NewOver(f);
             Assert.That(f.Summer!.Seed, Is.Not.EqualTo(first));
             Assert.That(f.Day, Is.EqualTo(1));
         }

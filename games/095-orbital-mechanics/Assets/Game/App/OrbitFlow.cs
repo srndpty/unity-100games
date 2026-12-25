@@ -19,6 +19,9 @@ namespace Game.App
 
         /// <summary>保存していない進行を捨ててよいかを確かめる。</summary>
         DiscardConfirm,
+
+        /// <summary>読めている既存のセーブを失う「最初から」を始めてよいかを確かめる。</summary>
+        NewGameConfirm,
     }
 
     public enum FlowKey
@@ -80,12 +83,32 @@ namespace Game.App
         private string _keptContent = "";
 
         private FlowScreen _confirmFrom;
-        private int _confirmRow;
+        private string _confirmItem = "";
         private string _confirmYes = "";
         private string? _confirmNotice;
         private bool _leaveAfterSave;
 
+        /// <summary>上書きを確かめている相手（壊れた・消えた・後から見つけたセーブ）。null なら <see cref="_foreign"/> が相手。</summary>
         private OverwriteTicket? _overwrite;
+
+        /// <summary>「最初から」の確認で説明しているセーブの中身。確認の画面の間だけ使う。</summary>
+        private string? _newGameTarget;
+
+        /// <summary>
+        /// 失うと承知で始めた（確認の「はい」か、自分の記録からの「もう一度」）後、まだ置き換えていないセーブか、その後に入れ替わった物の中身。
+        /// <see cref="SnapshotSave{T}"/> には自分のセーブに見えて守りに入らないので、作品側で守る。
+        /// 今の進行を書けた・進行を替えた・読み直して別の状態（守りは向こうに移る）と分かったときに null になる。
+        /// </summary>
+        private string? _foreign;
+
+        /// <summary>
+        /// 始めたときの同意で、<see cref="_foreign"/> を次の 1 回だけ、確かめ直さずに置き換えてよい。
+        /// 自動・手動のどちらの保存でも、成否や例外に関わらず、試す前に消える。
+        /// </summary>
+        private bool _mayReplace;
+
+        /// <summary>今の進行が最後に書けた文字列。一度も書けていなければ null（続きから読んだだけのセーブは含めない）。</summary>
+        private string? _written;
 
         /// <summary>最後に保存できなかった理由の案内（墜落など、ほかの案内と区別する）。</summary>
         private string? _saveFailure;
@@ -174,7 +197,7 @@ namespace Game.App
             FlowScreen.HowTo => Texts.HowToItems,
             FlowScreen.Paused => Texts.PauseItems,
             FlowScreen.Result => SaveFailed ? Texts.UnsavedItems : _resaved ? Texts.ResavedItems : Texts.ResultItems,
-            FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm => Texts.ConfirmItems(_confirmYes),
+            FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm => Texts.ConfirmItems(_confirmYes),
             _ => Array.Empty<string>(),
         };
 
@@ -347,7 +370,11 @@ namespace Game.App
                 return false;
             }
 
-            var result = _save.Write(Encode());
+            if (WriteCurrent() is not SaveWriteResult result)
+            {
+                return RejectSave(Texts.HeldByTheOldSave);
+            }
+
             return result.Status == SaveWriteStatus.Blocked
                 ? RejectSave(Texts.AutosaveHeld(_save.Existing, _save.ExistingReason))
                 : Accept(result);
@@ -601,7 +628,7 @@ namespace Game.App
                     }
                     else if (choice == Texts.NewGame)
                     {
-                        NewWorld();
+                        RequestNewWorld(replay: false);
                     }
                     else
                     {
@@ -649,6 +676,17 @@ namespace Game.App
                     }
 
                     break;
+                case FlowScreen.NewGameConfirm:
+                    if (Cursor == 0)
+                    {
+                        CancelConfirm();
+                    }
+                    else
+                    {
+                        ConfirmNewWorld();
+                    }
+
+                    break;
                 case FlowScreen.Result:
                     if (SaveFailed)
                     {
@@ -670,15 +708,69 @@ namespace Game.App
                     }
                     else
                     {
-                        NewWorld();
+                        RequestNewWorld(replay: true);
                     }
 
                     break;
             }
         }
 
+        /// <summary>
+        /// 「最初から」「もう一度」。始めた後の保存で失う、読めているセーブがあれば、始める前に確かめる。
+        /// 読めない・壊れた・後から見つけたセーブは、始めた後も <see cref="SnapshotSave{T}"/> が守る。ここでは何も書かない。
+        /// </summary>
+        /// <param name="replay">
+        /// 結果画面からか。今の進行で書いた記録がそのまま残っていれば、「もう一度」を選んだことを同意とみなして、画面では確かめない。
+        /// その同意も、確認の「はい」と同じく、最初の 1 回の保存にだけ効く。
+        /// </param>
+        private void RequestNewWorld(bool replay)
+        {
+            ReadAgain();
+            if (!ReadsAsOwn)
+            {
+                NewWorld();
+                return;
+            }
+
+            if (replay && _written != null && Same(_save.Content, _written))
+            {
+                NewWorldOver(_written);
+                return;
+            }
+
+            _newGameTarget = _save.Content;
+            OpenConfirm(FlowScreen.NewGameConfirm, Texts.NewGameQuestion(_save.Stored!), "最初から始める");
+        }
+
+        /// <summary>
+        /// 確かめたセーブがそのまま残っているときだけ始める。ここでは書かず、同意を最初の 1 回の保存まで持つ。
+        /// 違えば始めない。答えは使い捨てなので、もう一度選ぶと今あるセーブを改めて確かめる。
+        /// </summary>
+        private void ConfirmNewWorld()
+        {
+            ReturnFromConfirm();
+            var target = _newGameTarget;
+            ReadAgain();
+            if (ReadsAsOwn && Same(_save.Content, target))
+            {
+                NewWorldOver(target!);
+                return;
+            }
+
+            SetScreen(Screen);
+            Notice = Texts.NewGameStopped(_save.Existing, _save.ExistingReason);
+        }
+
+        /// <summary>失うと承知した <paramref name="content"/> のセーブを、最初の 1 回の保存でだけ置き換えてよいことにして始める。</summary>
+        private void NewWorldOver(string content)
+        {
+            NewWorld();
+            (_foreign, _mayReplace) = (content, true);
+        }
+
         private void NewWorld()
         {
+            ForgetSaves();
             _records = new Spacecraft?[_config.MissionCount];
             Mission = 0;
             TotalFlightTicks = 0;
@@ -700,6 +792,7 @@ namespace Game.App
                 return;
             }
 
+            ForgetSaves();
             _records = saved.Records;
             Mission = saved.Mission;
             Ship = saved.Ship;
@@ -716,6 +809,33 @@ namespace Game.App
 
         // ---- 既存のセーブ ----
 
+        /// <summary>読めていて、<see cref="SnapshotSave{T}"/> が確かめずに書くセーブか。</summary>
+        private bool ReadsAsOwn => _save.Existing == ExistingSave.Valid && !_save.Found;
+
+        private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.Ordinal);
+
+        /// <summary>進行を替えるときに、前の進行のセーブについての記録と同意を捨てる。</summary>
+        private void ForgetSaves() => (_foreign, _mayReplace, _written) = (null, false, null);
+
+        /// <summary>読み直す。タイトルでは、例外で抜けても、項目と案内を今分かっている状態に合わせておく。</summary>
+        private void ReadAgain()
+        {
+            try
+            {
+                _save.Reload();
+            }
+            catch
+            {
+                if (Screen == FlowScreen.Title)
+                {
+                    AnnounceSave();
+                    SetScreen(FlowScreen.Title);
+                }
+
+                throw;
+            }
+        }
+
         private bool Decode(string content, out SavedWorld value, out string reason)
         {
             var ok = SaveCodec.TryDecode(
@@ -730,13 +850,14 @@ namespace Game.App
                 : _save.IsProtected ? Texts.CannotRead(_save.Existing, _save.ExistingReason)
                 : null;
 
-        /// <summary>タイトルへ。今の進行は、保存したか、捨てると確かめたもの。</summary>
+        /// <summary>タイトルへ。今の進行は、保存したか、捨てると確かめたもの。画面を替えてから読む（例外で、進行のない画面を残さない）。</summary>
         private void ToTitle()
         {
             KeepCurrent();
-            _save.Reload();
-            AnnounceSave();
+            ForgetSaves();
             SetScreen(FlowScreen.Title);
+            ReadAgain();
+            AnnounceSave();
         }
 
         // ---- 今の進行の保存 ----
@@ -764,16 +885,87 @@ namespace Game.App
         }
 
         /// <summary>
+        /// 今の進行を、確かめずに書いてみる。失うと承知で始めたセーブがまだ残っていれば、始めたときの同意をここで使い切り、
+        /// 同じ中身のままなら置き換える。同意が済んでいるか、別のセーブに替わっていたら、書かずに null を返す。
+        /// </summary>
+        private SaveWriteResult? WriteCurrent()
+        {
+            try
+            {
+                if (_foreign != null)
+                {
+                    var allowed = _mayReplace;
+                    _mayReplace = false;
+                    var unchanged = ForeignIsUnchanged();
+
+                    // null に変わったら、消えたか、読めない・壊れたので、判断を SnapshotSave に任せる
+                    if (_foreign != null && !(allowed && unchanged))
+                    {
+                        return null;
+                    }
+                }
+
+                return Write(Encode());
+            }
+            catch
+            {
+                RejectSave(Texts.SaveUnfinished);
+                throw;
+            }
+        }
+
+        /// <summary>確認で「はい」を選んだ後の 1 回の書き込み。相手が確かめたときと違えば書かない（Blocked か null）。</summary>
+        private SaveWriteResult? WriteOver()
+        {
+            try
+            {
+                if (_overwrite != null)
+                {
+                    return Settled(_save.WriteConfirmed(_overwrite, Encode()));
+                }
+
+                return ForeignIsUnchanged() ? Write(Encode()) : null;
+            }
+            catch
+            {
+                RejectSave(Texts.SaveUnfinished);
+                throw;
+            }
+        }
+
+        /// <summary>読み直して <see cref="_foreign"/> を今のファイルに合わせ、前と同じ中身が残っているかを返す。</summary>
+        private bool ForeignIsUnchanged()
+        {
+            var before = _foreign;
+            _save.Reload();
+            _foreign = ReadsAsOwn ? _save.Content : null;
+            return _foreign != null && Same(_foreign, before);
+        }
+
+        private SaveWriteResult Write(string text) => Settled(_save.Write(text));
+
+        private SaveWriteResult Settled(SaveWriteResult result)
+        {
+            if (result.Saved)
+            {
+                _foreign = null;
+                _written = _save.Content;
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// 手動の保存（「保存する」「保存してタイトルへ」「保存を再試行」）。読めなければ書かず、
         /// 壊れている・消えた・別のセーブが現れたときは上書きの確認を開く。
         /// </summary>
         private void RequestSave(bool leave)
         {
             var before = (_save.Existing, _save.Content);
-            var result = _save.Write(Encode());
-            if (result.Status != SaveWriteStatus.Blocked)
+            var result = WriteCurrent();
+            if (result is SaveWriteResult done && done.Status != SaveWriteStatus.Blocked)
             {
-                FinishManualSave(Accept(result), leave);
+                FinishManualSave(Accept(done), leave);
                 return;
             }
 
@@ -783,8 +975,9 @@ namespace Game.App
                 Notice = null;
             }
 
-            _overwrite = _save.AskOverwrite();
-            if (_overwrite == null)
+            // 前のセーブが残っているとき（_foreign）は、共通部品は守りに入らず券を出さない
+            _overwrite = _foreign == null ? _save.AskOverwrite() : null;
+            if (_overwrite == null && _foreign == null)
             {
                 RejectSave(Texts.SaveBlocked(_save.ExistingReason));
                 return;
@@ -804,8 +997,7 @@ namespace Game.App
         private void ConfirmOverwrite()
         {
             ReturnFromConfirm();
-            var result = _save.WriteConfirmed(_overwrite!, Encode());
-            if (result.Status == SaveWriteStatus.Blocked)
+            if (WriteOver() is not SaveWriteResult result || result.Status == SaveWriteStatus.Blocked)
             {
                 RejectSave(_save.Existing == ExistingSave.Unreadable ? Texts.SaveBlocked(_save.ExistingReason) : Texts.SaveChanged);
                 return;
@@ -878,12 +1070,12 @@ namespace Game.App
             Notice ??= "今回の進行は保存していません。";
         }
 
-        private bool InConfirm => Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm;
+        private bool InConfirm => Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm;
 
         private void OpenConfirm(FlowScreen confirm, string message, string yes)
         {
             _confirmFrom = Screen;
-            _confirmRow = Cursor;
+            _confirmItem = CurrentItems[Cursor];
             _confirmYes = yes;
             ConfirmMessage = message;
             _confirmNotice = Notice;
@@ -891,11 +1083,11 @@ namespace Game.App
             SetScreen(confirm);
         }
 
-        /// <summary>確認を開いた画面の、選んでいた行へ戻す。</summary>
+        /// <summary>確認を開いた画面の、選んでいた項目へ戻す（済んだ操作の行が消えて、位置がずれることがある）。</summary>
         private void ReturnFromConfirm()
         {
             SetScreen(_confirmFrom);
-            Cursor = _confirmRow;
+            Cursor = Math.Max(0, Array.IndexOf(CurrentItems, _confirmItem));
         }
 
         /// <summary>確認をやめる。確認を開く前の案内（まだ有効な、保存できない理由など）も戻す。</summary>

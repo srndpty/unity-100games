@@ -2,9 +2,9 @@
     "Product": "Meteor Summer",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "03368fd9daf74a5d88af67e0eced3e7b",
+    "BuildGuid": "4526481af9d444f7aac98f41f748e6dd",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-25T07:01:01.3932169Z",
+    "CapturedAtUtc": "2026-12-25T17:12:30.2500096Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -80,7 +80,7 @@
         },
         {
             "File": "11_title_continue.jpg",
-            "Sha256": "4bb1e2544de23bb1e8c75b937177379b167968f2fc6a4e1ec620cd238c61fcb5",
+            "Sha256": "5300d86eebfcbc13ea62087d2a38e9c29581e69fa5e5d7b15953e81e8debf393",
             "Note": "タイトル（つづきから：10 日目の朝から） (day=0, tick=550, hash=0x00000000)"
         },
         {
@@ -122,6 +122,16 @@
             "File": "19_overwrite_confirm.jpg",
             "Sha256": "be22e5148f2aeea5be7436c4944a6f4ff9cf0b06748b1340a8d479761b867053",
             "Note": "読めないセーブを上書きする確認（既定はやめる） (day=0, tick=1, hash=0x00000000)"
+        },
+        {
+            "File": "20_title_known_save.jpg",
+            "Sha256": "2db8b644ae6e52b9f04805ebd5ae3d9070927ae22f34ab9230e9306967193462",
+            "Note": "29 日目のセーブがあるタイトル（既定はつづきから） (day=0, tick=0, hash=0x00000000)"
+        },
+        {
+            "File": "21_known_save_confirm.jpg",
+            "Sha256": "cda25236b1d37d2c9d43fcd3b4ba828c5ebb8c0f9af58e3263c572b00ae52f4e",
+            "Note": "「はじめから」で遊べるセーブを上書きする確認（既定はやめる） (day=0, tick=2, hash=0x00000000)"
         }
     ]
 }

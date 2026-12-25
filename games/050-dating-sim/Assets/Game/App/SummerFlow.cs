@@ -86,6 +86,7 @@ namespace Game.App
     /// 入力は 1 本の列で順に当てる（012）。時間は Tick で数え、実時間は <see cref="UpdateFrame"/> で Tick に直す。
     /// 朝ごとに自動セーブ（1 枠）し、ED を読み終えたら消す。
     /// 既存のセーブを守るのは <see cref="SnapshotSave{T}"/>。読めなかった・後から現れたセーブは、確かめるまで書き換えない。
+    /// 読めているセーブを「はじめから」で失う前に確かめるのは、この画面の流れが行う（<see cref="_known"/>）。
     /// 保存領域が例外を投げても、先に画面と状態を決めてあるので、そのまま遊び続けられる（例外は呼び出し側へ伝える）。
     /// </summary>
     public sealed class SummerFlow
@@ -108,7 +109,7 @@ namespace Game.App
         /// </summary>
         public const int MaxSaveFileBytes = 64 * 1024;
 
-        /// <summary>タイトルへ戻った直後に、決定キーの連打で「はじめから」を始めない Tick。方向キーを押せばすぐ選べる。</summary>
+        /// <summary>タイトルへ戻った直後に、決定キーの連打で「はじめから」「つづきから」を始めない Tick。方向キーを押せばすぐ選べる。</summary>
         public const int GuardTicks = 30;
 
         private const int MaxReasonLength = 120;
@@ -151,8 +152,14 @@ namespace Game.App
         private SaveOwnership? _staleSave;
         private string _staleReason = "";
 
-        /// <summary>上書きを確かめている相手。読めないセーブが相手なら null（読めるまで上書きさせない）。</summary>
+        /// <summary>上書きを確かめている相手（壊れた・消えた・後から見つけたセーブ）。</summary>
         private OverwriteTicket? _overwrite;
+
+        /// <summary>
+        /// 上書きを確かめている相手が、読めている「つづきから」のセーブのとき、その中身。共通部品には守るものに見えず、券を出さない。
+        /// 確認の画面の間だけ持つ。<see cref="_overwrite"/> と両方 null なら、相手は読めないセーブ（読めるまで上書きさせない）。
+        /// </summary>
+        private string? _known;
 
         /// <summary>「読めるようになりました」と知らせたセーブ。</summary>
         private string? _announced;
@@ -173,6 +180,7 @@ namespace Game.App
             _hidden = new int[book.Stats.Count];
             _pauseItems = Array.AsReadOnly(new[] { new MenuItem("つづける", true), new MenuItem("タイトルへ", true) });
             _save = new SnapshotSave<SavedMorning>(store, Decode);
+            MenuCursor = DefaultTitleItem;
         }
 
         public SummerBook Book => _book;
@@ -215,7 +223,9 @@ namespace Game.App
 
         /// <summary>上書きの確認の項目。読めないセーブは、読めるようになるまで上書きさせず、読み直すだけにする。</summary>
         public IReadOnlyList<MenuItem> OverwriteItems =>
-            Array.AsReadOnly(new[] { new MenuItem("やめる", true), new MenuItem(_overwrite != null ? "上書きしてはじめる" : "もう一度読む", true) });
+            Array.AsReadOnly(new[] { new MenuItem("やめる", true), new MenuItem(CanOverwrite ? "上書きしてはじめる" : "もう一度読む", true) });
+
+        private bool CanOverwrite => _overwrite != null || _known != null;
 
         /// <summary>上書きの確認の本文（どのセーブを、なぜ確かめるか）。</summary>
         public string OverwriteMessage { get; private set; } = "";
@@ -447,7 +457,7 @@ namespace Game.App
             {
                 case FlowScreen.Title:
                     if (intent.Button is InputButton.Up or InputButton.Down) { _guardUntil = 0; }
-                    if (intent.Button == InputButton.Confirm && GuardsNew) { return; }
+                    if (intent.Button == InputButton.Confirm && GuardsTitle) { return; }
                     Menu(intent, TitleItems.Count, ConfirmTitle);
                     break;
                 case FlowScreen.Paused:
@@ -526,7 +536,7 @@ namespace Game.App
 
         /// <summary>
         /// 「はじめから」。先に読み直し、読めるようになった・後から現れたセーブがあれば「つづきから」を勧め、
-        /// それでも選んだとき・壊れている・消えた・まだ読めないときは確認へ進む。どれでもなければすぐ始める。
+        /// それでも選んだとき・「つづきから」で遊べるセーブがある・壊れている・消えた・まだ読めないときは確認へ進む。どれでもなければすぐ始める。
         /// </summary>
         private void StartNew()
         {
@@ -538,7 +548,7 @@ namespace Game.App
                 return;
             }
 
-            if (_save.IsProtected)
+            if (_save.IsProtected || CanContinue)
             {
                 OpenOverwrite();
                 return;
@@ -552,8 +562,10 @@ namespace Game.App
         private void OpenOverwrite()
         {
             _overwrite = _save.AskOverwrite();
+            _known = _save.IsProtected ? null : _save.Content;
             OverwriteMessage = _save.Existing switch
             {
+                ExistingSave.Valid when _known != null => $"今のセーブ（{MorningDetail()}）を上書きして、1 日目からはじめます。\n元のセーブは戻せません。",
                 ExistingSave.Valid when IsStale(_save.Content) => "終わった夏休みのセーブが残っています。\nこのセーブを上書きします。",
                 ExistingSave.Valid => $"読めるようになったセーブ（{MorningDetail()}）を上書きします。元のセーブは戻せません。",
                 ExistingSave.Vanished => SaveDetail() + "\n新しくセーブを作ってはじめます。元のセーブが戻ってきても残りません。",
@@ -582,8 +594,7 @@ namespace Game.App
                 return;
             }
 
-            var ticket = _overwrite;
-            if (ticket == null)
+            if (!CanOverwrite)
             {
                 ToTitle();
                 if (_save.Existing == ExistingSave.Unreadable) { ShowNotStarted(_save.ExistingReason); }
@@ -591,9 +602,14 @@ namespace Game.App
             }
 
             var summer = new Summer(_book, _nextSeed);
-            SaveWriteResult result;
+            var first = SummerSaveCodec.Encode(_book, summer.Snapshot(), 0);
+            string failure;
             SaveOwnership? ownership;
-            try { result = _save.WriteConfirmed(ticket, SummerSaveCodec.Encode(_book, summer.Snapshot(), 0), out ownership); }
+            try
+            {
+                failure = _overwrite != null ? _save.WriteConfirmed(_overwrite, first, out ownership).Reason
+                    : ReplaceKnown(_known!, first, out ownership);
+            }
             catch
             {
                 // 相手を使い切った確認の画面を残さない。
@@ -609,7 +625,17 @@ namespace Game.App
             }
 
             ToTitle();
-            ShowNotStarted(result.Reason);
+            ShowNotStarted(failure);
+        }
+
+        /// <summary>読み直して、確かめた中身のまま残っているときだけ、その場で書く。書けなければ <paramref name="ownership"/> は null で、理由を返す。</summary>
+        private string ReplaceKnown(string known, string text, out SaveOwnership? ownership)
+        {
+            ownership = null;
+            _save.Reload();
+            if (_save.Existing == ExistingSave.Unreadable) { return _save.ExistingReason; }
+            if (_save.IsProtected || !Same(_save.Content, known)) { return "確かめている間に、既存のセーブが変わりました"; }
+            return _save.Write(text, out ownership).Reason;
         }
 
         private void ShowNotStarted(string reason) =>
@@ -892,7 +918,7 @@ namespace Game.App
         {
             _ownSave = ownership;
             if (ownership != null) { _staleSave = null; }
-            _overwrite = null;
+            (_overwrite, _known) = (null, null);
             _announced = null;
             SaveProblem = "";
             _summer = s;
@@ -1008,8 +1034,14 @@ namespace Game.App
 
         private bool CanContinue => _save.Existing == ExistingSave.Valid && !MayBeStale;
 
-        /// <summary>今の項目のまま決定を続けて押すと、確かめずに「はじめから」が始まるところか。</summary>
-        private bool GuardsNew => Ticks < _guardUntil && MenuCursor == TitleNew && !_save.IsProtected;
+        /// <summary>タイトルで最初に選ばれている項目。遊べるセーブがあれば「つづきから」。</summary>
+        private int DefaultTitleItem => CanContinue ? TitleContinue : TitleNew;
+
+        /// <summary>
+        /// 戻った直後に、今の項目のまま決定を続けて押すと、確かめずに夏休みが始まるところか。
+        /// 「つづきから」も、続けた連打が朝の行動と次の朝の保存まで届くので含める。
+        /// </summary>
+        private bool GuardsTitle => Ticks < _guardUntil && (MenuCursor != TitleNew || !_save.IsProtected);
 
         private string MorningDetail() => _save.Stored == null ? "保存した朝から" : $"{_save.Stored.Summer.Day} 日目の朝から";
 
@@ -1090,12 +1122,14 @@ namespace Game.App
             ShowTitle();
             RemoveStale();
             if (ReloadFindsAnother()) { ShowFound(); }
+            else { MenuCursor = DefaultTitleItem; }
         }
 
-        /// <summary>見つけたセーブを「つづきから」に合わせて知らせる（続けて決定を押しても、そのセーブが消えないようにする）。</summary>
+        /// <summary>見つけたセーブを「つづきから」に合わせて知らせる。続けて押した決定では、そのセーブを消さず、再開もしない。</summary>
         private void ShowFound()
         {
             MenuCursor = TitleContinue;
+            _guardUntil = Ticks + GuardTicks;
             _menuEpoch++;
             ShowNotice("セーブを読めるようになりました。「つづきから」で再開できます");
         }
@@ -1108,10 +1142,10 @@ namespace Game.App
             _choosing = false;
             DetailOpen = false;
             _background = -1;
-            _overwrite = null;
+            (_overwrite, _known) = (null, null);
             SaveProblem = "";
             Notice = "";
-            MenuCursor = TitleNew;
+            MenuCursor = DefaultTitleItem;
             _guardUntil = Ticks + GuardTicks;
             SetScreen(FlowScreen.Title);
         }

@@ -879,3 +879,132 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 | 初期化で同意を戻す（092 だけ） | — | 3 |
 
 「次の世界・書けた後まで同意を残す」が 0 件なのは、二重の守りの片方だから。同意の印だけが残っても、`_foreign` がなければ効かない。`_foreign` が立つ結果の画面へ進むまでに必ず達成の自動保存を試し、そこで印を使い切る。「何度でも書く」（案 A）と「始めただけで書く」（案 C）は、採用した案と違うことを検出している。
+
+## B-4.5a-3：050・095 の、読めているセーブを失う前の確認（F22、2026-12-26）
+
+| 確かめること | 050（`KnownSaveTests`） | 095（`NewGameConsentTests`） |
+|---|---|---|
+| F22 の再現 | `OneConfirmAfterLaunch_…`・`ChoosingNew_…`（29・30 日目） | `StartingOver_…`（始めた直後）・`WithoutAYes_…`（最初の達成・手動の保存） |
+| やめる・Esc・クリック | `Cancelling_KeepsTheSave_…` | `Cancelling_ReturnsToTheSameRow_…` |
+| 確かめている間の変化（別のセーブ・破損・消失・読めない・例外） | `SaveChangedWhileAsking_…` | 同じ名前。始めた後の変化は `SaveChangedAfterTheStart_…` |
+| 読むたびに違う結果（`ScriptedReadStore`） | `EachReadIsComparedOnce` | 同じ名前 |
+| 書き込みの失敗・例外・書けた後の例外 | `FailedWrite_DoesNotStart` | `ConsentIsGoodForOneAttempt`（自動・手動） |
+| 初日の 1 回だけの保存・消す権限・シード | `Confirming_WritesTheFirstMorningOnce_…`・`FailedWrite_DoesNotReuseTheOldOwnership` | — |
+| 使わなかった・捨てた同意 | 持ち越す状態がない | `UnusedConsent_…`・`DiscardedWorld_…`・`ContinuingAfterADiscardedWorld_…` |
+| 確かめ直しも 1 回だけ | 毎回その場で書く | `AskingAgain_…` 2 種 |
+| 結果画面の「もう一度」 | — | `ReplayingAfterMyOwnSave_…`・`ReplayingALoadedRecord_…`・`ReplayingWhenTheFileChanged_…`。始めた後は `SaveChangedAfterReplaying_…`・`ReplayIsGoodForOneAttempt`・`UnusedReplay_…` |
+| 復旧の直後の連打・後から見つかったセーブ | `MashingConfirmIntoARecoveredSave_StartsNothing`（`ConfirmInputTests`） | `FoundSave_StartsAtOnce_ButStaysProtected` |
+| 未保存の件数・同じ文字列 | — | `HeldRecordsAreCounted_…`・`IdenticalContent_…` |
+| 同じフレームの入力・連打・古いクリック・フォーカス喪失 | `InputsInOneFrame_…`・`MashingCancel_…`・`ClicksOnAnOlderPicture_…` | `InputsInOneFrame_…`・`HoldingOrMashingConfirm_…`・`FocusLossDropsTheWaitingAnswer` |
+| ゲームが変わらない | `ConfirmedSummer_IsTheSameAsAFreshOne`（30 日と ED） | `ConsentNeverChangesTheFlight` |
+| 実キー・実クリック・一時フォルダの実ファイル（PlayMode） | `KnownSave_…` 3 種 | `KnownFileIsKeptUntilTheFirstSaveAfterAYes`・`RepeatedClicksNeverStartOverAKnownSave` |
+
+- **修正前のコード：** 050 は 25 件が全て、095 は 72 件中 69 件が失敗した。レビュー対応の前のコードでは、`MashingConfirmIntoARecoveredSave_…` 27 件の全て、`SaveChangedAfterReplaying_…` 10 件中 8 件（「消失」は同じ動作）、`ReplayIsGoodForOneAttempt` 8 件の全てが失敗した。
+- **参照モデル：** 050 は確認と初期選択を足した。読めているセーブの確認を 628 回通った。095 は確認・1 回だけの同意・今の進行で書けた文字列を足し、今の進行がファイルを持っていない間は、外からの入れ替わりも起こすようにした。固定の 24 シード × 400 操作と、2,000 シード × 400 操作で一致。自分の記録からの「もう一度」にも 1 回だけの同意を持たせ、2,000 シードで 761 回通った。モデルも、初めは製品と同じく「元の記録は自分のもの」と決めていて、P2-1 を見つけられなかった。
+
+### 091〜095 に共通する保存契約と、対応するテスト
+
+読めているセーブ A を失うと承知で新しく始める 5 作品で、同じに保つこと。直すときは 5 作品を同時に見る。091・092 は `NewWorldConsentTests`、093・094 は `NewRunConsentTests`、095 は `NewGameConsentTests`。
+
+| 契約 | 091・092 | 093・094 | 095 |
+|---|---|---|---|
+| A を失う前に確かめ、始めただけでは書かない | 全テストが通る開始の手順（`Begin`）で確かめる | 同左 | `StartingOver_AsksFirst`・`WithoutAYes_…` |
+| 確かめている間に A が変わったら始めない | `TheSaveChangedWhileAsking_…` | 同左 | `SaveChangedWhileAsking_…` |
+| やめたら同意を残さない | `ACancelledConfirmation_…` | 同左 | `Cancelling_…` |
+| 最初の保存（自動・手動）は、確かめ直さずに A だけを置き換える | `TheFirstSave_…`・`TheFirstManualSave_…` | 同左 | `AfterAYes_…` |
+| 最初の保存の直前に読み直し、A でなければ置き換えない | `ASaveThatIsNotTheConfirmedOne_…` | 同左 | `SaveChangedAfterTheStart_…`・`EachReadIsComparedOnce` |
+| A が消えただけなら、新しく作る | `WhenTheConfirmedSaveIsGone_…` | 同左 | `SaveChangedAfterTheStart_…`（消失） |
+| 同意は試したら使い切る。失敗・例外の後の自動保存は保留 | `AfterAFailedFirstSave_…`・`ASaveThatComesBack_…` | 同左 | `ConsentIsGoodForOneAttempt` |
+| 保留の後は手動で確かめ直し、その答えも 1 回だけ | `EveryRetryNeedsItsOwnConfirmation`・`AFailedConfirmedWrite_…` | 同左 | `AskingAgain_…` 2 種 |
+| 書けたのに例外でも、保存できたことにしない | `AWriteThatLandedButThrew_…` | 同左 | `ConsentIsGoodForOneAttempt`（書けた後の例外） |
+| 一度書けた後は、ふつうの自動保存に戻る | `SaveModelTests` | 同左 | `AfterAYes_…`・`ConsentIsGoodForOneAttempt` |
+| 使わなかった同意を、タイトルや次の進行に持ち越さない | `TheTitle_ForgetsThePermission`・`TheNextWorldAfter…` 2 種 | `TheTitle_ForgetsThePermission`・`ARestart_DoesNotInherit…` | `UnusedConsent_…`・`DiscardedWorld_…`・`ContinuingAfterADiscardedWorld_…`・`UnusedReplay_…` |
+| 結果の画面から始め直すときも、置き換えてよいのは A への 1 回だけ | 毎回確かめる：`TheNextWorldAfterASavedOne_…` | **満たしていない（F26、未対応）。** `ARestartOfASavedRun_…` は今の動作を固定している | 選んだことを同意とみなす：`SaveChangedAfterReplaying_…`・`ReplayIsGoodForOneAttempt`・`ReplayingAfterMyOwnSave_…` |
+| 連打・古いクリックで答えない | `MashingTheRetry_…`・`AClickMadeBeforeTheQuestion_…` | `MashingTheRetry_…` | `InputsInOneFrame_…`・`HoldingOrMashingConfirm_…` |
+| 保存の成否でゲームが変わらない | `TheOutcomeOfTheSave_…` | 同左 | `ConsentNeverChangesTheFlight` |
+| 実ファイルでも同じ（一時フォルダ） | `RealFile_KeepsTheOtherSave`、PlayMode の `ConsentToStartOverCoversOnlyTheConfirmedFile` | 同左 | PlayMode の `KnownFileIsKeptUntilTheFirstSaveAfterAYes` |
+
+作品だけの条件：091 は `AWorldTooLargeToSave_…`（符号化できない保存でも同意を使う）、092 は `ResettingTheWorld_…`・`SavingAnAchievementResetInTheSameTick_…`、095 は `FoundSave_StartsAtOnce_ButStaysProtected`（後から見つかったセーブは、確かめずに始めて守る）。
+
+### 期待値を変えた既存のテスト
+
+どれも「読めているセーブは確かめる」「初めに選ばれるのは『つづきから』」に合わせたもの。消したテストはない。
+
+| テスト | 前 → 後 | 理由 |
+|---|---|---|
+| 050 `NoSave_OrReadableSave_StartsWithoutAsking` | 名前を `NoSave_StartsWithoutAsking` にし、読めているセーブの半分を除いた | その半分が F22 そのもの。逆の期待を `KnownSaveTests` に置いた |
+| 050 `RecoveryWhileAsking_ThenCancel_ConfirmContinuesTheOldSave` | 戻った後のカーソルが「はじめから」→「つづきから」、「はじめから」がすぐ始まる → 確かめる | 仕様の変更 |
+| 050 `MashingConfirmIntoTheTitle_StartsNothing` | 方向キーの後の決定で 1 日目 → 4 日目（セーブがあるとき） | 初めの項目が変わった。連打で始まらないことは同じ |
+| 050 `MashingContinue_…`・`InputsReceivedBeforeTheNews_…` | 「つづきから」へ動かす ↓ を除いた | 初めから選ばれている |
+| 050 `Rematch_UsesANewSeed` | 確認に答えてから始める | 2 周目は 1 周目のセーブがある |
+| 050 `SummerThatNeverSaved_LeavesTheOlderSaveAlone` | 既存のセーブは、始めた後に現れる形にした | 書けないと始められなくなった。「保存できていない夏休みが消さない」は同じ |
+| 095 `KnownSaveIsReplacedByTheNewGameAsBefore` | 名前を `…OnceConfirmed` にし、確認に答える。読む回数 1 → 4 | 仕様の変更（起動・開く・決める・書く直前） |
+| 095 `StartingOverAProtectedSaveSaysAutosaveIsHeld` | 読めている場合だけ確認に答える | 同上。案内の期待は同じ |
+| 095 `ResultsKeepAllThreeSnapshotsUntilReplay` | 読んだだけの記録からの「もう一度」で確認に答える | 同上 |
+| 050 復旧の直後に決定する 9 テスト（`LeftoverSwapTests` 4・`OverwriteProtectionTests` 2・`SummerSaveTests` 1・`SaveFileTests` 1・PlayMode の `LockedSave_…` 1） | 決定の前に、連打の守りの 0.5 秒を待つ | 復旧の直後にも守りを付けた（P3-1）。その決定で「つづきから」が始まることは同じ |
+| 095 `FixedSeedsCoverTheNewGameQuestion`（今回足したテスト） | 24 → 30 シード。自分の記録からの「もう一度」が 5 回を超えることも求める | 動作が変わって操作の列がずれ、「確かめる」が下限の 30 回ちょうどになった。下限は下げずに、列を増やした |
+| 050 PlayMode `LockReleasedWhileAsking_…`・`MashingEnterOutOfHowTo_…` | 初めの項目に合わせてキーの列を変えた | 期待は同じ |
+
+### 変異（写しだけ。落ちた App テストの件数）
+
+| 050（全 217 件） | 件数 |
+|---|---:|
+| 正常なセーブへの確認を外す | 28 |
+| 確認の既定を「上書き」にする | 28 |
+| タイトルの既定を「はじめから」に戻す | 21 |
+| 決めた時の照合を外す | 4 |
+| 決めた時に読み直さない | 8 |
+| やめても上書きしてよいことにする | 7 |
+| 初日を 2 回保存する | 10 |
+| 書けなくても始める | 21 |
+| 書けたセーブの権限を受け取らない | 2 |
+| 書けなくてもシードを進める | 6 |
+| 確認だけで書く | 27 |
+| 古いクリックを確認に当てる | 5 |
+| 描く前のキーを確認に当てる | 11 |
+| 戻った直後の連打を守らない | 43 |
+| 「つづきから」の連打を守らない | 40 |
+| 失敗したら元のセーブを消す | 4 |
+| 例外で確認の画面に残る | 5 |
+| 「上書きの確認」の相手を残す | 0 |
+| 復旧の直後だけ連打を守らない | 27 |
+| 方向キーでも守りを解かない | 18 |
+
+| 095（全 279 件） | 件数 |
+|---|---:|
+| 正常なセーブへの確認を外す | 104 |
+| 確認の既定を「はい」にする | 190 |
+| 決めた時の照合を外す | 8 |
+| やめても同意を残す | 27 |
+| 始めた時点で書く | 82 |
+| 最初の保存の前の照合を外す | 10 |
+| 最初の保存で読み直さない | 42 |
+| 失敗した後も同意を残す | 22 |
+| 読み込みの例外の後だけ同意を残す | 0 |
+| 始めた後の守りを外す（F25 の形） | 56 |
+| 次の進行へ同意と相手を持ち越す | 4 |
+| 次の進行へ「書けた記録」を持ち越す | 2 |
+| もう一度を無条件に許す | 6 |
+| もう一度で読み直さない | 31 |
+| 自分の記録のもう一度でも確かめる | 39 |
+| 確かめ直しの照合を外す | 2 |
+| 確かめ直した答えを次の自動保存にも使う | 2 |
+| 書けた後も前のセーブが残っているとみなす | 28 |
+| 保留を成功扱い | 8 |
+| 書き込みの失敗を成功扱い | 75 |
+| 例外で保存できなかった印を付けない | 12 |
+| 古いクリックを確認に当てる | 3 |
+| 描く前のキーを確認に当てる | 4 |
+| 前のセーブと同じ文字列なら保存済みとみなす | 179 |
+| もう一度の後に守る相手を残さない（P2-1 の形） | 23 |
+| もう一度に同意を付けない | 13 |
+| もう一度の後だけ、失敗しても同意を残す | 7 |
+
+「前のセーブと同じ文字列なら保存済みとみなす」は、テスト用のセーブを作る段階で失敗するので、`NewGameConsentTests` は全件が準備で落ちる。
+
+0 件の 2 つは、二重の守りの片方だけを外したもので、結果が変わらない。
+
+- 050「上書きの確認」の相手を残す：確認を開くたびに入れ直すので、残った値は使われない。
+- 095 読み込みの例外の後だけ同意を残す：例外の後は `SnapshotSave<T>` が「読めない」とみなし、次に読めても `Found` として守るので、残った同意は効かない。
+
+最初の回では、095 の「次の進行へ同意と相手を持ち越す」「確かめ直した答えを次の自動保存にも使う」も 0 件だった。これはテストの穴だったので、`ContinuingAfterADiscardedWorld_…` と `AskingAgain_IsGoodForOneAttempt` を足した。

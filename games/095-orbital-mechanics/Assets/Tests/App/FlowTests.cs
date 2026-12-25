@@ -290,7 +290,7 @@ namespace Game.App.Tests
                 Assert.That(Missions.Satisfied(i, record.Elements()), Is.True);
             }
 
-            Tap(loaded, FlowKey.Confirm);
+            SaveSteps.StartOver(loaded, "もう一度");
             Assert.That(loaded.RecordAt(0), Is.Null);
             Assert.That(loaded.RecordAt(2), Is.Null);
         }
