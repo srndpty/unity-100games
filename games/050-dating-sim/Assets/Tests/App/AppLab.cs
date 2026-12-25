@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using Game.Core.Data;
 using NUnit.Framework;
+using SaveText;
 
 namespace Game.App.Tests
 {

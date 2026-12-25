@@ -286,6 +286,8 @@ namespace Game.Unity
             root.Add(_hint);
             _notice = Text("notice", 28, Light);
             _notice.style.position = Position.Absolute;
+            _notice.style.maxWidth = 1600;
+            _notice.style.whiteSpace = WhiteSpace.Normal;
             _notice.style.top = 90;
             _notice.style.alignSelf = Align.Center;
             _notice.style.backgroundColor = WindowBg;
@@ -379,11 +381,11 @@ namespace Game.Unity
 
             if (screen == FlowScreen.Paused || overwrite)
             {
-                // 一時停止と、読めないセーブを上書きする確認は、同じ 2 項目の窓を使う。
-                _pauseBox.style.width = overwrite ? 900 : 480;
+                // 一時停止と、読めないセーブを上書きする確認は、同じ 2 項目の窓を使う。一時停止の文は、セーブできていないときだけ出す。
                 _pauseTitle.text = overwrite ? "上書きしてはじめますか？" : "一時停止";
-                _pauseBody.text = overwrite ? flow.OverwriteMessage : "";
-                Show(_pauseBody, overwrite);
+                _pauseBody.text = overwrite ? flow.OverwriteMessage : flow.PauseMessage;
+                _pauseBox.style.width = _pauseBody.text.Length > 0 ? 900 : 480;
+                Show(_pauseBody, _pauseBody.text.Length > 0);
                 for (int i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(flow.MenuItems[i].Label, "", flow.MenuCursor == i, true); }
             }
 

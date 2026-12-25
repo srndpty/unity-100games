@@ -2,13 +2,17 @@
     "Product": "Meteor Summer",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "b404f173bd25426b9554a029402ce9b1",
+    "BuildGuid": "03368fd9daf74a5d88af67e0eced3e7b",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-22T03:10:44.8978412Z",
+    "CapturedAtUtc": "2026-12-25T07:01:01.3932169Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "fingerprint",

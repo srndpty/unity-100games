@@ -1,9 +1,11 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Game.App;
 using Game.Core.Data;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -54,12 +56,24 @@ namespace Game.Unity
 
         public ISaveStore Store { get; private set; } = null!;
 
+        /// <summary>Awake が最初に読んだ保存先（撮影の隔離の確認）。</summary>
+        public ISaveStore FirstStore { get; private set; } = null!;
+
         /// <summary>PlayMode テスト用：シーンを読み直しても同じ保存領域と最初のシードを使う。</summary>
         public static void SetOverridesForTests(ISaveStore? store, int? firstSeed)
         {
             _storeOverride = store;
             _seedOverride = firstSeed;
         }
+
+        /// <summary>途中で止まったテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides() => SetOverridesForTests(null, null);
+
+        /// <summary>隔離するならメモリ、しないなら遊ぶ人のファイル。</summary>
+        public static ISaveStore CreateSaveStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), SummerFlow.MaxSaveFileBytes);
 
         /// <summary>保存領域と最初のシードを差し替えて Flow を作り直す（撮影・テスト）。</summary>
         public void Reinitialize(ISaveStore store, int firstSeed)
@@ -92,7 +106,8 @@ namespace Game.Unity
             var stageError = _stage.Mismatch(Book);
             if (stageError != null) { throw new InvalidOperationException("Stage が台本の素材と合いません：" + stageError); }
 
-            Store = _storeOverride ?? FileSaveStore.CreateDefault(SaveFileName);
+            FirstStore = SaveIsolation.Choose(_storeOverride, CreateSaveStore);
+            Store = FirstStore;
 
             // 撮影中は固定のシード。ふだんは起動時の値から試合ごとに進める（010）。
             var seed = EvidenceCapture.IsRunning ? EvidenceCapture.Seed : _seedOverride ?? Environment.TickCount;

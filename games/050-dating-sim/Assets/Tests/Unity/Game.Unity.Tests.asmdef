@@ -4,6 +4,7 @@
   "references": [
     "Game.Core",
     "Game.App",
+    "SaveText",
     "IntGeometry",
     "Game.Unity",
     "Games100.TestSupport",
