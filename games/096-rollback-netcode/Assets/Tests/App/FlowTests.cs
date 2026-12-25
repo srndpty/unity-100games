@@ -127,7 +127,7 @@ namespace Game.App.Tests
             Assert.That(store.Writes, Is.Zero);
             if (fails)
             {
-                Assert.That(host.Notice, Does.Contain("未着"));
+                Assert.That(host.MatchNotice, Does.Contain("未着"));
             }
             else
             {
@@ -219,7 +219,7 @@ namespace Game.App.Tests
 
             Assert.That(cut, Is.True);
             Assert.That(host.Screen, Is.EqualTo(FlowScreen.SyncFailed));
-            Assert.That(host.Notice, Does.Contain("タイムアウト"));
+            Assert.That(host.MatchNotice, Does.Contain("タイムアウト"));
             Assert.That(store.Writes, Is.Zero);
         }
 
@@ -303,7 +303,7 @@ namespace Game.App.Tests
             Assert.That(flow.TakeOutgoing().Count, Is.EqualTo(1));
             flow.FailTransport("ポートを開けません");
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.SyncFailed));
-            Assert.That(flow.Notice, Does.Contain("ポート"));
+            Assert.That(flow.MatchNotice, Does.Contain("ポート"));
             Assert.That(flow.TakeOutgoing(), Is.Empty);
             Select(flow, 0);
             Assert.That(flow.TakeOutgoing().Count, Is.EqualTo(1));
@@ -311,7 +311,7 @@ namespace Game.App.Tests
 
         private static void Select(RallyFlow flow, int choice)
         {
-            flow.MenuClick(flow.TimeOf(flow.Tick), choice);
+            flow.MenuClick(flow.TimeOf(flow.Tick), flow.MenuVersion, choice);
             flow.StepOneTick();
         }
 
@@ -388,7 +388,17 @@ namespace Game.App.Tests
             var pilot = new Pilot(flow);
             pilot.RunToEnd();
             Assert.That(pilot.Finish(), Is.True, string.Join(" / ", pilot.Failures));
-            Assert.That(flow.Notice, Does.Contain("上書きしません"));
+            if (problem == "locked")
+            {
+                // 読めるようになっていれば、起動し直さなくても元の成績に足して保存する
+                Assert.That(flow.Notice, Is.Null);
+                Assert.That(store.Writes, Is.EqualTo(1));
+                Assert.That(SaveCodec.TryDecode(store.Content, config, out var wins, out var losses, out _, out _), Is.True);
+                Assert.That((wins, losses), Is.EqualTo(flow.Won ? (5, 2) : (4, 3)));
+                return;
+            }
+
+            Assert.That(flow.Notice, Does.Contain("保護しています"));
             Assert.That(store.Writes, Is.Zero);
             Assert.That(store.Content, Is.EqualTo(content));
             Select(flow, 1);
@@ -443,7 +453,7 @@ namespace Game.App.Tests
 
             store.WriteFailure = null;
             Assert.That(flow.CurrentItems, Has.Member("保存を再試行"));
-            flow.MenuClick(flow.TimeOf(flow.Tick), 2);
+            flow.MenuClick(flow.TimeOf(flow.Tick), flow.MenuVersion, 2);
             flow.StepOneTick();
             Assert.That(flow.Notice, Is.Null);
             Assert.That(flow.CurrentItems, Has.No.Member("保存を再試行"));
@@ -451,9 +461,15 @@ namespace Game.App.Tests
             Assert.That(reloaded.Wins, Is.EqualTo(flow.Wins));
             Assert.That(reloaded.Losses, Is.EqualTo(flow.Losses));
 
+            // 保存の操作の直後の決定は、連打とみなして捨てる
+            for (var i = 0; i < RallyFlow.GuardTicks; i++)
+            {
+                flow.StepOneTick();
+            }
+
             var time = flow.TimeOf(flow.Tick);
             flow.Key(time, FlowKey.Up, true, 100);
-            flow.MenuClick(time, 0);
+            flow.MenuClick(time, flow.MenuVersion, 0);
             flow.Key(time, FlowKey.Down, true, 101);
             for (var i = 0; i < 10; i++)
             {

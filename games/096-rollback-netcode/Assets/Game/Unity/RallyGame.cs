@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
@@ -50,6 +51,9 @@ namespace Game.Unity
         private IPEndPoint _remote;
         private long _udpAttempt = -1;
 
+        /// <summary>まだ伝えていない、最初の保存の例外。フレームの残りを終えてから投げ直す。</summary>
+        private ExceptionDispatchInfo _saveError;
+
         internal RallyFlow Flow => _flow;
 
         internal RallyHud Hud => _hud;
@@ -57,6 +61,8 @@ namespace Game.Unity
         internal RallySettings Settings => settings;
 
         internal AudioClip Tone => _tone;
+
+        internal int LocalUdpPort => ((IPEndPoint)_udp.Client.LocalEndPoint).Port;
 
         internal bool Manual { get; set; }
 
@@ -73,7 +79,7 @@ namespace Game.Unity
         /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
         internal static ISaveStore CreateStore(bool isolated) => isolated
             ? new MemorySaveStore()
-            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), SaveCodec.MaxFileBytes);
 
         public void Configure(
             RallySettings tuning, Camera camera, PanelRenderer renderer,
@@ -102,6 +108,7 @@ namespace Game.Unity
         {
             Manual = true;
             CloseUdp();
+            _saveError = null;
             _flow = new RallyFlow(settings.Rules, settings.Flow, store, EvidenceCapture.Seed);
             _flow.Start(0);
             Render();
@@ -189,11 +196,11 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new RallyHud(root, item =>
+            _hud = new RallyHud(root, (version, item) =>
             {
                 if (AcceptInput)
                 {
-                    _flow.MenuClick(InputState.currentTime, item);
+                    _flow.MenuClick(InputState.currentTime, version, item);
                 }
             });
             Render();
@@ -280,14 +287,31 @@ namespace Game.Unity
 
             if (AcceptInput || (!Manual && _flow.UsesUdp))
             {
-                _flow.Advance(InputState.currentTime);
-                PumpUdp();
+                PlayFrame(InputState.currentTime);
             }
-
-            Render(Time.unscaledDeltaTime);
+            else
+            {
+                Render(Time.unscaledDeltaTime);
+            }
         }
 
-        private void PumpUdp()
+        /// <summary>
+        /// 1 フレーム分の進行・送受信・描画。保存の例外は全て終えてから、最初の 1 つを元のまま伝える。
+        /// ほかの例外は、状態が整っているとは限らないので、その場で伝える。
+        /// 保存するのは進行の中だけで、届いたパケットを当てる間には保存しない。
+        /// </summary>
+        internal void PlayFrame(double now)
+        {
+            _flow.Advance(now, out var saveError);
+            _saveError ??= saveError;
+            PumpUdp();
+            Render(Time.unscaledDeltaTime);
+            var error = _saveError;
+            _saveError = null;
+            error?.Throw();
+        }
+
+        internal void PumpUdp()
         {
             if (!_flow.UsesUdp)
             {

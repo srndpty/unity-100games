@@ -70,7 +70,7 @@ namespace Game.App
                     PlayTick();
                     break;
                 case FlowScreen.SyncFailed:
-                    _failures.Add(_flow.Notice ?? "同期失敗");
+                    _failures.Add(_flow.MatchNotice ?? "同期失敗");
                     Done = true;
                     break;
                 case FlowScreen.Result:

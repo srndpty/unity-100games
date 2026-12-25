@@ -2,13 +2,17 @@
     "Product": "Rally",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "0c43a2e352334f6487535c34295f9148",
+    "BuildGuid": "58a115a7a7e94666893fb4209c4390c1",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-18T15:10:18.6693250Z",
+    "CapturedAtUtc": "2026-12-25T00:35:29.4883988Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "tickRate",
@@ -47,7 +51,7 @@
         },
         {
             "File": "01-howto.jpg",
-            "Sha256": "87dc3e5bc2996ad8145e69e54e009d966cea2bab36f7f99237a0f0bc852f8d29",
+            "Sha256": "3486ed0529b45ad31abd88a5135b44667df3f68b93469b05e040ce8353476fb2",
             "Note": "あそびかた"
         },
         {

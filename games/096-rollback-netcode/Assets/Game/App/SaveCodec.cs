@@ -16,6 +16,12 @@ namespace Game.App
 
         private const int MaxTextLength = 64 * 1024;
 
+        /// <summary>
+        /// ファイルのバイト数の上限。文字数の上限まで受け付けるデータを拒否しない大きさにする
+        /// （UTF-16 の 1 単位は UTF-8 で最大 3 バイト、BOM が 3 バイト）。
+        /// </summary>
+        public const int MaxFileBytes = (int)((3L * MaxTextLength) + 3);
+
         public static uint Fingerprint(PongConfig config)
         {
             if (config == null)
