@@ -214,5 +214,82 @@ namespace Game.App.Tests
             SaveProtectionTests.Choose(flow, FarmFlow.TitleContinue);
             Assert.That((flow.Screen, store.Content), Is.EqualTo(replaced ? (FlowScreen.Farm, _a) : (FlowScreen.Title, (string?)null)));
         }
+
+        /// <summary>
+        /// 消し残しがあって読めない間に始めた農場の「はじめのセーブ」の、消し残しの片付けで例外。
+        /// 書いていないことが分かり、一時停止から「セーブせずに」も選べ、直れば次の朝に保存できる。
+        /// </summary>
+        [Test]
+        public void LeftoverCleanupThrowsBeforeTheFirstSave_IsShownAsUnsaved()
+        {
+            var store = new ProbeStore();
+            var flow = SaveProtectionTests.FinishWithUndeletable(store);
+            var finished = store.Content;
+            var (writes, deletes) = (store.WriteCalls, store.DeleteCalls);
+            store.ReadFailure = "ロック中";
+            Select(flow, FarmFlow.ResultAgain);
+
+            // 読むのは、始める前の片付け・始める前の読み直し・書く前の片付け
+            store.ThrowAtRead = 3;
+            Assert.Throws<NotSupportedException>(() => AppLab.Tap(flow, InputButton.Confirm));
+            AssertConsistent(flow, "はじめのセーブ");
+            Assert.That((flow.Screen, flow.State!.Day, store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((FlowScreen.Farm, 1, writes, deletes, finished)));
+            AssertUnsaved(flow);
+
+            (store.ReadFailure, store.DeleteFailure) = (null, null);
+            AppLab.Tap(flow, InputButton.Cancel);
+            OverwriteRegressionTests.SleepToMorning(flow);
+            Assert.That((flow.SaveProblem, store.WriteCalls), Is.EqualTo(("", writes + 1)));
+            Assert.That((SaveProtectionTests.Read(flow, store.Content).Seed, flow.State!.Day), Is.EqualTo((flow.State!.Seed, 2)));
+        }
+
+        /// <summary>朝の自動の保存と「セーブしてタイトルへ」でも同じ。前に保留していた理由を残さず、今回終えられなかったと示す。</summary>
+        [Test]
+        public void LeftoverCleanupThrowsWhileSavingAgain_IsShownAsUnsaved([Values(false, true)] bool fromPause)
+        {
+            var store = new ProbeStore();
+            var flow = SaveProtectionTests.FinishWithUndeletable(store);
+            var finished = store.Content;
+            store.ReadFailure = "ロック中";
+            SaveProtectionTests.Choose(flow, FarmFlow.ResultAgain);
+            Assert.That(flow.SaveProblem.Contains("保留", StringComparison.Ordinal), Is.True, flow.SaveProblem);
+            var state = flow.State;
+            var writes = store.WriteCalls;
+            if (fromPause)
+            {
+                SaveProtectionTests.Pause(flow);
+                Select(flow, FarmFlow.PauseSaveTitle);
+            }
+
+            store.ThrowAtRead = 1;
+            Assert.Throws<NotSupportedException>(() =>
+            {
+                if (fromPause) { AppLab.Tap(flow, InputButton.Confirm); }
+                else { AppLab.Sleep(flow); }
+            });
+            AssertConsistent(flow, "片付けの例外");
+            Assert.That((flow.Screen, store.WriteCalls, store.Content), Is.EqualTo((fromPause ? FlowScreen.Paused : FlowScreen.Night, writes, finished)));
+            Assert.That(flow.State, Is.SameAs(state));
+            Assert.That(flow.SaveProblem, Is.EqualTo(fromPause ? "セーブを終えられませんでした" : "朝のセーブを終えられませんでした"));
+
+            (store.ReadFailure, store.DeleteFailure) = (null, null);
+            if (!fromPause)
+            {
+                AppLab.Tap(flow, InputButton.Confirm);
+                SaveProtectionTests.Pause(flow);
+            }
+
+            SaveProtectionTests.Choose(flow, FarmFlow.PauseSaveTitle);
+            Assert.That((flow.Screen, flow.CanContinue, store.WriteCalls), Is.EqualTo((FlowScreen.Title, true, writes + 1)));
+            Assert.That(SaveProtectionTests.Read(flow, store.Content).Seed, Is.EqualTo(state!.Seed));
+        }
+
+        /// <summary>保存できていないと見え、一時停止に「セーブせずにタイトルへ」が出る。一時停止のまま返る。</summary>
+        private static void AssertUnsaved(FarmFlow flow)
+        {
+            Assert.That(flow.SaveProblem, Is.EqualTo("はじめのセーブを終えられませんでした"));
+            SaveProtectionTests.Pause(flow);
+            Assert.That(flow.PauseItems, Is.EqualTo(FarmFlow.PauseLeave + 1));
+        }
     }
 }
