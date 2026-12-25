@@ -690,5 +690,45 @@ namespace Game.Unity.Tests
             Assert.That(B.BriefIndex, Is.EqualTo(1));
             AssertStageMatches(B);
         }
+
+        /// <summary>
+        /// F27：保存・上書きの「はい」・保存してタイトルへの途中で書き込みが例外になっても、保存できていないことが画面に出て、家と画面が残る。
+        /// 原因がなくなって保存できたら、失敗の案内は消える。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SaveException_ShowsThatTheHouseIsNotSaved([Values("保存", "はい", "タイトルへ")] string operation)
+        {
+            var store = new ProbeStore(operation == "はい" ? "壊れたセーブ" : null);
+            MadoriGame.SetOverridesForTests(_settings, store);
+            yield return LoadScene();
+            yield return StartBrief(0);
+            yield return PaintFloor(new Vec2i(2, 2), new Vec2i(5, 4));
+            yield return Press(Key.Escape);
+            if (operation == "はい") { yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave)); }
+            var (screen, before, house) = (Flow.Screen, store.Memory.Content, HouseSaveCodec.Encode(B));
+            Assert.That(screen, Is.EqualTo(operation == "はい" ? FlowScreen.OverwriteConfirm : FlowScreen.Paused));
+            store.WriteThrows = true;
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException"));
+            yield return ClickPanel(() => Hud.MenuRowBounds(
+                screen, operation switch { "はい" => BuildFlow.ConfirmYes, "保存" => BuildFlow.PauseSave, _ => BuildFlow.PauseSaveAndTitle }));
+            yield return Frames(3);
+            Assert.That((Flow.Screen, Flow.SaveFailed, store.Memory.Content), Is.EqualTo((FlowScreen.Paused, true, before)));
+            Assert.That(HouseSaveCodec.Encode(B), Is.EqualTo(house));
+            Assert.That(Hud.Root.Q<Label>("pause-note").text, Is.EqualTo(Texts.SaveUnfinished));
+            Assert.That(Visible("pause") && !Visible("confirm") && !Visible("title"), Is.True);
+            AssertInsidePanel("pause-box");
+            AssertStageMatches(B);
+
+            store.WriteThrows = false;
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, BuildFlow.PauseSave));
+            if (operation == "はい")
+            {
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm), "上書きの同意は持ち越さない");
+                yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.OverwriteConfirm, BuildFlow.ConfirmYes));
+            }
+
+            Assert.That((Flow.Screen, Flow.SaveFailed, store.Memory.Content), Is.EqualTo((FlowScreen.Paused, false, house)));
+            Assert.That(Hud.Root.Q<Label>("pause-note").text, Is.EqualTo("保存しました"));
+        }
     }
 }

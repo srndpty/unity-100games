@@ -79,9 +79,9 @@ namespace Game.App
     /// </summary>
     /// <remarks>
     /// 既存のセーブの保護は <see cref="SnapshotSave{T}"/> に任せ、保存領域を直接読み書きしない。
-    /// 自分のセーブを読み直すのは、今の機械を手放したタイトルだけ。結果の画面は保存も読み直しもせずに次へ進むので、
-    /// 091・092 のような「保存したはずのセーブが入れ替わっていた」ときの作品側の守りは要らない。
-    /// 作品側で守るのは、確かめて始めた後、まだ置き換えていないセーブだけ（<see cref="_foreign"/>）。
+    /// 自分のセーブを読み直すのは、今の機械を手放したタイトルと、結果から「もう一度」を始める時だけ。
+    /// 作品側で守るのは、前から残っていて、まだ置き換えていないセーブと、「もう一度」の読み直しで見つけた別のセーブ（<see cref="_foreign"/>）。
+    /// 置き換えてよいのは、確かめて始めた相手か、この周回で書いた記録（<see cref="_written"/>）がそのまま残っている相手で、始めた後の最初の 1 回だけ（F26）。
     /// </remarks>
     public sealed class ContraptionFlow
     {
@@ -139,6 +139,9 @@ namespace Game.App
         /// 自動・手動のどちらの保存でも、成否や例外に関わらず、試したら消える。
         /// </summary>
         private bool _mayReplace;
+
+        /// <summary>今の周回が最後に書けた中身。書けていなければ null（続きから読んだだけ・書けた後に例外になったものは含めない）。</summary>
+        private string? _written;
 
         public ContraptionFlow(
             ContraptionConfig config, FlowSettings settings, ISaveStore store)
@@ -941,7 +944,8 @@ namespace Game.App
                     Overwrite(ticket, titleAfter);
                     break;
                 case ConfirmKind.Restart:
-                    BeginNewRun();
+                    ReadAgain();
+                    BeginNewRun(_written);
                     break;
                 default:
                     ToTitle();
@@ -953,31 +957,32 @@ namespace Game.App
         // ---- 進行の始まりと終わり ----
 
         /// <summary>
-        /// タイトルから新しい進行を始める。始めた後の保存で失うセーブ（読めて、確かめずに書けるもの）があるときだけ、始める前に確かめる。
+        /// 新しい進行を始める（タイトルの「最初から」と、保存していない分のない結果からの「もう一度」）。
+        /// 始めた後の保存で失うセーブ（読めて、確かめずに書けるもの）があるときだけ、始める前に確かめる。
+        /// この周回で書いた記録がそのまま残っていれば、「もう一度」を選んだことを同意とみなして、画面では確かめない。
         /// 読めない・壊れた・後から見つけたセーブは、始めた後も <see cref="SnapshotSave{T}"/> が守る。ここでは何も書かない。
-        /// 確かめた同意は、そのセーブへの最初の 1 回の書き込みだけに使う（<see cref="_mayReplace"/>）。
+        /// どちらの同意も、そのセーブへの最初の 1 回の書き込みだけに使う（<see cref="_mayReplace"/>）。
         /// </summary>
         private void RequestNewRun()
         {
             ReadAgain();
-            if (ReadsAsOwn)
+            if (ReadsAsOwn && !Same(_save.Content, _written))
             {
                 _target = _save.Content;
                 OpenConfirm(ConfirmKind.NewRun, Texts.NewRunQuestion(_save.Stored!), "始める");
                 return;
             }
 
-            BeginNewRun();
+            BeginNewRun(_written);
         }
 
         /// <summary>確かめたセーブがそのまま残っているときだけ始める。違えば始めず、答えは使い捨てる（確認を閉じた時に、続けて押した決定は止めてある）。</summary>
         private void StartConfirmedRun(string? target)
         {
             ReadAgain();
-            if (ReadsAsOwn && string.Equals(_save.Content, target, StringComparison.Ordinal))
+            if (ReadsAsOwn && Same(_save.Content, target))
             {
-                BeginNewRun();
-                (_foreign, _mayReplace) = (target, true);
+                BeginNewRun(target);
                 return;
             }
 
@@ -985,12 +990,16 @@ namespace Game.App
             Notice = Texts.NewRunStopped(_save.Existing, _save.ExistingReason);
         }
 
-        private void BeginNewRun()
+        /// <summary>
+        /// 読み直した直後に始める。今あるセーブが <paramref name="agreed"/>（確かめたか、この周回で書いた中身）のままなら、最初の 1 回の保存で置き換えてよい。
+        /// 違うセーブ（書いた後に入れ替わった・続きから読んだだけ・前の周回が置き換えられなかった）は、始めた後も守る。
+        /// </summary>
+        private void BeginNewRun(string? agreed)
         {
+            var existing = ReadsAsOwn ? _save.Content : null;
             Begin(new Progress(NewMachines(), new bool[_config.ChallengeCount], 0, 0));
-            // 前の進行が置き換えられなかったセーブは、もう一度始めても守る。同意は引き継がない
-            _mayReplace = false;
-            if (_save.IsProtected || _foreign != null)
+            (_foreign, _mayReplace) = (existing, existing != null && Same(existing, agreed));
+            if (_save.IsProtected || (_foreign != null && !_mayReplace))
             {
                 RejectQuietly(HeldMessage());
             }
@@ -1027,6 +1036,7 @@ namespace Game.App
             Simulation = null;
             _goalWait = -1;
             Notice = null;
+            _written = null;
             KeepCurrent(progress);
             SetScreen(AllCleared ? FlowScreen.Result : FlowScreen.Edit);
         }
@@ -1038,7 +1048,7 @@ namespace Game.App
         private void ToTitle()
         {
             _kept = null;
-            (_foreign, _mayReplace) = (null, false);
+            (_foreign, _mayReplace, _written) = (null, false, null);
             Simulation = null;
             _goalWait = -1;
             SaveFailed = false;
@@ -1047,14 +1057,42 @@ namespace Game.App
         }
 
         /// <summary>
-        /// 既存のセーブを読み直す。今の進行のないタイトルだけで使い、分かったことを知らせる（例外で抜けたら、確かめられなかったことが残る）。
+        /// 既存のセーブを読み直す。タイトルと、結果から次の周回を始める時だけに使う。タイトルでは分かったことを知らせる（例外で抜けたら、確かめられなかったことが残る）。
         /// </summary>
         private ExistingSave ReadAgain()
         {
+            var before = SaveFailed ? SaveMessage : string.Empty;
+            var known = _foreign ?? _save.Content;
             SaveMessage = Texts.ReadUnfinished;
             _save.Reload();
-            AnnounceSave();
+            if (Screen == FlowScreen.Title)
+            {
+                AnnounceSave();
+            }
+            else
+            {
+                SaveMessage = before;
+                GuardDiscovered(known);
+            }
+
             return _save.Existing;
+        }
+
+        /// <summary>
+        /// 結果の画面で、前に知っていた <paramref name="known"/> と違う正常なセーブを見つけたら、同意のない相手として守る。
+        /// 「もう一度」をやめても、始めるのを断っても残るので、その後の保存も確かめずには置き換えない。
+        /// この周回で書いた記録に戻っていれば守らない。壊れた・消えた・読めないなら <see cref="SnapshotSave{T}"/> に任せる。
+        /// </summary>
+        private void GuardDiscovered(string? known)
+        {
+            if (!ReadsAsOwn || Same(_save.Content, _written))
+            {
+                (_foreign, _mayReplace) = (null, false);
+            }
+            else if (!Same(_save.Content, known))
+            {
+                (_foreign, _mayReplace) = (_save.Content, false);
+            }
         }
 
         /// <summary>タイトルで、読めない理由か、読めるようになったことを知らせる。</summary>
@@ -1098,8 +1136,10 @@ namespace Game.App
             var before = _foreign;
             _save.Reload();
             _foreign = ReadsAsOwn ? _save.Content : null;
-            return _foreign != null && string.Equals(_foreign, before, StringComparison.Ordinal);
+            return _foreign != null && Same(_foreign, before);
         }
+
+        private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.Ordinal);
 
         /// <summary>今の進行のものではないセーブを、確かめずに置き換えることになるか。始めたときの同意は、ここで使い切る。</summary>
         private bool HeldByForeign()
@@ -1134,6 +1174,7 @@ namespace Game.App
             if (result.Saved)
             {
                 _foreign = null;
+                _written = _save.Content;
                 KeepCurrent(progress);
             }
 
@@ -1252,7 +1293,7 @@ namespace Game.App
             }
             else if (kind == ConfirmKind.Restart)
             {
-                BeginNewRun();
+                RequestNewRun();
             }
             else
             {

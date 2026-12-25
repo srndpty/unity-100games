@@ -52,7 +52,29 @@ namespace Game.App.Tests
             /// <summary>始めるときに失うと確かめた既存のセーブが、まだ残っている。その中身（入れ替わったら、入れ替わった物）。</summary>
             private string? _old;
 
-            private string? _started;
+            /// <summary>この周回で最後に書けた中身。続きから読んだだけの物は入らない。</summary>
+            private string? _mine;
+
+            /// <summary>次の周回の始めに残っているセーブと、それを 1 回だけ置き換えてよいか。</summary>
+            private (string? Old, bool Agreed) _next;
+
+            /// <summary>最後に読んだか書いた中身。</summary>
+            private string? _known;
+
+            /// <summary>
+            /// 「もう一度」のために読み直す。知っていた物と違う正常なセーブに気づいたら、答えに関わらず、確かめるまで守る。
+            /// 自分の書いた物に戻っていれば守らない。
+            /// </summary>
+            private void Discover()
+            {
+                var known = _old ?? _known;
+                Reread();
+                if (Screen == FlowScreen.Title) { return; }
+                if (Seen != Seen.Own || Disk == _mine) { (_old, _agreed) = (null, null); }
+                else if (Disk != known) { (_old, _agreed) = (Disk, null); }
+            }
+
+            private void Prepare(string? agreed) => _next = (Seen == Seen.Own ? Disk : null, Seen == Seen.Own && Disk == agreed);
 
             /// <summary>この中身だけは、次の 1 回、確かめ直さずに置き換えてよい。</summary>
             private string? _agreed;
@@ -63,6 +85,7 @@ namespace Game.App.Tests
             public Model(string? disk, bool readFails)
             {
                 (Disk, ReadFails) = (disk, readFails);
+                _known = readFails ? null : disk;
                 Seen = readFails ? Seen.Unreadable : disk == null ? Seen.Missing : IsBroken(disk) ? Seen.Broken : Seen.Own;
             }
 
@@ -81,23 +104,27 @@ namespace Game.App.Tests
                 return Current == null || to < from ? "" : from == to ? $"第 {to} 問" : $"第 {from}〜{to} 問";
             }
 
-            public void Reread() => Seen =
-                ReadFails ? Seen.Unreadable
+            public void Reread()
+            {
+                _known = ReadFails ? null : Disk;
+                Seen = ReadFails ? Seen.Unreadable
                 : Disk == null ? (Seen is Seen.Unreadable or Seen.Broken or Seen.Vanished ? Seen.Vanished : Seen.Missing)
                 : IsBroken(Disk) ? Seen.Broken
                 : Seen == Seen.Own ? Seen.Own
                 : Seen.Found;
+            }
 
             public void ToTitle()
             {
                 (Current, Kept, Failed, Screen, _clearWait) = (null, null, false, FlowScreen.Title, 0);
-                (_old, _agreed) = (null, null);
+                (_old, _agreed, _mine) = (null, null, null);
                 Reread();
             }
 
             public void Begin(string start)
             {
                 (Current, Kept, Failed, _clearWait, AutoSaves, AutoSaveFailures) = (start, start, false, 0, 0, 0);
+                _mine = null;
                 Screen = StageOf(start) == Rules.StageCount ? FlowScreen.Result : FlowScreen.Play;
             }
 
@@ -129,23 +156,22 @@ namespace Game.App.Tests
             /// <summary>新しい探索を始めたら true（中身は呼ぶ側が渡す）。</summary>
             public bool RequestNew()
             {
-                Reread();
-                if (Seen != Seen.Own) { return true; }
-                Ask(ConfirmKind.NewRun, Disk, false);
-                return false;
+                Discover();
+                if (Seen == Seen.Own && Disk != _mine)
+                {
+                    Ask(ConfirmKind.NewRun, Disk, false);
+                    return false;
+                }
+
+                Prepare(_mine);
+                return true;
             }
 
             public void BeginNew(string start)
             {
                 Begin(start);
-                if (_started != null)
-                {
-                    (_old, _agreed, _started) = (_started, _started, null);
-                    return;
-                }
-
-                _agreed = null;
-                Failed = Seen is Seen.Unreadable or Seen.Broken or Seen.Vanished or Seen.Found || _old != null;
+                (_old, _agreed) = (_next.Old, _next.Agreed ? _next.Old : null);
+                Failed = Seen is Seen.Unreadable or Seen.Broken or Seen.Vanished or Seen.Found || (_old != null && _agreed == null);
             }
 
             public void Autosave() => TryWrite();
@@ -178,12 +204,18 @@ namespace Game.App.Tests
                     return false;
                 }
 
-                return Discarded(kind);
+                return kind == ConfirmKind.Restart ? RequestNew() : Discarded(kind);
             }
 
             private bool Discarded(ConfirmKind kind)
             {
-                if (kind == ConfirmKind.Restart) { return true; }
+                if (kind == ConfirmKind.Restart)
+                {
+                    Reread();
+                    Prepare(_mine);
+                    return true;
+                }
+
                 ToTitle();
                 return false;
             }
@@ -196,12 +228,14 @@ namespace Game.App.Tests
                 var (kind, before) = (Asking, Seen);
                 Cancel();
                 if (kind is ConfirmKind.Leave or ConfirmKind.Restart) { return Discarded(kind); }
-                Reread();
+                if (kind == ConfirmKind.NewRun) { Discover(); }
+                else { Reread(); }
+
                 var same = Seen == before && Disk == _asked;
                 if (kind == ConfirmKind.NewRun)
                 {
                     // 始めた後の保存は、この中身への 1 回だけ
-                    _started = same ? _asked : null;
+                    if (same) { Prepare(_asked); }
                     return same;
                 }
 
@@ -229,6 +263,7 @@ namespace Game.App.Tests
                 Disk = Kept = Current;
                 Seen = Seen.Own;
                 _old = null;
+                _mine = _known = Disk;
             }
 
             private void Ask(ConfirmKind kind, string? target, bool titleAfter) =>
@@ -261,7 +296,7 @@ namespace Game.App.Tests
                 Assert.That(counts.ContainsKey("はい：" + kind), Is.True, kind.ToString());
             }
 
-            Assert.That(counts.ContainsKey("始めた後に、B が現れる"), Is.True);
+            foreach (var step in new[] { "始めた後に、B が現れる", "もう一度：始まる", "もう一度：NewRun", "見つけたセーブを守る SaveNow" }) { Assert.That(counts.ContainsKey(step), Is.True, step); }
         }
 
         private static List<string> Check(int seed, int steps, bool coverage)
@@ -339,8 +374,8 @@ namespace Game.App.Tests
                 return model.WriteFails ? "書けなくなる" : "書けるようになる";
             }
 
-            // 自分のセーブが外から変わるのは、直前に読み直す場面だけにする（単一ライター）：進行のないタイトルとその確認、確かめて始めてからまだ置き換えていない間
-            if ((outside == 2 || (outside < 6 && model.Screen == FlowScreen.Confirm)) && (model.Seen != Seen.Own || model.Current == null || model.OldSaveRemains))
+            // 自分のセーブが外から変わるのは、直前に読み直す場面だけにする（単一ライター）：進行のないタイトルとその確認、確かめて始めてからまだ置き換えていない間、結果と「もう一度」の確認
+            if ((outside == 2 || (outside < 6 && model.Screen == FlowScreen.Confirm)) && (model.Seen != Seen.Own || model.Current == null || model.OldSaveRemains || model.Screen == FlowScreen.Result || model.Asking is ConfirmKind.NewRun or ConfirmKind.Restart))
             {
                 var kind = random.Next(5);
                 store.Content = model.Disk = new[] { null, almost, other, Broken, Broken2 }[kind];
@@ -437,11 +472,12 @@ namespace Game.App.Tests
                         case 1 when result:
                             Pick(flow, Texts.PlayAgain);
                             New(model.Discard(ConfirmKind.Restart));
-                            return Texts.PlayAgain;
+                            return $"{Texts.PlayAgain}：{(model.Asking == ConfirmKind.None ? "始まる" : model.Asking.ToString())}";
                         case 2:
+                            var held = model.Screen == FlowScreen.Result && model.OldSaveRemains;
                             flow.SaveNow();
                             model.Autosave();
-                            return "メニューでの SaveNow";
+                            return held ? "見つけたセーブを守る SaveNow" : "メニューでの SaveNow";
                         case 3:
                             if (!paused && !model.Failed) { return "（何もしない）"; }
                             Pick(flow, paused ? Texts.Save : Texts.RetrySave);

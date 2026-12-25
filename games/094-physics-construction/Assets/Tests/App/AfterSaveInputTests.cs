@@ -101,11 +101,9 @@ namespace Game.App.Tests
         /// <summary>クリックで編集の画面へ移る直前のメニューまで進め、押す項目を返す。</summary>
         private static ContraptionFlow BeforeEdit(string item, out int index)
         {
-            var content = item == Texts.NewRun ? null
-                : item == Texts.PlayAgain ? Saved(true, true, true)
-                : Saved(true, false, false);
-            var flow = NewFlow(new ProbeStore(content));
-            if (item is Texts.PlayAgain or Texts.Resume) { Pick(flow, Texts.Continue); }
+            var content = item == Texts.NewRun ? null : Saved(true, false, false);
+            var flow = item == Texts.PlayAgain ? WrittenResult(new ProbeStore()) : NewFlow(new ProbeStore(content));
+            if (item == Texts.Resume) { Pick(flow, Texts.Continue); }
             if (item == Texts.Resume) { Tap(flow, FlowKey.Back); }
             index = Array.IndexOf(flow.CurrentItems, item);
             Assert.That(index, Is.GreaterThanOrEqualTo(0));

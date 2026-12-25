@@ -225,6 +225,9 @@ namespace Game.App
         /// <summary>OS などから届く理由を、行を画面の外へ押し出さない長さに切る。</summary>
         private static string Short(string reason) => reason.Length <= MaxReason ? reason : reason.Substring(0, MaxReason) + "…";
 
+        /// <summary>保存を始めたが、まだ終わっていない。書けたか理由が分かれば替える。残るのは、保存領域が想定外の例外で抜けたときだけ。</summary>
+        public const string SaveUnfinished = "保存を終えられませんでした。この家はまだ保存できていません。";
+
         /// <summary>一時停止：書き込みに失敗した。</summary>
         public static string SaveFailed(string reason) => $"保存に失敗しました：{Short(reason)}";
 

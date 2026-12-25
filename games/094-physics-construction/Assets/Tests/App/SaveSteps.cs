@@ -193,6 +193,17 @@ namespace Game.App.Tests
         }
 
         /// <summary>最後の課題の保存に失敗した、結果の画面。</summary>
+        /// <summary>最後の課題を達成して保存できた結果の画面（この周回で書いた記録が残っている）。</summary>
+        public static ContraptionFlow WrittenResult(ProbeStore store)
+        {
+            store.Memory.Content = Saved(true, true, false);
+            var flow = Continue(store);
+            Solve(flow);
+            LeaveGoal(flow);
+            Assert.That((flow.Screen, flow.SaveFailed, store.WriteCalls), Is.EqualTo((FlowScreen.Result, false, 1)));
+            return flow;
+        }
+
         public static ContraptionFlow FailedResult(ProbeStore store)
         {
             store.Memory.Content = Saved(true, true, false);

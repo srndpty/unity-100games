@@ -388,9 +388,9 @@ namespace Game.App.Tests
             Assert.That(flow.Run?.Stage, Is.EqualTo(item == Texts.ToTitle ? default(int?) : 0));
         }
 
-        /// <summary>保存できていない全問クリアを捨てて始めても、今あるセーブは次の保存まで残り、その後の保存は確かめずに書ける。</summary>
+        /// <summary>保存できていない全問クリアを捨てて始めても、続きから読んだセーブは残る。この周回が書いた物ではないので、確かめるまで置き換えない。</summary>
         [Test]
-        public void RestartAfterAFailedFinishKeepsTheOldSaveUntilTheNextSave()
+        public void RestartAfterAFailedFinishKeepsTheLoadedSaveUntilConfirmed()
         {
             var store = new ProbeStore(AlmostClear(2));
             var disk = store.Memory.Content;
@@ -400,11 +400,15 @@ namespace Game.App.Tests
             ToClearScreen(flow);
             Pick(flow, Texts.PlayAgain);
             Yes(flow);
-            Assert.That((flow.Screen, flow.Run!.Stage, flow.Run.Tick, flow.SaveFailed), Is.EqualTo((FlowScreen.Play, 0, 1L, false)));
+            Assert.That((flow.Screen, flow.Run!.Stage, flow.Run.Tick, flow.SaveFailed), Is.EqualTo((FlowScreen.Play, 0, 1L, true)));
             Assert.That((Tally(flow), store.Memory.Content), Is.EqualTo(((0, 0), disk)));
             store.Memory.WriteFailure = null;
             SolveStage(flow);
-            Assert.That((Tally(flow), store.Memory.Content), Is.EqualTo(((1, 0), Encode(flow.Run))));
+            Assert.That((Tally(flow), store.Memory.Content), Is.EqualTo(((0, 1), disk)));
+            ToClearScreen(flow);
+            Pick(flow, Texts.RetrySave);
+            Yes(flow);
+            Assert.That((flow.SaveFailed, store.Memory.Content), Is.EqualTo((false, Encode(flow.Run))));
         }
 
         // ---- 音と保存 ----

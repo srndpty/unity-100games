@@ -179,6 +179,78 @@ namespace Game.Unity.Tests
         }
 
         /// <summary>
+        /// F26：実ファイルの記録を保存した結果から、実際のキーで「もう一度」。確かめずに始まるが、最初の保存に失敗したら次の自動保存は書かず、案内を出す。
+        /// 始めた後や結果の画面にいる間に別のセーブへ入れ替わったら、置き換えない（結果の画面なら、失うセーブを見せて確かめる）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ReplayAgreesOnlyToTheRecordItWrote([Values("最初の保存に失敗", "始めた後に入れ替わる", "結果で入れ替わる")] string scene)
+        {
+            File.WriteAllText(SavePath, Save(true, true, false));
+            ContraptionGame.SetStoreForTests(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var flow = game.Flow;
+            yield return WriteResult(game);
+            var written = File.ReadAllBytes(SavePath);
+            if (scene == "結果で入れ替わる") { File.WriteAllText(SavePath, Save(false, true, false)); }
+            var before = File.ReadAllBytes(SavePath);
+            yield return Live(game);
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen != FlowScreen.Result);
+            yield return null;
+            if (scene == "結果で入れ替わる")
+            {
+                Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.NewRun));
+                yield return null;
+                AssertOnScreen(game);
+                AssertAllText(game, flow.ConfirmMessage);
+                yield return Quiet(flow);
+                yield return keyboard.Tap(Key.Escape);
+                yield return WaitFor(() => flow.Screen == FlowScreen.Result);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+                Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(before), "やめたら、ファイルも 1 バイトも変わらない");
+                Assert.That(flow.SaveNow(), Is.False, "見つけた別のセーブは、やめた後も確かめるまで守る");
+                yield return null;
+                yield return null;
+                Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(before));
+                Assert.That(Text(game, "menu-save-message").Contains("前のセーブを残しています", StringComparison.Ordinal), Is.True, Text(game, "menu-save-message"));
+                yield break;
+            }
+
+            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Edit, false)), "書いた記録のままなら、確かめずに始まる");
+            Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(written), "始めただけでは書かない");
+            if (scene == "始めた後に入れ替わる") { File.WriteAllText(SavePath, Save(false, true, false)); }
+            before = File.ReadAllBytes(SavePath);
+            if (scene == "最初の保存に失敗")
+            {
+                using (new FileStream(SavePath, FileMode.Open, FileAccess.Read, FileShare.Read)) { Assert.That(flow.SaveNow(), Is.False); }
+            }
+
+            Assert.That(flow.SaveNow(), Is.False, "許可は最初の 1 回だけ");
+            yield return null;
+            yield return null;
+            Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(before), "1 バイトも変わらない");
+            Assert.That(Text(game, "save-message").Contains("前のセーブを残しています", StringComparison.Ordinal), Is.True, Text(game, "save-message"));
+
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.Overwrite));
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            Assert.That(flow.SaveFailed, Is.False, flow.SaveMessage);
+            Assert.That(File.ReadAllBytes(SavePath), Is.Not.EqualTo(before), "確かめれば保存できる");
+        }
+
+        /// <summary>
         /// 実際のマウスの連打で、確認の「はい」にも、始めた後の盤のマス・パレットにも当たらない。間を空ければ効く。
         /// </summary>
         [UnityTest]
@@ -242,12 +314,13 @@ namespace Game.Unity.Tests
                 var game = Object.FindAnyObjectByType<ContraptionGame>();
                 var store = new MemorySaveStore
                 {
-                    Content = item == Texts.NewRun ? null : item == Texts.PlayAgain ? Save(true, true, true) : Save(true, false, false),
+                    Content = item == Texts.NewRun ? null : item == Texts.PlayAgain ? Save(true, true, false) : Save(true, false, false),
                 };
                 game.ReinitializeForCaptureOrTests(store);
-                yield return Live(game);
                 var flow = game.Flow;
-                if (item == Texts.PlayAgain || item == Texts.Resume)
+                if (item == Texts.PlayAgain) { yield return WriteResult(game); }
+                yield return Live(game);
+                if (item == Texts.Resume)
                 {
                     yield return keyboard.Tap(Key.Enter);
                     yield return WaitFor(() => flow.Screen != FlowScreen.Title);
@@ -395,6 +468,12 @@ namespace Game.Unity.Tests
                 Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Result, true, content)));
                 yield return Quiet(flow);
                 yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => flow.Screen != FlowScreen.Result);
+                Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.NewRun), "続きから読んだだけの記録なので、失うと確かめる");
+                yield return Quiet(flow);
+                yield return keyboard.Tap(Key.DownArrow);
+                yield return WaitFor(() => flow.Cursor == 1);
+                yield return keyboard.Tap(Key.Enter);
                 yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
                 Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Edit, false, content)));
             }
@@ -513,6 +592,17 @@ namespace Game.Unity.Tests
             var machines = Enumerable.Range(0, cleared.Length).Select(SampleDesigns.For).ToArray();
             var next = Array.IndexOf(cleared, false);
             return SaveCodec.Encode(new ContraptionConfig(), machines, cleared, next < 0 ? cleared.Length - 1 : next, 600);
+        }
+
+        /// <summary>残り 1 課題のセーブから最後の課題を達成して、保存できた結果の画面にする（台本の時計で進める）。</summary>
+        private static IEnumerator WriteResult(ContraptionGame game)
+        {
+            var flow = game.Flow;
+            yield return Choose(game, 0);
+            RunToGoal(game);
+            while (flow.Screen == FlowScreen.Run) { flow.StepOneTick(); }
+            yield return Settle(game);
+            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Result, false)));
         }
 
         private static void RunToGoal(ContraptionGame game)

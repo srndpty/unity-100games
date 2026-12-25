@@ -182,7 +182,7 @@ namespace Game.App.Tests
             var finished = Encode(flow);
             Pick(flow, Texts.PlayAgain);
             Yes(flow);
-            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Edit, false)), "自分のセーブは守る相手ではない");
+            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Edit, true)), "続きから読んだだけのセーブは、始めた後も守る");
             Assert.That(Encode(flow), Is.EqualTo(Fresh()));
 
             store = new ProbeStore(finished);
@@ -234,12 +234,11 @@ namespace Game.App.Tests
         [TestCase(Texts.ToTitle, FlowScreen.Title)]
         public void SavedResultLeavesWithoutAsking(string item, FlowScreen expected)
         {
-            var saved = Saved(true, true, true);
-            var store = new ProbeStore(saved);
-            var flow = NewFlow(store);
-            Pick(flow, Texts.Continue);
+            var store = new ProbeStore();
+            var flow = WrittenResult(store);
+            var saved = store.Memory.Content;
             Pick(flow, item);
-            Assert.That((flow.Screen, store.WriteCalls, store.Memory.Content), Is.EqualTo((expected, 0, saved)));
+            Assert.That((flow.Screen, store.WriteCalls, store.Memory.Content), Is.EqualTo((expected, 1, saved)));
         }
 
         /// <summary>一時停止からの破棄をやめても、実行中の物理と編集は変わらない。</summary>
@@ -442,7 +441,7 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.Result, 4)));
         }
 
-        /// <summary>全課題を達成したセーブで「つづきから」を連打しても、「もう一度」は選ばれない。間が空けば選べる。</summary>
+        /// <summary>全課題を達成したセーブで「つづきから」を連打しても、「もう一度」は選ばれない。間が空けば選べ、読んだだけの記録なので、失うと確かめてから始まる。</summary>
         [Test]
         public void MashingContinueOnAFinishedSaveStaysOnTheResult()
         {
@@ -456,6 +455,8 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Result, 0)));
             Wait(flow);
             Tap(flow, FlowKey.Confirm);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.NewRun));
+            Yes(flow);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Edit));
         }
 
