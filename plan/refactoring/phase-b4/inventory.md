@@ -1,6 +1,8 @@
 # Phase B-4.1 保存機能のインベントリ
 
 > `cda4adb1` の時点の調査。045 のクリア記録・046 の既読・050 の「はじめから」は、この後の B-4.1b で変わった（[findings.md](findings.md) の F03・F04・F05）。
+>
+> 2026-12-25 の再棚卸しは [final-inventory.csv](final-inventory.csv) と [cross-game-audit.md](cross-game-audit.md)。保存対象は同じ 22 作品だった。
 
 対象は `cda4adb1`（2026-12-22 の origin/main）。調査だけを行い、コードは変えていない。1 作品 1 行・全項目の表は [inventory.csv](inventory.csv)、不具合の番号（F01〜F18）は [findings.md](findings.md) を参照。
 
