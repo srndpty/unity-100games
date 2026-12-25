@@ -4,7 +4,7 @@ namespace SaveText
 {
     /// <summary>
     /// プレイヤーに上書きを確かめている相手。確認を開いた時点の <see cref="SnapshotSave{T}.AskOverwrite"/> だけが作り、
-    /// それを作った <see cref="SnapshotSave{T}"/> への 1 回の書き込みにだけ使える。
+    /// それを作った <see cref="SnapshotSave{T}"/> での 1 回の決定（上書きか、その相手の引き継ぎ）にだけ使える。
     /// </summary>
     public sealed class OverwriteTicket
     {
@@ -159,10 +159,26 @@ namespace SaveText
             if (!IsOwn || Stored == null) { Reload(); }
             value = Stored!;
             if (Stored == null) { return false; }
-            Stored = null;
-            Found = false;
+            ownership = HandOver();
+            return true;
+        }
+
+        /// <summary>
+        /// 確認の画面で、上書きの代わりに「見つかったセーブを使う」と決めたときに 1 回だけ呼ぶ。
+        /// 1 回だけ読み直し、読めた文字列が確かめた相手と同じときだけ、比べたその値を引き継ぐ（<see cref="TryTake(out T)"/> は今あるものを引き継ぐので、
+        /// 先に比べても別のセーブを受け取りうる）。違えば何も引き継がず、見つけたセーブの守りも外れない。
+        /// 券は、引き継げた・違った・読めない・例外のどれでも使い切る。使い終えた・やめた・別の保存先の券では、何も読まない。
+        /// </summary>
+        public bool TryTakeConfirmed(OverwriteTicket ticket, out T value)
+        {
+            value = null!;
+            if (ticket == null) { throw new ArgumentNullException(nameof(ticket)); }
+            if (!ReferenceEquals(_open, ticket)) { return false; }
             _open = null;
-            ownership = _owned = new SaveOwnership(this, Content!);
+            Reload();
+            if (Stored == null || !string.Equals(ticket.Content, Content, StringComparison.Ordinal)) { return false; }
+            value = Stored;
+            HandOver();
             return true;
         }
 
@@ -245,6 +261,15 @@ namespace SaveText
             _open = null;
             _owned = null;
             return new SaveDeleteResult(SaveDeleteStatus.Deleted, "");
+        }
+
+        /// <summary>読めた中身を手放し、以後は今の進行のものとして扱う。</summary>
+        private SaveOwnership HandOver()
+        {
+            Stored = null;
+            Found = false;
+            _open = null;
+            return _owned = new SaveOwnership(this, Content!);
         }
 
         private static SaveWriteResult Blocked(string reason) => new(SaveWriteStatus.Blocked, reason);

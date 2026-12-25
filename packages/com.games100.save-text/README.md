@@ -71,11 +71,15 @@
 _ticket = _save.AskOverwrite();                       // 確認の画面を開くとき。今の Existing・Content を相手として固定する
 var result = _save.WriteConfirmed(_ticket, content);  // 「はい」。直前に読み直し、状態か文字列が違えば書かない
 _save.CancelOverwrite();                              // 「やめる」
+_save.TryTakeConfirmed(_ticket, out var found);       // 上書きの代わりに「見つかったセーブを使う」。1 回だけ読み、確かめた文字列と同じときだけ、その値を引き継ぐ
 ```
 
 - 券は 1 回で使い切る。書けた・書けなかった・例外のどれでも、次はもう一度プレイヤーに確かめる。
 - 使い終えた・やめた・開き直す前の・別の `SnapshotSave` の券では、保存領域を読みも書きもせず `Blocked` を返す。
 - 中身だけが違う壊れたセーブどうしも、文字列で見分ける。
+- **今の進行を捨てて「見つかったセーブを使う」ときは、`TryTake` ではなく `TryTakeConfirmed` を使う。** `TryTake` は今あるセーブを引き継ぐ口で、見つけたセーブなら必ず読み直す。先に `Reload` して比べても、比べた後の読み込みで別のセーブを受け取りうる。引き継いだ後に比べるのも遅い（もう自分のものとして扱われ、`Found` の守りが外れている）。
+- `TryTakeConfirmed` も券を 1 回で使い切る。違う・読めない・壊れている・消えた・例外なら何も渡さず、守りは外れない（消えたときだけは、守るものが無くなる）。使えない券では読みもしない。書き込みはしない。消す権限は渡さず、前の権限は失効する。
+- 失う進行がない「続きから」は、これまでどおり `TryTake` でよい。
 - `AskOverwrite` は読み直さない。画面で説明する `Existing`・`ExistingReason`・`Stored` と同じ時点のものが相手になるよう、続けて呼ぶ。
 
 ### 終わった進行のセーブを消す
@@ -86,7 +90,8 @@ _save.CancelOverwrite();                              // 「やめる」
 |---|---|
 | `Write(content, out ownership)`・`WriteConfirmed(ticket, content, out ownership)` が Saved | 書いたセーブの権限 |
 | `TryTake(out value, out ownership)` が true | 引き継いだセーブの権限 |
-| 上の 3 つが失敗・`Reload`・起動時に読めた・`Found` | 渡さない（null）。前の権限はそのまま |
+| `TryTakeConfirmed(ticket, out value)` が true | 渡さない。前の権限は失効する |
+| 上の 4 つが失敗・`Reload`・起動時に読めた・`Found` | 渡さない（null）。前の権限はそのまま |
 
 - 有効なのは最後に渡した 1 つだけ。次の保存・引き継ぎが成功するか、削除が完了すると失効する。`out` のない `Write` などで成功しても失効する。書いた文字列が同じでも、前の権限では消せない。
 - `Delete(ownership)` は直前に必ず読み直し、保存先が `ownership.Content` と 1 文字も違わないときだけ消す。

@@ -78,6 +78,16 @@ namespace Game.Core
             }
         }
 
+        internal void CopyFrom(PuzzleProgressEntry other)
+        {
+            Cleared = other.Cleared;
+            BestCycles = other.BestCycles;
+            BestOps = other.BestOps;
+            BestStars = other.BestStars;
+            Array.Copy(other._draftSources, _draftSources, _draftSources.Length);
+            Array.Copy(other._bestSources, _bestSources, _bestSources.Length);
+        }
+
         private static string NormalizeLineEndings(string s) =>
             s.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\r", "\n", StringComparison.Ordinal);
     }
@@ -97,6 +107,29 @@ namespace Game.Core
             }
 
             _entriesView = Array.AsReadOnly(_entries);
+        }
+
+        // 読み込める最も大きい書き方の文字数。1 行ごとに改行を CRLF の 2 文字、原文の 1 文字を最も長い \uXXXX の 6 文字と数える
+        private const int HeaderChars = 52; // kind（19）・version（11）・fingerprint（22）
+        private const int ChecksumChars = 19;
+        private const int PuzzleChars = 53; // p0_cleared（1 桁）・cycles（3 桁）・ops（3 桁）・stars（1 桁）。問題の番号は 1 桁
+        private const int BotChars = 25; // p0_draft_0=・p0_best_0=。ボットの番号は 1 桁
+        private const int CharsPerSource = AutomationConfig.MaxSourceLengthLimit * 6;
+
+        /// <summary>
+        /// セーブのファイルの上限（バイト）。設定の上限いっぱいの下書きと最良の解を、読み込める最も大きい文字コード（UTF-32 と BOM）で書いても収まる。
+        /// 設定を変える前のセーブも大きさではなく指紋で拒否できるよう、今の設定ではなく設定の上限から決める。
+        /// </summary>
+        public static int MaxFileBytes { get; } = ComputeMaxFileBytes();
+
+        private static int ComputeMaxFileBytes()
+        {
+            checked
+            {
+                int chars = HeaderChars + ChecksumChars;
+                foreach (var spec in PuzzleCatalog.All) { chars += PuzzleChars + (spec.Actuators.Count * (BotChars + (2 * CharsPerSource))); }
+                return (chars * 4) + 4;
+            }
         }
 
         public IReadOnlyList<PuzzleProgressEntry> Entries => _entriesView;
@@ -135,6 +168,32 @@ namespace Game.Core
         {
             if (puzzleIndex < 0 || puzzleIndex >= _entries.Length) { return false; }
             return puzzleIndex == 0 || _entries[puzzleIndex - 1].Cleared;
+        }
+
+        /// <summary>保存する中身が全て同じか。</summary>
+        public bool SameAs(AutomationProgress other)
+        {
+            if (other == null) { throw new ArgumentNullException(nameof(other)); }
+            for (int i = 0; i < _entries.Length; i++)
+            {
+                var a = _entries[i];
+                var b = other._entries[i];
+                if (a.Cleared != b.Cleared || a.BestCycles != b.BestCycles || a.BestOps != b.BestOps || a.BestStars != b.BestStars) { return false; }
+                for (int s = 0; s < a.DraftSources.Count; s++)
+                {
+                    if (!string.Equals(a.DraftSources[s], b.DraftSources[s], StringComparison.Ordinal) ||
+                        !string.Equals(a.BestSources[s], b.BestSources[s], StringComparison.Ordinal)) { return false; }
+                }
+            }
+
+            return true;
+        }
+
+        public AutomationProgress Clone()
+        {
+            var copy = new AutomationProgress();
+            for (int i = 0; i < _entries.Length; i++) { copy._entries[i].CopyFrom(_entries[i]); }
+            return copy;
         }
 
         public string Serialize(AutomationRules rules)

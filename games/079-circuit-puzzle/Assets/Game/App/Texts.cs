@@ -8,6 +8,34 @@ namespace Game.App
         public const string GameTitle = "TINY-16 回路設計工房";
         public const string GameSubtitle = "単一チップ・アセンブリパズル";
 
+        private const int MaxReasonLength = 160;
+
+        /// <summary>OS の理由にはファイルのパスが入って長くなるので、画面に収まる長さで切る。</summary>
+        public static string Shorten(string reason) =>
+            reason.Length <= MaxReasonLength ? reason : reason.Substring(0, MaxReasonLength) + "…";
+
+        public static string SaveConfirmTitle(CircuitFlow flow) =>
+            flow.FoundProgress != null ? "別のセーブが見つかりました" : "既存のセーブを捨てますか？";
+
+        public static string SaveConfirmBody(CircuitFlow flow)
+        {
+            if (flow.FoundProgress != null)
+            {
+                return $"残せるのは、どちらか一方だけです。\n\n" +
+                    $"見つかったセーブ：クリア {flow.FoundProgress.SolvedCount} / {flow.Catalog.Count} 問\n" +
+                    $"今の進行：クリア {flow.Progress.SolvedCount} / {flow.Catalog.Count} 問\n\n" +
+                    "選ばなかったほうの、クリア・最良の解・下書きは元に戻せません。";
+            }
+
+            return $"理由：{Shorten(flow.ExistingReason)}\n\n" +
+                (flow.ExistingSave == SaveText.ExistingSave.Vanished
+                    ? "保存すると、同じ場所に新しいセーブを作ります。"
+                    : "上書きすると、このセーブの内容は元に戻せません。");
+        }
+
+        public static string ReplaceSaveLabel(CircuitFlow flow) =>
+            flow.HasUnsavedWork ? "今の進行で上書きする" : "初期状態で作り直す";
+
         public static string FormatDiagnostic(Diagnostic d) =>
             $"行 {d.Line} 列 {d.Column}: {d.Message}";
 

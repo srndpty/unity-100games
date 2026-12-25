@@ -742,3 +742,49 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 - 撮影・バッチ実行の間、保存先が実際の `persistentDataPath` にならない（F16。作品ごとの PlayMode）。
 - 上書きの確認を、キーとクリックの両方で操作できる。
 - `dev capture` の画像の SHA-256 が、移行の前後で変わらない（確認の画面を足しても、撮影する場面に出ないこと）。
+
+## B-4.5a-1：079・080 の保存の保護（2026-12-25）
+
+テストの置き場所は 2 作品とも同じ。`SaveProtectionTests`（場面ごと）・`SaveModelTests`（参照モデル）・`SaveFileTests`（一時フォルダの実ファイル）・`SaveCompatibilityTests`（旧コードのセーブ）・PlayMode の `SaveConfirmSceneTests`。
+
+| 確かめること | テスト |
+|---|---|
+| ロックして起動／解除後に初期化／ロックのまま初期化／読めなかった後に消える | `ALockedSaveAtTheStart_…`・`ResetAfterTheLockIsGone_…`・`ResetWhileStillLocked_…`・`AnUnreadableSaveThatVanished_…` |
+| 確認中に復旧・別の破損・消失・また読めない | `AChangeDuringTheConfirmation_IsNotOverwritten` の 4 件 |
+| 初期化の書き込みの失敗・例外、その後の再試行 | `AFailedReset_…`・`AfterAFailedReset_AskingAgainWrites` |
+| 後から現れたセーブ、編集した後に見つかったセーブ | `ASaveThatAppearedLater_…`・`ReloadingWithUnsavedWork_…`・`TheFoundSaveChangedWhileAsking_…` |
+| 読み込みごとに違う結果 | `ReadsThatDifferEveryTime_NeverLeadToAWrite`（`ScriptedReadStore`） |
+| 読む・書くの 1〜4 回目の例外 | `AnExceptionAtAnyCall_…`・`AnExceptionWhileUsingTheFoundSave_…` |
+| 「使う」と決めた後、比べた次の読み込みだけが違う／決定の時に相手が違う（別のセーブ・破損・消失・読めない・例外の各 5 件。`ScriptedReadStore`） | `UsingTheFoundSave_TakesTheOneThatWasCompared`・`UsingAnotherSaveThanTheConfirmedOne_NeedsANewConfirmation` |
+| 判定と画面が保存の成否で変わらない | `TheOutcomeOfARun_DoesNotDependOnTheSave` |
+| 開いた入力・連打・処理落ち・古い版・フォーカス喪失 | `TheConfirmation_IgnoresTheInputThatOpenedIt`・`LosingFocus_…`、PlayMode |
+
+- **参照モデル：** `SnapshotSave` を呼ばない。固定シード 30 本 × 500 手に加え、40 本で「上書き・使う・やめる・フォーカス喪失・読み直し・作り直し・再試行・一覧へ・解く」にそれぞれ 10 回以上届いていることを確かめる。画面・ディスク・今の進行・印・書いた回数・消した回数（0）を 1 手ごとに照合する。
+- **変異（写しだけ。落ちた App テストの件数、079 は全 101 件・080 は全 103 件）：**
+
+| 変異 | 079 | 080 |
+|---|---:|---:|
+| 初期化の前に読み直さない | 37 | 37 |
+| I/O の失敗でも初期化（作品側の受付だけ） | 0 | 0 |
+| I/O の失敗でも初期化（共通部品の券も渡す） | 36 | 36 |
+| 確認した相手と照合しない | 21 | 21 |
+| 復旧した正常なセーブを書き直す | 30 | 30 |
+| 初期化の許可を持ち越す | 31 | 31 |
+| 後から現れたセーブを上書き | 46 | 46 |
+| 確認の前にファイルを消す | 72 | 72 |
+| 保存の失敗を成功扱い | 31 | 32 |
+| 上限が小さすぎる／大きすぎる | 1／1 | 1／1 |
+| 見つけたセーブで今の進行を黙って替える | 3 | 4 |
+| 使う前の照合を外す（`TryTake` で引き継ぐ） | 4 | 4 |
+| 比べた後に読み直して引き継ぐ（P2-1 の修正前の形） | 10 | 10 |
+| 共通部品の `TryTakeConfirmed` が比べない | 4 | 4 |
+| 引き継いでも今の進行を替えない | 18 | 18 |
+| 確認の待ちをなくす／古い版を受け付ける | 33／1 | 33／1 |
+| フォーカス喪失で閉じない | 27 | 27 |
+| 書く前に印を立てない／書かずに一覧へ抜ける | 57／42 | 58／43 |
+| 結果の画面へ移る前に保存する／2 回書く | 1／29 | 1／29 |
+
+作品側の受付だけを壊した変異が 0 件なのは、読めないときは共通部品が券を渡さず、確認画面が開かないため（二重の守りの片方で、振る舞いは変わらない）。
+
+- **共通パッケージ（`TryTakeConfirmed`）：** `S21`（始めの状態 × 確認の間の変化の全組）・`S22`（比べた後に読み直さない。`TryTake` の契約が変わらないことも同じテストで固定）・`S23`（例外・別の保存先・開き直す前・やめた券）・`S24`（前の権限の失効）を足した。乱択のモデル（`S20`）にも加え、1,000 シードと 20,000 シードで一致する。変異は 129〜136 の 8 通りを足し、136 通りを全て検出する（変異なしは 350 件成功）。
+- **PlayMode の変異（通常の保存先を一時フォルダへ向けた写し。079 は 36 件・080 は 34 件）：** 隔離を外す 6・6、上限を渡さない 1・1、Esc で閉じない 1・1、既定を「やめる」にしない 2・2、待つ間もボタンを押せる 1・1、「見つかったセーブを使う」を出さない 1・1。

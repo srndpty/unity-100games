@@ -67,6 +67,18 @@ namespace Game.Unity
         private readonly Label _titleProgressLabel;
         private readonly VisualElement _titleRecoveryRow;
         private readonly Button _titleStartBtn;
+        private readonly Button _reloadSaveBtn;
+        private readonly Button _resetSaveBtn;
+        private readonly Button _titleRetrySaveBtn;
+
+        // 既存のセーブを捨ててよいかの確認
+        private readonly VisualElement _saveConfirmOverlay;
+        private readonly Label _saveConfirmTitleLabel;
+        private readonly Label _saveConfirmBodyLabel;
+        private readonly Button _saveCancelBtn;
+        private readonly Button _saveUseFoundBtn;
+        private readonly Button _saveReplaceBtn;
+        private int _saveConfirmVersion;
 
         private readonly VisualElement _howToOverlay;
         private readonly Label _howToBodyLabel;
@@ -367,12 +379,16 @@ namespace Game.Unity
             _titleRecoveryRow.style.flexDirection = FlexDirection.Row;
             _titleRecoveryRow.style.marginTop = 14;
             _titleRecoveryRow.style.display = DisplayStyle.None;
-            var reloadSaveBtn = MakeButton("セーブを再読み込み", () => DispatchSafe(CircuitIntent.ReloadSave()), 210, 42);
-            reloadSaveBtn.style.marginRight = 12;
-            var resetSaveBtn = MakeButton("初期状態で開始（上書き許可）", () => DispatchSafe(CircuitIntent.AcknowledgeResetSave()), 260, 42);
-            resetSaveBtn.style.backgroundColor = new Color(0.55f, 0.25f, 0.22f, 1f);
-            _titleRecoveryRow.Add(reloadSaveBtn);
-            _titleRecoveryRow.Add(resetSaveBtn);
+            _reloadSaveBtn = MakeButton("セーブを再読み込み", () => DispatchSafe(CircuitIntent.ReloadSave()), 210, 42);
+            _reloadSaveBtn.name = "save-reload";
+            _reloadSaveBtn.style.marginRight = 12;
+            _resetSaveBtn = MakeButton(string.Empty, () => DispatchSafe(CircuitIntent.AcknowledgeResetSave()), 260, 42);
+            _resetSaveBtn.name = "save-reset";
+            _resetSaveBtn.style.backgroundColor = new Color(0.55f, 0.25f, 0.22f, 1f);
+            _titleRetrySaveBtn = MakeButton("セーブを再試行", () => DispatchSafe(CircuitIntent.RetrySave()), 210, 42);
+            _titleRecoveryRow.Add(_reloadSaveBtn);
+            _titleRecoveryRow.Add(_resetSaveBtn);
+            _titleRecoveryRow.Add(_titleRetrySaveBtn);
             titleBox.Add(_titleRecoveryRow);
 
             var titleBtns = new VisualElement();
@@ -552,6 +568,34 @@ namespace Game.Unity
             resBtns.Add(resListBtn);
             resultBox.Add(resBtns);
             _resultOverlay.Add(resultBox);
+
+            // ===== セーブの確認オーバーレイ =====
+            _saveConfirmOverlay = MakeOverlay(root);
+            var saveBox = MakeModalBox(860);
+            _saveConfirmTitleLabel = MakeLabel(string.Empty, 28, _warn, FontStyle.Bold);
+            _saveConfirmBodyLabel = MakeLabel(string.Empty, 18, _textLight);
+            _saveConfirmBodyLabel.style.whiteSpace = WhiteSpace.Normal;
+            _saveConfirmBodyLabel.style.marginTop = 16;
+            saveBox.Add(_saveConfirmTitleLabel);
+            saveBox.Add(_saveConfirmBodyLabel);
+            var saveBtns = new VisualElement();
+            saveBtns.style.flexDirection = FlexDirection.Row;
+            saveBtns.style.marginTop = 24;
+            _saveCancelBtn = MakeButton("やめる (Esc)", () => DispatchSafe(CircuitIntent.CancelSaveConfirm(_saveConfirmVersion)), 180, 48);
+            _saveCancelBtn.name = "save-cancel";
+            _saveCancelBtn.style.backgroundColor = new Color(0.16f, 0.42f, 0.34f, 1f);
+            _saveCancelBtn.style.marginRight = 14;
+            _saveUseFoundBtn = MakeButton("見つかったセーブを使う", () => DispatchSafe(CircuitIntent.UseFoundSave(_saveConfirmVersion)), 250, 48);
+            _saveUseFoundBtn.name = "save-use-found";
+            _saveUseFoundBtn.style.marginRight = 14;
+            _saveReplaceBtn = MakeButton(string.Empty, () => DispatchSafe(CircuitIntent.ReplaceSave(_saveConfirmVersion)), 250, 48);
+            _saveReplaceBtn.name = "save-replace";
+            _saveReplaceBtn.style.backgroundColor = new Color(0.55f, 0.25f, 0.22f, 1f);
+            saveBtns.Add(_saveCancelBtn);
+            saveBtns.Add(_saveUseFoundBtn);
+            saveBtns.Add(_saveReplaceBtn);
+            saveBox.Add(saveBtns);
+            _saveConfirmOverlay.Add(saveBox);
         }
 
         public VisualElement Root { get; }
@@ -587,6 +631,12 @@ namespace Game.Unity
             _selectOverlay.style.display = flow.Screen == ScreenId.Select ? DisplayStyle.Flex : DisplayStyle.None;
             _resultOverlay.style.display = flow.Screen == ScreenId.Result ? DisplayStyle.Flex : DisplayStyle.None;
             _benchLayer.style.display = inBenchContext ? DisplayStyle.Flex : DisplayStyle.None;
+            _saveConfirmOverlay.style.display = flow.Screen == ScreenId.SaveConfirm ? DisplayStyle.Flex : DisplayStyle.None;
+
+            if (flow.Screen != ScreenId.SaveConfirm)
+            {
+                _saveConfirmVersion = 0; // 閉じた確認の版を残さない
+            }
 
             switch (flow.Screen)
             {
@@ -594,8 +644,20 @@ namespace Game.Unity
                     var loadFailed = flow.LoadState == SaveLoadState.LoadFailed;
                     _titleProgressLabel.text = $"クリア状況: {flow.Progress.SolvedCount} / {flow.Catalog.Count} 問";
                     _titleNoticeLabel.text = flow.Notice;
-                    _titleRecoveryRow.style.display = loadFailed ? DisplayStyle.Flex : DisplayStyle.None;
-                    _titleStartBtn.SetEnabled(!loadFailed);
+                    _titleRecoveryRow.style.display = loadFailed || flow.HasSaveFailure ? DisplayStyle.Flex : DisplayStyle.None;
+                    _reloadSaveBtn.style.display = loadFailed ? DisplayStyle.Flex : DisplayStyle.None;
+                    _resetSaveBtn.style.display = loadFailed ? DisplayStyle.Flex : DisplayStyle.None;
+                    _titleRetrySaveBtn.style.display = loadFailed ? DisplayStyle.None : DisplayStyle.Flex;
+                    if (loadFailed)
+                    {
+                        _resetSaveBtn.text = Texts.ReplaceSaveLabel(flow) + "…";
+                    }
+
+                    _titleStartBtn.SetEnabled(flow.CanStart);
+                    break;
+
+                case ScreenId.SaveConfirm:
+                    RenderSaveConfirm(flow);
                     break;
 
                 case ScreenId.HowTo:
@@ -622,6 +684,24 @@ namespace Game.Unity
                     RenderResult(flow);
                     break;
             }
+        }
+
+        private void RenderSaveConfirm(CircuitFlow flow)
+        {
+            _saveUseFoundBtn.SetEnabled(flow.CanDecideSave);
+            _saveReplaceBtn.SetEnabled(flow.CanDecideSave);
+            if (_saveConfirmVersion == flow.SaveConfirmVersion)
+            {
+                return;
+            }
+
+            // 開いたときに 1 回だけ、文を作って「やめる」を選んでおく（決定キーの既定をキャンセルにする）
+            _saveConfirmVersion = flow.SaveConfirmVersion;
+            _saveConfirmTitleLabel.text = Texts.SaveConfirmTitle(flow);
+            _saveConfirmBodyLabel.text = Texts.SaveConfirmBody(flow);
+            _saveUseFoundBtn.style.display = flow.FoundProgress != null ? DisplayStyle.Flex : DisplayStyle.None;
+            _saveReplaceBtn.text = Texts.ReplaceSaveLabel(flow);
+            _saveCancelBtn.Focus();
         }
 
         private void RenderHint(CircuitFlow flow)

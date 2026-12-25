@@ -78,6 +78,12 @@ dev capture 079  # 証跡を evidence/ に撮る（画像は captures/<画像世
 
 - `com.games100.save-text`（`SaveLines`・`FileSaveStore`）で各問の編集原文、クリア済みフラグ、最良解の原文、最良サイクル数・命令数を保存する。
 - 読み込み時に最良解の原文を再アセンブル・再検証し、保存スコアおよび解放順と一致する場合のみ受理する。破損・改ざん・設定指紋違いは理由付きで拒否する。
+- **既存のセーブを確かめずに失わない**（`SnapshotSave<T>` と `OverwriteTicket`）：
+  - 読めない・壊れた・消えた・後から現れたセーブがある間は、保存も削除もしない。壊れた・消えたことと、読めない（ほかのプログラムが使用中・大きすぎる）ことは区別し、読めないままなら作り直せない。
+  - 「作り直す」を選ぶと、まず読み直す。正常に読めたら、書かずにそのまま使う。壊れている・消えているときだけ、確認画面を開く。
+  - 確認画面の既定は「やめる」。開いてから 0.5 秒は決定を受け付けない（「やめる」はすぐ効く）。決めた時点でもう一度読み直し、確かめた相手から変わっていたら書かない。許可は 1 回だけで、書き込みに失敗したら確かめ直す。
+  - 遊んでいる途中で別のセーブが見つかったら、今の進行と分けて持ち、「見つかったセーブを使う」「今の進行で上書きする」を選ぶ。選ぶまで、どちらも変えない。「使う」は、決めた時に 1 回だけ読み、確かめたセーブと同じときだけ引き継ぐ（`TryTakeConfirmed`）。変わっていたら今の進行を残し、確かめ直す。
+- ファイルの上限は 1,922,916 バイト（`ProgressCodec.MaxFileBytes`）。設定の上限いっぱいの下書きと最良の解を 10 問ぶん、最も長い書き方（`\uXXXX`・CRLF・UTF-32・BOM）で書いた大きさから求める。超えたファイルは中身を読まずに断り、守る。
 
 ## 設計上の選択
 
@@ -91,9 +97,9 @@ dev capture 079  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 実行方法 | 件数 |
 |---|---|---|---|
 | Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 079` / `dev test 079 -Unity` | 17 / 17 |
-| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 079` / `dev test 079 -Unity` | 11 / 11 |
-| Editor EditMode (Unity) | `Assets/Tests/Editor/` | `dev test 079 -Unity` | 3 / 3（EditMode 合計 323 / 323、共通パッケージ含む） |
-| PlayMode 実シーン (Unity) | `Assets/Tests/Unity/` | `dev test 079 -Unity -Mode PlayMode` | 30 / 30（実シーン 9 ＋ TestKeyboard 21） |
+| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 079` / `dev test 079 -Unity` | 92 / 92 |
+| Editor EditMode (Unity) | `Assets/Tests/Editor/` | `dev test 079 -Unity` | 3 / 3（EditMode 合計 571 件成功・2 件は対象外、共通パッケージ含む） |
+| PlayMode 実シーン (Unity) | `Assets/Tests/Unity/` | `dev test 079 -Unity -Mode PlayMode` | 36 / 36（実シーン 15 ＋ TestKeyboard 21） |
 
 ## 未実装範囲
 

@@ -8,16 +8,26 @@ namespace Game.App
     /// <summary>画面遷移・命令編集・トレース再生・進捗保存を統括するユースケース層。</summary>
     public sealed class AutomationFlow
     {
-        private readonly ISaveStore _store;
+        /// <summary>確認画面を開いてから、上書き・読み込みの決定を受け付けるまで。やめるはすぐ効く。</summary>
+        public const float SaveConfirmWaitSeconds = 0.5f;
+
+        private readonly SnapshotSave<AutomationProgress> _save;
         private readonly List<ParseDiagnostic> _diagnostics = new();
         private string[] _workingSources = Array.Empty<string>();
         private float _playAccumulator;
         private int _pendingInsertedCursor = -1;
 
+        /// <summary>最後に読んだ・保存した進行。今の進行と違えば、読み直しで失うものがある。</summary>
+        private AutomationProgress _savedProgress = new();
+
+        private OverwriteTicket? _ticket;
+        private ScreenId _saveConfirmReturnScreen;
+        private float _saveConfirmWait;
+
         public AutomationFlow(AutomationConfig config, ISaveStore store)
         {
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
-            _store = store ?? throw new ArgumentNullException(nameof(store));
+            if (store == null) { throw new ArgumentNullException(nameof(store)); }
 
             Rules = config.ToRules();
             Progress = new AutomationProgress();
@@ -28,7 +38,9 @@ namespace Game.App
             SpeedMultiplier = 1;
             RevealedHintCount = 0;
 
-            LoadFromStore();
+            _save = new SnapshotSave<AutomationProgress>(store, Decode);
+            if (_save.Existing == ExistingSave.Valid) { TakeStored(); }
+            SaveLoadError = DescribeProtection();
         }
 
         public AutomationRules Rules { get; }
@@ -40,7 +52,27 @@ namespace Game.App
         public int SpeedMultiplier { get; private set; }
         public int RevealedHintCount { get; private set; }
 
-        public bool SaveLoadFailed { get; private set; }
+        /// <summary>既存のセーブを守っていて、保存を止めている。遊んでいる途中で別のセーブが見つかったときも含む。</summary>
+        public bool SaveLoadFailed => _save.IsProtected;
+
+        /// <summary>まだ保存していない編集・クリアがある。</summary>
+        public bool HasUnsavedWork => !Progress.SameAs(_savedProgress);
+
+        /// <summary>問題一覧へ進めるか。起動時に読めなければ止めるが、遊んだ後に見つかったセーブでは、今の進行を続けられる。</summary>
+        public bool CanStart => !SaveLoadFailed || HasUnsavedWork;
+
+        /// <summary>今の進行とは別に見つかったセーブの中身（案内用）。</summary>
+        public AutomationProgress? FoundProgress => _save.Found ? _save.Stored : null;
+
+        public ExistingSave ExistingSave => _save.Existing;
+        public string ExistingReason => _save.ExistingReason;
+
+        /// <summary>確認を開くたびに進む。描いた版と違う操作は受け付けない。</summary>
+        public int SaveConfirmVersion { get; private set; }
+
+        /// <summary>上書き・読み込みの決定を受け付けるか（開いた入力の連打・長押しで決まらないよう、少し待つ）。</summary>
+        public bool CanDecideSave => Screen == ScreenId.SaveConfirm && _saveConfirmWait <= 0f;
+
         public string SaveLoadError { get; private set; } = "";
         public bool SaveWriteFailed { get; private set; }
         public string SaveWriteError { get; private set; } = "";
@@ -61,6 +93,7 @@ namespace Game.App
         public void OnFocusLost()
         {
             IsPlaying = false;
+            if (Screen == ScreenId.SaveConfirm) { CancelSaveConfirm(); }
         }
 
         public PuzzleSpec CurrentPuzzle => PuzzleCatalog.Get(CurrentPuzzleIndex);
@@ -83,23 +116,34 @@ namespace Game.App
             switch (intent.Kind)
             {
                 case IntentKind.RecoverResetSave:
-                    return HandleRecoverResetSave();
+                    return RecoverSave(replace: true);
                 case IntentKind.RecoverReloadSave:
-                    return HandleRecoverReloadSave();
+                    return RecoverSave(replace: false);
                 case IntentKind.RetrySave:
-                    if (SaveLoadFailed || !SaveWriteFailed) { return false; }
-                    return TryPersist();
+                    if (Screen == ScreenId.SaveConfirm || !SaveWriteFailed) { return false; }
+
+                    // 守っているセーブを捨ててよいかは、いま読んだ相手に固定して確かめる
+                    return TryPersist() || (_save.CanAskOverwrite && OpenSaveConfirm());
+                case IntentKind.ReplaceSave:
+                    return CanDecideSave && intent.IntArg == SaveConfirmVersion && ReplaceSave();
+                case IntentKind.UseFoundSave:
+                    return CanDecideSave && intent.IntArg == SaveConfirmVersion && FoundProgress != null && UseFoundSave();
+                case IntentKind.CancelSaveConfirm:
+                    if (Screen != ScreenId.SaveConfirm || intent.IntArg != SaveConfirmVersion) { return false; }
+                    CancelSaveConfirm();
+                    return true;
                 case IntentKind.OpenSelect:
-                    if (Screen != ScreenId.Title || SaveLoadFailed) { return false; }
+                    if (Screen != ScreenId.Title || !CanStart) { return false; }
                     Screen = ScreenId.Select;
                     return true;
                 case IntentKind.BackToTitle:
-                    if (Screen == ScreenId.HowTo || Screen == ScreenId.Hint) { return false; }
+                    if (Screen == ScreenId.HowTo || Screen == ScreenId.Hint || Screen == ScreenId.SaveConfirm) { return false; }
                     StopTraceInternal();
                     Screen = ScreenId.Title;
                     return true;
                 case IntentKind.OpenHowTo:
-                    if (Screen == ScreenId.HowTo || Screen == ScreenId.Hint || SaveLoadFailed) { return false; }
+                    if (Screen == ScreenId.HowTo || Screen == ScreenId.Hint || Screen == ScreenId.SaveConfirm) { return false; }
+                    if (Screen == ScreenId.Title && !CanStart) { return false; }
                     ReturnScreen = Screen;
                     IsPlaying = false;
                     Screen = ScreenId.HowTo;
@@ -177,9 +221,16 @@ namespace Game.App
             }
         }
 
-        /// <summary>自動再生を進める。フレームが進んだら true を返す。</summary>
+        /// <summary>自動再生を進める。フレームが進んだ・確認の決定を受け付けるようになったら true を返す。</summary>
         public bool Update(float deltaSeconds, float baseStepsPerSecond)
         {
+            if (Screen == ScreenId.SaveConfirm && _saveConfirmWait > 0f && float.IsFinite(deltaSeconds) && deltaSeconds > 0f)
+            {
+                // 処理落ちした 1 フレームだけで待ちが終わらないようにする
+                _saveConfirmWait -= Math.Min(deltaSeconds, 0.1f);
+                return CanDecideSave;
+            }
+
             if (Screen != ScreenId.Workbench || !IsPlaying || ActiveTrace == null)
             {
                 return false;
@@ -212,58 +263,122 @@ namespace Game.App
             return advanced;
         }
 
-        private void LoadFromStore()
+        private bool Decode(string content, out AutomationProgress value, out string reason)
         {
-            var status = _store.TryRead(out var content, out var failure);
-            if (status == SaveReadStatus.Missing)
-            {
-                Progress = new AutomationProgress();
-                SaveLoadFailed = false;
-                SaveLoadError = "";
-                return;
-            }
-
-            if (status == SaveReadStatus.Failed)
-            {
-                SaveLoadFailed = true;
-                SaveLoadError = $"セーブデータの読み込みに失敗しました: {failure}";
-                return;
-            }
-
-            if (!AutomationProgress.TryDeserialize(content, Rules, out var loaded, out var error))
-            {
-                SaveLoadFailed = true;
-                SaveLoadError = $"セーブデータが破損または不一致です: {error?.Message}";
-                return;
-            }
-
-            Progress = loaded;
-            SaveLoadFailed = false;
-            SaveLoadError = "";
+            var ok = AutomationProgress.TryDeserialize(content, Rules, out value, out var error);
+            reason = error?.Message ?? "";
+            return ok;
         }
 
-        private bool HandleRecoverResetSave()
+        /// <summary>タイトルで、守っているセーブを読み直す。作り直しを選んだときも、必ずここを通ってから確かめる。</summary>
+        private bool RecoverSave(bool replace)
         {
             if (Screen != ScreenId.Title || !SaveLoadFailed) { return false; }
-            if (!_store.TryDelete(out var failure))
+            SaveLoadError = "セーブデータを読み直せませんでした。既存のファイルを守るため、保存を止めています。";
+            _save.Reload();
+            SaveLoadError = DescribeProtection();
+
+            // 今の進行に失うものがなければ、読めたセーブをそのまま使う
+            if (_save.Found && !HasUnsavedWork) { return TakeStored(); }
+            if (_save.Found || (replace && _save.CanAskOverwrite)) { return OpenSaveConfirm(); }
+
+            if (SaveLoadFailed)
             {
-                SaveLoadError = $"セーブデータの初期化に失敗しました: {failure}";
+                if (SaveWriteFailed) { SaveWriteError = SaveLoadError; }
                 return false;
             }
 
-            Progress = new AutomationProgress();
-            SaveLoadFailed = false;
-            SaveLoadError = "";
-            SaveWriteFailed = false;
-            SaveWriteError = "";
+            SaveWriteError = "見つかっていたセーブが無くなりました。今の進行を保存できます。";
             return true;
         }
 
-        private bool HandleRecoverReloadSave()
+        private bool TakeStored()
         {
-            if (Screen != ScreenId.Title || !SaveLoadFailed) { return false; }
-            LoadFromStore();
-            return !SaveLoadFailed;
+            if (!_save.TryTake(out var stored))
+            {
+                SaveLoadError = DescribeProtection();
+                return false;
+            }
+
+            Adopt(stored);
+            return true;
+        }
+
+        private void Adopt(AutomationProgress stored)
+        {
+            Progress = stored;
+            MarkSaved();
+        }
+
+        private void MarkSaved()
+        {
+            _savedProgress = Progress.Clone();
+            SaveLoadError = "";
+            SaveWriteFailed = false;
+            SaveWriteError = "";
+        }
+
+        /// <summary>確かめる相手を、いま読んだセーブに固定して画面を開く。</summary>
+        private bool OpenSaveConfirm()
+        {
+            _ticket = _save.AskOverwrite();
+            if (_ticket == null) { return false; }
+            _saveConfirmReturnScreen = Screen;
+            _saveConfirmWait = SaveConfirmWaitSeconds;
+            SaveConfirmVersion++;
+            IsPlaying = false;
+            Screen = ScreenId.SaveConfirm;
+            return true;
+        }
+
+        /// <summary>確認を閉じる。許可（券）はここで手放すので、次の操作へ持ち越さない。</summary>
+        private OverwriteTicket? CloseSaveConfirm()
+        {
+            var ticket = _ticket;
+            _ticket = null;
+            Screen = _saveConfirmReturnScreen;
+            return ticket;
+        }
+
+        private void CancelSaveConfirm()
+        {
+            CloseSaveConfirm();
+            _save.CancelOverwrite();
+        }
+
+        private bool ReplaceSave()
+        {
+            var ticket = CloseSaveConfirm();
+            if (ticket == null) { return false; }
+            var raw = BeginWrite();
+            return FinishWrite(_save.WriteConfirmed(ticket, raw));
+        }
+
+        private bool UseFoundSave()
+        {
+            var ticket = CloseSaveConfirm();
+            if (ticket == null) { return false; }
+            SaveLoadError = SaveWriteError = "セーブデータを読み直せませんでした。今の進行はそのまま残しています。";
+            SaveWriteFailed = true;
+            if (!_save.TryTakeConfirmed(ticket, out var stored))
+            {
+                SaveLoadError = SaveWriteError = "確かめている間に、既存のセーブが変わりました。今の進行はそのまま残しています。" + DescribeProtection();
+                return false;
+            }
+
+            Adopt(stored);
+
+            // 前の進行で開いていた問題を残さない
+            StopTraceInternal();
+            LastClearedTrace = null;
+            _diagnostics.Clear();
+            _workingSources = Array.Empty<string>();
+            _pendingInsertedCursor = -1;
+            CurrentPuzzleIndex = 0;
+            SelectedBotIndex = 0;
+            RevealedHintCount = 0;
+            Screen = ScreenId.Title;
+            return true;
         }
 
         private bool OpenPuzzleInternal(int index)
@@ -513,8 +628,10 @@ namespace Game.App
 
             LastClearedTrace = ActiveTrace;
             Progress.Entries[CurrentPuzzleIndex].RecordClear(_workingSources, ActiveTrace.Cycles, ActiveTrace.TotalOps, ActiveTrace.Stars);
-            TryPersist();
+
+            // 結果の画面は保存の成否に依らない。保存領域が例外を投げても、結果の画面からやり直せる
             Screen = ScreenId.Result;
+            TryPersist();
         }
 
         private void StopTraceInternal()
@@ -527,22 +644,48 @@ namespace Game.App
 
         private bool TryPersist()
         {
-            if (SaveLoadFailed)
-            {
-                return false;
-            }
+            var raw = BeginWrite();
+            return FinishWrite(_save.Write(raw));
+        }
 
-            var raw = Progress.Serialize(Rules);
-            if (_store.TryWrite(raw, out var failure))
+        /// <summary>保存領域が例外を投げても「保存できていない」と分かるよう、書く前に印と案内を立てる。</summary>
+        private string BeginWrite()
+        {
+            SaveWriteFailed = true;
+            SaveLoadError = SaveWriteError = "セーブの保存を終えられませんでした。再保存を試してください。";
+            return Progress.Serialize(Rules);
+        }
+
+        private bool FinishWrite(SaveWriteResult result)
+        {
+            if (result.Saved)
             {
-                SaveWriteFailed = false;
-                SaveWriteError = "";
+                MarkSaved();
                 return true;
             }
 
-            SaveWriteFailed = true;
-            SaveWriteError = $"セーブの保存に失敗しました: {failure}";
+            SaveLoadError = SaveWriteError =
+                result.Status == SaveWriteStatus.Failed ? $"セーブの保存に失敗しました: {Texts.Shorten(result.Reason)}"
+                : SaveLoadFailed ? DescribeProtection()
+                : $"保存していません: {Texts.Shorten(result.Reason)}";
             return false;
+        }
+
+        private string DescribeProtection()
+        {
+            if (!_save.IsProtected) { return ""; }
+            const string Stopped = "既存のファイルを守るため、保存を止めています。";
+            if (_save.Found) { return "今の進行とは別のセーブが見つかりました。" + Stopped; }
+            var reason = Texts.Shorten(_save.ExistingReason);
+            switch (_save.Existing)
+            {
+                case ExistingSave.Rejected:
+                    return $"セーブデータが破損または不一致です: {reason}\n" + Stopped;
+                case ExistingSave.Vanished:
+                    return reason + "。" + Stopped;
+                default:
+                    return $"セーブデータの読み込みに失敗しました: {reason}\n" + Stopped;
+            }
         }
     }
 }

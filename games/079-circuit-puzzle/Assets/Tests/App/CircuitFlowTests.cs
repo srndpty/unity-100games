@@ -183,9 +183,15 @@ namespace Game.App.Tests
             Assert.IsFalse(mismatch.Apply(CircuitIntent.StartSelect()));
             Assert.AreEqual(savedRaw, store.Content);
 
-            // 明示的な初期化許可で一覧へ進み保存が可能になる
+            // 作り直しを選んだだけでは書かず、確認で決めると初期状態を保存して一覧へ進める
             Assert.IsTrue(mismatch.Apply(CircuitIntent.AcknowledgeResetSave()));
-            Assert.AreEqual(SaveLoadState.Missing, mismatch.LoadState);
+            Assert.AreEqual(ScreenId.SaveConfirm, mismatch.Screen);
+            Assert.AreEqual(SaveLoadState.LoadFailed, mismatch.LoadState);
+            Assert.AreEqual(savedRaw, store.Content);
+            for (int i = 0; i < CircuitFlow.SaveConfirmWaitTicks; i++) { mismatch.StepFixedTick(); }
+            Assert.IsTrue(mismatch.Apply(CircuitIntent.ReplaceSave(mismatch.SaveConfirmVersion)));
+            Assert.AreEqual(SaveLoadState.Loaded, mismatch.LoadState);
+            Assert.AreEqual(ProgressCodec.Encode(new CircuitProgress(catalog.Count), otherRules, catalog), store.Content);
             Assert.IsTrue(mismatch.Apply(CircuitIntent.StartSelect()));
             mismatch.Apply(CircuitIntent.OpenPuzzle(0));
             mismatch.Apply(CircuitIntent.EditSource("mov in0 out"));

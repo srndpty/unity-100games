@@ -9,6 +9,9 @@ namespace Game.App
         Trace = 4,
         Result = 5,
         Hint = 6,
+
+        /// <summary>既存のセーブを捨ててよいかの確認。</summary>
+        SaveConfirm = 7,
     }
 
     public enum IntentKind
@@ -34,7 +37,17 @@ namespace Game.App
         RevealNextHint = 19,
         CloseHint = 20,
         ReloadSave = 21,
+        /// <summary>読めないセーブの作り直しを選ぶ。読み直してから確かめるだけで、まだ書かない。</summary>
         AcknowledgeResetSave = 22,
+
+        /// <summary>確認画面：今の進行で上書きする。</summary>
+        ReplaceSave = 23,
+
+        /// <summary>確認画面：今の進行を捨て、見つかったセーブを使う。</summary>
+        UseFoundSave = 24,
+
+        /// <summary>確認画面：やめる。</summary>
+        CancelSaveConfirm = 25,
     }
 
     public enum SoundCue
@@ -89,5 +102,10 @@ namespace Game.App
         public static CircuitIntent CloseHint() => new(IntentKind.CloseHint);
         public static CircuitIntent ReloadSave() => new(IntentKind.ReloadSave);
         public static CircuitIntent AcknowledgeResetSave() => new(IntentKind.AcknowledgeResetSave);
+
+        /// <summary>確認画面の操作は、描いた確認の版（<see cref="CircuitFlow.SaveConfirmVersion"/>）を持つ。</summary>
+        public static CircuitIntent ReplaceSave(int confirmVersion) => new(IntentKind.ReplaceSave, confirmVersion);
+        public static CircuitIntent UseFoundSave(int confirmVersion) => new(IntentKind.UseFoundSave, confirmVersion);
+        public static CircuitIntent CancelSaveConfirm(int confirmVersion) => new(IntentKind.CancelSaveConfirm, confirmVersion);
     }
 }
