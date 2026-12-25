@@ -293,7 +293,7 @@ namespace Game.Unity
             Show(_result, screen == FlowScreen.Result);
             Show(_pause, flow.IsPaused);
             var inField = world != null && (screen == FlowScreen.Field || screen == FlowScreen.FieldMenu || screen == FlowScreen.Party || screen == FlowScreen.Dex ||
-                screen == FlowScreen.CenterMenu || screen == FlowScreen.Storage || screen == FlowScreen.LearnMove || screen == FlowScreen.StarterPick);
+                screen == FlowScreen.CenterMenu || screen == FlowScreen.Storage || screen == FlowScreen.SaveOverwriteConfirm || screen == FlowScreen.LearnMove || screen == FlowScreen.StarterPick);
             Show(_fieldTop, inField && screen != FlowScreen.StarterPick);
             Show(_guideBox, screen == FlowScreen.Field && !flow.InDialogue);
             var battle = screen == FlowScreen.Battle && flow.Presenter != null;
@@ -302,7 +302,7 @@ namespace Game.Unity
             Show(_battleMessage, battle);
             Show(_battleMenu, battle && flow.BattleMenu != BattleMenu.Playing);
             var menuScreen = screen == FlowScreen.FieldMenu || screen == FlowScreen.Party || screen == FlowScreen.Dex || screen == FlowScreen.CenterMenu ||
-                screen == FlowScreen.Storage || screen == FlowScreen.LearnMove || screen == FlowScreen.StarterPick || screen == FlowScreen.RecordConfirm;
+                screen == FlowScreen.Storage || screen == FlowScreen.LearnMove || screen == FlowScreen.StarterPick || screen == FlowScreen.RecordConfirm || screen == FlowScreen.SaveOverwriteConfirm;
             Show(_menu, menuScreen && !flow.InDialogue);
             Show(_dialog, flow.InDialogue && screen != FlowScreen.Battle);
 

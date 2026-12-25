@@ -1,6 +1,7 @@
 using System;
 using Game.Core;
 using NUnit.Framework;
+using SaveText;
 
 namespace Game.App.Tests
 {
@@ -52,6 +53,7 @@ namespace Game.App.Tests
             var index = IndexOf(flow, label);
             Assert.That(index, Is.GreaterThanOrEqualTo(0), $"{flow.Screen} に「{label}」がある");
             for (int i = 0; i < flow.Items.Count && flow.Cursor != index; i++) { flow.Tap(InputButton.Down); flow.FlushIntents(); }
+            flow.StepTicks(KeeperFlow.GuardTicks);
             flow.Tap(InputButton.Confirm);
             flow.FlushIntents();
         }
@@ -148,6 +150,7 @@ namespace Game.App.Tests
             // 確認の既定は「やめる」。決定の連打では消えない。
             Choose(flow, Remake);
             Assert.That(flow.Items[flow.Cursor].Label, Is.EqualTo("やめる"));
+            flow.StepTicks(KeeperFlow.GuardTicks);
             flow.Tap(InputButton.Confirm);
             flow.FlushIntents();
             Assert.That(store.Content, Is.EqualTo(broken));
@@ -352,6 +355,8 @@ namespace Game.App.Tests
                 failure = string.Empty;
                 return true;
             }
+
+            public bool TryDelete(out string failure) => throw new NotSupportedException("クリア記録は消さない");
         }
     }
 }

@@ -2,13 +2,17 @@
     "Product": "THORNWILD KEEPERS",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "901cc9e03d5e4b6f813bda2333fa8813",
+    "BuildGuid": "1ce7470ceb2d4d0fb29e7f7b4cddbd04",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-22T03:10:44.8812887Z",
+    "CapturedAtUtc": "2026-12-25T04:01:34.3340970Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "textTicks",
@@ -148,6 +152,11 @@
             "File": "25_title_write_failed.jpg",
             "Sha256": "c0979ea794c074985031c2b5891a9cca763a133a17f2662315a6714da697ce16",
             "Note": "タイトルから保存しなおして失敗した案内（理由と未保存の数）"
+        },
+        {
+            "File": "26_save_confirm.jpg",
+            "Sha256": "e2bf0343d5cc2660c2d5745d53327f99fee48b979921fd3bc4622b5bd7e009bc",
+            "Note": "壊れた冒険のセーブを上書きする確認（既定はやめる） (seed=524866043, playTick=643, battles=1)"
         }
     ]
 }

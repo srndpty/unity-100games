@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using Game.Core;
+using SaveText;
 
 namespace Game.App.Tests
 {

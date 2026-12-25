@@ -513,7 +513,7 @@ B-4.3d-1 で 2 件を直した。`RestoredRemakeTests` は、確認中に戻っ�
 
 2026-12-24 に、今の作業ツリーで 11 作品の App テストを流し、全て成功した（045：39、046：49、050：57、061：114、064：149、078：87、091：248、092：300、093：399、094：304、095：182）。「修正前のコードでの確認」は各作品を直したときの記録で、今回流し直したのは 094 だけ。
 
-P1 ではなく、この 11 作品に残っているもの：045 の回復所の記録が、読めないセーブを手動保存で確かめずに置き換える（F06、P2）、045・050 の独自の保存領域（F11 の残り、P2）。どれも B-4.4 で扱う（046 の F06・F11 は B-4.4c-1 で直した。下の表）。061 の消し残しの片付けの例外（F19、P3）は直した（`StoreExceptionTests` の `LeftoverCleanupThrows…` 3 件。印を立てない・片付けの後に立てる・例外を握りつぶす・片付けない、の変異 4 通りを検出）。
+P1 ではなく、この 11 作品に残っているもの：050 の独自の保存領域（F11 の残り、P2）。どれも B-4.4 で扱う（046 の F06・F11 は B-4.4c-1、045 の F06・F11 は B-4.4c-2 で直した。下の表）。061 の消し残しの片付けの例外（F19、P3）は直した（`StoreExceptionTests` の `LeftoverCleanupThrows…` 3 件。印を立てない・片付けの後に立てる・例外を握りつぶす・片付けない、の変異 4 通りを検出）。
 
 ### 046（B-4.4c-1）
 
@@ -539,6 +539,36 @@ P1 ではなく、この 11 作品に残っているもの：045 の回復所の
 - 参照モデル（`SaveModelTests`）は 24 シード × 700 操作。2 つのファイルを別々に持ち、既読は ID の集合で合わせる。
 - App の変異 56 通りを全て検出する。最初は「クイックを読む例外でタイトルの項目をそろえない」を見逃したので、案内の文の確認を足した。
 - 隔離を片方だけ外す変異 2 通りは、通常の保存先を一時フォルダへ向けた写しの PlayMode で検出する（どちらも `BothFirstReadsUseIsolatedStores` が失敗。変異なしは 39 件成功）。
+
+### 045（B-4.4c-2）
+
+移行前の列は、保存領域の型だけを共通版に替え、画面の名前と定数を足した写しで流した結果。確認の画面そのものがないために落ちたテストも含む。
+
+| 操作列 | テスト（App） | 移行前 |
+|---|---|---|
+| ロック → 記録する → 解除 → 記録する | `SaveThatWasLockedAtStart_IsNotReplacedWithoutAsking`・`WhileUnreadable_…`・`SaveThatBecomesUnreadableAfterStart_IsProtected` | 失敗（無断で上書き） |
+| 壊れた・消えた・現れたセーブに記録する | `KnownStates_DecideWhetherToAsk` | この 3 状態は失敗、無い・読めているは成功 |
+| 確認の間に変化・破損・消失・ロック | `SaveThatChangesWhileAsking_IsKept` 4 件 | 失敗 |
+| 確認 → 書き込みの失敗・例外 | `FailedOverwrite_AsksAgainNextTime` 2 件 | 失敗 |
+| 確認の間の時計・移動・フォーカス喪失・連打・押したまま | `ConfirmingStopsTheGame_…`・`FocusLossWhileAsking_…`・`MashingConfirmNeverOverwrites`・`DoubleTap_…`・`HoldingConfirm_…` | 失敗（確認がない） |
+| つづきからの読み直しと失敗 | `ContinueReadsTheFileAgain_…`・`ContinueThatFails_…` | 後者の例外だけ失敗 |
+| 書けない間に何度もクリア → 復旧 | `ClearsWhileWritingFails_…`・`DifferentBestsFromSeveralUnsavedClearsAreAllKept` | 前者の例外の方だけ失敗、ほかは成功 |
+| 回数の飽和と未保存の件数 | `CountSaturates_ButBestsAndTheUnsavedCountStayRight` | 成功 |
+| 記録の読み・書きの例外 → 結果 | `ExceptionWhileRecording_StillShowsTheResultAndCountsOnce` 4 件 | 失敗 |
+| つくりなおしの確認の間に復旧 | `RecordsThatComeBackWhileAsking_AreMergedOrLeftAlone` | 足すクリアがない方だけ失敗（書き直していた） |
+| 両方の失敗 → 片方だけ復旧、許可の取り違え | `BothFail_AndEachRecoversAlone`・`PermissionForOneFileIsNotUsedForTheOther` | 前者の冒険を先に直す方だけ成功、ほかは失敗 |
+| 保存の成功・失敗・例外でゲームの進行を比べる | `TheGameAdvancesTheSame_WhateverTheStoresDo` 6 件 | 失敗（例外で進行がずれる） |
+
+- 移行前のコードでは App 108 件（この時点の全件）のうち 46 件が失敗し、62 件（既存の 39 件を含む）が成功した。
+- 共通の部品の口を使うテスト（実ファイルの `SaveFileTests`、合算の `ClearTallyTests`、`SaveModelTests`）と、後から足した `AutoplayClearWithProtectedRecords_…` は、移行前では流していない。
+- 参照モデル（`SaveModelTests`）は 24 シード × 400 操作。2 つのファイルを別々に持ち、画面・項目・案内・書き込みの回数まで照合する。
+- レビュー対応で `ConfirmInputTests`（117 件）を足した。修正前のコードで 64 件が失敗した：確認を開く前に受け取った入力での上書き・つくりなおし（書き込みが 1 回起きた）、つくりなおしの確認の連打、結果で記録を操作した直後の決定。タイトルの項目の全ての組（8 通り）は修正前も成功した。
+- `RecordProtectionTests` の 2 件は、間を置かずに決定を続けていたので、押す間隔だけを空けた（期待値は同じ）。
+- App の変異は 69 通りで、68 通りを検出する。残る 1 通り（古い決定を捨てない）は動作が変わらない：同じ入力の列の古い決定は、捨てる時間でも必ず止まる（二重の守り）。最初は「記録しないクリアの結果にも復旧の項目を出す」を見逃したので、上の 1 件を足した。
+- 隔離を片方だけ外す変異 2 通りは、通常の保存先を一時フォルダへ向けた写しの PlayMode で検出する（どちらも `BothFirstReadsUseIsolatedStores` が失敗。変異なしは 42 件成功）。
+- 実キーを同じフレームに積む「決定 → 下 → 別のキーで決定」は、PlayMode の `LockedAdventureIsKept_AndOverwrittenOnlyAfterTheQuestion` でも確かめる。
+- 共通パッケージの変異は 3 通り（126〜128、`Unsaved` の値の誤り）を足した。128 通りを全て検出し、変異なしは 344 件成功。手で流す全件の照合（`T05`・`S20` の `…_Full`）も成功した。
+- 互換性：移行前と後のコードで同じ状態を書いた 85 ファイルがバイト単位で一致した。壊した・切った・別の表し方にした 4,278 件の判定は、拒否の理由の文まで一致した。
 
 ## 保存先の隔離（B-4.3d-2）
 
