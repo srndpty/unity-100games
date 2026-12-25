@@ -93,6 +93,7 @@ namespace Game.App
     /// 既存のセーブの保護は <see cref="SnapshotSave{T}"/> に任せ、保存領域を直接読み書きしない。
     /// 自分のセーブを読み直すのは、今の探索を持っていないタイトルだけ。結果の画面は保存も読み直しもせずに次へ進むので、
     /// 091・092 のような「保存したはずのセーブが入れ替わっていた」ときの作品側の守りは要らない。
+    /// 作品側で守るのは、確かめて始めた後、まだ置き換えていないセーブだけ（<see cref="_foreign"/>）。
     /// </remarks>
     public sealed class EchoFlow
     {
@@ -135,6 +136,18 @@ namespace Game.App
 
         /// <summary>新規開始の確認で見せた、失うセーブの中身。確認を開いている間だけ持つ。</summary>
         private string? _target;
+
+        /// <summary>
+        /// 読めているが、今の探索のものではない既存のセーブの中身（失うと確かめて始めた相手か、その後に入れ替わったもの）。置き換えたら null。
+        /// 確かめて始めても <see cref="SnapshotSave{T}"/> には自分のセーブに見えるので、ここで覚えて、書く前に読み直して比べる。
+        /// </summary>
+        private string? _foreign;
+
+        /// <summary>
+        /// 確かめて始めた同意で、<see cref="_foreign"/> を次の 1 回だけ、確かめ直さずに置き換えてよい。
+        /// 自動・手動のどちらの保存でも、成否や例外に関わらず、試したら消える。
+        /// </summary>
+        private bool _mayReplace;
 
         public EchoFlow(EchoConfig config, FlowSettings settings, ISaveStore store, int firstSeed)
         {
@@ -807,7 +820,7 @@ namespace Game.App
                     StartConfirmedRun(target);
                     break;
                 case ConfirmKind.Overwrite:
-                    Overwrite(ticket!, titleAfter);
+                    Overwrite(ticket, titleAfter);
                     break;
                 case ConfirmKind.Restart:
                     BeginNewRun();
@@ -832,6 +845,7 @@ namespace Game.App
         /// <summary>
         /// タイトルから新しい探索を始める。始めた後の保存で失うセーブ（読めて、確かめずに書けるもの）があるときだけ、始める前に確かめる。
         /// 読めない・壊れた・後から見つけたセーブは、始めた後も <see cref="SnapshotSave{T}"/> が守る。ここでは何も書かない。
+        /// 確かめた同意は、そのセーブへの最初の 1 回の書き込みだけに使う（<see cref="_mayReplace"/>）。
         /// </summary>
         private void RequestNewRun()
         {
@@ -853,6 +867,7 @@ namespace Game.App
             if (ReadsAsOwn && string.Equals(_save.Content, target, StringComparison.Ordinal))
             {
                 BeginNewRun();
+                (_foreign, _mayReplace) = (target, true);
                 return;
             }
 
@@ -865,7 +880,9 @@ namespace Game.App
             var run = new EchoRun(_config, _nextSeed);
             _nextSeed++;
             Begin(run);
-            if (_save.IsProtected)
+            // 前の探索が置き換えられなかったセーブは、もう一度始めても守る。同意は引き継がない
+            _mayReplace = false;
+            if (_save.IsProtected || _foreign != null)
             {
                 RejectQuietly(HeldMessage());
             }
@@ -908,6 +925,7 @@ namespace Game.App
         private void ToTitle()
         {
             Run = null;
+            (_foreign, _mayReplace) = (null, false);
             _stageClearWait = -1;
             SaveFailed = false;
             SetScreen(FlowScreen.Title);
@@ -945,11 +963,42 @@ namespace Game.App
 
         // ---- 今の探索の保存 ----
 
-        /// <summary>確かめずに書いてみる。</summary>
-        private SaveWriteResult TryWrite()
+        /// <summary>確かめずに書いてみる。置き換えてよいか確かめていないセーブが残っていれば、書かずに null を返す。</summary>
+        private SaveWriteResult? TryWrite()
         {
             BeginWrite();
-            return _save.Write(SaveCodec.Encode(Run!, _config));
+            return HeldByForeign() ? null : Written(_save.Write(SaveCodec.Encode(Run!, _config)));
+        }
+
+        private SaveWriteResult Written(SaveWriteResult result)
+        {
+            if (result.Saved)
+            {
+                _foreign = null;
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// <see cref="_foreign"/> を今のファイルに合わせ、前と同じ中身が残っているかを返す。壊れた・消えた・読めないなら null にして、
+        /// <see cref="SnapshotSave{T}"/> に任せる（後で読めるようになっても、向こうが見つけたセーブとして守る）。
+        /// </summary>
+        private bool ForeignIsUnchanged()
+        {
+            var before = _foreign;
+            _save.Reload();
+            _foreign = ReadsAsOwn ? _save.Content : null;
+            return _foreign != null && string.Equals(_foreign, before, StringComparison.Ordinal);
+        }
+
+        /// <summary>今の探索のものではないセーブを、確かめずに置き換えることになるか。始めたときの同意は、ここで使い切る。</summary>
+        private bool HeldByForeign()
+        {
+            if (_foreign == null) { return false; }
+            var allowed = _mayReplace;
+            _mayReplace = false;
+            return !(ForeignIsUnchanged() && allowed) && _foreign != null;
         }
 
         /// <summary>
@@ -973,7 +1022,8 @@ namespace Game.App
         {
             var failed = SaveFailed;
             var result = TryWrite();
-            if (result.Status == SaveWriteStatus.Blocked && _save.AskOverwrite() is { } ticket)
+            var ticket = _foreign == null && result is { Status: SaveWriteStatus.Blocked } ? _save.AskOverwrite() : null;
+            if (result == null || ticket != null)
             {
                 RejectQuietly(HeldMessage());
                 _ticket = ticket;
@@ -988,12 +1038,18 @@ namespace Game.App
             Finish(Settle(result, failed), titleAfter, failed);
         }
 
-        /// <summary>確かめた相手への 1 回の書き込み。相手が変わっていたら書かずに元の画面へ戻る。</summary>
-        private void Overwrite(OverwriteTicket ticket, bool titleAfter)
+        /// <summary>
+        /// 確かめた相手への 1 回の書き込み。相手が変わっていたら書かずに元の画面へ戻る。
+        /// 券がないのは、<see cref="_foreign"/> を置き換えるとき（<see cref="SnapshotSave{T}"/> には自分のセーブに見えるので、券を出さない）。
+        /// </summary>
+        private void Overwrite(OverwriteTicket? ticket, bool titleAfter)
         {
             BeginWrite();
-            var result = _save.WriteConfirmed(ticket, SaveCodec.Encode(Run!, _config));
-            var changed = result.Status == SaveWriteStatus.Blocked && _save.Existing != ExistingSave.Unreadable;
+            var content = SaveCodec.Encode(Run!, _config);
+            SaveWriteResult? result = ticket != null ? _save.WriteConfirmed(ticket, content)
+                : ForeignIsUnchanged() ? Written(_save.Write(content)) : null;
+            var held = result == null || result.Value.Status == SaveWriteStatus.Blocked;
+            var changed = held && _save.Existing != ExistingSave.Unreadable;
             Finish(changed ? Reject(Texts.SaveChanged) : Settle(result, failedBefore: true), titleAfter, failedBefore: true);
         }
 
@@ -1015,11 +1071,11 @@ namespace Game.App
         }
 
         /// <summary>1 回の書き込みの結果を 1 回だけ知らせる。</summary>
-        private bool Settle(SaveWriteResult result, bool failedBefore)
+        private bool Settle(SaveWriteResult? result, bool failedBefore)
         {
-            if (!result.Saved)
+            if (result is not { Saved: true })
             {
-                return Reject(result.Status == SaveWriteStatus.Blocked ? HeldMessage() : Texts.SaveFailed(result.Reason));
+                return Reject(result is { Status: SaveWriteStatus.Failed } failed ? Texts.SaveFailed(failed.Reason) : HeldMessage());
             }
 
             KeepCurrent();
@@ -1043,7 +1099,7 @@ namespace Game.App
             SaveMessage = message;
         }
 
-        private string HeldMessage() => Texts.Held(_save.Existing, _save.ExistingReason);
+        private string HeldMessage() => _foreign != null ? Texts.HeldByTheOldSave : Texts.Held(_save.Existing, _save.ExistingReason);
 
         /// <summary>今の探索を、失っても困らない所として覚え、保存できていない印を全て消す。</summary>
         private void KeepCurrent()

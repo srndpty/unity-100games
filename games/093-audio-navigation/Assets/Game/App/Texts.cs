@@ -103,6 +103,9 @@ namespace Game.App
         /// <summary>タイトル：読み直したが、まだ読めない。</summary>
         public const string StillUnreadable = "読み直しましたが、まだ読めません。";
 
+        /// <summary>「最初から」で確かめたセーブか、その後に入れ替わったセーブを、まだ置き換えていない。</summary>
+        public const string HeldByTheOldSave = "保存を保留しています。前のセーブを残しています。\nメニューで保存を選ぶと、確かめてから置き換えます。";
+
         /// <summary>確かめている間に、置き換える相手が変わった。</summary>
         public const string SaveChanged = "保存していません。確かめている間に、既存のセーブが変わりました。\nもう一度保存を選ぶと、改めて確かめます。";
 
