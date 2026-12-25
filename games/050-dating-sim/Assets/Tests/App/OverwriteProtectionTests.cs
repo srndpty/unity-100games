@@ -1,6 +1,7 @@
 using System;
 using Game.Core.Save;
 using NUnit.Framework;
+using SaveText;
 
 namespace Game.App.Tests
 {
@@ -233,7 +234,7 @@ namespace Game.App.Tests
         public void RecoveryWhenAFailedOverwriteReturnsToTheTitle_StillAsks()
         {
             var before = Saved();
-            var store = new FlakyStore(before) { FailedReads = int.MaxValue, RecoverOnWrite = true };
+            var store = new FlakyStore(Broken()) { RecoverOnWrite = before };
             var f = new SummerFlow(AppLab.Book, store, 1, AppLab.Instant);
             AppLab.ClickNow(f, SummerFlow.TitleNew);
             AppLab.ClickNow(f, Overwrite);
@@ -334,7 +335,8 @@ namespace Game.App.Tests
 
             public int FailedReads { get; set; }
 
-            public bool RecoverOnWrite { get; set; }
+            /// <summary>次の書き込みは失敗し、同時に中身がこれに替わる。</summary>
+            public string? RecoverOnWrite { get; set; }
 
             public SaveReadStatus TryRead(out string content, out string failure)
             {
@@ -354,10 +356,10 @@ namespace Game.App.Tests
             public bool TryWrite(string content, out string failure)
             {
                 failure = "";
-                if (RecoverOnWrite)
+                if (RecoverOnWrite != null)
                 {
-                    FailedReads = 0;
-                    RecoverOnWrite = false;
+                    Content = RecoverOnWrite;
+                    RecoverOnWrite = null;
                     failure = "使用中です";
                     return false;
                 }

@@ -1,9 +1,9 @@
 #nullable enable
 using System;
 using System.Globalization;
-using System.IO;
 using Game.App;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 
 namespace Game.Unity
@@ -30,9 +30,8 @@ namespace Game.Unity
             if (game == null) { throw new InvalidOperationException("SummerGame がありません。"); }
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
 
-            var dir = Path.Combine(Application.temporaryCachePath, "meteor_summer_capture");
-            if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
-            var store = new FileSaveStore(Path.Combine(dir, "save.txt"));
+            SaveIsolation.VerifyCapture(capture, game.FirstStore is MemorySaveStore);
+            var store = new MemorySaveStore();
             game.Reinitialize(store, EvidenceCapture.Seed);
             var flow = game.Flow;
             var book = game.Book;
@@ -86,7 +85,10 @@ namespace Game.Unity
             Tap(InputButton.Confirm);
             await Shoot("02_howto", "操作説明");
             Tap(InputButton.Confirm);
-            Tap(InputButton.Confirm);
+
+            // 戻った直後の決定キーは捨てるので、クリックで始める。
+            flow.Click(SummerFlow.TitleNew);
+            flow.StepTicks(1);
             await Shoot("03_morning", "1 日目の朝（行動の選択と能力値）");
 
             Step();
@@ -133,13 +135,12 @@ namespace Game.Unity
             await Shoot("17_result", "結果画面");
             Tap(InputButton.Confirm);
 
-            if (!store.TryWrite("kind=summer\nversion=1\nbroken", out var failure)) { throw new InvalidOperationException(failure); }
+            store.Content = "kind=summer\nversion=1\nbroken";
             game.Reinitialize(store, EvidenceCapture.Seed);
             flow = game.Flow;
             await Shoot("18_title_broken_save", "壊れたセーブの案内（つづきからを選べない）");
             Tap(InputButton.Confirm);
             await Shoot("19_overwrite_confirm", "読めないセーブを上書きする確認（既定はやめる）");
-            store.Delete();
         }
     }
 }

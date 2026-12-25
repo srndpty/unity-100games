@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using Game.App;
 using NUnit.Framework;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -35,7 +36,7 @@ namespace Game.Unity.Tests
         {
             _dir = Path.Combine(Path.GetTempPath(), "meteor_playmode_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_dir);
-            _store = new FileSaveStore(Path.Combine(_dir, "save.txt"));
+            _store = new FileSaveStore(Path.Combine(_dir, "save.txt"), SummerFlow.MaxSaveFileBytes);
             SummerGame.SetOverridesForTests(_store, Seed);
             _quits = 0;
             SummerGame.QuitHandler = () => _quits++;
@@ -183,7 +184,7 @@ namespace Game.Unity.Tests
             Assert.That(Hud.Q<Label>("action-row-0-label").text, Is.EqualTo("勉強"));
             Assert.That(Hud.Q<Label>("action-row-0-cursor").text, Is.EqualTo("▶"));
             Assert.That(_game.Stage.Background.sprite.name, Is.EqualTo("BG_room"));
-            Assert.That(_store.Exists, Is.True, "朝の自動セーブ");
+            Assert.That(File.Exists(_store.FilePath), Is.True, "朝の自動セーブ");
 
             yield return Choose(_game.Book.ActionIndex("exercise"));
             Assert.That(Flow.View, Is.EqualTo(PlayView.Report));
@@ -319,7 +320,7 @@ namespace Game.Unity.Tests
             Assert.That(Visible("result"), Is.True);
             Assert.That(_game.Book.Endings[Flow.EndingIndex].Id, Is.EqualTo("shiori"));
             Assert.That(Hud.Q<Label>("result-title").text, Is.EqualTo("― 栞のはさまった夏 ―"));
-            Assert.That(_store.Exists, Is.False, "ED に着いたらセーブを消す");
+            Assert.That(File.Exists(_store.FilePath), Is.False, "ED に着いたらセーブを消す");
             yield return Press(Key.Enter);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(Flow.TitleItems[SummerFlow.TitleContinue].Enabled, Is.False);
@@ -362,11 +363,11 @@ namespace Game.Unity.Tests
         /// <summary>実ファイルを開いたままにする（<paramref name="share"/> が None なら読めず、Read なら読めるが置き換えられない）。</summary>
         private FileStream Lock(string name, FileShare share) => new(Path.Combine(_dir, name), FileMode.Open, FileAccess.Read, share);
 
-        /// <summary>要素が枠の中に収まって見えている。</summary>
-        private void AssertInside(string name, string container)
+        /// <summary>要素が枠（省略時は画面）の中に収まって見えている。</summary>
+        private void AssertInside(string name, string? container = null)
         {
             var inner = Hud.Q(name).worldBound;
-            var outer = Hud.Q(container).worldBound;
+            var outer = container == null ? Hud.worldBound : Hud.Q(container).worldBound;
             Assert.That(inner.height, Is.GreaterThan(10f), name);
             Assert.That(inner.yMin, Is.GreaterThanOrEqualTo(outer.yMin), name);
             Assert.That(inner.yMax, Is.LessThanOrEqualTo(outer.yMax), name);
@@ -470,10 +471,206 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Summer!.Seed, Is.EqualTo(777), "つづきから");
         }
 
+        /// <summary>最初に読む保存先から隔離されている。本物の保存先は、作り方だけを確かめて読まない。</summary>
+        [UnityTest]
+        public IEnumerator FirstReadUsesAnIsolatedStore()
+        {
+            Assert.That(_game.FirstStore, Is.SameAs(_store));
+            if (Application.isBatchMode)
+            {
+                SummerGame.SetOverridesForTests(null, Seed);
+                yield return LoadScene();
+                Assert.That(_game.FirstStore, Is.TypeOf<MemorySaveStore>());
+                Assert.That(_game.Store, Is.SameAs(_game.FirstStore));
+            }
+
+            Assert.That(SummerGame.CreateSaveStore(isolated: true), Is.TypeOf<MemorySaveStore>());
+            var real = SummerGame.CreateSaveStore(isolated: false);
+            Assert.That(real, Is.TypeOf<FileSaveStore>());
+            Assert.That(Path.GetFullPath(((FileSaveStore)real).FilePath), Is.EqualTo(Path.GetFullPath(Path.Combine(Application.persistentDataPath, "meteor_summer_save.txt"))), "移す前と同じ場所");
+        }
+
+        /// <summary>同じフレームに届いた「Enter → ↓ → Enter」は、描く前の確認に答えない。描いた後ならすぐ答えられる。</summary>
+        [UnityTest]
+        public IEnumerator KeysInOneFrame_OpenTheQuestion_ButDoNotAnswerIt()
+        {
+            const string broken = "kind=summer\nversion=1\nbroken";
+            File.WriteAllText(_store.FilePath, broken);
+            yield return LoadScene();
+            foreach (var key in new[] { Key.Enter, Key.DownArrow, Key.Enter })
+            {
+                _keyboard.Hold(key);
+                _keyboard.Hold();
+            }
+
+            yield return null;
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Assert.That(Flow.MenuCursor, Is.EqualTo(SummerFlow.OverwriteCancel));
+            Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(broken));
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
+        }
+
+        /// <summary>同じフレームの Enter の 2 回押しで、開いた操作説明をすぐ閉じない。「Esc → ↓ → Enter」で、一時停止を描く前にタイトルへ戻らない。</summary>
+        [UnityTest]
+        public IEnumerator KeysInOneFrame_DoNotReachTheScreenTheyOpened()
+        {
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.DownArrow);
+            yield return PressInOneFrame(Key.Enter, Key.Enter);
+            Assert.That((Flow.Screen, Visible("howto")), Is.EqualTo((FlowScreen.HowTo, true)));
+            yield return Press(Key.Escape);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            yield return PressInOneFrame(Key.Escape, Key.DownArrow, Key.Enter);
+            Assert.That((Flow.Screen, Flow.MenuCursor), Is.EqualTo((FlowScreen.Paused, SummerFlow.PauseResume)));
+            yield return PressInOneFrame(Key.Enter, Key.Enter);
+            Assert.That((Flow.Screen, Flow.View, Flow.Commands), Is.EqualTo((FlowScreen.Playing, PlayView.Morning, 0)));
+        }
+
+        private IEnumerator PressInOneFrame(params Key[] keys)
+        {
+            foreach (var key in keys)
+            {
+                _keyboard.Hold(key);
+                _keyboard.Hold();
+            }
+
+            yield return null;
+            yield return null;
+        }
+
+        /// <summary>
+        /// タイトル・上書きの確認・一時停止（文あり・なし）の項目は、画面が替わる組どうしで重ならない。
+        /// 同じ場所を続けてクリックしても、替わった後の画面の項目は選べない。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ItemsNeverSitUnderTheClick_ThatOpenedTheirScreen()
+        {
+            var store = new MemorySaveStore();
+            _game.Reinitialize(store, Seed);
+            _game.Render();
+            yield return null;
+            var title = Bounds("title-row-", 4);
+            yield return Press(Key.Enter);
+            yield return Press(Key.Escape);
+            var plain = Bounds("pause-row-", 2);
+            foreach (var length in new[] { 1, 600 })
+            {
+                store = new MemorySaveStore { WriteFailure = new string('長', length) };
+                _game.Reinitialize(store, Seed);
+                yield return Press(Key.Enter);
+                yield return Press(Key.Escape);
+                yield return null;
+                var pause = Bounds("pause-row-", 2);
+                store = new MemorySaveStore { Content = "x", ReadFailure = length == 1 ? null : new string('長', length) };
+                _game.Reinitialize(store, Seed);
+                yield return Press(Key.Enter);
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+                var confirm = Bounds("pause-row-", 2);
+                TestContext.WriteLine($"{length}: タイトル {string.Join(" ", title)} / 一時停止 {string.Join(" ", plain)} / 文あり {string.Join(" ", pause)} / 確認 {string.Join(" ", confirm)}");
+                foreach (var t in title)
+                {
+                    foreach (var other in new[] { plain[SummerFlow.PauseTitle], pause[SummerFlow.PauseTitle], confirm[0], confirm[1] })
+                    {
+                        Assert.That(t.Overlaps(other), Is.False, $"{length}: {t} と {other}");
+                    }
+                }
+            }
+        }
+
+        private Rect[] Bounds(string prefix, int count)
+        {
+            var list = new Rect[count];
+            for (int i = 0; i < count; i++) { list[i] = Hud.Q(prefix + i).worldBound; }
+            return list;
+        }
+
+        /// <summary>結果から戻る決定の連打で、残っているセーブを捨てて始めない（操作説明を閉じる連打も同じ経路）。</summary>
+        [UnityTest]
+        public IEnumerator MashingEnterOutOfHowTo_DoesNotStartOverTheSave()
+        {
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.DownArrow);
+            for (int i = 0; i < 10; i++) { yield return Press(Key.Enter); }
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(before));
+        }
+
+        /// <summary>長い理由でも、確認・一時停止・案内・タイトルの説明が枠に収まり、選択肢が見えている。</summary>
+        [UnityTest]
+        public IEnumerator LongReasons_FitInEveryWindow()
+        {
+            var store = new MemorySaveStore { Content = "x", ReadFailure = new string('長', 600) };
+            _game.Reinitialize(store, Seed);
+            _game.Render();
+            yield return null;
+            yield return null;
+            AssertInside("title-detail");
+            AssertInside("title-row-3");
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Visible("pause"), Is.True);
+            AssertInside("pause-body", "pause-menu");
+            AssertInside("pause-row-1", "pause-menu");
+            AssertInside("pause-menu");
+            Assert.That(Hud.Q<Label>("pause-row-1-label").text, Is.EqualTo("もう一度読む"));
+
+            store.ReadFailure = null;
+            store.Content = null;
+            store.WriteFailure = new string('長', 600);
+            _game.Reinitialize(store, Seed);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Visible("notice"), Is.True);
+            AssertInside("notice");
+            Assert.That(Hud.Q("notice").worldBound.xMax, Is.LessThanOrEqualTo(Hud.worldBound.xMax));
+            Assert.That(Hud.Q("notice").worldBound.xMin, Is.GreaterThanOrEqualTo(Hud.worldBound.xMin));
+            yield return Press(Key.Escape);
+            yield return null;
+            Assert.That(Hud.Q<Label>("pause-body").text.Contains("一度もセーブできていません", StringComparison.Ordinal), Is.True);
+            AssertInside("pause-body", "pause-menu");
+            AssertInside("pause-row-1", "pause-menu");
+            AssertInside("pause-menu");
+        }
+
+        /// <summary>ED の後に消せなかったセーブは「つづきから」に出さず、消せるようになったら片付ける（実ファイルのロックとキー操作）。</summary>
+        [UnityTest]
+        public IEnumerator FinishedSave_LockedAtTheEnd_IsNotOffered_AndIsRemovedLater()
+        {
+            yield return Press(Key.Enter);
+            var pilot = new Autopilot(_game.Book, PilotPolicy.Shiori, 5);
+            for (int i = 0; i < 1500 && Flow.View != PlayView.Ending; i++) { yield return PilotStep(pilot); }
+            Assert.That(File.Exists(_store.FilePath), Is.True, "ED の途中では残す");
+            using (Lock("save.txt", FileShare.Read))
+            {
+                for (int i = 0; i < 200 && Flow.Screen != FlowScreen.Result; i++) { yield return PilotStep(pilot); }
+                Assert.That(Visible("result"), Is.True);
+                Assert.That(Hud.Q<Label>("notice").text.StartsWith("セーブを消せませんでした", StringComparison.Ordinal), Is.True);
+                yield return Press(Key.Enter);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+                Assert.That(Flow.TitleItems[SummerFlow.TitleContinue].Enabled, Is.False);
+                Assert.That(Hud.Q<Label>("title-detail").text.StartsWith("終わった夏休み", StringComparison.Ordinal), Is.True);
+            }
+
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return Press(Key.Escape);
+            Assert.That(Directory.GetFiles(_dir), Is.Empty);
+        }
+
         [UnityTest]
         public IEnumerator SaveStoreTellsMissingFromUnreadable()
         {
-            var store = new FileSaveStore(Path.Combine(_dir, "none", "a.txt"));
+            var store = new FileSaveStore(Path.Combine(_dir, "none", "a.txt"), SummerFlow.MaxSaveFileBytes);
             Assert.That(store.TryRead(out _, out _), Is.EqualTo(SaveReadStatus.Missing), "フォルダが無い");
             Directory.CreateDirectory(store.FilePath);
             Assert.That(File.Exists(store.FilePath), Is.False);
