@@ -11,6 +11,7 @@
 | `SnapshotSave<T>` | 進行のスナップショット（続きから遊ぶセーブ）。中で `SaveSlot` を使い、今の進行のものと分かっていないセーブを、確かめた相手と同じときだけ上書きする |
 | `TallySave<T>` | 通算記録（勝敗・最短・回数）。中で `SaveSlot` を使い、未保存の分を 1 回だけ合算する |
 | `TallyRecovery<T>` | `TallySave<T>` の復旧。今選べる操作を決め、結末を分類する |
+| `RecoveryMenu` | ふだんの項目に復旧の操作を挟み、描く名前・行う操作・元の番号を 1 回の計算で決める |
 | `FailureReason` | 失敗の理由を 1 行にし、長ければ中ほどを省く |
 
 進行のスナップショットは `SnapshotSave<T>`、試合ごとに足していく記録は `TallySave<T>` を使う。`SaveSlot` はこの 2 つの土台で、作品から直接は使わない。画面・案内の文・保存の時期・置き場所は作品が決める。
@@ -250,6 +251,34 @@ void Save(Action operate)
 - `WriteFailure` は、断られずに行った次の操作で消える。守って書かなかったときは `ReadFailure` だけになる。
 - 合算が例外を出さない記録で使う。出しうるなら受理されたかが分からないので、`TallySave.Record(delta, out accepted)` を直接使う。
 - 連打を捨てる処理は持たない（作品の入力の仕事）。
+
+## RecoveryMenu
+
+選べる操作をメニューに挟み、番号の意味を決める。挟む位置と項目名は作品が渡す。作った後は変わらない。
+
+```csharp
+RecoveryMenu Menu => Screen switch
+{
+    FlowScreen.Title => new(Texts.TitleItems, Texts.TitleItems.Length, _records.Available(), Texts.SaveItem), // 末尾
+    FlowScreen.Result => new(Texts.ResultItems, 1, _records.Available(), Texts.SaveItem),                     // 途中
+    _ => new("戻る"),                                                                                        // 復旧を出さない
+};
+
+var menu = Menu;
+if (menu.ActionAt(Cursor) is var action && action != RecoveryAction.None) { Choose(action); return; }
+switch (menu.BaseIndexAt(Cursor)) { ... } // 挟む前の番号
+```
+
+| メンバー | 内容 |
+|---|---|
+| `Items`・`Count` | 描く項目名と数。`Items` は毎回写しを返すので、描く側はメニューが変わったときだけ取る |
+| `ActionAt(index)` | 復旧の操作。ふだんの項目と範囲外は `None` |
+| `BaseIndexAt(index)` | 挟む前の番号。復旧の操作と範囲外は -1 |
+| `FirstRecovery` | 最初の復旧の操作の番号。なければ -1 |
+
+- 渡せる操作は `Retry`・`Reload`・`Remake` だけ。`None` や未定義の値が 1 つでもあれば、項目名を求める前に `ArgumentException` で断る。挟む位置が範囲外なら `ArgumentOutOfRangeException`。
+- 画面・確認・カーソル・版・連打の扱いは持たない。
+- 記録の状態は追わない。状態が変わったら作り直し、描いた時の版と違うクリックは作品が捨てる。
 
 ## FileSaveStore の大きさの上限
 

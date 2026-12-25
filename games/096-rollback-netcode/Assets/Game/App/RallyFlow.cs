@@ -156,16 +156,8 @@ namespace Game.App
 
         public bool Won => Session.State.Finished && Session.State.Winner == Session.LocalPlayer;
 
-        public string[] CurrentItems => Screen switch
-        {
-            FlowScreen.Title => WithSaveItems(Texts.TitleItems),
-            FlowScreen.HowTo => Texts.HowToItems,
-            FlowScreen.Paused => Texts.PauseItems,
-            FlowScreen.Result => WithSaveItems(Texts.ResultItems),
-            FlowScreen.SyncFailed => Texts.ResultItems,
-            FlowScreen.RemakeConfirm => Texts.RemakeItems,
-            _ => Array.Empty<string>(),
-        };
+        /// <summary>今の画面の項目。毎回作るので、描く側は <see cref="MenuVersion"/> が変わったときだけ取る。</summary>
+        public string[] CurrentItems => Menu.Items;
 
         public void Start(double now)
         {
@@ -469,22 +461,23 @@ namespace Game.App
         private void FinishSaveMenu()
         {
             _guardTicks = GuardTicks;
-            var items = CurrentItems.Length;
-            var actions = SaveActions().Length;
-            Cursor = actions > 0 ? items - actions : 0;
+            Cursor = Math.Max(0, Menu.FirstRecovery);
             RenewMenu();
         }
 
-        /// <summary>この画面に出す保存の操作。ふだんの項目の後ろに並ぶ。</summary>
-        private RecoveryAction[] SaveActions() =>
-            Screen is FlowScreen.Title or FlowScreen.Result ? _records.Available() : Array.Empty<RecoveryAction>();
-
-        private string[] WithSaveItems(string[] menu)
+        /// <summary>今の画面のメニュー。描く名前も、選んだ番号の意味も、ここから決める。</summary>
+        private RecoveryMenu Menu => Screen switch
         {
-            var items = new List<string>(menu);
-            items.AddRange(Array.ConvertAll(SaveActions(), Texts.SaveItem));
-            return items.ToArray();
-        }
+            FlowScreen.Title => WithRecovery(Texts.TitleItems, Texts.TitleItems.Length),
+            FlowScreen.HowTo => new(Texts.HowToItems),
+            FlowScreen.Paused => new(Texts.PauseItems),
+            FlowScreen.Result => WithRecovery(Texts.ResultItems, Texts.ResultItems.Length),
+            FlowScreen.SyncFailed => new(Texts.ResultItems),
+            FlowScreen.RemakeConfirm => new(Texts.RemakeItems),
+            _ => new(),
+        };
+
+        private RecoveryMenu WithRecovery(string[] items, int at) => new(items, at, _records.Available(), Texts.SaveItem);
 
         /// <summary>
         /// 保存の操作の直後の決定とクリックを、前の項目に向けた連打とみなして捨てるか。押す間が空くまで続ける。
@@ -799,7 +792,7 @@ namespace Game.App
             if (input.Kind == InputKind.MenuClick)
             {
                 if (Screen != FlowScreen.Play && input.Version == _screenVersion &&
-                    input.X >= 0 && input.X < CurrentItems.Length && !Suppressed())
+                    input.X >= 0 && input.X < Menu.Count && !Suppressed())
                 {
                     Cursor = input.X;
                     ConfirmMenu();
@@ -884,13 +877,13 @@ namespace Game.App
 
         private void MoveCursor(int delta)
         {
-            var items = CurrentItems;
-            if (items.Length == 0)
+            var count = Menu.Count;
+            if (count == 0)
             {
                 return;
             }
 
-            Cursor = (Cursor + delta + items.Length) % items.Length;
+            Cursor = (Cursor + delta + count) % count;
             _menuRepeatTick = 0;
             _events.Add(FlowEvent.MenuMove);
         }
@@ -913,10 +906,10 @@ namespace Game.App
             if (_menuRepeatTick >= _settings.RepeatDelayTicks &&
                 (_menuRepeatTick - _settings.RepeatDelayTicks) % _settings.RepeatIntervalTicks == 0)
             {
-                var items = CurrentItems;
-                if (items.Length > 0)
+                var count = Menu.Count;
+                if (count > 0)
                 {
-                    Cursor = (Cursor + _menuHeldDirection + items.Length) % items.Length;
+                    Cursor = (Cursor + _menuHeldDirection + count) % count;
                     _events.Add(FlowEvent.MenuMove);
                 }
             }
@@ -925,24 +918,25 @@ namespace Game.App
         private void ConfirmMenu()
         {
             _events.Add(FlowEvent.MenuConfirm);
-            var saveActions = SaveActions();
-            var saveAction = Cursor - (CurrentItems.Length - saveActions.Length);
-            if (saveAction >= 0 && saveAction < saveActions.Length)
+            var menu = Menu;
+            var action = menu.ActionAt(Cursor);
+            if (action != RecoveryAction.None)
             {
-                Choose(saveActions[saveAction]);
+                Choose(action);
                 return;
             }
 
+            var index = menu.BaseIndexAt(Cursor);
             switch (Screen)
             {
                 case FlowScreen.Title:
-                    if (Cursor == 3)
+                    if (index == 3)
                     {
                         SetScreen(FlowScreen.HowTo);
                     }
                     else
                     {
-                        StartMatch((MatchMode)Cursor);
+                        StartMatch((MatchMode)index);
                     }
 
                     break;
@@ -950,7 +944,7 @@ namespace Game.App
                     SetScreen(FlowScreen.Title);
                     break;
                 case FlowScreen.Paused:
-                    if (Cursor == 0)
+                    if (index == 0)
                     {
                         SetScreen(FlowScreen.Play);
                     }
@@ -962,7 +956,7 @@ namespace Game.App
                     break;
                 case FlowScreen.Result:
                 case FlowScreen.SyncFailed:
-                    if (Cursor == 0)
+                    if (index == 0)
                     {
                         StartMatch(Mode);
                     }
@@ -973,7 +967,7 @@ namespace Game.App
 
                     break;
                 case FlowScreen.RemakeConfirm:
-                    Answer(remake: Cursor == 1);
+                    Answer(remake: index == 1);
                     break;
             }
         }
