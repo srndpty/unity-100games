@@ -72,16 +72,22 @@ namespace Game.Unity
                 if (!menusShown && w != null && flow.Screen == FlowScreen.Field && !flow.InDialogue && !w.Explorer.IsMoving && w.Roster.Party.Count >= 3)
                 {
                     menusShown = true;
+                    // 開いた画面の項目は、開いてから押したキーでだけ選べる（前の画面で押したキーは当たらない）。
                     flow.Tap(InputButton.Cancel);
+                    flow.FlushIntents();
                     flow.Tap(InputButton.Confirm);
                     flow.StepTicks(1);
+                    if (flow.Screen != FlowScreen.Party) { throw new InvalidOperationException("てもち が開きません"); }
                     await Shoot("10_party", "てもち");
                     flow.Tap(InputButton.Cancel);
+                    flow.FlushIntents();
                     flow.Tap(InputButton.Down);
                     flow.Tap(InputButton.Confirm);
                     flow.StepTicks(1);
+                    if (flow.Screen != FlowScreen.Dex) { throw new InvalidOperationException("ずかん が開きません"); }
                     await Shoot("11_dex", "ずかん");
                     flow.Tap(InputButton.Cancel);
+                    flow.FlushIntents();
                     flow.Tap(InputButton.Cancel);
                     flow.StepTicks(1);
                     continue;
@@ -93,6 +99,7 @@ namespace Game.Unity
                     flow.Tap(InputButton.Down);
                     flow.Tap(InputButton.Confirm);
                     flow.StepTicks(1);
+                    if (flow.Screen != FlowScreen.Storage) { throw new InvalidOperationException("回復所のボックス が開きません"); }
                     await Shoot("13_storage", "回復所のボックス");
                     flow.Tap(InputButton.Cancel);
                     flow.StepTicks(1);

@@ -156,7 +156,7 @@ namespace Game.App.Tests
             Assert.That(f.EndingsReached, Is.EqualTo(1));
         }
 
-        /// <summary>読めた後の書き込みが例外でも、「読めなかった」の案内は残さない。書き込みの失敗の案内は、書けるまで残す。</summary>
+        /// <summary>読めた後の書き込みが例外なら、「読めなかった」ではなく「保存できませんでした」と出す（F23。以前は何も出さなかった）。書けるまで残す。</summary>
         [Test]
         public void ReadNoticeFollowsTheLastFailure()
         {
@@ -165,14 +165,14 @@ namespace Game.App.Tests
             AppLab.Next(f);
             (read.ReadFailure, read.WriteThrows) = (null, true);
             Assert.That(Assert.Catch(f.SaveReadLog), Is.SameAs(read.LastInjected));
-            Assert.That(f.Notice, Is.Empty);
+            Assert.That(f.Notice, Does.Contain("既読の記録を保存できませんでした").And.Not.Contain("読めなかった"));
 
             (read.WriteThrows, read.WriteFailure) = (false, "容量が足りません");
             f.SaveReadLog();
             Assert.That(f.Notice, Does.Contain("既読の記録を保存できませんでした"));
             (read.WriteFailure, read.WriteThrows) = (null, true);
             Assert.That(Assert.Catch(f.SaveReadLog), Is.SameAs(read.LastInjected));
-            Assert.That(f.Notice, Does.Contain("既読の記録を保存できませんでした"), "まだ保存できていない");
+            Assert.That(f.Notice, Does.Contain("既読の記録を保存できませんでした").And.Not.Contain("容量が足りません"), "まだ保存できていない。前の理由は、今の理由ではない");
         }
 
         [Test]

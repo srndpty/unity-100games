@@ -4,6 +4,7 @@ using Game.App;
 using Game.Core;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -502,6 +503,40 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < 60 && game.Hud == null; i++) { yield return null; }
             Assert.That(game.Hud, Is.Not.Null, "HUD が初期化されませんでした。");
+        }
+
+        /// <summary>F23：保存の途中の例外は、入力の処理のログに残り、画面には未保存と出る。工房は動き続け、次に書けたら消える。</summary>
+        [UnityTest]
+        public IEnumerator SaveException_IsShownAsUnsaved()
+        {
+            var store = new ProbeStore();
+            WorkshopGame.SetOverridesForTests(null, store, new FakeClock(BaseUtc));
+            yield return LoadScene();
+            var game = Object.FindAnyObjectByType<WorkshopGame>()!;
+            yield return WaitForHud(game);
+            yield return _keyboard!.Tap(Key.Space);
+            yield return _keyboard.Tap(Key.Space);
+            var (produced, saved, thrown) = (game.Flow.Game!.TotalProduced, store.Content, 0);
+            void Count(string message, string trace, LogType type)
+            {
+                if (type == LogType.Exception && message.Contains("NotSupportedException", System.StringComparison.Ordinal)) { thrown++; }
+            }
+
+            Application.logMessageReceived += Count;
+            LogAssert.ignoreFailingMessages = true;
+            store.ThrowAtWrite = 1;
+            yield return _keyboard.Tap(Key.K);
+            LogAssert.ignoreFailingMessages = false;
+            Application.logMessageReceived -= Count;
+            Assert.That(thrown, Is.EqualTo(1), "例外は握りつぶさず、1 回だけ出る");
+            Assert.That(game.Hud!.StatusText, Does.Contain("まだ保存できていません"));
+            Assert.That((game.Flow.Screen, game.Flow.Game.TotalProduced, store.Content), Is.EqualTo((ScreenState.Playing, produced, saved)));
+
+            yield return _keyboard.Tap(Key.Space);
+            Assert.That(game.Flow.Game.TotalProduced, Is.GreaterThan(produced));
+            yield return _keyboard.Tap(Key.K);
+            Assert.That(game.Hud.StatusText, Does.Contain("セーブしました").And.Not.Contain("まだ保存できていません"));
+            Assert.That(store.Content, Is.EqualTo(IncrementalSaveCodec.Encode(game.Flow.Game)));
         }
     }
 }

@@ -169,7 +169,12 @@ namespace Game.App.Tests
             f.Enqueue(Intent.Click(1, version));
             f.Tap(InputButton.Confirm);
             f.FlushIntents();
-            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm), "開く前に押した決定では、確認に答えたことにしない（F24。以前は「やめる」で閉じた）");
+            Assert.That(read.Content, Is.EqualTo(broken));
+            f.StepTicks(NovelFlow.GuardTicks);
+            f.Tap(InputButton.Confirm);
+            f.FlushIntents();
+            Assert.That(f.Screen, Is.EqualTo(FlowScreen.Title), "見てからの決定は、既定の「やめる」");
             Assert.That(read.Content, Is.EqualTo(broken));
 
             ClickNow(f, IndexOf(f, Remake));

@@ -9,6 +9,7 @@ using Game.Core.Runtime;
 using Game.Core.Save;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -587,6 +588,79 @@ namespace Game.Unity.Tests
             Array.Sort(times);
             Debug.Log($"[NovelSceneTests] シナリオのコンパイル（網羅探索を含む）：中央値 {times[5]:F2} ms・最大 {times[9]:F2} ms（10 回、Mono）");
             Assert.That(times[5], Is.LessThan(1000));
+        }
+
+        /// <summary>F24：1 フレームに続けて届いた決定で、操作説明を閉じると同時に物語を始めない。見てから押し直せばすぐ始まる。</summary>
+        [UnityTest]
+        public IEnumerator TwoConfirmsInOneFrame_CloseHowToOnly()
+        {
+            while (Flow.MenuCursor != NovelFlow.TitleHowTo) { yield return Press(Key.DownArrow); }
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.HowTo));
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold(Key.Enter, Key.Space);
+            yield return null;
+            _keyboard.Hold();
+            yield return null;
+            Assert.That((Flow.Screen, Flow.InStory), Is.EqualTo((FlowScreen.Title, false)));
+            while (Flow.MenuCursor != NovelFlow.TitleNew) { yield return Press(Key.UpArrow); }
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Reading));
+        }
+
+        /// <summary>F23：クイックセーブの途中の例外は Unity のログに残り、画面には未保存と出る。次に書けたら成功に替わる。</summary>
+        [UnityTest]
+        public IEnumerator QuickSaveException_IsShownAsUnsaved()
+        {
+            var quick = new ProbeStore();
+            NovelGame.SetStoresForTests(quick, new ProbeStore());
+            yield return LoadScene();
+            yield return Press(Key.Enter);
+            yield return Press(Key.F5);
+            Assert.That(Flow.Notice, Is.EqualTo("クイックセーブしました"));
+            var saved = quick.Content;
+            yield return Next();
+            quick.WriteThrows = true;
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException"));
+            yield return Press(Key.F5);
+            yield return null;
+            Assert.That(Hud.Q<Label>("notice").text, Does.StartWith("クイックセーブを終えられませんでした"));
+            Assert.That((Flow.Screen, quick.Content), Is.EqualTo((FlowScreen.Reading, saved)));
+            AssertOnScreen("notice");
+
+            quick.WriteThrows = false;
+            yield return Press(Key.F5);
+            yield return null;
+            Assert.That(Hud.Q<Label>("notice").text, Is.EqualTo("クイックセーブしました"));
+            Assert.That(quick.Content, Is.EqualTo(NovelSaveCodec.EncodeQuick(Flow.Runner!)));
+        }
+
+        /// <summary>F5 が例外で終わったフレームに一緒に届いた F9・Esc は、次のフレームで古いクイックセーブへ戻さず、一時停止もしない。</summary>
+        [UnityTest]
+        public IEnumerator KeysHeldWithAFailedQuickSave_DoNotLoadTheOldSave()
+        {
+            var quick = new ProbeStore();
+            NovelGame.SetStoresForTests(quick, new ProbeStore());
+            yield return LoadScene();
+            yield return Press(Key.Enter);
+            yield return Press(Key.F5);
+            yield return Next();
+            var story = NovelSaveCodec.EncodeQuick(Flow.Runner!);
+            Assert.That(story, Is.Not.EqualTo(quick.Content));
+            quick.WriteThrows = true;
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException"));
+            _keyboard.Hold(Key.F5);
+            _keyboard.Hold(Key.F5, Key.F9);
+            _keyboard.Hold(Key.F5, Key.F9, Key.Escape);
+            yield return null;
+            quick.WriteThrows = false;
+            _keyboard.Hold();
+            yield return null;
+            yield return null;
+            Assert.That((Flow.Screen, NovelSaveCodec.EncodeQuick(Flow.Runner!)), Is.EqualTo((FlowScreen.Reading, story)));
+            Assert.That(Hud.Q<Label>("notice").text, Does.StartWith("クイックセーブを終えられませんでした"));
+            yield return Press(Key.F9);
+            Assert.That(NovelSaveCodec.EncodeQuick(Flow.Runner!), Is.EqualTo(quick.Content), "押し直した F9 は効く");
         }
     }
 }

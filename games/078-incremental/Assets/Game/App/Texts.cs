@@ -46,6 +46,12 @@ namespace Game.App
             _ => "保存を保留中：既存のセーブが壊れているか、消えています（K で作り直しを確認）",
         };
 
+        /// <summary>保存を試し始めてから結末が分かるまでの文。例外で抜けたときだけ画面に残る。</summary>
+        public const string SaveUnfinished = "保存を終えられませんでした。今の進行はまだ保存できていません。";
+
+        /// <summary>「続きから」の精算・引き継ぎを書き始めてから結末が分かるまでの文。例外で抜けたときだけ画面に残る。</summary>
+        public const string ContinueUnfinished = "セーブを書き終えられなかったため、読み込みを中止しました。";
+
         /// <summary>結果画面：保存できていない理由と、次にできること。</summary>
         public static string ResultUnsaved(string failure, string hold)
         {

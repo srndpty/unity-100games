@@ -85,11 +85,14 @@ namespace Game.App
 
         private const string NoQuick = "クイックセーブがありません";
 
+        /// <summary>クイックセーブを試す前に出す。例外で抜けたときだけ残り、結末が分かれば成功か理由に替わる。</summary>
+        private const string QuickUnfinished = "クイックセーブを終えられませんでした（まだ保存できていません）";
+
         private readonly CompiledScript _script;
         private readonly SnapshotSave<ScriptRunner> _quick;
         private readonly SaveSlot _readFile;
         private readonly FlowSettings _settings;
-        private readonly Queue<Intent> _intents = new();
+        private readonly Queue<(Intent Intent, int Menu, int Screen)> _intents = new();
         private readonly List<MenuItem> _titleItems = new();
         private readonly ReadOnlyCollection<MenuItem> _pauseItems;
         private readonly ReadOnlyCollection<MenuItem> _remakeItems;
@@ -109,6 +112,12 @@ namespace Game.App
         private string _readNotice = "";
         private long _readNoticeUntil;
         private int _lastEnding = -1;
+
+        /// <summary>決定とカーソルの意味が変わる（画面・選択肢・確認が替わる）たびに進む版。文字送りでは進まない。</summary>
+        private int _menuEpoch;
+
+        /// <summary>画面が替わるたびに進む版。確認の開閉は、開いた画面の続きとみなして数えない（開いた直後の「やめる」を効かせる）。</summary>
+        private int _screenEpoch;
 
         public NovelFlow(CompiledScript script, ISaveStore quickStore, ISaveStore readStore, FlowSettings? settings = null)
         {
@@ -258,7 +267,7 @@ namespace Game.App
 
         // ---- 入力 ----
 
-        public void Enqueue(Intent intent) => _intents.Enqueue(intent);
+        public void Enqueue(Intent intent) => _intents.Enqueue((intent, _menuEpoch, _screenEpoch));
 
         public void Press(InputButton button, int keySlot = 0) => Enqueue(Intent.Press(button, keySlot));
 
@@ -299,7 +308,31 @@ namespace Game.App
 
         public void FlushIntents()
         {
-            while (_intents.Count > 0) { Apply(_intents.Dequeue()); }
+            try
+            {
+                while (_intents.Count > 0)
+                {
+                    var (intent, menu, screen) = _intents.Dequeue();
+                    Apply(intent, menu, screen);
+                }
+            }
+            finally
+            {
+                DropPresses();
+            }
+        }
+
+        /// <summary>
+        /// 保存領域の例外で抜けたとき、残りの押下を次のフレームに持ち越さない（F5 の例外の後に F9 が古いセーブへ戻さないように）。
+        /// Ctrl の押し続けと解放だけは、キーの実際の状態と食い違わないように当てる。例外がなければ残りはない。
+        /// </summary>
+        private void DropPresses()
+        {
+            while (_intents.Count > 0)
+            {
+                var (intent, menu, screen) = _intents.Dequeue();
+                if (intent.Button == InputButton.SkipHold) { Apply(intent, menu, screen); }
+            }
         }
 
         /// <summary>フォーカスを失ったら保留の入力と押し続けのスキップを捨て、切り替えのスキップも止める（復帰しても手で再開する）。</summary>
@@ -319,6 +352,7 @@ namespace Game.App
         public void SaveReadLog()
         {
             if (!_readDirty && _readFile.CanWrite) { return; }
+            if (_readDirty) { ShowReadUnfinished(); }
             if (!ReadReadLog())
             {
                 if (_readDirty) { ShowReadNotice("既読の記録を読めないので、まだ保存していません：" + ReadLogFailure); }
@@ -330,6 +364,7 @@ namespace Game.App
 
         private bool WriteReadLog(bool confirmed)
         {
+            ShowReadUnfinished();
             var content = NovelSaveCodec.EncodeRead(_log);
             var result = confirmed ? _readFile.WriteConfirmed(content) : _readFile.Write(content);
             if (!result.Saved)
@@ -349,6 +384,7 @@ namespace Game.App
         /// <summary>確かめたこの 1 回だけ、読めない既読の記録の代わりに書く。直前に読み直し、読めたら捨てずに和集合にする。</summary>
         private void RemakeReadLog()
         {
+            if (_readDirty) { ShowReadUnfinished(); }
             var recovered = ReadReadLog();
             if (!recovered && !CanRemakeReadLog)
             {
@@ -368,7 +404,7 @@ namespace Game.App
 
         // ---- 内部 ----
 
-        private void Apply(Intent intent)
+        private void Apply(Intent intent, int menu, int screen)
         {
             // フォーカスを失っている間は押下を当てはめない（喪失の通知の後に届いた入力も遷移させない）。離す入力は押している印を消すので通す。
             if (!HasFocus && intent.Pressed) { return; }
@@ -386,6 +422,11 @@ namespace Game.App
                 Pointer(intent.Index);
                 return;
             }
+
+            // 替わる前に受け取った押下は、同じフレームに届いていても、替わった後の画面には当てない（クリックは押した画面の版で同じことをする）。
+            // 一時停止・F5・F9 は、選択肢が出ても意味が変わらないので、画面が替わったときだけ捨てる。
+            var stale = intent.Button is InputButton.Up or InputButton.Down or InputButton.Confirm ? menu != _menuEpoch : screen != _screenEpoch;
+            if (stale) { return; }
 
             switch (Screen)
             {
@@ -683,6 +724,7 @@ namespace Game.App
                     SaveReadLog();
                     break;
                 case RunnerPhase.Choice:
+                    _menuEpoch++;
                     SkipToggled = false;
                     break;
                 default:
@@ -731,6 +773,7 @@ namespace Game.App
         private void SaveQuick()
         {
             if (_runner == null || _runner.Phase == RunnerPhase.Ended) { return; }
+            ShowNotice(QuickUnfinished);
             _quick.Reload();
             var result = _quick.Write(NovelSaveCodec.EncodeQuick(_runner));
             if (result.Status != SaveWriteStatus.Blocked)
@@ -752,6 +795,7 @@ namespace Game.App
                 ExistingSave.Rejected => $"今あるクイックセーブは読めません（{Short(_quick.ExistingReason)}）。上書きすると、元のセーブには戻せません。",
                 _ => "読めなかったクイックセーブが見つからなくなりました。今の場面で新しくつくりますか？",
             };
+            _notice = "";
             MenuCursor = OverwriteCancel;
             SetScreen(FlowScreen.QuickOverwriteConfirm);
             Guard();
@@ -768,6 +812,7 @@ namespace Game.App
 
             var ticket = _overwrite!;
             CloseOverwrite();
+            ShowNotice(QuickUnfinished);
             var result = _quick.WriteConfirmed(ticket, NovelSaveCodec.EncodeQuick(_runner!));
             if (result.Status == SaveWriteStatus.Blocked) { RejectQuick(Short(result.Reason)); }
             else { FinishQuick(result); }
@@ -936,15 +981,22 @@ namespace Game.App
 
         private void SetScreen(FlowScreen screen)
         {
+            if (!IsConfirm(Screen) && !IsConfirm(screen)) { _screenEpoch++; }
+            _menuEpoch++;
             Screen = screen;
             Version++;
         }
+
+        private static bool IsConfirm(FlowScreen screen) => screen is FlowScreen.ReadLogConfirm or FlowScreen.QuickOverwriteConfirm;
 
         private void ShowNotice(string text)
         {
             _notice = text;
             _noticeUntil = Ticks + _settings.NoticeTicks;
         }
+
+        /// <summary>既読の記録を読み書きする前に出す。例外で抜けたときだけ残り、結末が分かれば理由に替わるか消える。</summary>
+        private void ShowReadUnfinished() => ShowReadNotice("既読の記録を保存できませんでした：処理を終えられませんでした");
 
         private void ShowReadNotice(string text)
         {

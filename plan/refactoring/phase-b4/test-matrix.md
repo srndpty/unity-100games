@@ -1008,3 +1008,105 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 - 095 読み込みの例外の後だけ同意を残す：例外の後は `SnapshotSave<T>` が「読めない」とみなし、次に読めても `Found` として守るので、残った同意は効かない。
 
 最初の回では、095 の「次の進行へ同意と相手を持ち越す」「確かめ直した答えを次の自動保存にも使う」も 0 件だった。これはテストの穴だったので、`ContinuingAfterADiscardedWorld_…` と `AskingAgain_IsGoodForOneAttempt` を足した。
+
+## B-4.5a-4：070・046・078・041・045 の P3（F21・F23・F24、2026-12-26、レビュー対応済み）
+
+| 指摘 | 確かめること | テスト |
+|---|---|---|
+| F21 070 | 8 通りの経路で、読み直しの例外の後にタイトルに居て、始め直せる | `TitleExceptionTests.ReadExceptionOnTheWayToTheTitle_…`・PlayMode の同名 |
+| | 読み込みの失敗は例外にせず知らせる | `ReadFailureOnTheWayToTheTitle_IsExplained` |
+| | 例外で抜けたフレームの残りの入力が、タイトルに当たらない | `InputLeftBehindByTheException_…` |
+| | 保存の失敗・例外では家も画面も残る | `SaveThatDoesNotFinish_…` |
+| | どの操作の列でも、編集・一時停止には家がある（40 シード） | `RandomExceptionsNeverSeparateTheScreenFromTheHouse` |
+| F23 078 | 手動・購入・10 秒ごと・フォーカス喪失・結果・タイトルへ・上書きの「はい」の例外 | `SaveExceptionTests`・PlayMode の `SaveException_…` |
+| | 次に書けたら案内が消え、関係のない案内は消えない | `AutoSaveException_…`・`SilentSuccess_KeepsOtherMessages` |
+| | 精算は 1 回だけ。成功・失敗・例外で進行が同じ（固定の時計） | `SettlementException_…`・`ProgressIsTheSame_…` |
+| F23 046 | F5・上書きの例外の案内、前の案内（なし・成功・失敗・例外）に依らない、同意を使い回さない | `QuickSaveException_…`・`ExceptionAfterYes_…`・PlayMode の `QuickSaveException_…` |
+| | 既読の案内は別。守りと和集合は同じ | `ReadLogException_…` 2 種 |
+| F24 | 「決定 2 回」「決定 → 方向 → 決定」「決定 → 戻る」を各画面で | 3 作品の `StaleInputTests.InputReceivedBefore…`・PlayMode の実キー |
+| | フレームの分け方・画面が替わった後に受け取った 2 回目の決定 | `SplittingTheFrame…`・`SecondConfirmCounts_OnlyWhenReceivedAfterTheScreenChanged` |
+| | 保存の例外で抜けたフレームの残りの押下が、次のフレームに当たらない（046） | `SaveExceptionTests.PressesLeftBehindByAnException_…`・PlayMode の `KeysHeldWithAFailedQuickSave_…` |
+| | その時の Ctrl の押し続けと解放（046） | `HeldSkipSurvivesAnException` |
+| | 041・045 は例外のフレームの入力を全て処理し、次へ残さない | `ExceptionWhilePraying_…`・`ExceptionWhileSaving_…` |
+| | 離したことは必ず当てる | `ReleasesAreAlwaysApplied`・`DirectionReleasedInTheSameFrameAsLeavingAMenu_…`・`HeldSkipIsNeverStuck` |
+| | 変えていない操作（会話・文送り・戦闘・一時停止・確認の守り） | `BattleCommandsAreUnchanged`・`DialogueStillAdvancesOnePerPress`・`TextAdvancesAsFastAsBefore`・`PauseAndQuickSaveKeepTheirMeaning_…` |
+
+### 期待値を変えた既存のテスト（046 の 2 件）
+
+| テスト | 前 → 後 | 理由と、守ること |
+|---|---|---|
+| `SaveIndependenceTests.ReadNoticeFollowsTheLastFailure` | 読めた後の書き込みの例外で、案内なし → 「既読の記録を保存できませんでした」。2 回目の例外で、前の理由「容量が足りません」が残る → 残らない | F23 そのもの。最後に起きたことだけを知らせる |
+| `ReadLogProtectionTests.RejectedLogIsRemadeOnlyAfterConfirming` | 確認を開いたクリックと同じフレームの決定で「やめる」→ 当たらず、確認に残る | F24。見てから押した決定は「やめる」になる。記録が変わらないことは同じ |
+
+### 変異（写しだけ。落ちた App テストの件数）
+
+| 070（全 236 件） | 件数 |
+|---|---:|
+| F21 画面の遷移を読み込みより後へ戻す | 72 |
+| F21 保存する前に家を捨てる | 102 |
+| F21 保存に失敗してもタイトルへ移る | 33 |
+| F21 例外のときだけ残りの入力を捨てない | 8 |
+
+| 078（全 117 件） | 件数 |
+|---|---:|
+| F23 書き込み前の未保存表示を外す | 23 |
+| F23 失敗理由を冒頭で消すだけに戻す | 25 |
+| F23 成功後も失敗表示を残す | 3 |
+| F23 成功後に関係のない案内まで消す | 1 |
+| F23 例外を握りつぶす | 17 |
+| F23 確認の後だけ未保存表示を外す | 6 |
+| F23 結果画面の保存済みの印を残す | 3 |
+| F23 「続きから」の未保存表示を外す | 2 |
+| F23 例外の前に進行の保存時刻を進める | 12 |
+
+| 046（全 321 件） | 件数 |
+|---|---:|
+| F23 F5 の書き込み前の未保存表示を外す | 8 |
+| F23 F5 の冒頭で案内を消すだけにする | 8 |
+| F23 上書きの書き込み前の未保存表示を外す | 2 |
+| F23 確認を開いても失敗表示を残す | 3 |
+| F23 例外を握りつぶす | 26 |
+| F23 既読の未保存表示を外す | 4 |
+| F24 画面の版の更新を外す | 75 |
+| F24 古い入力を適用する | 79 |
+| F24 選択肢が出ても版を進めない | 4 |
+| F24 確認の開閉でも取り消しを捨てる | 1 |
+| F24 版を当てる時に読む | 79 |
+| F24 クリックの版を見ない | 6 |
+| 例外の後の残りを次のフレームに持ち越す | 25 |
+| 例外の後に Ctrl まで捨てる | 2 |
+| 例外の後も残りを全て当てる | 25 |
+| F24 解放まで捨てる | 2 |
+
+| 041（全 260 件の時点） | 件数 |
+|---|---:|
+| F24 画面の版の更新を外す | 9 |
+| F24 メニューの版の更新を外す | 45 |
+| F24 古い決定を適用する | 45 |
+| F24 古い取り消しを適用する | 9 |
+| F24 版を当てる時に読む | 75 |
+| F24 解放まで捨てる | 1 |
+| F24 フィールドへ戻った後の方向も捨てる | 2 |
+| F24 教会のメニューの段では版を進めない | 8 |
+| F24 メニューの段でも取り消しを捨てる | 1 |
+| F24 一時停止では版を進めない | 13 |
+
+| 045（全 358 件の時点） | 件数 |
+|---|---:|
+| F24 画面の版の更新を外す | 27 |
+| F24 古い入力を適用する | 63 |
+| F24 版を当てる時に読む | 101 |
+| F24 解放まで捨てる | 1 |
+| F24 フィールドへ戻った後の方向も捨てる | 2 |
+| F24 会話の有無では版を進めない | 1 |
+| F24 項目の作り直しでは版を進めない | 12 |
+| F24 確認の開閉でも取り消しを捨てる | 4 |
+| F24 文送りのたびに版を進める | 4 |
+| F24 一時停止では版を進めない | 3 |
+
+- 全ての変異を検出した。ビルドの失敗は数えていない。
+- 045 の「解放まで捨てる」は、最初の回では 0 件だった。メニューを開くと押している方向は元々消えるため、テストが差を見ていなかった。「メニューを閉じる → 押す → 離す」が同じフレームの `DirectionReleasedInTheSameFrameAsLeavingAMenu_…` を足した。
+
+### 撮影で見つかったこと
+
+045 の撮影の台本は、「メニューを開く → 項目を選ぶ」を同じフレームに送っていた。F24 の後は 2 つ目が当たらず、違う画面のまま撮影が 2 回とも成功し、互いに一致した。前の公開画像と比べて分かった。台本を直すと 26 枚とも元に戻った。操縦役は 1 Tick に 1 回しか押さないので、通しの結果は変わらない。

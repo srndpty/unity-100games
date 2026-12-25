@@ -108,7 +108,7 @@ namespace Game.App
         private static readonly string[] _resultItems = { "タイトルへ" };
         private readonly FlowSettings _settings;
         private readonly RandomSeries _seedRng;
-        private readonly Queue<(Intent Intent, int Version)> _intents = new();
+        private readonly Queue<(Intent Intent, (int Menu, int Screen) Epoch)> _intents = new();
         private readonly Queue<string> _dialogue = new();
         private readonly int[] _heldSlots = new int[4];
         private readonly List<Direction> _heldOrder = new();
@@ -125,8 +125,15 @@ namespace Game.App
         private OverwriteTicket? _overwrite;
         private long _guardUntil;
 
-        /// <summary><see cref="Guard"/> のたびに進む版。それより前に受け取った決定と方向では、替わった後の項目を選ばない。</summary>
-        private int _menuVersion;
+        /// <summary>
+        /// 入力の意味が変わった境目の版。受け取った時点の版を入力に持たせ、当てるときの版と比べる。
+        /// Menu は画面・一時停止・会話の有無・作り直した項目が替わるたびに進み、決定と方向に使う（同じ会話の文送りでは進まない）。
+        /// Screen はそのうち項目の作り直しと確認の開閉を除いたもので、キャンセルに使う（確認を開いた直後の「やめる」を効かせる）。
+        /// </summary>
+        private (int Menu, int Screen) _epoch;
+        private FlowScreen _screen;
+        private bool _isPaused;
+        private string _dialogueText = string.Empty;
         private TitleOption[] _titleOptions = _titleWithoutSave;
 
         /// <summary>タイトルのふだんの項目（復旧の操作は <see cref="RecoveryMenu"/> が挟む）。</summary>
@@ -157,7 +164,16 @@ namespace Game.App
 
         public BattlePresenter? Presenter { get; private set; }
 
-        public FlowScreen Screen { get; private set; }
+        public FlowScreen Screen
+        {
+            get => _screen;
+            private set
+            {
+                if (_screen == value) { return; }
+                ChangeInput(screen: !IsConfirm(_screen) && !IsConfirm(value));
+                _screen = value;
+            }
+        }
 
         public BattleMenu BattleMenu { get; private set; }
 
@@ -166,7 +182,15 @@ namespace Game.App
         public int Cursor { get; private set; }
 
         /// <summary>今出している会話・案内の文（なければ空）。決定キーで送る。</summary>
-        public string Dialogue { get; private set; } = string.Empty;
+        public string Dialogue
+        {
+            get => _dialogueText;
+            private set
+            {
+                if (value.Length > 0 != InDialogue) { ChangeInput(screen: true); }
+                _dialogueText = value;
+            }
+        }
 
         public bool InDialogue => Dialogue.Length > 0;
 
@@ -176,7 +200,16 @@ namespace Game.App
         /// <summary>拒否した理由などの短い案内（次の操作で消える）。</summary>
         public string Notice { get; private set; } = string.Empty;
 
-        public bool IsPaused { get; private set; }
+        public bool IsPaused
+        {
+            get => _isPaused;
+            private set
+            {
+                if (_isPaused == value) { return; }
+                ChangeInput(screen: true);
+                _isPaused = value;
+            }
+        }
 
         public bool HasFocus { get; private set; } = true;
 
@@ -233,7 +266,7 @@ namespace Game.App
 
         // --- 入力 ---
 
-        public void Enqueue(Intent intent) => _intents.Enqueue((intent, _menuVersion));
+        public void Enqueue(Intent intent) => _intents.Enqueue((intent, _epoch));
 
         public void Press(InputButton button, int keySlot = 0) => Enqueue(new Intent(button, keySlot, true));
 
@@ -312,8 +345,8 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var (intent, version) = _intents.Dequeue();
-                Apply(intent, version);
+                var (intent, epoch) = _intents.Dequeue();
+                Apply(intent, epoch);
             }
         }
 
@@ -335,6 +368,14 @@ namespace Game.App
             if (InGame) { IsPaused = true; }
         }
 
+        private void ChangeInput(bool screen)
+        {
+            _epoch.Menu++;
+            if (screen) { _epoch.Screen++; }
+        }
+
+        private static bool IsConfirm(FlowScreen screen) => screen is FlowScreen.RecordConfirm or FlowScreen.SaveOverwriteConfirm;
+
         private bool InGame => Screen != FlowScreen.Title && Screen != FlowScreen.HowTo && Screen != FlowScreen.Result && Screen != FlowScreen.RecordConfirm && Screen != FlowScreen.SaveOverwriteConfirm;
 
         private void ClearHeld()
@@ -345,13 +386,14 @@ namespace Game.App
             World?.Explorer.ClearBufferedInput();
         }
 
-        private void Apply(Intent intent, int version)
+        private void Apply(Intent intent, (int Menu, int Screen) epoch)
         {
             // フォーカスを失っている間は、入力による遷移（再開を含む）をしない。押しているキーも登録しない。
             if (!HasFocus) { return; }
 
-            // メニューが替わる前に受け取った決定と方向は、同じ入力の列でも、替わった後のメニューには当てない（Esc・解放・フィールドの操作は当てる）。
-            var stale = version != _menuVersion && Screen != FlowScreen.Field;
+            // 画面やメニューが替わる前に受け取った押下は、同じ入力の列でも、替わった後の画面には当てない。
+            // 解放は必ず当てる。方向は、フィールドへ戻った後なら歩く。一時停止の切り替えは、どの画面でも意味が変わらないので当てる。
+            var stale = epoch.Menu != _epoch.Menu;
             if (intent.Button <= InputButton.Left)
             {
                 var d = (int)intent.Button;
@@ -360,7 +402,7 @@ namespace Game.App
                 if (intent.Pressed)
                 {
                     // 一時停止中に押した方向は登録しない（再開後に歩き出さない。離して押し直せば歩く）。
-                    if (IsPaused || stale) { return; }
+                    if (IsPaused || (stale && Screen != FlowScreen.Field)) { return; }
                     var was = _heldSlots[d] != 0;
                     _heldSlots[d] |= bit;
                     if (!was)
@@ -391,6 +433,7 @@ namespace Game.App
                 return;
             }
 
+            if (intent.Button == InputButton.Cancel ? epoch.Screen != _epoch.Screen : stale) { return; }
             if (IsPaused)
             {
                 // 一時停止は決定キーでも戻せる（手で再開する）。
@@ -405,7 +448,7 @@ namespace Game.App
 
             if (intent.Button == InputButton.Confirm)
             {
-                if (!stale) { OnConfirm(); }
+                OnConfirm();
             }
             else if (intent.Button == InputButton.Cancel) { OnCancel(); }
         }
@@ -573,7 +616,7 @@ namespace Game.App
         private void Guard()
         {
             _guardUntil = TotalTicks + GuardTicks;
-            _menuVersion++;
+            ChangeInput(screen: false);
             ClearHeld();
         }
 
@@ -692,6 +735,7 @@ namespace Game.App
         private void SetMenu(RecoveryMenu menu)
         {
             _menu = menu;
+            ChangeInput(screen: false);
             _items = new List<MenuItem>();
             foreach (var label in menu.Items) { _items.Add(new MenuItem(label, true)); }
         }
