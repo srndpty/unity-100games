@@ -12,6 +12,18 @@ namespace Game.Core.Save
     {
         public const int QuickVersion = 1;
         public const int ReadVersion = 1;
+
+        /// <summary>
+        /// クイックセーブのファイルの上限（バイト）。3 つの結末の通しで書くのは最大 215 バイト（15 行、全て ASCII）。
+        /// 行と値の書き方を 1 通りに限るので、読めるファイルは改行を CRLF・文字コードを UTF-32 にしても 1 KB ほどに収まる。
+        /// </summary>
+        public const int MaxQuickFileBytes = 16 * 1024;
+
+        /// <summary>
+        /// 既読の記録のファイルの上限（バイト）。今のシナリオの全ての文と結末を持つと 5,080 バイト（258 行、全て ASCII）で、
+        /// 読めるファイルは CRLF・UTF-32 でも 22 KB に届かない。文の数はシナリオの行数の上限（4,000）まで増えうるので余裕を取る。
+        /// </summary>
+        public const int MaxReadFileBytes = 256 * 1024;
         private const string QuickKind = "quick";
         private const string ReadKind = "read";
         private static readonly string[] _slotKeys = { "slot.left", "slot.center", "slot.right" };

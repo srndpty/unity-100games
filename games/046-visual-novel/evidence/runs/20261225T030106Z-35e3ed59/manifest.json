@@ -2,13 +2,17 @@
     "Product": "LANTERN WAKE",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "a7a3109af021433abe2ca64d023e34a6",
+    "BuildGuid": "5893dd4890ba469fb75476cfbf4942f3",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-22T02:47:40.9465193Z",
+    "CapturedAtUtc": "2026-12-25T03:01:04.8764975Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "fingerprint",
@@ -119,6 +123,11 @@
             "File": "20_read_confirm.jpg",
             "Sha256": "036b7dc17af9bfe214267f5350f585379c7bf092851f88773aa1fd8034b394e1",
             "Note": "既読の記録を作り直す確認（既定はやめる） (tick=1, hash=0x00000000, read=0/250)"
+        },
+        {
+            "File": "21_quick_confirm.jpg",
+            "Sha256": "083c7687740c2739393fc9e2f1e8e58a502dbe9aaa9c4bba261bf0f920e2c813",
+            "Note": "壊れたクイックセーブを上書きする確認（既定はやめる） (tick=202, hash=0x685C46B7, read=0/250)"
         }
     ]
 }

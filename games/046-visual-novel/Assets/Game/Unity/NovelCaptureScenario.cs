@@ -6,6 +6,7 @@ using Game.App;
 using Game.Core;
 using Game.Core.Runtime;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 
 namespace Game.Unity
@@ -23,6 +24,7 @@ namespace Game.Unity
             if (capture == null) { throw new ArgumentNullException(nameof(capture)); }
             var game = FindAnyObjectByType<NovelGame>();
             if (game == null) { throw new InvalidOperationException("NovelGame がありません。"); }
+            SaveIsolation.VerifyCapture(capture, game.FirstStores.Isolated);
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
 
             var dir = Path.Combine(Application.temporaryCachePath, "lantern_capture");
@@ -168,7 +170,7 @@ namespace Game.Unity
             game.Reinitialize(quick, read);
             flow = game.Flow;
             await Shoot("18_title_broken_save", "壊れたクイックセーブの案内（つづきからを選べない）");
-            quick.Delete();
+            if (!quick.TryDelete(out failure)) { throw new InvalidOperationException(failure); }
 
             if (!read.TryWrite("kind=read\nversion=1\nbroken", out failure)) { throw new InvalidOperationException(failure); }
             game.Reinitialize(quick, read);
@@ -177,7 +179,18 @@ namespace Game.Unity
             flow.Click(NovelFlow.TitleRemake);
             flow.StepTicks(1);
             await Shoot("20_read_confirm", "既読の記録を作り直す確認（既定はやめる）");
-            read.Delete();
+            if (!read.TryDelete(out failure)) { throw new InvalidOperationException(failure); }
+
+            // 壊れたクイックセーブの上書きの確認
+            if (!quick.TryWrite("kind=quick\nversion=1\nbroken", out failure)) { throw new InvalidOperationException(failure); }
+            game.Reinitialize(quick, read);
+            flow = game.Flow;
+            Tap(InputButton.Confirm);
+            flow.StepTicks(200);
+            Tap(InputButton.QuickSave);
+            if (flow.Screen != FlowScreen.QuickOverwriteConfirm) { throw new InvalidOperationException("上書きの確認が開きません"); }
+            await Shoot("21_quick_confirm", "壊れたクイックセーブを上書きする確認（既定はやめる）");
+            if (!quick.TryDelete(out failure)) { throw new InvalidOperationException(failure); }
         }
 
         private static Game.Core.Script.CompileResult Compiled(NovelGame game) => game.Compiled;
