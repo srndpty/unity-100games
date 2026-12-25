@@ -158,9 +158,15 @@ namespace Game.App.Tests
             Assert.That(flow.Dispatch(AutomationIntent.OpenSelect()), Is.False);
             Assert.That(flow.Dispatch(AutomationIntent.OpenHowTo()), Is.False);
 
-            // 初期化で復旧
+            // 初期化を選んだだけでは消さず、確認で決めると初期状態を保存して復旧する
             Assert.That(flow.Dispatch(AutomationIntent.RecoverResetSave()), Is.True);
+            Assert.That(flow.Screen, Is.EqualTo(ScreenId.SaveConfirm));
+            Assert.That(flow.SaveLoadFailed, Is.True);
+            Assert.That(store.Content, Is.EqualTo("corrupted-save-data\n"));
+            while (!flow.CanDecideSave) { flow.Update(0.1f, 1f); }
+            Assert.That(flow.Dispatch(AutomationIntent.ReplaceSave(flow.SaveConfirmVersion)), Is.True);
             Assert.That(flow.SaveLoadFailed, Is.False);
+            Assert.That(store.Content, Is.EqualTo(new AutomationProgress().Serialize(flow.Rules)));
             Assert.That(flow.Dispatch(AutomationIntent.OpenSelect()), Is.True);
             Assert.That(flow.Screen, Is.EqualTo(ScreenId.Select));
         }

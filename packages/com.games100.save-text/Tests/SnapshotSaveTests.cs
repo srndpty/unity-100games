@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using NUnit.Framework;
+using ScriptedRead = SaveText.TestSupport.ScriptedRead;
+using ScriptedReadStore = SaveText.TestSupport.ScriptedReadStore;
 
 namespace SaveText.Tests
 {
@@ -722,6 +724,106 @@ namespace SaveText.Tests
             }
         }
 
+        /// <summary>始めの状態 × 確認の間の変化の全ての組。確かめた相手と同じ、読めるセーブだけを、1 回の読み込みで引き継ぐ。</summary>
+        [Test]
+        public void S21_ConfirmedTake_OnlyTakesTheExplainedTarget([Values(false, true)] bool reloadWhileAsking)
+        {
+            foreach (var start in _starts)
+            {
+                foreach (var now in _nows)
+                {
+                    var trace = $"{start} → {now}";
+                    var store = new ProbeStore();
+                    var save = Begin(start, store);
+                    var writes = store.WriteCalls;
+                    var ticket = save.AskOverwrite();
+                    if (ticket == null) { continue; }
+                    var target = store.Content;
+                    Change(store, now);
+                    if (reloadWhileAsking) { save.Reload(); }
+                    var reads = store.Reads;
+                    var same = WasReadable(start) && now == Now.Same;
+                    Assert.That(save.TryTakeConfirmed(ticket, out var value), Is.EqualTo(same), trace);
+                    Assert.That(store.Reads - reads, Is.EqualTo(1), trace);
+                    Assert.That(value == null ? null : Progress.Encode(value.Day), Is.EqualTo(same ? target : null), trace);
+                    Assert.That(save.Found, Is.EqualTo(!same && store.ReadFailure == null && (store.Content == _a || store.Content == _b)), trace);
+
+                    // 券は使い切る。引き継げたときだけ、以後は確かめずに書ける
+                    Assert.That(save.TryTakeConfirmed(ticket, out _), Is.False, trace);
+                    Assert.That(save.WriteConfirmed(ticket, _mine).Status, Is.EqualTo(SaveWriteStatus.Blocked), trace);
+                    Assert.That(store.Reads - reads, Is.EqualTo(1), trace);
+                    Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((writes, 0)), trace);
+                    var before = store.Content;
+                    var free = same || (now == Now.Gone && WasReadable(start));
+                    Assert.That(save.Write(_mine).Saved, Is.EqualTo(free), trace);
+                    Assert.That(store.Content, Is.EqualTo(free ? _mine : before), trace);
+                }
+            }
+        }
+
+        /// <summary>比べるために読んだ後で保存先が変わっても、受け取るのは比べた値。<see cref="SnapshotSave{T}.TryTake(out T)"/> の契約（今あるものを引き継ぐ）は変えない。</summary>
+        [Test]
+        public void S22_ConfirmedTake_DoesNotReadAgainAfterComparing([Values(false, true)] bool confirmed)
+        {
+            var reads = new ScriptedReadStore(new MemorySaveStore());
+            var save = Open(reads);
+            reads.Script(ScriptedRead.Loaded(_a), ScriptedRead.Loaded(_a), ScriptedRead.Loaded(_b));
+            save.Reload();
+            var ticket = save.AskOverwrite()!;
+            Progress value;
+            if (confirmed) { Assert.That(save.TryTakeConfirmed(ticket, out value), Is.True); }
+            else
+            {
+                save.Reload();
+                Assert.That(save.Content, Is.EqualTo(_a), "先に比べても");
+                Assert.That(save.TryTake(out value), Is.True);
+            }
+
+            Assert.That((value.Day, reads.Remaining), Is.EqualTo(confirmed ? (1, 1) : (2, 0)));
+            Assert.That(save.Stored, Is.Null, "渡した値を持ち続けない");
+        }
+
+        [Test]
+        public void S23_ConfirmedTake_ExceptionsAndForeignTickets_NeverUnlockTheSave()
+        {
+            var store = new ProbeStore();
+            var save = Begin(Start.FoundAfterMissing, store);
+            var ticket = save.AskOverwrite()!;
+            store.ReadThrows = true;
+            Assert.Throws<InjectedException>(() => save.TryTakeConfirmed(ticket, out _));
+            store.ReadThrows = false;
+            Assert.That((save.IsProtected, save.Existing), Is.EqualTo((true, ExistingSave.Unreadable)));
+            Assert.That(save.TryTakeConfirmed(ticket, out _), Is.False, "例外でも使い切る");
+            save.Reload();
+            Assert.That(save.Found, Is.True);
+
+            var foreign = Begin(Start.FoundAfterMissing, new ProbeStore()).AskOverwrite()!;
+            var old = save.AskOverwrite()!;
+            var current = save.AskOverwrite()!;
+            var reads = store.Reads;
+            Assert.That(save.TryTakeConfirmed(foreign, out _) || save.TryTakeConfirmed(old, out _), Is.False);
+            save.CancelOverwrite();
+            Assert.That(save.TryTakeConfirmed(current, out _), Is.False, "やめた券");
+            Assert.That((store.Reads, store.WriteCalls, save.Found), Is.EqualTo((reads, 0, true)));
+        }
+
+        /// <summary>引き継ぎに成功したら、前の権限では消せない（<see cref="SnapshotSave{T}.TryTake(out T)"/> と同じ）。</summary>
+        [Test]
+        public void S24_ConfirmedTake_InvalidatesTheOldOwnership()
+        {
+            var store = new ProbeStore();
+            var save = Open(store);
+            Assert.That(save.Write(_a, out var old).Saved, Is.True);
+            store.ReadFailure = "ロック中";
+            save.Reload();
+            store.ReadFailure = null;
+            save.Reload();
+            Assert.That(save.Found, Is.True);
+            Assert.That(save.TryTakeConfirmed(save.AskOverwrite()!, out _), Is.True);
+            Assert.That(save.Delete(old!).Status, Is.EqualTo(SaveDeleteStatus.Replaced));
+            Assert.That((store.DeleteCalls, store.Content), Is.EqualTo((0, _a)));
+        }
+
         [Test]
         public void S13_Misuse_Throws()
         {
@@ -732,6 +834,7 @@ namespace SaveText.Tests
             Assert.Throws<ArgumentException>(() => save.Write(""), "守っている間でも引数の誤りは隠さない");
             Assert.Throws<ArgumentException>(() => save.Write(null!));
             Assert.Throws<ArgumentNullException>(() => save.WriteConfirmed(null!, _mine));
+            Assert.Throws<ArgumentNullException>(() => save.TryTakeConfirmed(null!, out _));
             Assert.Throws<ArgumentNullException>(() => save.Delete(null!));
 
             static bool Null(string content, out Progress value, out string reason)
@@ -773,6 +876,7 @@ namespace SaveText.Tests
             foreach (var key in new[]
             {
                 "Write-Saved", "Write-Failed", "Write-Blocked", "Write-例外", "Take-true", "Take-false", "Take-例外", "Reload-例外",
+                "確かめてTake-true", "確かめてTake-相手が変わった", "確かめてTake-読めない", "確かめてTake-例外", "確かめてTake-使えない券",
                 "Ask-あり", "Ask-なし", "Confirm-Saved", "Confirm-Failed", "Confirm-例外", "Confirm-相手が変わった", "Confirm-読めない",
                 "Confirm-古い券", "Confirm-別の保存先の券", "Cancel", "再起動", "見つけたセーブ",
                 "Delete-Deleted", "Delete-既に無い", "Delete-Replaced", "Delete-Failed", "Delete-例外", "Delete-成立したのに失敗",
@@ -836,7 +940,7 @@ namespace SaveText.Tests
 
             private void Step()
             {
-                switch (Next(18))
+                switch (Next(20))
                 {
                     case 0:
                     case 1:
@@ -893,6 +997,10 @@ namespace SaveText.Tests
                     case 14:
                     case 15:
                         Delete();
+                        break;
+                    case 16:
+                    case 17:
+                        TakeConfirmed();
                         break;
                     default:
                         Confirm();
@@ -958,6 +1066,42 @@ namespace SaveText.Tests
 
                 Mark(ok ? "Take-true" : "Take-false");
                 Log("Take");
+            }
+
+            /// <summary>1 回だけ読み、確かめた文字列と同じで正しいセーブのときだけ、その値が渡る。</summary>
+            private void TakeConfirmed()
+            {
+                if (_tickets.Count == 0 && Next(4) != 0) { return; }
+                var ticket = Next(8) == 0 || _tickets.Count == 0 ? _foreign : Next(4) == 0 ? _tickets[Next(_tickets.Count)] : _ticket ?? _tickets[^1];
+                var reads = _store.Reads;
+                if (!ReferenceEquals(ticket, _ticket))
+                {
+                    Mark("確かめてTake-使えない券");
+                    Log("確かめて Take 使えない券");
+                    Equal(_save.TryTakeConfirmed(ticket, out _), false, "使えない券");
+                    Equal(_store.Reads, reads, "読まない");
+                    return;
+                }
+
+                _ticket = null;
+                if (Throwing(read: true, () => _save.TryTakeConfirmed(ticket, out _)))
+                {
+                    Mark("確かめてTake-例外");
+                    Log("確かめて Take 例外");
+                    return;
+                }
+
+                Read(first: false);
+                var same = Good(_text) && _text == _targetText;
+                var ok = _save.TryTakeConfirmed(ticket, out var value);
+                Mark(same ? "確かめてTake-true" : _unreadable ? "確かめてTake-読めない" : "確かめてTake-相手が変わった");
+                Log("確かめて Take");
+                Equal(ok, same, "確かめたものを引き継げたか");
+                Equal(_store.Reads, reads + 1, "1 回だけ読む");
+                if (!ok) { return; }
+                Equal(Progress.Encode(value.Day), _text!, "引き継いだ中身");
+                (_mine, _inHand, _live) = (true, false, -1);
+                value.Day = -1;
             }
 
             private void Write()

@@ -10,6 +10,9 @@ namespace Game.App
         Result = 3,
         HowTo = 4,
         Hint = 5,
+
+        /// <summary>既存のセーブを捨ててよいかの確認。</summary>
+        SaveConfirm = 6,
     }
 
     public enum IntentKind
@@ -37,9 +40,19 @@ namespace Game.App
         NextPuzzle = 20,
         BackToSelect = 21,
         RevealNextHint = 22,
+        /// <summary>読めないセーブの作り直しを選ぶ。読み直してから確かめるだけで、まだ書かない・消さない。</summary>
         RecoverResetSave = 23,
         RecoverReloadSave = 24,
         RetrySave = 25,
+
+        /// <summary>確認画面：今の進行で上書きする。</summary>
+        ReplaceSave = 26,
+
+        /// <summary>確認画面：今の進行を捨て、見つかったセーブを使う。</summary>
+        UseFoundSave = 27,
+
+        /// <summary>確認画面：やめる。</summary>
+        CancelSaveConfirm = 28,
     }
 
     /// <summary>UI・入力から Game.App へ渡す操作意図。</summary>
@@ -89,5 +102,10 @@ namespace Game.App
         public static AutomationIntent RecoverResetSave() => new(IntentKind.RecoverResetSave, 0, "", OpCode.Wait);
         public static AutomationIntent RecoverReloadSave() => new(IntentKind.RecoverReloadSave, 0, "", OpCode.Wait);
         public static AutomationIntent RetrySave() => new(IntentKind.RetrySave, 0, "", OpCode.Wait);
+
+        /// <summary>確認画面の操作は、描いた確認の版（<see cref="AutomationFlow.SaveConfirmVersion"/>）を持つ。</summary>
+        public static AutomationIntent ReplaceSave(int confirmVersion) => new(IntentKind.ReplaceSave, confirmVersion, "", OpCode.Wait);
+        public static AutomationIntent UseFoundSave(int confirmVersion) => new(IntentKind.UseFoundSave, confirmVersion, "", OpCode.Wait);
+        public static AutomationIntent CancelSaveConfirm(int confirmVersion) => new(IntentKind.CancelSaveConfirm, confirmVersion, "", OpCode.Wait);
     }
 }

@@ -69,6 +69,18 @@ namespace Game.Unity
         private readonly Label _titleErrorLabel;
         private readonly VisualElement _titleRecoveryRow;
         private readonly Button _titleStartBtn;
+        private readonly Button _resetSaveBtn;
+        private readonly Button _reloadSaveBtn;
+        private readonly Button _titleRetrySaveBtn;
+
+        // 既存のセーブを捨ててよいかの確認
+        private readonly VisualElement _saveConfirmOverlay;
+        private readonly Label _saveConfirmTitleLabel;
+        private readonly Label _saveConfirmBodyLabel;
+        private readonly Button _saveCancelBtn;
+        private readonly Button _saveUseFoundBtn;
+        private readonly Button _saveReplaceBtn;
+        private int _saveConfirmVersion;
 
         // Select
         private readonly VisualElement _selectOverlay;
@@ -206,6 +218,8 @@ namespace Game.Unity
             _benchSaveErrorRow.style.alignItems = Align.Center;
             _benchSaveErrorRow.style.marginBottom = 10;
             _benchSaveErrorLabel = CreateLabel("", 15, new Color(1f, 0.88f, 0.88f, 1f), true);
+            _benchSaveErrorLabel.style.whiteSpace = WhiteSpace.Normal;
+            _benchSaveErrorLabel.style.flexShrink = 1;
             _benchSaveErrorRow.Add(_benchSaveErrorLabel);
             _benchSaveErrorRow.Add(CreateSmallButton("再保存", () => _dispatch(AutomationIntent.RetrySave())));
             bottomLeft.Add(_benchSaveErrorRow);
@@ -398,8 +412,14 @@ namespace Game.Unity
             titleCard.Add(_titleErrorLabel);
 
             _titleRecoveryRow = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 12 } };
-            _titleRecoveryRow.Add(CreateActionButton("初期化して続行", Warn, () => _dispatch(AutomationIntent.RecoverResetSave())));
-            _titleRecoveryRow.Add(CreateActionButton("再読込", Accent, () => _dispatch(AutomationIntent.RecoverReloadSave())));
+            _resetSaveBtn = CreateActionButton("", Warn, () => _dispatch(AutomationIntent.RecoverResetSave()));
+            _resetSaveBtn.name = "save-reset";
+            _reloadSaveBtn = CreateActionButton("再読込", Accent, () => _dispatch(AutomationIntent.RecoverReloadSave()));
+            _reloadSaveBtn.name = "save-reload";
+            _titleRetrySaveBtn = CreateActionButton("再保存", Warn, () => _dispatch(AutomationIntent.RetrySave()));
+            _titleRecoveryRow.Add(_resetSaveBtn);
+            _titleRecoveryRow.Add(_reloadSaveBtn);
+            _titleRecoveryRow.Add(_titleRetrySaveBtn);
             titleCard.Add(_titleRecoveryRow);
 
             var titleBtnCol = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 26 } };
@@ -504,6 +524,7 @@ namespace Game.Unity
 
             _resultSaveErrorLabel = CreateLabel("", 15, Warn, true);
             _resultSaveErrorLabel.style.marginTop = 10;
+            _resultSaveErrorLabel.style.whiteSpace = WhiteSpace.Normal;
             resultCard.Add(_resultSaveErrorLabel);
 
             _resultRetrySaveBtn = CreateActionButton("再保存", Warn, () => _dispatch(AutomationIntent.RetrySave()));
@@ -564,6 +585,30 @@ namespace Game.Unity
             hintBtns.Add(_hintNextBtn);
             hintBtns.Add(CreateActionButton("作業台へ戻る", Border, () => _dispatch(AutomationIntent.CloseModal())));
             hintCard.Add(hintBtns);
+
+            // === セーブの確認モーダル ===
+            _saveConfirmOverlay = CreateFullOverlay();
+            root.Add(_saveConfirmOverlay);
+            var saveCard = CreateBox(PanelBg, 36, 32);
+            saveCard.style.width = 760;
+            _saveConfirmOverlay.Add(saveCard);
+            _saveConfirmTitleLabel = CreateLabel("", 28, Warn, true);
+            saveCard.Add(_saveConfirmTitleLabel);
+            _saveConfirmBodyLabel = CreateLabel("", 18, TextLight, false);
+            _saveConfirmBodyLabel.style.whiteSpace = WhiteSpace.Normal;
+            _saveConfirmBodyLabel.style.marginTop = 16;
+            saveCard.Add(_saveConfirmBodyLabel);
+            var saveBtns = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 24 } };
+            _saveCancelBtn = CreateActionButton("やめる (Esc)", Accent, () => _dispatch(AutomationIntent.CancelSaveConfirm(_saveConfirmVersion)));
+            _saveCancelBtn.name = "save-cancel";
+            _saveUseFoundBtn = CreateActionButton("見つかったセーブを使う", Border, () => _dispatch(AutomationIntent.UseFoundSave(_saveConfirmVersion)));
+            _saveUseFoundBtn.name = "save-use-found";
+            _saveReplaceBtn = CreateActionButton("", Warn, () => _dispatch(AutomationIntent.ReplaceSave(_saveConfirmVersion)));
+            _saveReplaceBtn.name = "save-replace";
+            saveBtns.Add(_saveCancelBtn);
+            saveBtns.Add(_saveUseFoundBtn);
+            saveBtns.Add(_saveReplaceBtn);
+            saveCard.Add(saveBtns);
         }
 
         public VisualElement Root { get; }
@@ -592,21 +637,44 @@ namespace Game.Unity
             SetVisible(_resultOverlay, flow.Screen == ScreenId.Result);
             SetVisible(_howToOverlay, flow.Screen == ScreenId.HowTo);
             SetVisible(_hintOverlay, flow.Screen == ScreenId.Hint);
+            SetVisible(_saveConfirmOverlay, flow.Screen == ScreenId.SaveConfirm);
 
             if (flow.Screen == ScreenId.Title) { RenderTitle(flow); }
             if (flow.Screen == ScreenId.Select) { RenderSelect(flow); }
             if (showBench) { RenderWorkbench(flow); }
             if (flow.Screen == ScreenId.Result) { RenderResult(flow); }
             if (flow.Screen == ScreenId.Hint) { RenderHint(flow); }
+            if (flow.Screen == ScreenId.SaveConfirm) { RenderSaveConfirm(flow); }
+            else { _saveConfirmVersion = 0; } // 閉じた確認の版を残さない
         }
 
         private void RenderTitle(AutomationFlow flow)
         {
             _titleProgressLabel.text = $"クリア済み: {flow.Progress.ClearedCount} / {PuzzleCatalog.Count} 問　獲得スター: ★ {flow.Progress.TotalStars} / {PuzzleCatalog.Count * 3}";
-            SetVisible(_titleErrorLabel, flow.SaveLoadFailed);
-            SetVisible(_titleRecoveryRow, flow.SaveLoadFailed);
-            _titleErrorLabel.text = flow.SaveLoadError;
-            _titleStartBtn.SetEnabled(!flow.SaveLoadFailed);
+            var problem = flow.SaveLoadFailed || flow.SaveWriteFailed;
+            SetVisible(_titleErrorLabel, problem);
+            SetVisible(_titleRecoveryRow, problem);
+            SetVisible(_resetSaveBtn, flow.SaveLoadFailed);
+            SetVisible(_reloadSaveBtn, flow.SaveLoadFailed);
+            SetVisible(_titleRetrySaveBtn, !flow.SaveLoadFailed);
+            _titleErrorLabel.text = flow.SaveLoadFailed ? flow.SaveLoadError : flow.SaveWriteError;
+            if (flow.SaveLoadFailed) { _resetSaveBtn.text = Texts.ReplaceSaveLabel(flow) + "…"; }
+            _titleStartBtn.SetEnabled(flow.CanStart);
+        }
+
+        private void RenderSaveConfirm(AutomationFlow flow)
+        {
+            _saveUseFoundBtn.SetEnabled(flow.CanDecideSave);
+            _saveReplaceBtn.SetEnabled(flow.CanDecideSave);
+            if (_saveConfirmVersion == flow.SaveConfirmVersion) { return; }
+
+            // 開いたときに 1 回だけ、文を作って「やめる」を選んでおく（決定キーの既定をキャンセルにする）
+            _saveConfirmVersion = flow.SaveConfirmVersion;
+            _saveConfirmTitleLabel.text = Texts.SaveConfirmTitle(flow);
+            _saveConfirmBodyLabel.text = Texts.SaveConfirmBody(flow);
+            SetVisible(_saveUseFoundBtn, flow.FoundProgress != null);
+            _saveReplaceBtn.text = Texts.ReplaceSaveLabel(flow);
+            _saveCancelBtn.Focus();
         }
 
         private void RenderSelect(AutomationFlow flow)

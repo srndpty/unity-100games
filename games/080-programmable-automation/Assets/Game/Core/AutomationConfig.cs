@@ -7,6 +7,8 @@ namespace Game.Core
     [Serializable]
     public sealed class AutomationConfig
     {
+        public const int MaxSourceLengthLimit = 16384;
+
         public int MaxCycles = 120;
         public int MaxInstructionsPerBot = 64;
         public int MaxSourceLength = 2048;
@@ -25,9 +27,9 @@ namespace Game.Core
                 return $"MaxInstructionsPerBot は 4〜256 の範囲にしてください（現在: {MaxInstructionsPerBot}）。";
             }
 
-            if (MaxSourceLength < 64 || MaxSourceLength > 16384)
+            if (MaxSourceLength < 64 || MaxSourceLength > MaxSourceLengthLimit)
             {
-                return $"MaxSourceLength は 64〜16384 の範囲にしてください（現在: {MaxSourceLength}）。";
+                return $"MaxSourceLength は 64〜{MaxSourceLengthLimit} の範囲にしてください（現在: {MaxSourceLength}）。";
             }
 
             return null;

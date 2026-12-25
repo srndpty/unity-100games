@@ -52,7 +52,7 @@ namespace Game.Unity
         /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
         public static ISaveStore CreateStore(bool isolated) => isolated
             ? new MemorySaveStore()
-            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), ProgressCodec.MaxFileBytes);
 
         public void Reinitialize(ISaveStore store)
         {
@@ -70,10 +70,16 @@ namespace Game.Unity
                 return false;
             }
 
-            var ok = _flow.Apply(intent);
-            ConsumeSounds();
-            RenderAll();
-            return ok;
+            try
+            {
+                return _flow.Apply(intent);
+            }
+            finally
+            {
+                // 保存領域が例外を投げても、画面は今の状態に合わせる
+                ConsumeSounds();
+                RenderAll();
+            }
         }
 
         public void RenderAll()
@@ -210,9 +216,15 @@ namespace Game.Unity
                     if (_flow != null)
                     {
                         _flow.Enqueue(intent);
-                        _flow.FlushIntents();
-                        ConsumeSounds();
-                        RenderAll();
+                        try
+                        {
+                            _flow.FlushIntents();
+                        }
+                        finally
+                        {
+                            ConsumeSounds();
+                            RenderAll();
+                        }
                     }
                 },
                 QuitApplication,
@@ -278,6 +290,9 @@ namespace Game.Unity
                         break;
                     case ScreenId.Hint:
                         _flow.Enqueue(CircuitIntent.CloseHint());
+                        break;
+                    case ScreenId.SaveConfirm:
+                        _flow.Enqueue(CircuitIntent.CancelSaveConfirm(_flow.SaveConfirmVersion));
                         break;
                     case ScreenId.Trace:
                         _flow.Enqueue(CircuitIntent.StopTrace(traceVer));

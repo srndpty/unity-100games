@@ -35,6 +35,7 @@ namespace Game.Unity
         private int _focusRestoredFrame = -1;
         private bool _suppressFocusClick;
         private int _lastSoundFrame = -1;
+        private int _saveConfirmClosedFrame = -1;
 
         public AutomationFlow Flow => _flow ?? throw new InvalidOperationException("AutomationFlow が初期化されていません。");
         public AutomationHud? Hud => _hud;
@@ -53,7 +54,7 @@ namespace Game.Unity
         /// <summary>撮影とバッチ実行はメモリに置き、本物のセーブに触れない。</summary>
         public static ISaveStore CreateStore(bool isolated) => isolated
             ? new MemorySaveStore()
-            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName));
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), AutomationProgress.MaxFileBytes);
 
         public bool CanAcceptClick() =>
             _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
@@ -74,14 +75,26 @@ namespace Game.Unity
         {
             if (_flow == null) { return false; }
             var prevScreen = _flow.Screen;
-            bool ok = _flow.Dispatch(intent);
-            if (ok)
+            try
             {
-                PlayTransitionSfx(prevScreen);
-            }
+                bool ok = _flow.Dispatch(intent);
+                if (ok)
+                {
+                    PlayTransitionSfx(prevScreen);
+                }
 
-            RenderAll();
-            return ok;
+                return ok;
+            }
+            finally
+            {
+                if (prevScreen == ScreenId.SaveConfirm && _flow.Screen != ScreenId.SaveConfirm)
+                {
+                    _saveConfirmClosedFrame = Time.frameCount;
+                }
+
+                // 保存領域が例外を投げても、画面は今の状態に合わせる
+                RenderAll();
+            }
         }
 
         public void RenderAll()
@@ -170,10 +183,20 @@ namespace Game.Unity
 
             float baseSps = _settings != null ? _settings.BaseStepsPerSecond : 3.5f;
             var prevScreen = _flow.Screen;
-            if (_flow.Update(Time.deltaTime, baseSps))
+            var prevCursor = _flow.TraceCursor;
+            var advanced = false;
+            try
             {
-                PlayTransitionSfx(prevScreen);
-                RenderAll();
+                advanced = _flow.Update(Time.deltaTime, baseSps);
+            }
+            finally
+            {
+                // 最後のコマで保存領域が例外を投げても、結果の画面を描く
+                if (advanced || _flow.Screen != prevScreen || _flow.TraceCursor != prevCursor)
+                {
+                    PlayTransitionSfx(prevScreen);
+                    RenderAll();
+                }
             }
         }
 
@@ -182,9 +205,16 @@ namespace Game.Unity
             var kb = Keyboard.current;
             if (kb == null || _flow == null) { return; }
 
+            // 確認を閉じた決定キーを、続けてタイトルの「はじめる」に使わない
+            if (Time.frameCount == _saveConfirmClosedFrame) { return; }
+
             if (kb.escapeKey.wasPressedThisFrame)
             {
-                if (_flow.Screen == ScreenId.HowTo || _flow.Screen == ScreenId.Hint)
+                if (_flow.Screen == ScreenId.SaveConfirm)
+                {
+                    Dispatch(AutomationIntent.CancelSaveConfirm(_flow.SaveConfirmVersion));
+                }
+                else if (_flow.Screen == ScreenId.HowTo || _flow.Screen == ScreenId.Hint)
                 {
                     Dispatch(AutomationIntent.CloseModal());
                 }

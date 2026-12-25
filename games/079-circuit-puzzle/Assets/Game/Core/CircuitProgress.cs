@@ -150,6 +150,19 @@ namespace Game.Core
         public const string SaveKind = "circuit-puzzle-save";
         public const int SaveVersion = 1;
 
+        // 読み込める最も大きい書き方の文字数。1 行ごとに改行を CRLF の 2 文字、原文の 1 文字を最も長い \uXXXX の 6 文字と数える
+        private const int HeaderChars = 59; // kind（26）・version（11）・fingerprint（22）
+        private const int ChecksumChars = 19;
+        private const int PuzzleChars = 65; // p0.src・solved（1 桁）・best_src・cycles（5 桁）・size（2 桁）。問題の番号は 1 桁
+        private const int CharsPerSource = CircuitConfig.MaxSourceLengthLimit * 6;
+        private const int MaxChars = HeaderChars + ChecksumChars + (PuzzleCatalog.PuzzleCount * (PuzzleChars + (2 * CharsPerSource)));
+
+        /// <summary>
+        /// セーブのファイルの上限（バイト）。設定の上限いっぱいの原文と最良の解を、読み込める最も大きい文字コード（UTF-32 と BOM）で書いても収まる。
+        /// 設定を変える前のセーブも大きさではなく指紋で拒否できるよう、今の設定ではなく設定の上限から決める。定数なので、桁あふれはコンパイルで止まる。
+        /// </summary>
+        public const int MaxFileBytes = (MaxChars * 4) + 4;
+
         public static string Encode(CircuitProgress progress, CircuitRules rules, PuzzleCatalog catalog)
         {
             if (progress == null) { throw new ArgumentNullException(nameof(progress)); }

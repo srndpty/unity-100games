@@ -27,6 +27,34 @@ namespace Game.App
             "【スコア（最大 ★3）】\n" +
             "  ★1: 目標個数を納品 / ★2: 目標サイクル以内 / ★3: 目標手数(総命令数)以内";
 
+        private const int MaxReasonLength = 160;
+
+        /// <summary>OS の理由にはファイルのパスが入って長くなるので、画面に収まる長さで切る。</summary>
+        public static string Shorten(string reason) =>
+            reason.Length <= MaxReasonLength ? reason : reason.Substring(0, MaxReasonLength) + "…";
+
+        public static string SaveConfirmTitle(AutomationFlow flow) =>
+            flow.FoundProgress != null ? "別のセーブが見つかりました" : "既存のセーブを捨てますか？";
+
+        public static string SaveConfirmBody(AutomationFlow flow)
+        {
+            if (flow.FoundProgress != null)
+            {
+                return "残せるのは、どちらか一方だけです。\n\n" +
+                    $"見つかったセーブ：クリア {flow.FoundProgress.ClearedCount} / {PuzzleCatalog.Count} 問　★ {flow.FoundProgress.TotalStars}\n" +
+                    $"今の進行：クリア {flow.Progress.ClearedCount} / {PuzzleCatalog.Count} 問　★ {flow.Progress.TotalStars}\n\n" +
+                    "選ばなかったほうの、クリア・最良の解・編集中の命令は元に戻せません。";
+            }
+
+            return $"理由：{Shorten(flow.ExistingReason)}\n\n" +
+                (flow.ExistingSave == SaveText.ExistingSave.Vanished
+                    ? "保存すると、同じ場所に新しいセーブを作ります。"
+                    : "上書きすると、このセーブの内容は元に戻せません。");
+        }
+
+        public static string ReplaceSaveLabel(AutomationFlow flow) =>
+            flow.HasUnsavedWork ? "今の進行で上書きする" : "初期状態で作り直す";
+
         public static string ItemName(ItemKind kind)
         {
             switch (kind)

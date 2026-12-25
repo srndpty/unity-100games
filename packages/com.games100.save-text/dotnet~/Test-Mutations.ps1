@@ -58,11 +58,11 @@ $mutations = @(
     @{ Name = '29 引き継いだ値を持ち続ける'; File = 'SnapshotSave.cs'
         From = "            Stored = null;`n            Found = false;`n            _open"; To = "            Found = false;`n            _open" }
     @{ Name = '30 引き継いでも券が残る'; File = 'SnapshotSave.cs'
-        From = "            Found = false;`n            _open = null;`n            ownership = _owned"; To = "            Found = false;`n            ownership = _owned" }
+        From = "            Found = false;`n            _open = null;`n            return _owned"; To = "            Found = false;`n            return _owned" }
     @{ Name = '31 引き継ぐ前に読み直さない'; File = 'SnapshotSave.cs'
         From = 'if (!IsOwn || Stored == null) { Reload(); }'; To = 'if (Stored == null) { Reload(); }' }
     @{ Name = '32 渡したセーブを自分のものにしない'; File = 'SnapshotSave.cs'
-        From = "            Found = false;`n            _open = null;`n            ownership = _owned"; To = "            _open = null;`n            ownership = _owned" }
+        From = "            Found = false;`n            _open = null;`n            return _owned"; To = "            _open = null;`n            return _owned" }
     @{ Name = '33 書けなくても守りを外す'; File = 'SnapshotSave.cs'
         From = '            if (result.Saved)'; To = '            if (result.Status != SaveWriteStatus.Blocked)' }
     @{ Name = '34 復号の null を通す'; File = 'SnapshotSave.cs'
@@ -98,7 +98,7 @@ $mutations = @(
     @{ Name = '49 保存しても前の権限を失効させない'; File = 'SnapshotSave.cs'
         From = '                ownership = _owned = new SaveOwnership(this, content);'; To = "                ownership = new SaveOwnership(this, content);`n                _owned ??= ownership;" }
     @{ Name = '50 引き継いでも前の権限を失効させない'; File = 'SnapshotSave.cs'
-        From = 'ownership = _owned = new SaveOwnership(this, Content!);'; To = "ownership = new SaveOwnership(this, Content!);`n            _owned ??= ownership;" }
+        From = 'return _owned = new SaveOwnership(this, Content!);'; To = "var given = new SaveOwnership(this, Content!);`n            _owned ??= given;`n            return given;" }
     @{ Name = '51 別のセーブに替わった後も権限を残す'; File = 'SnapshotSave.cs'
         From = "                _owned = null;`n                return"; To = '                return' }
     @{ Name = '52 消した後も権限を残す'; File = 'SnapshotSave.cs'
@@ -252,6 +252,22 @@ $mutations = @(
     @{ Name = '126 未保存の分に累計を返す'; File = 'TallySave.cs'; From = 'public T Unsaved => _unsaved;'; To = 'public T Unsaved => HasUnsaved ? Total : _empty;' }
     @{ Name = '127 未保存の分に保存済みの分を返す'; File = 'TallySave.cs'; From = 'public T Unsaved => _unsaved;'; To = 'public T Unsaved => _stored;' }
     @{ Name = '128 未保存の分がないとき default を返す'; File = 'TallySave.cs'; From = 'public T Unsaved => _unsaved;'; To = 'public T Unsaved => HasUnsaved ? _unsaved : default;' }
+    @{ Name = '129 確かめた引き継ぎ：相手と比べない'; File = 'SnapshotSave.cs'
+        From = ' || !string.Equals(ticket.Content, Content, StringComparison.Ordinal)'; To = '' }
+    @{ Name = '130 確かめた引き継ぎ：比べた後にもう一度読む'; File = 'SnapshotSave.cs'
+        From = "            value = Stored;`n            HandOver();`n            return true;"; To = '            return TryTake(out value);' }
+    @{ Name = '131 確かめた引き継ぎ：読み直さない'; File = 'SnapshotSave.cs'
+        From = "_open = null;`n            Reload();`n            if (Stored == null"; To = "_open = null;`n            if (Stored == null" }
+    @{ Name = '132 確かめた引き継ぎ：券を使い切らない'; File = 'SnapshotSave.cs'
+        From = "            _open = null;`n            Reload();`n            if (Stored == null"; To = "            Reload();`n            if (Stored == null" }
+    @{ Name = '133 確かめた引き継ぎ：券が今の確認のものかを見ない'; File = 'SnapshotSave.cs'
+        From = '            if (!ReferenceEquals(_open, ticket)) { return false; }'; To = '' }
+    @{ Name = '134 確かめた引き継ぎ：違っても守りを外す'; File = 'SnapshotSave.cs'
+        From = 'ticket.Content, Content, StringComparison.Ordinal)) { return false; }'; To = 'ticket.Content, Content, StringComparison.Ordinal)) { Found = false; return false; }' }
+    @{ Name = '135 確かめた引き継ぎ：自分のものにしない'; File = 'SnapshotSave.cs'
+        From = "            value = Stored;`n            HandOver();"; To = '            value = Stored;' }
+    @{ Name = '136 確かめた引き継ぎ：前の権限を残す'; File = 'SnapshotSave.cs'
+        From = "            value = Stored;`n            HandOver();"; To = "            value = Stored; var kept = _owned;`n            HandOver(); _owned = kept;" }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。
