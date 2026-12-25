@@ -49,6 +49,17 @@ namespace Game.App.Tests
             private bool _titleAfter;
             private string? _asked;
 
+            /// <summary>始めるときに失うと確かめた既存のセーブが、まだ残っている。その中身（入れ替わったら、入れ替わった物）。</summary>
+            private string? _old;
+
+            private string? _started;
+
+            /// <summary>この中身だけは、次の 1 回、確かめ直さずに置き換えてよい。</summary>
+            private string? _agreed;
+
+            /// <summary>自分で書いたか引き継いだセーブではない物が、確かめずに書ける状態で残っている。外から変わっても見落とさないはずの場面。</summary>
+            public bool OldSaveRemains => _old != null;
+
             public Model(string? disk, bool readFails)
             {
                 (Disk, ReadFails) = (disk, readFails);
@@ -80,6 +91,7 @@ namespace Game.App.Tests
             public void ToTitle()
             {
                 (Current, Kept, Failed, Screen, _clearWait) = (null, null, false, FlowScreen.Title, 0);
+                (_old, _agreed) = (null, null);
                 Reread();
             }
 
@@ -126,20 +138,34 @@ namespace Game.App.Tests
             public void BeginNew(string start)
             {
                 Begin(start);
-                Failed = Seen is Seen.Unreadable or Seen.Broken or Seen.Vanished or Seen.Found;
+                if (_started != null)
+                {
+                    (_old, _agreed, _started) = (_started, _started, null);
+                    return;
+                }
+
+                _agreed = null;
+                Failed = Seen is Seen.Unreadable or Seen.Broken or Seen.Vanished or Seen.Found || _old != null;
             }
 
-            public void Autosave()
+            public void Autosave() => TryWrite();
+
+            /// <summary>確かめずに書いてよければ書く。守って書かなければ false。</summary>
+            private bool TryWrite()
             {
-                if (Seen != Seen.Own) { Reread(); }
-                if (Seen is Seen.Own or Seen.Missing) { Write(); }
-                else { Failed = true; }
+                var (agreed, old) = (_agreed, _old != null);
+                _agreed = null;
+                if (Seen != Seen.Own || old) { Reread(); }
+                if (old) { _old = Seen == Seen.Own ? Disk : null; }
+                Failed = true;
+                if (Seen is not (Seen.Own or Seen.Missing) || (_old != null && Disk != agreed)) { return false; }
+                Write();
+                return true;
             }
 
             public void Save(bool titleAfter)
             {
-                Autosave();
-                if (Seen is Seen.Own or Seen.Missing) { AfterWrite(titleAfter); }
+                if (TryWrite()) { AfterWrite(titleAfter); }
                 else if (Seen != Seen.Unreadable) { Ask(ConfirmKind.Overwrite, Disk, titleAfter); }
             }
 
@@ -172,7 +198,14 @@ namespace Game.App.Tests
                 if (kind is ConfirmKind.Leave or ConfirmKind.Restart) { return Discarded(kind); }
                 Reread();
                 var same = Seen == before && Disk == _asked;
-                if (kind == ConfirmKind.NewRun) { return same; }
+                if (kind == ConfirmKind.NewRun)
+                {
+                    // 始めた後の保存は、この中身への 1 回だけ
+                    _started = same ? _asked : null;
+                    return same;
+                }
+
+                if (_old != null) { _old = Seen == Seen.Own ? Disk : null; }
                 Failed = true;
                 if (same)
                 {
@@ -195,6 +228,7 @@ namespace Game.App.Tests
                 if (WriteFails) { return; }
                 Disk = Kept = Current;
                 Seen = Seen.Own;
+                _old = null;
             }
 
             private void Ask(ConfirmKind kind, string? target, bool titleAfter) =>
@@ -226,6 +260,8 @@ namespace Game.App.Tests
             {
                 Assert.That(counts.ContainsKey("はい：" + kind), Is.True, kind.ToString());
             }
+
+            Assert.That(counts.ContainsKey("始めた後に、B が現れる"), Is.True);
         }
 
         private static List<string> Check(int seed, int steps, bool coverage)
@@ -303,12 +339,12 @@ namespace Game.App.Tests
                 return model.WriteFails ? "書けなくなる" : "書けるようになる";
             }
 
-            // 自分のセーブが外から変わるのは、直前に読み直す場面（探索のないタイトルと、その確認）だけにする（単一ライター）
-            if ((outside == 2 || (outside < 6 && model.Screen == FlowScreen.Confirm)) && (model.Seen != Seen.Own || model.Current == null))
+            // 自分のセーブが外から変わるのは、直前に読み直す場面だけにする（単一ライター）：進行のないタイトルとその確認、確かめて始めてからまだ置き換えていない間
+            if ((outside == 2 || (outside < 6 && model.Screen == FlowScreen.Confirm)) && (model.Seen != Seen.Own || model.Current == null || model.OldSaveRemains))
             {
                 var kind = random.Next(5);
                 store.Content = model.Disk = new[] { null, almost, other, Broken, Broken2 }[kind];
-                return new[] { "消える", "A が現れる", "B が現れる", "壊れる", "別に壊れる" }[kind];
+                return (model.OldSaveRemains ? "始めた後に、" : "") + new[] { "消える", "A が現れる", "B が現れる", "壊れる", "別に壊れる" }[kind];
             }
 
             switch (model.Screen)

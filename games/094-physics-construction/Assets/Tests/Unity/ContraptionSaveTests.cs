@@ -121,6 +121,64 @@ namespace Game.Unity.Tests
         }
 
         /// <summary>
+        /// 実ファイルのセーブを失うと確かめて始めた後に、ファイルが別のセーブへ入れ替わった。自動保存は書かず、案内を出す。
+        /// 実際のキーで保存を選ぶと、入れ替わったセーブについて確かめ直す。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ConsentToStartOverCoversOnlyTheConfirmedFile()
+        {
+            File.WriteAllText(SavePath, Save(true, false, false));
+            ContraptionGame.SetStoreForTests(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var flow = game.Flow;
+            yield return Live(game);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Edit, false)));
+
+            File.WriteAllText(SavePath, Save(false, true, false));
+            var other = File.ReadAllBytes(SavePath);
+            yield return Quiet(flow);
+            Assert.That(flow.SaveNow(), Is.False);
+            yield return null;
+            Assert.That(Text(game, "save-message").Contains("前のセーブを残しています", StringComparison.Ordinal), Is.True, Text(game, "save-message"));
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.Overwrite));
+            yield return null;
+            yield return null;
+            AssertOnScreen(game);
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(other), "やめたら 1 バイトも変わらない");
+
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            Assert.That(flow.SaveFailed, Is.False, flow.SaveMessage);
+            Assert.That(File.ReadAllBytes(SavePath), Is.Not.EqualTo(other));
+        }
+
+        /// <summary>
         /// 実際のマウスの連打で、確認の「はい」にも、始めた後の盤のマス・パレットにも当たらない。間を空ければ効く。
         /// </summary>
         [UnityTest]
