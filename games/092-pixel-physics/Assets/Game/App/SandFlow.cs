@@ -149,12 +149,20 @@ namespace Game.App
         private string? _target;
 
         /// <summary>
-        /// 今の世界を保存したはずのファイルを読み直したら、入れ替わっていた別のセーブの中身。
-        /// <see cref="SnapshotSave{T}"/> は自分のセーブを読み直しても守りに入らないので、気づいたこの場面だけは作品側で守る。
+        /// 読めているが、今の世界のものではない既存のセーブの中身。次のどちらか。
+        /// 今の世界を保存したはずのファイルを読み直したら、入れ替わっていた別のセーブ（<see cref="RereadExpecting"/>）。
+        /// 失うと確かめて始めた後、まだ置き換えていないセーブか、その後に入れ替わった物（<see cref="StartConfirmedWorld"/>）。
+        /// <see cref="SnapshotSave{T}"/> にはどちらも自分のセーブに見えて守りに入らないので、作品側で守る。
         /// 消してよいのは、今の世界を書けた・世界を始めた（<see cref="KeepCurrent"/>）か、最後まで読み直して別の状態だと分かったときだけ。
         /// 例外・やめる・書き込みの失敗では消さない。
         /// </summary>
         private string? _foreign;
+
+        /// <summary>
+        /// 確かめて始めた同意で、<see cref="_foreign"/> を次の 1 回だけ、確かめ直さずに置き換えてよい。
+        /// 自動・手動のどちらの保存でも、成否や例外に関わらず、試したら消える。
+        /// </summary>
+        private bool _mayReplace;
 
         public SandFlow(SandConfig config, FlowSettings settings, ISaveStore store, int firstSeed)
         {
@@ -435,7 +443,7 @@ namespace Game.App
             var lost = ReferenceEquals(run, Run) ? string.Empty : Texts.AchievementLost + "\n";
             var text = SaveCodec.Encode(run, _config);
             RejectQuietly(lost + Texts.SaveUnfinished);
-            if (GuardsForeign || _save.Write(text) is not { Status: not SaveWriteStatus.Blocked } result)
+            if (WriteUnlessGuarded(text) is not { Status: not SaveWriteStatus.Blocked } result)
             {
                 return Reject(lost + HeldMessage());
             }
@@ -852,17 +860,17 @@ namespace Game.App
             BeginNewWorld();
         }
 
-        /// <summary>確かめたセーブがそのまま残っているときだけ始める。違えば始めず、答えは使い捨てる。</summary>
+        /// <summary>確かめたセーブがそのまま残っているときだけ始める。違えば始めず、答えは使い捨てる。同意は、そのセーブへの最初の 1 回の保存だけに使う。</summary>
         private void StartConfirmedWorld(string? target)
         {
-            if (RereadExpecting(target))
-            {
-                BeginNewWorld();
-            }
-            else
+            if (!RereadExpecting(target))
             {
                 StopNewWorld();
+                return;
             }
+
+            BeginNewWorld();
+            (_foreign, _mayReplace) = (target, true);
         }
 
         /// <summary>始めずに、元の画面に留まって理由を知らせる。</summary>
@@ -1007,24 +1015,17 @@ namespace Game.App
         /// </summary>
         private void RequestSave(AfterSave after)
         {
-            if (GuardsForeign)
-            {
-                OpenOverwrite(null, after);
-                return;
-            }
-
             var text = SaveCodec.Encode(Run!, _config);
             var failed = SaveFailed;
             RejectQuietly(Texts.SaveUnfinished);
-            var result = _save.Write(text);
-            if (result.Status != SaveWriteStatus.Blocked)
+            if (WriteUnlessGuarded(text) is { Status: not SaveWriteStatus.Blocked } result)
             {
                 Finish(AcceptOrReject(result), after, failed);
                 return;
             }
 
-            var ticket = _save.AskOverwrite();
-            if (ticket == null)
+            var ticket = GuardsForeign ? null : _save.AskOverwrite();
+            if (ticket == null && !GuardsForeign)
             {
                 Finish(Reject(HeldMessage()), after, failed);
                 return;
@@ -1057,21 +1058,31 @@ namespace Game.App
                 failedBefore: true);
         }
 
-        /// <summary>確かめた、入れ替わったセーブを置き換える。その間にまた変わっていたら書かずに null を返す。</summary>
-        private SaveWriteResult? ReplaceForeign(string text)
-        {
-            var asked = _foreign;
-            ReadAgain();
-            if (ReadsAsOwn && string.Equals(_save.Content, asked, StringComparison.Ordinal))
-            {
-                return _save.Write(text);
-            }
+        /// <summary>確かめた <see cref="_foreign"/> を置き換える。その間にまた変わっていたら書かずに null を返す。</summary>
+        private SaveWriteResult? ReplaceForeign(string text) => ForeignIsUnchanged() ? _save.Write(text) : null;
 
-            NoteForeign();
-            return null;
+        /// <summary>
+        /// 確かめずに書いてみる。守る相手が残っていれば、書かずに null を返す。
+        /// 始めたときの同意はここで使い切る。守る相手は書く前に必ず読み直し、もう無ければ・別の状態なら <see cref="SnapshotSave{T}"/> に任せる。
+        /// </summary>
+        private SaveWriteResult? WriteUnlessGuarded(string text)
+        {
+            var allowed = _mayReplace;
+            _mayReplace = false;
+            var held = GuardsForeign && !(ForeignIsUnchanged() && allowed) && GuardsForeign;
+            return held ? null : _save.Write(text);
         }
 
-        private string HeldMessage() => Texts.Held(_save.Existing, _save.ExistingReason);
+        /// <summary>読み直して <see cref="_foreign"/> を今のファイルに合わせ、前と同じ中身が残っているかを返す。</summary>
+        private bool ForeignIsUnchanged()
+        {
+            var before = _foreign;
+            ReadAgain();
+            NoteForeign();
+            return _foreign != null && string.Equals(_foreign, before, StringComparison.Ordinal);
+        }
+
+        private string HeldMessage() => GuardsForeign ? Texts.HeldForExistingSave : Texts.Held(_save.Existing, _save.ExistingReason);
 
         /// <summary>手動の保存の後始末。項目の並びが変わりうるときは、続けて押した決定を次の項目に当てない。</summary>
         private void Finish(bool saved, AfterSave after, bool failedBefore)
@@ -1146,7 +1157,7 @@ namespace Game.App
                 _kept = KeptPoint.Of(written);
             }
 
-            _foreign = null;
+            (_foreign, _mayReplace) = (null, false);
             SaveFailed = false;
             SaveMessage = string.Empty;
         }

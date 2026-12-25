@@ -27,6 +27,7 @@ namespace Game.App.Tests
         }
 
         private const string AchievedAndReset = "達成して初期化";
+        private const string PlayingAnd = "守って遊ぶ間に、";
 
         private enum Next
         {
@@ -55,8 +56,17 @@ namespace Game.App.Tests
             public bool SwapsAfterWrite;
             public string? AfterWrite;
 
-            /// <summary>自分のセーブと入れ替わったと気づいた、別のセーブ。</summary>
+            /// <summary>読めるが、確かめるまで書いてはいけないセーブ。入れ替わったと気づいた物か、失うと確かめて始めた後、まだ残っている物。</summary>
             private string? _swapped;
+
+            /// <summary>この中身だけは、次の 1 回、確かめ直さずに置き換えてよい。</summary>
+            private string? _agreed;
+
+            /// <summary>「始める」と答えた相手。始めた世界を渡されるまでの間だけ持つ。</summary>
+            private string? _started;
+
+            /// <summary>確かめるまで書いてはいけないセーブがある。この間は、遊んでいる途中に外から変わっても見落とさないはず。</summary>
+            public bool Guarding => _swapped != null;
 
             public Model(string? disk, bool readFails)
             {
@@ -74,14 +84,14 @@ namespace Game.App.Tests
 
             public void ToTitle()
             {
-                (Current, Kept, _swapped, Failed, Screen) = (null, null, null, false, FlowScreen.Title);
+                (Current, Kept, _swapped, _agreed, Failed, Screen) = (null, null, null, null, false, FlowScreen.Title);
                 Reread();
             }
 
             /// <summary>決定した Tick から世界が進むので、始めた時点の中身と、その Tick の終わりの中身は違う。</summary>
             public void Begin(string start, string now)
             {
-                (Current, Kept, _swapped, Failed, Screen) = (now, start, null, false, FlowScreen.Play);
+                (Current, Kept, _swapped, _agreed, Failed, Screen) = (now, start, null, null, false, FlowScreen.Play);
             }
 
             /// <summary>初期化：同じシードの始めに戻る。保存できていない印と、守っている相手は変わらない。</summary>
@@ -114,26 +124,30 @@ namespace Game.App.Tests
             {
                 Begin(start, now);
                 Failed = Seen is Seen.Unreadable or Seen.Broken or Seen.Vanished or Seen.Found;
+                (_swapped, _agreed, _started) = (_started, _started, null);
             }
 
             public void Autosave()
             {
-                if (_swapped != null)
-                {
-                    Failed = true;
-                    return;
-                }
-
-                if (Seen != Seen.Own) { Reread(); }
-                if (Seen is Seen.Own or Seen.Missing) { Write(); }
+                if (MayWrite()) { Write(); }
                 else { Failed = true; }
+            }
+
+            /// <summary>確かめずに書いてよいか。始めた同意は、答えに関わらず使い切る。</summary>
+            private bool MayWrite()
+            {
+                var (agreed, guarding) = (_agreed, Guarding);
+                _agreed = null;
+                if (guarding || Seen != Seen.Own) { Reread(); }
+                if (!guarding) { return Seen is Seen.Own or Seen.Missing; }
+                _swapped = Seen == Seen.Own ? Disk : null;
+                return Seen == Seen.Missing || (Seen == Seen.Own && Disk == agreed);
             }
 
             /// <summary>新しい世界を始めたら true。</summary>
             public bool Save(Next next)
             {
-                if (_swapped == null && Seen != Seen.Own) { Reread(); }
-                if (_swapped == null && Seen is Seen.Own or Seen.Missing) { return _swapped == null && WriteThen(next); }
+                if (MayWrite()) { return WriteThen(next); }
                 Failed = true;
                 if (Seen != Seen.Unreadable) { Ask(ConfirmKind.Overwrite, _swapped ?? Disk, next); }
                 return false;
@@ -163,6 +177,7 @@ namespace Game.App.Tests
                 var same = Seen == before && Disk == _asked;
                 if (kind == ConfirmKind.NewWorld)
                 {
+                    _started = same ? _asked : null;
                     if (same) { return true; }
                     if (Current != null) { LoseSaved(); }
                     return false;
@@ -214,14 +229,18 @@ namespace Game.App.Tests
         [TestCase(2500)]
         public void ManySeedsMatchTheModel(int first)
         {
-            var resets = 0;
+            var (resets, changes) = (0, 0);
             for (var seed = first; seed < first + 500; seed++)
             {
-                resets += Check(seed, 300, false).FindAll(x => x.StartsWith(AchievedAndReset, StringComparison.Ordinal)).Count;
+                var log = Check(seed, 300, false);
+                resets += log.FindAll(x => x.StartsWith(AchievedAndReset, StringComparison.Ordinal)).Count;
+                changes += log.FindAll(x => x.StartsWith(PlayingAnd, StringComparison.Ordinal)).Count;
             }
 
             TestContext.WriteLine($"{AchievedAndReset}：{resets} 回");
+            TestContext.WriteLine($"{PlayingAnd}外から変わる：{changes} 回");
             Assert.That(resets, Is.GreaterThan(50));
+            Assert.That(changes, Is.GreaterThan(50));
         }
 
         private static List<string> Check(int seed, int steps, bool coverage)
@@ -316,14 +335,15 @@ namespace Game.App.Tests
                 return model.WriteFails ? "書けなくなる" : "書けるようになる";
             }
 
-            // 自分のセーブが外から変わるのは、直前に読み直す場面（タイトル・確認）だけにする（単一ライター）
+            // 自分のセーブが外から変わるのは、直前に読み直す場面だけにする（単一ライター）：タイトル・確認と、確かめるまで書いてはいけないセーブがある間
             if ((outside == 2 || (outside < 6 && model.Screen == FlowScreen.Confirm)) &&
-                (model.Seen != Seen.Own || model.Screen is FlowScreen.Title or FlowScreen.Confirm))
+                (model.Seen != Seen.Own || model.Guarding || model.Screen is FlowScreen.Title or FlowScreen.Confirm))
             {
                 var kind = random.Next(5);
                 if (model.Seen == Seen.Own && model.Asking is ConfirmKind.Leave) { return "（何もしない）"; }
+                var playing = model.Guarding && model.Screen == FlowScreen.Play;
                 store.Content = model.Disk = new[] { null, almost, other, Broken, Broken2 }[kind];
-                return new[] { "消える", "A が現れる", "B が現れる", "壊れる", "別に壊れる" }[kind];
+                return (playing ? PlayingAnd : "") + new[] { "消える", "A が現れる", "B が現れる", "壊れる", "別に壊れる" }[kind];
             }
 
             switch (model.Screen)
