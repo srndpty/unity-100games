@@ -104,8 +104,7 @@ namespace Game.App.Tests
             {
                 Texts.Save or "クリアのやり直し" or "結果のやり直し" => read ? 0 : 1,
                 Texts.SaveAndTitle => 1,
-                "続きから" or "破棄" or "結果から破棄" => read ? 1 : 0,
-                "結果から新規" => 0,
+                "続きから" or "破棄" or "結果から破棄" or "結果から新規" => read ? 1 : 0,
                 "上書き" => read ? 3 : 1,
                 _ => read ? 2 : 0,
             };

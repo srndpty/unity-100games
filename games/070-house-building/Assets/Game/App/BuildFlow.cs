@@ -278,11 +278,15 @@ namespace Game.App
                 {
                     Apply(_intents.Dequeue());
                 }
-                finally
+                catch
                 {
-                    // 保存領域の例外で抜けるときも、替わる前に受け取った残りは替わった後の画面に当てない。
-                    if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
+                    // 保存領域の例外で抜けるときは、画面が替わっていなくても、残りを次の回に持ち越さない。
+                    _intents.Clear();
+                    throw;
                 }
+
+                // 替わる前に受け取った残りは、替わった後の画面に当てない。
+                if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
             }
         }
 
@@ -811,6 +815,8 @@ namespace Game.App
         /// </summary>
         private void RequestSave(bool leave)
         {
+            var failed = SaveFailed;
+            BeginSave();
             var content = HouseSaveCodec.Encode(Builder!);
             var result = _save.Write(content);
             if (result.Status != SaveWriteStatus.Blocked)
@@ -826,6 +832,8 @@ namespace Game.App
                 return;
             }
 
+            // 確かめるだけで、まだ保存に失敗したわけではない
+            SaveFailed = failed;
             Cues.Choose++;
             _leaveAfterSave = leave;
             OpenConfirm(FlowScreen.OverwriteConfirm, Texts.OverwriteQuestion(_save.Existing, _save.ExistingReason, _save.Stored, Builder!), leave ? "上書きしてタイトルへ" : "上書きして保存");
@@ -843,8 +851,9 @@ namespace Game.App
                 return;
             }
 
-            var content = HouseSaveCodec.Encode(Builder!);
             ReturnFromConfirm();
+            BeginSave();
+            var content = HouseSaveCodec.Encode(Builder!);
             var result = _save.WriteConfirmed(_overwrite!, content);
             if (result.Status == SaveWriteStatus.Blocked)
             {
@@ -853,6 +862,13 @@ namespace Game.App
             }
 
             FinishSave(result, content, _leaveAfterSave);
+        }
+
+        /// <summary>書く前に、まだ保存が終わっていない印と案内を付ける。書けたか理由が分かれば替えるので、例外で抜けたときだけ残る（F27）。</summary>
+        private void BeginSave()
+        {
+            SaveFailed = true;
+            SetNotice(Texts.SaveUnfinished, true);
         }
 
         /// <summary>1 回の保存の結果を 1 回だけ知らせる。書けたときだけ、未保存でなくなりタイトルへ戻れる。書けなければ今の家を持ったまま留まる（061）。</summary>

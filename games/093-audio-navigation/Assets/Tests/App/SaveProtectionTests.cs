@@ -371,10 +371,12 @@ namespace Game.App.Tests
             Assert.That((Encode(flow.Run), store.Memory.Content, store.WriteCalls), Is.EqualTo((finished, finished, 0)));
             Assert.That(flow.TakeEvents(), Is.EqualTo(new[] { FlowEvent.MenuConfirm, FlowEvent.Loaded }));
 
-            // カーソルは動かせる。間を空けて選んだ「もう一度」は、確かめずに始まる（保存できている）
+            // カーソルは動かせる。間を空けて選んだ「もう一度」は、続きから読んだだけの記録なので、失うと確かめてから始まる
             Tap(flow, FlowKey.Down);
             Assert.That(flow.Cursor, Is.EqualTo(1));
             Pick(flow, Texts.PlayAgain);
+            Assert.That((flow.Confirming, store.Memory.Content), Is.EqualTo((ConfirmKind.NewRun, finished)));
+            Yes(flow);
             Assert.That((flow.Screen, flow.Run.Stage, store.Memory.Content), Is.EqualTo((FlowScreen.Play, 0, finished)));
         }
 
@@ -382,9 +384,16 @@ namespace Game.App.Tests
         [Test]
         public void PlayAcceptsEverythingRightAfterStarting([Values(true, false)] bool restart)
         {
-            var flow = NewFlow(new ProbeStore(restart ? AllCleared() : Fresh(7)));
+            var flow = NewFlow(new ProbeStore(restart ? AlmostClear(2) : Fresh(7)));
             Tap(flow, FlowKey.Confirm);
-            if (restart) { Pick(flow, Texts.PlayAgain); }
+            if (restart)
+            {
+                // この周回で書いた記録からの「もう一度」は、確かめずに始まる
+                StepIntoTheGoal(flow);
+                ToClearScreen(flow);
+                Pick(flow, Texts.PlayAgain);
+            }
+
             var (z, x, yaw) = (flow.Run!.PlayerZ, flow.Run.PlayerX, flow.Run.Yaw);
             var time = flow.TimeOf(flow.Tick) + 0.001;
             flow.Look(time, 700);

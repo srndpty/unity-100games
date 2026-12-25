@@ -919,7 +919,7 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 | 書けたのに例外でも、保存できたことにしない | `AWriteThatLandedButThrew_…` | 同左 | `ConsentIsGoodForOneAttempt`（書けた後の例外） |
 | 一度書けた後は、ふつうの自動保存に戻る | `SaveModelTests` | 同左 | `AfterAYes_…`・`ConsentIsGoodForOneAttempt` |
 | 使わなかった同意を、タイトルや次の進行に持ち越さない | `TheTitle_ForgetsThePermission`・`TheNextWorldAfter…` 2 種 | `TheTitle_ForgetsThePermission`・`ARestart_DoesNotInherit…` | `UnusedConsent_…`・`DiscardedWorld_…`・`ContinuingAfterADiscardedWorld_…`・`UnusedReplay_…` |
-| 結果の画面から始め直すときも、置き換えてよいのは A への 1 回だけ | 毎回確かめる：`TheNextWorldAfterASavedOne_…` | **満たしていない（F26、未対応）。** `ARestartOfASavedRun_…` は今の動作を固定している | 選んだことを同意とみなす：`SaveChangedAfterReplaying_…`・`ReplayIsGoodForOneAttempt`・`ReplayingAfterMyOwnSave_…` |
+| 結果の画面から始め直すときも、置き換えてよいのは A への 1 回だけ | 毎回確かめる：`TheNextWorldAfterASavedOne_…` | B-4.5a-5 で満たした（F26）。下の「B-4.5a-5」 | 選んだことを同意とみなす：`SaveChangedAfterReplaying_…`・`ReplayIsGoodForOneAttempt`・`ReplayingAfterMyOwnSave_…` |
 | 連打・古いクリックで答えない | `MashingTheRetry_…`・`AClickMadeBeforeTheQuestion_…` | `MashingTheRetry_…` | `InputsInOneFrame_…`・`HoldingOrMashingConfirm_…` |
 | 保存の成否でゲームが変わらない | `TheOutcomeOfTheSave_…` | 同左 | `ConsentNeverChangesTheFlight` |
 | 実ファイルでも同じ（一時フォルダ） | `RealFile_KeepsTheOtherSave`、PlayMode の `ConsentToStartOverCoversOnlyTheConfirmedFile` | 同左 | PlayMode の `KnownFileIsKeptUntilTheFirstSaveAfterAYes` |
@@ -1110,3 +1110,113 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 ### 撮影で見つかったこと
 
 045 の撮影の台本は、「メニューを開く → 項目を選ぶ」を同じフレームに送っていた。F24 の後は 2 つ目が当たらず、違う画面のまま撮影が 2 回とも成功し、互いに一致した。前の公開画像と比べて分かった。台本を直すと 26 枚とも元に戻った。操縦役は 1 Tick に 1 回しか押さないので、通しの結果は変わらない。
+
+## B-4.5a-5：093・094 の「もう一度」の同意（F26）と、070 の保存の例外の案内（F27、2026-12-26、レビュー対応済み）
+
+| 指摘 | 確かめること | テスト |
+|---|---|---|
+| F26 | 自分で書いた記録が残っていれば確かめずに始まり、最初の保存の直前に読み直して 1 回だけ置き換える | `ARestartOfASavedRun_ReplacesItsOwnSave`・`EveryReplayReplacesOnlyThePreviousRecord` |
+| | 上書きの「はい」で書いた記録も自分の記録 | `ARecordWrittenAfterAYes_CountsAsMine` |
+| | 最初の保存の失敗・例外の後は保留し、手動で確かめれば保存できる | `AfterAReplay_AFailedFirstSaveHoldsTheNextAutoSave`・PlayMode の `ReplayAgreesOnlyToTheRecordItWrote` |
+| | 始めた後・結果の画面で替わったセーブを置き換えない | `ASaveThatChangedAfterAReplay_…`・`ASaveThatChangedOnTheResult_…`・PlayMode の同じテスト（実ファイル） |
+| | 確認で見つけた別のセーブを、やめた後・断られた後の `SaveNow()` で置き換えない（呼び出し回数と中身）。通常の UI に保存の項目がないことも確かめる | `ASaveFoundByTheQuestion_StaysProtected`（各 6 通り）・PlayMode の `ReplayAgreesOnlyToTheRecordItWrote` |
+| | やめてから確かめ直せば 1 回だけ置き換える。自分の記録に戻れば守らない。読み込んだ記録がそのままなら今の進行のもの | `AskingAgainAfterACancel_AgreesOnce`・`WhenMyRecordComesBack_ItIsMineAgain`・`ALoadedRecordThatDidNotChange_IsStillMineAfterACancel` |
+| | 続きから読んだだけの記録は確かめる | `AResultThatWasOnlyLoaded_IsAskedAbout` |
+| | 書けた後に例外が出た記録を、自分の記録とみなさない | `AWriteThatLandedButThrew_IsNotOursToReplace` |
+| | 保存できなかった周回の「はい」で、新しい許可を与えない | `ReplayAfterALateFailure_…`・`RestartAfterAFailedFinishKeepsTheLoadedSaveUntilConfirmed`（093）・`ResultProtectsTheOtherSave`（094） |
+| | 壊れた・読めなかった後に消えたセーブは、今までどおり守る | `ASaveThatBrokeOnTheResult_…`・`VanishingAfterBeingUnreadable_…` |
+| | 使わなかった許可を次の周回へ持ち越さない | `AnUnusedPermission_DoesNotOutliveItsRun` |
+| | 「もう一度」の読み直しの例外で、結果の画面が残る | `AReadExceptionOnReplay_KeepsTheResult`・`StoreExceptionTests`（結果から新規） |
+| | どの操作の列でも参照モデルと同じ。結果と「もう一度」の確認の間にも外から変える | `SaveModelTests`（通常 16 シード、手で流す 2,000 シードも両作品で成功） |
+| F27 070 | 保存・「はい」・保存してタイトルへの例外で、案内・印・家・画面が正しい | `SaveException_SaysItIsNotSaved`・`ExceptionAfterYes_…`・PlayMode の `SaveException_ShowsThatTheHouseIsNotSaved` |
+| | 確かめる前の読み込みの例外、書けた後の例外 | `ReadExceptionBeforeAsking_…`・`ExceptionAfterLanding_IsNotCalledSaved` |
+| | 確認を開いてやめただけでは、失敗にしない | `AskingAndCancelling_IsNotAFailure` |
+| | 例外で抜けたフレームの残りの入力が、次のフレームに当たらない | `InputLeftBehindByASaveException_…` |
+| | 案内と印が、実際の保存内容より良く見えない（30 シード） | `RandomSaves_NeverClaimMoreThanTheStoreHolds` |
+
+### 期待値を変えた既存のテスト
+
+| 作品 | テスト | 前 → 後 | 理由 |
+|---|---|---|---|
+| 093・094 | `ARestartOfASavedRun_ReplacesItsOwnSave` | 読み込みの回数が増えない → 2 回増える | 「もう一度」の時と最初の保存の直前に読み直すため。置き換わる結果は同じ |
+| 093・094 | `ExceptionAtAnyCallLeavesAUsableScreen`（結果から新規） | 読み込みの例外が起きない → 1 回目で起きうる | 捨てると答えた後に読み直すため |
+| 093・094 | `MashingContinueOnAFinishedSaveStaysOnTheResult`（App・PlayMode） | 間を空けた「もう一度」がすぐ始まる → 失うと確かめてから始まる | 続きから読んだだけの記録だから。連打で選ばれないことは同じ |
+| 093 | `RestartAfterAFailedFinishKeepsTheOldSaveUntilTheNextSave` → `…KeepsTheLoadedSaveUntilConfirmed` | 次のクリアの自動保存が置き換える → 保留し、確かめれば保存できる | 保存できなかった周回を捨てても、残っているセーブへの同意にはならない |
+| 094 | `ResultProtectsTheOtherSave` | 始めた直後に保留の印なし → あり | 同上 |
+| 093・094 | `SaveModelTests` の参照モデル | 「もう一度」は常に確かめず、守らない → 上の規則 | 契約の変更に合わせた。製品の `SnapshotSave` は呼ばない |
+
+始め方だけを変え、期待値を変えていないもの：093 `PlayAcceptsEverythingRightAfterStarting`、094 `SavedResultLeavesWithoutAsking`・`AfterSaveInputTests`（「もう一度」）・PlayMode `DoubleClickOnAMenuItemDoesNotEditTheCellBelow`。読み込んだだけの結果ではなく、この周回で保存した結果から「もう一度」を選ぶ。
+
+### 変異（写しだけ。落ちた App テストの件数）
+
+| 070（全 293 件） | 件数 |
+|---|---:|
+| F27 保存の前の印を外す | 46 |
+| F27 「はい」の前の印を外す | 29 |
+| F27 案内だけで失敗の印を付けない | 43 |
+| F27 印だけで案内を出さない | 55 |
+| F27 確かめるだけで失敗にする | 1 |
+| F27 例外を握りつぶす | 91 |
+| F27 例外の後の残りを持ち越す | 5 |
+| F27 具体的な理由を出さない | 6 |
+| F27 書く前にタイトルへ移る | 131 |
+| F21 画面の遷移を読み込みより後へ戻す | 98 |
+
+| 093（全 506 件） | 件数 |
+|---|---:|
+| F26 許可を最初の1回で消さない | 37 |
+| F26 「もう一度」の後は守らない（修正前の抜け道） | 81 |
+| F26 残っているセーブを常に許可する | 4 |
+| F26 「もう一度」の前に読み直さない | 87 |
+| F26 読み込んだだけの記録も自分が書いたとみなす | 68 |
+| F26 書けた記録を覚えない | 29 |
+| F26 書く前に書けたとみなす | 2 |
+| F26 結果で変わったセーブを確かめずに始める | 78 |
+| F26 保存できなかった周回の「はい」で許可を与える | 4 |
+| F26 保存できなかった周回の「はい」で読み直さない | 8 |
+| F26 書く直前に中身を比べない | 8 |
+| F26 保留の案内を出さない | 4 |
+| F26 自分の記録でも毎回確かめる | 26 |
+| F26 上書きの「はい」で書いた記録を覚えない | 2 |
+| F26 見つけた別のセーブを守らない | 6 |
+| F26 見つけた別のセーブに許可を付ける | 4 |
+| F26 自分の記録に戻っても守り続ける | 1 |
+| F26 変わっていない読み込んだ記録まで守る | 1 |
+| F26 別の物へもう一度替わったら守りを外す | 2 |
+
+| 094（全 411 件） | 件数 |
+|---|---:|
+| F26 許可を最初の1回で消さない | 39 |
+| F26 「もう一度」の後は守らない（修正前の抜け道） | 83 |
+| F26 残っているセーブを常に許可する | 5 |
+| F26 「もう一度」の前に読み直さない | 22 |
+| F26 読み込んだだけの記録も自分が書いたとみなす | 6 |
+| F26 書けた記録を覚えない | 32 |
+| F26 書く前に書けたとみなす | 3 |
+| F26 結果で変わったセーブを確かめずに始める | 15 |
+| F26 保存できなかった周回の「はい」で許可を与える | 5 |
+| F26 保存できなかった周回の「はい」で読み直さない | 3 |
+| F26 書く直前に中身を比べない | 9 |
+| F26 保留の案内を出さない | 5 |
+| F26 自分の記録でも毎回確かめる | 30 |
+| F26 上書きの「はい」で書いた記録を覚えない | 2 |
+| F26 見つけた別のセーブを守らない | 6 |
+| F26 見つけた別のセーブに許可を付ける | 4 |
+| F26 自分の記録に戻っても守り続ける | 1 |
+| F26 変わっていない読み込んだ記録まで守る | 1 |
+| F26 別の物へもう一度替わったら守りを外す | 2 |
+
+070 で「印を、画面が戻る前に付ける」も試したが、確認から戻る処理は案内を触らないので動作が変わらない（等価な変異）。検出の数には入れていない。
+
+### 検証の結果
+
+| 作品 | Core / App | EditMode | PlayMode | 撮影 2 回と前の画像 |
+|---|---|---|---|---|
+| 070 | 45 / 293 | 810 成功（2 件を飛ばす） | 41 | 17 枚が一致 |
+| 093 | 26 / 506 | 997 成功（6 件を飛ばす） | 59 | 9 枚が、同じ画面で撮った修正前のコードと一致 |
+| 094 | 24 / 411 | 825 成功（7 件を飛ばす） | 52 | 9 枚が、同じ画面で撮った修正前のコードと一致 |
+
+修正前のコードで失敗した件数は、070 が 293 件中 55 件、093 が 493 件中 25 件、094 が 398 件中 25 件（後から足した `ARecordWrittenAfterAYes_…` は含まない）。
+レビュー対応で足した各 11 件は、修正前のコードで 093・094 とも 6 件ずつ失敗した。
+
+093・094 のレビュー対応後の撮影は、画面が縦置きで 1200×720 に切り詰められた。修正前のコードも同じ画面で撮って比べ、公開中の 1280×720 の証跡は替えていない。レビュー対応の前のビルドは 1280×720 で、公開中の画像と 9 枚ずつ一致した。
