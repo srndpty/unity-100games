@@ -513,7 +513,32 @@ B-4.3d-1 で 2 件を直した。`RestoredRemakeTests` は、確認中に戻っ�
 
 2026-12-24 に、今の作業ツリーで 11 作品の App テストを流し、全て成功した（045：39、046：49、050：57、061：114、064：149、078：87、091：248、092：300、093：399、094：304、095：182）。「修正前のコードでの確認」は各作品を直したときの記録で、今回流し直したのは 094 だけ。
 
-P1 ではなく、この 11 作品に残っているもの：045 の回復所の記録と 046 の F5 が、読めないセーブを手動保存で確かめずに置き換える（F06、P2）、045・046・050 の独自の保存領域（F11 の残り、P2）。どれも B-4.4 で扱う。061 の消し残しの片付けの例外（F19、P3）は直した（`StoreExceptionTests` の `LeftoverCleanupThrows…` 3 件。印を立てない・片付けの後に立てる・例外を握りつぶす・片付けない、の変異 4 通りを検出）。
+P1 ではなく、この 11 作品に残っているもの：045 の回復所の記録が、読めないセーブを手動保存で確かめずに置き換える（F06、P2）、045・050 の独自の保存領域（F11 の残り、P2）。どれも B-4.4 で扱う（046 の F06・F11 は B-4.4c-1 で直した。下の表）。061 の消し残しの片付けの例外（F19、P3）は直した（`StoreExceptionTests` の `LeftoverCleanupThrows…` 3 件。印を立てない・片付けの後に立てる・例外を握りつぶす・片付けない、の変異 4 通りを検出）。
+
+### 046（B-4.4c-1）
+
+移行前の列は、保存領域の型だけを共通版に替え、画面の名前と定数を足した写しで流した結果。確認の画面そのものがないために落ちたテストも含む。
+
+| 操作列 | テスト（App） | 移行前 |
+|---|---|---|
+| A ロック → F5 → 解除 → F5 | `LockedSaveIsKept_EvenAfterTheLockIsReleased`、実ファイルの `LockedFilesAreKeptAndUsableAfterTheLock` | 失敗（無断で上書き） |
+| B・C 確認の間に復旧・変化・消失・ロック | `OldConfirmationDoesNotOverwriteAChangedSave` 4 件 | 失敗 |
+| D 確認 → 書き込みの失敗・例外 | `ConfirmationIsGoodForOneWriteOnly` 2 件 | 失敗 |
+| E 既読のロック → 読む → 結末 → 解除 | `RecoveryMakesTheUnion_WithOverlap`（前から） | 成功 |
+| F 既読が読めない → 消える | `LogThatVanishesAfterAReadFailure_IsNotRecreatedSilently`（前から） | 成功 |
+| G 両方の失敗 → 片方だけ復旧 | `BothFail_ThenEachRecoversAlone` 2 件 | 失敗 |
+| H 古いクイックセーブのロード | `LoadingAnOldQuickSaveKeepsLaterReadsAndEndings` | 成功 |
+| I 読み・書きの例外 | `SaveIndependenceTests` の `Exception…`・`QuitWorksEvenIfSavingThrows`、`FailedLoadChangesNothingInTheStory` | 前者は失敗、後者は成功 |
+| J 失敗と復旧の繰り返し | `RepeatedFailureAndRecoveryNeitherLosesNorMultiplies` | 成功 |
+| K 文字送り・スキップ・選択肢の途中の確認 | `StoryWaitsWhileConfirming_AndGoesOnAfterCancelling` 4 件 | 失敗（確認がない） |
+| L 起動直後と終了時の既読 | `SaveAtQuitMergesOrProtects` 2 件 | 成功 |
+
+- 対象外：削除の例外（046 はセーブを消す操作がない）、オート進行とバックログ（作らない機能）。
+- 移行前のコードでは App 138 件のうち 66 件が失敗し、72 件（既存の 49 件を含む）が成功した。
+- レビュー対応で 19 件を足し、15 件が最初の実装で失敗することを確かめた：閉じた直後のスキップの停止（`SkipCanBeStoppedRightAfterClosing`・`StoppingTheSkipLeavesTheGuardAsItWas`・`HidingTheWindowWorksRightAfterClosing`）、古い案内（`RecoveredReadLogClearsItsOldNoticeOnly`・`ReadNoticeFollowsTheLastFailure`）、ロード中に変わる保存先（`TitleShowsTheLastReadWhenTheSaveChangesWhileLoading`）。
+- 参照モデル（`SaveModelTests`）は 24 シード × 700 操作。2 つのファイルを別々に持ち、既読は ID の集合で合わせる。
+- App の変異 56 通りを全て検出する。最初は「クイックを読む例外でタイトルの項目をそろえない」を見逃したので、案内の文の確認を足した。
+- 隔離を片方だけ外す変異 2 通りは、通常の保存先を一時フォルダへ向けた写しの PlayMode で検出する（どちらも `BothFirstReadsUseIsolatedStores` が失敗。変異なしは 39 件成功）。
 
 ## 保存先の隔離（B-4.3d-2）
 

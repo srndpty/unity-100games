@@ -6,6 +6,7 @@
     "Game.App",
     "Game.Unity",
     "Games100.TestSupport",
+    "SaveText",
     "Unity.InputSystem",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"

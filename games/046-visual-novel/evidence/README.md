@@ -15,7 +15,7 @@
 | 壊したシナリオのビルド | `-> hall_meeting` を `-> hall_meetng` に変えて `dev build 046` を流すと、`BuildFailedException: シナリオの検証に失敗しました` と `行 203：存在しないラベル hall_meetng を参照しています`（ほか 2 行）でビルドが止まることを確かめてから戻した |
 | ビルド起動 | dev capture で起動・全場面撮影・正常終了 |
 | 証跡 | JPEG 品質 85、18 枚、1280×720 |
-| 撮影再現 | 同一ビルド `5dddf3f69d9147ffb1a5f9cc5de21963` の 2 回の撮影（撮影 ID `20261126T193210Z-cc1bd92e` と `20261126T193534Z-bbfeee0a`）で 18 枚の SHA-256 が一致した。レビュー対応後のビルド `d0caa39abf7741c6bf82bd13f4593ab6` の撮影（`20261126T201214Z-81d1dbb4`）でも同じ画像世代 `96931cf519223dde`（18 枚の SHA-256 が同じ）になった（[最新の記録](current.json)）。前の 2 回の記録は公開の整理で消えている |
+| 撮影再現 | 同一ビルド `5dddf3f69d9147ffb1a5f9cc5de21963` の 2 回の撮影（撮影 ID `20261126T193210Z-cc1bd92e` と `20261126T193534Z-bbfeee0a`）で 18 枚の SHA-256 が一致した。レビュー対応後のビルド `d0caa39abf7741c6bf82bd13f4593ab6` の撮影（`20261126T201214Z-81d1dbb4`）でも同じ画像世代 `96931cf519223dde`（18 枚の SHA-256 が同じ）になった。前の 2 回の記録は公開の整理で消えている |
 | 固定ハッシュ | スクリプトの指紋 `FE5A8E61`。各結末の代表の選び方の最終ハッシュ 真相 `41310A48`・通常 `82B1D343`・バッド `BED96A3E` が .NET と Mono で一致し、撮影の結果画面の状態とも一致 |
 | 題材固有テスト | 存在しないラベル参照（飛ぶ・条件・選択肢）を行番号付きで拒否し、ビルドの前の検証フックがビルドを止める／既読 2 → 未読 → 既読の並びで未読の直前に止まる・2 周目は最初の選択肢まで送って止まる・実シーンで Ctrl を押したまま最初の未読で止まる／選択肢でクイックセーブ → 選んで進める → クイックロードで選ぶ前の変数・表示・ハッシュに戻り、別の選択肢を選べる（ファイル経由、シーンを読み直した「つづきから」でも同じ） |
 | 通し | 3 つの結末を実シーンで結果画面まで読み、タイトルへ戻った表示が起動直後と一致。全 27 通りの選び方が結末で終わる（真相 2・通常 5・バッド 20） |
@@ -33,38 +33,51 @@
 | Unity EditMode | 165/165（パッケージ 31・Core 81・App 49・ビルドの前の検証 4。Mono） |
 | Unity PlayMode | 36/36（実シーン 15、共通の仮想キーボード 21） |
 | Windows ビルド | 成功 |
-| 撮影再現 | 同一ビルド `a7a3109af021433abe2ca64d023e34a6` の 2 回の撮影（撮影 ID `20261222T024423Z-1905fee2` と `20261222T024428Z-e92b402b`）で 20 枚の SHA-256 が一致した。画像世代 `f69be63083d4e156`（[最新の記録](current.json)） |
+| 撮影再現 | 同一ビルド `a7a3109af021433abe2ca64d023e34a6` の 2 回の撮影（撮影 ID `20261222T024423Z-1905fee2` と `20261222T024428Z-e92b402b`）で 20 枚の SHA-256 が一致した。画像世代 `f69be63083d4e156`（この記録は次の撮影で整理された） |
 | 前の画像との比較 | 前の世代 `96931cf519223dde` の全ての場面とバイト単位で一致した。増えたのは末尾の確認の場面だけ |
 | 保存形式 | 修正の前後のコードが同じ操作で書いたファイルがバイト単位で一致し、互いのファイルを読めた |
 
-上の表の件数と撮影 ID は、完成した時点の記録として残している。
+## 保存領域の共通化とクイックセーブの保護（2026-12-25）
+
+| 項目 | 結果 |
+|---|---|
+| dev lint・check | 成功（警告 0） |
+| dev test | 成功。Core 86/86、App 157/157 |
+| Unity EditMode | 成功 631、失敗 0、飛ばし 2（共通パッケージを含む。Mono） |
+| Unity PlayMode | 39/39（実シーン 18、共通の仮想キーボード 21） |
+| Windows ビルド | 成功 |
+| 撮影再現 | 同一ビルド `5893dd4890ba469fb75476cfbf4942f3` の 2 回の撮影で 21 枚の SHA-256 が一致した。画像世代 `f2ba6e2e3a38ecd0`、2 回目の撮影 ID `20261225T030106Z-35e3ed59`（[最新の記録](current.json)）。最初の保存先が 2 つとも隔離されていたことを台本が確かめ、記録に残す |
+| 前の画像との比較 | 前の世代 `f69be63083d4e156` の 20 枚とバイト単位で一致した。増えたのは上書きの確認の 1 枚だけ |
+| 保存形式 | 移行の前後のコードが 3 つの結末の通しで書いた 453 ファイルがバイト単位で一致した。正しいもの・文字コードと改行の違い・途中で切れたもの・1 文字の改変など 3,785 件の判定が、理由の文まで一致した |
+
+上の表の件数と撮影 ID は、それぞれの時点の記録として残している。
 
 ## 画面
 
 | タイトル | 操作説明 | 地の文の文字送り |
 |---|---|---|
-| ![タイトル](captures/f69be63083d4e156/01_title.jpg) | ![操作説明](captures/f69be63083d4e156/02_howto.jpg) | ![地の文の文字送り](captures/f69be63083d4e156/03_narration.jpg) |
+| ![タイトル](captures/f2ba6e2e3a38ecd0/01_title.jpg) | ![操作説明](captures/f2ba6e2e3a38ecd0/02_howto.jpg) | ![地の文の文字送り](captures/f2ba6e2e3a38ecd0/03_narration.jpg) |
 
 | 台詞と立ち絵 | 二人の立ち絵 | 選択肢 |
 |---|---|---|
-| ![台詞と立ち絵](captures/f69be63083d4e156/04_speech.jpg) | ![二人の立ち絵](captures/f69be63083d4e156/05_two_portraits.jpg) | ![選択肢](captures/f69be63083d4e156/06_choice.jpg) |
+| ![台詞と立ち絵](captures/f2ba6e2e3a38ecd0/04_speech.jpg) | ![二人の立ち絵](captures/f2ba6e2e3a38ecd0/05_two_portraits.jpg) | ![選択肢](captures/f2ba6e2e3a38ecd0/06_choice.jpg) |
 
 | 選択肢でクイックセーブ | クイックロードで選ぶ前へ | 消えた灯の夜明け |
 |---|---|---|
-| ![選択肢でクイックセーブ](captures/f69be63083d4e156/07_quicksave.jpg) | ![クイックロードで選ぶ前へ](captures/f69be63083d4e156/08_quickload.jpg) | ![消えた灯の夜明け](captures/f69be63083d4e156/09_bad_dawn.jpg) |
+| ![選択肢でクイックセーブ](captures/f2ba6e2e3a38ecd0/07_quicksave.jpg) | ![クイックロードで選ぶ前へ](captures/f2ba6e2e3a38ecd0/08_quickload.jpg) | ![消えた灯の夜明け](captures/f2ba6e2e3a38ecd0/09_bad_dawn.jpg) |
 
 | 結果（消えた灯） | 既読の文（青） | 既読のスキップ中 |
 |---|---|---|
-| ![結果（消えた灯）](captures/f69be63083d4e156/10_result_bad.jpg) | ![既読の文（青）](captures/f69be63083d4e156/11_read_color.jpg) | ![既読のスキップ中](captures/f69be63083d4e156/12_skipping.jpg) |
+| ![結果（消えた灯）](captures/f2ba6e2e3a38ecd0/10_result_bad.jpg) | ![既読の文（青）](captures/f2ba6e2e3a38ecd0/11_read_color.jpg) | ![既読のスキップ中](captures/f2ba6e2e3a38ecd0/12_skipping.jpg) |
 
 | 未読でスキップが止まる | 倉庫で宗助を見つける | 結果（灯は戻る） |
 |---|---|---|
-| ![未読でスキップが止まる](captures/f69be63083d4e156/13_skip_stopped.jpg) | ![倉庫で宗助を見つける](captures/f69be63083d4e156/14_truth_storeroom.jpg) | ![結果（灯は戻る）](captures/f69be63083d4e156/15_result_truth.jpg) |
+| ![未読でスキップが止まる](captures/f2ba6e2e3a38ecd0/13_skip_stopped.jpg) | ![倉庫で宗助を見つける](captures/f2ba6e2e3a38ecd0/14_truth_storeroom.jpg) | ![結果（灯は戻る）](captures/f2ba6e2e3a38ecd0/15_result_truth.jpg) |
 
 | 午前三時の選択肢 | 結果（3 つの結末に到達） | 壊れたクイックセーブの案内 |
 |---|---|---|
-| ![午前三時の選択肢](captures/f69be63083d4e156/16_last_choice.jpg) | ![結果（3 つの結末に到達）](captures/f69be63083d4e156/17_result_normal.jpg) | ![壊れたクイックセーブの案内](captures/f69be63083d4e156/18_title_broken_save.jpg) |
+| ![午前三時の選択肢](captures/f2ba6e2e3a38ecd0/16_last_choice.jpg) | ![結果（3 つの結末に到達）](captures/f2ba6e2e3a38ecd0/17_result_normal.jpg) | ![壊れたクイックセーブの案内](captures/f2ba6e2e3a38ecd0/18_title_broken_save.jpg) |
 
-| 読めない既読の記録の案内 | 作り直しの確認 |
-|---|---|
-| ![読めない既読の記録の案内](captures/f69be63083d4e156/19_title_broken_read.jpg) | ![作り直しの確認](captures/f69be63083d4e156/20_read_confirm.jpg) |
+| 読めない既読の記録の案内 | 作り直しの確認 | クイックセーブの上書きの確認 |
+|---|---|---|
+| ![読めない既読の記録の案内](captures/f2ba6e2e3a38ecd0/19_title_broken_read.jpg) | ![作り直しの確認](captures/f2ba6e2e3a38ecd0/20_read_confirm.jpg) | ![クイックセーブの上書きの確認](captures/f2ba6e2e3a38ecd0/21_quick_confirm.jpg) |

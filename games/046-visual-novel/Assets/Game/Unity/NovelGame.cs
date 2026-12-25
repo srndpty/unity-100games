@@ -1,10 +1,13 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Core.Runtime;
+using Game.Core.Save;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -12,6 +15,30 @@ using UnityEngine.UIElements;
 
 namespace Game.Unity
 {
+    /// <summary>クイックセーブと既読の記録の保存先の組。隔離するかは、必ず両方まとめて決める。</summary>
+    public sealed class NovelStores
+    {
+        public NovelStores(ISaveStore quick, ISaveStore read)
+        {
+            Quick = quick ?? throw new ArgumentNullException(nameof(quick));
+            Read = read ?? throw new ArgumentNullException(nameof(read));
+        }
+
+        public ISaveStore Quick { get; }
+
+        public ISaveStore Read { get; }
+
+        /// <summary>両方とも、遊ぶ人のファイルに触れない保存先か。</summary>
+        public bool Isolated => Quick is MemorySaveStore && Read is MemorySaveStore;
+
+        /// <summary>隔離するならメモリ、しないなら遊ぶ人のファイル。</summary>
+        public static NovelStores Create(bool isolated) => isolated
+            ? new NovelStores(new MemorySaveStore(), new MemorySaveStore())
+            : new NovelStores(
+                new FileSaveStore(Path.Combine(Application.persistentDataPath, NovelGame.QuickFileName), NovelSaveCodec.MaxQuickFileBytes),
+                new FileSaveStore(Path.Combine(Application.persistentDataPath, NovelGame.ReadFileName), NovelSaveCodec.MaxReadFileBytes));
+    }
+
     /// <summary>
     /// シーンの進行役。シナリオをコンパイルして <see cref="NovelFlow"/> を作り、物理キーごとの入力とマウスの押下を
     /// <see cref="Intent"/> にして渡す。Stage・HUD・効果音はその Tick の Flow の状態を写すだけ。
@@ -21,7 +48,7 @@ namespace Game.Unity
         public const string QuickFileName = "lantern_quick.txt";
         public const string ReadFileName = "lantern_read.txt";
 
-        private static (ISaveStore Quick, ISaveStore Read)? _storeOverride;
+        private static NovelStores? _storeOverride;
 
         [SerializeField] private NovelSettings? _settings;
         [SerializeField] private TextAsset? _scenario;
@@ -60,9 +87,20 @@ namespace Game.Unity
 
         public ISaveStore ReadStore { get; private set; } = null!;
 
-        /// <summary>PlayMode テスト用：シーンを読み直しても同じ保存領域を使う。</summary>
+        /// <summary>Awake が最初に読んだ保存先（撮影の隔離の確認）。</summary>
+        public NovelStores FirstStores { get; private set; } = null!;
+
+        /// <summary>PlayMode テスト用：シーンを読み直しても同じ保存領域を使う。両方とも null で解除し、片方だけの差し替えは断る。</summary>
         public static void SetStoresForTests(ISaveStore? quick, ISaveStore? read) =>
-            _storeOverride = quick == null || read == null ? null : (quick, read);
+            _storeOverride = quick == null && read == null ? null : new NovelStores(quick!, read!);
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides()
+        {
+            SetStoresForTests(null, null);
+            QuitHandler = Application.Quit;
+        }
 
         /// <summary>保存領域を差し替えて Flow を作り直す（撮影・テスト）。</summary>
         public void Reinitialize(ISaveStore quick, ISaveStore read)
@@ -95,8 +133,9 @@ namespace Game.Unity
             var stageError = _stage.Mismatch();
             if (stageError != null) { throw new InvalidOperationException("Stage がシナリオの素材と合いません：" + stageError); }
 
-            QuickStore = _storeOverride?.Quick ?? FileSaveStore.CreateDefault(QuickFileName);
-            ReadStore = _storeOverride?.Read ?? FileSaveStore.CreateDefault(ReadFileName);
+            FirstStores = SaveIsolation.Choose(_storeOverride, NovelStores.Create);
+            QuickStore = FirstStores.Quick;
+            ReadStore = FirstStores.Read;
             Flow = new NovelFlow(Script, QuickStore, ReadStore, _settings.ToFlowSettings());
 
             var source = GetComponent<AudioSource>();
@@ -194,7 +233,7 @@ namespace Game.Unity
             var screen = Flow.Screen;
             var index = screen switch
             {
-                FlowScreen.Title or FlowScreen.Paused or FlowScreen.ReadLogConfirm => _hud.MenuIndexAt(screen, p.Value),
+                FlowScreen.Title or FlowScreen.Paused or FlowScreen.ReadLogConfirm or FlowScreen.QuickOverwriteConfirm => _hud.MenuIndexAt(screen, p.Value),
                 FlowScreen.Reading when Flow.IsChoice => _hud.OptionIndexAt(p.Value),
                 _ => -1,
             };

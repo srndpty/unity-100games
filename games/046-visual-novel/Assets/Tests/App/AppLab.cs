@@ -4,6 +4,7 @@ using Game.Core;
 using Game.Core.Runtime;
 using Game.Core.Script;
 using NUnit.Framework;
+using SaveText;
 
 namespace Game.App.Tests
 {

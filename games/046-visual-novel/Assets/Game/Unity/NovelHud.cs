@@ -188,6 +188,8 @@ namespace Game.Unity
             _notice.style.position = Position.Absolute;
             _notice.style.top = 80;
             _notice.style.alignSelf = Align.Center;
+            _notice.style.maxWidth = Length.Percent(90);
+            _notice.style.whiteSpace = WhiteSpace.Normal;
             _notice.style.backgroundColor = WindowBg;
             _notice.style.paddingLeft = 24;
             _notice.style.paddingRight = 24;
@@ -253,11 +255,12 @@ namespace Game.Unity
             if (flow == null) { throw new ArgumentNullException(nameof(flow)); }
             var screen = flow.Screen;
             var remake = screen == FlowScreen.ReadLogConfirm;
+            var overwrite = screen == FlowScreen.QuickOverwriteConfirm;
             Show(_title, screen == FlowScreen.Title);
             Show(_howTo, screen == FlowScreen.HowTo);
-            Show(_pause, screen == FlowScreen.Paused || remake);
+            Show(_pause, screen == FlowScreen.Paused || remake || overwrite);
             Show(_result, screen == FlowScreen.Result);
-            var reading = screen is FlowScreen.Reading or FlowScreen.Paused;
+            var reading = screen is FlowScreen.Reading or FlowScreen.Paused or FlowScreen.QuickOverwriteConfirm;
             var hidden = flow.WindowHidden;
             Show(_window, reading && !hidden && !flow.IsChoice);
             Show(_choices, reading && !hidden && flow.IsChoice);
@@ -283,13 +286,13 @@ namespace Game.Unity
                 _titleEndings.text = $"たどり着いた結末　{flow.EndingsReached} / {flow.Endings.Count}";
             }
 
-            if (screen == FlowScreen.Paused || remake)
+            if (screen == FlowScreen.Paused || remake || overwrite)
             {
-                // 一時停止と、既読の記録をつくりなおす確認は、同じ 2 項目の窓を使う。
-                _pauseBox.style.width = remake ? 900 : 480;
-                _pauseTitle.text = remake ? "既読の記録をつくりなおしますか？" : "一時停止";
-                _pauseBody.text = remake ? $"読めない記録（{flow.ReadLogFailure}）を捨てて、この起動で読んだ分から新しくつくります。元の記録は戻せません。" : "";
-                Show(_pauseBody, remake);
+                // 一時停止と、既読の記録・クイックセーブの確認は、同じ 2 項目の窓を使う。
+                _pauseBox.style.width = remake || overwrite ? 900 : 480;
+                _pauseTitle.text = remake ? "既読の記録をつくりなおしますか？" : overwrite ? "クイックセーブを上書きしますか？" : "一時停止";
+                _pauseBody.text = remake ? $"読めない記録（{flow.ReadLogFailure}）を捨てて、この起動で読んだ分から新しくつくります。元の記録は戻せません。" : overwrite ? flow.OverwriteMessage : "";
+                Show(_pauseBody, remake || overwrite);
                 for (int i = 0; i < _pauseRows.Length; i++) { _pauseRows[i].Set(flow.MenuItems[i].Label, flow.MenuCursor == i, true); }
             }
 
@@ -333,7 +336,7 @@ namespace Game.Unity
         /// <summary>パネルの座標にあるメニュー（タイトル・一時停止・確認）の項目の番号。なければ -1。</summary>
         public int MenuIndexAt(FlowScreen screen, Vector2 panelPosition)
         {
-            var rows = screen == FlowScreen.Title ? _titleRows : screen is FlowScreen.Paused or FlowScreen.ReadLogConfirm ? _pauseRows : Array.Empty<Row>();
+            var rows = screen == FlowScreen.Title ? _titleRows : screen is FlowScreen.Paused or FlowScreen.ReadLogConfirm or FlowScreen.QuickOverwriteConfirm ? _pauseRows : Array.Empty<Row>();
             for (int i = 0; i < rows.Length; i++)
             {
                 if (rows[i].Root.resolvedStyle.display != DisplayStyle.None && rows[i].Root.worldBound.Contains(panelPosition)) { return i; }

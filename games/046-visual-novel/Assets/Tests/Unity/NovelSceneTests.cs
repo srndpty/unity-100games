@@ -8,6 +8,7 @@ using Game.Core;
 using Game.Core.Runtime;
 using Game.Core.Save;
 using NUnit.Framework;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -366,12 +367,136 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title), "既定はやめる");
             Assert.That(File.ReadAllText(path), Is.EqualTo("壊れたデータ\n"));
 
+            Flow.StepTicks(NovelFlow.GuardTicks); // 確認を閉じた・開いた直後の連打は捨てられる
             yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
             yield return null;
+            Flow.StepTicks(NovelFlow.GuardTicks);
             yield return Click(ScreenPointIn(Hud.Q("pause-row-1")));
             yield return null;
             Assert.That(Game.Core.Save.NovelSaveCodec.TryDecodeRead(_game.Script, File.ReadAllText(path), out _, out _), Is.True);
             Assert.That(Visible("title-row-4"), Is.False);
+        }
+
+        // ---- クイックセーブの保護（一時フォルダの実ファイルとキー・マウス入力） ----
+
+        [UnityTest]
+        public IEnumerator LockedQuickSave_IsOverwrittenOnlyByChoosingYes()
+        {
+            var path = Path.Combine(_dir, "quick.txt");
+            yield return Press(Key.Enter);
+            yield return ToChoice();
+            yield return Press(Key.F5);
+            var before = File.ReadAllText(path);
+            using (Lock("quick.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                Assert.That(Flow.TitleItems[NovelFlow.TitleContinue].Enabled, Is.False);
+                yield return Press(Key.Enter);
+                yield return Press(Key.F5);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Reading));
+                Assert.That(Flow.Notice, Does.StartWith("クイックセーブできませんでした"));
+            }
+
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            yield return Press(Key.Space);
+            var story = Flow.StoryHash;
+            yield return Press(Key.F5);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.QuickOverwriteConfirm));
+            Assert.That(Hud.Q<Label>("pause-title").text, Is.EqualTo("クイックセーブを上書きしますか？"));
+            Assert.That(Hud.Q<Label>("pause-body").text, Is.EqualTo(Flow.OverwriteMessage));
+            Assert.That(Visible("window"), Is.True, "後ろの文は消えない");
+            AssertInside("pause-body", "pause-menu");
+            AssertInside("pause-row-1", "pause-menu");
+
+            // 開いた直後のクリックは「上書きする」の上でも効かない。Enter は既定の「やめる」
+            var yes = ScreenPointIn(Hud.Q("pause-row-1"));
+            yield return Click(yes);
+            Assert.That((Flow.Screen, File.ReadAllText(path)), Is.EqualTo((FlowScreen.QuickOverwriteConfirm, before)));
+            yield return Press(Key.Enter);
+            Assert.That((Flow.Screen, Flow.StoryHash, File.ReadAllText(path)), Is.EqualTo((FlowScreen.Reading, story, before)));
+            yield return Click(yes);
+            Assert.That(Flow.StoryHash, Is.EqualTo(story), "同じ場所の続けてのクリックで送らない");
+
+            Flow.StepTicks(NovelFlow.GuardTicks);
+            yield return Press(Key.F5);
+            Flow.StepTicks(NovelFlow.GuardTicks);
+            _game.Render();
+            yield return null;
+            yield return Click(ScreenPointIn(Hud.Q("pause-row-1")));
+            Assert.That((Flow.Screen, Flow.StoryHash, Flow.Notice), Is.EqualTo((FlowScreen.Reading, story, "クイックセーブしました")));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(NovelSaveCodec.EncodeQuick(Flow.Runner!)));
+            Assert.That(Visible("pause"), Is.False);
+        }
+
+        /// <summary>1 行に収まらない理由でも、案内・確認・タイトルの項目が画面の中に残る。</summary>
+        [UnityTest]
+        public IEnumerator LongReasonsStayOnTheScreen()
+        {
+            var reason = string.Concat(System.Linq.Enumerable.Repeat("とても長い失敗の理由", 30));
+            var quick = new MemorySaveStore { Content = "壊れたデータ\n", ReadFailure = reason };
+            var read = new MemorySaveStore { Content = "壊れたデータ\n", ReadFailure = reason };
+            NovelGame.SetStoresForTests(quick, read);
+            yield return LoadScene();
+            yield return null;
+            AssertOnScreen("title-row-3");
+            AssertOnScreen("title-detail");
+            AssertOnScreen("title-endings");
+            AssertOnScreen("notice");
+
+            yield return Press(Key.Enter);
+            yield return Next();
+            yield return Press(Key.F5);
+            Flow.SaveReadLog();
+            _game.Render();
+            yield return null;
+            yield return null;
+            Assert.That(Flow.Notice.Split('\n').Length, Is.EqualTo(2), "2 つの保存先の案内を並べる");
+            AssertOnScreen("notice");
+            Assert.That(Hud.Q("notice").worldBound.yMax, Is.LessThan(Hud.Q("window").worldBound.yMin), "本文に重ならない");
+
+            // 理由の長い「つくりなおし」の確認
+            quick.ReadFailure = null;
+            yield return Press(Key.F5);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.QuickOverwriteConfirm));
+            AssertInside("pause-body", "pause-menu");
+            AssertInside("pause-row-1", "pause-menu");
+            AssertOnScreen("pause-menu");
+        }
+
+        private void AssertOnScreen(string name)
+        {
+            var e = Hud.Q(name);
+            var all = Hud.panel.visualTree.worldBound;
+            Assert.That(e.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), name);
+            Assert.That(e.worldBound.height, Is.GreaterThan(10f), name);
+            Assert.That(e.worldBound.xMin >= all.xMin && e.worldBound.xMax <= all.xMax && e.worldBound.yMin >= all.yMin && e.worldBound.yMax <= all.yMax, Is.True, $"{name}：{e.worldBound}");
+        }
+
+        /// <summary>最初の読み込みから 2 つとも隔離されている。本物のセーブには触れず、選んだ保存先の種類だけを見る。</summary>
+        [UnityTest]
+        public IEnumerator BothFirstReadsUseIsolatedStores()
+        {
+            Assert.That((_game.FirstStores.Quick, _game.FirstStores.Read), Is.EqualTo(((ISaveStore)_quick, (ISaveStore)_read)));
+            if (Application.isBatchMode)
+            {
+                NovelGame.SetStoresForTests(null, null);
+                yield return LoadScene();
+                Assert.That(_game.FirstStores.Quick, Is.TypeOf<MemorySaveStore>());
+                Assert.That(_game.FirstStores.Read, Is.TypeOf<MemorySaveStore>());
+            }
+
+            var memory = new MemorySaveStore();
+            Assert.That(NovelStores.Create(isolated: true).Isolated, Is.True);
+            var real = NovelStores.Create(isolated: false);
+            Assert.That(real.Quick, Is.TypeOf<FileSaveStore>());
+            Assert.That(real.Read, Is.TypeOf<FileSaveStore>());
+            Assert.That(new NovelStores(memory, _read).Isolated, Is.False, "片方だけの隔離");
+            Assert.That(new NovelStores(_quick, memory).Isolated, Is.False, "片方だけの隔離");
+            Assert.Throws<ArgumentNullException>(() => NovelGame.SetStoresForTests(memory, null));
+            Assert.Throws<ArgumentNullException>(() => NovelGame.SetStoresForTests(null, memory));
+            yield return null;
         }
 
         [UnityTest]

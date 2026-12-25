@@ -1,6 +1,7 @@
 using System;
 using Game.Core.Save;
 using NUnit.Framework;
+using SaveText;
 
 namespace Game.App.Tests
 {
@@ -42,8 +43,10 @@ namespace Game.App.Tests
             Assert.That(f.Screen, Is.EqualTo(FlowScreen.Title));
         }
 
+        /// <summary>確認を開いた・閉じた直後の連打と見なされない間を置いて、クリックする。</summary>
         private static void ClickNow(NovelFlow f, int index)
         {
+            f.StepTicks(NovelFlow.GuardTicks);
             f.Click(index);
             f.FlushIntents();
         }
