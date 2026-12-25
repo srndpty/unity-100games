@@ -138,6 +138,27 @@ namespace Game.App.Tests
             Assert.That(File.ReadAllText(SavePath), Is.EqualTo(old));
             SaveSteps.Ask(f);
             Assert.That(File.ReadAllText(SavePath), Is.EqualTo(old));
+            SaveSteps.Agree(f);
+            Assert.That(File.ReadAllText(SavePath), Is.EqualTo(SaveSteps.Text(f.World!)));
+            Assert.That(Directory.GetFiles(_dir).Length, Is.EqualTo(1), "一時ファイルを残さない");
+        }
+
+        /// <summary>読めるが置き換えられない間は、確かめても書けない。許可は使い切り、次も確かめる。</summary>
+        [Test]
+        public void ReadableButUnreplaceableFile_IsKept_AndAskedAgain()
+        {
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) { Assert.Ignore("開いているファイルも置き換えられる OS"); }
+            var old = SaveSteps.Adventure(7);
+            File.WriteAllText(SavePath, old);
+            QuestFlow f;
+            using (new FileStream(SavePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                f = Open();
+                SaveSteps.Start(f, TitleOptionKind.NewGame);
+                SaveSteps.ToChurch(f);
+            }
+
+            SaveSteps.Ask(f);
             using (new FileStream(SavePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 SaveSteps.Agree(f);
@@ -145,10 +166,10 @@ namespace Game.App.Tests
             }
 
             Assert.That(File.ReadAllText(SavePath), Is.EqualTo(old));
+            Assert.That(Directory.GetFiles(_dir).Length, Is.EqualTo(1), "失敗した一時ファイルを残さない");
             SaveSteps.Ask(f);
             SaveSteps.Agree(f);
             Assert.That(File.ReadAllText(SavePath), Is.EqualTo(SaveSteps.Text(f.World!)));
-            Assert.That(Directory.GetFiles(_dir).Length, Is.EqualTo(1), "一時ファイルを残さない");
         }
     }
 }
