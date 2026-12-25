@@ -896,10 +896,12 @@ namespace Game.App
         /// <summary>確かめずにセーブを書く。書けたら true。書けなければ理由を出して false（呼び出し側は今の状態を捨てない）。</summary>
         private bool WriteSave(FarmState s, string what)
         {
+            // 片付け・書き込みのどちらの例外で抜けても「保存できた」と見せないよう、何より先に印を立てる
+            SaveProblem = $"{what}を終えられませんでした";
+
             // 消せずに残した前の試合のセーブが、読めなかった間に「別のセーブ」扱いになっていれば、先に片付ける
             if (_save.IsProtected) { RemoveStale(); }
             var content = FarmSaveCodec.Encode(s);
-            SaveProblem = $"{what}を終えられませんでした"; // 例外で抜けたときに「保存できた」と見せない
             var result = _save.Write(content, out var ownership);
             if (ownership != null)
             {
