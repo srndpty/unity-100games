@@ -180,6 +180,7 @@ namespace Game.Unity
                 FlowScreen.Result => "全ミッション達成　／　軌道投入時の記録",
                 FlowScreen.OverwriteConfirm => "上書きの確認",
                 FlowScreen.DiscardConfirm => "保存しない確認",
+                FlowScreen.NewGameConfirm => "最初から始める確認",
                 _ => Texts.Subtitle,
             };
             _body.text = flow.Screen switch
@@ -188,7 +189,7 @@ namespace Game.Unity
                 FlowScreen.Result => $"合計飛行時間 {Texts.FlightTime(flow.TotalFlightTicks)}（リトライを含む）",
                 FlowScreen.Paused when flow.UnsavedRecords > 0 => "一時停止中\n" + Texts.UnsavedRecords(flow.UnsavedRecords),
                 FlowScreen.Paused => "一時停止中",
-                FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm => flow.ConfirmMessage,
+                FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm => flow.ConfirmMessage,
                 _ => string.Empty,
             };
 
@@ -207,7 +208,7 @@ namespace Game.Unity
             var items = flow.CurrentItems;
 
             // 確認は横に並べて「やめる」を中央に置く。縦に並ぶ画面で押した所を続けて押しても、上書き・破棄に当たらない
-            var confirm = flow.Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm;
+            var confirm = flow.Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm;
             _items.EnableInClassList("confirm", confirm);
             _menuGuide.text = confirm ? Texts.ConfirmGuide : Texts.MenuGuide;
             for (var i = 0; i < items.Length; i++)

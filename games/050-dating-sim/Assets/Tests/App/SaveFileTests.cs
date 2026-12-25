@@ -182,6 +182,7 @@ namespace Game.App.Tests
             Assert.That(File.ReadAllText(SavePath), Is.EqualTo(old));
             SaveSteps.New(f);
             Assert.That(f.MenuCursor, Is.EqualTo(SummerFlow.TitleContinue));
+            SaveSteps.WaitGuard(f);
             AppLab.Tap(f, InputButton.Confirm);
             Assert.That((f.Day, Directory.GetFiles(_dir).Length), Is.EqualTo((4, 1)));
         }

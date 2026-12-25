@@ -72,6 +72,12 @@ namespace Game.App
             _ => "別のセーブが見つかりました。",
         };
 
+        /// <summary>自動保存の保留：確かめて始めたセーブが、まだ残っている。</summary>
+        public const string HeldByTheOldSave = "自動保存を保留しました。前のセーブが残っています。Esc のメニューから保存できます。";
+
+        /// <summary>保存領域が想定外の例外を投げた。書けたかどうかは分からない。</summary>
+        public const string SaveUnfinished = "保存を終えられませんでした。もう一度保存してください。";
+
         public static string SaveFailed(string reason) => $"保存できませんでした：{Short(reason)}";
 
         /// <summary>手動の保存：読めないセーブには、確かめても書かない（読めるようになるかもしれない）。</summary>
@@ -89,6 +95,19 @@ namespace Game.App
                 ExistingSave.Vanished => $"{Short(reason)}。\n今の進行で新しく作ります。",
                 _ => $"今の進行とは別のセーブがあります。上書きすると戻せません。\n失うセーブ：{Describe(saved!)}",
             } + $"\n保存する進行：{Describe(current)}";
+
+        /// <summary>「最初から」の確認：失う物と、失う時点。</summary>
+        internal static string NewGameQuestion(SavedWorld saved) =>
+            $"今あるセーブ：{Describe(saved)}\n最初から始めると、次の達成か保存で置き換わります。\n置き換えた後は戻せません。";
+
+        /// <summary>「最初から」を確かめている間に、既存のセーブが変わった。</summary>
+        public static string NewGameStopped(ExistingSave existing, string reason) => "始めていません。" + existing switch
+        {
+            ExistingSave.Unreadable => $"既存のセーブを読めません：{Short(reason)}",
+            ExistingSave.Rejected => $"既存のセーブが壊れています：{Short(reason)}",
+            ExistingSave.Missing => "確かめたセーブが見つからなくなりました。",
+            _ => "確かめている間に、既存のセーブが変わりました。",
+        } + "\nもう一度選ぶと、今のセーブを確かめます。";
 
         /// <summary>破棄の確認：失う物。</summary>
         internal static string DiscardQuestion(int unsavedRecords, SavedWorld current) =>

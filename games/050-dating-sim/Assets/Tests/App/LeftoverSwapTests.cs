@@ -54,6 +54,7 @@ namespace Game.App.Tests
             AssertOffersB();
 
             _reads.Script(ScriptedRead.Loaded(_b));
+            SaveSteps.WaitGuard(_flow);
             AppLab.Tap(_flow, InputButton.Confirm);
             Assert.That((_flow.Screen, _flow.Day, _reads.Remaining), Is.EqualTo((FlowScreen.Playing, 4, 0)));
             AssertBUntouched();
@@ -90,6 +91,7 @@ namespace Game.App.Tests
             _store.DeleteFailure = deletable ? null : "使用中";
             var a = ScriptedRead.Loaded(_a);
             _reads.Script(a, a, deletable ? ScriptedRead.Missing : a);
+            SaveSteps.WaitGuard(_flow);
             AppLab.Tap(_flow, InputButton.Confirm);
             Assert.That((_flow.Screen, SaveSteps.CanContinue(_flow)), Is.EqualTo((FlowScreen.Title, false)));
             Assert.That((_store.Content, _store.WriteCalls), Is.EqualTo((deletable ? null : _a, _calls.Writes)));
@@ -112,6 +114,7 @@ namespace Game.App.Tests
             _reads.Script(_locked, ScriptedRead.Loaded(_b));
             AppLab.Tap(_flow, InputButton.Confirm);
             _reads.Script(_locked, _locked);
+            SaveSteps.WaitGuard(_flow);
             AppLab.Tap(_flow, InputButton.Confirm);
             Assert.That((_flow.Screen, SaveSteps.CanContinue(_flow)), Is.EqualTo((FlowScreen.Title, false)));
             Assert.That(_flow.Notice, Is.Not.EqualTo(FoundNotice));
@@ -163,6 +166,7 @@ namespace Game.App.Tests
                 store.BeforeRead = () => store.ReadFailure = null;
             };
             AppLab.Tap(f, InputButton.Confirm);
+            SaveSteps.WaitGuard(f);
             AppLab.Tap(f, InputButton.Confirm);
             Assert.That((f.Screen, f.Day), Is.EqualTo((FlowScreen.Playing, 4)));
             var deletes = store.DeleteCalls;

@@ -42,6 +42,13 @@ namespace Game.App.Tests
             private bool _leave;
             private string? _asked;
 
+            /// <summary>失うと承知で始めたが、まだ置き換えていないファイルの中身と、確かめずに置き換えてよい残り回数。</summary>
+            private string? _old;
+            private int _permits;
+
+            /// <summary>今の進行が最後に書いた中身。</summary>
+            private string? _mine;
+
             public Model(string? disk, bool readFails)
             {
                 Disk = disk;
@@ -50,6 +57,9 @@ namespace Game.App.Tests
             }
 
             private static bool IsBroken(string disk) => disk == SaveSteps.Broken || disk == SaveSteps.Broken2;
+
+            /// <summary>まだ進行がない（タイトルか、そこから開いた確認）。</summary>
+            public bool NoWorld => Screen == FlowScreen.Title || (Screen == FlowScreen.NewGameConfirm && _from == FlowScreen.Title);
 
             public void Reread() => Seen =
                 ReadFails ? Seen.Unreadable :
@@ -63,8 +73,48 @@ namespace Game.App.Tests
                 Reread();
             }
 
+            /// <summary>単一ライターの前提の外で、相手が入れ替わりうる場面か（今の進行がまだファイルを持っていない）。</summary>
+            public bool FileMayChange => Seen != Seen.Own || _old != null || Screen is FlowScreen.Title or FlowScreen.NewGameConfirm
+                || (Screen == FlowScreen.Result && !Failed);
+
+            public void RequestNew(bool replay, string content)
+            {
+                Reread();
+                if (Seen == Seen.Own && !(replay && _mine != null && Disk == _mine))
+                {
+                    (_from, _asked, Screen) = (Screen, Disk, FlowScreen.NewGameConfirm);
+                    return;
+                }
+
+                // 自分の記録からの「もう一度」は、確かめずに始まるが、置き換えてよいのは同じく 1 回だけ
+                var record = Seen == Seen.Own ? Disk : null;
+                Begin(content, 0);
+                (_old, _permits) = (record, record == null ? 0 : 1);
+            }
+
+            public void ConfirmNew(string content)
+            {
+                Screen = _from;
+                Reread();
+                if (Seen != Seen.Own || Disk != _asked) { return; }
+                Begin(content, 0);
+                (_old, _permits) = (_asked, 1);
+            }
+
+            /// <summary>前のセーブが残っていて、確かめずには書けない。読むたびに、残っている物を覚え直す。</summary>
+            private bool Held()
+            {
+                if (_old == null) { return false; }
+                var (promised, permits) = (_old, _permits);
+                _permits = 0;
+                Reread();
+                _old = Seen == Seen.Own ? Disk : null;
+                return _old != null && (permits == 0 || _old != promised);
+            }
+
             public void Begin(string content, int cleared)
             {
+                (_old, _permits, _mine) = (null, 0, null);
                 Current = Kept = content;
                 (Cleared, Unsaved, Failed) = (cleared, 0, false);
                 Screen = cleared == 3 ? FlowScreen.Result : FlowScreen.Flight;
@@ -76,6 +126,12 @@ namespace Game.App.Tests
                 Cleared++;
                 Unsaved++;
                 Screen = FlowScreen.Victory;
+                if (Held())
+                {
+                    Failed = true;
+                    return;
+                }
+
                 if (Seen != Seen.Own) { Reread(); }
                 if (Seen is Seen.Own or Seen.Missing) { Write(false); }
                 else { Failed = true; }
@@ -83,6 +139,12 @@ namespace Game.App.Tests
 
             public void Save(bool leave)
             {
+                if (Held())
+                {
+                    (_from, _leave, _asked, Screen) = (Screen, leave, Disk, FlowScreen.OverwriteConfirm);
+                    return;
+                }
+
                 if (Seen != Seen.Own) { Reread(); }
                 if (Seen == Seen.Unreadable) { Failed = true; }
                 else if (Seen is Seen.Own or Seen.Missing) { Write(leave); }
@@ -102,8 +164,14 @@ namespace Game.App.Tests
                 var before = Seen;
                 Reread();
                 Screen = _from;
-                if (Seen == before && Disk == _asked) { Write(_leave); }
-                else { Failed = true; }
+                if (Seen == before && Disk == _asked)
+                {
+                    Write(_leave);
+                    return;
+                }
+
+                if (_old != null) { _old = Seen == Seen.Own ? Disk : null; }
+                Failed = true;
             }
 
             private void Write(bool leave)
@@ -115,14 +183,52 @@ namespace Game.App.Tests
                     return;
                 }
 
-                Disk = Kept = Current;
+                Disk = Kept = _mine = Current;
+                _old = null;
                 (Seen, Unsaved, Failed) = (Seen.Own, 0, false);
                 if (leave) { ToTitle(); }
             }
         }
 
+        /// <summary>自分の記録からの「もう一度」（確かめずに始まる）。</summary>
+        private const string OwnReplay = "もう一度（自分の記録）";
+
         [Test]
         public void RandomOperationsMatchTheModel([Range(1, 24)] int seed)
+        {
+            var log = Run(seed);
+            int Count(string op) => log.FindAll(x => x == op).Count;
+            Assert.That(Count("上書きする") > 0 && Count("捨てる") > 0 && Count("達成") > 5, Is.True,
+                $"シード {seed} が通っていない場面：{Count("上書きする")}・{Count("捨てる")}・{Count("達成")}");
+        }
+
+        /// <summary>固定シードの範囲で、確認の答え・やめる・再プレイのどれも通っている（照合が空回りしていない）。</summary>
+        [Test]
+        public void FixedSeedsCoverTheNewGameQuestion()
+        {
+            var log = new List<string>();
+            for (var seed = 1; seed <= 30; seed++) { log.AddRange(Run(seed)); }
+            int Count(string op) => log.FindAll(x => x.StartsWith(op, StringComparison.Ordinal)).Count;
+            TestContext.WriteLine($"確かめる {Count("始めると確かめる")}・やめる {Count("始めるのをやめる")}・もう一度 {Count("もう一度")}・うち自分の記録 {Count(OwnReplay)}");
+            Assert.That(Count("始めると確かめる") > 30 && Count("始めるのをやめる") > 10 && Count("もう一度") > 10 && Count(OwnReplay) > 5, Is.True);
+        }
+
+        [Test]
+        [Explicit("多くのシードで照合する")]
+        public void ManySeedsMatchTheModel([Values(1000, 1500, 2000, 2500)] int from)
+        {
+            var total = new Dictionary<string, int>();
+            for (var seed = from; seed < from + 500; seed++)
+            {
+                foreach (var op in Run(seed)) { total[op] = total.TryGetValue(op, out var n) ? n + 1 : 1; }
+            }
+
+            foreach (var pair in total) { TestContext.WriteLine($"{pair.Key} {pair.Value}"); }
+            Assert.That(total["始めると確かめる"] > 500 && total["始めるのをやめる"] > 100 && total["もう一度"] > 100 && total[OwnReplay] > 100
+                && total["上書きする"] > 500 && total["捨てる"] > 500 && total["達成"] > 5000, Is.True);
+        }
+
+        private static List<string> Run(int seed)
         {
             var a = SaveSteps.Cleared(1);
             var other = SaveSteps.Cleared(2);
@@ -141,7 +247,7 @@ namespace Game.App.Tests
                 Assert.That((store.Memory.Content, store.WriteCalls, store.DeleteCalls), Is.EqualTo((model.Disk, model.Writes, 0)), trace);
                 Assert.That(flow.FoundSave, Is.EqualTo(model.Seen == Seen.Found), trace);
                 Assert.That((flow.UnsavedRecords, flow.SaveFailed), Is.EqualTo((model.Unsaved, model.Failed)), trace);
-                if (model.Screen == FlowScreen.Title)
+                if (model.NoWorld)
                 {
                     Assert.That(flow.HasSave, Is.EqualTo(model.Seen is Seen.Own or Seen.Found), trace);
                 }
@@ -152,8 +258,7 @@ namespace Game.App.Tests
                 }
             }
 
-            int Count(string op) => log.FindAll(x => x == op).Count;
-            Assert.That(Count("上書きする") > 0 && Count("捨てる") > 0 && Count("達成") > 5, Is.True, string.Join(" → ", log));
+            return log;
         }
 
         /// <summary>今の進行がどう保存されるべきかを、公開している状態だけから組み立てる。</summary>
@@ -208,7 +313,7 @@ namespace Game.App.Tests
             }
 
             // 確認の間の入れ替わりは、画面にいる時間が短いので多めに起こす
-            if ((outside == 2 || (outside < 6 && model.Screen == FlowScreen.OverwriteConfirm)) && model.Seen != Seen.Own)
+            if ((outside == 2 || (outside < 6 && model.Screen is FlowScreen.OverwriteConfirm or FlowScreen.NewGameConfirm)) && model.FileMayChange)
             {
                 var kind = random.Next(5);
                 store.Content = model.Disk = new[] { null, a, other, SaveSteps.Broken, SaveSteps.Broken2 }[kind];
@@ -221,8 +326,8 @@ namespace Game.App.Tests
                     switch (random.Next(3))
                     {
                         case 0:
-                            SaveSteps.StartNew(flow);
-                            model.Begin(Content(flow), 0);
+                            SaveSteps.Pick(flow, Texts.NewGame);
+                            model.RequestNew(false, Content(flow));
                             return "最初から";
                         case 1 when model.Seen != Seen.Missing:
                             var asked = model.Seen is Seen.Own or Seen.Found;
@@ -314,13 +419,25 @@ namespace Game.App.Tests
                     if (random.Next(2) == 0)
                     {
                         SaveSteps.Pick(flow, "もう一度");
-                        model.Begin(Content(flow), 0);
-                        return "もう一度";
+                        model.RequestNew(true, Content(flow));
+                        return model.Screen == FlowScreen.Flight && model.Seen == Seen.Own ? OwnReplay : "もう一度";
                     }
 
                     SaveSteps.Pick(flow, "タイトルへ");
                     model.ToTitle();
                     return "タイトルへ";
+                case FlowScreen.NewGameConfirm:
+                    if (random.Next(3) == 0)
+                    {
+                        if (random.Next(2) == 0) { SaveSteps.No(flow); }
+                        else { SaveSteps.Tap(flow, FlowKey.Back); }
+                        model.Cancel();
+                        return "始めるのをやめる";
+                    }
+
+                    SaveSteps.Yes(flow);
+                    model.ConfirmNew(Content(flow));
+                    return "始めると確かめる";
                 default:
                     var overwrite = model.Screen == FlowScreen.OverwriteConfirm;
                     if (random.Next(3) == 0)

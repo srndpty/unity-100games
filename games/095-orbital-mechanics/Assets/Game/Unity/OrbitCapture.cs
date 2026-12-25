@@ -85,6 +85,7 @@ namespace Game.Unity
             await ShootProtectedSaveAsync(capture, game, cleared.Content);
             await ShootFailedSaveAsync(capture, game);
             await ShootRereadAsync(capture, game, cleared.Content);
+            await ShootNewGameAsync(capture, game, cleared.Content);
         }
 
         /// <summary>読めないセーブがあるまま始め、達成した後に読めるようになる。</summary>
@@ -147,6 +148,18 @@ namespace Game.Unity
             Tap(game, FlowKey.Confirm);
             Require(game.Flow.Screen == FlowScreen.Title && game.Flow.FoundSave, "読み直しで始まった");
             await ShootAsync(capture, game, "21-reread", "タイトル：読み直せた");
+        }
+
+        /// <summary>読めているセーブがあるときの「最初から」。</summary>
+        private static async Awaitable ShootNewGameAsync(CaptureContext capture, OrbitGame game, string existing)
+        {
+            var store = new MemorySaveStore { Content = existing };
+            game.ReinitializeForCaptureOrTests(store);
+            await ShootAsync(capture, game, "22-known-save", "タイトル：読めているセーブ");
+            Tap(game, FlowKey.Down);
+            Tap(game, FlowKey.Confirm);
+            Require(game.Flow.Screen == FlowScreen.NewGameConfirm && store.Content == existing, "最初からの確認が開かない");
+            await ShootAsync(capture, game, "23-new-game-confirm", "最初から始める確認");
         }
 
         private static async Awaitable FlyAsync(Pilot pilot, Func<bool> until)

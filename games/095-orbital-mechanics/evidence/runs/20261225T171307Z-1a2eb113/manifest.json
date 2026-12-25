@@ -2,13 +2,17 @@
     "Product": "Orbit",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "e0a7117955484c92bc691329f3323e1a",
+    "BuildGuid": "7c24ecab8c98416aac89b0ac2ce83ccd",
     "Seed": 1,
-    "CapturedAtUtc": "2026-12-22T18:27:53.2625921Z",
+    "CapturedAtUtc": "2026-12-25T17:13:05.5844687Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "tickRate",
@@ -133,6 +137,16 @@
             "File": "21-reread.jpg",
             "Sha256": "6be41766bcc3e798b6b90a968ef365a7667709795fa9889dc5ed75fb481b66b4",
             "Note": "タイトル：読み直せた（Tick 1）"
+        },
+        {
+            "File": "22-known-save.jpg",
+            "Sha256": "e92fdabdbde70b0010b6fe2a05a8423794a0ac4bcc2a14967c989c95120a8852",
+            "Note": "タイトル：読めているセーブ（Tick 0）"
+        },
+        {
+            "File": "23-new-game-confirm.jpg",
+            "Sha256": "64755577130056bf6e58cf4944c38b3ef0bc1a8651d50555dcba693efde2ebfa",
+            "Note": "最初から始める確認（Tick 2）"
         }
     ]
 }

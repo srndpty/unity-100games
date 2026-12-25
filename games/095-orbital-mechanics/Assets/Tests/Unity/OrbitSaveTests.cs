@@ -319,6 +319,121 @@ namespace Game.Unity.Tests
             Assert.That((flow.Screen, store.Content), Is.EqualTo((FlowScreen.Title, default(string))));
         }
 
+        /// <summary>
+        /// 読めているセーブは、実際のキーの長押し・連打では失わず、確かめて始めても最初の保存まで残る（一時フォルダの実ファイル）。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator KnownFileIsKeptUntilTheFirstSaveAfterAYes()
+        {
+            File.WriteAllText(SavePath, ClearedSave());
+            var before = File.ReadAllBytes(SavePath);
+            OrbitGame.SetStoreForTests(new FileSaveStore(SavePath, SaveCodec.MaxFileBytes));
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<OrbitGame>();
+            var flow = game.Flow;
+            Assert.That((flow.CurrentItems[flow.Cursor], Buttons(game)[1].text.Contains(Texts.NewGame, StringComparison.Ordinal)), Is.EqualTo((Texts.Continue, true)));
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            keyboard.Hold(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.NewGameConfirm);
+            for (var i = 0; i < 20; i++)
+            {
+                yield return null;
+            }
+
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.NewGameConfirm, 0)), "押したままでは答えない");
+            Assert.That(Text(game, "menu-guide"), Is.EqualTo(Texts.ConfirmGuide));
+            keyboard.Hold();
+            yield return null;
+            for (var i = 0; i < 6; i++)
+            {
+                var tick = flow.Tick;
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => flow.Tick > tick + 1);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm).Or.EqualTo(FlowScreen.Title), "連打では始まらない");
+            }
+
+            if (flow.Screen == FlowScreen.Title)
+            {
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => flow.Screen == FlowScreen.NewGameConfirm);
+            }
+
+            yield return keyboard.Tap(Key.RightArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Flight);
+            Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(before), "始めただけでは書かない");
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Notice == "保存しました。");
+            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Paused, false)));
+            Assert.That(File.ReadAllBytes(SavePath), Is.Not.EqualTo(before));
+        }
+
+        /// <summary>タイトル・結果のどちらから開いても、確認の項目は開いた所と重ならず、同じ所のクリックを続けても始まらない。</summary>
+        [UnityTest]
+        public IEnumerator RepeatedClicksNeverStartOverAKnownSave([Values(false, true)] bool fromResult)
+        {
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<OrbitGame>();
+            var content = ClearedSave();
+            var store = new MemorySaveStore { Content = content };
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            if (fromResult) { Tap(game, FlowKey.Confirm); }
+            var from = fromResult ? FlowScreen.Result : FlowScreen.Title;
+            Assert.That(flow.Screen, Is.EqualTo(from));
+            yield return Settle(game);
+            yield return Live(game);
+            var item = Array.IndexOf(flow.CurrentItems, fromResult ? "もう一度" : Texts.NewGame);
+            var opener = Rect(game, item);
+            Click(game, item);
+            yield return WaitFor(() => flow.Screen == FlowScreen.NewGameConfirm);
+            yield return null;
+            yield return null;
+            var yes = Rect(game, 1);
+            Assert.That(yes.width > 100 && yes.height > 20, Is.True, yes.ToString());
+            Assert.That(yes.Overlaps(opener), Is.False, $"{opener} と {yes}");
+            Assert.That(yes.xMax, Is.LessThanOrEqualTo(game.Hud.Items.parent.worldBound.xMax));
+            Assert.That(Text(game, "body").Contains("全ミッション達成", StringComparison.Ordinal), Is.True);
+            AssertOnScreen(game);
+            for (var i = 0; i < 8; i++)
+            {
+                ClickAt(game, opener.center);
+                yield return null;
+                yield return null;
+                Assert.That(flow.Screen, Is.EqualTo(from).Or.EqualTo(FlowScreen.NewGameConfirm));
+            }
+
+            Assert.That(store.Content, Is.EqualTo(content));
+            if (flow.Screen == from)
+            {
+                Click(game, Array.IndexOf(flow.CurrentItems, fromResult ? "もう一度" : Texts.NewGame));
+                yield return WaitFor(() => flow.Screen == FlowScreen.NewGameConfirm);
+                yield return null;
+            }
+
+            // 確かめている間に読めなくなった：長い理由でも画面に収まり、決めた所を続けて押しても始まらない
+            store.ReadFailure = new string('長', 400);
+            Click(game, 1);
+            yield return WaitFor(() => flow.Screen == from);
+            yield return null;
+            yield return null;
+            AssertOnScreen(game);
+            Assert.That(Text(game, "menu-notice").StartsWith("始めていません。", StringComparison.Ordinal), Is.True);
+            store.ReadFailure = null;
+            ClickAt(game, yes.center);
+            yield return null;
+            yield return null;
+            Assert.That((flow.Screen == FlowScreen.Flight, store.Content), Is.EqualTo((false, content)));
+        }
+
         private static string ClearedSave()
         {
             var store = new MemorySaveStore();

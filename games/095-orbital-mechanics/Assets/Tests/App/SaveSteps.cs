@@ -57,6 +57,15 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Flight));
         }
 
+        /// <summary>読めているセーブがあるときの「最初から」「もう一度」。失うと確かめてから始める。</summary>
+        public static void StartOver(OrbitFlow flow, string item = Texts.NewGame)
+        {
+            Pick(flow, item);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            Yes(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Flight));
+        }
+
         /// <summary>飛行中なら一時停止を開いて項目を選ぶ。</summary>
         public static void Pause(OrbitFlow flow, int item)
         {
@@ -89,7 +98,7 @@ namespace Game.App.Tests
 
         public static void AssertAsking(OrbitFlow flow)
         {
-            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm).Or.EqualTo(FlowScreen.DiscardConfirm));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm).Or.EqualTo(FlowScreen.DiscardConfirm).Or.EqualTo(FlowScreen.NewGameConfirm));
             Assert.That(flow.Cursor, Is.Zero, "最初に選ばれているのは「やめる」");
         }
 
