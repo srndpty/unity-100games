@@ -56,11 +56,16 @@ namespace Game.App.Tests
             {
                 File.WriteAllText(_path, raw);
                 var before = File.ReadAllBytes(_path);
-                var lab = new SaveLab(Store());
+                var store = new ProbeStore(Store());
+                var lab = new SaveLab(store);
                 Assert.That(lab.Reset(), Is.True);
                 Assert.That(File.ReadAllBytes(_path), Is.EqualTo(before), "確認を開いただけでは消さない");
                 lab.Wait();
-                using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read)) { Assert.That(lab.Replace(), Is.False, "置き換えられない間は失敗"); }
+                // 開いたままのファイルを置き換えられるかは OS で違うので、保存先を包んで書き込みだけを失敗させる
+                store.WriteFailure = "容量が足りません";
+                Assert.That(lab.Replace(), Is.False, "置き換えられない間は失敗");
+                Assert.That(store.WriteCalls, Is.EqualTo(1));
+                store.WriteFailure = null;
                 Assert.That(File.ReadAllBytes(_path), Is.EqualTo(before));
                 Assert.That(lab.Protected, Is.True);
                 Assert.That(lab.Reset(), Is.True);
