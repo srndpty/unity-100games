@@ -7,6 +7,7 @@ using Game.Core;
 using IntGeometry;
 using NUnit.Framework;
 using SaveText;
+using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -662,6 +663,32 @@ namespace Game.Unity.Tests
             Debug.Log($"[MadoriPerf] 家具 {B.House.Pieces.Count}・床 {View.Floors.Count}・辺 {View.Edges.Count}・印 {View.Marks.Count}：プレビュー p95 {p95:0.000} ms、描き直し（見積もり・Stage・HUD）p95 {f95:0.000} ms（{frame.Count} 回）");
             Assert.That(p95, Is.LessThan(4.0), "プレビューの見積もり");
             Assert.That(f95, Is.LessThan(8.0), "1 フレームの描き直し");
+        }
+
+        /// <summary>F21：タイトルへ戻る途中の読み込みが例外でも、画面はタイトルになり、描画は止まらず、また始められる。</summary>
+        [UnityTest]
+        public IEnumerator ReadExceptionOnTheWayToTheTitle_LeavesAUsableTitle([Values] bool save)
+        {
+            var store = new ProbeStore();
+            MadoriGame.SetOverridesForTests(_settings, store);
+            yield return LoadScene();
+            yield return StartBrief(0);
+            if (save) { yield return PaintFloor(new Vec2i(2, 2), new Vec2i(5, 4)); }
+            yield return Press(Key.Escape);
+            if (save) { store.AfterWrite = () => store.ReadThrows = true; }
+            else { store.ReadThrows = true; }
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("NotSupportedException"));
+            yield return ClickPanel(() => Hud.MenuRowBounds(FlowScreen.Paused, save ? BuildFlow.PauseSaveAndTitle : BuildFlow.PauseTitle));
+            yield return Frames(3);
+            Assert.That((Flow.Screen, Flow.Builder == null, store.SuccessfulWrites), Is.EqualTo((FlowScreen.Title, true, save ? 1 : 0)));
+            Assert.That(Visible("title") && !Visible("pause"), Is.True);
+
+            (store.AfterWrite, store.ReadThrows) = (null, false);
+            yield return StartBrief(1);
+            yield return PaintFloor(new Vec2i(2, 2), new Vec2i(5, 4));
+            yield return Frames(1);
+            Assert.That(B.BriefIndex, Is.EqualTo(1));
+            AssertStageMatches(B);
         }
     }
 }

@@ -113,7 +113,7 @@ namespace Game.App
         private readonly List<Exception> _storeErrors = new();
         private readonly int _eventDurationTicks;
         private readonly uint[] _heldKeyMasks = new uint[8];
-        private readonly List<(Intent Intent, int Version)> _pendingIntents = new(16);
+        private readonly List<(Intent Intent, (int Menu, int Screen) Epoch)> _pendingIntents = new(16);
         private readonly KeyRepeatTracker _menuRepeat = new(initialDelayTicks: 16, intervalTicks: 6);
 
         private TitleOptionKind[] _titleOptions = Array.Empty<TitleOptionKind>();
@@ -132,8 +132,17 @@ namespace Game.App
         private long _totalTicks;
         private long _guardUntil;
 
-        /// <summary><see cref="Guard"/> のたびに進む版。それより前に受け取った決定と方向では、替わった後の項目を選ばない。</summary>
-        private int _menuVersion;
+        /// <summary>
+        /// 入力の意味が変わった境目の版。受け取った時点の版を入力に持たせ、当てるときの版と比べる。
+        /// Menu は画面・一時停止・メニューの段が替わるたびに進み、決定と方向に使う。
+        /// Screen は画面・一時停止が替わるときだけ進み、キャンセルとメニューキーに使う（同じ画面の中では 1 段ずつ戻るだけで、意味が変わらない）。
+        /// </summary>
+        private (int Menu, int Screen) _epoch;
+        private QuestScreen _screen;
+        private bool _isPaused;
+        private CampSubMode _campMode;
+        private ShopSubMode _shopMode;
+        private ChurchSubMode _churchMode;
 
         public QuestFlow(GameData data, ISaveStore saveStore, int initialSeed = 1, int eventDurationTicks = 18)
         {
@@ -148,8 +157,19 @@ namespace Game.App
         public GameData Data { get; }
         public World? World { get; private set; }
         public BattlePresenter? ActiveBattle { get; private set; }
-        public QuestScreen Screen { get; private set; }
-        public bool IsPaused { get; private set; }
+
+        public QuestScreen Screen
+        {
+            get => _screen;
+            private set => Change(ref _screen, value, screen: true);
+        }
+
+        public bool IsPaused
+        {
+            get => _isPaused;
+            private set => Change(ref _isPaused, value, screen: true);
+        }
+
         public int PauseCursor { get; private set; }
         public bool HasFocus => _hasFocus;
 
@@ -165,7 +185,12 @@ namespace Game.App
         public string DialogueMessage { get; private set; } = string.Empty;
 
         // メニュー・施設状態
-        public CampSubMode CampMode { get; private set; }
+        public CampSubMode CampMode
+        {
+            get => _campMode;
+            private set => Change(ref _campMode, value, screen: false);
+        }
+
         public int CampRootCursor { get; private set; }
         public int CampMemberCursor { get; private set; }
         public int CampSubCursor { get; private set; }
@@ -174,13 +199,25 @@ namespace Game.App
         public string MenuFeedback { get; private set; } = string.Empty;
 
         public ShopInfo? ActiveShop { get; private set; }
-        public ShopSubMode ShopMode { get; private set; }
+
+        public ShopSubMode ShopMode
+        {
+            get => _shopMode;
+            private set => Change(ref _shopMode, value, screen: false);
+        }
+
         public int ShopRootCursor { get; private set; }
         public int ShopSubCursor { get; private set; }
         public int ShopTargetCursor { get; private set; }
 
         public int InnCursor { get; private set; }
-        public ChurchSubMode ChurchMode { get; private set; }
+
+        public ChurchSubMode ChurchMode
+        {
+            get => _churchMode;
+            private set => Change(ref _churchMode, value, screen: false);
+        }
+
         public int ChurchRootCursor { get; private set; }
         public int ChurchTargetCursor { get; private set; }
 
@@ -222,7 +259,7 @@ namespace Game.App
                 at--;
             }
 
-            _pendingIntents.Insert(at, (intent, _menuVersion));
+            _pendingIntents.Insert(at, (intent, _epoch));
         }
 
         /// <summary>テスト・自動操縦向けに、現在時刻でキー押下または解放を即時反映する。</summary>
@@ -233,7 +270,7 @@ namespace Game.App
                 return;
             }
 
-            ApplyKeyChange(button, Math.Clamp(keySlot, 0, 31), pressed, _menuVersion);
+            ApplyKeyChange(button, Math.Clamp(keySlot, 0, 31), pressed, _epoch);
             ThrowStoreErrors();
         }
 
@@ -246,8 +283,8 @@ namespace Game.App
             }
 
             var slot = Math.Clamp(keySlot, 0, 31);
-            ApplyKeyChange(button, slot, pressed: true, _menuVersion);
-            ApplyKeyChange(button, slot, pressed: false, _menuVersion);
+            ApplyKeyChange(button, slot, pressed: true, _epoch);
+            ApplyKeyChange(button, slot, pressed: false, _epoch);
             ThrowStoreErrors();
         }
 
@@ -284,7 +321,7 @@ namespace Game.App
             var ticksUsedThisFrame = 0;
             for (var i = 0; i < _pendingIntents.Count; i++)
             {
-                var (intent, version) = _pendingIntents[i];
+                var (intent, epoch) = _pendingIntents[i];
                 if (intent.Time > _clockTime)
                 {
                     AdvanceClockTo(intent.Time, ref ticksUsedThisFrame);
@@ -292,7 +329,7 @@ namespace Game.App
 
                 if (_hasFocus)
                 {
-                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, version);
+                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, epoch);
                 }
             }
 
@@ -319,8 +356,8 @@ namespace Game.App
             {
                 if (_hasFocus)
                 {
-                    var (intent, version) = _pendingIntents[i];
-                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, version);
+                    var (intent, epoch) = _pendingIntents[i];
+                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, epoch);
                 }
             }
 
@@ -713,12 +750,12 @@ namespace Game.App
             }
         }
 
-        private void ApplyKeyChange(InputButton button, int keySlot, bool pressed, int version)
+        private void ApplyKeyChange(InputButton button, int keySlot, bool pressed, (int Menu, int Screen) epoch)
         {
-            // 確認を開く・閉じる前に受け取った決定と方向は、同じフレームに届いていても、替わった後の教会の項目には当てない。
-            // キャンセル・解放と、フィールドへ戻った後の操作は当てる。
-            var stale = pressed && version != _menuVersion && Screen == QuestScreen.Church;
-            if (stale && button <= InputButton.Left)
+            // 画面やメニューが替わる前に受け取った押下は、同じフレームに届いていても、替わった後の項目には当てない。
+            // 解放は必ず当てる。方向は、フィールドへ戻った後なら歩く。一時停止の切り替えは、どの画面でも意味が変わらないので当てる。
+            var stale = pressed && epoch.Menu != _epoch.Menu;
+            if (stale && button <= InputButton.Left && (IsPaused || Screen != QuestScreen.Field))
             {
                 return;
             }
@@ -753,6 +790,12 @@ namespace Game.App
                 return;
             }
 
+            if ((button == InputButton.Confirm && stale) ||
+                (button is InputButton.Cancel or InputButton.Menu && epoch.Screen != _epoch.Screen))
+            {
+                return;
+            }
+
             if (IsPaused)
             {
                 HandlePausedInput(button);
@@ -770,7 +813,7 @@ namespace Game.App
             switch (button)
             {
                 case InputButton.Confirm:
-                    if (!stale && !IsGuarding)
+                    if (!IsGuarding)
                     {
                         HandleConfirm();
                     }
@@ -2106,8 +2149,24 @@ namespace Game.App
         private void Guard()
         {
             _guardUntil = _totalTicks + GuardTicks;
-            _menuVersion++;
+            _epoch.Menu++;
             ClearHeldDirectionsAndFieldBuffer();
+        }
+
+        private void Change<T>(ref T field, T value, bool screen)
+            where T : struct
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value))
+            {
+                return;
+            }
+
+            field = value;
+            _epoch.Menu++;
+            if (screen)
+            {
+                _epoch.Screen++;
+            }
         }
 
         private bool CanPauseCurrentScreen() =>

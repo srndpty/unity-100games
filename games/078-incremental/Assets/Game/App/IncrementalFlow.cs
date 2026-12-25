@@ -65,6 +65,9 @@ namespace Game.App
         // 今の進行の、最後の保存に失敗した理由。購入などの文が入る StatusMessage とは分けて持つ
         private string _saveFailure = "";
 
+        // StatusMessage に出した、最後の保存の失敗。保存できたときに、この文だけを消す
+        private string _shownFailure = "";
+
         // 上書きの確認。相手は開いた時点のもの（券がないのは、起動から読めているセーブを新規開始で置き換えるとき）
         private ScreenState _confirmFrom;
         private OverwriteTicket? _confirmTicket;
@@ -376,6 +379,8 @@ namespace Game.App
             var ticket = _save.AskOverwrite();
             if (settled || ticket != null)
             {
+                // 書く途中の例外でも、始めなかった理由が残るようにする。始められたら Enter が消す
+                StatusMessage = Texts.ContinueUnfinished;
                 var content = settled ? IncrementalSaveCodec.Encode(candidate) : _save.Content!;
                 var result = ticket != null ? _save.WriteConfirmed(ticket, content) : _save.Write(content);
                 if (!result.Saved)
@@ -409,7 +414,36 @@ namespace Game.App
         private bool RefuseSave(string message)
         {
             _saveFailure = message;
+            _shownFailure = message;
             return Refuse(message);
+        }
+
+        /// <summary>
+        /// 保存を試す前に、まだ終えられていないことを立てる。符号化・読み直し・書き込みのどこで例外が起きても、
+        /// 前の結果（成功・別の失敗）を今の結果のように見せない（F19・F23）。結末が分かったら、理由か <see cref="SettleSave"/> で置き換える。
+        /// </summary>
+        /// <returns>試す前の案内。</returns>
+        private string BeginSave()
+        {
+            var before = StatusMessage;
+            _saveFailure = Texts.SaveUnfinished;
+            StatusMessage = Texts.SaveUnfinished;
+            if (Screen == ScreenState.Result) { IsResultSaved = false; }
+            return before;
+        }
+
+        /// <summary>失敗ではなかった。保存と関係のない案内を元に戻す。</summary>
+        private void SettleSave(string status)
+        {
+            _saveFailure = "";
+            StatusMessage = status;
+        }
+
+        /// <summary>書けた。前の失敗の案内だけを消す。</summary>
+        private void SettleSaved(string before)
+        {
+            SettleSave(before == _shownFailure || before == Texts.SaveUnfinished ? "" : before);
+            _shownFailure = "";
         }
 
         private bool Decode(string content, out IncrementalGame value, out string reason)
@@ -449,6 +483,7 @@ namespace Game.App
         {
             var (kind, ticket, target) = (Confirming, _confirmTicket, _confirmContent);
             CloseConfirm();
+            var before = BeginSave();
             var now = _clock.NowUtcSeconds;
             var candidate = kind == ConfirmKind.StartNew ? new IncrementalGame(Rules, now) : Game!.Clone();
             var stamped = candidate.TryStampSavedTime(now);
@@ -460,6 +495,7 @@ namespace Game.App
 
             var result = ticket != null ? _save.WriteConfirmed(ticket, content) : _save.Write(content);
             if (!result.Saved) { return RefuseSave(Texts.OverwriteStopped(result.Reason)); }
+            SettleSaved(before);
             if (kind == ConfirmKind.StartNew)
             {
                 Enter(candidate);
@@ -536,19 +572,20 @@ namespace Game.App
         {
             if (Game == null) { return false; }
 
-            _saveFailure = "";
+            var before = BeginSave();
             var now = _clock.NowUtcSeconds;
             var candidate = Game.Clone();
             var stamped = candidate.TryStampSavedTime(now);
             var result = _save.Write(IncrementalSaveCodec.Encode(candidate));
             if (result.Saved)
             {
+                SettleSaved(before);
                 AcceptSaved(now, stamped, showSuccessMessage);
                 return true;
             }
 
-            if (Screen == ScreenState.Result) { IsResultSaved = false; }
             if (result.Status != SaveWriteStatus.Blocked) { return RefuseSave($"保存に失敗しました：{result.Reason}"); }
+            SettleSave(before);
 
             // 自動の保存は、遊びを遮らず SaveHoldNotice だけで知らせる
             if (ask == ConfirmKind.None) { return false; }

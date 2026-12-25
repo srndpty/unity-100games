@@ -6,6 +6,7 @@
     "Game.App",
     "IntGeometry",
     "SaveText",
+    "SaveText.TestSupport",
     "TileMotion",
     "Game.Unity",
     "Games100.TestSupport",

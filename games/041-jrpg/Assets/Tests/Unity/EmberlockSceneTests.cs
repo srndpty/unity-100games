@@ -513,5 +513,36 @@ namespace Game.Unity.Tests
 
             throw new InvalidOperationException($"MapStage not found: {mapId}");
         }
+
+        /// <summary>F24：1 フレームに続けて届いたキーは、画面が替わった後の項目に当たらない。見てから押し直せばすぐ効く。</summary>
+        [UnityTest]
+        public IEnumerator KeysReceivedInOneFrame_DoNotActOnTheScreenThatJustOpened()
+        {
+            while (_game.Flow.TitleOptions[_game.Flow.TitleCursor] != TitleOptionKind.HowTo) { yield return _keyboard.Tap(Key.DownArrow); }
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(QuestScreen.HowTo));
+            yield return HoldBoth(Key.Enter, Key.Space);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(QuestScreen.Title), "あそびかたを開き直さない");
+
+            while (_game.Flow.TitleOptions[_game.Flow.TitleCursor] != TitleOptionKind.NewGame) { yield return _keyboard.Tap(Key.UpArrow); }
+            yield return _keyboard.Tap(Key.Enter);
+            _game.Flow.World!.Explorer.WarpTo("town", 14, 5, Direction.Up);
+            yield return HoldBoth(Key.Enter, Key.Escape);
+            Assert.That((_game.Flow.Screen, _game.Flow.ChurchMode), Is.EqualTo((QuestScreen.Church, ChurchSubMode.Root)), "開いた教会を見ないまま閉じない");
+            _game.Render();
+            Assert.That(_game.HudRoot!.Q<Label>("left-row-0-label").text, Does.Contain("いのる"));
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(QuestScreen.Field));
+        }
+
+        /// <summary>1 つのフレームに、2 つのキーの押下を順に届けて、離す。</summary>
+        private IEnumerator HoldBoth(Key first, Key second)
+        {
+            _keyboard.Hold(first);
+            _keyboard.Hold(first, second);
+            yield return null;
+            _keyboard.Hold();
+            yield return null;
+        }
     }
 }

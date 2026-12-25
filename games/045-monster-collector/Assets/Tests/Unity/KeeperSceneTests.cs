@@ -803,5 +803,29 @@ namespace Game.Unity.Tests
                 return false;
             }
         }
+
+        /// <summary>F24：1 フレームに続けて届いた決定で、最初の 1 匹を見ないまま選ばない。見てから押し直せばすぐ選べる。</summary>
+        [UnityTest]
+        public IEnumerator TwoConfirmsInOneFrame_StopAtTheStarterList()
+        {
+            yield return HoldBoth(Key.Enter, Key.Space);
+            _game.Render();
+            Assert.That((Flow.Screen, Flow.World!.Roster.Party.Count), Is.EqualTo((FlowScreen.StarterPick, 0)));
+            yield return _keyboard.Tap(Key.DownArrow);
+            yield return HoldBoth(Key.Enter, Key.X);
+            Assert.That((Flow.Screen, Flow.World.Roster.Party.Count, Flow.InDialogue), Is.EqualTo((FlowScreen.Field, 1, true)));
+            Assert.That(Flow.World.Roster.Party[0].Species.Index, Is.EqualTo(Flow.Data.Rules.Starters[1].Index));
+            Assert.That(File.Exists(Path.Combine(_dir, "save.txt")), Is.False);
+        }
+
+        /// <summary>1 つのフレームに、2 つのキーの押下を順に届けて、離す。</summary>
+        private IEnumerator HoldBoth(Key first, Key second)
+        {
+            _keyboard.Hold(first);
+            _keyboard.Hold(first, second);
+            yield return null;
+            _keyboard.Hold();
+            yield return null;
+        }
     }
 }

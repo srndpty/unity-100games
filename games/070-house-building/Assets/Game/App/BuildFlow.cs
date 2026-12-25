@@ -274,8 +274,15 @@ namespace Game.App
             {
                 var screen = Screen;
                 var pick = PickVersion;
-                Apply(_intents.Dequeue());
-                if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
+                try
+                {
+                    Apply(_intents.Dequeue());
+                }
+                finally
+                {
+                    // 保存領域の例外で抜けるときも、替わる前に受け取った残りは替わった後の画面に当てない。
+                    if (Screen != screen || PickVersion != pick) { _intents.Clear(); }
+                }
             }
         }
 
@@ -759,15 +766,19 @@ namespace Game.App
             SetScreen(FlowScreen.Editing);
         }
 
+        /// <summary>
+        /// 家を手放してタイトルへ。家を失ってよいと決まってから（保存できた・捨てると決めた・失う変更がない）呼ぶ。
+        /// 画面を先に替えるので、読み直しが例外を投げても、家のない編集・一時停止には残らない（061）。
+        /// </summary>
         private void ToTitle()
         {
             Builder = null;
             LastEvaluation = null;
             MenuCursor = TitleStart;
             Notice = "";
+            SetScreen(FlowScreen.Title);
             _save.Reload();
             AnnounceSave();
-            SetScreen(FlowScreen.Title);
         }
 
         private void SetScreen(FlowScreen screen)
