@@ -351,6 +351,38 @@ namespace Game.Unity.Tests
             }
         }
 
+        /// <summary>カーソルだけが動いたときは、同じボタンのまま印だけを移す。項目が変わったら作り直す。</summary>
+        [UnityTest]
+        public IEnumerator MovingTheCursorKeepsTheButtons()
+        {
+            yield return Load();
+            var game = Find();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = "壊れた記録" });
+            var (flow, hud) = (game.Flow, game.Hud);
+            hud.Show(flow);
+            var first = hud.Root.Q("items").Children().ToArray();
+            Assert.That(first.Cast<Button>().Select(button => button.text), Is.EqualTo(flow.CurrentItems));
+            for (var i = 0; i <= first.Length; i++)
+            {
+                Assert.That(hud.Root.Q("items").Children(), Is.EqualTo(first), $"{i} 回目");
+                Assert.That(
+                    first.Select(button => button.ClassListContains("cursor")),
+                    Is.EqualTo(first.Select((_, index) => index == flow.Cursor)), $"{i} 回目");
+                Tap(game, FlowKey.Down);
+                hud.Show(flow);
+            }
+
+            // 作り直していないボタンのクリックは、今の項目に効く
+            yield return PlayForReal(game);
+            var remake = Array.IndexOf(flow.CurrentItems, Texts.RemakeItem);
+            Assert.That(PointerClick(hud.Root, first[remake].worldBound.center), Is.EqualTo(1));
+            yield return WaitFor(() => flow.Screen == FlowScreen.RemakeConfirm);
+            yield return Ticks(game, 1);
+            var second = hud.Root.Q("items").Children().ToArray();
+            Assert.That(second.Cast<Button>().Select(button => button.text), Is.EqualTo(new[] { "やめる", "つくりなおす" }));
+            Assert.That(second.Intersect(first), Is.Empty);
+        }
+
         /// <summary>描き直す前のボタンに遅れて届いたクリックは、連打を捨てる時間が過ぎた後でも、新しい項目に効かない。</summary>
         [UnityTest]
         public IEnumerator LateClickOnAnOldButtonDoesNothing([Values("再試行", "確認を開く", "確認を閉じる")] string action)

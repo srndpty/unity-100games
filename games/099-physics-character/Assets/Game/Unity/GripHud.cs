@@ -19,6 +19,7 @@ namespace Game.Unity
         private readonly Label _menuNotice;
         private readonly Action<int, int> _clickItem;
         private string _shownKey = string.Empty;
+        private int _shownVersion;
         private GripFlow _shownFlow;
 
         /// <param name="clickItem">項目を描いた時の <see cref="GripFlow.MenuVersion"/> と、項目の番号。</param>
@@ -58,7 +59,9 @@ namespace Game.Unity
                 return;
             }
 
+            var menuChanged = _shownFlow != flow || _shownVersion != flow.MenuVersion;
             _shownFlow = flow;
+            _shownVersion = flow.MenuVersion;
             _shownKey = key;
             var playing = flow.Screen == FlowScreen.Play;
             _play.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
@@ -87,16 +90,23 @@ namespace Game.Unity
                     : "両手で掴んで、運んで、登れ。",
             };
             _menuNotice.text = flow.Notice ?? flow.Outcome ?? string.Empty;
-            _items.Clear();
-            var items = flow.CurrentItems;
-            var version = flow.MenuVersion;
-            for (var i = 0; i < items.Length; i++)
+            if (menuChanged)
             {
-                var index = i;
-                var button = new Button(() => _clickItem(version, index)) { text = items[i] };
-                button.AddToClassList("item");
-                button.EnableInClassList("cursor", i == flow.Cursor);
-                _items.Add(button);
+                var items = flow.CurrentItems;
+                _items.Clear();
+                var version = flow.MenuVersion;
+                for (var i = 0; i < items.Length; i++)
+                {
+                    var index = i;
+                    var button = new Button(() => _clickItem(version, index)) { text = items[i] };
+                    button.AddToClassList("item");
+                    _items.Add(button);
+                }
+            }
+
+            for (var i = 0; i < _items.childCount; i++)
+            {
+                _items[i].EnableInClassList("cursor", i == flow.Cursor);
             }
         }
     }

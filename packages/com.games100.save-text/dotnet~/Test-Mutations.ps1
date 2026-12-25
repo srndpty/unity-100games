@@ -213,6 +213,42 @@ $mutations = @(
         From = 'if (DeleteLands && !_inner'; To = 'if (DeleteLands && _inner.TryRead(out _, out _) >= 0 && !_inner' }
     @{ Name = '107 部品：消すときの包んだ保存先の例外を握りつぶす'; File = '../TestSupport/ProbeStore.cs'
         From = '            if (DeleteLands && !_inner.TryDelete(out var reason))'; To = '            var reason = ""; var landed = true; try { if (DeleteLands) { landed = _inner.TryDelete(out reason); } } catch (Exception) { } if (!landed)' }
+    @{ Name = '108 メニュー：挟む位置を 1 つ後ろへずらす'; File = 'RecoveryMenu.cs'
+        From = '_at = at;'; To = '_at = Math.Min(at + 1, items.Length);' }
+    @{ Name = '109 メニュー：名前だけ 1 つずらす'; File = 'RecoveryMenu.cs'
+        From = '_items[at + i] = label(_actions[i])'; To = '_items[at + i] = label(_actions[(i + 1) % _actions.Length])' }
+    @{ Name = '110 メニュー：再試行とつくりなおしを入れ替える'; File = 'RecoveryMenu.cs'
+        From = '? _actions[index - _at] :'; To = '? _actions[_at + _actions.Length - 1 - index] :' }
+    @{ Name = '111 メニュー：元の番号に戻さない'; File = 'RecoveryMenu.cs'
+        From = 'index < _at ? index : index - _actions.Length'; To = 'index' }
+    @{ Name = '112 メニュー：元の番号を 1 つずらす'; File = 'RecoveryMenu.cs'
+        From = 'index : index - _actions.Length'; To = 'index : index - _actions.Length + 1' }
+    @{ Name = '113 メニュー：復旧の操作にも元の番号を返す'; File = 'RecoveryMenu.cs'
+        From = ' || ActionAt(index) != RecoveryAction.None'; To = '' }
+    @{ Name = '114 メニュー：範囲の後ろで元の番号を返す'; File = 'RecoveryMenu.cs'
+        From = 'index < 0 || index >= Count || '; To = 'index < 0 || ' }
+    @{ Name = '115 メニュー：最初の復旧の番号を、なくても返す'; File = 'RecoveryMenu.cs'
+        From = '_actions.Length > 0 ? _at : -1'; To = '_at' }
+    @{ Name = '116 メニュー：渡された操作の配列を持ち続ける'; File = 'RecoveryMenu.cs'
+        From = '(RecoveryAction[])actions.Clone()'; To = 'actions' }
+    @{ Name = '117 メニュー：中の配列をそのまま返す'; File = 'RecoveryMenu.cs'
+        From = '(string[])_items.Clone()'; To = '_items' }
+    @{ Name = '118 メニュー：操作を全てのメニューで共有する'; File = 'RecoveryMenu.cs'
+        From = 'private readonly RecoveryAction[] _actions;'; To = 'private static RecoveryAction[] _actions = Array.Empty<RecoveryAction>();' }
+    @{ Name = '119 メニュー：位置を全てのメニューで共有する'; File = 'RecoveryMenu.cs'
+        From = 'private readonly int _at;'; To = 'private static int _at;' }
+    @{ Name = '120 メニュー：範囲外の位置を断らない'; File = 'RecoveryMenu.cs'
+        From = 'at < 0 || at > items.Length'; To = 'at < 0' }
+    @{ Name = '121 メニュー：不正な操作を断らない'; File = 'RecoveryMenu.cs'
+        From = 'action is not (RecoveryAction.Retry or RecoveryAction.Reload or RecoveryAction.Remake)'; To = 'action is (RecoveryAction)99' }
+    @{ Name = '122 メニュー：未定義の操作を通す'; File = 'RecoveryMenu.cs'
+        From = 'action is not (RecoveryAction.Retry or RecoveryAction.Reload or RecoveryAction.Remake)'; To = 'action == RecoveryAction.None' }
+    @{ Name = '123 メニュー：None を通す'; File = 'RecoveryMenu.cs'
+        From = 'action is not (RecoveryAction.Retry or RecoveryAction.Reload or RecoveryAction.Remake)'; To = 'action is < RecoveryAction.None or > RecoveryAction.Remake' }
+    @{ Name = '124 メニュー：先頭の操作だけを確かめる'; File = 'RecoveryMenu.cs'
+        From = 'foreach (var action in _actions)'; To = 'foreach (var action in _actions.AsSpan(0, Math.Min(1, _actions.Length)))' }
+    @{ Name = '125 メニュー：確かめる前に項目名を求める'; File = 'RecoveryMenu.cs'
+        From = '            foreach (var action in _actions)'; To = "            foreach (var action in _actions) { label(action); }`n            foreach (var action in _actions)" }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。

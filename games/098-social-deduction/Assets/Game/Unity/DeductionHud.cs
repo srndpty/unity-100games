@@ -91,9 +91,10 @@ namespace Game.Unity
 
             // 空の欄の余白で、ふだんのメニューの位置がずれないようにする
             _menuTransport.style.display = flow.TransportNotice != null ? DisplayStyle.Flex : DisplayStyle.None;
-            var items = flow.CurrentItems;
             if (menuChanged)
             {
+                // 項目の並びは取るたびに作られるので、変わったときだけ取る
+                var items = flow.CurrentItems;
                 _items.Clear();
                 var version = flow.MenuVersion;
                 for (var i = 0; i < items.Length; i++)
@@ -105,7 +106,7 @@ namespace Game.Unity
                 }
             }
 
-            for (var i = 0; i < items.Length; i++)
+            for (var i = 0; i < _items.childCount; i++)
             {
                 _items[i].EnableInClassList("cursor", i == flow.Cursor);
             }
