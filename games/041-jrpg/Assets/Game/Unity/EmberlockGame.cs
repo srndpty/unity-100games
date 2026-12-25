@@ -1,10 +1,12 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Data;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -18,6 +20,8 @@ namespace Game.Unity
     /// </summary>
     public sealed class EmberlockGame : MonoBehaviour
     {
+        public const string SaveFileName = "save_slot1.txt";
+
         private static int _bootSeed;
         private static bool _bootSeedInitialized;
         private static ISaveStore? _saveStoreOverride;
@@ -40,6 +44,9 @@ namespace Game.Unity
         public QuestFlow Flow { get; private set; } = null!;
         public GameData Data { get; private set; } = null!;
         public ISaveStore SaveStore { get; private set; } = null!;
+
+        /// <summary>Awake が最初に読んだ保存先（撮影の隔離の確認）。</summary>
+        public ISaveStore FirstSaveStore { get; private set; } = null!;
         public EmberlockSettings Settings => _settings!;
         public GameDatabase Database => _database!;
         public VisualElement? HudRoot => _hudRoot;
@@ -52,6 +59,15 @@ namespace Game.Unity
         {
             _saveStoreOverride = store;
         }
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverride() => SetSaveStoreOverrideForTests(null);
+
+        /// <summary>隔離するならメモリ、しないなら遊ぶ人のファイル。</summary>
+        public static ISaveStore CreateSaveStore(bool isolated) => isolated
+            ? new MemorySaveStore()
+            : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFileName), QuestFlow.MaxSaveFileBytes);
 
         public void ReinitializeWithSaveStore(ISaveStore saveStore, int initialSeed)
         {
@@ -89,7 +105,8 @@ namespace Game.Unity
                 _bootSeed = 1;
             }
 
-            SaveStore = _saveStoreOverride ?? FileSaveStore.CreateDefault();
+            FirstSaveStore = SaveIsolation.Choose(_saveStoreOverride, CreateSaveStore);
+            SaveStore = FirstSaveStore;
             Flow = new QuestFlow(Data, SaveStore, seed, _settings.EventDurationTicks);
 
             var audioSource = gameObject.GetComponent<AudioSource>();

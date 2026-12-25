@@ -650,6 +650,17 @@ namespace Game.Unity
                 return;
             }
 
+            if (flow.ChurchMode == ChurchSubMode.OverwriteConfirm)
+            {
+                _rightSummary.text = flow.OverwriteQuestion;
+                for (var i = 0; i < flow.OverwriteLabels.Count; i++)
+                {
+                    _rightRows[i].Bind(true, i == flow.OverwriteCursor, flow.OverwriteLabels[i], string.Empty, enabled: true);
+                }
+
+                return;
+            }
+
             var fallen = flow.GetFallenMemberIndices();
             _rightSummary.text = "蘇生する仲間を選んでください";
             for (var i = 0; i < fallen.Count && i < _rightRows.Length; i++)

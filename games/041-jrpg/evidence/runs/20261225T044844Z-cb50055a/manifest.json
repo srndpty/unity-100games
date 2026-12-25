@@ -2,13 +2,17 @@
     "Product": "EMBERLOCK HOLLOW",
     "Version": "1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "b7c30a0ec8af4102b734d3b61b9c168e",
+    "BuildGuid": "28cb32f9791c43068ef27bcac85d1074",
     "Seed": 1,
-    "CapturedAtUtc": "2026-11-25T20:20:41.4273887Z",
+    "CapturedAtUtc": "2026-12-25T04:48:42.9878366Z",
     "Info": [
         {
             "Key": "imageEncoding",
             "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "firstSaveStore",
+            "Value": "isolated"
         },
         {
             "Key": "dataFingerprint",
@@ -102,6 +106,11 @@
             "File": "15_title_corrupt_save.jpg",
             "Sha256": "bcf4b3ae3f932ccc65125d53adc10677721867edf353ff6ba5df854c332a55b2",
             "Note": "Title screen with corrupt save warning & Continue hidden"
+        },
+        {
+            "File": "16_church_overwrite.jpg",
+            "Sha256": "f90ec76f05633bedec8b7cb9f79a0fcfef7c753b62f58bcd81afa2d804f22650",
+            "Note": "Overwrite confirmation for an unreadable save (default: cancel)"
         }
     ]
 }

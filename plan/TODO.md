@@ -34,10 +34,10 @@
 - **状況：** 027 は 026 から写して使っている（2 作品目）。026 の `Sweep.First` は座標が大きいと 2 次式が long を超えうる（026 の座標の範囲では超えない）。
 - **対応：** 3 作品目で円どうしの掃引を使うときに、`VeilRun.Touches` の厳密な判定を含めて `packages/` へ抽出し、026・027 をパッケージの参照に置き換える。完走ハッシュなどの固定値が変わらないことを .NET と Mono の両方で確かめる。
 
-### 041・050：保存領域を共通パッケージ save-text に置き換える
+### 050：保存領域を共通パッケージ save-text に置き換える
 
-- **対象：** `games/041-jrpg`・`games/050-dating-sim` の `ISaveStore`・`MemorySaveStore`・`FileSaveStore`
-- **状況：** 061 の着手時に `packages/com.games100.save-text` へ抽出した。完了済みの作品は元の複製のまま残している。046 と 045 は置き換えた（B-4.4c-1・c-2、手順は [migration-plan.md](refactoring/phase-b4/migration-plan.md)）。050 は、読めないファイルを「無い」と誤る問題と、読めない既存データの上書きだけを作品の中で先に直した（2026-12-22）。041 の `FileSaveStore` は未対応。2 作品とも、一時ファイル名の固定などは残っている（[findings.md](refactoring/phase-b4/findings.md) の F11）。
+- **対象：** `games/050-dating-sim` の `ISaveStore`・`MemorySaveStore`・`FileSaveStore`
+- **状況：** 061 の着手時に `packages/com.games100.save-text` へ抽出した。完了済みの作品は元の複製のまま残している。046・045・041 は置き換えた（B-4.4c-1〜c-3、手順は [migration-plan.md](refactoring/phase-b4/migration-plan.md)）。050 は、読めないファイルを「無い」と誤る問題と、読めない既存データの上書きだけを作品の中で先に直した（2026-12-22）。一時ファイル名の固定などは残っている（[findings.md](refactoring/phase-b4/findings.md) の F11）。
 - **対応：** 保存領域だけをパッケージ版に替え、置き場所の決定（`CreateDefault`）だけを Unity 層に残す（フェーズ B-4.4）。**セーブの形式（`SaveText`・チェックサム・版・指紋・ファイル名）は変えない**ので、既存のセーブは読める。`SaveLines` への置き換えはしない。置き換えの前後で、書いたファイルがバイト単位で一致し、互いに読めることを確かめる。パッケージ版は存在の確認をせずに読み・消すので、消せないときの案内が増えることも確かめる。
 
 ### 046・047・050：行指向 DSL の構文解析の土台を共通化する候補
