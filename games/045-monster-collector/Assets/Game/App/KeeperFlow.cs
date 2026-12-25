@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using Game.Core;
 using IntGeometry;
+using SaveText;
 
 namespace Game.App
 {
@@ -22,6 +24,9 @@ namespace Game.App
 
         /// <summary>読めないクリア記録を捨てて作り直すかの確認（結果画面かタイトルから開く）。</summary>
         RecordConfirm = 13,
+
+        /// <summary>今の冒険のものと分からない冒険のセーブを、上書きするかの確認（回復所から開く）。</summary>
+        SaveOverwriteConfirm = 14,
     }
 
     /// <summary>戦闘画面のメニューの段。<see cref="Playing"/> は出来事を見せている間（入力は文送りだけ）。</summary>
@@ -79,11 +84,31 @@ namespace Game.App
         /// <summary>ぶつかる音の最短の間隔（Tick）。</summary>
         public const int BumpCooldownTicks = 20;
 
-        private readonly ISaveStore _save;
-        private readonly ISaveStore _records;
+        /// <summary>
+        /// 上書き・つくりなおしの確認を開いた・閉じた直後と、記録を操作した直後に、決定の連打を捨てる Tick。
+        /// 捨てるのは決定だけで、方向キーを押せばすぐ選べる。連打しても延びない。
+        /// </summary>
+        public const int GuardTicks = 30;
+
+        /// <summary>
+        /// 冒険のセーブとして読むバイト数の上限。最大の正当なセーブ（手持ち 6・ボックス 30）は約 3,000 文字で、
+        /// 1 文字 4 バイト（UTF-32）・CRLF・BOM に変換されていても収まる。超えたら「読めない」として守る。
+        /// </summary>
+        public const int MaxSaveFileBytes = 64 * 1024;
+
+        /// <summary>クリア記録として読むバイト数の上限。最大の正当な記録は 100 文字程度。</summary>
+        public const int MaxRecordFileBytes = 4 * 1024;
+
+        private readonly SnapshotSave<World> _adventure;
+        private readonly TallySave<ClearTally> _clears;
+        private readonly TallyRecovery<ClearTally> _recovery;
+        private readonly List<Exception> _storeErrors = new();
+        private static readonly TitleOption[] _titleWithSave = { TitleOption.NewGame, TitleOption.Continue, TitleOption.HowTo };
+        private static readonly TitleOption[] _titleWithoutSave = { TitleOption.NewGame, TitleOption.HowTo };
+        private static readonly string[] _resultItems = { "タイトルへ" };
         private readonly FlowSettings _settings;
         private readonly RandomSeries _seedRng;
-        private readonly Queue<Intent> _intents = new();
+        private readonly Queue<(Intent Intent, int Version)> _intents = new();
         private readonly Queue<string> _dialogue = new();
         private readonly int[] _heldSlots = new int[4];
         private readonly List<Direction> _heldOrder = new();
@@ -94,41 +119,36 @@ namespace Game.App
         private Direction? _tapStep;
         private int _bumpCooldown;
         private double _playAccumulator;
-        private RecordFile _recordFile;
-        private string _recordFailure = string.Empty;
-
-        /// <summary>直近の書き込みに失敗した理由。書けたら、または書く前に読めずに止めたら空に戻す。</summary>
-        private string _recordWriteFailure = string.Empty;
         private string _resultMessage = string.Empty;
-        private Records _storedRecords = Records.Empty;
-        private Records _unsavedRecords = Records.Empty;
+        private RecoveryMenu _menu = new();
         private FlowScreen _confirmFrom;
+        private OverwriteTicket? _overwrite;
+        private long _guardUntil;
 
-        /// <summary>クリア記録のファイルについて、最後に読んで分かったこと。Writable のほかは、確かめずに書かない。</summary>
-        private enum RecordFile
+        /// <summary><see cref="Guard"/> のたびに進む版。それより前に受け取った決定と方向では、替わった後の項目を選ばない。</summary>
+        private int _menuVersion;
+        private TitleOption[] _titleOptions = _titleWithoutSave;
+
+        /// <summary>タイトルのふだんの項目（復旧の操作は <see cref="RecoveryMenu"/> が挟む）。</summary>
+        private enum TitleOption
         {
-            /// <summary>無い（読めなかったことはない）か、読めた。</summary>
-            Writable,
-
-            /// <summary>I/O の失敗で読めない（後で読めるかもしれない）。</summary>
-            Unreadable,
-
-            /// <summary>読めたが、壊れている・版が違うなどで復号できない。</summary>
-            Rejected,
-
-            /// <summary>読めなかったファイルが、その後に無くなった。</summary>
-            Vanished,
+            NewGame,
+            Continue,
+            HowTo,
         }
 
         public KeeperFlow(MonsterData data, ISaveStore save, ISaveStore records, int initialSeed, FlowSettings? settings = null)
         {
             Data = data ?? throw new ArgumentNullException(nameof(data));
-            _save = save ?? throw new ArgumentNullException(nameof(save));
-            _records = records ?? throw new ArgumentNullException(nameof(records));
+            if (save == null) { throw new ArgumentNullException(nameof(save)); }
+            if (records == null) { throw new ArgumentNullException(nameof(records)); }
             _settings = settings ?? new FlowSettings();
             _seedRng = new RandomSeries(initialSeed);
+            _adventure = new SnapshotSave<World>(save, DecodeAdventure);
+            _clears = new TallySave<ClearTally>(records, default, t => t.Records.Encode(), DecodeClears, ClearTally.Merge);
+            _recovery = new TallyRecovery<ClearTally>(_clears);
             Screen = FlowScreen.Title;
-            RefreshTitle();
+            ShowTitle();
         }
 
         public MonsterData Data { get; }
@@ -166,19 +186,24 @@ namespace Game.App
         public string TitleNotice { get; private set; } = string.Empty;
 
         /// <summary>画面に出すクリア記録。ファイルにあると分かっている分と、まだ書けていない分を合わせたもの。</summary>
-        public Records Records { get; private set; } = Records.Empty;
+        public Records Records => _recovery.Total.Records;
 
         /// <summary>まだファイルに書けていないクリアがある。</summary>
-        public bool HasUnsavedRecords => _unsavedRecords.Clears > 0;
+        public bool HasUnsavedRecords => _recovery.HasUnsaved;
 
         /// <summary>クリア記録の案内（読めない理由・書けなかった理由・未保存の数を 1 行ずつ）。冒険のセーブの案内（<see cref="TitleNotice"/>）とは分ける。</summary>
         public string RecordNotice
         {
             get
             {
-                var read = _recordFile == RecordFile.Writable ? string.Empty : $"クリア記録を 読み込めません（{_recordFailure}）。元の記録は そのまま 残しています";
-                var write = _recordWriteFailure.Length == 0 ? string.Empty : $"クリアの記録の 保存に 失敗した（{_recordWriteFailure}）";
-                var unsaved = HasUnsavedRecords ? $"まだ 保存できていない クリアが {_unsavedRecords.Clears} 回 あります" : string.Empty;
+                var read = _recovery.ReadFailure == null ? string.Empty
+                    : _clears.Existing == ExistingSave.Vanished ? VanishedRecords
+                    : $"クリア記録を 読み込めません（{Shorten(_recovery.ReadFailure)}）。元の記録は そのまま 残しています";
+
+                // 元の記録が読めて書くものもないなら、前の失敗（作り直しの失敗など）はもう知らせない。
+                var write = _recovery.WriteFailure == null || (_recovery.ReadFailure == null && !HasUnsavedRecords) ? string.Empty
+                    : $"クリアの記録の 保存に 失敗した（{Shorten(_recovery.WriteFailure)}）";
+                var unsaved = HasUnsavedRecords ? $"まだ 保存できていない クリアが {_clears.Unsaved.Records.Clears} 回 あります" : string.Empty;
                 return JoinLines(JoinLines(read, write), unsaved);
             }
         }
@@ -208,7 +233,7 @@ namespace Game.App
 
         // --- 入力 ---
 
-        public void Enqueue(Intent intent) => _intents.Enqueue(intent);
+        public void Enqueue(Intent intent) => _intents.Enqueue((intent, _menuVersion));
 
         public void Press(InputButton button, int keySlot = 0) => Enqueue(new Intent(button, keySlot, true));
 
@@ -224,7 +249,7 @@ namespace Game.App
         /// <summary>実時間で進める。たまった入力を順に当ててから、経過時間ぶんの Tick を進める（1 フレームの上限あり）。</summary>
         public void UpdateFrame(double deltaSeconds)
         {
-            FlushIntents();
+            ApplyIntents();
             var dt = Math.Max(0, deltaSeconds);
 
             // 遊んだ時間は実時間で数え、ロジックの 1 フレームの Tick 上限から切り離す（017）。一時停止の間は数えない。
@@ -239,6 +264,7 @@ namespace Game.App
             }
 
             for (int i = 0; i < ticks; i++) { TickOnce(countPlay: false); }
+            ThrowStoreErrors();
         }
 
         /// <summary>1 フレームで遊んだ時間に足す実時間の上限（秒）。止まっていた後の巨大なフレームで飽和させる。</summary>
@@ -259,7 +285,7 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var intent = _intents.Dequeue();
+                var (intent, _) = _intents.Dequeue();
                 if (!intent.Pressed || !InGame) { continue; }
                 if (intent.Button == InputButton.Pause) { IsPaused = !IsPaused; }
                 else if (intent.Button == InputButton.Confirm && IsPaused) { IsPaused = false; }
@@ -278,14 +304,25 @@ namespace Game.App
 
         public void FlushIntents()
         {
-            while (_intents.Count > 0) { Apply(_intents.Dequeue()); }
+            ApplyIntents();
+            ThrowStoreErrors();
+        }
+
+        private void ApplyIntents()
+        {
+            while (_intents.Count > 0)
+            {
+                var (intent, version) = _intents.Dequeue();
+                Apply(intent, version);
+            }
         }
 
         /// <summary>Tick を進める（テスト・撮影・自動プレイ）。進めた Tick をそのまま遊んだ時間に数える。</summary>
         public void StepTicks(int ticks)
         {
-            FlushIntents();
+            ApplyIntents();
             for (int i = 0; i < ticks; i++) { TickOnce(countPlay: true); }
+            ThrowStoreErrors();
         }
 
         /// <summary>フォーカスを失ったら一時停止し、押されているキーと保留の入力を捨てる。復帰しても手で再開する。</summary>
@@ -298,7 +335,7 @@ namespace Game.App
             if (InGame) { IsPaused = true; }
         }
 
-        private bool InGame => Screen != FlowScreen.Title && Screen != FlowScreen.HowTo && Screen != FlowScreen.Result && Screen != FlowScreen.RecordConfirm;
+        private bool InGame => Screen != FlowScreen.Title && Screen != FlowScreen.HowTo && Screen != FlowScreen.Result && Screen != FlowScreen.RecordConfirm && Screen != FlowScreen.SaveOverwriteConfirm;
 
         private void ClearHeld()
         {
@@ -308,11 +345,13 @@ namespace Game.App
             World?.Explorer.ClearBufferedInput();
         }
 
-        private void Apply(Intent intent)
+        private void Apply(Intent intent, int version)
         {
             // フォーカスを失っている間は、入力による遷移（再開を含む）をしない。押しているキーも登録しない。
             if (!HasFocus) { return; }
 
+            // メニューが替わる前に受け取った決定と方向は、同じ入力の列でも、替わった後のメニューには当てない（Esc・解放・フィールドの操作は当てる）。
+            var stale = version != _menuVersion && Screen != FlowScreen.Field;
             if (intent.Button <= InputButton.Left)
             {
                 var d = (int)intent.Button;
@@ -321,7 +360,7 @@ namespace Game.App
                 if (intent.Pressed)
                 {
                     // 一時停止中に押した方向は登録しない（再開後に歩き出さない。離して押し直せば歩く）。
-                    if (IsPaused) { return; }
+                    if (IsPaused || stale) { return; }
                     var was = _heldSlots[d] != 0;
                     _heldSlots[d] |= bit;
                     if (!was)
@@ -364,7 +403,10 @@ namespace Game.App
                 return;
             }
 
-            if (intent.Button == InputButton.Confirm) { OnConfirm(); }
+            if (intent.Button == InputButton.Confirm)
+            {
+                if (!stale) { OnConfirm(); }
+            }
             else if (intent.Button == InputButton.Cancel) { OnCancel(); }
         }
 
@@ -422,6 +464,7 @@ namespace Game.App
         private void OnDirection(Direction dir)
         {
             if (InDialogue) { return; }
+            _guardUntil = 0;
             if (Screen == FlowScreen.Field)
             {
                 // 歩いている間は 1 つだけ先行入力、止まっていれば次の Tick で歩き出す（同じフレームで離しても 1 歩は歩く）。
@@ -443,6 +486,7 @@ namespace Game.App
 
         private void OnConfirm()
         {
+            if (TotalTicks < _guardUntil) { return; }
             Notice = string.Empty;
             if (InDialogue)
             {
@@ -465,6 +509,7 @@ namespace Game.App
                 case FlowScreen.LearnMove: ConfirmLearn(); break;
                 case FlowScreen.Result: ConfirmResult(); break;
                 case FlowScreen.RecordConfirm: ConfirmRemake(); break;
+                case FlowScreen.SaveOverwriteConfirm: ConfirmOverwrite(); break;
             }
         }
 
@@ -494,6 +539,7 @@ namespace Game.App
                 case FlowScreen.Storage: OpenCenterMenu(); break;
                 case FlowScreen.Battle: CancelBattle(); break;
                 case FlowScreen.RecordConfirm: CloseRemake(); break;
+                case FlowScreen.SaveOverwriteConfirm: CancelOverwrite(); break;
                 default: return;
             }
 
@@ -518,6 +564,62 @@ namespace Game.App
 
             Cues.Confirm++;
             return true;
+        }
+
+        /// <summary>
+        /// メニューが替わった境目：続く <see cref="GuardTicks"/> の決定の連打と、もう受け取ってある決定・方向を捨てる。
+        /// 押している方向も忘れるので、この後の方向の押下はどのキーでも選び直しとして効く。
+        /// </summary>
+        private void Guard()
+        {
+            _guardUntil = TotalTicks + GuardTicks;
+            _menuVersion++;
+            ClearHeld();
+        }
+
+        // --- 保存先 ---
+
+        /// <summary>
+        /// 保存先を使う。保存先が例外を投げても、失敗として画面と状態を決め、残りの入力と Tick を進めてから、
+        /// 呼ばれた入口（<see cref="ThrowStoreErrors"/>）で投げ直す。遊びの進み方は、失敗を値で返したときと同じになる。
+        /// </summary>
+        /// <returns>例外の理由。投げなければ null。</returns>
+        private string? UseStore(Action use)
+        {
+            try
+            {
+                use();
+                return null;
+            }
+            catch (Exception error)
+            {
+                _storeErrors.Add(error);
+                return error.Message;
+            }
+        }
+
+        private void ThrowStoreErrors()
+        {
+            if (_storeErrors.Count == 0) { return; }
+            var errors = _storeErrors.ToArray();
+            _storeErrors.Clear();
+            if (errors.Length == 1) { ExceptionDispatchInfo.Capture(errors[0]).Throw(); }
+            throw new AggregateException(errors);
+        }
+
+        private bool DecodeAdventure(string content, out World value, out string reason)
+        {
+            var ok = SaveCodec.TryDecode(Data, content, out var world, out var error);
+            value = world!;
+            reason = error?.Message ?? string.Empty;
+            return ok;
+        }
+
+        private bool DecodeClears(string content, out ClearTally value, out string reason)
+        {
+            var ok = Records.TryDecode(content, Data.Species.Count, out var records, out reason);
+            value = new ClearTally(records);
+            return ok;
         }
 
         // --- 会話 ---
@@ -551,57 +653,47 @@ namespace Game.App
 
         // --- タイトル ---
 
-        private enum TitleOption
-        {
-            NewGame,
-            Continue,
-            SaveRecords,
-            RemakeRecords,
-            HowTo,
-        }
-
-        private readonly List<TitleOption> _titleOptions = new();
-
-        /// <summary>セーブと記録を読み直してタイトルの項目を作る。</summary>
+        /// <summary>2 つの保存先を読み直して、タイトルの項目を作る（書かない）。</summary>
         public void RefreshTitle()
         {
-            HasSave = false;
-            TitleNotice = string.Empty;
-            switch (_save.TryRead(out var content, out var failure))
-            {
-                case SaveReadStatus.Loaded:
-                    if (SaveCodec.TryDecode(Data, content, out _, out var error)) { HasSave = true; }
-                    else { TitleNotice = $"セーブデータを読み込めません（{error!.Message}）"; }
-                    break;
-                case SaveReadStatus.Failed:
-                    TitleNotice = $"セーブデータを読み込めません（{failure}）";
-                    break;
-            }
-
-            ReadRecords();
-            BuildTitleOptions();
-            if (Screen == FlowScreen.Title) { BuildTitleItems(); }
+            ReadTitle();
+            ThrowStoreErrors();
         }
 
-        private void BuildTitleOptions()
+        private void ReadTitle()
         {
-            _titleOptions.Clear();
-            _titleOptions.Add(TitleOption.NewGame);
-            if (HasSave) { _titleOptions.Add(TitleOption.Continue); }
-            if (HasUnsavedRecords) { _titleOptions.Add(TitleOption.SaveRecords); }
-            if (CanRemakeRecords) { _titleOptions.Add(TitleOption.RemakeRecords); }
-            _titleOptions.Add(TitleOption.HowTo);
+            UseStore(() => _adventure.Reload());
+            UseStore(() => _clears.ReloadIfProtected());
+            ShowTitle();
         }
 
-        private void BuildTitleItems()
+        /// <summary>最後に読んで分かったことから、案内と項目を作る（読まない）。</summary>
+        private void ShowTitle()
         {
-            _items = new List<MenuItem>();
-            foreach (var o in _titleOptions)
-            {
-                _items.Add(new MenuItem(o switch { TitleOption.NewGame => "はじめから", TitleOption.Continue => "つづきから", TitleOption.SaveRecords => SaveRecordsLabel, TitleOption.RemakeRecords => RemakeRecordsLabel, _ => "あそびかた" }, true));
-            }
+            HasSave = _adventure.Existing == ExistingSave.Valid;
+            TitleNotice = _adventure.ExistingReason.Length == 0 ? string.Empty : $"セーブデータを読み込めません（{Shorten(_adventure.ExistingReason)}）";
+            if (Screen != FlowScreen.Title) { return; }
 
+            // 読み直しはタイトルへ来るたびに行うので、項目には出さない。
+            _titleOptions = HasSave ? _titleWithSave : _titleWithoutSave;
+            var items = Array.ConvertAll(_titleOptions, TitleLabel);
+            var actions = Array.FindAll(_recovery.Available(), a => a != RecoveryAction.Reload);
+            SetMenu(new RecoveryMenu(items, items.Length - 1, actions, RecoveryLabel));
             Cursor = HasSave ? 1 : 0;
+        }
+
+        private static string TitleLabel(TitleOption option) => option switch
+        {
+            TitleOption.NewGame => "はじめから",
+            TitleOption.Continue => "つづきから",
+            _ => "あそびかた",
+        };
+
+        private void SetMenu(RecoveryMenu menu)
+        {
+            _menu = menu;
+            _items = new List<MenuItem>();
+            foreach (var label in menu.Items) { _items.Add(new MenuItem(label, true)); }
         }
 
         private void GoTitle()
@@ -614,14 +706,25 @@ namespace Game.App
             _dialogue.Clear();
             _afterDialogue = null;
             ClearHeld();
-            RefreshTitle();
-            BuildTitleItems();
+            ReadTitle();
         }
 
         private void ConfirmTitle()
         {
             if (!CursorEnabled(out var i)) { return; }
-            switch (_titleOptions[i])
+            switch (_menu.ActionAt(i))
+            {
+                case RecoveryAction.Retry:
+                    Recover(_recovery.Retry);
+                    ShowTitle();
+                    Guard();
+                    return;
+                case RecoveryAction.Remake:
+                    OpenRemake();
+                    return;
+            }
+
+            switch (_titleOptions[_menu.BaseIndexAt(i)])
             {
                 case TitleOption.NewGame:
                     StartNewGame(unchecked((int)_seedRng.NextUInt()));
@@ -629,15 +732,7 @@ namespace Game.App
                 case TitleOption.Continue:
                     ContinueGame();
                     break;
-                case TitleOption.SaveRecords:
-                    SaveRecords(confirmed: false);
-                    BuildTitleOptions();
-                    BuildTitleItems();
-                    break;
-                case TitleOption.RemakeRecords:
-                    OpenRemake();
-                    break;
-                default:
+                case TitleOption.HowTo:
                     Screen = FlowScreen.HowTo;
                     _items = new List<MenuItem>();
                     break;
@@ -659,14 +754,21 @@ namespace Game.App
 
         private void ContinueGame()
         {
-            if (_save.TryRead(out var content, out var failure) != SaveReadStatus.Loaded || !SaveCodec.TryDecode(Data, content, out var world, out var error))
+            // 案内した後に変わっているかもしれないので、選ぶたびにファイルを読み直す。
+            World? world = null;
+            UseStore(() =>
+            {
+                _adventure.Reload();
+                if (_adventure.TryTake(out var taken)) { world = taken; }
+            });
+            if (world == null)
             {
                 Reject("セーブデータを読み込めません");
-                RefreshTitle();
+                ShowTitle();
                 return;
             }
 
-            World = world!;
+            World = world;
             WorldTouchedByAutoplay = AutoplayActive;
             Presenter = null;
             CloseToField();
@@ -797,18 +899,94 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 冒険を記録する。先に読み直し、読めなければ書かない。壊れている・消えた・別のセーブが現れたときは、上書きの確認を開く。
+        /// </summary>
         private void SaveHere()
         {
-            if (!SaveCodec.TryEncode(World!, out var text, out var error))
+            if (!SaveCodec.TryEncode(World!, out var text, out var refused))
             {
-                Say(error!.Message, OpenCenterMenu);
+                Say(refused!.Message, OpenCenterMenu);
                 return;
             }
 
-            if (!_save.TryWrite(text, out var failure))
+            SaveWriteResult result = default;
+            var error = UseStore(() =>
+            {
+                _adventure.Reload();
+                result = _adventure.Write(text);
+            });
+            _overwrite = result.Status == SaveWriteStatus.Blocked ? _adventure.AskOverwrite() : null;
+            if (_overwrite == null) { FinishSave(result, error); }
+            else { OpenOverwrite(); }
+        }
+
+        private void OpenOverwrite()
+        {
+            Screen = FlowScreen.SaveOverwriteConfirm;
+            var yes = "上書きする";
+            switch (_adventure.Existing)
+            {
+                case ExistingSave.Valid:
+                    Heading = "今の 冒険とは 別の セーブが あります。上書きすると、元の セーブは もどせません。";
+                    break;
+                case ExistingSave.Rejected:
+                    Heading = $"今ある セーブは 読み込めません（{Shorten(_adventure.ExistingReason)}）。上書きすると、元の セーブは もどせません。";
+                    break;
+                default:
+                    Heading = "読めなかった セーブが 見つからなくなりました。今の 冒険を 新しく 記録しますか？";
+                    yes = "新しく 記録する";
+                    break;
+            }
+
+            _items = new List<MenuItem> { new("やめる", true), new(yes, true) };
+            Cursor = 0;
+            Guard();
+        }
+
+        /// <summary>確かめたこの 1 回だけ上書きする。確かめた相手と変わっていたら書かず、もう一度「記録する」を選ぶまで確認も開かない。</summary>
+        private void ConfirmOverwrite()
+        {
+            if (!CursorEnabled(out var i)) { return; }
+            if (i == 0)
+            {
+                CancelOverwrite();
+                return;
+            }
+
+            var ticket = _overwrite!;
+            CloseOverwrite();
+            if (!SaveCodec.TryEncode(World!, out var text, out var refused))
+            {
+                Say(refused!.Message, OpenCenterMenu);
+                return;
+            }
+
+            SaveWriteResult result = default;
+            var error = UseStore(() => result = _adventure.WriteConfirmed(ticket, text));
+            FinishSave(result, error);
+        }
+
+        private void CancelOverwrite()
+        {
+            _adventure.CancelOverwrite();
+            CloseOverwrite();
+        }
+
+        /// <summary>回復所のメニューへ戻す。確認の間に押した方向キーは、離して押し直すまで効かせない（閉じた後に歩き出さない）。</summary>
+        private void CloseOverwrite()
+        {
+            _overwrite = null;
+            OpenCenterMenu();
+            Guard();
+        }
+
+        private void FinishSave(SaveWriteResult result, string? error)
+        {
+            if (!result.Saved)
             {
                 Cues.Reject++;
-                Say($"記録できませんでした（{failure}）", OpenCenterMenu);
+                Say($"記録できませんでした（{Shorten(error ?? result.Reason)}）", OpenCenterMenu);
                 return;
             }
 
@@ -1106,10 +1284,9 @@ namespace Game.App
             }
             else
             {
-                // 書けるまでは未保存の分として持ち続ける（失敗してもこのクリアを失わない）。
-                _unsavedRecords = _unsavedRecords.WithClear(w.PlayTicks, w.CaughtCount);
-                Records = Records.Merge(_storedRecords, _unsavedRecords);
-                SaveRecords(confirmed: false);
+                // 書けるまでは未保存の分として持ち続ける（失敗しても、保存先が例外を投げても、このクリアを失わない）。
+                var clear = new ClearTally(Records.Empty.WithClear(w.PlayTicks, w.CaughtCount));
+                Recover(() => _recovery.Record(clear));
             }
 
             OpenResult();
@@ -1118,16 +1295,8 @@ namespace Game.App
         private void OpenResult()
         {
             Screen = FlowScreen.Result;
-            _resultOptions.Clear();
-            if (HasUnsavedRecords) { _resultOptions.Add(ResultOption.SaveRecords); }
-            if (HasUnsavedRecords && CanRemakeRecords) { _resultOptions.Add(ResultOption.RemakeRecords); }
-            _resultOptions.Add(ResultOption.Title);
-            _items = new List<MenuItem>();
-            foreach (var o in _resultOptions)
-            {
-                _items.Add(new MenuItem(o switch { ResultOption.SaveRecords => SaveRecordsLabel, ResultOption.RemakeRecords => RemakeRecordsLabel, _ => "タイトルへ" }, true));
-            }
-
+            var actions = HasUnsavedRecords ? _recovery.Available() : Array.Empty<RecoveryAction>();
+            SetMenu(new RecoveryMenu(_resultItems, 0, actions, RecoveryLabel));
             Cursor = 0;
             Heading = string.Empty;
         }
@@ -1135,13 +1304,15 @@ namespace Game.App
         private void ConfirmResult()
         {
             if (!CursorEnabled(out var i)) { return; }
-            switch (_resultOptions[i])
+            switch (_menu.ActionAt(i))
             {
-                case ResultOption.SaveRecords:
-                    if (SaveRecords(confirmed: false)) { _resultMessage = "クリアの記録を 保存した"; }
+                case RecoveryAction.Retry:
+                    Recover(_recovery.Retry);
+                    if (_recovery.Result == RecoveryResult.Saved) { _resultMessage = "クリアの記録を 保存した"; }
                     OpenResult();
+                    Guard();
                     break;
-                case ResultOption.RemakeRecords:
+                case RecoveryAction.Remake:
                     OpenRemake();
                     break;
                 default:
@@ -1152,96 +1323,24 @@ namespace Game.App
 
         // --- クリア記録 ---
 
-        private const string SaveRecordsLabel = "クリアの記録を 保存しなおす";
-        private const string RemakeRecordsLabel = "クリアの記録を つくりなおす";
+        private const string VanishedRecords = "読めなかった クリア記録が 見つからなくなりました";
         private const int MaxReasonLength = 80;
 
-        private enum ResultOption
+        private static string RecoveryLabel(RecoveryAction action) =>
+            action == RecoveryAction.Retry ? "クリアの記録を 保存しなおす" : "クリアの記録を つくりなおす";
+
+        /// <summary>記録の操作を 1 回行い、書けなかった・まだ読めないなら 1 回だけ知らせる。画面の項目は呼び出し側が作り直す。</summary>
+        private void Recover(Action operation)
         {
-            SaveRecords,
-            RemakeRecords,
-            Title,
-        }
-
-        private readonly List<ResultOption> _resultOptions = new();
-
-        /// <summary>待っても読めるようにならない記録だけ、捨てて作り直せる。</summary>
-        private bool CanRemakeRecords => _recordFile is RecordFile.Rejected or RecordFile.Vanished;
-
-        /// <summary>
-        /// 記録を読み直す。読めたら「ファイルにある分」を置き換えるだけで、未保存の分は足し込まないので、何度読み直しても二重に数えない。
-        /// </summary>
-        private void ReadRecords()
-        {
-            switch (_records.TryRead(out var content, out var failure))
-            {
-                case SaveReadStatus.Loaded:
-                    if (Records.TryDecode(content, Data.Species.Count, out var stored, out var reason))
-                    {
-                        _storedRecords = stored;
-                        SetRecordFile(RecordFile.Writable, string.Empty);
-                    }
-                    else
-                    {
-                        SetRecordFile(RecordFile.Rejected, reason);
-                    }
-
-                    break;
-                case SaveReadStatus.Missing when _recordFile == RecordFile.Writable:
-                    _storedRecords = Records.Empty;
-                    break;
-                case SaveReadStatus.Missing:
-                    SetRecordFile(RecordFile.Vanished, "読めなかった記録が 見つからなくなった");
-                    break;
-                default:
-                    SetRecordFile(RecordFile.Unreadable, failure);
-                    break;
-            }
-
-            Records = Records.Merge(_storedRecords, _unsavedRecords);
-
-            // 元の記録が読めて書くものもないなら、前の失敗（作り直しの失敗など）はもう知らせない。
-            if (_recordFile == RecordFile.Writable && !HasUnsavedRecords) { _recordWriteFailure = string.Empty; }
-        }
-
-        private void SetRecordFile(RecordFile state, string failure)
-        {
-            _recordFile = state;
-            _recordFailure = Shorten(failure);
+            _resultMessage = string.Empty;
+            UseStore(operation);
+            if (_recovery.Result is RecoveryResult.Failed or RecoveryResult.StillProtected) { Cues.Reject++; }
         }
 
         private static string JoinLines(string a, string b) => a.Length == 0 ? b : b.Length == 0 ? a : a + "\n" + b;
 
-        /// <summary>I/O の理由にはファイルの場所が入って長くなる。画面の項目を押し出さない長さで切る。</summary>
-        private static string Shorten(string reason) => reason.Length <= MaxReasonLength ? reason : reason.Substring(0, MaxReasonLength) + "…";
-
-        /// <summary>
-        /// 記録を書く。読めていない記録があれば先に読み直し、まだ読めなければ書かない。
-        /// <paramref name="confirmed"/> は、作り直すと確かめたこの 1 回だけ、復号できない・無くなった記録の代わりに書く。
-        /// </summary>
-        private bool SaveRecords(bool confirmed)
-        {
-            _resultMessage = string.Empty;
-            _recordWriteFailure = string.Empty;
-            if (_recordFile != RecordFile.Writable) { ReadRecords(); }
-            if (_recordFile != RecordFile.Writable && !(confirmed && CanRemakeRecords))
-            {
-                Cues.Reject++;
-                return false;
-            }
-
-            if (!_records.TryWrite(Records.Encode(), out var failure))
-            {
-                _recordWriteFailure = Shorten(failure);
-                Cues.Reject++;
-                return false;
-            }
-
-            SetRecordFile(RecordFile.Writable, string.Empty);
-            _storedRecords = Records;
-            _unsavedRecords = Records.Empty;
-            return true;
-        }
+        /// <summary>I/O の理由にはファイルの場所が入って長くなる。画面の項目を押し出さない長さにする。</summary>
+        private static string Shorten(string reason) => FailureReason.OneLine(reason, MaxReasonLength);
 
         private void OpenRemake()
         {
@@ -1249,28 +1348,30 @@ namespace Game.App
             Screen = FlowScreen.RecordConfirm;
             _items = new List<MenuItem> { new("やめる", true), new("つくりなおす", true) };
             Cursor = 0;
-            Heading = $"読み込めない クリア記録（{_recordFailure}）を すてて、新しく つくりなおしますか？　元の記録は もどせません。";
+            Heading = _clears.Existing == ExistingSave.Vanished
+                ? VanishedRecords + "。新しく つくりなおしますか？"
+                : $"読み込めない クリア記録（{Shorten(_clears.ExistingReason)}）を すてて、新しく つくりなおしますか？　元の記録は もどせません。";
+            Guard();
         }
 
         private void ConfirmRemake()
         {
             if (!CursorEnabled(out var i)) { return; }
-            if (i == 1) { SaveRecords(confirmed: true); }
+            if (i == 1) { Recover(_recovery.RemakeConfirmed); }
             CloseRemake();
         }
 
         private void CloseRemake()
         {
-            if (_confirmFrom == FlowScreen.Result)
+            if (_confirmFrom == FlowScreen.Result) { OpenResult(); }
+            else
             {
-                OpenResult();
-                return;
+                Screen = FlowScreen.Title;
+                Heading = string.Empty;
+                ShowTitle();
             }
 
-            Screen = FlowScreen.Title;
-            Heading = string.Empty;
-            BuildTitleOptions();
-            BuildTitleItems();
+            Guard();
         }
 
         // --- 表示用 ---

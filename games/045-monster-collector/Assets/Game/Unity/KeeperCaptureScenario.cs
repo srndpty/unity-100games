@@ -6,6 +6,7 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 
 namespace Game.Unity
@@ -23,12 +24,13 @@ namespace Game.Unity
             if (capture == null) { throw new ArgumentNullException(nameof(capture)); }
             var game = FindAnyObjectByType<KeeperGame>();
             if (game == null) { throw new InvalidOperationException("KeeperGame がありません。"); }
+            SaveIsolation.VerifyCapture(capture, game.FirstStores.Isolated);
             await capture.WaitUntilAsync(() => game.Hud != null, 10f);
 
             var dir = Path.Combine(Application.temporaryCachePath, "thornwild_capture");
             if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
-            var save = new FileSaveStore(Path.Combine(dir, "save.txt"));
-            var records = new FileSaveStore(Path.Combine(dir, "records.txt"));
+            var save = new FileSaveStore(Path.Combine(dir, "save.txt"), KeeperFlow.MaxSaveFileBytes);
+            var records = new FileSaveStore(Path.Combine(dir, "records.txt"), KeeperFlow.MaxRecordFileBytes);
             game.Reinitialize(save, records, EvidenceCapture.Seed);
             var flow = game.Flow;
             capture.Record("textTicks", game.Settings.TextTicks.ToString(CultureInfo.InvariantCulture));
@@ -114,7 +116,7 @@ namespace Game.Unity
             if (!save.TryWrite("THORNWILD-SAVE\nversion=1\nbroken", out var failure)) { throw new InvalidOperationException(failure); }
             flow.RefreshTitle();
             await Shoot("21_title_broken_save", "壊れたセーブの案内（つづきからを出さない）");
-            save.Delete();
+            if (!save.TryDelete(out failure)) { throw new InvalidOperationException(failure); }
 
             // 読めないクリア記録：案内と作り直しの確認、読めないままクリアしたときの結果。
             if (!records.TryWrite("THORNWILD-RECORDS\nbroken", out failure)) { throw new InvalidOperationException(failure); }
@@ -125,7 +127,7 @@ namespace Game.Unity
             flow.Tap(InputButton.Confirm);
             flow.StepTicks(1);
             await Shoot("23_records_confirm", "クリア記録を作り直す確認（既定はやめる）");
-            flow.Tap(InputButton.Confirm);
+            flow.Tap(InputButton.Cancel);
             flow.StepTicks(1);
             pilot = new Autopilot();
             for (int tick = 0; tick < MaxTicks && flow.Screen != FlowScreen.Result; tick++)
@@ -136,7 +138,7 @@ namespace Game.Unity
 
             if (!flow.HasUnsavedRecords) { throw new InvalidOperationException("未保存のクリアがありません"); }
             await Shoot("24_result_unsaved", "読めない記録を残したままの結果（保存しなおせる）");
-            records.Delete();
+            if (!records.TryDelete(out failure)) { throw new InvalidOperationException(failure); }
 
             // 書き込みだけが失敗する記録：タイトルから保存しなおしたときの理由と未保存の数。
             var unwritable = new MemorySaveStore();
@@ -159,6 +161,21 @@ namespace Game.Unity
             flow.StepTicks(1);
             if (flow.Screen != FlowScreen.Title || !flow.HasUnsavedRecords) { throw new InvalidOperationException("タイトルに未保存のクリアがありません"); }
             await Shoot("25_title_write_failed", "タイトルから保存しなおして失敗した案内（理由と未保存の数）");
+
+            // 壊れた冒険のセーブがあるまま始め、回復所で記録しようとしたときの確認。
+            if (!save.TryWrite("THORNWILD-SAVE\nversion=1\nbroken", out failure)) { throw new InvalidOperationException(failure); }
+            game.Reinitialize(save, records, EvidenceCapture.Seed);
+            flow = game.Flow;
+            pilot = new Autopilot { SaveAtCenter = true };
+            for (int tick = 0; tick < MaxTicks && flow.Screen != FlowScreen.SaveOverwriteConfirm && flow.Screen != FlowScreen.Result; tick++)
+            {
+                pilot.Step(flow);
+                flow.StepTicks(1);
+            }
+
+            if (flow.Screen != FlowScreen.SaveOverwriteConfirm) { throw new InvalidOperationException("上書きの確認が開きません"); }
+            await Shoot("26_save_confirm", "壊れた冒険のセーブを上書きする確認（既定はやめる）");
+            if (!save.TryDelete(out failure)) { throw new InvalidOperationException(failure); }
         }
 
         private static readonly string[] Expected =

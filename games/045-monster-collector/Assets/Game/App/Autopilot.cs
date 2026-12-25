@@ -110,6 +110,8 @@ namespace Game.App
                 case FlowScreen.Party:
                 case FlowScreen.Dex:
                 case FlowScreen.Storage:
+                case FlowScreen.RecordConfirm:
+                case FlowScreen.SaveOverwriteConfirm:
                     flow.Tap(InputButton.Cancel);
                     break;
                 case FlowScreen.StarterPick:

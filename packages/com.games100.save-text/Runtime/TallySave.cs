@@ -41,6 +41,12 @@ namespace SaveText
         /// <summary>受理した記録のうち、ファイルに書けたと確かめていないものがある。</summary>
         public bool HasUnsaved { get; private set; }
 
+        /// <summary>
+        /// 受理したが、書けたと確かめていない分だけを合わせたもの（なければ empty）。「未保存が何回」のような案内に使う。
+        /// <see cref="Total"/> と元の記録の差では、飽和した回数・最短・最多から求められない。
+        /// </summary>
+        public T Unsaved => _unsaved;
+
         /// <summary>既存の記録について、最後に読んで分かったこと。</summary>
         public ExistingSave Existing => _slot.Existing;
 

@@ -7,6 +7,7 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using NUnit.Framework;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -333,17 +334,20 @@ namespace Game.Unity.Tests
             Assert.That(File.ReadAllText(path), Is.EqualTo(before));
             using (Lock("records.txt", FileShare.Read))
             {
+                Flow.StepTicks(KeeperFlow.GuardTicks);
                 yield return Press(Key.Enter);
                 Assert.That(Flow.HasUnsavedRecords, Is.True, "読めるが置き換えられない");
             }
 
             Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            Flow.StepTicks(KeeperFlow.GuardTicks);
             yield return Press(Key.Enter);
             yield return null;
             Assert.That(Flow.HasUnsavedRecords, Is.False);
             Assert.That(Records.TryDecode(File.ReadAllText(path), _game.Data.Species.Count, out var r, out _), Is.True);
             Assert.That(r.Clears, Is.EqualTo(3));
             Assert.That(Hud.Q("result-row-0").resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "項目が 1 つだけなら前と同じ表示");
+            Flow.StepTicks(KeeperFlow.GuardTicks);
             yield return Press(Key.Enter);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
         }
@@ -454,6 +458,120 @@ namespace Game.Unity.Tests
             for (int i = 0; Flow.Cursor != 4 && i < 5; i++) { yield return Press(Key.DownArrow); }
             yield return Press(Key.Enter);
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.HowTo), "一番下の項目を選べる");
+        }
+
+        /// <summary>最初の読み込みから 2 つとも隔離されている。本物のセーブには触れず、選んだ保存先の種類だけを見る。</summary>
+        [UnityTest]
+        public IEnumerator BothFirstReadsUseIsolatedStores()
+        {
+            Assert.That((_game.FirstStores.Save, _game.FirstStores.Records), Is.EqualTo(((ISaveStore)_save, (ISaveStore)_records)));
+            if (Application.isBatchMode)
+            {
+                KeeperGame.SetStoresForTests(null, null);
+                yield return LoadScene();
+                Assert.That(_game.FirstStores.Save, Is.TypeOf<MemorySaveStore>());
+                Assert.That(_game.FirstStores.Records, Is.TypeOf<MemorySaveStore>());
+            }
+
+            var memory = new MemorySaveStore();
+            Assert.That(KeeperStores.Create(isolated: true).Isolated, Is.True);
+            var real = KeeperStores.Create(isolated: false);
+            Assert.That(real.Save, Is.TypeOf<FileSaveStore>());
+            Assert.That(real.Records, Is.TypeOf<FileSaveStore>());
+            Assert.That(new KeeperStores(memory, _records).Isolated, Is.False, "片方だけの隔離");
+            Assert.That(new KeeperStores(_save, memory).Isolated, Is.False, "片方だけの隔離");
+            Assert.Throws<ArgumentNullException>(() => KeeperGame.SetStoresForTests(memory, null));
+            Assert.Throws<ArgumentNullException>(() => KeeperGame.SetStoresForTests(null, memory));
+            yield return null;
+        }
+
+        /// <summary>
+        /// 起動のときロックされていた冒険のセーブは、実ファイルとキー操作でも黙って置き換えない。
+        /// 確認は地図の上に出て、閉じた後に押したままのキーで歩き出さない。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LockedAdventureIsKept_AndOverwrittenOnlyAfterTheQuestion()
+        {
+            yield return StartToField();
+            Flow.World!.WarpForTest("town", 10, 4, Direction.Up);
+            yield return SaveAtCenter();
+            var old = File.ReadAllText(_save.FilePath);
+            using (Lock("save.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                yield return StartToField();
+                Flow.World!.WarpForTest("town", 10, 4, Direction.Up);
+                yield return SaveAtCenter();
+                Assert.That(Flow.Cues.Save, Is.Zero);
+            }
+
+            Flow.World!.AddPlayTicks(12_345);
+            yield return Press(Key.UpArrow);
+            for (int i = 0; Flow.Cursor != 0 && i < 5; i++) { yield return Press(Key.DownArrow); }
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.SaveOverwriteConfirm));
+            Assert.That(Hud.Q("menu").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(FindStage("town").gameObject.activeSelf, Is.True, "地図を出したまま確かめる");
+            AssertInside("menu-row-1", "menu");
+            AssertOnScreen("menu");
+            Assert.That(File.ReadAllText(_save.FilePath), Is.EqualTo(old));
+
+            Flow.StepTicks(KeeperFlow.GuardTicks);
+            yield return Press(Key.Enter);
+            Assert.That((Flow.Screen, File.ReadAllText(_save.FilePath)), Is.EqualTo((FlowScreen.CenterMenu, old)), "既定はやめる");
+            Flow.StepTicks(KeeperFlow.GuardTicks);
+
+            // 同じフレームに「決定 → 下 → 別のキーで決定」が届いても、確認を開くだけで上書きしない。
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold(Key.DownArrow);
+            _keyboard.Hold(Key.DownArrow, Key.Z);
+            _keyboard.Hold();
+            yield return null;
+            Flow.StepTicks(1);
+            _game.Render();
+            Assert.That((Flow.Screen, Flow.Cursor), Is.EqualTo((FlowScreen.SaveOverwriteConfirm, 0)));
+            Assert.That(File.ReadAllText(_save.FilePath), Is.EqualTo(old));
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Cues.Save, Is.EqualTo(1));
+            Assert.That(SaveCodec.TryDecode(Flow.Data, File.ReadAllText(_save.FilePath), out var written, out _), Is.True);
+            Assert.That((written!.Seed, written.PlayTicks > 12_345), Is.EqualTo((Flow.World!.Seed, true)), "今の冒険に替わった");
+            Assert.That(Directory.GetFiles(_dir), Has.Length.EqualTo(1), "一時ファイルもクリア記録も作らない");
+        }
+
+        /// <summary>回復所の前から話しかけ、「記録する」を選んで、結果の文を読み終える。</summary>
+        private IEnumerator SaveAtCenter()
+        {
+            yield return Press(Key.Enter);
+            for (int i = 0; i < 5 && Flow.InDialogue; i++) { yield return Press(Key.Enter); }
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.CenterMenu));
+            yield return Press(Key.Enter);
+            Assert.That(Flow.InDialogue, Is.True);
+            for (int i = 0; i < 5 && Flow.InDialogue; i++) { yield return Press(Key.Enter); }
+        }
+
+        /// <summary>冒険のセーブの長い失敗理由も、タイトル・会話・確認の枠に収まる。</summary>
+        [UnityTest]
+        public IEnumerator LongAdventureReasonsStayOnTheScreen()
+        {
+            var save = new MemorySaveStore { ReadFailure = new string('長', 400) };
+            _game.Reinitialize(save, new MemorySaveStore(), 1);
+            _game.Render();
+            yield return null;
+            yield return null;
+            AssertInside("title-row-1", "title");
+            AssertInside("title-notice", "title");
+            AssertOnScreen("title");
+            yield return StartToField();
+            Flow.World!.WarpForTest("town", 10, 4, Direction.Up);
+            yield return Press(Key.Enter);
+            for (int i = 0; i < 5 && Flow.InDialogue; i++) { yield return Press(Key.Enter); }
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.InDialogue, Is.True);
+            AssertInside("dialog-text", "dialog");
+            AssertOnScreen("dialog");
         }
 
         private void AssertOnScreen(string name)

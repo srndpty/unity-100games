@@ -1,9 +1,11 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
@@ -11,6 +13,30 @@ using UnityEngine.UIElements;
 
 namespace Game.Unity
 {
+    /// <summary>冒険のセーブとクリア記録の保存先の組。隔離するかは、必ず両方まとめて決める。</summary>
+    public sealed class KeeperStores
+    {
+        public KeeperStores(ISaveStore save, ISaveStore records)
+        {
+            Save = save ?? throw new ArgumentNullException(nameof(save));
+            Records = records ?? throw new ArgumentNullException(nameof(records));
+        }
+
+        public ISaveStore Save { get; }
+
+        public ISaveStore Records { get; }
+
+        /// <summary>両方とも、遊ぶ人のファイルに触れない保存先か。</summary>
+        public bool Isolated => Save is MemorySaveStore && Records is MemorySaveStore;
+
+        /// <summary>隔離するならメモリ、しないなら遊ぶ人のファイル。</summary>
+        public static KeeperStores Create(bool isolated) => isolated
+            ? new KeeperStores(new MemorySaveStore(), new MemorySaveStore())
+            : new KeeperStores(
+                new FileSaveStore(Path.Combine(Application.persistentDataPath, KeeperGame.SaveFileName), KeeperFlow.MaxSaveFileBytes),
+                new FileSaveStore(Path.Combine(Application.persistentDataPath, KeeperGame.RecordFileName), KeeperFlow.MaxRecordFileBytes));
+    }
+
     /// <summary>
     /// シーンの進行役。物理キーごとの入力を <see cref="Intent"/> にして <see cref="KeeperFlow"/> に渡し、
     /// 地図の Stage・戦闘の Stage・HUD・効果音をその Tick の状態に合わせる。
@@ -22,7 +48,7 @@ namespace Game.Unity
 
         private static int _bootSeed;
         private static bool _bootSeedReady;
-        private static (ISaveStore Save, ISaveStore Records)? _storeOverride;
+        private static KeeperStores? _storeOverride;
 
         [SerializeField] private KeeperSettings? _settings;
         [SerializeField] private TextAsset? _types;
@@ -65,6 +91,9 @@ namespace Game.Unity
 
         public ISaveStore RecordStore { get; private set; } = null!;
 
+        /// <summary>Awake が最初に読んだ保存先（撮影の隔離の確認）。</summary>
+        public KeeperStores FirstStores { get; private set; } = null!;
+
         /// <summary>眺める自動プレイの最中（操縦役が人の間合いで操作し、<see cref="KeeperSettings.AutoplaySpeed"/> 倍で進む）。</summary>
         public bool IsAutoplaying => _autoplay != null;
 
@@ -86,9 +115,13 @@ namespace Game.Unity
             Render();
         }
 
-        /// <summary>PlayMode テスト用：シーンを読み直しても同じ保存領域を使う。</summary>
+        /// <summary>PlayMode テスト用：シーンを読み直しても同じ保存領域を使う。両方とも null で解除し、片方だけの差し替えは断る。</summary>
         public static void SetStoresForTests(ISaveStore? save, ISaveStore? records) =>
-            _storeOverride = save == null || records == null ? null : (save, records);
+            _storeOverride = save == null && records == null ? null : new KeeperStores(save!, records!);
+
+        /// <summary>Domain Reload を切ったエディタでは静的な値が残る。中断したテストの差し替えを、次に遊ぶときへ持ち越さない。</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearOverrides() => SetStoresForTests(null, null);
 
         /// <summary>保存領域とシードを差し替えて Flow を作り直す（撮影・テスト）。</summary>
         public void Reinitialize(ISaveStore save, ISaveStore records, int seed)
@@ -119,8 +152,9 @@ namespace Game.Unity
             // 再戦のたびに時刻を読まず、起動時の値から進める（010）。
             var seed = EvidenceCapture.IsRunning ? EvidenceCapture.Seed : _bootSeed;
             _bootSeed = unchecked(_bootSeed * 1664525 + 1013904223) & 0x7FFFFFFF;
-            SaveStore = _storeOverride?.Save ?? FileSaveStore.CreateDefault(SaveFileName);
-            RecordStore = _storeOverride?.Records ?? FileSaveStore.CreateDefault(RecordFileName);
+            FirstStores = SaveIsolation.Choose(_storeOverride, KeeperStores.Create);
+            SaveStore = FirstStores.Save;
+            RecordStore = FirstStores.Records;
             Flow = new KeeperFlow(Data, SaveStore, RecordStore, seed, _settings.ToFlowSettings());
 
             var source = GetComponent<AudioSource>();

@@ -45,6 +45,35 @@ namespace SaveText.Tests
             Assert.That(tally.Existing, Is.EqualTo(existing));
         }
 
+        /// <summary>
+        /// 累計が飽和すると、累計と元の記録の差は 0 になる。未保存の件数は、未保存の分そのものからしか分からない。
+        /// </summary>
+        [Test]
+        public void Unsaved_TellsTheUnsavedPart_EvenWhenTheTotalIsSaturated()
+        {
+            static bool Read(string text, out int value, out string reason)
+            {
+                reason = "数でない";
+                return int.TryParse(text, out value);
+            }
+
+            var store = new ProbeStore { Content = "2147483646", WriteFailure = "容量不足" };
+            var tally = new TallySave<int>(store, 0, v => v.ToString(System.Globalization.CultureInfo.InvariantCulture), Read, (a, b) => (int)Math.Min(int.MaxValue, (long)a + b));
+            Assert.That(tally.Unsaved, Is.Zero);
+            for (int i = 1; i <= 3; i++)
+            {
+                Assert.That(tally.Record(1).Saved, Is.False);
+                Assert.That(tally.Total, Is.EqualTo(int.MaxValue), "1 回目から変わらない");
+                Assert.That(tally.Unsaved, Is.EqualTo(i));
+                tally.Save();
+                Assert.That(tally.Unsaved, Is.EqualTo(i), "やり直しても増えない");
+            }
+
+            store.WriteFailure = null;
+            Assert.That(tally.Save().Saved, Is.True);
+            Assert.That((tally.Total, tally.Unsaved, tally.HasUnsaved), Is.EqualTo((int.MaxValue, 0, false)));
+        }
+
         [Test]
         public void NoRecord_StartsFromTheGivenEmpty()
         {
@@ -575,6 +604,7 @@ namespace SaveText.Tests
             var accepted = !expected;
             Assert.Throws<InjectedException>(() => tally.Record(plays, out accepted));
             Assert.That(accepted, Is.EqualTo(expected));
+            Assert.That(tally.Unsaved, Is.EqualTo(expected ? new BestTime(100, 2) : _play));
             Assert.That(rig.Store.Content, Is.EqualTo(before));
 
             for (int i = 0; i < 2; i++)

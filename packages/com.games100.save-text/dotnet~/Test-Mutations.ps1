@@ -249,6 +249,9 @@ $mutations = @(
         From = 'foreach (var action in _actions)'; To = 'foreach (var action in _actions.AsSpan(0, Math.Min(1, _actions.Length)))' }
     @{ Name = '125 メニュー：確かめる前に項目名を求める'; File = 'RecoveryMenu.cs'
         From = '            foreach (var action in _actions)'; To = "            foreach (var action in _actions) { label(action); }`n            foreach (var action in _actions)" }
+    @{ Name = '126 未保存の分に累計を返す'; File = 'TallySave.cs'; From = 'public T Unsaved => _unsaved;'; To = 'public T Unsaved => HasUnsaved ? Total : _empty;' }
+    @{ Name = '127 未保存の分に保存済みの分を返す'; File = 'TallySave.cs'; From = 'public T Unsaved => _unsaved;'; To = 'public T Unsaved => _stored;' }
+    @{ Name = '128 未保存の分がないとき default を返す'; File = 'TallySave.cs'; From = 'public T Unsaved => _unsaved;'; To = 'public T Unsaved => HasUnsaved ? _unsaved : default;' }
 )
 
 # 1 回の実行の判定。trx は dotnet test の結果ファイルの中身（無ければ $null）、expectedTotal は変異なしの件数（変異なし自身は 0）。

@@ -14,7 +14,7 @@
 | Windows ビルド | 成功、StandaloneWindows64（ビルドログにライセンスクライアントの署名検証の警告が残るが、結果は成功・終了コード 0） |
 | ビルド起動 | dev capture で起動・全場面撮影・正常終了 |
 | 証跡 | JPEG 品質 85、21 枚、1280×720 |
-| 撮影再現 | 同一ビルド `eec2dbeb38844b9086190ccaa8e9ca24` の 2 回の撮影（撮影 ID `20261126T181710Z-815018cf` と `20261126T181727Z-d76223f6`）で 21 枚の SHA-256 が一致。画像世代 `0aeee14cac23dce4`（[最新の記録](current.json)）。1 回目の記録は次の公開で消える |
+| 撮影再現 | 同一ビルド `eec2dbeb38844b9086190ccaa8e9ca24` の 2 回の撮影（撮影 ID `20261126T181710Z-815018cf` と `20261126T181727Z-d76223f6`）で 21 枚の SHA-256 が一致。画像世代 `0aeee14cac23dce4`。1 回目の記録は次の公開で消える |
 | 固定ハッシュ | シード 1 のトレーナー戦の最終ハッシュ `443020148`、操縦役の通し（シード 1、3 人目に勝って結果画面）の世界のハッシュ `980083300` が .NET と Mono で一致 |
 | 題材固有テスト | 相性の 3×3 の全組と一致補正・相性・乱数の掛ける順、命中は `Next(100) < 命中` の境界（命中 100 でも乱数を 1 回引く、外れたら状態異常も起きない）／手持ち 6 で捕まえるとボックス、ボックスも満杯なら捕獲玉を投げられず玉も減らない、50 シード × 400 手の乱択の出し入れで全局面が上限内／眠り（持続 2・3 の両方）と毒（4 回）が解除予定のターンの開始で治り、控えでも予定どおり治る |
 | 通し | 操縦役（キー入力だけを Flow に送る）は 20 シード全てでクリア（戦闘 41〜146 回、全滅 0〜1 回、17 シードで 6 種すべて捕獲）。実シーンでも操縦役で結果画面まで進め、タイトルへ戻った姿が起動直後と一致することを確かめた |
@@ -33,42 +33,60 @@
 | Unity EditMode | 269/269（パッケージ 105・Core 125・App 39。Mono） |
 | Unity PlayMode | 39/39（実シーン 18、共通の仮想キーボード 21） |
 | Windows ビルド | 成功 |
-| 撮影再現 | 同一ビルド `901cc9e03d5e4b6f813bda2333fa8813` の 2 回の撮影（撮影 ID `20261222T030915Z-18fa7b69` と `20261222T030922Z-5515c86d`）で 25 枚の SHA-256 が一致した。画像世代 `c863cde5fb79e363`（[最新の記録](current.json)） |
+| 撮影再現 | 同一ビルド `901cc9e03d5e4b6f813bda2333fa8813` の 2 回の撮影（撮影 ID `20261222T030915Z-18fa7b69` と `20261222T030922Z-5515c86d`）で 25 枚の SHA-256 が一致した。画像世代 `c863cde5fb79e363` |
 | 前の画像との比較 | 前の世代 `0aeee14cac23dce4` の全ての場面とバイト単位で一致した。増えたのは末尾の 4 場面（22〜25）だけ |
 | 保存形式 | 修正の前後のコードが同じ操作で書いたファイルがバイト単位で一致し、互いのファイルを読めた |
 
-上の表の件数と撮影 ID は、完成した時点の記録として残している。
+上の 2 つの表の件数と撮影 ID は、それぞれの時点の記録として残している。
+
+## 保存領域を共通版に替えた後（2026-12-25）
+
+独自の保存領域を `com.games100.save-text` に替え、読めない・壊れた冒険のセーブを「記録する」で無断で上書きしないようにした。保存形式とゲームの規則は変えていない。
+
+| 項目 | 結果 |
+|---|---|
+| dev test | 成功。Core 125/125、App 262/262 |
+| Unity EditMode | 846/846（ほかに、手で流す全件の照合 2 件を飛ばす。パッケージ 459・Core 125・App 262） |
+| Unity PlayMode | 42/42（実シーン 21、共通の仮想キーボード 21） |
+| Windows ビルド | 成功 |
+| 撮影再現 | 同一ビルド `1ce7470ceb2d4d0fb29e7f7b4cddbd04` の 2 回の撮影で 26 枚の SHA-256 が一致した。公開しているのは 2 回目（撮影 ID `20261225T040136Z-ac40dad2`、画像世代 `eaefa56a23f344e7`、[最新の記録](current.json)）。画像の重複はない |
+| 前の画像との比較 | 前の世代 `c863cde5fb79e363` の 25 枚とバイト単位で一致した。増えたのは上書きの確認（26）だけ。レビュー対応（確認の前後の入力）の前のビルド `80a8cdf158184b14b1211040617ff81c` の 26 枚とも一致した |
+| 保存形式 | 修正の前後のコードで同じ状態を書いた 85 ファイルがバイト単位で一致し、4,278 件の読み込みの判定（受理・拒否の理由）も一致した |
 
 ## 画面
 
 | タイトル | あそびかた | 最初の 1 匹 |
 |---|---|---|
-| ![タイトル](captures/c863cde5fb79e363/01_title.jpg) | ![あそびかた](captures/c863cde5fb79e363/02_howto.jpg) | ![最初の 1 匹](captures/c863cde5fb79e363/03_starter.jpg) |
+| ![タイトル](captures/eaefa56a23f344e7/01_title.jpg) | ![あそびかた](captures/eaefa56a23f344e7/02_howto.jpg) | ![最初の 1 匹](captures/eaefa56a23f344e7/03_starter.jpg) |
 
 | 灯ノ村 | 野生が現れた | 戦闘のコマンド |
 |---|---|---|
-| ![灯ノ村](captures/c863cde5fb79e363/04_town.jpg) | ![野生が現れた](captures/c863cde5fb79e363/05_wild_appears.jpg) | ![戦闘のコマンド](captures/c863cde5fb79e363/06_command.jpg) |
+| ![灯ノ村](captures/eaefa56a23f344e7/04_town.jpg) | ![野生が現れた](captures/eaefa56a23f344e7/05_wild_appears.jpg) | ![戦闘のコマンド](captures/eaefa56a23f344e7/06_command.jpg) |
 
 | 技を選ぶ | 効果は ばつぐん | 状態異常（毒） |
 |---|---|---|
-| ![技を選ぶ](captures/c863cde5fb79e363/07_moves.jpg) | ![効果は ばつぐん](captures/c863cde5fb79e363/08_super_effective.jpg) | ![状態異常（毒）](captures/c863cde5fb79e363/09_status.jpg) |
+| ![技を選ぶ](captures/eaefa56a23f344e7/07_moves.jpg) | ![効果は ばつぐん](captures/eaefa56a23f344e7/08_super_effective.jpg) | ![状態異常（毒）](captures/eaefa56a23f344e7/09_status.jpg) |
 
 | てもち | ずかん | 捕まえた |
 |---|---|---|
-| ![てもち](captures/c863cde5fb79e363/10_party.jpg) | ![ずかん](captures/c863cde5fb79e363/11_dex.jpg) | ![捕まえた](captures/c863cde5fb79e363/12_capture.jpg) |
+| ![てもち](captures/eaefa56a23f344e7/10_party.jpg) | ![ずかん](captures/eaefa56a23f344e7/11_dex.jpg) | ![捕まえた](captures/eaefa56a23f344e7/12_capture.jpg) |
 
 | 回復所のボックス | レベルアップ | 技の入れ替え |
 |---|---|---|
-| ![回復所のボックス](captures/c863cde5fb79e363/13_storage.jpg) | ![レベルアップ](captures/c863cde5fb79e363/14_level_up.jpg) | ![技の入れ替え](captures/c863cde5fb79e363/15_learn_move.jpg) |
+| ![回復所のボックス](captures/eaefa56a23f344e7/13_storage.jpg) | ![レベルアップ](captures/eaefa56a23f344e7/14_level_up.jpg) | ![技の入れ替え](captures/eaefa56a23f344e7/15_learn_move.jpg) |
 
 | 回復所で記録 | トレーナーが道を塞ぐ | トレーナー戦 |
 |---|---|---|
-| ![回復所で記録](captures/c863cde5fb79e363/16_center_save.jpg) | ![トレーナーが道を塞ぐ](captures/c863cde5fb79e363/17_trainer_intro.jpg) | ![トレーナー戦](captures/c863cde5fb79e363/18_trainer_battle.jpg) |
+| ![回復所で記録](captures/eaefa56a23f344e7/16_center_save.jpg) | ![トレーナーが道を塞ぐ](captures/eaefa56a23f344e7/17_trainer_intro.jpg) | ![トレーナー戦](captures/eaefa56a23f344e7/18_trainer_battle.jpg) |
 
 | 結果 | 記録を出したタイトル | 壊れたセーブの案内 |
 |---|---|---|
-| ![結果](captures/c863cde5fb79e363/19_result.jpg) | ![記録を出したタイトル](captures/c863cde5fb79e363/20_title_records.jpg) | ![壊れたセーブの案内](captures/c863cde5fb79e363/21_title_broken_save.jpg) |
+| ![結果](captures/eaefa56a23f344e7/19_result.jpg) | ![記録を出したタイトル](captures/eaefa56a23f344e7/20_title_records.jpg) | ![壊れたセーブの案内](captures/eaefa56a23f344e7/21_title_broken_save.jpg) |
 
 | 読めない記録の案内 | 作り直しの確認 | 未保存のクリアがある結果 | タイトルで保存に失敗 |
 |---|---|---|---|
-| ![読めない記録の案内](captures/c863cde5fb79e363/22_title_broken_records.jpg) | ![作り直しの確認](captures/c863cde5fb79e363/23_records_confirm.jpg) | ![未保存のクリアがある結果](captures/c863cde5fb79e363/24_result_unsaved.jpg) | ![タイトルで保存に失敗](captures/c863cde5fb79e363/25_title_write_failed.jpg) |
+| ![読めない記録の案内](captures/eaefa56a23f344e7/22_title_broken_records.jpg) | ![作り直しの確認](captures/eaefa56a23f344e7/23_records_confirm.jpg) | ![未保存のクリアがある結果](captures/eaefa56a23f344e7/24_result_unsaved.jpg) | ![タイトルで保存に失敗](captures/eaefa56a23f344e7/25_title_write_failed.jpg) |
+
+| セーブの上書きの確認 |
+|---|
+| ![セーブの上書きの確認](captures/eaefa56a23f344e7/26_save_confirm.jpg) |

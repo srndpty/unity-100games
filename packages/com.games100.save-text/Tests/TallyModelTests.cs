@@ -240,6 +240,7 @@ namespace SaveText.Tests
                 all.AddRange(_pending);
                 Equal(_tally.Total, Tally(all), "累計");
                 Equal(_tally.HasUnsaved, _pending.Count > 0, "未保存の印");
+                Equal(_tally.Unsaved, Tally(_pending), "未保存の分");
                 Equal(_tally.Existing, _existing, "既存データの状態");
                 Equal(_tally.CanRemake, _existing == ExistingSave.Rejected || _existing == ExistingSave.Vanished, "作り直せるか");
                 Equal(_store.Content ?? "（なし）", FileText() ?? "（なし）", "ファイル");
