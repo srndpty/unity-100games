@@ -135,6 +135,9 @@ namespace Game.App
         /// <summary>タイトル：読み直したが、まだ読めない。</summary>
         public const string StillUnreadable = "読み直しましたが、まだ使えません。";
 
+        /// <summary>「新しい世界」で確かめたセーブか、入れ替わっていた別のセーブを、まだ置き換えていない。</summary>
+        public const string HeldForExistingSave = "保存を保留しています。既存のセーブを残しています。\nメニューで保存を選ぶと、確かめてから置き換えます。";
+
         /// <summary>既存のセーブを守るために書いていない。</summary>
         public static string Held(ExistingSave existing, string reason) => existing switch
         {
