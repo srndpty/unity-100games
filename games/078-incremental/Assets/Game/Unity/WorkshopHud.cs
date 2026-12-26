@@ -234,7 +234,7 @@ namespace Game.Unity
             for (var i = 0; i < IncrementalConfig.FacilityCount; i++)
             {
                 var idx = i;
-                var btn = new Button(() => _dispatch(Intent.BuyFacility(idx)));
+                var btn = MakeButton(() => _dispatch(Intent.BuyFacility(idx)));
                 StyleCardButton(btn, 66);
                 btn.style.marginBottom = 6;
                 btn.style.flexDirection = FlexDirection.Row;
@@ -268,7 +268,7 @@ namespace Game.Unity
             for (var i = 0; i < IncrementalConfig.UpgradeCount; i++)
             {
                 var idx = i;
-                var btn = new Button(() => _dispatch(Intent.BuyUpgrade(idx)));
+                var btn = MakeButton(() => _dispatch(Intent.BuyUpgrade(idx)));
                 StyleCardButton(btn, 76);
                 btn.style.width = Length.Percent(49);
                 btn.style.marginBottom = 6;
@@ -625,9 +625,16 @@ namespace Game.Unity
             return label;
         }
 
+        /// <summary>
+        /// HUD のボタンは全てここで作る。クリック専用で、キーボードのフォーカスは受けない：押したボタンにフォーカスが残ると、
+        /// UI Toolkit が次の Enter をそのボタンの決定に変え、Input System の Enter（生産）と同時に購入などが起きる。
+        /// </summary>
+        private static Button MakeButton(Action onClick) => new(onClick) { focusable = false };
+
         private static Button MakeActionButton(string text, float width, float height, Action onClick)
         {
-            var btn = new Button(onClick) { text = text };
+            var btn = MakeButton(onClick);
+            btn.text = text;
             StyleCardButton(btn, height);
             btn.style.width = width;
             btn.style.fontSize = 20;

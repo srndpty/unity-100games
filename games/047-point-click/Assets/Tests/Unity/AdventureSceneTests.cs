@@ -314,6 +314,35 @@ namespace Game.Unity.Tests
             Assert.That(Flow.PlayerX, Is.Not.EqualTo(x));
         }
 
+        /// <summary>Unity の通知から Flow の時計まで：失っている間は実時間が台詞の長さを超えても進まず、戻ると続きから消える。</summary>
+        [UnityTest]
+        public IEnumerator LosingFocusStopsTheLineAndReturningContinuesIt()
+        {
+            yield return Start();
+            yield return Press(Key.Digit1);
+            yield return Click(ScreenPointOf("cottage.door"));
+            yield return Settle();
+            var line = Flow.CurrentLine;
+            Assert.That(line, Is.Not.Null);
+
+            Time.timeScale = 1f;
+            for (int i = 0; i < 10; i++) { yield return null; }
+            _game.SendMessage("OnApplicationFocus", false);
+            var (ticks, hash) = (Flow.Ticks, Flow.WorldHash);
+            yield return _keyboard.Tap(Key.Enter);
+            yield return new WaitForSecondsRealtime(3f);
+            Assert.That((Flow.Ticks, Flow.WorldHash), Is.EqualTo((ticks, hash)), "3 秒（台詞は 2.5 秒）の間、進まない");
+            Assert.That(Flow.CurrentLine, Is.SameAs(line));
+            Assert.That(Visible("pause"), Is.False, "一時停止の画面は出さない");
+
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            Assert.That(Flow.Ticks, Is.EqualTo(ticks), "戻った最初のフレームでまとめて進まない");
+            for (var limit = Time.realtimeSinceStartup + 6f; Flow.CurrentLine != null && Time.realtimeSinceStartup < limit;) { yield return null; }
+            Assert.That(Flow.CurrentLine, Is.Null, "何もしなくても続きから進む");
+            Assert.That(Flow.Ticks, Is.GreaterThan(ticks));
+        }
+
         // ---- 完了判定：全 5 謎を解ける（実シーンで結果画面まで）・タイトルへ戻ると起動直後と同じ ----
 
         [UnityTest]
