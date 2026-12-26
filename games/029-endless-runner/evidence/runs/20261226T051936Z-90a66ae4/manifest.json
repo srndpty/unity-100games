@@ -2,9 +2,9 @@
     "Product": "CINDER LANES",
     "Version": "0.1.0",
     "UnityVersion": "6000.6.9f1",
-    "BuildGuid": "ffefe70f24b3403fb44ac84d499d09d7",
+    "BuildGuid": "c25c581a59ba4bb6b00c932c40c6d5f4",
     "Seed": 1,
-    "CapturedAtUtc": "2026-11-23T14:25:16.7918266Z",
+    "CapturedAtUtc": "2026-12-26T05:19:34.9445615Z",
     "Info": [
         {
             "Key": "imageEncoding",
@@ -12,7 +12,7 @@
         },
         {
             "Key": "settings",
-            "Value": "{\"Rules\":{\"LaneWidth\":640,\"LaneChangeTicks\":8,\"RunnerWidth\":192,\"RunnerDepth\":128,\"StandHeight\":448,\"SlideHeight\":160,\"JumpVelocity\":32,\"Gravity\":2,\"SlideTicks\":36,\"InputBufferTicks\":10,\"RowLength\":512,\"ObstacleDepth\":128,\"HurdleHeight\":160,\"BeamBottom\":256,\"WallHeight\":768,\"BaseSpeed\":40,\"SpeedStep\":8,\"MaxSpeedLevel\":5,\"SpeedLevelMeters\":200,\"MaxTier\":3,\"TierMeters\":300,\"RunwayMeters\":30,\"LookAheadMeters\":120,\"BehindMeters\":16,\"MaxActiveChunks\":24},\"Volume\":0.11999999731779099}"
+            "Value": "{\"Rules\":{\"LaneWidth\":640,\"LaneChangeTicks\":8,\"RunnerWidth\":192,\"RunnerDepth\":128,\"StandHeight\":448,\"SlideHeight\":160,\"JumpVelocity\":32,\"Gravity\":2,\"SlideTicks\":36,\"InputBufferTicks\":10,\"RowLength\":512,\"ObstacleDepth\":128,\"HurdleHeight\":160,\"BeamBottom\":256,\"WallHeight\":768,\"BaseSpeed\":40,\"SpeedStep\":8,\"MaxSpeedLevel\":5,\"SpeedLevelMeters\":200,\"MaxTier\":3,\"TierMeters\":300,\"RunwayMeters\":30,\"LookAheadMeters\":120,\"BehindMeters\":16,\"MaxActiveChunks\":24},\"Volume\":0.11999999731779099,\"ResultGuardTicks\":15}"
         }
     ],
     "Shots": [

@@ -1,4 +1,5 @@
 using System;
+using Game.App;
 using Game.Core;
 using UnityEngine;
 
@@ -15,11 +16,18 @@ namespace Game.Unity
 
         [Range(0, 1)] public float Volume = .12f;
 
+        /// <summary>ぶつかってから、ジャンプと兼用の Space での「もう一度」を受け付けない Tick 数（60 Tick = 1 秒）。Enter・R・ボタンは待たせない。</summary>
+        [Range(0, RunnerFlow.MaxResultGuardTicks)] public int ResultGuardTicks = RunnerFlow.DefaultResultGuardTicks;
+
         public void Validate()
         {
             if (Rules == null) { throw new ArgumentNullException(nameof(Rules)); }
             Rules.Validate();
             if (!float.IsFinite(Volume) || Volume < 0 || Volume > 1) { throw new ArgumentOutOfRangeException(nameof(Volume), Volume, "0〜1 で指定してください。"); }
+            if (ResultGuardTicks < 0 || ResultGuardTicks > RunnerFlow.MaxResultGuardTicks)
+            {
+                throw new ArgumentOutOfRangeException(nameof(ResultGuardTicks), ResultGuardTicks, $"0〜{RunnerFlow.MaxResultGuardTicks} で指定してください。");
+            }
         }
 
         /// <summary>設定と既定のチャンクを検証して組にする（到達性の検査を含む。重いので起動時に 1 回）。</summary>

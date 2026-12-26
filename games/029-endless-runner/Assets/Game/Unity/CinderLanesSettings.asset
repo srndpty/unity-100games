@@ -39,3 +39,4 @@ MonoBehaviour:
     BehindMeters: 16
     MaxActiveChunks: 24
   Volume: 0.12
+  ResultGuardTicks: 15

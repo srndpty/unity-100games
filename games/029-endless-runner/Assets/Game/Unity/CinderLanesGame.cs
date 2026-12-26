@@ -34,7 +34,8 @@ namespace Game.Unity
         public const float ResultPanelDelay = .8f;
 
         // 種類の違う操作も起きた順に 1 本の列で処理する。Pointer は HUD のボタン由来（フォーカス復帰直後は捨てる）。
-        private readonly List<(Intent Intent, bool Pointer)> _intents = new();
+        // ReceivedOn は受け取った時の画面の版：列を処理する間に画面が替わったら、前の画面への操作は Flow が捨てる。
+        private readonly List<(Intent Intent, bool Pointer, int ReceivedOn)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private readonly List<(FlowEvents Event, AudioClip Clip)> _sounds = new();
@@ -74,7 +75,7 @@ namespace Game.Unity
             (RenderSettings.fogStartDistance, RenderSettings.fogEndDistance) = FogRange(rules.Config.LookAheadMeters);
 
             // 再戦は新しいシード（起動時の値から試合ごとに 1 進める。010 の知見）。撮影中は固定のシード。
-            Flow = new RunnerFlow(rules, EvidenceCapture.IsRunning ? EvidenceCapture.Seed : Environment.TickCount);
+            Flow = new RunnerFlow(rules, EvidenceCapture.IsRunning ? EvidenceCapture.Seed : Environment.TickCount, _settings.ResultGuardTicks);
             _audio = GetComponent<AudioSource>();
             _audio.playOnAwake = false;
             _audio.volume = _settings.Volume;
@@ -89,12 +90,14 @@ namespace Game.Unity
             _sounds.Add((FlowEvents.Steered, Tone("Steer", 700, 760, .04f)));
             _sounds.Add((FlowEvents.Landed, Tone("Land", 160, 120, .04f)));
 
-            Bind(IntentKind.Submit, "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space");
+            Bind(IntentKind.Submit, "<Keyboard>/enter", "<Keyboard>/numpadEnter");
+            Bind(IntentKind.SharedSubmit, "<Keyboard>/space");
             Bind(IntentKind.TogglePause, "<Keyboard>/escape", "<Keyboard>/p");
             Bind(IntentKind.Restart, "<Keyboard>/r");
             Bind(IntentKind.BackToTitle, "<Keyboard>/t");
 
             // Space はタイトル・結果では決定、プレイ中はジャンプ（Flow がそれぞれの画面で片方だけを受け付ける）。
+            // 遊ぶ操作と兼用の決定は Space だけなので、結果で待たせるのも Space だけ。
             Press(RunMove.Left, "<Keyboard>/a", "<Keyboard>/leftArrow");
             Press(RunMove.Right, "<Keyboard>/d", "<Keyboard>/rightArrow");
             Press(RunMove.Jump, "<Keyboard>/w", "<Keyboard>/upArrow", "<Keyboard>/space");
@@ -127,7 +130,7 @@ namespace Game.Unity
 
         private void Queue(Intent intent, bool pointer)
         {
-            if (AcceptInput()) { _intents.Add((intent, pointer)); }
+            if (AcceptInput()) { _intents.Add((intent, pointer, Flow.ScreenVersion)); }
         }
 
         private void Update()
@@ -135,17 +138,17 @@ namespace Game.Unity
             if (AcceptInput())
             {
                 var justRestored = Time.frameCount <= _focusRestoredFrame + 1;
-                foreach (var (intent, pointer) in _intents)
+                foreach (var (intent, pointer, receivedOn) in _intents)
                 {
                     // ウィンドウを選び直すクリックで HUD のボタンを押さない。
                     if (pointer && justRestored) { continue; }
                     if (intent.Kind == IntentKind.Quit)
                     {
-                        if (Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        if (Flow.Screen == AppScreen.Title && receivedOn == Flow.ScreenVersion) { QuitHandler(); }
                         continue;
                     }
 
-                    Flow.Apply(intent);
+                    Flow.Apply(intent, receivedOn);
                 }
             }
 
@@ -165,7 +168,7 @@ namespace Game.Unity
         {
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Now);
             _intents.Clear();
             if (focus) { _focusRestoredFrame = Time.frameCount; }
         }
