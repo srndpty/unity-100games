@@ -120,3 +120,9 @@ unity run games/020-qix -- -executeMethod Game.Unity.Editor.TideClaimSceneBuilde
 仕様書の Out of scope どおり、複数敵種（縁を巡回する敵など）、ネットワーク、アセットの大量制作、追加ステージの量産、課金・実績・外部ランキング。加えて、制限時間、描画の速さによる得点差、描いている途中で止まると線が消える仕組みは採用していない。
 
 証跡画像はJPEG（`.jpg`）、品質85を標準とし、保存したJPEGのSHA-256をマニフェストに記録する。
+
+## B-5.4c-2 の入力規則
+
+矢印と WASD の 4 方向をまとめて後押し優先にする。追加キーでは優先順を変えず、最後の有効キーを離すと以前の方向に戻る。Space は独立した描線保持で、被弾後の解放待ちは Core が扱う。QixFlow は時刻なしの受信順を維持し、復帰前の通知だけ Unity で時刻を照合する。停止クリックと同一更新の Enter で再開する点は別件として記録した。
+
+保持操作は物理キーごとの Button から started・canceled を受け、Game.App で Games100.Input.ActionBindings を使う。操作不能中の押下も物理状態に残す。画面遷移で有効な保持を消し、フォーカスを失うと物理状態も消す。メニューは従来の performed。[検証と比較](../../plan/refactoring/phase-b5/test-matrix.md)

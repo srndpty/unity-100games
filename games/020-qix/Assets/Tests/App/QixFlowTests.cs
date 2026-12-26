@@ -133,6 +133,7 @@ namespace Game.App.Tests
             flow.StepTick();
             Assert.That(flow.Game.PlayerX, Is.EqualTo(startX), "タイトルで押したキーは持ち越さない");
 
+            flow.Apply(Intent.Up(Control.Left));
             flow.Apply(Intent.Down(Control.Left));
             flow.StepTick();
             Assert.That(flow.Game.PlayerX, Is.EqualTo(startX - 1));
@@ -264,6 +265,88 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => _ = new QixFlow(new QixConfig { TargetPercent = 100 }, 1));
             Assert.Throws<ArgumentException>(() => Intent.Of(IntentKind.ControlDown));
             Assert.Throws<ArgumentOutOfRangeException>(() => Intent.Down((Control)42));
+        }
+
+        [Test]
+        public void DuplicateDirectionDoesNotStealPriority()
+        {
+            var flow = Playing();
+            flow.Apply(Intent.Down(Control.Right));
+            flow.Apply(Intent.Down(Control.Up));
+            flow.Apply(Intent.Down(Control.Right));
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.Up));
+        }
+
+        [Test]
+        public void AlternateDoesNotChangePriority([Values(0, 1)] int first, [Values(0, 1)] int release)
+        {
+            HeldControls held = new();
+            held.Press(Control.Right, first);
+            held.Press(Control.Left);
+            held.Press(Control.Right, 1 - first);
+            held.Press(Control.Right, first);
+            Assert.That(held.Direction, Is.EqualTo(Direction.Left));
+            held.Release(Control.Right, release);
+            held.Release(Control.Right, release);
+            held.Release(Control.Left);
+            Assert.That(held.Direction, Is.EqualTo(Direction.Right));
+            held.Release(Control.Right, 1 - release);
+            Assert.That(held.Direction, Is.EqualTo(Direction.None));
+            held.Press(Control.Right);
+            held.Clear();
+            held.Press(Control.Right);
+            Assert.That(held.Direction, Is.EqualTo(Direction.None));
+            held.Press(Control.Right, 1);
+            held.Release(Control.Right);
+            Assert.That(held.Direction, Is.EqualTo(Direction.Right));
+            held.Clear(lostFocus: true);
+            held.Press(Control.Right, 1);
+            Assert.That(held.Direction, Is.EqualTo(Direction.Right));
+        }
+
+        [Test]
+        public void TurnAndCloseWithDrawHeld()
+        {
+            var flow = Playing();
+            foreach (var c in new[] { Control.Draw, Control.Up, Control.Right, Control.Down })
+            {
+                flow.Apply(Intent.Down(c));
+                for (var i = 0; i < 6; i++) { flow.StepTick(); }
+            }
+
+            Assert.That(flow.TakeEvents() & FlowEvents.Closed, Is.EqualTo(FlowEvents.Closed));
+            Assert.That(flow.Game!.IsDrawing, Is.False);
+        }
+
+        [Test]
+        public void FourDirectionsAndSpaceAcrossRestart()
+        {
+            var flow = Playing();
+            foreach (var c in new[] { Control.Up, Control.Right, Control.Down, Control.Left, Control.Draw })
+            {
+                flow.Apply(Intent.Down(c));
+            }
+
+            flow.Apply(Intent.Up(Control.Right));
+            flow.Apply(Intent.Down(Control.Down, 1));
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.Left));
+            flow.Apply(Intent.Up(Control.Left));
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.Down));
+            flow.Apply(Intent.Up(Control.Down));
+            flow.Apply(Intent.Up(Control.Down, 1));
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.Up));
+            flow.Apply(Intent.Of(IntentKind.TogglePause));
+            flow.Apply(Intent.Down(Control.Left));
+            flow.Apply(Intent.Of(IntentKind.Restart));
+            flow.Apply(Intent.Down(Control.Left));
+            flow.Apply(Intent.Down(Control.Draw));
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.None));
+            Assert.That(flow.Held.Draw, Is.False);
+            flow.Apply(Intent.Up(Control.Draw));
+            flow.Apply(Intent.Down(Control.Draw));
+            flow.Apply(Intent.Down(Control.Up, 1));
+            for (var i = 0; i < 6; i++) { flow.StepTick(); }
+            Assert.That(flow.Game!.IsDrawing, Is.True);
         }
     }
 

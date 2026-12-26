@@ -51,6 +51,8 @@ namespace Game.App
         private readonly Room[] _rooms;
         private readonly HeldControls _held = new();
         private bool _hasFocus = true;
+        private double _focusedSince = double.NegativeInfinity;
+        private double _screenSince = double.NegativeInfinity;
         private double _origin;
         private long _ticksDone;
         private long _playedBase;
@@ -93,12 +95,18 @@ namespace Game.App
         /// <summary>直前の挑戦で最短記録を更新したか。</summary>
         public bool IsNewBest { get; private set; }
 
-        public void Apply(Intent intent)
-        {
-            if (!_hasFocus) { return; }
+        public int ScreenVersion { get; private set; }
 
-            // 入力が起きた時刻より前の Tick を先に進める。
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>受信から適用までと、入力時刻まで進める途中の両方で画面が変わり得る。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
+        {
+            if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
+            var current = receivedOn == ScreenVersion && intent.Time >= _screenSince;
+            // 旧画面でも物理押下と解放だけは同じフォーカス区間の状態に反映する。
+            if (!current && intent.Kind != IntentKind.ControlDown && intent.Kind != IntentKind.ControlUp) { return; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -106,7 +114,7 @@ namespace Game.App
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.TogglePause:
-                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
+                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, intent.Time); }
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.Restart:
@@ -116,7 +124,7 @@ namespace Game.App
                     if (Screen == AppScreen.Paused || Screen == AppScreen.Result)
                     {
                         Climb = null;
-                        SwitchTo(AppScreen.Title);
+                        SwitchTo(AppScreen.Title, intent.Time);
                     }
 
                     break;
@@ -124,11 +132,10 @@ namespace Game.App
                     // アプリの終了は Unity 層が行う。ここでは状態を変えない。
                     break;
                 case IntentKind.ControlDown:
-                    // 押しっぱなしのキーを一時停止・結果の後へ持ち越さないよう、プレイ中に押したものだけを数える。
-                    if (Screen == AppScreen.Playing) { _held.Press(intent.Control); }
+                    _held.Press(intent.Control, intent.Key, current && Screen == AppScreen.Playing);
                     break;
                 case IntentKind.ControlUp:
-                    _held.Release(intent.Control);
+                    _held.Release(intent.Control, intent.Key);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
@@ -136,12 +143,13 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとプレイ中は一時停止する。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now = 0)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (focus) { return; }
-            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
-            _held.Clear();
+            if (focus) { _focusedSince = now; return; }
+            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
+            _held.Clear(lostFocus: true);
         }
 
         /// <summary>
@@ -216,7 +224,7 @@ namespace Game.App
 
         private void Resume(double time)
         {
-            SwitchTo(AppScreen.Playing);
+            SwitchTo(AppScreen.Playing, time);
 
             // 停止までに遊んだ時間を確定し、新しい区間を数え始める。
             _playedBase += _ticksDone;
@@ -224,8 +232,10 @@ namespace Game.App
             _ticksDone = 0;
         }
 
-        private void SwitchTo(AppScreen screen)
+        private void SwitchTo(AppScreen screen, double time)
         {
+            ScreenVersion++;
+            _screenSince = time;
             Screen = screen;
             _held.Clear();
         }
@@ -249,7 +259,7 @@ namespace Game.App
                 ClearTicks = played;
                 IsNewBest = BestTicks == null || played < BestTicks;
                 if (IsNewBest) { BestTicks = played; }
-                SwitchTo(AppScreen.Result);
+                SwitchTo(AppScreen.Result, _origin + ((double)_ticksDone / Units.TickRate));
             }
         }
     }

@@ -6,13 +6,11 @@
       "source": "local",
       "dependencies": {}
     },
-    "com.games100.unity-support": {
-      "version": "file:../../../packages/com.games100.unity-support",
+    "com.games100.input": {
+      "version": "file:../../../packages/com.games100.input",
       "depth": 0,
       "source": "local",
-      "dependencies": {
-        "com.games100.evidence": "file:../com.games100.evidence"
-      }
+      "dependencies": {}
     },
     "com.games100.test-support": {
       "version": "file:../../../packages/com.games100.test-support",
@@ -25,6 +23,14 @@
       "depth": 0,
       "source": "local",
       "dependencies": {}
+    },
+    "com.games100.unity-support": {
+      "version": "file:../../../packages/com.games100.unity-support",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.games100.evidence": "file:../com.games100.evidence"
+      }
     },
     "com.unity.2d.animation": {
       "version": "16.0.1",

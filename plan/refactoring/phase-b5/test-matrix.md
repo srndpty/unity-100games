@@ -454,3 +454,40 @@ UI Toolkit はボタンに PointerDown／Up を送った。復帰フレームに
 | [012](../../../games/012-sokoban/evidence/README.md) | 94 / 59 | 201 / 71 | 9/9 | 8/9 |
 
 両作品の Unity XML で Games100.Input.Tests の通常 17 件成功、Explicit 1 件除外を確認。最終 Windows ビルドで各 2 回撮影し、公開処理の画像世代と manifest 記載の SHA-256 を実ファイルと照合した。012 の 07-cleared.jpg は旧・新とも 1280×720。差は見出し付近の x=864〜871、y=104〜111 内の 56 画素、RGB 各最大 2 階調。表示文・手数・盤面は同じで、他 8 枚はバイト一致。撮影台本のフレームを分けた後の差だが、直接の原因は特定していない。両作品でビルド時にライセンスクライアントの検証警告、撮影終了時に ComputeBuffer と D3D12 の警告（4,096 バイト）を確認した。後者は [調査候補](../../TODO.md) と同種で、入力変更との因果関係は未確認。
+
+## B-5.4c-2 の検証
+
+起点は #152 マージ後の `7344df4b9e083a64f9bb7a2799d4858e4b171438`。旧実装の結果は [指摘一覧](findings.md)。旧 PlayMode の成功 / 失敗は 020 が 40 / 3、022 が 39 / 5、023 が 42 / 5。023 の最初のテスト配置誤りによるコンパイル失敗は除外し、修正前の製品で再実行した。
+
+| 作品 | .NET Core / App | Unity EditMode / PlayMode 成功 | App / Unity / Core 変異検出 | Windows 撮影 | 旧版と同寸法での一致 |
+|---|---:|---:|---:|---:|---:|
+| [020](../../../games/020-qix/evidence/README.md) | 364 / 36 | 448 / 46 | 6 / 3 / — | 9 枚 × 3 回 | 9 / 9 |
+| [022](../../../games/022-precision-platformer/evidence/README.md) | 125 / 49 | 222 / 47 | 12 / 2 / 2 | 11 枚 × 3 回 | 11 / 11 |
+| [023](../../../games/023-metroidvania/evidence/README.md) | 82 / 38 | 178 / 50 | 12 / 2 / 2 | 13 枚 × 3 回 | 13 / 13 |
+
+全体の dev lint・check 成功。各作品の dev test、Unity 両モード、Windows ビルド成功。EditMode は共通入力 17 件を含む。Explicit の MillionOperationsMatchReference と 022・023 の FindRoutes は対象外。Unity ビルド時に LicensingClient の検証警告、撮影ログに D3D12 の警告あり。撮影台本は変更なし。公開先リンクを更新後、旧画像を整理するため 3 回目も実行。3 回とも作品ごとに同じ画像世代で、各 JPEG の SHA-256 を公開 manifest と再照合した。以前の 1280×720 の 33 枚は縦置き画面で 1200×720 に切り詰められ、全枚のバイト列が変わった。起点のソース・設定に戻した一時コピーも同じ環境で撮影し、全 33 枚で新旧の SHA-256 が一致した。比較用ビルドを非表示で起動した試行はテクスチャ取得に失敗し、通常の撮影手順で再実行した。
+
+### 入力列と判定
+
+- 保持は割り当てごとに Button の started → performed → canceled を観測し、最初と最後を Unity から Intent にする。EachHoldBindingHasItsOwnButton は全割り当ての単独入力を検査。PhysicalCallbacks は右矢印と D を重ね、Action 名を含む通知順を比較。単発の Enter・テンキー Enter、Esc・P（023 は M も）、R・T は従来どおり操作別 Button の performed。UI は clicked で同じ列に入る。同時刻は受信順。全作 60 Hz、1 フレーム最大 5 Tick。
+- AlternateAfterPause は旧キーを残す場合と先に離す対照。AlternateDoesNotChangePriority は左右の競合に右 2 キーを使い、押下順と解放順、重複、Invalidate と Reset を検査。DuplicateFocusKeepsQueuedPressReleaseAndRepress は同一更新内の押下・解放・再押下と Update 前の重複 true、後続の解放。OldResumeAfterFocus は喪失直前に発生した Enter を復帰後に配信してから正規入力を送る。
+- 020 は時刻なしで QixFlow → SetInput → Tick。4 方向の優先・非優先解放、再開始後の Space の解放待ちと再押下、上→右→下の閉線、既存の被弾後の再描画と完走を確認。クリック混在は [別件](findings.md)。
+- 022・023 は Unity がイベント時刻を現在時刻で上限処理し、受信版とともに ApplyReceived へ渡す。復帰前の押下・解放を除外し、AdvanceTo 後に版一致かつ画面開始時刻以上の場合だけ操作する。画面開始は操作時刻または決着 Tick の末尾。旧画面の押下は物理状態だけを記録し、解放は通す。VersionAndFocusBoundariesKeepOnlyValidEdges は同時刻の Playing → Paused → Playing、旧画面の解放と旧フォーカスの解放を区別。TransitionDuringAdvanceCannotReuseSubmit は決着直前に Playing で受けた同一の Submit を、そのまま適用する場合と Advance でフレームを先に閉じる場合で比較。結果画面になってから古い時刻と正規の時刻も試す。実シーンの遅配と同一更新の検証とは分けた。
+- ExtraKeysNeverRelatch は Jump と Dash / Shoot の全キー対を両解放順で検証。022 は同時刻の Jump・方向・Dash の順を変え、次の Tick に方向と発動を確認。ダッシュ独自の複数 Tick の予約はない。既存 GraceTests は先行入力・コヨーテを 0・1・6・30 Tick にして期限の前後を走査。023 は能力の有無、片方と最後の解放、再押下での二段ジャンプを実 Player で比較。射撃は 9・10 Tick 後が不可、11・12 Tick 後が可。部屋移動や被弾、死亡・復帰は既存の Core・シーン検査も実行。
+- 旧テストの変更は 020 HeldControlsDriveThePlayerOnlyWhilePlaying のタイトル中からの左と 022 ClearTime_AndBest_UsePlayedTimeNotLogicTicks の完走からの右に Up を各 1 件追加。以前は同じ物理キーを解放せず再度 Down を直接適用していた。実 Button が次の started を出すよう押し直しにした。期待値の変更なし。
+
+### 通常進行
+
+.NET で起点と変更後の実 Core・App を別々に実行。30・60・120・144 fps、3 / 53 ms の交互、8 フレームに 1 回 400 ms で他は 16 ms。各条件で 90 フレーム周期の通常操作（最大 720 フレーム、左右の競合と各作品の描線・ジャンプ・ダッシュ・射撃を含む）と完走用 Pilot を比較。旧右保持に対し、新版では途中で D を追加して右矢印を離し、論理入力を揃えた。意図的に結果を変えた停止またぎと遅配は上の回帰で別に評価した。
+
+| 作品 | 画面・状態ハッシュ・イベントを照合したフレーム数 | Tick 別の状態・イベント照合数 | 60 fps 完走ハッシュ |
+|---|---:|---:|---:|
+| 020 | 15,275 | 14,239 | 840630102 |
+| 022 | 25,010 | 22,375 | 1338604776 |
+| 023 | 22,736 | 20,473 | 3490130920 |
+
+全列一致。比較用コピーで各 Tick のイベント集合も集約前に記録し、Tick 間の順を照合した。同一 Tick 内はビット集合で内部順を持たない。020 はシード 73 で盤面・描線・位置・敵・得点・残機に加え、方向と描線入力、乱数出力 360 件を直接照合。022・023 は Climb / Expedition のハッシュで位置・速度・猶予・ダッシュ・死亡、ジャンプ・射撃・敵・能力・部屋と進行を比較。既存の固定ハッシュ検査も変更なし。
+
+### 変異
+
+一時コピーの実行済みテストでアサーション失敗を確認したものだけを計上。App は全解除、追加押下の再適用、Invalidate と Reset の両方向の取り違え、無効時の物理押下欠落、方向優先の逆転。022・023 はさらに復帰時刻・画面版・発生時刻の各照合削除、旧画面の解放破棄、Jump と Dash / Shoot の追加キーによる再予約を個別に検出。Unity は Button 統合とキー番号固定を 3 作品で検出し、020 は復帰時刻照合の削除も検出した。Core の一時コピーでは 022 のジャンプとダッシュ、023 のジャンプと射撃の立ち上がり条件を個別に外し、猶予・復帰・二段ジャンプ・保持のテストで検出。App と Core は変異除去後も再実行して成功。準備エラー・中断・未実行は検出数に含めない。

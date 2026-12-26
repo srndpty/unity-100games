@@ -1,0 +1,75 @@
+{
+    "Product": "GLINT ASCENT",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "22dfcf2212dc44c58708bf964c516f73",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-26T11:40:00.4112518Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "settings",
+            "Value": "{\"Rules\":{\"MoveSpeed\":36,\"GroundAccel\":6,\"AirAccel\":4,\"GroundDecel\":6,\"AirDecel\":2,\"Gravity\":4,\"MaxFallSpeed\":96,\"JumpSpeed\":84,\"JumpCutSpeed\":24,\"CoyoteTicks\":6,\"JumpBufferTicks\":6,\"WallReach\":48,\"WallJumpSpeedX\":48,\"WallJumpSpeedY\":80,\"WallJumpLockTicks\":10,\"WallSlideMaxFall\":32,\"DashSpeed\":72,\"DashTicks\":10,\"DashEndSpeed\":36,\"DashCount\":1,\"DeathTicks\":18},\"Volume\":0.11999999731779099}"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "0f2858a5d22362d4dff3213df6ba740b33c133456ebbbc719075a2a4b441d227",
+            "Note": "タイトル（1 部屋目の配置を Stage Prefab のまま描く。挑戦はまだない）"
+        },
+        {
+            "File": "02-start.jpg",
+            "Sha256": "771eb772c90f2e4db7b1e4696422bb974729cbfc40cf3c89c721d5d2600f7c21",
+            "Note": "1 部屋目の開始直後。1 部屋目、経過 0 Tick、自機 (560, 512)、死亡 0"
+        },
+        {
+            "File": "03-jump.jpg",
+            "Sha256": "d1f482a1358365077714d5924670f41a4ab20fc7a829b2d034714b858c400e8f",
+            "Note": "1 部屋目、跳び上がっている途中。1 部屋目、経過 49 Tick、自機 (2232, 592)、死亡 0"
+        },
+        {
+            "File": "04-dash.jpg",
+            "Sha256": "4e450d27de656802f75fbcff281360f030c496c26c742343fdffa6c2441bfdbe",
+            "Note": "2 部屋目、空中のダッシュ（使い切ると自機が青くなる）。2 部屋目、経過 308 Tick、自機 (2254, 1000)、死亡 0"
+        },
+        {
+            "File": "05-walljump.jpg",
+            "Sha256": "1bc1bf75d5cf7d7b200e7642387e4d1cf168717dd05b21641dcd41df1c7cd389",
+            "Note": "3 部屋目の煙突、壁を蹴って反対の壁へ跳んだ直後。3 部屋目、経過 543 Tick、自機 (3604, 1688)、死亡 0"
+        },
+        {
+            "File": "06-diagonal.jpg",
+            "Sha256": "a00a58a2ceb6a8be6fdee9e8399de2b09eb5e538f05997d965b8aa99b24651d0",
+            "Note": "6 部屋目、斜め上へのダッシュ。6 部屋目、経過 1460 Tick、自機 (2668, 1956)、死亡 0"
+        },
+        {
+            "File": "07-summit.jpg",
+            "Sha256": "8a1bd71ee061c62d55790c0d6085e5d5dbc0dbc21403dda56196b7a2c95f71fb",
+            "Note": "10 部屋目（最後の部屋）の途中。10 部屋目、経過 2754 Tick、自機 (5126, 3324)、死亡 0"
+        },
+        {
+            "File": "08-result.jpg",
+            "Sha256": "aa283284514d59d5fbcc17a83806a12dae34e780ab7620c8aa4eb6afc14f70ef",
+            "Note": "入力の列で 10 部屋を死亡なしで抜けた結果。10 部屋目、経過 2882 Tick、自機 (9836, 3840)、死亡 0"
+        },
+        {
+            "File": "09-death.jpg",
+            "Sha256": "e782c7bc5c4a30c621532426eac4b2741096d48af455c4a8d7e66f5bf2c82f50",
+            "Note": "2 部屋目、トゲに触れて死亡（入力を受け付けない短い演出）。2 部屋目、経過 316 Tick、自機 (2270, 356)、死亡 1"
+        },
+        {
+            "File": "10-respawn.jpg",
+            "Sha256": "b7c322759102bd1a6369a2cf2aa760c555a2ff41e998b2a2cd554232775847b0",
+            "Note": "部屋の入口に戻ってすぐやり直す。死亡回数が 1 増え、ダッシュは戻る。2 部屋目、経過 328 Tick、自機 (560, 1280)、死亡 1"
+        },
+        {
+            "File": "11-paused.jpg",
+            "Sha256": "8a94466c93ee0957025210bc8fabed9bf914d51a39dcd515c55881f0b329b4b4",
+            "Note": "一時停止のメニュー。2 部屋目、経過 328 Tick、自機 (560, 1280)、死亡 1"
+        }
+    ]
+}

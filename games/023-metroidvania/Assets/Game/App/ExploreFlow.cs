@@ -48,6 +48,8 @@ namespace Game.App
         private readonly Func<World> _createWorld;
         private readonly HeldControls _held = new();
         private bool _hasFocus = true;
+        private double _focusedSince = double.NegativeInfinity;
+        private double _screenSince = double.NegativeInfinity;
         private double _origin;
         private long _ticksDone;
         private long _playedBase;
@@ -80,10 +82,18 @@ namespace Game.App
         /// <summary>直前の試合のクリアタイム（<see cref="PlayedTicks"/> の単位。勝っていなければ null）。</summary>
         public long? ClearTicks { get; private set; }
 
-        public void Apply(Intent intent)
+        public int ScreenVersion { get; private set; }
+
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>受信から適用までと、入力時刻まで進める途中の両方で画面が変わり得る。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
+            var current = receivedOn == ScreenVersion && intent.Time >= _screenSince;
+            // 旧画面でも物理押下と解放だけは同じフォーカス区間の状態に反映する。
+            if (!current && intent.Kind != IntentKind.ControlDown && intent.Kind != IntentKind.ControlUp) { return; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -92,7 +102,7 @@ namespace Game.App
                     else if (Screen == AppScreen.GameOver) { ContinueFromSave(intent.Time); }
                     break;
                 case IntentKind.TogglePause:
-                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
+                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, intent.Time); }
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.Restart:
@@ -102,18 +112,17 @@ namespace Game.App
                     if (Screen == AppScreen.Paused || Screen == AppScreen.GameOver || Screen == AppScreen.Victory)
                     {
                         Expedition = null;
-                        SwitchTo(AppScreen.Title);
+                        SwitchTo(AppScreen.Title, intent.Time);
                     }
 
                     break;
                 case IntentKind.Quit:
                     break;
                 case IntentKind.ControlDown:
-                    // 押しっぱなしのキーを一時停止・ゲームオーバーの後へ持ち越さないよう、プレイ中に押したものだけを数える。
-                    if (Screen == AppScreen.Playing) { _held.Press(intent.Control); }
+                    _held.Press(intent.Control, intent.Key, current && Screen == AppScreen.Playing);
                     break;
                 case IntentKind.ControlUp:
-                    _held.Release(intent.Control);
+                    _held.Release(intent.Control, intent.Key);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
@@ -121,12 +130,13 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとプレイ中は一時停止する。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now = 0)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (focus) { return; }
-            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
-            _held.Clear();
+            if (focus) { _focusedSince = now; return; }
+            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
+            _held.Clear(lostFocus: true);
         }
 
         /// <summary>時刻 <paramref name="now"/> までの Tick を進め、フレームを終える。1 フレームに 1 回、入力をすべて反映した後に呼ぶ。</summary>
@@ -167,12 +177,12 @@ namespace Game.App
             _events |= FlowEventsOf(expedition.TakeEvents());
             if (expedition.Status == ExpeditionStatus.Down)
             {
-                SwitchTo(AppScreen.GameOver);
+                SwitchTo(AppScreen.GameOver, _origin + ((double)_ticksDone / Units.TickRate));
             }
             else if (expedition.IsWon)
             {
                 ClearTicks = PlayedTicks;
-                SwitchTo(AppScreen.Victory);
+                SwitchTo(AppScreen.Victory, _origin + ((double)_ticksDone / Units.TickRate));
             }
         }
 
@@ -212,7 +222,7 @@ namespace Game.App
 
         private void Resume(double time)
         {
-            SwitchTo(AppScreen.Playing);
+            SwitchTo(AppScreen.Playing, time);
 
             // 止まるまでに遊んだ時間を確定し、新しい区間を数え始める。
             _playedBase += _ticksDone;
@@ -220,8 +230,10 @@ namespace Game.App
             _ticksDone = 0;
         }
 
-        private void SwitchTo(AppScreen screen)
+        private void SwitchTo(AppScreen screen, double time)
         {
+            ScreenVersion++;
+            _screenSince = time;
             Screen = screen;
             _held.Clear();
         }

@@ -42,7 +42,7 @@ namespace Game.App
     /// </summary>
     public readonly struct Intent
     {
-        private Intent(IntentKind kind, Control control, double time)
+        private Intent(IntentKind kind, Control control, double time, int key = 0)
         {
             if (!double.IsFinite(time))
             {
@@ -51,9 +51,11 @@ namespace Game.App
 
             Kind = kind;
             Control = control;
+            Key = key;
             Time = time;
         }
 
+        public int Key { get; }
         public IntentKind Kind { get; }
 
         /// <summary>ControlDown と ControlUp の対象。それ以外では使わない。</summary>
@@ -77,9 +79,9 @@ namespace Game.App
             return new(kind, default, time);
         }
 
-        public static Intent Down(Control control, double time) => new(IntentKind.ControlDown, Require(control), time);
+        public static Intent Down(Control control, double time, int key = 0) => new(IntentKind.ControlDown, Require(control), time, key);
 
-        public static Intent Up(Control control, double time) => new(IntentKind.ControlUp, Require(control), time);
+        public static Intent Up(Control control, double time, int key = 0) => new(IntentKind.ControlUp, Require(control), time, key);
 
         public override string ToString() => Kind == IntentKind.ControlDown || Kind == IntentKind.ControlUp ? $"{Kind}({Control})@{Time}" : $"{Kind}@{Time}";
 
