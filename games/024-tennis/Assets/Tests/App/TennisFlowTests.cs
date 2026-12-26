@@ -181,11 +181,11 @@ namespace Game.App.Tests
         {
             var flow = Playing();
             Walk(flow, Start, 3);
-            flow.SetFocus(false);
+            flow.SetFocus(false, Start);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, Start + 1));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "フォーカスがない間の入力は捨てる");
-            flow.SetFocus(true);
+            flow.SetFocus(true, Start + 2);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "戻っても自動では再開しない");
             flow.Apply(Intent.Of(IntentKind.Submit, Start + 2));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
@@ -277,6 +277,221 @@ namespace Game.App.Tests
 
             Assert.That(flow.Match!.Tick, Is.EqualTo(240));
             return flow.Match.Hash();
+        }
+
+        [Test]
+        public void LateSubmitCannotResume()
+        {
+            var flow = Playing();
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start + Tick));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void DuplicateDirectionCannotStealPriority()
+        {
+            HeldControls held = new();
+            held.Press(Control.Right);
+            held.Press(Control.Left);
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void SubmitAdvancingThroughLastTickCannotReplay(
+            [Values(false, true)] bool split, [Values(false, true)] bool resume, [Values(0, 1)] int after)
+        {
+            var flow = Playing();
+            flow.Pilot = new Autopilot();
+            var ticks = 0;
+            while (flow.Screen == AppScreen.Playing && ticks < 400000)
+            {
+                flow.StepTick();
+                ticks++;
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow = Playing();
+            flow.Pilot = new Autopilot();
+            // StepTick は決着までの手数を測るだけ。照合する試合の時計はすべて Advance で進める。
+            var origin = Start;
+            if (resume)
+            {
+                flow.Advance(Start + (2.5 * Tick));
+                flow.Apply(Intent.Of(IntentKind.TogglePause, Start + (2.5 * Tick)));
+                origin = Start + 300;
+                flow.Apply(Intent.Of(IntentKind.Submit, origin));
+                ticks -= 2;
+            }
+
+            Assert.That(ticks, Is.GreaterThan(30));
+            for (var i = 1; i < ticks; i++) { flow.Advance(origin + ((i + .5) * Tick)); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var received = flow.ScreenVersion;
+            var boundary = origin + ((double)ticks / Units.TickRate);
+            var time = boundary + (.5 * Tick);
+            if (split) { flow.Advance(time); }
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, time), received);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, boundary - 0.000001));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, boundary + (after * 0.000001)));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void AlternateDoesNotChangePriority([Values(0, 1)] int first, [Values(0, 1)] int release)
+        {
+            HeldControls held = new();
+            held.Press(Control.Right, first);
+            held.Press(Control.Left);
+            held.Press(Control.Right, 1 - first);
+            held.Press(Control.Right, first);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+            held.Release(Control.Right, release);
+            held.Release(Control.Right, release);
+            held.Release(Control.Left);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+            held.Release(Control.Right, 1 - release);
+            Assert.That(held.Horizontal, Is.Zero);
+            held.Press(Control.Right);
+            held.Clear();
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.Zero);
+            held.Press(Control.Right, 1);
+            held.Release(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+            held.Clear(lostFocus: true);
+            held.Press(Control.Right, 1);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AllBindingOrders([Values(Control.Stroke, Control.Lob)] Control control)
+        {
+            for (var first = 0; first < 2; first++)
+            {
+                for (var next = 0; next < 2; next++)
+                {
+                    if (first == next) { continue; }
+                    foreach (var release in new[] { first, next })
+                    {
+                        HeldControls held = new();
+                        held.Press(control, first);
+                        var down = held.TakeTickCommand();
+                        Assert.That(down, Is.Not.EqualTo(AthleteCommand.Idle));
+                        held.Press(control, next);
+                        held.Release(control, release);
+                        Assert.That(held.TakeTickCommand(), Is.EqualTo(down));
+                        held.Release(control, first + next - release);
+                        Assert.That(held.TakeTickCommand(), Is.EqualTo(AthleteCommand.Idle));
+
+                        held.Press(control, first);
+                        held.TakeTickCommand();
+                        held.Press(control, next);
+                        held.Release(control, first);
+                        held.Release(control, next);
+                        Assert.That(held.TakeTickCommand(), Is.EqualTo(AthleteCommand.Idle), "追加押下で再予約しない");
+                        held.Press(control, next);
+                        held.Release(control, next);
+                        Assert.That(held.TakeTickCommand(), Is.EqualTo(down), "短押しは次の Tick だけ残る");
+                        Assert.That(held.TakeTickCommand(), Is.EqualTo(AthleteCommand.Idle));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void OldScreenReleaseAndOldFocusReleaseAreDifferent()
+        {
+            var flow = Playing();
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right, Start));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause, Start), old);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(Intent.Up(Control.Right, Start), old);
+            flow.ApplyReceived(Intent.Down(Control.Left, Start), old);
+            flow.Apply(Intent.Down(Control.Right, Start));
+            flow.Apply(Intent.Down(Control.Left, Start));
+            var before = flow.Match!.Near.Position.X;
+            flow.StepTick();
+            Assert.That(flow.Match!.Near.Position.X, Is.GreaterThan(before));
+            flow.SetFocus(false, Start);
+            flow.SetFocus(true, Start + 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, Start + .5));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start + 1));
+            flow.Apply(Intent.Down(Control.Right, Start + 1));
+            flow.SetFocus(true, Start + 2);
+            flow.Apply(Intent.Up(Control.Right, Start));
+            before = flow.Match!.Near.Position.X;
+            flow.StepTick();
+            Assert.That(flow.Match!.Near.Position.X, Is.GreaterThan(before));
+        }
+
+        [Test]
+        public void AimBelongsToFirstPress([Values(Control.Stroke, Control.Lob)] Control shot)
+        {
+            var other = shot == Control.Stroke ? Control.Lob : Control.Stroke;
+            HeldControls held = new();
+            held.Press(shot);
+            held.Press(Control.Left);
+            var command = held.TakeTickCommand();
+            Assert.That(command.MoveX, Is.EqualTo(-1));
+            Assert.That(command.AimX, Is.Zero);
+            held.Release(shot);
+            held.Press(shot);
+            held.Release(Control.Left);
+            command = held.TakeTickCommand();
+            Assert.That(command.MoveX, Is.Zero);
+            Assert.That(command.AimX, Is.EqualTo(-1));
+            held.Release(shot);
+            held.Press(Control.Left);
+            held.Press(shot);
+            held.Press(Control.Right);
+            held.Press(shot, 1);
+            held.Press(Control.Left, 1);
+            held.Press(other);
+            command = held.TakeTickCommand();
+            Assert.That(command, Is.EqualTo(new AthleteCommand(1, 0, true, true, -1)));
+            Athlete athlete = new(Side.Near, Vec3.Zero);
+            Assert.That(athlete.TakePress(command), Is.EqualTo(ShotKind.Stroke));
+
+            held.Release(shot);
+            held.Release(shot, 1);
+            held.Release(other);
+            held.Press(shot);
+            held.Release(shot);
+            held.Release(Control.Right);
+            held.Press(shot);
+            command = held.TakeTickCommand();
+            Assert.That(command.MoveX, Is.EqualTo(-1));
+            Assert.That(command.AimX, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AlternateDoesNotServeTheToss([Values(Control.Stroke, Control.Lob)] Control shot)
+        {
+            var flow = Playing();
+            flow.StepTick();
+            flow.Apply(Intent.Down(shot, Start));
+            flow.StepTick();
+            var match = flow.Match!;
+            Assert.That(match.Rally.Phase, Is.EqualTo(RallyPhase.Toss));
+            flow.Apply(Intent.Down(shot, Start, 1));
+            flow.Apply(Intent.Up(shot, Start));
+            flow.StepTick();
+            Assert.That(match.Rally.TossSwung, Is.False);
+            flow.Apply(Intent.Up(shot, Start, 1));
+            flow.StepTick();
+            for (var i = 0; i < 100 && match.Rally.TossTick < match.Config.TossApexTick; i++) { flow.StepTick(); }
+            flow.Apply(Intent.Down(shot, Start, 1));
+            flow.StepTick();
+            Assert.That(flow.TakeEvents() & FlowEvents.Serve, Is.EqualTo(FlowEvents.Serve));
+            Assert.That(Intent.Down(shot, Start), Is.Not.EqualTo(Intent.Down(shot, Start, 1)));
         }
     }
 }

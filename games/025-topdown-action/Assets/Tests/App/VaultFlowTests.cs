@@ -213,14 +213,14 @@ namespace Game.App.Tests
             var flow = Playing();
             var x = flow.Dungeon!.Hero.Body.X;
             if (keyBeforeFocusLoss) { flow.Apply(Intent.Down(Control.Right, Start)); }
-            flow.SetFocus(false);
+            flow.SetFocus(false, Start);
             if (!keyBeforeFocusLoss) { flow.Apply(Intent.Down(Control.Right, Start)); }
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, Start + 1));
             flow.Advance(Start + 2);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "フォーカスがない間の操作は受け付けない");
 
-            flow.SetFocus(true);
+            flow.SetFocus(true, Start + 2);
             flow.Advance(Start + 3);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "戻っても自動では再開しない");
             flow.Apply(Intent.Of(IntentKind.Submit, Start + 3));
@@ -413,6 +413,281 @@ namespace Game.App.Tests
             held.Clear();
             Assert.That(held.TakeTickInput(), Is.EqualTo(HeroInput.None));
             Assert.Throws<ArgumentOutOfRangeException>(() => held.Press((Control)99));
+        }
+
+        [Test]
+        public void LateSubmitCannotResume()
+        {
+            var flow = Playing();
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start + Tick));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void DuplicateDirectionCannotStealPriority()
+        {
+            HeldControls held = new();
+            held.Press(Control.Right);
+            held.Press(Control.Left);
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void SubmitAdvancingThroughLastTickCannotReplay(
+            [Values(false, true)] bool split, [Values(false, true)] bool resume, [Values(0, 1)] int after)
+        {
+            var flow = Playing(Line, new VaultConfig { MaxHealth = 1, SpitterShotSpeed = 10 });
+            var ticks = 0;
+            while (flow.Screen == AppScreen.Playing && ticks < 1000)
+            {
+                flow.StepTick();
+                ticks++;
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.GameOver));
+            flow = Playing(Line, new VaultConfig { MaxHealth = 1, SpitterShotSpeed = 10 });
+            // StepTick は決着までの手数を測るだけ。照合する試合の時計はすべて Advance で進める。
+            var origin = Start;
+            if (resume)
+            {
+                flow.Advance(Start + (2.5 * Tick));
+                flow.Apply(Intent.Of(IntentKind.TogglePause, Start + (2.5 * Tick)));
+                origin = Start + 300;
+                flow.Apply(Intent.Of(IntentKind.Submit, origin));
+                ticks -= 2;
+            }
+
+            Assert.That(ticks, Is.GreaterThan(30));
+            for (var i = 1; i < ticks; i++) { flow.Advance(origin + ((i + .5) * Tick)); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var received = flow.ScreenVersion;
+            var boundary = origin + ((double)ticks / Units.TickRate);
+            var time = boundary + (.5 * Tick);
+            if (split) { flow.Advance(time); }
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, time), received);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.GameOver));
+            flow.Apply(Intent.Of(IntentKind.Submit, boundary - 0.000001));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.GameOver));
+            flow.Apply(Intent.Of(IntentKind.Submit, boundary + (after * 0.000001)));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        private static readonly string[] _hall = { "#######", "#.k...D", "#.S...D", "#.....D", "#######" };
+        private static readonly string[] _next = { "#########", "D.......#", "D.......#", "D.......#", "#########" };
+
+        private static World Hall() => new(new[]
+        {
+            Room.Parse("hall", 0, 0, _hall, 7, 5),
+            Room.Parse("next", 1, 0, _next, 9, 5),
+        });
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void RoomTransitionKeepsOnlyTheFinalDirection(bool turn, bool pause)
+        {
+            var flow = Playing(Hall);
+            var dungeon = flow.Dungeon!;
+            flow.Apply(Intent.Down(Control.Right, Start));
+            for (var i = 0; i < 300 && dungeon.RoomIndex == 0; i++) { flow.StepTick(); }
+            Assert.That(dungeon.TransitionRemaining, Is.EqualTo(30));
+            var body = dungeon.Hero.Body;
+            flow.Apply(Intent.Down(Control.Attack, Start));
+            flow.StepTick();
+            flow.Apply(Intent.Up(Control.Attack, Start));
+            if (turn)
+            {
+                flow.Apply(Intent.Up(Control.Right, Start));
+                flow.Apply(Intent.Down(Control.Up, Start));
+            }
+
+            if (pause)
+            {
+                flow.Apply(Intent.Of(IntentKind.TogglePause, Start));
+                flow.StepTick();
+                Assert.That(dungeon.TransitionRemaining, Is.EqualTo(29));
+                flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            }
+
+            for (var i = 0; i < 28; i++) { flow.StepTick(); }
+            Assert.That(dungeon.TransitionRemaining, Is.EqualTo(1));
+            flow.Apply(Intent.Down(Control.Roll, Start));
+            flow.StepTick();
+            Assert.That(dungeon.Status, Is.EqualTo(DungeonStatus.Playing));
+            Assert.That(dungeon.Hero.Body, Is.EqualTo(body));
+            flow.StepTick();
+            Assert.That(dungeon.Hero.IsRolling || dungeon.Hero.IsSwinging, Is.False);
+            Assert.That(dungeon.Hero.Body.X > body.X, Is.EqualTo(!pause && !turn));
+            Assert.That(dungeon.Hero.Body.Y > body.Y, Is.EqualTo(turn));
+            flow.Apply(Intent.Up(Control.Roll, Start));
+            flow.StepTick();
+            flow.Apply(Intent.Down(Control.Roll, Start));
+            flow.StepTick();
+            Assert.That(dungeon.Hero.IsRolling, Is.True);
+        }
+        [Test]
+        public void AlternateDoesNotChangePriority([Values(0, 1)] int first, [Values(0, 1)] int release)
+        {
+            HeldControls held = new();
+            held.Press(Control.Right, first);
+            held.Press(Control.Left);
+            held.Press(Control.Right, 1 - first);
+            held.Press(Control.Right, first);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+            held.Release(Control.Right, release);
+            held.Release(Control.Right, release);
+            held.Release(Control.Left);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+            held.Release(Control.Right, 1 - release);
+            Assert.That(held.Horizontal, Is.Zero);
+            held.Press(Control.Right);
+            held.Clear();
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.Zero);
+            held.Press(Control.Right, 1);
+            held.Release(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+            held.Clear(lostFocus: true);
+            held.Press(Control.Right, 1);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AllBindingOrders([Values(Control.Attack, Control.Roll)] Control control)
+        {
+            for (var first = 0; first < 3; first++)
+            {
+                for (var next = 0; next < 3; next++)
+                {
+                    if (first == next) { continue; }
+                    foreach (var release in new[] { first, next })
+                    {
+                        HeldControls held = new();
+                        held.Press(control, first);
+                        var down = held.TakeTickInput();
+                        Assert.That(down, Is.Not.EqualTo(HeroInput.None));
+                        held.Press(control, next);
+                        held.Release(control, release);
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(down));
+                        held.Release(control, first + next - release);
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(HeroInput.None));
+
+                        held.Press(control, first);
+                        held.TakeTickInput();
+                        held.Press(control, next);
+                        held.Release(control, first);
+                        held.Release(control, next);
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(HeroInput.None), "追加押下で再予約しない");
+                        held.Press(control, next);
+                        held.Release(control, next);
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(down), "短押しは次の Tick だけ残る");
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(HeroInput.None));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void OldScreenReleaseAndOldFocusReleaseAreDifferent()
+        {
+            var flow = Playing(Empty);
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right, Start));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause, Start), old);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(Intent.Up(Control.Right, Start), old);
+            flow.ApplyReceived(Intent.Down(Control.Left, Start), old);
+            flow.Apply(Intent.Down(Control.Right, Start));
+            flow.Apply(Intent.Down(Control.Left, Start));
+            var before = flow.Dungeon!.Hero.Body.X;
+            flow.StepTick();
+            Assert.That(flow.Dungeon!.Hero.Body.X, Is.GreaterThan(before));
+            flow.SetFocus(false, Start);
+            flow.SetFocus(true, Start + 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, Start + .5));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start + 1));
+            flow.Apply(Intent.Down(Control.Right, Start + 1));
+            flow.SetFocus(true, Start + 2);
+            flow.Apply(Intent.Up(Control.Right, Start));
+            before = flow.Dungeon!.Hero.Body.X;
+            flow.StepTick();
+            Assert.That(flow.Dungeon!.Hero.Body.X, Is.GreaterThan(before));
+        }
+
+        [Test]
+        public void ChestPressCannotAlsoStartSwing()
+        {
+            var flow = Playing(Hall);
+            var dungeon = flow.Dungeon!;
+            flow.Apply(Intent.Down(Control.Up, Start));
+            flow.StepTick();
+            flow.Apply(Intent.Up(Control.Up, Start));
+            flow.Apply(Intent.Down(Control.Attack, Start));
+            flow.StepTick();
+            Assert.That(flow.TakeEvents() & FlowEvents.ChestOpened, Is.EqualTo(FlowEvents.ChestOpened));
+            flow.Apply(Intent.Down(Control.Attack, Start, 2));
+            flow.Apply(Intent.Up(Control.Attack, Start));
+            flow.StepTick();
+            Assert.That(dungeon.State.SmallKeys, Is.EqualTo(1));
+            Assert.That(flow.TakeEvents() & (FlowEvents.ChestOpened | FlowEvents.Swung), Is.EqualTo(FlowEvents.None));
+            flow.Apply(Intent.Up(Control.Attack, Start, 2));
+            flow.StepTick();
+            flow.Apply(Intent.Down(Control.Attack, Start, 1));
+            flow.StepTick();
+            Assert.That(dungeon.Hero.SwingSerial, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RollWinsAndUsesFinalDirection([Values(false, true)] bool rollFirst)
+        {
+            var flow = Playing(Empty);
+            var hero = flow.Dungeon!.Hero;
+            flow.StepTick();
+            var start = hero.Body;
+            if (rollFirst) { flow.Apply(Intent.Down(Control.Roll, Start)); }
+            flow.Apply(Intent.Down(Control.Attack, Start));
+            flow.Apply(Intent.Down(Control.Right, Start));
+            if (!rollFirst) { flow.Apply(Intent.Down(Control.Roll, Start)); }
+            flow.StepTick();
+            Assert.That(hero.Body.X, Is.GreaterThan(start.X));
+            Assert.That(hero.IsSwinging, Is.False);
+            for (var tick = 1; tick <= 39; tick++)
+            {
+                Assert.That(hero.IsInvulnerable, Is.EqualTo(tick <= 12), $"無敵 {tick}");
+                Assert.That(hero.IsRolling, Is.EqualTo(tick <= 18), $"ロール {tick}");
+                Assert.That(hero.RollCooldownRemaining, Is.EqualTo(tick < 19 ? 0 : 39 - tick), $"再使用 {tick}");
+                flow.StepTick();
+            }
+
+            flow.Apply(Intent.Down(Control.Roll, Start, 1));
+            flow.Apply(Intent.Down(Control.Attack, Start, 2));
+            flow.StepTick();
+            Assert.That(hero.IsSwinging || hero.IsRolling, Is.False);
+        }
+
+        [Test]
+        public void AdditionalAttackAfterSwingIsStillHeld()
+        {
+            var flow = Playing(Empty);
+            var hero = flow.Dungeon!.Hero;
+            flow.StepTick();
+            flow.Apply(Intent.Down(Control.Attack, Start));
+            for (var i = 0; i < 60; i++) { flow.StepTick(); }
+            Assert.That(hero.IsSwinging, Is.False);
+            flow.Apply(Intent.Down(Control.Attack, Start, 1));
+            flow.Apply(Intent.Up(Control.Attack, Start));
+            flow.StepTick();
+            Assert.That(hero.SwingSerial, Is.EqualTo(1));
+            flow.Apply(Intent.Up(Control.Attack, Start, 1));
+            flow.StepTick();
+            flow.Apply(Intent.Down(Control.Attack, Start, 2));
+            flow.StepTick();
+            Assert.That(hero.SwingSerial, Is.EqualTo(2));
         }
     }
 }

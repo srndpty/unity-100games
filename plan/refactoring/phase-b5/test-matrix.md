@@ -491,3 +491,49 @@ UI Toolkit はボタンに PointerDown／Up を送った。復帰フレームに
 ### 変異
 
 一時コピーの実行済みテストでアサーション失敗を確認したものだけを計上。App は全解除、追加押下の再適用、Invalidate と Reset の両方向の取り違え、無効時の物理押下欠落、方向優先の逆転。022・023 はさらに復帰時刻・画面版・発生時刻の各照合削除、旧画面の解放破棄、Jump と Dash / Shoot の追加キーによる再予約を個別に検出。Unity は Button 統合とキー番号固定を 3 作品で検出し、020 は復帰時刻照合の削除も検出した。Core の一時コピーでは 022 のジャンプとダッシュ、023 のジャンプと射撃の立ち上がり条件を個別に外し、猶予・復帰・二段ジャンプ・保持のテストで検出。App と Core は変異除去後も再実行して成功。準備エラー・中断・未実行は検出数に含めない。
+
+## B-5.4c-3　024・025
+
+起点は #153 マージ後の `8867fe6bae5e05c93d22c3e6a4cfe4be3ea9b337`。製品変更前の検査は [指摘一覧](findings.md) を参照。旧 App は両作とも重複方向・遅配・決着をまたぐ決定の 3 件で失敗。実シーンは各 13 件で失敗。フォーカス通知と遅配はテストから発生させた。
+
+### 受け取りと適用
+
+- 矢印と WASD は軸別の後押し優先。保持操作は物理キーごとの Button の started / canceled。単発は従来どおり Enter・テンキー Enter（決定）、Esc・P（停止）、R（再挑戦）、T（タイトル）の操作ごとの Button の performed。タイムスタンプは Input System の発生時刻を現在時刻で上限処理する。同時刻は受信順。
+- EachHoldBindingHasItsOwnButton は全割り当てで Action 名と started → performed → canceled を照合。PhysicalCallbacks は右矢印と D を重ねた順序も確認。AlternateAfterPause と AlternateActionAfterPause は →/D、Z/J、X/K で一時停止・再開後に元のキーを残した場合と先に離した場合を比較。AllBindingOrders は各操作内の異なる全キー対を両押下順・両解放順で確認。
+- Unity で受信版を保存し、App で復帰前の通知を AdvanceTo より先に捨てる。AdvanceTo 後に版と画面開始時刻を照合。同じフォーカス区間の旧画面の押下は無効な物理状態として記録し、解放は通す。画面切替は Invalidate、喪失は Reset。重複 true で列を消さない。時刻を共有する 60 Hz の Tick 上限は 1 フレーム 5 回のまま。
+- SubmitAdvancingThroughLastTickCannotReplay は実際に決着に要する Tick 数を求め、同じシードの照合用試合では最初から Advance で進める。025 は射手の弾速を 10 にして決着を遅らせる。2 Tick 後に停止して 300 秒後の起点に移る場合と停止なしの両方で、現区間が 30 Tick を超えることを確認。Playing で受けた同じ時刻・版の Submit を直接適用する場合と先に Advance でフレームを閉じる場合を比較し、決着時刻の 1 µs 前は拒否、一致と 1 µs 後は受理する。OldScreenReleaseAndOldFocusReleaseAreDifferent は同時刻に同種画面に戻る経路と両解放を比較。QueuedPauseCannotPauseNewPlay は受信後、Update 前に停止・再開。
+- PointerDownEvent を TrickleDown で受け、復帰フレームと次フレームの左押下は無効とする。clicked が成立したときにも版を確認する。SubmitPressedBeforeTitleCannotStart、RestoringPressHeldForSeveralFramesIsNotSubmit で押下・解放を分離し、旧クリック直後の正規クリックを確認。停止クリックと Enter の同一更新は Paused。新しいキーの待ち時間なし。
+
+### 作品固有の境界
+
+**024**　HeldControls → AthleteCommand → TennisMatch.Step。AimBelongsToFirstPress は左→打球→右、打球→左、左→打球→左解放、両打球順、同じ操作と方向の追加、同一 Tick の解放・再押下を比較。移動は最後の方向、狙いは最初の打球押下時。Stroke（Z/J）と Lob（X/K）の両方が新規なら Stroke。AlternateDoesNotServeTheToss は追加キーでトスを打たず、離して頂点で押し直すとサーブすることを確認。SwingWaitExpiresAtTheConfiguredTick は待ちを 10 に設定し、待ちが 10 に達した時点と次の判定での空振り、翌 Tick の非再発を検査。既定は 90。左右のサーブ位置、トス中の固定、早打ち・遅打ち、フォルトとダブルフォルト、得点・ゲーム・決着は既存検査と完走比較を併用。
+
+**025**　HeldControls → HeroInput → Dungeon.Tick。攻撃（Z/J/Space）は宝箱優先。開いた直後の追加キーで剣を振らず、正規の再押下で振る。ロール（X/K/左 Shift）は方向と攻撃の前後で入力順を変えても Tick 時の方向で攻撃より先に発動。開始を 1 とすると無敵は 1〜12、移動は 1〜18、19 で残り 20、38 で 1、39 で再使用可能。既存の被弾・壁・向き・1 振り 1 命中の検査も通した。RoomTransitionKeepsOnlyTheFinalDirection は変更前から 3 条件で成功。切替中 30 Tick は App が保持・短押しを読み、Core は進行を止めて切替を数える。方向は保持または変更でき、停止・再開で消える。到着直前のロール保持は Hero.Arrive の解放待ちで発動せず、離して押し直すと使える。鍵・扉・ボス・秘宝は完走と既存検査、死亡と入口からの再開は別の比較で確認した。
+
+既存テストの期待値は変更なし。SetFocus に時刻を指定した。024 の LobKey_FliesHigherThanTheNetByMeters は Enter で試合を始めた後に時刻 0 のロブを直接渡していた。新しい遅配判定で拒否され、実測 20000 で従来の閾値 34140 を超えなかった。仮想キーボードの X の押下・解放に直し、元の閾値で成功した。
+
+### 進行の照合
+
+.NET の一時コピーで、30・60・120・144 fps、3/53 ms 交互、8 フレームに 1 度 400 ms で残り 16 ms を比較。各条件でシード 1 の手動列（90 フレーム周期、最大 720 フレーム）と Autopilot 完走を実行。手動列は反対方向、同時・短押し、長押し、押し替えを含む。旧実装の右保持に対し、新実装は途中で D を足して右矢印を離し、論理的に同じ列にした。意図して変えた停止・遅配の列は回帰テストで別に判定した。
+
+| 作品 | フレーム | Tick | 乱数出力 | 60 fps 完走ハッシュ |
+|---|---:|---:|---:|---:|
+| 024 | 43,398 | 37,747 | 1,042 | 3768266590 |
+| 025 | 25,302 | 22,621 | 3,622 | 4241629427 |
+
+画面と集約イベント、Tick ごとの入力・状態ハッシュ・イベント集合、乱数出力が全行一致。024 は打球種・狙い、両選手、球の軌道、ラリー・得点・CPU、025 は自機・敵・弾・所持品・部屋と進行を比較。025 は別に体力 1 の射手の部屋で各条件 2 回死亡・再開、263 フレーム・216 Tick・12 再開も一致。表は App の Autopilot 完走値。別途、024 の CPU 同士の固定値 0x346EBABB と 025 の操縦役の固定値 0xFCD220F3 は .NET と Mono で従来どおり成功。撮影台本、製品の Core は変更なし。
+
+### 結果
+
+| 作品 | .NET Core / App | Unity EditMode / PlayMode 成功 | 変異 App / Core / Unity | Windows 撮影 |
+|---|---:|---:|---:|---:|
+| [024](../../../games/024-tennis/evidence/README.md) | 148 / 38 | 244 / 54 | 16 / 2 / 4 | 14 枚 × 2 回 |
+| [025](../../../games/025-topdown-action/evidence/README.md) | 83 / 38 | 179 / 58 | 14 / 4 / 4 | 15 枚 × 2 回 |
+
+両作の EditMode で共通入力の通常 17 件が成功。Explicit の MillionOperationsMatchReference は除外。全体の dev lint・check と各作のテスト・ビルド成功。1280×720 で 2 回の画像世代が一致し、公開画像・旧公開分・起点再撮影の各 JPEG の SHA-256 を再計算して全枚一致。Unity ビルドで LicensingClient の検証警告、撮影終了時に GPU 関連の警告あり。
+
+変異は一時コピーで個別に実行。両作の App で一方の解放で全解除、追加押下の再適用、Invalidate / Reset の両方向の取り違え、無効時の記録漏れ、先押し優先、復帰時刻・版・画面開始時刻の照合削除、旧解放の破棄、AdvanceTo 前の版判定、単発 2 操作それぞれの再予約を検出。024 はさらに Tick 時狙い、追加キーの狙い上書き、短押しの記憶削除、025 は部屋切替中の保持消去を検出。Core は 024 のストローク・ロブの保持を毎 Tick 新規扱い、025 の攻撃・ロールの再発火、無敵と再使用を各 1 Tick 短縮。Unity は Button 統合・キー番号固定・押下版照合削除・復帰クリック抑制削除。テスト実行時の失敗だけを集計。024 の短押し変異の初回は未使用フィールドでコンパイルに失敗したため、記憶フラグを立てない変異にして再実行した。
+
+### B-5.4c-3 レビュー P3-1
+
+上表は初回検証。決着時刻の検査を補強後、App は各 44 件、Unity EditMode は 024 が 250 件、025 が 185 件成功。決着時刻を起点 + 1 Tick に固定した追加変異は各 8 ケースが検出し、元に戻すと再び全件成功した。製品コードは変更していない。

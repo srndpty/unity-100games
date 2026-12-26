@@ -152,6 +152,23 @@ namespace Game.Core.Tests
         }
 
         [Test]
+        public void SwingWaitExpiresAtTheConfiguredTick()
+        {
+            var config = TestKit.Config();
+            config.SwingWaitTicks = 10;
+            var match = Incoming(config, nearX: 0);
+            match.Step(TestKit.Press(), AthleteCommand.Idle);
+            for (var i = 1; i < config.SwingWaitTicks; i++) { match.Step(AthleteCommand.Idle, AthleteCommand.Idle); }
+            Assert.That(match.Near.IsReady, Is.True);
+            Assert.That(match.Near.Waited, Is.EqualTo(config.SwingWaitTicks));
+            match.TakeEvents();
+            match.Step(AthleteCommand.Idle, AthleteCommand.Idle);
+            Assert.That(match.TakeEvents() & MatchEvents.Whiff, Is.EqualTo(MatchEvents.Whiff));
+            match.Step(AthleteCommand.Idle, AthleteCommand.Idle);
+            Assert.That(match.TakeEvents() & MatchEvents.Whiff, Is.EqualTo(MatchEvents.None));
+        }
+
+        [Test]
         public void WaitingTooLongWhiffs()
         {
             var config = TestKit.Config();
