@@ -326,7 +326,9 @@ namespace Game.Unity.Tests
             Assert.That(line, Is.Not.Null);
 
             Time.timeScale = 1f;
+            // 1 フレームで進むのは最大 8 Tick なので、どれだけ遅くても 10 フレームで 150 Tick の台詞は終わらない。
             for (int i = 0; i < 10; i++) { yield return null; }
+            Assert.That(Flow.CurrentLine, Is.SameAs(line), "失う直前も、まだ同じ台詞が出ている");
             _game.SendMessage("OnApplicationFocus", false);
             var (ticks, hash) = (Flow.Ticks, Flow.WorldHash);
             yield return _keyboard.Tap(Key.Enter);
