@@ -45,8 +45,11 @@ namespace Game.App
 
         private readonly SiegeConfig _config;
         private readonly HeldControls _held = new();
+        private readonly Bindings[] _keys = new Bindings[(int)Control.Fire + 1];
         private bool _hasFocus = true;
         private int _nextSeed;
+        private double _screenSince;
+        private double _focusedSince;
         private double _origin;
         private long _ticksDone;
         private int _frameBudget = MaxTicksPerFrame;
@@ -76,10 +79,16 @@ namespace Game.App
         /// <summary>直前の Tick に Core へ渡した操作（操縦役の狙いを描くのに使う）。</summary>
         public ShipCommand LastCommand { get; private set; }
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        public int ScreenVersion { get; private set; }
+
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
+            var current = receivedOn == ScreenVersion && intent.Time >= _screenSince;
+            if (!current && intent.Kind != IntentKind.ControlDown && intent.Kind != IntentKind.ControlUp) { return; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -87,7 +96,7 @@ namespace Game.App
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.TogglePause:
-                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
+                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, intent.Time); }
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.Restart:
@@ -97,7 +106,7 @@ namespace Game.App
                     if (Screen == AppScreen.Paused || Screen == AppScreen.Result)
                     {
                         Run = null;
-                        SwitchTo(AppScreen.Title);
+                        SwitchTo(AppScreen.Title, intent.Time);
                     }
 
                     break;
@@ -105,10 +114,13 @@ namespace Game.App
                     break;
                 case IntentKind.ControlDown:
                     // 押しっぱなしのキーを一時停止・結果の後へ持ち越さないよう、プレイ中に押したものだけを数える。
-                    if (Screen == AppScreen.Playing) { _held.Press(intent.Control); }
+                    if (_keys[(int)intent.Control].Press(intent.Key, current && Screen == AppScreen.Playing))
+                    {
+                        _held.Press(intent.Control);
+                    }
                     break;
                 case IntentKind.ControlUp:
-                    _held.Release(intent.Control);
+                    if (_keys[(int)intent.Control].Release(intent.Key)) { _held.Release(intent.Control); }
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
@@ -119,11 +131,13 @@ namespace Game.App
         public void SetAim(Vec2i point) => _aim = point;
 
         /// <summary>フォーカスを失うとプレイ中は一時停止する。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (focus) { return; }
-            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
+            if (focus) { _focusedSince = now; return; }
+            Array.Clear(_keys, 0, _keys.Length);
+            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
             _held.Clear();
         }
 
@@ -138,10 +152,10 @@ namespace Game.App
         public void EndFrame() => _frameBudget = MaxTicksPerFrame;
 
         /// <summary>時刻と無関係に 1 Tick 進める（撮影・テスト用）。プレイ中でなければ何もしない。</summary>
-        public void StepTick()
+        public void StepTick(double now)
         {
             if (Screen != AppScreen.Playing) { return; }
-            Step();
+            Step(now);
         }
 
         /// <summary>前回の呼び出し以降に起きた出来事を取り出す。</summary>
@@ -152,14 +166,14 @@ namespace Game.App
             return events;
         }
 
-        private void Step()
+        private void Step(double time)
         {
             var run = Run!;
             var command = Pilot?.CommandFor(run) ?? new ShipCommand(_held.Horizontal, _held.Vertical, _held.TakeFire(), _aim);
             LastCommand = command;
             run.Step(command);
             _events |= (FlowEvents)((int)run.TakeEvents() << 1);
-            if (run.IsOver) { SwitchTo(AppScreen.Result); }
+            if (run.IsOver) { SwitchTo(AppScreen.Result, time); }
         }
 
         private void AdvanceTo(double time)
@@ -175,7 +189,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
-                Step();
+                Step(_origin + ((double)_ticksDone / Units.TickRate));
             }
         }
 
@@ -190,15 +204,49 @@ namespace Game.App
 
         private void Resume(double time)
         {
-            SwitchTo(AppScreen.Playing);
+            SwitchTo(AppScreen.Playing, time);
             _origin = time;
             _ticksDone = 0;
         }
 
-        private void SwitchTo(AppScreen screen)
+        private void SwitchTo(AppScreen screen, double time)
         {
             Screen = screen;
+            ScreenVersion++;
+            _screenSince = time;
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Invalidate(); }
             _held.Clear();
+        }
+
+        // 操作ごとに割り当て順のビットを持つ。停止前から押したままのキーは離すまで無効。
+        private struct Bindings
+        {
+            private int _down;
+            private int _active;
+
+            public bool Press(int key, bool enabled)
+            {
+                var bit = Bit(key);
+                if ((_down & bit) != 0) { return false; }
+                _down |= bit;
+                if (!enabled) { return false; }
+                var first = _active == 0;
+                _active |= bit;
+                return first;
+            }
+
+            public bool Release(int key)
+            {
+                var bit = Bit(key);
+                _down &= ~bit;
+                var wasActive = _active != 0;
+                _active &= ~bit;
+                return wasActive && _active == 0;
+            }
+
+            public void Invalidate() => _active = 0;
+
+            private static int Bit(int key) => (uint)key < 32 ? 1 << key : throw new ArgumentOutOfRangeException(nameof(key));
         }
     }
 

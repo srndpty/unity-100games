@@ -142,12 +142,12 @@ namespace Game.App.Tests
         {
             var flow = Started();
             flow.Apply(Intent.Down(Control.Fire, During(1)));
-            flow.SetFocus(false);
+            flow.SetFocus(false, .1);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, 1));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "フォーカスのない間の入力は捨てる");
 
-            flow.SetFocus(true);
+            flow.SetFocus(true, 2);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "戻っても自動では再開しない");
             flow.Apply(Intent.Of(IntentKind.Submit, 2));
             flow.Advance(2 + During(10));
@@ -236,12 +236,125 @@ namespace Game.App.Tests
             flow.Pilot = new Autopilot();
             for (var i = 1; i <= 600; i++)
             {
-                flow.StepTick();
+                flow.StepTick(0);
                 flow.EndFrame();
             }
 
             Assert.That(flow.Run!.Elapsed, Is.EqualTo(600));
             Assert.That(flow.Run.Kills, Is.GreaterThan(0), "自動操縦は敵を撃つ");
+        }
+
+        [Test]
+        public void ResultRejectsPreviousScreen([Values(IntentKind.Submit, IntentKind.Restart, IntentKind.BackToTitle)] IntentKind kind,
+            [Values(false, true)] bool delayed)
+        {
+            var flow = Started(Quiet(c => c.DurationTicks = 30));
+            PlayUntil(flow, 30);
+            if (delayed) { flow.Advance(.51); }
+            flow.Apply(Intent.Of(kind, delayed ? .499 : .501));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(kind, .52));
+            Assert.That(flow.Screen, Is.EqualTo(kind == IntentKind.BackToTitle ? AppScreen.Title : AppScreen.Playing));
+        }
+
+        [Test]
+        public void IndependentKeys([Values(Control.Left, Control.Right, Control.Up, Control.Down)] Control control,
+            [Values(false, true)] bool pause)
+        {
+            var flow = Started();
+            flow.Apply(Intent.Down(control, 0));
+            if (pause)
+            {
+                flow.Apply(Intent.Of(IntentKind.TogglePause, 0));
+                flow.Apply(Intent.Of(IntentKind.Submit, 0));
+                flow.Apply(Intent.Down(control, 0));
+                flow.StepTick(0);
+                Assert.That(flow.LastCommand.MoveX | flow.LastCommand.MoveY, Is.Zero);
+            }
+
+            flow.Apply(Intent.Down(control, 0, 1));
+            flow.Apply(Intent.Up(control, 0));
+            flow.StepTick(0);
+            var axis = control == Control.Left || control == Control.Right ? flow.LastCommand.MoveX : flow.LastCommand.MoveY;
+            Assert.That(axis, Is.EqualTo(control == Control.Left || control == Control.Down ? -1 : 1));
+            flow.Apply(Intent.Up(control, 0, 1));
+            flow.StepTick(0);
+            Assert.That(flow.LastCommand.MoveX | flow.LastCommand.MoveY, Is.Zero);
+        }
+
+        [Test]
+        public void PausedAndPreviousScreenKeysNeedRelease()
+        {
+            var flow = Started();
+            var version = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right, 0));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 0));
+            flow.Apply(Intent.Down(Control.Right, 0, 1));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            flow.ApplyReceived(Intent.Down(Control.Up, 0), version);
+            flow.Apply(Intent.Down(Control.Right, 0, 1));
+            flow.ApplyReceived(Intent.Up(Control.Right, 0), version);
+            flow.StepTick(0);
+            Assert.That(flow.LastCommand.MoveX | flow.LastCommand.MoveY, Is.Zero);
+            flow.Apply(Intent.Down(Control.Right, 0));
+            flow.StepTick(0);
+            Assert.That(flow.LastCommand.MoveX, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FocusRejectsDelayedPressAndRelease()
+        {
+            var flow = Started();
+            flow.Apply(Intent.Down(Control.Right, 0));
+            flow.SetFocus(false, .01);
+            flow.Apply(Intent.Down(Control.Up, .02));
+            flow.SetFocus(true, 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, .99));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.Apply(Intent.Up(Control.Right, .009));
+            flow.Apply(Intent.Down(Control.Up, .9));
+            flow.StepTick(1);
+            Assert.That(flow.LastCommand.MoveX, Is.EqualTo(1));
+            Assert.That(flow.LastCommand.MoveY, Is.Zero);
+        }
+
+        [Test]
+        public void SameTimeCrossing([Values(1, 2, 3, 4)] int parts, [Values(false, true)] bool releaseFirst)
+        {
+            var flow = Started();
+            flow.Apply(Intent.Down(Control.Right, 0));
+            flow.Apply(Intent.Down(Control.Up, 0));
+            flow.Apply(Intent.Down(Control.Left, 0));
+            flow.Apply(Intent.Down(Control.Down, 0));
+            flow.StepTick(0);
+            Assert.That(flow.LastCommand.MoveX, Is.EqualTo(-1));
+            Assert.That(flow.LastCommand.MoveY, Is.EqualTo(-1));
+            var version = flow.ScreenVersion;
+            if (releaseFirst) { flow.ApplyReceived(Intent.Up(Control.Right, 0), version); }
+            flow.ApplyReceived(Intent.Down(Control.Right, 0, 1), version);
+            if (!releaseFirst) { flow.ApplyReceived(Intent.Up(Control.Right, 0), version); }
+            flow.Apply(Intent.Up(Control.Left, 0));
+            flow.Apply(Intent.Up(Control.Down, 0));
+            flow.Apply(Intent.Down(Control.Fire, 0));
+            for (var i = 1; i <= parts; i++) { flow.Advance(4.1 * Tick * i / parts); }
+            Assert.That(flow.LastCommand, Is.EqualTo(new ShipCommand(1, 1, true, flow.Aim)));
+            Assert.That(flow.Run!.Elapsed, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void DuplicateFocusDoesNotMoveTimeBoundary([Values(false, true)] bool release)
+        {
+            var flow = Started();
+            flow.SetFocus(false, .01);
+            flow.SetFocus(true, .1);
+            flow.Apply(Intent.Of(IntentKind.Submit, .11));
+            if (release) { flow.Apply(Intent.Down(Control.Right, .12)); }
+            flow.SetFocus(true, .14);
+            flow.Apply(release ? Intent.Up(Control.Right, .139) : Intent.Down(Control.Right, .139));
+            flow.StepTick(.15);
+            Assert.That(flow.LastCommand.MoveX, Is.EqualTo(release ? 0 : 1));
         }
     }
 }

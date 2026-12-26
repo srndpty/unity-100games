@@ -39,16 +39,19 @@ namespace Game.App
     /// <summary>入力を変換したプレイヤーの意図。キーの押下・解放と画面の操作を 1 本の列に並べ、押した順に処理する。</summary>
     public readonly struct Intent
     {
-        private Intent(IntentKind kind, Control control)
+        private Intent(IntentKind kind, Control control, int key = 0)
         {
             Kind = kind;
             Control = control;
+            Key = key;
         }
 
         public IntentKind Kind { get; }
 
         /// <summary>ControlDown と ControlUp の対象。それ以外では使わない。</summary>
         public Control Control { get; }
+
+        public int Key { get; }
 
         public static Intent Of(IntentKind kind)
         {
@@ -65,9 +68,9 @@ namespace Game.App
             return new(kind, default);
         }
 
-        public static Intent Down(Control control) => new(IntentKind.ControlDown, Require(control));
+        public static Intent Down(Control control, int key = 0) => new(IntentKind.ControlDown, Require(control), key);
 
-        public static Intent Up(Control control) => new(IntentKind.ControlUp, Require(control));
+        public static Intent Up(Control control, int key = 0) => new(IntentKind.ControlUp, Require(control), key);
 
         public override string ToString() => Kind == IntentKind.ControlDown || Kind == IntentKind.ControlUp ? $"{Kind}({Control})" : Kind.ToString();
 

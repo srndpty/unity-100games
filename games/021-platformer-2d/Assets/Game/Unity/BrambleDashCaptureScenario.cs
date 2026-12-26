@@ -59,11 +59,12 @@ namespace Game.Unity
             Apply(Intent.Of(IntentKind.TogglePause));
             await Shoot(capture, "10-paused", "一時停止のメニュー");
 
+            // 停止前の右を離して再開後に押し直す。その後の面の合間では保持する。
+            Apply(Intent.Up(Control.Right));
             Apply(Intent.Of(IntentKind.Submit));
+            Apply(Intent.Down(Control.Right));
             while (_game.Flow.Screen != AppScreen.Result)
             {
-                // 一時停止で押していたキーは消えるので、押し直す。面の合間の間は押したキーを持ち越す。
-                Apply(Intent.Down(Control.Right));
                 StepUntil(() => _game.Flow.Screen != AppScreen.Playing, "ミスを重ねる");
                 StepUntil(() => _game.Flow.Screen != AppScreen.Interlude, "面の合間");
             }

@@ -37,6 +37,7 @@ namespace Game.App
         private readonly PlatformerConfig _config;
         private readonly Level[] _levels;
         private readonly HeldControls _held = new();
+        private readonly Bindings[] _keys = new Bindings[(int)Control.Jump + 1];
         private bool _hasFocus = true;
         private int _interludeLeft;
         private double _elapsedTicks;
@@ -107,10 +108,13 @@ namespace Game.App
                     break;
                 case IntentKind.ControlDown:
                     // 押しっぱなしのキーを一時停止・結果の後へ持ち越さないよう、プレイ中と面の合間に押したものだけを数える。
-                    if (Screen == AppScreen.Playing || Screen == AppScreen.Interlude) { _held.Press(intent.Control); }
+                    if (_keys[(int)intent.Control].Press(intent.Key, Screen == AppScreen.Playing || Screen == AppScreen.Interlude))
+                    {
+                        _held.Press(intent.Control);
+                    }
                     break;
                 case IntentKind.ControlUp:
-                    _held.Release(intent.Control);
+                    if (_keys[(int)intent.Control].Release(intent.Key)) { _held.Release(intent.Control); }
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
@@ -120,8 +124,10 @@ namespace Game.App
         /// <summary>フォーカスを失うとプレイ中は一時停止し、面の合間は時間を止める。戻っても自動では再開しない。</summary>
         public void SetFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (focus) { return; }
+            Array.Clear(_keys, 0, _keys.Length);
             if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
             _held.Clear();
             ResetTime();
@@ -199,6 +205,7 @@ namespace Game.App
         private void SwitchTo(AppScreen screen)
         {
             Screen = screen;
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Invalidate(); }
             _held.Clear();
             ResetTime();
         }
@@ -236,6 +243,37 @@ namespace Game.App
                     SwitchTo(AppScreen.Result);
                     break;
             }
+        }
+
+        // 操作ごとに割り当て順のビットを持つ。停止前から押したままのキーは離すまで無効。
+        private struct Bindings
+        {
+            private int _down;
+            private int _active;
+
+            public bool Press(int key, bool enabled)
+            {
+                var bit = Bit(key);
+                if ((_down & bit) != 0) { return false; }
+                _down |= bit;
+                if (!enabled) { return false; }
+                var first = _active == 0;
+                _active |= bit;
+                return first;
+            }
+
+            public bool Release(int key)
+            {
+                var bit = Bit(key);
+                _down &= ~bit;
+                var wasActive = _active != 0;
+                _active &= ~bit;
+                return wasActive && _active == 0;
+            }
+
+            public void Invalidate() => _active = 0;
+
+            private static int Bit(int key) => (uint)key < 32 ? 1 << key : throw new ArgumentOutOfRangeException(nameof(key));
         }
     }
 }
