@@ -58,6 +58,8 @@ namespace Game.App
         private readonly HeldControls _held = new();
         private bool _hasFocus = true;
         private int _nextSeed;
+        private double _focusedSince = double.NegativeInfinity;
+        private double _screenSince = double.NegativeInfinity;
         private double _origin;
         private long _ticksDone;
         private int _frameBudget = MaxTicksPerFrame;
@@ -87,10 +89,18 @@ namespace Game.App
         /// <summary>今の 3 択が出た時刻（秒）。</summary>
         public double ChoiceShownAt => _choiceShownAt;
 
-        public void Apply(Intent intent)
+        public int ScreenVersion { get; private set; }
+
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>受信から適用までと、入力時刻まで進める途中の両方で画面が変わり得る。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
+            var current = receivedOn == ScreenVersion && intent.Time >= _screenSince;
+            // 旧画面でも物理押下と解放だけは同じフォーカス区間の状態に反映する。
+            if (!current && intent.Kind != IntentKind.ControlDown && intent.Kind != IntentKind.ControlUp) { return; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -99,7 +109,7 @@ namespace Game.App
                     else if (Screen == AppScreen.LevelUp) { Pick(Highlight, intent.Time); }
                     break;
                 case IntentKind.TogglePause:
-                    if (Screen == AppScreen.Playing || Screen == AppScreen.LevelUp) { SwitchTo(AppScreen.Paused); }
+                    if (Screen == AppScreen.Playing || Screen == AppScreen.LevelUp) { SwitchTo(AppScreen.Paused, intent.Time); }
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.Restart:
@@ -109,7 +119,7 @@ namespace Game.App
                     if (Screen == AppScreen.Paused || Screen == AppScreen.Result)
                     {
                         Run = null;
-                        SwitchTo(AppScreen.Title);
+                        SwitchTo(AppScreen.Title, intent.Time);
                     }
 
                     break;
@@ -119,12 +129,15 @@ namespace Game.App
                     if (Screen == AppScreen.LevelUp) { Pick(intent.Choice, intent.Time); }
                     break;
                 case IntentKind.ControlDown:
-                    // 押しっぱなしのキーを一時停止・結果の後へ持ち越さないよう、プレイ中と 3 択の間に押したものだけを数える。
-                    if (Screen == AppScreen.Playing || Screen == AppScreen.LevelUp) { _held.Press(intent.Control); }
-                    if (Screen == AppScreen.LevelUp) { MoveHighlight(intent.Control); }
+                    var enabled = current && (Screen == AppScreen.Playing || Screen == AppScreen.LevelUp);
+                    if (_held.Press(intent.Control, intent.Key, enabled) && Screen == AppScreen.LevelUp)
+                    {
+                        MoveHighlight(intent.Control);
+                    }
+
                     break;
                 case IntentKind.ControlUp:
-                    _held.Release(intent.Control);
+                    _held.Release(intent.Control, intent.Key);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
@@ -132,12 +145,13 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとプレイ中は一時停止する（3 択の間はそのまま）。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (focus) { return; }
-            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
-            _held.Clear();
+            if (focus) { _focusedSince = now; return; }
+            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
+            _held.Clear(lostFocus: true);
         }
 
         /// <summary>時刻 <paramref name="now"/> までの Tick を進め、フレームを終える。1 フレームに 1 回、入力をすべて反映した後に呼ぶ。</summary>
@@ -173,7 +187,7 @@ namespace Game.App
             _events |= (FlowEvents)((int)run.TakeEvents() << 1);
             if (run.IsOver)
             {
-                SwitchTo(AppScreen.Result);
+                SwitchTo(AppScreen.Result, _origin + ((double)_ticksDone / Units.TickRate));
                 return;
             }
 
@@ -185,9 +199,13 @@ namespace Game.App
                 return;
             }
 
-            _choiceShownAt = _origin + ((double)_ticksDone / Units.TickRate);
+            ShowChoices(_origin + ((double)_ticksDone / Units.TickRate));
+        }
+
+        private void ShowChoices(double time)
+        {
             Highlight = 0;
-            Screen = AppScreen.LevelUp;
+            SwitchTo(AppScreen.LevelUp, time, keepHeld: true);
         }
 
         private void Pick(int choice, double time)
@@ -199,12 +217,11 @@ namespace Game.App
             if (run.IsChoosing)
             {
                 // 続けてレベルが上がっていれば次の 3 択。選んだ時刻から受け付けの猶予を数え直す。
-                _choiceShownAt = time;
-                Highlight = 0;
+                ShowChoices(time);
                 return;
             }
 
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing, time, keepHeld: true);
             _origin = time;
             _ticksDone = 0;
         }
@@ -246,20 +263,22 @@ namespace Game.App
         {
             if (Run!.IsChoosing)
             {
-                SwitchTo(AppScreen.LevelUp);
-                _choiceShownAt = time;
+                SwitchTo(AppScreen.LevelUp, time);
                 return;
             }
 
-            SwitchTo(AppScreen.Playing);
+            SwitchTo(AppScreen.Playing, time);
             _origin = time;
             _ticksDone = 0;
         }
 
-        private void SwitchTo(AppScreen screen)
+        private void SwitchTo(AppScreen screen, double time, bool keepHeld = false)
         {
+            ScreenVersion++;
+            _screenSince = time;
             Screen = screen;
-            _held.Clear();
+            if (screen == AppScreen.LevelUp) { _choiceShownAt = time; }
+            if (!keepHeld) { _held.Clear(); }
         }
     }
 

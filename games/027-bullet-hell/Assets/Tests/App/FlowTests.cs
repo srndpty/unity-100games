@@ -109,12 +109,12 @@ namespace Game.App.Tests
         {
             var flow = Started(Quiet, Quiet);
             flow.Apply(Intent.Down(Control.Left, 0.5 * Tick));
-            flow.SetFocus(false);
+            flow.SetFocus(false, 0);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.TogglePause, 1.0));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "フォーカスがない間の入力は捨てる");
 
-            flow.SetFocus(true);
+            flow.SetFocus(true, 0);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "戻っても自動では再開しない");
             flow.Apply(Intent.Of(IntentKind.TogglePause, 2.0));
             var x = flow.Run!.Player.X;
@@ -253,6 +253,179 @@ namespace Game.App.Tests
         private sealed class ShootOnly : IPilot
         {
             public PlayerCommand CommandFor(VeilRun run) => new(0, 0, false, true, false);
+        }
+
+        [Test]
+        public void DuplicateRightDoesNotStealPriority()
+        {
+            var held = new HeldControls();
+            held.Press(Control.Right);
+            held.Press(Control.Left);
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+        }
+
+        private static VeilFlow ClockRun()
+        {
+            var flow = new VeilFlow(Quick(), TestScripts.Of(Lethal, Lethal), 10);
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            return flow;
+        }
+
+        [Test]
+        public void DelayedSubmitCannotResume()
+        {
+            var flow = ClockRun();
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 1.01));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void TransitionDuringInput([Values(false, true)] bool resume, [Values(0, 30)] int skipped,
+            [Values(-1, 0, 1)] int microseconds, [Values(false, true)] bool split)
+        {
+            var probe = ClockRun();
+            var ticks = 0;
+            while (probe.Screen == AppScreen.Playing && ticks < 10000)
+            {
+                probe.StepTick();
+                ticks++;
+            }
+
+            var flow = ClockRun();
+            var origin = 1.0;
+            if (resume)
+            {
+                flow.Advance(origin + (2.5 * Tick));
+                flow.Apply(Intent.Of(IntentKind.TogglePause, origin + (2.5 * Tick)));
+                origin += 300;
+                flow.Apply(Intent.Of(IntentKind.Submit, origin));
+                ticks -= 2;
+            }
+
+            Assert.That(ticks, Is.GreaterThan(5));
+            // 長いフレームでも最初に実行するのは 5 Tick。飛ばした分だけ時計が先行する。
+            for (var i = 5; i < ticks; i++) { flow.Advance(origin + ((i + skipped + 0.5) * Tick)); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var boundary = origin + ((double)(ticks + skipped) / Field.TicksPerSecond);
+            var input = Intent.Of(IntentKind.Submit, boundary + (0.5 * Tick));
+            var receivedOn = flow.ScreenVersion;
+            if (split) { flow.Advance(input.Time); }
+            flow.ApplyReceived(input, receivedOn);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, boundary + (microseconds * 0.000001)));
+            Assert.That(flow.Screen, Is.EqualTo(microseconds < 0 ? AppScreen.Result : AppScreen.Playing));
+        }
+
+        [Test]
+        public void BothReleaseOrdersPreservePriority([Values(0, 1)] int first)
+        {
+            var held = new HeldControls();
+            held.Press(Control.Right);
+            held.Press(Control.Up);
+            held.Press(Control.Left);
+            held.Press(Control.Down);
+            held.Press(Control.Right, 1);
+            held.Press(Control.Up, 1);
+            Assert.That((held.Horizontal, held.Vertical), Is.EqualTo((-1, -1)));
+            held.Release(Control.Right, first);
+            held.Release(Control.Up, first);
+            held.Release(Control.Left);
+            held.Release(Control.Down);
+            Assert.That((held.Horizontal, held.Vertical), Is.EqualTo((1, 1)));
+            held.Release(Control.Right, 1 - first);
+            held.Release(Control.Up, 1 - first);
+            Assert.That((held.Horizontal, held.Vertical), Is.EqualTo((0, 0)));
+        }
+
+        [Test]
+        public void InactivePressNeedsReleaseButFocusLossForgetsIt()
+        {
+            var flow = ClockRun();
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 1));
+            flow.Apply(Intent.Down(Control.Right, 1, 1));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause, 1), old);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var x = flow.Run!.Player.X;
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.Apply(Intent.Down(Control.Right, 1, 1));
+            flow.StepTick();
+            Assert.That(flow.Run!.Player.X, Is.EqualTo(x));
+            flow.ApplyReceived(Intent.Up(Control.Right, 1), old);
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.StepTick();
+            Assert.That(flow.Run!.Player.X, Is.GreaterThan(x));
+            flow.SetFocus(false, 2);
+            flow.SetFocus(true, 3);
+            flow.Apply(Intent.Of(IntentKind.Submit, 2.9));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.SetFocus(true, 4);
+            flow.Apply(Intent.Of(IntentKind.Submit, 3));
+            flow.Apply(Intent.Down(Control.Right, 3));
+            flow.Apply(Intent.Up(Control.Right, 2.9));
+            flow.Apply(Intent.Down(Control.Left, 2.9));
+            x = flow.Run!.Player.X;
+            flow.StepTick();
+            Assert.That(flow.Run!.Player.X, Is.GreaterThan(x));
+        }
+
+        [Test]
+        public void SlowAndShotFollowLastRelease([Values(0, 1)] int first)
+        {
+            var flow = ClockRun();
+            flow.Apply(Intent.Down(Control.Slow, 1));
+            flow.Apply(Intent.Down(Control.Slow, 1, 1));
+            flow.Apply(Intent.Down(Control.Shot, 1));
+            flow.Apply(Intent.Up(Control.Slow, 1, first));
+            for (var i = 0; i < 12; i++)
+            {
+                flow.StepTick();
+                Assert.That(flow.LastCommand.Shoot && flow.Run!.Slow, Is.True);
+            }
+
+            flow.Apply(Intent.Up(Control.Slow, 1, 1 - first));
+            flow.Apply(Intent.Up(Control.Shot, 1));
+            flow.StepTick();
+            Assert.That(flow.LastCommand.Shoot || flow.Run!.Slow, Is.False);
+        }
+
+        [Test]
+        public void BombRequiresFreshPress([Values(-1, 0, 1)] int offset)
+        {
+            var flow = ClockRun();
+            var run = flow.Run!;
+            flow.Apply(Intent.Down(Control.Bomb, 1));
+            for (var i = 0; i < 120 + offset; i++)
+            {
+                flow.StepTick();
+                Assert.That(flow.LastCommand.Bomb, Is.EqualTo(i == 0));
+            }
+
+            var stock = run.Bombs;
+            flow.Apply(Intent.Up(Control.Bomb, 1));
+            flow.Apply(Intent.Down(Control.Bomb, 1));
+            flow.StepTick();
+            Assert.That(run.Bombs, Is.EqualTo(offset < 0 ? stock : stock - 1));
+        }
+
+        [Test]
+        public void DefeatDoesNotReuseRetryOrCombatKeys()
+        {
+            var flow = ClockRun();
+            var old = flow.ScreenVersion;
+            RunUntil(flow, () => flow.Screen == AppScreen.Result);
+            flow.ApplyReceived(Intent.Of(IntentKind.RetryBoss, 2), old);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.RetryBoss, 2));
+            flow.ApplyReceived(Intent.Down(Control.Shot, 2), old);
+            flow.ApplyReceived(Intent.Down(Control.Bomb, 2), old);
+            flow.StepTick();
+            Assert.That(flow.LastCommand, Is.EqualTo(PlayerCommand.None));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
         }
     }
 }

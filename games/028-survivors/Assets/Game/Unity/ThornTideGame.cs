@@ -26,13 +26,14 @@ namespace Game.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private ThornTideStage _stage;
 
-        // 種類の違う操作も起きた順に 1 本の列で処理する。Pointer は HUD のボタン由来（フォーカス復帰直後は捨てる）。
-        private readonly List<(Intent Intent, bool Pointer)> _intents = new();
+        // 種類の違う操作も起きた順に 1 本の列で処理する。受信時の画面の版を保存する。
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private readonly List<(FlowEvents Event, AudioClip Clip, bool Busy)> _sounds = new();
         private readonly StringBuilder _text = new();
         private bool _hasFocus = true;
+        private int? _pressedVersion;
         private int _focusRestoredFrame = -2;
         private float _lastBusySound = -1;
         private VisualElement _root;
@@ -115,7 +116,7 @@ namespace Game.Unity
             {
                 var choice = i;
                 NewAction($"Pick{i + 1}", $"<Keyboard>/{i + 1}", $"<Keyboard>/numpad{i + 1}").performed +=
-                    context => Queue(Intent.Pick(choice, EventTime(context)), false);
+                    context => Queue(Intent.Pick(choice, EventTime(context)));
             }
 
             _font = Font.CreateDynamicFontFromOSFont("Yu Gothic", 24);
@@ -126,14 +127,18 @@ namespace Game.Unity
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
         private void Bind(IntentKind kind, params string[] bindings) =>
-            NewAction(kind.ToString(), bindings).performed += context => Queue(Intent.Of(kind, EventTime(context)), false);
+            NewAction(kind.ToString(), bindings).performed += context => Queue(Intent.Of(kind, EventTime(context)));
 
         // 押している間だけ効くキー。押した・離したの両方を、起きた時刻つきで列に入れる。
         private void Hold(Control control, params string[] bindings)
         {
-            var action = NewAction(control.ToString(), bindings);
-            action.started += context => Queue(Intent.Down(control, EventTime(context)), false);
-            action.canceled += context => Queue(Intent.Up(control, EventTime(context)), false);
+            for (var i = 0; i < bindings.Length; i++)
+            {
+                var key = i;
+                var action = NewAction($"{control}{key}", bindings[i]);
+                action.started += context => Queue(Intent.Down(control, EventTime(context), key));
+                action.canceled += context => Queue(Intent.Up(control, EventTime(context), key));
+            }
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>
@@ -148,27 +153,24 @@ namespace Game.Unity
             return action;
         }
 
-        private void Queue(Intent intent, bool pointer)
+        private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add((intent, pointer)); }
+            if (AcceptInput()) { _intents.Add((intent, Flow.ScreenVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                var justRestored = Time.frameCount <= _focusRestoredFrame + 1;
-                foreach (var (intent, pointer) in _intents)
+                foreach (var (intent, version) in _intents)
                 {
-                    // ウィンドウを選び直すクリックで HUD のボタン（3 択のカードを含む）を押さない。
-                    if (pointer && justRestored) { continue; }
                     if (intent.Kind == IntentKind.Quit)
                     {
-                        if (Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        if (version == Flow.ScreenVersion && Flow.Screen == AppScreen.Title) { QuitHandler(); }
                         continue;
                     }
 
-                    Flow.Apply(intent);
+                    Flow.ApplyReceived(intent, version);
                 }
             }
 
@@ -183,9 +185,11 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.SetFocus(focus);
+            _pressedVersion = null;
+            Flow.SetFocus(focus, Now);
             _intents.Clear();
             if (focus) { _focusRestoredFrame = Time.frameCount; }
         }
@@ -238,6 +242,14 @@ namespace Game.Unity
             _shownCards = null;
             _cardsDrawn = false;
             root.style.unityFont = _font;
+            // clicked は解放時。押し始めた画面と復帰直後のクリックかどうかはここで確定する。
+            root.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button == 0)
+                {
+                    _pressedVersion = AcceptInput() && Time.frameCount > _focusRestoredFrame + 1 ? Flow.ScreenVersion : null;
+                }
+            }, TrickleDown.TrickleDown);
             Connect("submit", IntentKind.Submit);
             Connect("pause", IntentKind.TogglePause);
             Connect("restart", IntentKind.Restart);
@@ -246,14 +258,23 @@ namespace Game.Unity
             for (var i = 0; i < TideRun.ChoiceSlots; i++)
             {
                 var choice = i;
-                root.Q<Button>("card" + i).clicked += () => Queue(Intent.Pick(choice, Now), true);
+                Connect("card" + i, () => Intent.Pick(choice, Now));
             }
 
             root.Query<Button>().ForEach(button => button.focusable = false);
             RenderHud();
         }
 
-        private void Connect(string name, IntentKind kind) => _root.Q<Button>(name).clicked += () => Queue(Intent.Of(kind, Now), true);
+        private void Connect(string name, IntentKind kind) => Connect(name, () => Intent.Of(kind, Now));
+
+        private void Connect(string name, Func<Intent> intent)
+        {
+            _root.Q<Button>(name).clicked += () =>
+            {
+                if (_pressedVersion == Flow.ScreenVersion) { Queue(intent()); }
+                _pressedVersion = null;
+            };
+        }
 
         // 文字とボタンは表示が変わるときだけ書き換える。
         private void RenderHud()

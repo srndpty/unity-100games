@@ -44,15 +44,17 @@ namespace Game.App
     /// </summary>
     public readonly struct Intent
     {
-        private Intent(IntentKind kind, Control control, int choice, double time)
+        private Intent(IntentKind kind, Control control, int choice, double time, int key = 0)
         {
             if (!double.IsFinite(time)) { throw new ArgumentOutOfRangeException(nameof(time), time, "時刻は有限の値にしてください。"); }
             Kind = kind;
             Control = control;
+            Key = key;
             Choice = choice;
             Time = time;
         }
 
+        public int Key { get; }
         public IntentKind Kind { get; }
 
         /// <summary>ControlDown と ControlUp の対象。それ以外では使わない。</summary>
@@ -72,9 +74,9 @@ namespace Game.App
             return new(kind, default, 0, time);
         }
 
-        public static Intent Down(Control control, double time) => new(IntentKind.ControlDown, Require(control), 0, time);
+        public static Intent Down(Control control, double time, int key = 0) => new(IntentKind.ControlDown, Require(control), 0, time, key);
 
-        public static Intent Up(Control control, double time) => new(IntentKind.ControlUp, Require(control), 0, time);
+        public static Intent Up(Control control, double time, int key = 0) => new(IntentKind.ControlUp, Require(control), 0, time, key);
 
         /// <summary>3 択の <paramref name="choice"/> 番（0 始まり）を選ぶ。</summary>
         public static Intent Pick(int choice, double time)
@@ -85,7 +87,7 @@ namespace Game.App
 
         public override string ToString() => Kind switch
         {
-            IntentKind.ControlDown or IntentKind.ControlUp => $"{Kind}({Control})@{Time}",
+            IntentKind.ControlDown or IntentKind.ControlUp => $"{Kind}({Control}:{Key})@{Time}",
             IntentKind.Choose => $"Choose({Choice})@{Time}",
             _ => $"{Kind}@{Time}",
         };
