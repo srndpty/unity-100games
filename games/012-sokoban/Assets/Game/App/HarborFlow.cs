@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -10,6 +11,18 @@ namespace Game.App
         LevelSelect,
         Playing,
         Cleared,
+    }
+
+    public enum IntentKind
+    {
+        Press,
+        Release,
+        Undo,
+        Restart,
+        Submit,
+        Back,
+        Select,
+        Quit,
     }
 
     [Flags]
@@ -23,6 +36,7 @@ namespace Game.App
         Restarted = 1 << 4,
         Cleared = 1 << 5,
         CursorMoved = 1 << 6,
+        QuitRequested = 1 << 7,
     }
 
     /// <summary>画面遷移と、プレイヤーの操作を Core へ渡す窓口。</summary>
@@ -33,6 +47,8 @@ namespace Game.App
 
         private readonly IReadOnlyList<LevelMap> _levels;
         private readonly MoveRepeater _repeater;
+        private readonly ActionBindings[] _keys = new ActionBindings[(int)Direction.Right + 1];
+        private readonly List<(int Version, IntentKind Kind, Direction Direction, int Key, int Level)> _pending = new();
         private bool _hasFocus = true;
         private FlowEvents _events;
 
@@ -45,6 +61,7 @@ namespace Game.App
         }
 
         public AppScreen Screen { get; private set; }
+        public int ScreenVersion { get; private set; }
         public SokobanGame? Game { get; private set; }
         public SessionRecords Records { get; }
 
@@ -54,7 +71,13 @@ namespace Game.App
         public int LevelCount => _levels.Count;
         public bool HasNextLevel => SelectedLevel + 1 < _levels.Count;
 
-        /// <summary>決定。タイトル→面選択→プレイ、クリア後は次の面（最終問なら面選択）へ進む。</summary>
+        /// <summary>キーとボタンを受信時の画面に結び付け、次の Tick で順に適用する。</summary>
+        public void Enqueue(IntentKind kind, Direction direction = default, int key = 0, int level = 0)
+        {
+            if (_hasFocus) { _pending.Add((ScreenVersion, kind, direction, key, level)); }
+        }
+
+        /// <summary>今の画面での決定。タイトル→面選択→プレイ、クリア後は次の面（最終問なら面選択）へ進む。</summary>
         public void Submit()
         {
             if (!_hasFocus) { return; }
@@ -102,21 +125,55 @@ namespace Game.App
         }
 
         /// <summary>方向キーの押下。プレイ中は移動、面選択ではカーソル移動になる。</summary>
-        public void PressDirection(Direction direction)
+        public void PressDirection(Direction direction, int key = 0) => PressDirection(direction, key, current: true);
+
+        private void PressDirection(Direction direction, int key, bool current)
         {
             if (!_hasFocus || !MoveRules.IsDirection(direction)) { return; }
+            var enabled = current && Screen is AppScreen.Playing or AppScreen.LevelSelect;
+            if (!_keys[(int)direction].Press(key, enabled)) { return; }
             _repeater.Press(direction);
             Navigate(direction);
         }
 
-        public void ReleaseDirection(Direction direction) => _repeater.Release(direction);
+        public void ReleaseDirection(Direction direction, int key = 0)
+        {
+            if (!_hasFocus || !MoveRules.IsDirection(direction)) { return; }
+            if (_keys[(int)direction].Release(key)) { _repeater.Release(direction); }
+        }
 
-        /// <summary>長押しのリピートを進める。</summary>
+        /// <summary>受信順に入力を適用し、長押しのリピートを最大 1 手進める。</summary>
         public void Tick(float deltaSeconds)
         {
             if (!_hasFocus) { return; }
+            try
+            {
+                foreach (var intent in _pending)
+                {
+                    var current = intent.Version == ScreenVersion;
+                    // 同じフォーカス区間なら、旧画面の押下も物理状態に記録し、解放も対応するキーに届ける。
+                    if (intent.Kind == IntentKind.Press) { PressDirection(intent.Direction, intent.Key, current); }
+                    else if (intent.Kind == IntentKind.Release) { ReleaseDirection(intent.Direction, intent.Key); }
+                    else if (current) { Apply(intent.Kind, intent.Level); }
+                }
+            }
+            finally { _pending.Clear(); }
+
             var direction = _repeater.Tick(deltaSeconds);
             if (direction != null) { Navigate(direction.Value); }
+        }
+
+        private void Apply(IntentKind kind, int level)
+        {
+            switch (kind)
+            {
+                case IntentKind.Undo: Undo(); break;
+                case IntentKind.Restart: Restart(); break;
+                case IntentKind.Submit: Submit(); break;
+                case IntentKind.Back: Back(); break;
+                case IntentKind.Select: SelectLevel(level); break;
+                case IntentKind.Quit when Screen == AppScreen.Title: _events |= FlowEvents.QuitRequested; break;
+            }
         }
 
         public MoveResult Move(Direction direction)
@@ -159,8 +216,12 @@ namespace Game.App
         /// <summary>フォーカスを失っている間は操作を受け付けず、長押しも解除する。</summary>
         public void SetFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (!focus) { _repeater.Clear(); }
+            if (focus) { return; }
+            _pending.Clear();
+            _repeater.Clear();
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Reset(); }
         }
 
         /// <summary>前回の呼び出し以降に起きた出来事を取り出す。</summary>
@@ -200,10 +261,12 @@ namespace Game.App
             _events = FlowEvents.None;
         }
 
-        // 画面が変わったら、押し続けているキーで次の画面を操作しない。
+        // 同じ面のやり直しも新しい盤面。通常の移動や Undo では版を進めない。
         private void Show(AppScreen screen)
         {
-            if (Screen != screen) { _repeater.Clear(); }
+            ScreenVersion++;
+            _repeater.Clear();
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Invalidate(); }
             Screen = screen;
         }
     }

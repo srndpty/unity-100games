@@ -29,6 +29,7 @@ namespace Game.Unity
 
             var flow = _game.Flow;
             flow.Submit();
+            await ShowBoundary();
             flow.PressDirection(Direction.Right);
             flow.ReleaseDirection(Direction.Right);
             flow.PressDirection(Direction.Right);
@@ -51,7 +52,9 @@ namespace Game.Unity
             await Shoot(capture, "06-restart");
 
             flow.Back();
+            await ShowBoundary();
             Require(flow.SelectLevel(FirstLevel), "第1問の開始");
+            await ShowBoundary();
             Play(FirstSolution);
             Require(flow.Game.IsCleared, "クリア");
             await Shoot(capture, "07-cleared");
@@ -59,13 +62,21 @@ namespace Game.Unity
             // 全問クリアの場面を作るため、途中の問題の記録だけを用意し、最終問は実際に解く。
             for (var level = FirstLevel + 1; level < LastLevel; level++) { flow.Records.Record(level, 1); }
             flow.Back();
+            await ShowBoundary();
             Require(flow.SelectLevel(LastLevel), "最終問の開始");
+            await ShowBoundary();
             Play(LastSolution);
             Require(flow.Records.IsAllCleared, "全問クリア");
             await Shoot(capture, "08-all-clear");
 
             Require(flow.Restart(), "再プレイ");
             await Shoot(capture, "09-replay");
+        }
+
+        private async Awaitable ShowBoundary()
+        {
+            _game.Render();
+            await Awaitable.NextFrameAsync();
         }
 
         private void Play(string moves)

@@ -22,6 +22,8 @@ namespace Game.App.Tests
             "#######",
         };
 
+        private static readonly string[] _corridor = { "############", "#@      $. #", "############" };
+
         private static HarborFlow Flow(int levels = 7)
         {
             var maps = new List<LevelMap>();
@@ -262,12 +264,16 @@ namespace Game.App.Tests
             Assert.That(flow.SelectedLevel, Is.Zero);
 
             flow.PressDirection(Direction.Right);
+            flow.ReleaseDirection(Direction.Right);
             Assert.That(flow.SelectedLevel, Is.EqualTo(1));
             flow.PressDirection(Direction.Down);
+            flow.ReleaseDirection(Direction.Down);
             Assert.That(flow.SelectedLevel, Is.EqualTo(6));
             flow.PressDirection(Direction.Right);
+            flow.ReleaseDirection(Direction.Right);
             Assert.That(flow.SelectedLevel, Is.EqualTo(6), "7問しかないので右には進めない");
             flow.PressDirection(Direction.Down);
+            flow.ReleaseDirection(Direction.Down);
             Assert.That(flow.SelectedLevel, Is.EqualTo(6));
         }
 
@@ -276,7 +282,11 @@ namespace Game.App.Tests
         {
             var flow = Flow();
             flow.Submit();
-            for (var i = 0; i < 6; i++) { flow.PressDirection(Direction.Right); }
+            for (var i = 0; i < 6; i++)
+            {
+                flow.PressDirection(Direction.Right);
+                flow.ReleaseDirection(Direction.Right);
+            }
             Assert.That(flow.SelectedLevel, Is.EqualTo(HarborFlow.SelectColumns - 1));
         }
 
@@ -428,6 +438,7 @@ namespace Game.App.Tests
         {
             var flow = Playing();
             flow.PressDirection(Direction.Right);
+            flow.ReleaseDirection(Direction.Right);
             flow.PressDirection(Direction.Right);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Cleared));
             flow.Submit();
@@ -485,6 +496,179 @@ namespace Game.App.Tests
             Assert.That(flow.LevelCount, Is.EqualTo(LevelCatalog.Count));
             flow.Move(Direction.Right);
             Assert.That(flow.Move(Direction.Right), Is.EqualTo(MoveResult.Cleared));
+        }
+
+        [Test]
+        public void Restart_DiscardsThePreviousRepeat()
+        {
+            var map = LevelParser.Parse(_corridor);
+            var flow = new HarborFlow(new[] { map }, .22f, .11f);
+            flow.Submit();
+            flow.SelectLevel(0);
+            flow.PressDirection(Direction.Right);
+            for (var i = 0; i < 25; i++) { flow.Tick(.02f); }
+            Assert.That(flow.Game!.MoveCount, Is.GreaterThan(1));
+            Assert.That(flow.Restart(), Is.True);
+            Assert.That(flow.Game.MoveCount, Is.Zero);
+            for (var i = 0; i < 24; i++) { flow.Tick(.02f); }
+            Assert.That(flow.Game.MoveCount, Is.Zero);
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        public void Submit_AppliesOnlyToTheScreenThatReceivedIt(int count)
+        {
+            var flow = Flow();
+            for (var i = 0; i < count; i++) { flow.Enqueue(IntentKind.Submit); }
+            flow.Enqueue(IntentKind.Back);
+            flow.Enqueue(IntentKind.Select, level: 3);
+            flow.Tick(Frame);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.LevelSelect));
+            Assert.That(flow.Game, Is.Null);
+            flow.Enqueue(IntentKind.Press, Direction.Right);
+            flow.Enqueue(IntentKind.Release, Direction.Right);
+            flow.Enqueue(IntentKind.Submit);
+            flow.Tick(Frame);
+            Assert.That(flow.SelectedLevel, Is.EqualTo(1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void PendingIntent_CannotReviveOnReturningToTheSameScreen()
+        {
+            var flow = Flow();
+            flow.Enqueue(IntentKind.Submit);
+            flow.Submit();
+            flow.Back();
+            flow.Tick(Frame);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+            flow.Enqueue(IntentKind.Submit);
+            flow.Enqueue(IntentKind.Press, Direction.Right);
+            flow.Tick(Frame);
+            flow.PressDirection(Direction.Right);
+            Assert.That(flow.SelectedLevel, Is.Zero, "旧画面での押下は有効にしない");
+            flow.PressDirection(Direction.Right, 1);
+            Assert.That(flow.SelectedLevel, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void BothBindings_LeaveOnlyOnTheFinalRelease([Values(0, 1)] int first, [Values(false, true)] bool playing)
+        {
+            var flow = playing ? new HarborFlow(new[] { LevelParser.Parse(_corridor) }, Delay, Interval) : Flow();
+            flow.Submit();
+            if (playing) { flow.Submit(); }
+            int Position() => playing ? flow.Game!.MoveCount : flow.SelectedLevel;
+            flow.PressDirection(Direction.Right);
+            flow.Tick(LongFrame);
+            flow.Tick(Delay / 2);
+            flow.PressDirection(Direction.Right, 1);
+            flow.ReleaseDirection(Direction.Right, first);
+            Assert.That(Position(), Is.EqualTo(1));
+            flow.Tick(Delay / 2);
+            Assert.That(Position(), Is.EqualTo(2));
+            flow.Tick(Interval);
+            Assert.That(Position(), Is.EqualTo(3));
+            flow.ReleaseDirection(Direction.Right, 1 - first);
+            flow.Tick(LongFrame);
+            flow.Tick(LongFrame);
+            Assert.That(Position(), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void SecondBinding_DoesNotTakePriorityOverANewerDirection()
+        {
+            var flow = Flow();
+            flow.Submit();
+            flow.PressDirection(Direction.Right);
+            flow.PressDirection(Direction.Left);
+            flow.PressDirection(Direction.Right, 1);
+            Assert.That(flow.SelectedLevel, Is.Zero);
+            flow.ReleaseDirection(Direction.Left);
+            flow.Tick(LongFrame);
+            flow.Tick(Delay);
+            Assert.That(flow.SelectedLevel, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Restart_RequiresANewPhysicalPressAndFullDelay([Values(0, 1)] int newKey)
+        {
+            var flow = Playing();
+            flow.PressDirection(Direction.Right);
+            flow.Tick(Frame);
+            flow.Tick(Delay * .9f);
+            flow.Enqueue(IntentKind.Restart);
+            flow.Enqueue(IntentKind.Press, Direction.Up);
+            flow.Tick(LongFrame);
+            var game = flow.Game!;
+            Assert.That(game.Board, Is.EqualTo(game.Map.Initial));
+            Assert.That(game.MoveCount, Is.Zero);
+            Assert.That(game.PushCount, Is.Zero);
+            Assert.That(game.UndoDepth, Is.Zero);
+            Assert.That(flow.Undo(), Is.False);
+            flow.PressDirection(Direction.Up);
+            flow.PressDirection(Direction.Right);
+            Assert.That(game.MoveCount, Is.Zero);
+            if (newKey == 0) { flow.ReleaseDirection(Direction.Right); }
+            flow.PressDirection(Direction.Right, newKey);
+            if (newKey == 1) { flow.ReleaseDirection(Direction.Right); }
+            flow.Tick(LongFrame);
+            flow.Tick(Delay / 2);
+            Assert.That(game.MoveCount, Is.EqualTo(1));
+            flow.Tick(Delay / 2);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Cleared));
+        }
+
+        [TestCase(IntentKind.Restart)]
+        [TestCase(IntentKind.Submit)]
+        [TestCase(IntentKind.Undo)]
+        [TestCase(IntentKind.Back)]
+        public void Restart_OnlyTheFirstOperationAffectsTheNewBoard(IntentKind next)
+        {
+            var flow = Playing();
+            for (var i = 0; i < 3; i++)
+            {
+                var revision = flow.Game!.Revision;
+                flow.Enqueue(IntentKind.Press, Direction.Right);
+                flow.Enqueue(IntentKind.Restart);
+                flow.Enqueue(next);
+                flow.Enqueue(IntentKind.Release, Direction.Right);
+                flow.Tick(Frame);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+                Assert.That(flow.Game.Revision, Is.EqualTo(revision + 2));
+                Assert.That(flow.Game.MoveCount, Is.Zero);
+                Assert.That(flow.Game.UndoDepth, Is.Zero);
+            }
+        }
+
+        [Test]
+        public void Undo_KeepsTheCurrentRepeat()
+        {
+            var flow = Playing();
+            flow.Enqueue(IntentKind.Press, Direction.Right);
+            flow.Enqueue(IntentKind.Undo);
+            flow.Tick(LongFrame);
+            Assert.That(flow.Game!.MoveCount, Is.Zero);
+            flow.Tick(Delay);
+            Assert.That(flow.Game.MoveCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LossDropsBothKeysAndPendingEdges_DuplicateFocusKeepsThem()
+        {
+            var flow = Playing();
+            flow.PressDirection(Direction.Right);
+            flow.PressDirection(Direction.Right, 1);
+            flow.Enqueue(IntentKind.Back);
+            flow.SetFocus(false);
+            flow.SetFocus(false);
+            flow.Enqueue(IntentKind.Submit);
+            flow.SetFocus(true);
+            ElapseRepeat(flow);
+            Assert.That(flow.Game!.MoveCount, Is.EqualTo(1));
+            flow.Enqueue(IntentKind.Press, Direction.Right, 1);
+            flow.SetFocus(true);
+            flow.Tick(Frame);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Cleared));
         }
     }
 }

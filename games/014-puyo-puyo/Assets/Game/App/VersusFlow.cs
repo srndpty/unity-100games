@@ -1,5 +1,6 @@
 using System;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -25,6 +26,7 @@ namespace Game.App
     {
         public const int MaxTicksPerFrame = 5;
 
+        private readonly ActionBindings[] _keys = new ActionBindings[(int)PlayerAction.RotateCounterClockwise + 1];
         private readonly SporeConfig _config;
         private readonly ShiftRepeater _repeater;
         private readonly int _cpuIntervalTicks;
@@ -101,10 +103,11 @@ namespace Game.App
             Screen = AppScreen.Title;
         }
 
-        /// <summary>キーの押下。プレイ中だけ受け付ける。</summary>
-        public void Press(PlayerAction action)
+        /// <summary>操作内のキー番号で記録し、回転も最初の有効な押下でだけ実行する。</summary>
+        public void Press(PlayerAction action, int key = 0)
         {
-            if (!_hasFocus || Screen != AppScreen.Playing) { return; }
+            if (!_hasFocus || (uint)action >= _keys.Length) { return; }
+            if (!_keys[(int)action].Press(key, Screen == AppScreen.Playing)) { return; }
             switch (action)
             {
                 case PlayerAction.Left:
@@ -128,8 +131,9 @@ namespace Game.App
         }
 
         /// <summary>キーを離す。</summary>
-        public void Release(PlayerAction action)
+        public void Release(PlayerAction action, int key = 0)
         {
+            if (!_hasFocus || (uint)action >= _keys.Length || !_keys[(int)action].Release(key)) { return; }
             switch (action)
             {
                 case PlayerAction.Left:
@@ -156,10 +160,11 @@ namespace Game.App
         /// <summary>フォーカスを失うと一時停止する。戻っても自動では再開しない。</summary>
         public void SetFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (focus) { return; }
             if (Screen == AppScreen.Playing) { Pause(); }
-            ResetInput();
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Reset(); }
         }
 
         /// <summary>実時間を進める。処理落ちしても1回で進める Tick 数には上限がある。</summary>
@@ -240,6 +245,7 @@ namespace Game.App
         // 押しっぱなしのキーを次の画面へ持ち越さない。
         private void ResetInput()
         {
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Invalidate(); }
             _repeater.Clear();
             Match?.Player.Apply(GameCommand.SoftDropOff);
             _elapsedTicks = 0;
