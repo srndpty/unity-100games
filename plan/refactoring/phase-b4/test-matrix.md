@@ -919,10 +919,12 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 | 書けたのに例外でも、保存できたことにしない | `AWriteThatLandedButThrew_…` | 同左 | `ConsentIsGoodForOneAttempt`（書けた後の例外） |
 | 一度書けた後は、ふつうの自動保存に戻る | `SaveModelTests` | 同左 | `AfterAYes_…`・`ConsentIsGoodForOneAttempt` |
 | 使わなかった同意を、タイトルや次の進行に持ち越さない | `TheTitle_ForgetsThePermission`・`TheNextWorldAfter…` 2 種 | `TheTitle_ForgetsThePermission`・`ARestart_DoesNotInherit…` | `UnusedConsent_…`・`DiscardedWorld_…`・`ContinuingAfterADiscardedWorld_…`・`UnusedReplay_…` |
-| 結果の画面から始め直すときも、置き換えてよいのは A への 1 回だけ | 毎回確かめる：`TheNextWorldAfterASavedOne_…` | B-4.5a-5 で満たした（F26）。下の「B-4.5a-5」 | 選んだことを同意とみなす：`SaveChangedAfterReplaying_…`・`ReplayIsGoodForOneAttempt`・`ReplayingAfterMyOwnSave_…` |
+| 結果の画面から始め直すときも、置き換えてよいのは A への 1 回だけ | 毎回確かめる：`TheNextWorldAfterASavedOne_…` | 自分で書いた記録なら、選んだことを 1 回だけの同意とみなす。ほかの記録は確かめる：`ASaveThatChangedAfterAReplay_…`・`AfterAReplay_AFailedFirstSave…`・`AReadExceptionOnReplay_…`（B-4.5a-5、F26） | 選んだことを同意とみなす：`SaveChangedAfterReplaying_…`・`ReplayIsGoodForOneAttempt`・`ReplayingAfterMyOwnSave_…` |
 | 連打・古いクリックで答えない | `MashingTheRetry_…`・`AClickMadeBeforeTheQuestion_…` | `MashingTheRetry_…` | `InputsInOneFrame_…`・`HoldingOrMashingConfirm_…` |
 | 保存の成否でゲームが変わらない | `TheOutcomeOfTheSave_…` | 同左 | `ConsentNeverChangesTheFlight` |
 | 実ファイルでも同じ（一時フォルダ） | `RealFile_KeepsTheOtherSave`、PlayMode の `ConsentToStartOverCoversOnlyTheConfirmedFile` | 同左 | PlayMode の `KnownFileIsKeptUntilTheFirstSaveAfterAYes` |
+
+**最終再監査（2026-12-26）：** 5 作品とも、画面の操作ではこの契約を満たす。テストの参照モデルとは別に、一時フォルダの実ファイルのバイト列と `TryWrite`・`TryDelete` の回数だけで確かめた（[final-audit.md](final-audit.md) の「F26 の独立検証」）。例外は 095 の公開 API で、「もう一度」の確認で別のセーブを見つけてやめた後に `SaveNow()` を直接呼ぶと置き換える（F28。画面からは届かない）。
 
 作品だけの条件：091 は `AWorldTooLargeToSave_…`（符号化できない保存でも同意を使う）、092 は `ResettingTheWorld_…`・`SavingAnAchievementResetInTheSameTick_…`、095 は `FoundSave_StartsAtOnce_ButStaysProtected`（後から見つかったセーブは、確かめずに始めて守る）。
 

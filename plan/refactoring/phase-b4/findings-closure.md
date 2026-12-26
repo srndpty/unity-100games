@@ -2,6 +2,8 @@
 
 2026-12-25、`d31873a6`（main）を対象にした。元の記述と再現の経緯は [findings.md](findings.md)、全体の判定は [completion-audit.md](completion-audit.md)。
 
+**最終再監査（B-4.5b、2026-12-26、`e04a2be8`）：** 今の判定は、この文書の終わりの「最終再監査の台帳」。それより上は、監査と修正を進めた時の記録。
+
 **監査の後の変更：** F20 と F10 の残り（079・080）は B-4.5a-1 で直した（レビュー対応済み）。下の表と本文は監査時点の記録として残し、結果は各項目の「B-4.5a-1 の結果」に書いた。F25（093・094）は B-4.5a-2 で足して直した（レビュー対応済み）。091・092 は B-4.5a-2b で直した（レビュー承認済み）。F22（050・095）は仕様を変えると決まり、B-4.5a-3 で直した（レビュー対応済み）。その途中で、093・094 の「もう一度」に残る F26 が見つかった。F21（070）・F23（046・078）・F24（041・045・046）は B-4.5a-4 で直した（レビュー対応済み）。その途中で F27（070、P3）が見つかった。F26（093・094）と F27 は B-4.5a-5 で直した（レビュー対応済み）。
 
 **判定の記号**
@@ -456,7 +458,7 @@ F23 と同じ形。B-4.5a-4 の途中で気づき、写しで確かめた。070 
 - 例外で抜けたフレームの残りの入力は、画面が替わっていなくても捨てる。046 で見つけた「次のフレームに当たる」と同じ形が、070 の保存にもあった。
 - F21 の遷移の順（画面を替えてから読み直す）は変えていない。
 
-### F28（P3、未対応）095：「もう一度」の確認で見つけた別のセーブを、後の `SaveNow()` が置き換える
+### F28（P3、未対応・B-4 の完了は妨げない）095：「もう一度」の確認で見つけた別のセーブを、後の `SaveNow()` が置き換える
 
 F26 のレビュー対応（P2-1）の横展開で、写しで確かめた。**製品は変えていない。**
 
@@ -472,3 +474,129 @@ F26 のレビュー対応（P2-1）の横展開で、写しで確かめた。**�
 - **093・094：確認で「はい」と答えた後の書き込みが失敗すると、次の保存は同じ相手を確かめずに置き換える。** 答えた相手と同じときだけなので、仕様として残す。
   → **B-4.5a-2 で調べ直し、不具合（F25）に改めた。** 「答えた相手と同じときだけ」は誤りだった。上の「F25」。
 - **061：例外の後に印がないという検出。** 試合の終わりに消す処理の例外で、保存の印とは関係がなかった（試験の数え方の誤り）。
+
+## 最終再監査の台帳（B-4.5b、2026-12-26）
+
+`e04a2be8`（B-4.5a-5 のマージ後の main）を対象に、F01〜F29 を作品単位で確かめ直した。判定の記号は冒頭と同じ。
+
+- **メソッド**と**テスト**の列は、今のコードと今回の実行結果（.NET の TRX）に機械で突き合わせた。数字は成功した件数で、同じクラスを複数の指摘で数えるので合計しない。
+- 「PlayMode」は作品の実シーンのテストと撮影記録で確かめたもの。
+- F29 は今回見つけた。内容は [final-audit.md](final-audit.md) の「F29」。製品ではなくテストの誤り。
+
+### ID 単位の集計
+
+| 判定 | 件数 | 番号 |
+|---|---:|---|
+| A（解消済み） | 25 | F01・F02・F03・F04・F05・F06・F07・F08・F09・F10・F11・F12・F13・F14・F16・F18・F19・F20・F21・F22・F23・F24・F25・F26・F27 |
+| C（合意済みの制限） | 2 | F15・F17 |
+| D（未解消） | 2 | F28・F29 |
+| B・E | 0 | — |
+
+A の内訳は P1 が 5 件、P2 が 10 件、P3 が 9 件、仕様の変更が 1 件（F22）。作品単位の明細は 102 行で、同じ ID の行の判定は全て同じ。
+
+### 作品単位の明細
+
+| ID | 重要度 | 作品 | 直した PR | 今の実装 | 回帰テストと今回の成功数 | 判定 |
+|---|---|---|---|---|---|---|
+| F01 | P1 | 078 | #120 | `IncrementalFlow.StartFromTitle`・`DecideConfirm`・`TrySaveCurrent` | `OverwriteRegressionTests` 4・`SaveProtectionTests` 71・`SaveModelTests` 1 | A |
+| F02 | P1 | 091 | #123 | `VoxelFlow.ReadAgain`・`SaveNow`・`RequestSave`・`ReplaceForeign` | `OverwriteRegressionTests` 7・`ReplacedSaveTests` 46 | A |
+| F02 | P1 | 092 | #124 | `SandFlow.ReadAgain`・`WriteUnasked`・`RequestSave`・`ReplaceForeign` | `OverwriteRegressionTests` 9・`ReplacedSaveTests` 46 | A |
+| F02 | P1 | 093 | #125 | `EchoFlow.ReadAgain`・`TryWrite`・`RequestSave` | `OverwriteRegressionTests` 12・`SaveProtectionTests` 151 | A |
+| F02 | P1 | 094 | #126 | `ContraptionFlow.ReadAgain`・`TryWrite`・`RequestSave` | `OverwriteRegressionTests` 12・`SaveProtectionTests` 63 | A |
+| F02 | P1 | 095 | #118 | `OrbitFlow.LoadWorld`・`SaveNow`・`RequestSave` | `SaveProtectionTests` 126・`SaveModelTests` 25 | A |
+| F03 | P1 | 045 | #113 | `KeeperFlow.ShowResult`・`ReadTitle` | `RecordProtectionTests` 16・`ClearRecordTests` 23・`SaveModelTests` 24 | A |
+| F04 | P1 | 046 | #113 | `NovelFlow.SaveReadLog`・`WriteReadLog`・`ReadReadLog` | `ReadLogProtectionTests` 9・`SaveModelTests` 24 | A |
+| F05 | P1 | 050 | #113 | `SummerFlow.ConfirmOverwrite`・`AutoSave`・`ReloadFindsAnother` | `OverwriteProtectionTests` 19・`SummerSaveTests` 45 | A |
+| F05 | P1 | 061 | #121 | `FarmFlow.StartNew`・`Overwrite`・`WriteSave` | `OverwriteRegressionTests` 7・`SaveProtectionTests` 51 | A |
+| F05 | P1 | 064 | #122 | `ShopFlow.StartNew`・`Overwrite`・`WriteMorning` | `OverwriteRegressionTests` 12・`SaveProtectionTests` 76 | A |
+| F06 | P2 | 041 | #136 | `QuestFlow.SaveAtChurch`・`ConfirmOverwrite` | `AdventureSaveTests` 60・`SaveModelTests` 40 | A |
+| F06 | P2 | 045 | #135 | `KeeperFlow.SaveHere`・`ConfirmOverwrite` | `AdventureSaveTests` 33・`SaveModelTests` 24 | A |
+| F06 | P2 | 046 | #134 | `NovelFlow.SaveQuick`・`ConfirmOverwrite` | `QuickSaveProtectionTests` 51・`SaveModelTests` 24 | A |
+| F06 | P2 | 070 | #117 | `BuildFlow.RequestSave`・`ConfirmOverwrite` | `SaveProtectionTests` 69・`SaveModelTests` 24 | A |
+| F07 | P2 | 093 | #125 | `EchoFlow.TryWrite`・`RequestSave` | `OverwriteRegressionTests` 12・`StageAutoSaveTests` 65 | A |
+| F08 | P2 | 096 | #132 | `RallyFlow.CheckFinish`・`RenewMenu` | `SaveRegressionTests` 16・`SaveProtectionTests` 70・`SaveModelTests` 1 | A |
+| F09 | P2 | 096 | #132 | `RallyFlow.CheckFinish` | `SaveProtectionTests` 70・`SaveRegressionTests` 16 | A |
+| F09 | P2 | 097 | #116 | `CoopFlow.Remake` | `RemakeTests` 18・`RestoredRemakeTests` 35 | A |
+| F09 | P2 | 098 | #131 | `DeductionFlow.RecordWins` | `SaveProtectionTests` 70・`SaveRegressionTests` 19 | A |
+| F09 | P2 | 099 | #127 | `GripFlow.Finish` | `SaveProtectionTests` 75・`SaveRegressionTests` 17 | A |
+| F09 | P2 | 100 | #128 | `ShrineFlow.ReachAltar` | `SaveProtectionTests` 71・`SaveRegressionTests` 22 | A |
+| F10 | P2 | 041 | #136 | 大きさの上限 | `SaveFileTests` 13 | A |
+| F10 | P2 | 045 | #135 | 大きさの上限 | `SaveFileTests` 10 | A |
+| F10 | P2 | 046 | #134 | 大きさの上限 | `SaveFileTests` 10 | A |
+| F10 | P2 | 050 | #137 | 大きさの上限 | `SaveFileTests` 20 | A |
+| F10 | P2 | 061 | #121 | 大きさの上限 | `SaveSizeTests` 1 | A |
+| F10 | P2 | 064 | #122 | 大きさの上限 | `SaveSizeTests` 5 | A |
+| F10 | P2 | 070 | #117 | 大きさの上限 | `SaveFileTests` 12 | A |
+| F10 | P2 | 078 | #120 | 大きさの上限 | `SaveSizeTests` 1 | A |
+| F10 | P2 | 079 | #139 | 大きさの上限 | `SaveFileTests` 5 | A |
+| F10 | P2 | 080 | #139 | 大きさの上限 | `SaveFileTests` 5 | A |
+| F10 | P2 | 091 | #123 | 大きさの上限 | `SaveFileTests` 15 | A |
+| F10 | P2 | 092 | #124 | 大きさの上限 | `SaveFileTests` 14 | A |
+| F10 | P2 | 093 | #125 | 大きさの上限 | `SaveFileTests` 15 | A |
+| F10 | P2 | 094 | #126 | 大きさの上限 | `SaveFileTests` 13 | A |
+| F10 | P2 | 095 | #118 | 大きさの上限 | `SaveFileTests` 14 | A |
+| F10 | P2 | 096 | #132 | 大きさの上限 | `SaveFileTests` 118 | A |
+| F10 | P2 | 097 | #116 | 大きさの上限 | `SaveFileTests` 13 | A |
+| F10 | P2 | 098 | #131 | 大きさの上限 | `SaveFileTests` 100 | A |
+| F10 | P2 | 099 | #127 | 大きさの上限 | `SaveFileTests` 92 | A |
+| F10 | P2 | 100 | #128 | 大きさの上限 | `SaveFileTests` 97 | A |
+| F11 | P2 | 041 | #136 | 共通の `FileSaveStore` | `SaveFileTests` 13 | A |
+| F11 | P2 | 045 | #135 | 共通の `FileSaveStore` | `SaveFileTests` 10 | A |
+| F11 | P2 | 046 | #134 | 共通の `FileSaveStore` | `SaveFileTests` 10 | A |
+| F11 | P2 | 050 | #137 | 共通の `FileSaveStore` | `SaveFileTests` 20・`LeftoverSwapTests` 15 | A |
+| F12 | P3 | 096 | #132 | `RallyFlow.RenewMenu` | `SaveRegressionTests` 16・`SaveMenuTests` 42 | A |
+| F12 | P3 | 097 | #116 | `CoopFlow.RenewMenu` | `SaveRetryTests` 33 | A |
+| F12 | P3 | 098 | #131 | `DeductionFlow.RenewMenu` | `SaveRegressionTests` 19・`SaveMenuTests` 42 | A |
+| F12 | P3 | 099 | #127 | `GripFlow.RenewMenu` | `SaveRegressionTests` 17・`SaveMenuTests` 42 | A |
+| F12 | P3 | 100 | #128 | `ShrineFlow.RenewMenu` | `SaveRegressionTests` 22・`SaveMenuTests` 42 | A |
+| F13 | P3 | 097 | #116 | `CoopFlow.Report` | `SaveReloadTests` 18・`SaveRetryTests` 33 | A |
+| F13 | P3 | 100 | #128 | `ShrineFlow.Save` | `SaveRegressionTests` 22 | A |
+| F14 | P2 | 096 | #132 | `RallyFlow.RenewMenu` | `SaveRegressionTests` 16 | A |
+| F14 | P2 | 097 | #116 | `CoopFlow.RenewMenu` | `SaveRetryTests` 33 | A |
+| F14 | P2 | 098 | #131 | `DeductionFlow.RenewMenu` | `SaveRegressionTests` 19 | A |
+| F14 | P2 | 099 | #127 | `GripFlow.RenewMenu` | `SaveRegressionTests` 17 | A |
+| F14 | P2 | 100 | #128 | `ShrineFlow.RenewMenu` | `SaveRegressionTests` 22 | A |
+| F15 | P3 | 091 | — | 編集 20,000 件を超える世界は保存を断る。理由を出し、進行は持ち続ける | `SaveFileTests` 15・`StoreExceptionTests` 52 | C |
+| F16 | P3 | 061 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 064 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 070 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 078 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 079 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 080 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 091 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 092 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 093 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 094 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 095 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 096 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 097 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 098 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 099 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F16 | P3 | 100 | #129 | `SaveIsolation.Choose`・`VerifyCapture` | PlayMode | A |
+| F17 | P3 | 031 | — | PlayMode テストが本物の PlayerPrefs を書いて戻す | (未実行) | C |
+| F17 | P3 | 089 | — | 同上 | (未実行) | C |
+| F18 | P3 | 091 | #123 | `SnapshotSave.Existing` | `SaveProtectionTests` 72 | A |
+| F18 | P3 | 092 | #124 | `SnapshotSave.Existing` | `SaveProtectionTests` 71 | A |
+| F18 | P3 | 093 | #125 | `SnapshotSave.Existing` | `SaveProtectionTests` 151 | A |
+| F18 | P3 | 094 | #126 | `SnapshotSave.Existing` | `SaveProtectionTests` 63 | A |
+| F18 | P3 | 095 | #118 | `SnapshotSave.Existing` | `SaveProtectionTests` 126 | A |
+| F19 | P3 | 061 | #132 | `FarmFlow.WriteSave`・`RemoveStale` | `StoreExceptionTests` 17 | A |
+| F20 | P2 | 079 | #139 | `CircuitFlow.RecoverSave`・`UseFoundSave`・`ReplaceSave` | `SaveProtectionTests` 47・`SaveModelTests` 31・`SaveCompatibilityTests` 7 | A |
+| F20 | P2 | 080 | #139 | `AutomationFlow.RecoverSave`・`UseFoundSave`・`ReplaceSave` | `SaveProtectionTests` 47・`SaveModelTests` 31・`SaveCompatibilityTests` 7 | A |
+| F21 | P3 | 070 | #143 | `BuildFlow.ToTitle` | `TitleExceptionTests` 86 | A |
+| F22 | 仕様 | 050 | #142 | `SummerFlow.ConfirmOverwrite`・`ReplaceKnown` | `KnownSaveTests` 25・`SaveModelTests` 1 | A |
+| F22 | 仕様 | 095 | #142 | `OrbitFlow.ToTitle`・`WriteOver`・`ForeignIsUnchanged` | `NewGameConsentTests` 96・`SaveModelTests` 25 | A |
+| F23 | P3 | 046 | #143 | `NovelFlow.SaveQuick` | `SaveExceptionTests` 64 | A |
+| F23 | P3 | 078 | #143 | `IncrementalFlow.TrySaveCurrent` | `SaveExceptionTests` 30 | A |
+| F24 | P3 | 041 | #143 | メニューの版 | `StaleInputTests` 72・`ConfirmInputTests` 70 | A |
+| F24 | P3 | 045 | #143 | メニューの版 | `StaleInputTests` 104・`ConfirmInputTests` 117 | A |
+| F24 | P3 | 046 | #143 | メニューの版 | `StaleInputTests` 100 | A |
+| F25 | P2 | 091 | #141 | `VoxelFlow.SaveNow`・`ReplaceForeign` | `NewWorldConsentTests` 70 | A |
+| F25 | P2 | 092 | #141 | `SandFlow.WriteUnasked`・`ReplaceForeign` | `NewWorldConsentTests` 74 | A |
+| F25 | P2 | 093 | #140 | `EchoFlow.TryWrite`・`Overwrite` | `NewRunConsentTests` 107 | A |
+| F25 | P2 | 094 | #140 | `ContraptionFlow.TryWrite`・`Overwrite` | `NewRunConsentTests` 107 | A |
+| F26 | P2 | 093 | #144 | `EchoFlow.ReadAgain`・`TryWrite` | `NewRunConsentTests` 107 | A |
+| F26 | P2 | 094 | #144 | `ContraptionFlow.ReadAgain`・`TryWrite` | `NewRunConsentTests` 107 | A |
+| F27 | P3 | 070 | #144 | `BuildFlow.RequestSave`・`ConfirmOverwrite` | `SaveExceptionTests` 57 | A |
+| F28 | P3 | 095 | — | `OrbitFlow.SaveNow`（公開 API の `SaveNow()` からだけ届く） | (検出：独立検証) | D |
+| F29 | P3 | 078 | — | テストの比べ方。製品の誤りではない | (PlayMode：7回中1回失敗) | D |
