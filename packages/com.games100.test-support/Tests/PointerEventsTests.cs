@@ -1,0 +1,90 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Game.Unity.Tests;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace Games100.TestSupport.Tests
+{
+    public sealed class PointerEventsTests
+    {
+        private GameObject _host;
+        private PanelSettings _settings;
+        private VisualTreeAsset _tree;
+        private Button _button;
+        private int _clicks;
+
+        [UnitySetUp]
+        public IEnumerator Connect()
+        {
+            _clicks = 0;
+            _button = new Button(() => _clicks++) { text = "選択" };
+            _button.style.width = 160;
+            _button.style.height = 60;
+            _host = new GameObject("Test panel");
+            _host.SetActive(false);
+            _settings = ScriptableObject.CreateInstance<PanelSettings>();
+            _tree = ScriptableObject.CreateInstance<VisualTreeAsset>();
+            var panel = _host.AddComponent<PanelRenderer>();
+            panel.panelSettings = _settings;
+            panel.visualTreeAsset = _tree;
+            panel.RegisterUIReloadCallback((PanelRenderer renderer, VisualElement root, int version) => root.Add(_button));
+            _host.SetActive(true);
+            yield return null;
+            yield return null;
+            Assert.That(_button.panel, Is.Not.Null);
+        }
+
+        [UnityTearDown]
+        public IEnumerator Disconnect()
+        {
+            // 中断時に Up を補うとクリックになる。要素ごと切り離す。
+            _button?.RemoveFromHierarchy();
+            Object.Destroy(_host);
+            Object.Destroy(_tree);
+            Object.Destroy(_settings);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LeftButtonAtCenter([Values(0, 3)] int frames)
+        {
+            var events = new List<(string, int, Vector2)>();
+            _button.RegisterCallback<PointerDownEvent>(e => events.Add(("down", e.button, e.position)), TrickleDown.TrickleDown);
+            _button.RegisterCallback<PointerUpEvent>(e => events.Add(("up", e.button, e.position)), TrickleDown.TrickleDown);
+            var center = _button.worldBound.center;
+            PointerEvents.Down(_button);
+            Assert.That(_clicks, Is.Zero);
+            Assert.That(events.Count, Is.EqualTo(1));
+            for (var i = 0; i < frames; i++) { yield return null; }
+            _button.text = "更新";
+            PointerEvents.Up(_button);
+            Assert.That(events, Is.EqualTo(new[] { ("down", 0, center), ("up", 0, _button.worldBound.center) }));
+            Assert.That(_clicks, Is.EqualTo(1));
+            PointerEvents.Click(_button);
+            Assert.That(_clicks, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator DetachedPressDoesNotClick()
+        {
+            var parent = _button.parent;
+            PointerEvents.Down(_button);
+            _button.RemoveFromHierarchy();
+            Assert.Throws<InvalidOperationException>(() => PointerEvents.Up(_button));
+            Assert.Throws<InvalidOperationException>(() => PointerEvents.Down(new Button()));
+            Assert.That(_clicks, Is.Zero);
+            var next = new Button(() => _clicks++);
+            next.style.width = 100;
+            next.style.height = 40;
+            parent.Add(next);
+            yield return null;
+            PointerEvents.Click(next);
+            Assert.That(_clicks, Is.EqualTo(1));
+        }
+    }
+}
