@@ -227,14 +227,14 @@ namespace Game.App.Tests
             var flow = Playing();
             var x = flow.Match!.Intruder.Body.X;
             if (keyBeforeFocusLoss) { flow.Apply(Intent.Down(Control.Right, Start)); }
-            flow.SetFocus(false);
+            flow.SetFocus(false, 0);
             if (!keyBeforeFocusLoss) { flow.Apply(Intent.Down(Control.Right, Start)); }
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, Start + 1));
             flow.Advance(Start + 2);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "フォーカスがない間の操作は受け付けない");
 
-            flow.SetFocus(true);
+            flow.SetFocus(true, 0);
             flow.Advance(Start + 3);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "戻っても自動では再開しない");
             flow.Apply(Intent.Of(IntentKind.Submit, Start + 3));
@@ -269,6 +269,172 @@ namespace Game.App.Tests
             Assert.That(flow.PlayedTicks, Is.EqualTo(flow.Match!.Ticks), "StepTick で直接進めた Tick は 1 Tick ぶんの時間として数える");
             Assert.That(events & (FlowEvents.ObjectiveTaken | FlowEvents.Escaped | FlowEvents.Step), Is.EqualTo(FlowEvents.ObjectiveTaken | FlowEvents.Escaped | FlowEvents.Step));
             Assert.That(events & (FlowEvents.Suspicious | FlowEvents.Discovered), Is.EqualTo(FlowEvents.None));
+        }
+
+        [Test]
+        public void DuplicateRightDoesNotStealPriority()
+        {
+            var held = new HeldControls();
+            held.Press(Control.Right);
+            held.Press(Control.Left);
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void DelayedSubmitCannotResume()
+        {
+            var flow = Playing(Guarded);
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 1.01));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void TransitionDuringInput([Values(false, true)] bool resume, [Values(0, 30)] int skipped,
+            [Values(-1, 0, 1)] int microseconds, [Values(false, true)] bool split)
+        {
+            var probe = Playing(Guarded);
+            var ticks = 0;
+            while (probe.Screen == AppScreen.Playing && ticks < 10000)
+            {
+                probe.StepTick();
+                ticks++;
+            }
+
+            var flow = Playing(Guarded);
+            var origin = 1.0;
+            if (resume)
+            {
+                flow.Advance(origin + (2.5 * Tick));
+                flow.Apply(Intent.Of(IntentKind.TogglePause, origin + (2.5 * Tick)));
+                origin += 300;
+                flow.Apply(Intent.Of(IntentKind.Submit, origin));
+                ticks -= 2;
+            }
+
+            Assert.That(ticks, Is.GreaterThan(5));
+            // 長いフレームでも最初に実行するのは 5 Tick。飛ばした分だけ時計が先行する。
+            for (var i = 5; i < ticks; i++) { flow.Advance(origin + ((i + skipped + 0.5) * Tick)); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var boundary = origin + ((double)(ticks + skipped) / Units.TickRate);
+            var input = Intent.Of(IntentKind.Submit, boundary + (0.5 * Tick));
+            var receivedOn = flow.ScreenVersion;
+            if (split) { flow.Advance(input.Time); }
+            flow.ApplyReceived(input, receivedOn);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Caught));
+            flow.Apply(Intent.Of(IntentKind.Submit, boundary + (microseconds * 0.000001)));
+            Assert.That(flow.Screen, Is.EqualTo(microseconds < 0 ? AppScreen.Caught : AppScreen.Playing));
+        }
+
+        [Test]
+        public void BothReleaseOrdersPreservePriority([Values(0, 1)] int first)
+        {
+            var held = new HeldControls();
+            held.Press(Control.Right);
+            held.Press(Control.Up);
+            held.Press(Control.Left);
+            held.Press(Control.Down);
+            held.Press(Control.Right, 1);
+            held.Press(Control.Up, 1);
+            Assert.That((held.Horizontal, held.Vertical), Is.EqualTo((-1, -1)));
+            held.Release(Control.Right, first);
+            held.Release(Control.Up, first);
+            held.Release(Control.Left);
+            held.Release(Control.Down);
+            Assert.That((held.Horizontal, held.Vertical), Is.EqualTo((1, 1)));
+            held.Release(Control.Right, 1 - first);
+            held.Release(Control.Up, 1 - first);
+            Assert.That((held.Horizontal, held.Vertical), Is.EqualTo((0, 0)));
+        }
+
+        [Test]
+        public void InactivePressNeedsReleaseButFocusLossForgetsIt()
+        {
+            var flow = Playing();
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 1));
+            flow.Apply(Intent.Down(Control.Right, 1, 1));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause, 1), old);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var x = flow.Match!.Intruder.Center.X;
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.Apply(Intent.Down(Control.Right, 1, 1));
+            flow.StepTick();
+            Assert.That(flow.Match!.Intruder.Center.X, Is.EqualTo(x));
+            flow.ApplyReceived(Intent.Up(Control.Right, 1), old);
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.StepTick();
+            Assert.That(flow.Match!.Intruder.Center.X, Is.GreaterThan(x));
+            flow.SetFocus(false, 2);
+            flow.SetFocus(true, 3);
+            flow.Apply(Intent.Of(IntentKind.Submit, 2.9));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.SetFocus(true, 4);
+            flow.Apply(Intent.Of(IntentKind.Submit, 3));
+            flow.Apply(Intent.Down(Control.Right, 3));
+            flow.Apply(Intent.Up(Control.Right, 2.9));
+            flow.Apply(Intent.Down(Control.Left, 2.9));
+            x = flow.Match!.Intruder.Center.X;
+            flow.StepTick();
+            Assert.That(flow.Match!.Intruder.Center.X, Is.GreaterThan(x));
+        }
+
+        [Test]
+        public void SneakWinsInEitherOrder([Values(false, true)] bool runFirst, [Values(0, 1)] int first,
+            [Values(Control.Run, Control.Sneak)] Control released)
+        {
+            var held = new HeldControls();
+            held.Press(runFirst ? Control.Run : Control.Sneak);
+            held.Press(runFirst ? Control.Sneak : Control.Run);
+            held.Press(Control.Sneak, 1);
+            held.Press(Control.Run, 1);
+            held.Release(Control.Sneak, first);
+            held.Release(Control.Run, first);
+            Assert.That(held.TickInput().Gait, Is.EqualTo(Gait.Sneak));
+            held.Release(released, 1 - first);
+            Assert.That(held.TickInput().Gait, Is.EqualTo(released == Control.Run ? Gait.Sneak : Gait.Run));
+        }
+
+        [Test]
+        public void GlobalDebugSurvivesScreenChangeOnly()
+        {
+            var flow = Playing();
+            var version = flow.ScreenVersion;
+            var hash = flow.Match!.Hash();
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start));
+            flow.ApplyReceived(Intent.Of(IntentKind.ToggleDebug, Start), version);
+            Assert.That(flow.ShowDebug, Is.True);
+            flow.SetFocus(false, 2);
+            flow.Apply(Intent.Of(IntentKind.ToggleDebug, 2));
+            flow.SetFocus(true, 3);
+            flow.Apply(Intent.Of(IntentKind.ToggleDebug, 2));
+            Assert.That(flow.ShowDebug, Is.True);
+            flow.Apply(Intent.Of(IntentKind.ToggleDebug, 3));
+            Assert.That(flow.ShowDebug, Is.False);
+            Assert.That(flow.Match.Hash(), Is.EqualTo(hash));
+        }
+
+        [Test]
+        public void DebugOnBothResultsDoesNotChangeSimulation([Values(false, true)] bool escape)
+        {
+            var flow = Playing(escape ? Short : Guarded);
+            if (escape)
+            {
+                flow.Apply(Intent.Down(Control.Right, Start));
+                Walk(flow, Start, 30);
+                flow.Apply(Intent.Up(Control.Right, Start + (30.6 * Tick)));
+                flow.Apply(Intent.Down(Control.Left, Start + (30.7 * Tick)));
+            }
+
+            for (var i = 0; i < 600 && flow.Screen == AppScreen.Playing; i++) { flow.StepTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(escape ? AppScreen.Escaped : AppScreen.Caught));
+            var hash = flow.Match!.Hash();
+            flow.Apply(Intent.Of(IntentKind.ToggleDebug, 10));
+            Assert.That(flow.ShowDebug, Is.True);
+            Assert.That(flow.Match.Hash(), Is.EqualTo(hash));
         }
     }
 }

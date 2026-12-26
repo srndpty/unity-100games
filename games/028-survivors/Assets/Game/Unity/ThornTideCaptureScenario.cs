@@ -9,12 +9,10 @@ namespace Game.Unity
 {
     /// <summary>
     /// 証跡の台本。実時間と入力を使わず、意図と Tick を順に渡して場面を作って撮る。シードは撮影用の固定値（<see cref="EvidenceCapture.Seed"/>）。
-    /// 意図の時刻は時計で Tick を進めないよう固定し、台本の StepTick だけで進める。
+    /// 候補の受付待ちの間だけ時計を進め、それ以外は台本の StepTick だけで進める。
     /// </summary>
     public sealed class ThornTideCaptureScenario : MonoBehaviour, ICaptureScenario
     {
-        private const double ClockTime = 0;
-
         private ThornTideGame _game;
 
         public async Awaitable RunAsync(CaptureContext capture)
@@ -27,7 +25,7 @@ namespace Game.Unity
             _game.Render();
             await capture.ShootAsync("01-title", "タイトル（操作とルールの説明）");
 
-            Apply(Intent.Of(IntentKind.Submit, ClockTime));
+            Apply(Intent.Of(IntentKind.Submit, 0));
             _game.Flow.Pilot = new Autopilot();
             Step(150);
             await Shoot(capture, "02-start", "開始から 150 Tick。最初の武器（光の矢）が近い敵を自動で撃つ。自動操縦が動かす");
@@ -41,7 +39,8 @@ namespace Game.Unity
             _game.ConsumeEvents();
             if (_game.Flow.Screen != AppScreen.LevelUp) { throw new InvalidOperationException("3 択の画面になりませんでした。"); }
             await Shoot(capture, "03-level-up", "レベルアップの 3 択（台本で宝石を置いた）。試合は止まっている。1/2/3・クリック・矢印と Enter で選ぶ");
-            Apply(Intent.Pick(0, _game.Flow.ChoiceShownAt + 1));
+            var pickedAt = _game.Flow.ChoiceShownAt + 1;
+            Apply(Intent.Pick(0, pickedAt));
             _game.Flow.Pilot = pilot;
 
             StepUntil(() => AllWeapons() && Recent(R.Effects.PulseTick, ThornTideStage.EffectTicks) && Recent(R.Effects.LashTick, ThornTideStage.EffectTicks) && Recent(R.Effects.ArcTick, ThornTideStage.EffectTicks), "武器 5 種の発動");
@@ -58,15 +57,15 @@ namespace Game.Unity
             await Shoot(capture, "07-victory", "ボスを倒した結果（生き残った時間・レベル・撃破・集めた経験値）");
 
             // 新しい試合（次のシード）で、いちばん近い敵へ向かい続けて被弾する。
-            Apply(Intent.Of(IntentKind.Restart, ClockTime));
+            Apply(Intent.Of(IntentKind.Restart, pickedAt));
             _game.Flow.Pilot = new ChasePilot();
             StepUntil(() => Happened(FlowEvents.Hurt), "被弾");
             Step(3);
             await Shoot(capture, "08-hurt", "敵に触れて体力が減った。被弾した Tick を含めて 30 Tick は無敵（自機が半透明に点滅）");
 
-            Apply(Intent.Of(IntentKind.TogglePause, ClockTime));
+            Apply(Intent.Of(IntentKind.TogglePause, pickedAt));
             await Shoot(capture, "09-pause", "一時停止");
-            Apply(Intent.Of(IntentKind.Submit, ClockTime));
+            Apply(Intent.Of(IntentKind.Submit, pickedAt));
 
             StepUntil(() => _game.Flow.Screen == AppScreen.Result, "敗北");
             await Shoot(capture, "10-defeat", "敵へ向かい続けて体力 0。負けの結果");

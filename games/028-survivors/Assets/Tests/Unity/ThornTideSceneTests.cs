@@ -563,17 +563,304 @@ namespace Game.Unity.Tests
         private void SendButtonClick(string name)
         {
             var button = _game.HudRoot.Q<Button>(name);
+            SendDown(button);
+            SendUp(button);
+        }
+
+        private static void SendDown(Button button)
+        {
             var panelPoint = button.worldBound.center;
             using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = panelPoint, button = 0 }))
             {
                 down.target = button;
                 button.SendEvent(down);
             }
+        }
 
+        private static void SendUp(Button button)
+        {
+            var panelPoint = button.worldBound.center;
             using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = panelPoint, button = 0 }))
             {
                 up.target = button;
                 button.SendEvent(up);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AlternateAfterPause([Values(false, true)] bool release)
+        {
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            _keyboard.Hold(Key.RightArrow);
+            yield return null;
+            _keyboard.Hold(Key.RightArrow, Key.Escape);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            _keyboard.Hold(Key.RightArrow);
+            yield return null;
+            _keyboard.Hold(Key.RightArrow, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+            if (release) { _keyboard.Hold(); }
+            else { _keyboard.Hold(Key.RightArrow); }
+            yield return null;
+            for (var i = 0; i < 12; i++) { _game.Flow.StepTick(); }
+            var x = R.Player.X;
+            if (release) { _keyboard.Hold(Key.D); }
+            else { _keyboard.Hold(Key.RightArrow, Key.D); }
+            yield return null;
+            _game.Flow.StepTick();
+            Assert.That(R.Player.X, Is.GreaterThan(x));
+        }
+
+        [UnityTest]
+        public IEnumerator EachHoldBindingHasItsOwnButton()
+        {
+            var bindings = new (string Name, Key Key)[]
+            {
+                ("Left0", Key.A),
+                ("Left1", Key.LeftArrow),
+                ("Right0", Key.D),
+                ("Right1", Key.RightArrow),
+                ("Up0", Key.W),
+                ("Up1", Key.UpArrow),
+                ("Down0", Key.S),
+                ("Down1", Key.DownArrow),
+            };
+            var actual = new System.Collections.Generic.List<string>();
+            void Trace(object source, InputActionChange change)
+            {
+                if (source is InputAction action && action.type == InputActionType.Button && action.actionMap == null &&
+                    change is InputActionChange.ActionStarted or InputActionChange.ActionPerformed or InputActionChange.ActionCanceled)
+                {
+                    actual.Add($"{action.name}.{change}");
+                }
+            }
+
+            InputSystem.onActionChange += Trace;
+            try
+            {
+                foreach (var (name, key) in bindings)
+                {
+                    actual.Clear();
+                    yield return _keyboard.Tap(key);
+                    Assert.That(string.Join(" ", actual), Is.EqualTo($"{name}.ActionStarted {name}.ActionPerformed {name}.ActionCanceled"), key.ToString());
+                }
+            }
+            finally { InputSystem.onActionChange -= Trace; }
+        }
+
+        [UnityTest]
+        public IEnumerator PhysicalCallbacks()
+        {
+            var actual = new System.Collections.Generic.List<string>();
+            void Trace(object source, InputActionChange change)
+            {
+                if (source is InputAction action && action.name.StartsWith("Right", StringComparison.Ordinal) &&
+                    change is InputActionChange.ActionStarted or InputActionChange.ActionPerformed or InputActionChange.ActionCanceled)
+                {
+                    actual.Add($"{action.name}.{change}");
+                }
+            }
+
+            InputSystem.onActionChange += Trace;
+            try
+            {
+                _keyboard.Hold(Key.RightArrow);
+                yield return null;
+                _keyboard.Hold(Key.RightArrow, Key.D);
+                yield return null;
+                _keyboard.Hold(Key.D);
+                yield return null;
+                _keyboard.Hold();
+                yield return null;
+            }
+            finally { InputSystem.onActionChange -= Trace; }
+
+            Assert.That(string.Join(" ", actual), Is.EqualTo(
+                "Right1.ActionStarted Right1.ActionPerformed Right0.ActionStarted Right0.ActionPerformed " +
+                "Right1.ActionCanceled Right0.ActionCanceled"));
+        }
+
+        [UnityTest]
+        public IEnumerator ClickPauseAndEnterInOneUpdate()
+        {
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            SendButtonClick("pause");
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator DuplicateFocusKeepsQueuedPressReleaseAndRepress()
+        {
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            var before = R.Player.X;
+            void Notify() => _game.SendMessage("OnApplicationFocus", true);
+            InputSystem.onAfterUpdate += Notify;
+            try
+            {
+                _keyboard.Hold(Key.RightArrow);
+                _keyboard.Hold();
+                _keyboard.Hold(Key.RightArrow);
+                yield return null;
+                _game.Flow.StepTick();
+                Assert.That(R.Player.X, Is.GreaterThan(before));
+                _keyboard.Hold();
+                yield return null;
+                for (var i = 0; i < 12; i++) { _game.Flow.StepTick(); }
+                var stopped = R.Player.X;
+                _game.Flow.StepTick();
+                Assert.That(R.Player.X, Is.EqualTo(stopped));
+            }
+            finally { InputSystem.onAfterUpdate -= Notify; }
+        }
+
+        [UnityTest]
+        public IEnumerator OldResumeAfterFocus()
+        {
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            var old = Time.realtimeSinceStartupAsDouble;
+            _game.SendMessage("OnApplicationFocus", false);
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            _keyboard.HoldAt(old, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            _keyboard.Hold();
+            yield return null;
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator PauseAndSubmitInOneUpdateStayPaused()
+        {
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            _keyboard.Hold(Key.Escape);
+            _keyboard.Hold(Key.Escape, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator LateSubmitFromPlayingCannotResume()
+        {
+            Time.timeScale = 0;
+            yield return _keyboard.Tap(Key.Enter);
+            var old = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.Flow.Apply(Intent.Of(IntentKind.TogglePause, Time.realtimeSinceStartupAsDouble));
+            _keyboard.HoldAt(old, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator SubmitPressedBeforeTitleCannotStart()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Escape);
+            var button = _game.HudRoot.Q<Button>("submit");
+            SendDown(button);
+            yield return _keyboard.Tap(Key.T);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            SendUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            SendButtonClick("submit");
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator RestoringPressHeldForSeveralFramesIsNotSubmit([Values(false, true)] bool loseDuringPress)
+        {
+            var button = _game.HudRoot.Q<Button>("submit");
+            if (loseDuringPress) { SendDown(button); }
+            _game.SendMessage("OnApplicationFocus", false);
+            _game.SendMessage("OnApplicationFocus", true);
+            if (!loseDuringPress) { SendDown(button); }
+            for (var i = 0; i < 4; i++) { yield return null; }
+            SendUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            SendButtonClick("submit");
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator QueuedPauseCannotPauseNewPlay()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            var now = Time.realtimeSinceStartupAsDouble;
+            SendButtonClick("pause");
+            _game.Flow.Apply(Intent.Of(IntentKind.TogglePause, now));
+            _game.Flow.Apply(Intent.Of(IntentKind.Submit, now));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+        [UnityTest]
+        public IEnumerator OldCardCannotChooseAgain()
+        {
+            yield return StartGame();
+            R.PlaceGem(R.Player, Rules.ExperienceToNext(R.Level) + Rules.ExperienceToNext(R.Level + 1));
+            yield return WaitUntil(() => R.PendingLevelUps == 2);
+            yield return PassChoiceGuard();
+            var card = _game.HudRoot.Q<Button>("card0");
+            SendDown(card);
+            yield return _keyboard.Tap(Key.Enter);
+            yield return PassChoiceGuard();
+            SendUp(card);
+            yield return null;
+            Assert.That(R.PendingLevelUps, Is.EqualTo(1));
+            SendButtonClick("card0");
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator ChoiceKeys([Values(Key.Digit1, Key.Digit2, Key.Digit3, Key.Numpad1, Key.Numpad2,
+            Key.Numpad3, Key.Enter, Key.NumpadEnter, Key.Space)] Key key)
+        {
+            yield return StartGame();
+            yield return RaiseLevel();
+            Time.timeScale = 0;
+            var index = key switch
+            {
+                Key.Digit1 or Key.Numpad1 => 0,
+                Key.Digit2 or Key.Numpad2 => 1,
+                Key.Digit3 or Key.Numpad3 => 2,
+                _ => -1,
+            };
+            if (index < 0)
+            {
+                yield return _keyboard.Tap(Key.RightArrow);
+                index = _game.Flow.Highlight;
+                Assert.That(index, Is.EqualTo(1));
+            }
+
+            // 回復も含め、選ばなかった武器が変化していないことまで比較する。
+            var expected = R.Clone();
+            expected.Choose(index);
+            yield return PassChoiceGuard();
+            yield return _keyboard.Tap(key);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(R.Health, Is.EqualTo(expected.Health));
+            for (var w = 0; w < Rules.Weapons.Length; w++)
+            {
+                Assert.That(R.WeaponLevelOf(w), Is.EqualTo(expected.WeaponLevelOf(w)), $"候補 {index + 1}、武器 {w}");
             }
         }
     }

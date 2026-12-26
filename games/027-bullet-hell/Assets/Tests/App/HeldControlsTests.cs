@@ -45,14 +45,20 @@ namespace Game.App.Tests
         }
 
         [Test]
-        public void Bomb_ClearForgetsTheHeldKey()
+        public void Bomb_OnlyFocusLossForgetsThePhysicalKey()
         {
             var held = new HeldControls();
             held.Press(Control.Bomb);
             held.TakeBomb();
             held.Clear();
             held.Press(Control.Bomb);
-            Assert.That(held.TakeBomb(), Is.True, "一時停止などで消した後は、押したままの扱いを持ち越さない");
+            Assert.That(held.TakeBomb(), Is.False, "停止後の重複通知では発動しない");
+            held.Release(Control.Bomb);
+            held.Press(Control.Bomb);
+            Assert.That(held.TakeBomb(), Is.True);
+            held.Clear(lostFocus: true);
+            held.Press(Control.Bomb);
+            Assert.That(held.TakeBomb(), Is.True);
         }
 
         [Test]

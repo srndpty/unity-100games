@@ -284,3 +284,37 @@ Unity のキー別登録には似た箇所があるが、通知種別・寿命�
 | D　テスト補助のみ | 022〜025 の通知記録、重ね押し、同一更新、PointerDown/Up の反復。通知監視と仮想キー列、ポインター送信だけで約 100〜160 行削減見込み | 開始・実行・取消の件数相殺を防ぎ、復帰をまたぐ長押しや両解放順の検査漏れを減らす | テストの期待値は各作に置く。024 の狙い・025 の部屋・026 の操作別の受理条件は共通化しない。製品の誤用そのものを禁止する効果はない |
 
 **推奨は D**。まず通知を Action 名ごとに収集する小さな補助と、ボタンの押下と解放を別々に送る補助を検討する。製品は A を維持する。B は版・発生時刻の照合順まで保証できる設計になった段階で再評価する。今回は提案に留めた。
+
+## B-5.4c-4　時刻付き入力と候補の切替
+
+3 作とも Input System の Button を保持対象の物理キーごとに作る。started / canceled が Down / Up、メニュー用 Button は複数割当でも performed の単発。操作名＋0 始まりの番号を付け、Intent に番号と min(context.time, Now) を載せる。Unity は受信版を添え、同時刻を含め受信順のまま処理する。実際の割当は次表の左から順。共通の単発は Enter・テンキー Enter、Esc・P、R、T。終了はタイトルの HUD。
+
+|作品|上下左右の組|その他の保持|追加の単発と Core への渡し方|
+|---|---|---|---|
+|027|W/S/A/D → 各矢印|Slow 左右 Shift、Shot Z、Bomb X|C 再挑戦。PlayerCommand に軸、低速、連射または短押し、ボムの押し始め|
+|030|各矢印 → W/S/A/D|Run 左右 Shift、Sneak C・左 Ctrl|F1。IntruderInput の両フラグから Core で忍び足を優先|
+|028|W/S/A/D → 各矢印|方向だけ|Space も決定、1〜3 とテンキー 1〜3 で番号選択。PlayerCommand の軸とは別に最初の有効押下で候補を循環|
+
+復帰時刻より前の入力は AdvanceTo の前に捨てる。1 フレーム 5 Tick の予算を共有し、進めた後で受信版・画面開始時刻を比較。遷移 Tick は現在区間の起点＋経過 Tick 数÷60。打ち切った区間も時計に含む。古い画面の押下は物理記録のみ、解放は同じフォーカス区間なら反映。ActionBindings の配列要素を直接更新し、画面で Invalidate、喪失で Reset。重複通知は Unity と App 双方で無視する。左 PointerDown で復帰フレームと次フレームを除き版を保存し、clicked で照合、喪失時に破棄する。030 の成立済み ToggleDebug は画面を問わない。
+
+028 は SwitchTo で毎回版を進める。表示・選び直しでは Highlight の初期化と押し続けた移動を分ける。ShowChoices と選択終了では keepHeld、停止中の再開では既存のカーソル位置を保ち有効保持は戻さない。LevelUp に入るごとに受付の起点を一度だけ更新し、0.3 秒ちょうどから受理する。候補中の喪失は候補・時計を保ち物理押下を消す。操縦役は候補を直接処理し画面に出さない。これらと 030 の例外、021 の Interlude を画面境界型に押し込むと、版更新・時刻・保持・操作の許可を呼び出し側から個別指定する必要が残る。製品は作品内で管理する。
+
+### B-5.4d 案 D の具体化（未実装）
+
+既存 com.games100.test-support の TestKeyboard は仮想キーボード 1 台とフォーカス設定を所有し、Hold が全キー状態を送る。HoldAt / Tap はそのまま使う。追加候補は次の小さい API。
+
+```csharp
+using (var trace = new ButtonTrace(action => action.name.StartsWith("Right", StringComparison.Ordinal)))
+{
+    yield return keyboard.Overlap(Key.RightArrow, Key.D, releaseFirst: true);
+    CollectionAssert.AreEqual(expected, trace.Events);
+}
+PointerEvents.Down(button);
+yield return keyboard.Tap(Key.T);
+PointerEvents.Up(button);
+```
+
+- ButtonTrace は IDisposable。InputSystem.onActionChange の単独 Button を絞り、Action 名と開始・実行・取消の組を順番に記録する。Events と Clear() だけ公開し、期待列と NUnit 照合は作品側。購読はテスト中だけに限定し、Dispose で必ず解除。並列使用を避け、同名の別 Action を除く述語を許す。
+- Overlap は TestKeyboard の拡張。先頭、両方、残り、空の順に Hold と 1 フレーム待機。途中終了用 finally で空状態を送り、失敗時も TearDown で既存の Dispose を呼ぶ。別デバイスを追加せず、低水準の時刻指定は作品に残す。
+- PointerEvents は対象の worldBound 中央へ左ボタンのプールイベントを送り、using で返す。中断時の解放・シーン破棄とマウス隔離はフィクスチャ側。復帰フレーム、カードの選択、途中のキー、結果は作品側に残す。
+- 13 作品の Assets/Tests/Unity を集計。購読 21 箇所で記録関数定義から購読までと解除の非空行が 276 行。Down / Up の GetPooled からブロック末尾まで 26 箇所 130 行。Hold の直後に 1 フレーム待つ並びは 260 箇所だが一律置換しない。まず 020・022〜025・027・028・030 の 8 作の重ね押しを候補にする。全作展開時に通知 3 行×21、送信 1 行×26、重ね押し 8 組で各 7 行減、補助とそのテストを約 150 行と見積もると差し引き約 223 行減。まず今回の 3 作で試し、残りへ展開する判断は別途行う。
