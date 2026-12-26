@@ -16,6 +16,12 @@ namespace Game.App
         /// <summary>決定。タイトル・結果では試合を始め、一時停止中は再開する。</summary>
         Submit,
 
+        /// <summary>
+        /// 遊ぶ操作と兼用のキー（Space：ジャンプ）での決定。働きは <see cref="Submit"/> と同じだが、
+        /// 結果では、ぶつかった直後の連打で始め直さないように <see cref="RunnerFlow.ResultGuardTicks"/> の間は受け付けない。
+        /// </summary>
+        SharedSubmit,
+
         TogglePause,
 
         /// <summary>最初から始め直す（一時停止中・結果）。</summary>

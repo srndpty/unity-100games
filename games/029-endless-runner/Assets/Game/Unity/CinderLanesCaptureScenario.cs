@@ -103,7 +103,7 @@ namespace Game.Unity
 
         private void Apply(Intent intent)
         {
-            _game.Flow.Apply(intent);
+            _game.Flow.Apply(intent, _game.Flow.ScreenVersion);
             _game.ConsumeEvents();
         }
 

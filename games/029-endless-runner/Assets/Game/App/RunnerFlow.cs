@@ -35,6 +35,11 @@ namespace Game.App
     /// シード：試合ごとに <c>firstSeed</c> から 1 ずつ進めた値を使う（再戦は必ず新しいシード。010 の知見）。
     /// 最高記録は起動している間だけ持つ。
     /// </para>
+    /// <para>
+    /// 画面と操作：操作は、受け取った時に出ていた画面にだけ効く。受け取った時の画面の版（<see cref="ScreenVersion"/>）が
+    /// 当てる時と違う操作と、今の画面になる前の時刻の操作は捨てる。Tick を進める途中でぶつかっても、
+    /// プレイ中に受け取った決定で結果を飛ばさない。解放の出来事は使っていないので、捨てて残る状態はない。
+    /// </para>
     /// </summary>
     public sealed class RunnerFlow
     {
@@ -44,24 +49,48 @@ namespace Game.App
         /// <summary>覚えておく押下の数の上限（連打で列が伸び続けないように、超えた分は捨てる）。</summary>
         public const int MaxPending = 8;
 
+        /// <summary>ぶつかってから、遊ぶ操作と兼用のキーの決定を受け付けない長さ（Tick）の既定値。0.25 秒。</summary>
+        public const int DefaultResultGuardTicks = 15;
+
+        /// <summary>同じく上限。1 秒。</summary>
+        public const int MaxResultGuardTicks = 60;
+
         private readonly RunRules _rules;
         private readonly List<RunMove> _pending = new();
         private bool _hasFocus = true;
+        private double _focusedSince = double.NegativeInfinity;
         private int _nextSeed;
         private double _origin;
         private long _ticksDone;
+        private double _screenSince = double.NegativeInfinity;
         private int _frameBudget = MaxTicksPerFrame;
         private FlowEvents _events;
 
         /// <param name="rules">検査済みの設定とチャンク。</param>
         /// <param name="firstSeed">最初の試合のシード。以後の試合は 1 ずつ進める。</param>
-        public RunnerFlow(RunRules rules, int firstSeed)
+        /// <param name="resultGuardTicks">ぶつかってから、遊ぶ操作と兼用のキーの決定を受け付けない Tick 数。</param>
+        public RunnerFlow(RunRules rules, int firstSeed, int resultGuardTicks = DefaultResultGuardTicks)
         {
+            if (resultGuardTicks < 0 || resultGuardTicks > MaxResultGuardTicks)
+            {
+                throw new ArgumentOutOfRangeException(nameof(resultGuardTicks), resultGuardTicks, $"0〜{MaxResultGuardTicks} で指定してください。");
+            }
+
+            ResultGuardTicks = resultGuardTicks;
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _nextSeed = firstSeed;
         }
 
         public AppScreen Screen { get; private set; }
+
+        /// <summary>画面が替わるたびに 1 進む番号。同じ種類の画面に戻っても、前とは違う値になる。</summary>
+        public int ScreenVersion { get; private set; }
+
+        /// <summary>
+        /// ぶつかってから、遊ぶ操作と兼用のキーの決定（<see cref="IntentKind.SharedSubmit"/>）を受け付けない Tick 数。
+        /// ぶつかった Tick から数え、ちょうどこの数だけ経った Tick から受け付ける。
+        /// </summary>
+        public int ResultGuardTicks { get; }
 
         public RunnerRun? Run { get; private set; }
 
@@ -79,18 +108,25 @@ namespace Game.App
         /// <summary>まだ Core へ渡していない押下の数。</summary>
         public int PendingCount => _pending.Count;
 
-        public void Apply(Intent intent)
+        /// <summary>操作を 1 つ当てる。</summary>
+        /// <param name="intent">操作。</param>
+        /// <param name="receivedOn">操作を受け取った時の <see cref="ScreenVersion"/>。当てる時の値ではない。</param>
+        public void Apply(Intent intent, int receivedOn)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
+            if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
             switch (intent.Kind)
             {
+                case IntentKind.SharedSubmit when Screen == AppScreen.Result && intent.Time < _screenSince + ((double)ResultGuardTicks / Units.TickRate):
+                    break;
                 case IntentKind.Submit:
+                case IntentKind.SharedSubmit:
                     if (Screen == AppScreen.Title || Screen == AppScreen.Result) { Begin(intent.Time); }
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.TogglePause:
-                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
+                    if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, intent.Time); }
                     else if (Screen == AppScreen.Paused) { Resume(intent.Time); }
                     break;
                 case IntentKind.Restart:
@@ -100,7 +136,7 @@ namespace Game.App
                     if (Screen == AppScreen.Paused || Screen == AppScreen.Result)
                     {
                         Run = null;
-                        SwitchTo(AppScreen.Title);
+                        SwitchTo(AppScreen.Title, intent.Time);
                     }
 
                     break;
@@ -117,11 +153,18 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとプレイ中は一時停止する。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (focus) { return; }
-            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
+            if (focus)
+            {
+                // 復帰後に届く古い入力を除く。結果画面の待ちの起点は動かさない。
+                _focusedSince = now;
+                return;
+            }
+
+            if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
             _pending.Clear();
         }
 
@@ -158,7 +201,7 @@ namespace Game.App
             if (!run.IsOver) { return; }
             IsNewBest = run.Meters > BestMeters;
             if (IsNewBest) { BestMeters = run.Meters; }
-            SwitchTo(AppScreen.Result);
+            SwitchTo(AppScreen.Result, LastTickTime);
         }
 
         /// <summary>列の先頭から、横と縦を 1 つずつ取る。同じ側の 2 つ目で止める。</summary>
@@ -189,7 +232,7 @@ namespace Game.App
         private void AdvanceTo(double time)
         {
             if (Screen != AppScreen.Playing || !double.IsFinite(time)) { return; }
-            var elapsed = Math.Floor((time - _origin) * Units.TickRate);
+            var elapsed = ElapsedTicks(time);
             if (elapsed <= _ticksDone) { return; }
 
             // このフレームの残りの上限を超える区間は、手前を飛ばして直前の Tick だけを進める。
@@ -203,6 +246,12 @@ namespace Game.App
             }
         }
 
+        /// <summary>始めた（再開した）時刻から <paramref name="time"/> までに終わった Tick の数。</summary>
+        private double ElapsedTicks(double time) => Math.Floor((time - _origin) * Units.TickRate);
+
+        /// <summary>最後に進めた Tick の終わりの時刻。</summary>
+        private double LastTickTime => _origin + ((double)_ticksDone / Units.TickRate);
+
         private void Begin(double time)
         {
             Run = new RunnerRun(_rules, _nextSeed);
@@ -214,14 +263,16 @@ namespace Game.App
 
         private void Resume(double time)
         {
-            SwitchTo(AppScreen.Playing);
+            SwitchTo(AppScreen.Playing, time);
             _origin = time;
             _ticksDone = 0;
         }
 
-        private void SwitchTo(AppScreen screen)
+        private void SwitchTo(AppScreen screen, double since)
         {
             Screen = screen;
+            ScreenVersion = unchecked(ScreenVersion + 1);
+            _screenSince = since;
             _pending.Clear();
         }
     }

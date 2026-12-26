@@ -207,6 +207,124 @@ namespace Game.Unity.Tests
             Assert.That(R.Meters, Is.LessThan(5));
         }
 
+        /// <summary>実時間で走らせて、必ずぶつかる操縦役でぶつかるまで進める。待つ間は毎フレーム <paramref name="each"/> を呼ぶ。</summary>
+        private IEnumerator RunIntoAWall(Action each = null)
+        {
+            _game.Flow.Pilot = new SeekerPilot();
+            yield return WaitUntil(() =>
+            {
+                each?.Invoke();
+                return _game.Flow.Screen == AppScreen.Result;
+            }, 20);
+            _game.Flow.Pilot = null;
+        }
+
+        [UnityTest]
+        public IEnumerator MashingSpaceIntoACrash_KeepsTheResult_AndALaterSpaceRestartsOnce()
+        {
+            yield return StartGame();
+            var seed = R.Seed;
+            var (down, next, presses) = (false, 0f, 0);
+
+            // 50 ms ごとに Space の押下と解放を切り替え続ける（1 秒に 10 回の連打）。
+            void Mash()
+            {
+                if (Time.realtimeSinceStartup < next) { return; }
+                next = Time.realtimeSinceStartup + .05f;
+                down = !down;
+                if (down) { presses++; }
+                _keyboard.Hold(down ? new[] { Key.Space } : Array.Empty<Key>());
+            }
+
+            yield return RunIntoAWall(Mash);
+            var crashed = R;
+            var before = presses;
+            var stop = Time.realtimeSinceStartup + .15f;
+            while (Time.realtimeSinceStartup < stop)
+            {
+                Mash();
+                yield return null;
+            }
+
+            Assert.That(presses, Is.GreaterThan(before), "ぶつかった後も押している");
+
+            // 待ちの間に押した Space を、待ちが終わるまで押したままにする。
+            _keyboard.Hold();
+            yield return null;
+            _keyboard.Hold(Key.Space);
+            yield return WaitSeconds(.5f);
+            Assert.That(R, Is.SameAs(crashed), "連打でも、押したままでも始め直さない");
+            _keyboard.Hold();
+            yield return WaitSeconds(.2f);
+            Assert.That((_game.Flow.Screen, _game.Flow.PendingCount), Is.EqualTo((AppScreen.Result, 0)));
+
+            yield return _keyboard.Tap(Key.Space);
+            Assert.That((_game.Flow.Screen, R.Seed), Is.EqualTo((AppScreen.Playing, seed + 1)), "押し直せば 1 回だけ始め直す");
+            yield return WaitSeconds(.2f);
+            Assert.That((R.Seed, R.Body.Vertical.Y), Is.EqualTo((seed + 1, 0)), "始めた Space では跳ばない");
+            yield return _keyboard.Tap(Key.Space);
+            yield return WaitUntil(() => R.Body.Vertical.Y > 0);
+        }
+
+        [UnityTest]
+        public IEnumerator DedicatedKeys_ActOnTheResultAtOnce([Values(Key.Enter, Key.R, Key.T)] Key key)
+        {
+            yield return StartGame();
+            var seed = R.Seed;
+            yield return RunIntoAWall();
+            var shown = Time.realtimeSinceStartup;
+            yield return _keyboard.Tap(key);
+            Assert.That(Time.realtimeSinceStartup - shown, Is.LessThan(.25f), "前提：待ちの長さより早く押している");
+            Assert.That((_game.Flow.Screen, R?.Seed), Is.EqualTo(key == Key.T ? (AppScreen.Title, (int?)null) : (AppScreen.Playing, seed + 1)));
+        }
+
+        [UnityTest]
+        public IEnumerator KeyReceivedInTheFrameOfTheCrash_DoesNotSkipTheResult([Values(Key.Enter, Key.R, Key.T, Key.Space)] Key key)
+        {
+            yield return StartGame();
+            var seed = R.Seed;
+            yield return WaitSeconds(.2f);
+
+            // ぶつかる 2 Tick 前で時計を止める。次のキーは、その時刻までの Tick（1 フレーム最大 5）を進めてから当たる。
+            var pilot = new SeekerPilot();
+            _game.Flow.Pilot = pilot;
+            StepTicks(1);
+            for (var i = 0; i < 100_000 && !OverIn(2, pilot); i++) { StepTicks(1); }
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+
+            yield return _keyboard.Tap(key);
+            Assert.That((_game.Flow.Screen, R?.Seed), Is.EqualTo((AppScreen.Result, (int?)seed)), "プレイ中に受け取ったキーは結果に効かない");
+            yield return WaitSeconds(.3f);
+            Assert.That((_game.Flow.Screen, R?.Seed), Is.EqualTo((AppScreen.Result, (int?)seed)));
+
+            yield return _keyboard.Tap(key);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(key == Key.T ? AppScreen.Title : AppScreen.Playing), "結果で押し直せば効く");
+        }
+
+        private bool OverIn(int ticks, IPilot pilot)
+        {
+            var ahead = R.Clone();
+            for (var i = 0; i < ticks && !ahead.IsOver; i++) { ahead.Step(pilot.CommandFor(ahead)); }
+            return ahead.IsOver;
+        }
+
+        [UnityTest]
+        public IEnumerator FocusLossOnTheResult_DropsKeys_AndSpaceWorksAfterTheReturn()
+        {
+            yield return StartGame();
+            var seed = R.Seed;
+            yield return RunIntoAWall();
+            _game.SendMessage("OnApplicationFocus", false);
+            yield return _keyboard.Tap(Key.Space);
+            yield return _keyboard.Tap(Key.Enter);
+            yield return WaitSeconds(.4f);
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return WaitSeconds(.1f);
+            Assert.That((_game.Flow.Screen, R.Seed), Is.EqualTo((AppScreen.Result, seed)), "失っている間のキーは後からも効かない");
+            yield return _keyboard.Tap(Key.Space);
+            Assert.That((_game.Flow.Screen, R.Seed), Is.EqualTo((AppScreen.Playing, seed + 1)));
+        }
+
         [UnityTest]
         public IEnumerator BackToTitle_LooksLikeStartup()
         {
@@ -345,6 +463,27 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
+        public IEnumerator DelayedPauseKey_CannotResumeAfterFocusReturns()
+        {
+            yield return StartGame();
+            foreach (var beforeLoss in new[] { true, false })
+            {
+                // 次の Input System 更新より先に復帰させ、押した時刻のまま復帰後に届ける。
+                if (beforeLoss) { _keyboard.HoldAt(CinderLanesGame.Now, Key.P); }
+                _game.SendMessage("OnApplicationFocus", false);
+                if (!beforeLoss) { _keyboard.HoldAt(CinderLanesGame.Now, Key.P); }
+                _game.SendMessage("OnApplicationFocus", true);
+                yield return null;
+                Assert.That(Keyboard.current.pKey.isPressed, Is.True);
+                Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+                _keyboard.Hold();
+                yield return null;
+                yield return _keyboard.Tap(Key.P);
+                Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ClickThatRestoresFocus_DoesNotQuit_ButNextClickDoes()
         {
             var requests = 0;
@@ -366,6 +505,8 @@ namespace Game.Unity.Tests
         {
             // 生成スクリプトはアセットを上書きしないので、コードの既定値を変えたらアセットも直す（024 の知見）。
             Assert.That(JsonUtility.ToJson(_game.Settings.Rules), Is.EqualTo(JsonUtility.ToJson(new RunConfig())));
+            Assert.That(_game.Settings.ResultGuardTicks, Is.EqualTo(RunnerFlow.DefaultResultGuardTicks));
+            Assert.That(_game.Flow.ResultGuardTicks, Is.EqualTo(_game.Settings.ResultGuardTicks));
             Assert.That(_game.Stage.Mismatch(_game.Settings.Rules), Is.Null);
             yield return null;
         }
