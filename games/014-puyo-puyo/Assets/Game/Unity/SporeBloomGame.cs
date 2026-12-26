@@ -29,6 +29,8 @@ namespace Game.Unity
         // 押した順序が入れ替わらないよう、すべての操作を1本の列で処理する。
         private readonly List<Intent> _intents = new();
         private bool _hasFocus = true;
+        private double _focusedSince;
+        private bool _acceptClick;
         private int _focusRestoredFrame = -10;
         private VisualElement _root;
         private int _version = -1;
@@ -99,10 +101,10 @@ namespace Game.Unity
             BindPlayer("SoftDrop", PlayerAction.SoftDrop, "<Keyboard>/downArrow", "<Keyboard>/s");
             BindPlayer("RotateClockwise", PlayerAction.RotateClockwise, "<Keyboard>/upArrow", "<Keyboard>/x");
             BindPlayer("RotateCounterClockwise", PlayerAction.RotateCounterClockwise, "<Keyboard>/z");
-            Action("Submit", "<Keyboard>/enter", "<Keyboard>/numpadEnter").performed += _ => Request(new Intent(IntentKind.Submit));
-            Action("Pause", "<Keyboard>/escape", "<Keyboard>/p").performed += _ => Request(new Intent(IntentKind.Pause));
-            Action("Restart", "<Keyboard>/r").performed += _ => Request(new Intent(IntentKind.Restart));
-            Action("Title", "<Keyboard>/t").performed += _ => Request(new Intent(IntentKind.Title));
+            Action("Submit", "<Keyboard>/enter", "<Keyboard>/numpadEnter").performed += ctx => RequestKey(ctx, new Intent(IntentKind.Submit));
+            Action("Pause", "<Keyboard>/escape", "<Keyboard>/p").performed += ctx => RequestKey(ctx, new Intent(IntentKind.Pause));
+            Action("Restart", "<Keyboard>/r").performed += ctx => RequestKey(ctx, new Intent(IntentKind.Restart));
+            Action("Title", "<Keyboard>/t").performed += ctx => RequestKey(ctx, new Intent(IntentKind.Title));
 
             _font = Font.CreateDynamicFontFromOSFont("Yu Gothic", 24);
             _hudRenderer.RegisterUIReloadCallback(OnHudReloaded);
@@ -111,6 +113,12 @@ namespace Game.Unity
 
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
+        private void RequestClick(Intent intent)
+        {
+            if (_acceptClick) { Request(intent); }
+            _acceptClick = false;
+        }
+
         private void Request(Intent intent)
         {
             if (AcceptInput()) { _intents.Add(intent); }
@@ -118,9 +126,18 @@ namespace Game.Unity
 
         private void BindPlayer(string name, PlayerAction action, params string[] bindings)
         {
-            var input = Action(name, bindings);
-            input.performed += _ => Request(new Intent(IntentKind.Press, action));
-            input.canceled += _ => Request(new Intent(IntentKind.Release, action));
+            for (var i = 0; i < bindings.Length; i++)
+            {
+                var key = i;
+                var input = Action($"{name}{key}", bindings[i]);
+                input.performed += ctx => RequestKey(ctx, new Intent(IntentKind.Press, action, key));
+                input.canceled += ctx => RequestKey(ctx, new Intent(IntentKind.Release, action, key));
+            }
+        }
+
+        private void RequestKey(InputAction.CallbackContext context, Intent intent)
+        {
+            if (context.time >= _focusedSince) { Request(intent); }
         }
 
         private InputAction Action(string name, params string[] bindings)
@@ -134,8 +151,7 @@ namespace Game.Unity
 
         private void Update()
         {
-            // ウィンドウを選び直すクリックで操作しないよう、フォーカス復帰の直後は入力を捨てる。
-            if (AcceptInput() && Time.frameCount > _focusRestoredFrame + 1)
+            if (AcceptInput())
             {
                 foreach (var intent in _intents) { Apply(intent); }
                 Flow.Advance(Time.deltaTime);
@@ -150,8 +166,8 @@ namespace Game.Unity
         {
             switch (intent.Kind)
             {
-                case IntentKind.Press: Flow.Press(intent.Action); break;
-                case IntentKind.Release: Flow.Release(intent.Action); break;
+                case IntentKind.Press: Flow.Press(intent.Action, intent.Key); break;
+                case IntentKind.Release: Flow.Release(intent.Action, intent.Key); break;
                 case IntentKind.Submit: Flow.Submit(); break;
                 case IntentKind.Pause: Flow.TogglePause(); break;
                 case IntentKind.Restart: Flow.Restart(); break;
@@ -162,11 +178,17 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             Flow.SetFocus(focus);
+            _acceptClick = false;
             _intents.Clear();
-            if (focus) { _focusRestoredFrame = Time.frameCount; }
+            if (focus)
+            {
+                _focusedSince = Time.realtimeSinceStartupAsDouble;
+                _focusRestoredFrame = Time.frameCount;
+            }
         }
 
         private void PlayEvents()
@@ -213,10 +235,15 @@ namespace Game.Unity
             _controlsLabel = root.Q<Label>("controls");
             _controlsLabel.text = Controls;
 
-            _submitButton.clicked += () => Request(new Intent(IntentKind.Submit));
-            _restartButton.clicked += () => Request(new Intent(IntentKind.Restart));
-            _titleButton.clicked += () => Request(new Intent(IntentKind.Title));
-            _quitButton.clicked += () => Request(new Intent(IntentKind.Quit));
+            // clicked は解放時に届く。復帰のために押してから数フレーム待って離す場合も除外する。
+            root.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button == 0) { _acceptClick = AcceptInput() && Time.frameCount > _focusRestoredFrame + 1; }
+            }, TrickleDown.TrickleDown);
+            _submitButton.clicked += () => RequestClick(new Intent(IntentKind.Submit));
+            _restartButton.clicked += () => RequestClick(new Intent(IntentKind.Restart));
+            _titleButton.clicked += () => RequestClick(new Intent(IntentKind.Title));
+            _quitButton.clicked += () => RequestClick(new Intent(IntentKind.Quit));
             root.Query<Button>().ForEach(button => button.focusable = false);
             _shownHud = null;
             RenderHud();
@@ -323,13 +350,16 @@ namespace Game.Unity
 
         private readonly struct Intent
         {
-            public Intent(IntentKind kind, PlayerAction action = default)
+            public Intent(IntentKind kind, PlayerAction action = default, int key = 0)
             {
                 Kind = kind;
                 Action = action;
+                Key = key;
             }
 
             public IntentKind Kind { get; }
+            public int Key { get; }
+
             public PlayerAction Action { get; }
         }
     }

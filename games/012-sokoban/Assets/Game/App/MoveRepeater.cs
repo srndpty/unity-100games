@@ -39,7 +39,12 @@ namespace Game.App
         }
 
         /// <summary>押している方向を忘れる。キーを押し直すまでリピートしない。</summary>
-        public void Clear() => _held.Clear();
+        public void Clear()
+        {
+            _held.Clear();
+            _remaining = 0;
+            _skipNextTick = false;
+        }
 
         /// <summary>
         /// 時間を進め、リピートする方向を返す。処理落ちしても1回の呼び出しで1手までとする。
