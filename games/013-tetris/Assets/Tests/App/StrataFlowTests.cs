@@ -500,5 +500,82 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new StrataFlow(new StrataConfig(), RepeatDelay, 0, Seed));
             Assert.Throws<ArgumentOutOfRangeException>(() => new StrataFlow(new StrataConfig { SoftDropTicks = 0 }, RepeatDelay, RepeatInterval, Seed));
         }
+
+        [Test]
+        public void AlternateKeepsRepeatClock([Values(false, true)] bool releaseFirst)
+        {
+            var flow = Started();
+            var x = ActiveOf(flow).X;
+            flow.Press(PlayerAction.Right);
+            Steps(flow, RepeatDelay - 1);
+            flow.Press(PlayerAction.Right, 1);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 1));
+            flow.Release(PlayerAction.Right, releaseFirst ? 0 : 1);
+            Steps(flow, 1);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 2));
+            Steps(flow, RepeatInterval);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 3));
+            flow.Release(PlayerAction.Right, releaseFirst ? 1 : 0);
+            Steps(flow, RepeatInterval);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 3));
+        }
+
+        [Test]
+        public void AlternateDoesNotStealPriority()
+        {
+            var flow = Started();
+            var x = ActiveOf(flow).X;
+            flow.Press(PlayerAction.Left);
+            flow.Press(PlayerAction.Right);
+            flow.Press(PlayerAction.Left, 1);
+            flow.Release(PlayerAction.Left);
+            Steps(flow, RepeatDelay);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 1));
+            flow.Release(PlayerAction.Right);
+            Steps(flow, RepeatDelay - 1);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 1));
+            Steps(flow, 1);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x));
+        }
+
+        [Test]
+        public void PausedAliases([Values(false, true)] bool pressDuringPause)
+        {
+            var flow = Started();
+            flow.Press(PlayerAction.Left);
+            var x = ActiveOf(flow).X;
+            flow.TogglePause();
+            if (pressDuringPause) { flow.Press(PlayerAction.Left, 1); }
+            flow.Submit();
+            flow.Press(PlayerAction.Left);
+            flow.Press(PlayerAction.Left, 1);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(pressDuringPause ? x : x - 1));
+            flow.Release(PlayerAction.Left);
+            if (pressDuringPause) { flow.Press(PlayerAction.Left); }
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x - 1));
+        }
+
+        [Test]
+        public void SoftDropAndShiftSurviveOnlyTheirOwnReleases()
+        {
+            var flow = Started();
+            var y = ActiveOf(flow).Y;
+            flow.Press(PlayerAction.SoftDrop);
+            flow.Press(PlayerAction.SoftDrop, 1);
+            flow.Release(PlayerAction.SoftDrop);
+            Steps(flow, 4);
+            Assert.That(ActiveOf(flow).Y, Is.EqualTo(y - 2));
+            flow.Release(PlayerAction.SoftDrop, 1);
+            flow.Press(PlayerAction.Right);
+            flow.Press(PlayerAction.Hold);
+            flow.Release(PlayerAction.Hold);
+            flow.Press(PlayerAction.RotateClockwise);
+            flow.Release(PlayerAction.RotateClockwise);
+            flow.Press(PlayerAction.HardDrop);
+            flow.Release(PlayerAction.HardDrop);
+            var x = ActiveOf(flow).X;
+            Steps(flow, RepeatDelay);
+            Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 1));
+        }
     }
 }

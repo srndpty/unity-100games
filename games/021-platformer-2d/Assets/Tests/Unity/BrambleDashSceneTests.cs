@@ -480,5 +480,166 @@ namespace Game.Unity.Tests
                 button.SendEvent(up);
             }
         }
+
+        private static IEnumerator WaitForInput(double seconds)
+        {
+            var end = Time.realtimeSinceStartupAsDouble + seconds;
+            while (Time.realtimeSinceStartupAsDouble < end) { yield return null; }
+        }
+
+        [UnityTest]
+        public IEnumerator AlternateAfterPause([Values(false, true)] bool releaseFirst)
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            _keyboard.Hold(Key.RightArrow);
+            yield return null;
+            _keyboard.Hold(Key.RightArrow, Key.Escape);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            _keyboard.Hold(Key.RightArrow);
+            yield return null;
+            _keyboard.Hold(Key.RightArrow, Key.Escape);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+            _keyboard.Hold(Key.RightArrow);
+            yield return WaitForInput(.4);
+            if (releaseFirst) { _keyboard.Hold(); }
+            yield return null;
+            var start = Run.Player.Body.X;
+            if (releaseFirst) { _keyboard.Hold(Key.D); }
+            else { _keyboard.Hold(Key.RightArrow, Key.D); }
+            yield return WaitForInput(.4);
+            Assert.That(Run.Player.Body.X, Is.GreaterThan(start));
+        }
+
+        [UnityTest]
+        public IEnumerator PhysicalCallbacks()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            const string arrow = "Right0";
+            const string d = "Right1";
+            var actual = new System.Collections.Generic.List<(string, InputActionChange)>();
+            void Trace(object source, InputActionChange change)
+            {
+                if (source is InputAction a && a.name.StartsWith("Right", System.StringComparison.Ordinal) &&
+                    change is InputActionChange.ActionStarted or InputActionChange.ActionPerformed or InputActionChange.ActionCanceled)
+                {
+                    actual.Add((a.name, change));
+                }
+            }
+
+            var previous = System.Array.Empty<Key>();
+            IEnumerator Hold(params Key[] keys)
+            {
+                _keyboard.Hold(keys);
+                yield return null;
+                var expected = new System.Collections.Generic.List<(string, InputActionChange)>();
+                foreach (var (key, name) in new[] { (Key.RightArrow, arrow), (Key.D, d) })
+                {
+                    var wasDown = System.Array.IndexOf(previous, key) >= 0;
+                    var down = System.Array.IndexOf(keys, key) >= 0;
+                    if (down == wasDown) { continue; }
+                    if (down)
+                    {
+                        expected.Add((name, InputActionChange.ActionStarted));
+                        expected.Add((name, InputActionChange.ActionPerformed));
+                    }
+                    else { expected.Add((name, InputActionChange.ActionCanceled)); }
+                }
+
+                Assert.That(actual, Is.EqualTo(expected));
+                actual.Clear();
+                previous = keys;
+            }
+
+            InputSystem.onActionChange += Trace;
+            try
+            {
+                // 先押しと後押しを順に解放し、次は停止中に追加。最後はリセットで両方を離す。
+                foreach (var keys in new[]
+                {
+                    new[] { Key.RightArrow }, new[] { Key.RightArrow, Key.D }, new[] { Key.D }, System.Array.Empty<Key>(),
+                    new[] { Key.RightArrow }, new[] { Key.RightArrow, Key.D }, new[] { Key.RightArrow }, System.Array.Empty<Key>(),
+                    new[] { Key.RightArrow }, new[] { Key.RightArrow, Key.Escape }, new[] { Key.RightArrow, Key.D },
+                    new[] { Key.RightArrow, Key.D, Key.Escape }, new[] { Key.D }, System.Array.Empty<Key>(),
+                })
+                {
+                    yield return Hold(keys);
+                }
+
+                yield return Hold(Key.RightArrow);
+                _game.SendMessage("OnApplicationFocus", false);
+                yield return Hold(Key.RightArrow, Key.D);
+                InputSystem.ResetDevice(Keyboard.current);
+                // リセットで同時に離れた 2 キーの通知順は問わない。
+                Assert.That(actual, Is.EquivalentTo(new[]
+                {
+                    (arrow, InputActionChange.ActionCanceled), (d, InputActionChange.ActionCanceled),
+                }));
+                actual.Clear();
+                previous = System.Array.Empty<Key>();
+                _game.SendMessage("OnApplicationFocus", true);
+                yield return Hold(Key.D);
+                yield return Hold();
+                Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            }
+            finally { InputSystem.onActionChange -= Trace; }
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyFreshKeysAfterFocus()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            var before = Time.realtimeSinceStartupAsDouble;
+            _game.SendMessage("OnApplicationFocus", false);
+            var during = Time.realtimeSinceStartupAsDouble;
+            _game.SendMessage("OnApplicationFocus", true);
+            _keyboard.HoldAt(before, Key.Escape);
+            yield return null;
+            _keyboard.HoldAt(during, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var start = Run.Player.Body.X;
+            _keyboard.Hold(Key.D);
+            yield return WaitForInput(.1);
+            Assert.That(Run.Player.Body.X, Is.GreaterThan(start));
+        }
+
+        [UnityTest]
+        public IEnumerator DuplicateFocusKeepsQueuedEdge([Values(false, true)] bool release)
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            if (release)
+            {
+                _keyboard.Hold(Key.D);
+                yield return null;
+            }
+
+            var notified = false;
+            void AfterInput()
+            {
+                if (notified || Keyboard.current.dKey.isPressed == release) { return; }
+                notified = true;
+                _game.SendMessage("OnApplicationFocus", true);
+            }
+
+            // InputAction が列に積んだ後、ゲームの Update より前に同じ通知を送る。
+            InputSystem.onAfterUpdate += AfterInput;
+            try
+            {
+                if (release) { _keyboard.Hold(); }
+                else { _keyboard.Hold(Key.D); }
+                yield return null;
+            }
+            finally { InputSystem.onAfterUpdate -= AfterInput; }
+
+            Assert.That(notified, Is.True);
+            for (var i = 0; i < 10; i++) { _game.Flow.StepTick(); }
+            Assert.That(Run.Player.VelocityX > 0, Is.EqualTo(!release));
+        }
     }
 }

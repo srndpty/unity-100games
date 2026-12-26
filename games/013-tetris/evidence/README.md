@@ -16,7 +16,7 @@
 | 証跡 | JPEG品質85、9枚 |
 | 撮影再現 | 同一ビルドを2回撮影し、画像世代e8f32410a1a454e5が一致 |
 
-Build GUID：`2781593283774be9908a415253fc3fd7`。シード：1。公開ポインタは[current.json](current.json)、実行記録は[manifest.json](runs/20261119T010707Z-2da7df90/manifest.json)。
+Build GUID：`e0eb494a0765456889129ba90992e307`。シード：1。公開ポインタは[current.json](current.json)、実行記録は末尾のリンク。
 
 同じシードと入力列の最終盤面は、固定のハッシュ値と照合するテストが dotnet（.NET）と Unity EditMode（Mono）の両方で通っている。
 
@@ -69,3 +69,7 @@ Unityのビルドログにライセンスクライアントの検証メッセー
 ## 人間の確認
 
 2026-11-19に完了承認を受領。
+
+## B-5.4a の再検証
+
+Unity EditMode 172 件、PlayMode 46 件成功（共通分を含む）。Windows ビルド `e0eb494a0765456889129ba90992e307` を `20261226T072006Z-0fc20ffd` と [`20261226T072012Z-7543dfeb`](runs/20261226T072012Z-7543dfeb/manifest.json) の 2 回撮影した。画像世代は `e8f32410a1a454e5`。全 9 枚の SHA-256 は 2 回とも起点の公開画像と一致した。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)

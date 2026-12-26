@@ -25,6 +25,7 @@ namespace Game.Unity
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private bool _hasFocus = true;
+        private double _focusedSince;
         private int _focusRestoredFrame = -2;
         private VisualElement _root;
         private int _version = -1;
@@ -100,14 +101,18 @@ namespace Game.Unity
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
         private void Bind(IntentKind kind, params string[] bindings) =>
-            NewAction(kind.ToString(), bindings).performed += _ => Queue(Intent.Of(kind), false);
+            NewAction(kind.ToString(), bindings).performed += context => QueueKey(context, Intent.Of(kind));
 
         // 押している間だけ効くキー。押した・離したの両方を列に入れる。
         private void Hold(Control control, params string[] bindings)
         {
-            var action = NewAction(control.ToString(), bindings);
-            action.started += _ => Queue(Intent.Down(control), false);
-            action.canceled += _ => Queue(Intent.Up(control), false);
+            for (var i = 0; i < bindings.Length; i++)
+            {
+                var key = i;
+                var action = NewAction($"{control}{key}", bindings[i]);
+                action.started += context => QueueKey(context, Intent.Down(control, key));
+                action.canceled += context => QueueKey(context, Intent.Up(control, key));
+            }
         }
 
         private InputAction NewAction(string name, params string[] bindings)
@@ -117,6 +122,11 @@ namespace Game.Unity
             action.Enable();
             _actions.Add(action);
             return action;
+        }
+
+        private void QueueKey(InputAction.CallbackContext context, Intent intent)
+        {
+            if (context.time >= _focusedSince) { Queue(intent, false); }
         }
 
         private void Queue(Intent intent, bool pointer)
@@ -153,11 +163,16 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             Flow.SetFocus(focus);
             _intents.Clear();
-            if (focus) { _focusRestoredFrame = Time.frameCount; }
+            if (focus)
+            {
+                _focusedSince = Time.realtimeSinceStartupAsDouble;
+                _focusRestoredFrame = Time.frameCount;
+            }
         }
 
         private void PlayEvents()

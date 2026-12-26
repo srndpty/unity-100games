@@ -17,6 +17,8 @@ namespace Game.App.Tests
 
         private static readonly string[] _flat = { "......G", "S......", "#######" };
 
+        private static readonly string[] _landing = { ".......", ".......", ".......", ".......", "......G", "S......", "#######" };
+
         private static Level Short() => Level.Parse("short", _short);
 
         private static Level Pit() => Level.Parse("pit", _pit);
@@ -292,6 +294,127 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentException>(() => Intent.Of(IntentKind.ControlDown));
             Assert.Throws<ArgumentOutOfRangeException>(() => Intent.Of((IntentKind)99));
             Assert.Throws<ArgumentOutOfRangeException>(() => Intent.Down((Control)99));
+        }
+
+        [Test]
+        public void AlternateInAirPreservesJumpAndDirection([Values(false, true)] bool releaseFirst)
+        {
+            var flow = Playing(Level.Parse("flat", _flat));
+            var reference = Playing(Level.Parse("flat", _flat));
+            flow.StepTick();
+            reference.StepTick();
+            foreach (var control in new[] { Control.Right, Control.Jump, Control.Run })
+            {
+                reference.Apply(Intent.Down(control));
+                flow.Apply(Intent.Down(control));
+            }
+
+            for (var tick = 0; tick < 20; tick++)
+            {
+                foreach (var control in new[] { Control.Right, Control.Jump, Control.Run })
+                {
+                    if (tick == 2) { flow.Apply(Intent.Down(control, 1)); }
+                    if (tick == 4) { flow.Apply(Intent.Up(control, releaseFirst ? 0 : 1)); }
+                    if (tick == 9)
+                    {
+                        flow.Apply(Intent.Up(control, releaseFirst ? 1 : 0));
+                        reference.Apply(Intent.Up(control));
+                    }
+                }
+
+                flow.StepTick();
+                reference.StepTick();
+                Assert.That(flow.Campaign!.Run.Hash(), Is.EqualTo(reference.Campaign!.Run.Hash()));
+            }
+        }
+
+        [Test]
+        public void AlternateCannotStealDirectionOrResumeOldKeys([Values(false, true)] bool paused)
+        {
+            var flow = Playing();
+            flow.Apply(Intent.Down(Control.Left));
+            flow.Apply(Intent.Down(Control.Right));
+            flow.Apply(Intent.Down(Control.Left, 1));
+            flow.StepTick();
+            var player = flow.Campaign!.Run.Player;
+            Assert.That(player.VelocityX, Is.GreaterThan(0));
+            var speed = player.VelocityX;
+            flow.Apply(Intent.Of(IntentKind.TogglePause));
+            if (paused) { flow.Apply(Intent.Down(Control.Right, 1)); }
+            flow.StepTick();
+            Assert.That(player.VelocityX, Is.EqualTo(speed));
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            flow.Apply(Intent.Down(Control.Right));
+            flow.Apply(Intent.Down(Control.Right, 1));
+            flow.Apply(Intent.Up(Control.Right));
+            flow.StepTick();
+            if (paused)
+            {
+                Assert.That(player.VelocityX, Is.LessThan(speed));
+                flow.Apply(Intent.Down(Control.Right));
+                flow.StepTick();
+            }
+
+            Assert.That(player.VelocityX, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void AlternateSurvivesMissAndInterlude()
+        {
+            var flow = Playing(Pit());
+            flow.Apply(Intent.Down(Control.Right));
+            flow.Apply(Intent.Down(Control.Right, 1));
+            StepWhile(flow, AppScreen.Playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Interlude));
+            flow.Apply(Intent.Up(Control.Right));
+            StepWhile(flow, AppScreen.Interlude);
+            flow.StepTick();
+            Assert.That(flow.Campaign!.Run.Player.VelocityX, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void LandingNeedsANewJumpEdge()
+        {
+            var flow = Playing(Level.Parse("landing", _landing));
+            flow.StepTick();
+            var player = flow.Campaign!.Run.Player;
+            flow.Apply(Intent.Down(Control.Jump));
+            flow.StepTick();
+            flow.Apply(Intent.Up(Control.Jump));
+            for (var i = 0; i < 120 && player.VelocityY >= 0; i++) { flow.StepTick(); }
+            Assert.That(player.Grounded, Is.False);
+            flow.Apply(Intent.Down(Control.Jump, 2));
+            for (var i = 0; i < 120 && !player.Grounded; i++) { flow.StepTick(); }
+            Assert.That(player.Grounded, Is.True);
+            flow.Apply(Intent.Down(Control.Jump, 3));
+            flow.Apply(Intent.Up(Control.Jump, 2));
+            flow.StepTick();
+            Assert.That(player.Grounded, Is.True);
+            flow.Apply(Intent.Up(Control.Jump, 3));
+            flow.StepTick();
+            flow.Apply(Intent.Down(Control.Jump, 1));
+            flow.StepTick();
+            Assert.That(player.VelocityY, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void SplitFramesKeepSameOrderedEdges([Values(1, 2, 3, 4)] int count)
+        {
+            var flow = Playing();
+            var expected = Playing();
+            foreach (var f in new[] { flow, expected })
+            {
+                f.Apply(Intent.Down(Control.Left));
+                f.Apply(Intent.Down(Control.Right));
+                f.Apply(Intent.Down(Control.Right, 1));
+                f.Apply(Intent.Up(Control.Right));
+                f.Apply(Intent.Down(Control.Jump));
+                f.Apply(Intent.Up(Control.Jump));
+            }
+
+            for (var i = 0; i < count; i++) { flow.Advance(4.1 / 60 / count); }
+            for (var i = 0; i < 4; i++) { expected.StepTick(); }
+            Assert.That(flow.Campaign!.Run.Hash(), Is.EqualTo(expected.Campaign!.Run.Hash()));
         }
     }
 }
