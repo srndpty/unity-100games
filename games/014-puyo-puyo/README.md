@@ -76,6 +76,9 @@ Falling → (確定) → Settling → 判定 ─あり→ Popping → Settling �
 - **解決のロジックと演出を分ける。** 連結探索・重力・消去は時間を持たない純粋関数で、`PlayerField` は待ち時間を数えて節目で呼ぶだけにした。描画は `PlayerField` の状態を読むだけで、Core へ書き戻さない。
 - **演出時間で結果が変わらない。** 演出0 Tick と既定値で解決した結果の一致、段階的な解決と一括の解決の一致をテストしている。
 - **攻撃は両者の Tick の後に届ける。** 同じ Tick の攻撃が処理の順序に左右されない。
+- **物理キーの押し替えを区別する。** 左右・ソフトドロップ・左右の回転はキー別の Button から [ActionBindings](../../packages/com.games100.input/README.md) に渡す。初回だけ動作し、最後の有効キーを離すまで続く。同じ方向の追加で動いたり、リピートを数え直したりしない。回転は 1 回ずつ。停止・再開などで有効保持を消した後は別キーを押せば効く。
+- **左右は後押し優先。** 待ちを設定したフレームを除き 10 Tick 後から 2 Tick ごと。反対側を離して戻るときは開始待ちから。1 フレーム最大 5 Tick。固定をまたいで左右の保持と時計は続き、ソフトドロップは固定で切れる。
+- **フォーカス喪失で一時停止し、物理押下と入力列も消す。** 復帰後は手動再開。復帰前のキー通知は時刻で除外し、復帰フレームと次のフレームに押したボタンは後で離しても無効にする。新しいキーはすぐに受け付ける。
 - **CPU はプレイヤーと同じ操作だけを使う。** 盤面を直接書き換えず、`GameCommand` を一定の間隔で発行する。
 - **Core は整数だけで動かす。** 同じシードと入力列の最終盤面を固定のハッシュ値で照合し、Mono と .NET の一致を確かめている。
 - **物理エンジンは使わない。** 落下と衝突はすべて Core のマス目で判定する。
@@ -95,9 +98,9 @@ unity run games/014-puyo-puyo -- -executeMethod Game.Unity.Editor.SporeBloomScen
 | 種類 | 場所 | 件数 | 実行方法 |
 |---|---|---:|---|
 | Core | `Assets/Tests/Core/` | 87 | `dev test` |
-| App | `Assets/Tests/App/` | 47 | `dev test` |
-| EditMode（Core/App を Mono で実行） | 同上 | 134 | `dev test 014 -Unity` |
-| PlayMode（実シーン21、共通証跡16） | `Assets/Tests/Unity/` | 37 | `dev test 014 -Unity -Mode PlayMode` |
+| App | `Assets/Tests/App/` | 63 | `dev test 014` |
+| EditMode（共通 48 件を含む） | Core・App・共通パッケージ | 198 | `dev test 014 -Unity` |
+| PlayMode（実シーン 31、共通 21） | `Assets/Tests/Unity/` ほか | 52 | `dev test 014 -Unity -Mode PlayMode` |
 
 結果と画面証跡は [evidence/README.md](evidence/README.md) に記録している。
 

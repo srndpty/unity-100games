@@ -23,9 +23,9 @@ namespace Game.Unity
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
 
-        // 移動と取り消しの順序が入れ替わらないよう、すべての操作を押した順に1本の列で処理する。
-        private readonly List<Intent> _intents = new();
         private bool _hasFocus = true;
+        private double _focusedSince;
+        private int? _pressedVersion;
         private int _focusRestoredFrame = -10;
         private SokobanGame _shownGame;
         private int _shownRevision;
@@ -58,18 +58,6 @@ namespace Game.Unity
         private AudioClip _cursorSound;
         private AudioClip _clearSound;
 
-        private enum IntentKind
-        {
-            Press,
-            Release,
-            Undo,
-            Restart,
-            Submit,
-            Back,
-            Select,
-            Quit,
-        }
-
         public HarborFlow Flow { get; private set; }
         public HarborShiftSettings Settings => _settings;
         public HarborShiftView View => _view;
@@ -98,10 +86,10 @@ namespace Game.Unity
             DirectionAction("Down", Direction.Down, "<Keyboard>/downArrow", "<Keyboard>/s");
             DirectionAction("Left", Direction.Left, "<Keyboard>/leftArrow", "<Keyboard>/a");
             DirectionAction("Right", Direction.Right, "<Keyboard>/rightArrow", "<Keyboard>/d");
-            Action("Undo", "<Keyboard>/z", "<Keyboard>/backspace").performed += _ => Request(new Intent(IntentKind.Undo));
-            Action("Restart", "<Keyboard>/r").performed += _ => Request(new Intent(IntentKind.Restart));
-            Action("Submit", "<Keyboard>/enter", "<Keyboard>/numpadEnter").performed += _ => Request(new Intent(IntentKind.Submit));
-            Action("Back", "<Keyboard>/escape").performed += _ => Request(new Intent(IntentKind.Back));
+            Action("Undo", "<Keyboard>/z", "<Keyboard>/backspace").performed += ctx => RequestKey(ctx, IntentKind.Undo);
+            Action("Restart", "<Keyboard>/r").performed += ctx => RequestKey(ctx, IntentKind.Restart);
+            Action("Submit", "<Keyboard>/enter", "<Keyboard>/numpadEnter").performed += ctx => RequestKey(ctx, IntentKind.Submit);
+            Action("Back", "<Keyboard>/escape").performed += ctx => RequestKey(ctx, IntentKind.Back);
 
             _font = Font.CreateDynamicFontFromOSFont("Yu Gothic", 24);
             _hudRenderer.RegisterUIReloadCallback(OnHudReloaded);
@@ -110,16 +98,26 @@ namespace Game.Unity
 
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
-        private void Request(Intent intent)
+        private void RequestClick(IntentKind kind, int level = 0)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput() && _pressedVersion == Flow.ScreenVersion) { Flow.Enqueue(kind, level: level); }
+            _pressedVersion = null;
         }
 
         private void DirectionAction(string name, Direction direction, params string[] bindings)
         {
-            var action = Action(name, bindings);
-            action.performed += _ => Request(new Intent(IntentKind.Press, direction));
-            action.canceled += _ => Request(new Intent(IntentKind.Release, direction));
+            for (var i = 0; i < bindings.Length; i++)
+            {
+                var key = i;
+                var input = Action($"{name}{key}", bindings[i]);
+                input.performed += ctx => RequestKey(ctx, IntentKind.Press, direction, key);
+                input.canceled += ctx => RequestKey(ctx, IntentKind.Release, direction, key);
+            }
+        }
+
+        private void RequestKey(InputAction.CallbackContext context, IntentKind kind, Direction direction = default, int key = 0)
+        {
+            if (AcceptInput() && context.time >= _focusedSince) { Flow.Enqueue(kind, direction, key); }
         }
 
         private InputAction Action(string name, params string[] bindings)
@@ -133,14 +131,7 @@ namespace Game.Unity
 
         private void Update()
         {
-            // ウィンドウを選び直すクリックで操作しないよう、フォーカス復帰の直後は入力を捨てる。
-            if (AcceptInput() && Time.frameCount > _focusRestoredFrame + 1)
-            {
-                foreach (var intent in _intents) { Apply(intent); }
-                Flow.Tick(Time.deltaTime);
-            }
-
-            _intents.Clear();
+            if (AcceptInput()) { Flow.Tick(Time.deltaTime); }
             PlayEvents();
             FrameCamera();
             SyncView();
@@ -149,33 +140,24 @@ namespace Game.Unity
             RenderHud();
         }
 
-        private void Apply(Intent intent)
-        {
-            switch (intent.Kind)
-            {
-                case IntentKind.Press: Flow.PressDirection(intent.Direction); break;
-                case IntentKind.Release: Flow.ReleaseDirection(intent.Direction); break;
-                case IntentKind.Undo: Flow.Undo(); break;
-                case IntentKind.Restart: Flow.Restart(); break;
-                case IntentKind.Submit: Flow.Submit(); break;
-                case IntentKind.Back: Flow.Back(); break;
-                case IntentKind.Select: Flow.SelectLevel(intent.Level); break;
-                case IntentKind.Quit: QuitHandler(); break;
-            }
-        }
-
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             Flow.SetFocus(focus);
-            _intents.Clear();
-            if (focus) { _focusRestoredFrame = Time.frameCount; }
+            _pressedVersion = null;
+            if (focus)
+            {
+                _focusedSince = Time.realtimeSinceStartupAsDouble;
+                _focusRestoredFrame = Time.frameCount;
+            }
         }
 
         private void PlayEvents()
         {
             var events = Flow.TakeEvents();
+            if ((events & FlowEvents.QuitRequested) != 0) { QuitHandler(); }
             if ((events & FlowEvents.Cleared) != 0) { _audio.PlayOneShot(_clearSound); }
             else if ((events & FlowEvents.BoxPlaced) != 0) { _audio.PlayOneShot(_placeSound); }
             else if ((events & FlowEvents.Pushed) != 0) { _audio.PlayOneShot(_pushSound); }
@@ -252,17 +234,22 @@ namespace Game.Unity
             _backButton = root.Q<Button>("back");
             _quitButton = root.Q<Button>("quit");
 
-            _submitButton.clicked += () => Request(new Intent(IntentKind.Submit));
-            _undoButton.clicked += () => Request(new Intent(IntentKind.Undo));
-            _restartButton.clicked += () => Request(new Intent(IntentKind.Restart));
-            _backButton.clicked += () => Request(new Intent(IntentKind.Back));
-            _quitButton.clicked += () => Request(new Intent(IntentKind.Quit));
+            // clicked は解放時に届く。復帰のために押してから数フレーム待って離す場合も除外する。
+            root.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button == 0) { _pressedVersion = AcceptInput() && Time.frameCount > _focusRestoredFrame + 1 ? Flow.ScreenVersion : null; }
+            }, TrickleDown.TrickleDown);
+            _submitButton.clicked += () => RequestClick(IntentKind.Submit);
+            _undoButton.clicked += () => RequestClick(IntentKind.Undo);
+            _restartButton.clicked += () => RequestClick(IntentKind.Restart);
+            _backButton.clicked += () => RequestClick(IntentKind.Back);
+            _quitButton.clicked += () => RequestClick(IntentKind.Quit);
             _levelButtons = new Button[Flow.LevelCount];
             for (var i = 0; i < _levelButtons.Length; i++)
             {
                 var level = i;
                 _levelButtons[i] = root.Q<Button>("level-" + level);
-                _levelButtons[i].clicked += () => Request(new Intent(IntentKind.Select, level));
+                _levelButtons[i].clicked += () => RequestClick(IntentKind.Select, level);
             }
 
             root.Query<Button>().ForEach(button => button.focusable = false);
@@ -367,25 +354,6 @@ namespace Game.Unity
             if (_hudRenderer != null) { _hudRenderer.UnregisterUIReloadCallback(OnHudReloaded); }
             Destroy(_font);
             foreach (var clip in _clips) { Destroy(clip); }
-        }
-
-        private readonly struct Intent
-        {
-            public Intent(IntentKind kind, Direction direction = default, int level = 0)
-            {
-                Kind = kind;
-                Direction = direction;
-                Level = level;
-            }
-
-            public Intent(IntentKind kind, int level)
-                : this(kind, default, level)
-            {
-            }
-
-            public IntentKind Kind { get; }
-            public Direction Direction { get; }
-            public int Level { get; }
         }
     }
 }

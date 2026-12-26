@@ -58,6 +58,8 @@ namespace Game.Unity
             await Shoot(capture, "08-garbage");
 
             Flow.TogglePause();
+            _game.Render();
+            await Awaitable.NextFrameAsync();
             Flow.MatchFactory = seed => DemoMatches.CpuAboutToLose(Rules, seed);
             Flow.Restart();
             Flow.Match.Cpu.Apply(GameCommand.SoftDropOn);
