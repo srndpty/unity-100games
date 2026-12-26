@@ -20,6 +20,8 @@ namespace Game.Unity.Tests
         private const int MaxPieces = 400;
 
         private TestKeyboard _keyboard;
+        private System.Action _afterUpdate;
+        private System.Action<object, InputActionChange> _trace;
         private StrataDropGame _game;
 
         [UnitySetUp]
@@ -36,8 +38,28 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator Unload()
         {
-            _keyboard.Dispose();
+            // コルーチン中断時は using や finally が完了しない場合もある。
+            using (_keyboard)
+            {
+                try { StopAfterUpdate(); }
+                finally { StopTrace(); }
+            }
+
             yield return null;
+        }
+
+        private void StopAfterUpdate()
+        {
+            if (_afterUpdate == null) { return; }
+            InputSystem.onAfterUpdate -= _afterUpdate;
+            _afterUpdate = null;
+        }
+
+        private void StopTrace()
+        {
+            if (_trace == null) { return; }
+            InputSystem.onActionChange -= _trace;
+            _trace = null;
         }
 
         private StrataFlow Flow => _game.Flow;
@@ -78,22 +100,6 @@ namespace Game.Unity.Tests
         }
 
         private void SetFocus(bool focus) => _game.SendMessage("OnApplicationFocus", focus);
-
-        private static void SendClick(Button button)
-        {
-            var point = button.worldBound.center;
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = point, button = 0 }))
-            {
-                down.target = button;
-                button.SendEvent(down);
-            }
-
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = point, button = 0 }))
-            {
-                up.target = button;
-                button.SendEvent(up);
-            }
-        }
 
         private void AssertViewMatchesGame()
         {
@@ -350,12 +356,12 @@ namespace Game.Unity.Tests
             SetFocus(false);
             yield return null;
             SetFocus(true);
-            SendClick(quit);
+            PointerEvents.Click(quit);
             yield return null;
             yield return null;
             Assert.That(quits, Is.EqualTo(0));
 
-            SendClick(quit);
+            PointerEvents.Click(quit);
             yield return null;
             yield return null;
             Assert.That(quits, Is.EqualTo(1));
@@ -378,7 +384,7 @@ namespace Game.Unity.Tests
         {
             yield return null;
             yield return null;
-            SendClick(_game.HudRoot.Q<Button>("submit"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("submit"));
             yield return null;
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
@@ -387,7 +393,7 @@ namespace Game.Unity.Tests
             yield return null;
             yield return null;
             yield return null;
-            SendClick(_game.HudRoot.Q<Button>("title"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("title"));
             yield return null;
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Title));
@@ -477,7 +483,8 @@ namespace Game.Unity.Tests
                 previous = keys;
             }
 
-            InputSystem.onActionChange += Trace;
+            _trace = Trace;
+            InputSystem.onActionChange += _trace;
             try
             {
                 // 先押しと後押しを順に解放し、次は停止中に追加。最後はリセットで両方を離す。
@@ -508,7 +515,7 @@ namespace Game.Unity.Tests
                 yield return Hold();
                 Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
             }
-            finally { InputSystem.onActionChange -= Trace; }
+            finally { StopTrace(); }
         }
 
         [UnityTest]
@@ -554,14 +561,15 @@ namespace Game.Unity.Tests
             }
 
             // InputAction が列に積んだ後、ゲームの Update より前に同じ通知を送る。
-            InputSystem.onAfterUpdate += AfterInput;
+            _afterUpdate = AfterInput;
+            InputSystem.onAfterUpdate += _afterUpdate;
             try
             {
                 if (release) { _keyboard.Hold(); }
                 else { _keyboard.Hold(Key.D); }
                 yield return null;
             }
-            finally { InputSystem.onAfterUpdate -= AfterInput; }
+            finally { StopAfterUpdate(); }
 
             Assert.That(notified, Is.True);
             if (release)

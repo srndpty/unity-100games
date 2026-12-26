@@ -19,6 +19,8 @@ namespace Game.Unity.Tests
         private const int TickLimit = 60 * 60 * 10;
 
         private TestKeyboard _keyboard;
+        private System.Action _afterUpdate;
+        private System.Action<object, InputActionChange> _trace;
         private Mouse _mouse;
         private BrambleDashGame _game;
 
@@ -37,10 +39,36 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator Unload()
         {
-            Time.timeScale = 1;
-            InputSystem.RemoveDevice(_mouse);
-            _keyboard.Dispose();
+            // コルーチン中断時は using や finally が完了しない場合もある。
+            using (_keyboard)
+            {
+                try { Time.timeScale = 1; }
+                finally
+                {
+                    try { StopAfterUpdate(); }
+                    finally
+                    {
+                        try { StopTrace(); }
+                        finally { if (_mouse != null && _mouse.added) { InputSystem.RemoveDevice(_mouse); } }
+                    }
+                }
+            }
+
             yield return null;
+        }
+
+        private void StopAfterUpdate()
+        {
+            if (_afterUpdate == null) { return; }
+            InputSystem.onAfterUpdate -= _afterUpdate;
+            _afterUpdate = null;
+        }
+
+        private void StopTrace()
+        {
+            if (_trace == null) { return; }
+            InputSystem.onActionChange -= _trace;
+            _trace = null;
         }
 
         private Campaign Campaign => _game.Flow.Campaign;
@@ -464,22 +492,7 @@ namespace Game.Unity.Tests
         }
 
         // ボタンへポインタの押下と離しを送る（ClickEvent では Button.clicked が呼ばれない）。
-        private void SendButtonClick(string name)
-        {
-            var button = _game.HudRoot.Q<Button>(name);
-            var panelPoint = button.worldBound.center;
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = panelPoint, button = 0 }))
-            {
-                down.target = button;
-                button.SendEvent(down);
-            }
-
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = panelPoint, button = 0 }))
-            {
-                up.target = button;
-                button.SendEvent(up);
-            }
-        }
+        private void SendButtonClick(string name) => PointerEvents.Click(_game.HudRoot.Q<Button>(name));
 
         private static IEnumerator WaitForInput(double seconds)
         {
@@ -552,7 +565,8 @@ namespace Game.Unity.Tests
                 previous = keys;
             }
 
-            InputSystem.onActionChange += Trace;
+            _trace = Trace;
+            InputSystem.onActionChange += _trace;
             try
             {
                 // 先押しと後押しを順に解放し、次は停止中に追加。最後はリセットで両方を離す。
@@ -583,7 +597,7 @@ namespace Game.Unity.Tests
                 yield return Hold();
                 Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
             }
-            finally { InputSystem.onActionChange -= Trace; }
+            finally { StopTrace(); }
         }
 
         [UnityTest]
@@ -628,14 +642,15 @@ namespace Game.Unity.Tests
             }
 
             // InputAction が列に積んだ後、ゲームの Update より前に同じ通知を送る。
-            InputSystem.onAfterUpdate += AfterInput;
+            _afterUpdate = AfterInput;
+            InputSystem.onAfterUpdate += _afterUpdate;
             try
             {
                 if (release) { _keyboard.Hold(); }
                 else { _keyboard.Hold(Key.D); }
                 yield return null;
             }
-            finally { InputSystem.onAfterUpdate -= AfterInput; }
+            finally { StopAfterUpdate(); }
 
             Assert.That(notified, Is.True);
             for (var i = 0; i < 10; i++) { _game.Flow.StepTick(); }

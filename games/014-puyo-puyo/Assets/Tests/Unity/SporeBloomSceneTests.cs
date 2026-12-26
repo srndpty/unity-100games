@@ -20,6 +20,8 @@ namespace Game.Unity.Tests
         private const float ReleaseSettleSeconds = .3f;
 
         private TestKeyboard _keyboard;
+        private System.Action _afterUpdate;
+        private ButtonTrace _trace;
         private SporeBloomGame _game;
 
         [UnitySetUp]
@@ -36,8 +38,21 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator Unload()
         {
-            _keyboard.Dispose();
+            // コルーチン中断時は using や finally が完了しない場合もある。
+            using (_keyboard)
+            using (_trace)
+            {
+                StopAfterUpdate();
+            }
+
             yield return null;
+        }
+
+        private void StopAfterUpdate()
+        {
+            if (_afterUpdate == null) { return; }
+            InputSystem.onAfterUpdate -= _afterUpdate;
+            _afterUpdate = null;
         }
 
         private VersusFlow Flow => _game.Flow;
@@ -64,32 +79,6 @@ namespace Game.Unity.Tests
         }
 
         private void SetFocus(bool focus) => _game.SendMessage("OnApplicationFocus", focus);
-
-        private static void SendClick(Button button)
-        {
-            SendDown(button);
-            SendUp(button);
-        }
-
-        private static void SendDown(Button button)
-        {
-            var point = button.worldBound.center;
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = point, button = 0 }))
-            {
-                down.target = button;
-                button.SendEvent(down);
-            }
-        }
-
-        private static void SendUp(Button button)
-        {
-            var point = button.worldBound.center;
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = point, button = 0 }))
-            {
-                up.target = button;
-                button.SendEvent(up);
-            }
-        }
 
         private void AssertViewMatches(SporeFieldView view, PlayerField field)
         {
@@ -359,12 +348,12 @@ namespace Game.Unity.Tests
             SetFocus(false);
             yield return null;
             SetFocus(true);
-            SendClick(quit);
+            PointerEvents.Click(quit);
             yield return null;
             yield return null;
             Assert.That(quits, Is.EqualTo(0));
 
-            SendClick(quit);
+            PointerEvents.Click(quit);
             yield return null;
             yield return null;
             Assert.That(quits, Is.EqualTo(1));
@@ -387,7 +376,7 @@ namespace Game.Unity.Tests
         {
             yield return null;
             yield return null;
-            SendClick(_game.HudRoot.Q<Button>("submit"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("submit"));
             yield return null;
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
@@ -396,7 +385,7 @@ namespace Game.Unity.Tests
             yield return null;
             yield return null;
             yield return null;
-            SendClick(_game.HudRoot.Q<Button>("title"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("title"));
             yield return null;
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Title));
@@ -447,31 +436,9 @@ namespace Game.Unity.Tests
         [UnityTest]
         public IEnumerator PhysicalCallbacks()
         {
-            var actual = new System.Collections.Generic.List<string>();
-            void Trace(object source, InputActionChange change)
-            {
-                if (source is InputAction action && action.name.StartsWith("Right", StringComparison.Ordinal) &&
-                    change is InputActionChange.ActionStarted or InputActionChange.ActionPerformed or InputActionChange.ActionCanceled)
-                {
-                    actual.Add($"{action.name}.{change}");
-                }
-            }
-
-            InputSystem.onActionChange += Trace;
-            try
-            {
-                _keyboard.Hold(Key.RightArrow);
-                yield return null;
-                _keyboard.Hold(Key.RightArrow, Key.D);
-                yield return null;
-                _keyboard.Hold(Key.D);
-                yield return null;
-                _keyboard.Hold();
-                yield return null;
-            }
-            finally { InputSystem.onActionChange -= Trace; }
-
-            Assert.That(string.Join(" ", actual), Is.EqualTo(
+            using var trace = _trace = new ButtonTrace(action => action.name.StartsWith("Right", StringComparison.Ordinal));
+            yield return _keyboard.Overlap(Key.RightArrow, Key.D, releaseFirst: true);
+            Assert.That(string.Join(" ", trace.Events), Is.EqualTo(
                 "Right0.ActionStarted Right0.ActionPerformed Right1.ActionStarted Right1.ActionPerformed " +
                 "Right0.ActionCanceled Right1.ActionCanceled"));
         }
@@ -519,14 +486,15 @@ namespace Game.Unity.Tests
             }
 
             // InputAction が列に積んだ後、ゲームの Update より前に同じ通知を送る。
-            InputSystem.onAfterUpdate += AfterInput;
+            _afterUpdate = AfterInput;
+            InputSystem.onAfterUpdate += _afterUpdate;
             try
             {
                 if (release) { _keyboard.Hold(); }
                 else { _keyboard.Hold(Key.D); }
                 yield return null;
             }
-            finally { InputSystem.onAfterUpdate -= AfterInput; }
+            finally { StopAfterUpdate(); }
 
             Assert.That(notified, Is.True);
             if (release)
@@ -566,7 +534,7 @@ namespace Game.Unity.Tests
             yield return null;
             var match = Flow.Match;
             SetFocus(true);
-            SendClick(_game.HudRoot.Q<Button>("title"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("title"));
             _keyboard.Hold(Key.Enter);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
@@ -601,13 +569,13 @@ namespace Game.Unity.Tests
             _game.SendMessage("OnApplicationFocus", false);
             yield return null;
             _game.SendMessage("OnApplicationFocus", true);
-            SendDown(submit);
+            PointerEvents.Down(submit);
             yield return null;
             yield return null;
-            SendUp(submit);
+            PointerEvents.Up(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Title));
-            SendClick(submit);
+            PointerEvents.Click(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
         }
