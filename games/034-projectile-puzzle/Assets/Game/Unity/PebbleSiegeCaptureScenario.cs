@@ -15,7 +15,7 @@ namespace Game.Unity
     public sealed class PebbleSiegeCaptureScenario : MonoBehaviour, ICaptureScenario
     {
         private const int TickLimit = 60 * 120;
-        private const double ClockTime = 0;
+        private double _clockTime;
 
         private PebbleSiegeGame _game;
         private PlannedPilot _pilot;
@@ -102,13 +102,18 @@ namespace Game.Unity
 
         private void Key(IntentKind kind)
         {
-            _game.Flow.Apply(Intent.Of(kind, ClockTime));
+            if (kind == IntentKind.Submit && _game.Flow.Screen == AppScreen.Outcome)
+            {
+                _clockTime += _game.Flow.GuardTicks / 60.0;
+            }
+
+            _game.Flow.Apply(Intent.Of(kind, _clockTime));
             _game.ConsumeEvents();
         }
 
         private void Pointer(IntentKind kind, V2 point)
         {
-            _game.Flow.Apply(Intent.Mouse(kind, point, ClockTime));
+            _game.Flow.Apply(Intent.Mouse(kind, point, _clockTime));
             _game.ConsumeEvents();
         }
 
@@ -116,7 +121,7 @@ namespace Game.Unity
         {
             for (var i = 0; i < ticks && _game.Flow.Screen == AppScreen.Playing; i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(_clockTime);
                 _game.ConsumeEvents();
             }
         }
@@ -132,7 +137,7 @@ namespace Game.Unity
                     throw new InvalidOperationException("撮影場面を作れませんでした: " + scene);
                 }
 
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(_clockTime);
                 _game.ConsumeEvents();
             }
         }

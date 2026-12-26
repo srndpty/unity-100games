@@ -291,6 +291,10 @@ namespace Game.App.Tests
             Assert.That(_flow.Run!.Phase, Is.EqualTo(RunPhase.Lost));
             Assert.That(_flow.Progress.Unlocked, Is.EqualTo(1));
             Mouse(IntentKind.PointerDown, V2.Zero);
+            Assert.That(_flow.Screen, Is.EqualTo(AppScreen.Outcome), "遅れた起爆では再挑戦しない");
+            Mouse(IntentKind.PointerUp, V2.Zero);
+            Ticks(_flow.GuardTicks);
+            Mouse(IntentKind.PointerDown, V2.Zero);
             Assert.That(_flow.Screen, Is.EqualTo(AppScreen.Playing));
             Assert.That(_flow.Run!.ShotsLeft, Is.EqualTo(2));
             Assert.That(string.Join(",", _world.Loads), Is.EqualTo("0,0"));
@@ -336,11 +340,11 @@ namespace Game.App.Tests
         {
             StartStage();
             Mouse(IntentKind.PointerDown, _launcher);
-            _flow.SetFocus(false);
+            _flow.SetFocus(false, 0);
             Assert.That(_flow.Aim, Is.Null);
             Assert.That(_flow.Screen, Is.EqualTo(AppScreen.Paused));
             Mouse(IntentKind.PointerUp, _release);
-            _flow.SetFocus(true);
+            _flow.SetFocus(true, 0);
             Key(IntentKind.Cancel);
             Assert.That(_flow.Screen, Is.EqualTo(AppScreen.Playing));
             Mouse(IntentKind.PointerDown, _launcher);
@@ -357,8 +361,8 @@ namespace Game.App.Tests
         public void RefocusBeforeTheClickOrderIsAlsoHandled()
         {
             StartStage();
-            _flow.SetFocus(false);
-            _flow.SetFocus(true);
+            _flow.SetFocus(false, 0);
+            _flow.SetFocus(true, 0);
             Key(IntentKind.Submit);
             Drag(_release);
             Ticks(1);
@@ -417,7 +421,7 @@ namespace Game.App.Tests
             StartStage();
             Mouse(IntentKind.PointerDown, _launcher);
             Assert.That(_flow.Aim, Is.Null, "操縦役がいる間はマウスで構えない");
-            for (var i = 0; i < 600; i++) { _flow.StepTick(); }
+            for (var i = 0; i < 600; i++) { _flow.StepTick(0); }
             var launches = _world.Commands.FindAll(c => c.Launch != null);
             Assert.That(launches.Count, Is.EqualTo(2));
             Assert.That(launches[0].Launch, Is.EqualTo(Launch.Velocity(new V2(-1.5f, -1f), _config)));
@@ -461,6 +465,167 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentException>(() => Intent.Mouse(IntentKind.Submit, V2.Zero, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => Intent.Of(IntentKind.Submit, double.NaN));
             Assert.That(Intent.Mouse(IntentKind.PointerMove, new V2(1e6f, -1e6f), 0).Point, Is.EqualTo(new V2(Intent.PointLimit, -Intent.PointLimit)));
+        }
+
+        private static (SiegeFlow Flow, int Tick) FinishFirst(double start, int stop = 600, int guard = 15, int fps = 60)
+        {
+            var world = new FakeWorld { OnLaunch = report => report.FellOut.Add(1) };
+            var flow = new SiegeFlow(_config, StageBook.Parse(Text), world, guard);
+            flow.Apply(Intent.Of(IntentKind.Submit, start));
+            flow.Apply(Intent.Of(IntentKind.Submit, start));
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, start));
+            flow.Apply(Intent.Mouse(IntentKind.PointerUp, _release, start));
+            var frame = 0;
+            var tick = 0;
+            while (tick < stop && flow.Screen == AppScreen.Playing)
+            {
+                frame++;
+                var seconds = fps == 0 ? ((frame / 2) * .056) + ((frame % 2) * .003) : frame / (double)fps;
+                var elapsed = Math.Min((stop + .25) / 60, seconds + (1.0 / 240));
+                tick = (int)(elapsed * 60);
+                flow.Advance(start + elapsed);
+            }
+
+            return (flow, tick);
+        }
+
+        [Test]
+        public void Boundary_OldSubmit([Values(false, true)] bool late)
+        {
+            var (_, tick) = FinishFirst(0);
+            var (flow, _) = FinishFirst(0, late ? tick : tick - 1, guard: 0);
+            Assert.That(flow.Screen, Is.EqualTo(late ? AppScreen.Outcome : AppScreen.Playing));
+            flow.Apply(Intent.Of(IntentKind.Submit, (tick + (late ? -.1 : .1)) / 60));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+        }
+
+        [Test]
+        public void Boundary_ExtraClick()
+        {
+            var (flow, tick) = FinishFirst(0);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, (tick / 60.0) + .02));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+        }
+
+        [Test]
+        public void ClickDeadline([Values(0d, 60d, 300d, 1000d)] double start, [Values(9, 15, 24)] int guard)
+        {
+            var (flow, tick) = FinishFirst(start, guard: guard);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            var at = start + (tick / 60.0) + (guard / 60.0);
+            var before = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(at) - 1);
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, before));
+            flow.Advance(at + 1);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            flow.Apply(Intent.Mouse(IntentKind.PointerUp, _launcher, at + 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            foreach (var delay in new[] { 0d, .001 })
+            {
+                var (next, _) = FinishFirst(start, guard: guard);
+                next.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, before));
+                next.Apply(Intent.Mouse(IntentKind.PointerUp, _launcher, before));
+                next.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, at + delay));
+                next.Apply(Intent.Mouse(IntentKind.PointerUp, _launcher, at + delay));
+                Assert.That((next.Screen, next.Cursor), Is.EqualTo((AppScreen.Playing, 1)));
+                Assert.That(next.Aim, Is.Null);
+                Assert.That(next.Run!.ShotsUsed, Is.Zero);
+            }
+        }
+
+        [Test]
+        public void OldClickCannotCrossDecision([Values(30, 60, 120, 144, 0)] int fps)
+        {
+            var (reference, tick) = FinishFirst(0);
+            var at = tick / 60.0;
+            foreach (var offset in new[] { -.001, 0, .001 })
+            {
+                var (flow, _) = FinishFirst(0, tick - 1, 0, fps);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+                var version = flow.ScreenVersion;
+                flow.ApplyReceived(Intent.Mouse(IntentKind.PointerDown, _launcher, at + offset), version);
+                flow.Advance(at + .002);
+                flow.ApplyReceived(Intent.Mouse(IntentKind.PointerUp, _launcher, at + .002), version);
+                flow.ApplyReceived(Intent.Of(IntentKind.Submit, at + .002), version);
+                flow.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, at - .001));
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+                Assert.That(flow.Run!.Hash(), Is.EqualTo(reference.Run!.Hash()));
+                flow.Apply(Intent.Of(IntentKind.Submit, at + .003));
+                Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((AppScreen.Playing, 1)));
+                Assert.That(flow.Aim, Is.Null);
+            }
+        }
+
+        [Test]
+        public void FocusAndRetryInvalidateOldInput()
+        {
+            var (flow, _) = FinishFirst(0, 1);
+            var old = flow.ScreenVersion;
+            flow.SetFocus(false, .03);
+            flow.SetFocus(true, .1);
+            flow.Apply(Intent.Of(IntentKind.Submit, .08));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, .1));
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, .11));
+            var version = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Retry, .11));
+            flow.ApplyReceived(Intent.Mouse(IntentKind.PointerUp, _launcher, .12), version);
+            flow.ApplyReceived(Intent.Of(IntentKind.Cancel, .12), old);
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, _launcher, .13));
+            flow.Apply(Intent.Mouse(IntentKind.PointerMove, _release, .14));
+            Assert.That(flow.Aim, Is.Not.EqualTo(V2.Zero));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.Aim, Is.Not.Null);
+        }
+
+        [Test]
+        public void SameFrameSubmitsStopAtSelect()
+        {
+            var flow = _flow;
+            var title = flow.ScreenVersion;
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, 1), title);
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, 1), title);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Select));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void ImmediateOutcomeKeys([Values(IntentKind.Submit, IntentKind.Back, IntentKind.Retry, IntentKind.Cancel)] IntentKind key)
+        {
+            var (flow, tick) = FinishFirst(300);
+            flow.Apply(Intent.Of(key, 300 + (tick / 60.0)));
+            Assert.That(flow.Screen, Is.EqualTo(key == IntentKind.Cancel || key == IntentKind.Back ? AppScreen.Select : AppScreen.Playing));
+            Assert.That(flow.Cursor, Is.EqualTo(key == IntentKind.Submit ? 1 : 0));
+        }
+
+        [Test]
+        public void LastShotDecision([Values(false, true)] bool bomb, [Values(false, true)] bool won,
+            [Values(IntentKind.Submit, IntentKind.PointerDown)] IntentKind kind, [Values(50, 100, 200, 250)] int ms)
+        {
+            var book = StageBook.Parse(Text.Replace("normal bomb", bomb ? "bomb" : "normal", StringComparison.Ordinal));
+            _flow = new SiegeFlow(_config, book, _world);
+            StartStage();
+            if (won) { KnockDownAllTargets(); }
+            Drag(_release);
+            Ticks(_world.MovingTicks + _config.RestTicks - 1);
+            Assert.That(_flow.Run!.CanDetonate, Is.EqualTo(bomb));
+            var end = (_world.MovingTicks + _config.RestTicks) / 60.0;
+            if (bomb)
+            {
+                // 静止判定直前の押下が最後の物理 Tick で起爆する。
+                Apply(kind == IntentKind.Submit ? Intent.Of(kind, end - .001) : Intent.Mouse(kind, V2.Zero, end - .001));
+            }
+
+            _flow.Advance(end + .001);
+            Assert.That(_flow.Run.Phase, Is.EqualTo(won ? RunPhase.Won : RunPhase.Lost));
+            Assert.That(_world.Commands[^1].Detonate, Is.EqualTo(bomb));
+            var at = end + (ms / 1000.0);
+            if (kind == IntentKind.PointerDown) { Apply(Intent.Mouse(IntentKind.PointerUp, V2.Zero, end + .002)); }
+            Apply(kind == IntentKind.Submit ? Intent.Of(kind, at) : Intent.Mouse(kind, V2.Zero, at));
+            var blocked = ms < 250 && (bomb || kind == IntentKind.PointerDown);
+            Assert.That(_flow.Screen, Is.EqualTo(blocked ? AppScreen.Outcome : AppScreen.Playing));
+            if (!blocked) { Assert.That(_flow.Cursor, Is.EqualTo(won ? 1 : 0)); }
         }
     }
 }

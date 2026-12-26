@@ -34,6 +34,13 @@ namespace Game.Unity
         private SnowboardHud? _hud;
         private Font? _uiFont;
         private bool _externalDriverActive;
+        private AppScreen _shownScreen;
+        private double _screenSince;
+        private bool _hasFocus = true;
+        private readonly System.Collections.Generic.Dictionary<Key, double> _pressedAt = new();
+        private double _jumpPressedAt = double.NegativeInfinity;
+        private double _playingSince;
+        private double _focusedSince;
         private readonly System.Collections.Generic.List<InputAction> _timedActions = new();
 
         public SnowboardFlow? Flow => _flow;
@@ -110,7 +117,10 @@ namespace Game.Unity
         {
             if (!_externalDriverActive && !EvidenceCapture.IsRunning)
             {
+                _hasFocus = hasFocus;
+                if (hasFocus) { _focusedSince = Time.realtimeSinceStartupAsDouble; }
                 _flow?.SetFocus(hasFocus);
+                RecordScreen();
             }
         }
 
@@ -124,7 +134,12 @@ namespace Game.Unity
             var now = Time.realtimeSinceStartupAsDouble;
             HandleScreenTransitions(now);
 
-            var ticks = _flow.Screen == AppScreen.Playing ? _flow.AdvanceTo(now) : 0;
+            var ticks = 0;
+            if (_flow.Screen == AppScreen.Playing)
+            {
+                ticks = _flow.AdvanceTo(now);
+            }
+
             if (_flow.FrameEvents.Count > 0)
             {
                 _audio?.PlayEvents(_flow.FrameEvents);
@@ -155,6 +170,7 @@ namespace Game.Unity
                 return;
             }
 
+            RecordScreen();
             var run = _flow.Run;
             _stage?.Sync(run);
             SyncCamera(run);
@@ -179,7 +195,7 @@ namespace Game.Unity
             {
                 case AppScreen.Title:
                 case AppScreen.Finished:
-                    _flow.StartRun();
+                    _flow.StartRun(jumpCurrentlyHeld: Keyboard.current?.spaceKey.isPressed == true);
                     _flow.SyncClock(now);
                     SyncCurrentlyPressedKeys(now);
                     break;
@@ -246,6 +262,10 @@ namespace Game.Unity
 
         private void SetupTimedInputActions()
         {
+            RegisterScreenKey(Key.Enter, "<Keyboard>/enter");
+            RegisterScreenKey(Key.Backspace, "<Keyboard>/backspace");
+            RegisterScreenKey(Key.P, "<Keyboard>/p");
+            RegisterScreenKey(Key.Escape, "<Keyboard>/escape");
             RegisterTimedKey("SteerLeftA", "<Keyboard>/a", TimedKeyKind.SteerLeftA);
             RegisterTimedKey("SteerLeftArrow", "<Keyboard>/leftArrow", TimedKeyKind.SteerLeftArrow);
             RegisterTimedKey("SteerRightD", "<Keyboard>/d", TimedKeyKind.SteerRightD);
@@ -258,6 +278,23 @@ namespace Game.Unity
             RegisterTimedKey("IndyGrabJ", "<Keyboard>/j", TimedKeyKind.IndyGrabJ);
             RegisterTimedKey("MethodGrabK", "<Keyboard>/k", TimedKeyKind.MethodGrabK);
             RegisterTimedKey("BackflipL", "<Keyboard>/l", TimedKeyKind.BackflipL);
+        }
+
+        private void RecordScreen()
+        {
+            if (_flow != null && _shownScreen != _flow.Screen)
+            {
+                _shownScreen = _flow.Screen;
+                _screenSince = Time.realtimeSinceStartupAsDouble;
+            }
+        }
+
+        private void RegisterScreenKey(Key key, string binding)
+        {
+            var action = new InputAction(key.ToString(), InputActionType.Button, binding);
+            action.started += ctx => _pressedAt[key] = ctx.time;
+            action.Enable();
+            _timedActions.Add(action);
         }
 
         private void RegisterTimedKey(string name, string binding, TimedKeyKind keyKind)
@@ -276,6 +313,13 @@ namespace Game.Unity
                 return;
             }
 
+            if (keyKind == TimedKeyKind.JumpSpace && pressed)
+            {
+                // 画面操作はフレーム単位だが、遅れて届いたジャンプの押下時刻も判定に使う。
+                _jumpPressedAt = timeSeconds;
+                if (timeSeconds < _playingSince || timeSeconds < _focusedSince) { return; }
+            }
+
             _flow.EnqueueKeyEvent(new TimedKeyEvent(timeSeconds, keyKind, pressed));
         }
 
@@ -287,20 +331,25 @@ namespace Game.Unity
             }
 
             var kb = Keyboard.current;
-            if (kb == null)
+            if (kb == null || !_hasFocus)
             {
                 return;
             }
 
-            var startOrRetry = kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame;
-            var pauseToggle = kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame;
-            var returnToTitle = kb.backspaceKey.wasPressedThisFrame;
+            // フレーム内の押下と、同じキーの発生時刻の両方を確かめる。
+            bool Pressed(Key key) => kb[key].wasPressedThisFrame && _pressedAt.TryGetValue(key, out var at) &&
+                                     at >= _screenSince && at >= _focusedSince;
+
+            var enter = Pressed(Key.Enter);
+            var space = kb.spaceKey.wasPressedThisFrame && _jumpPressedAt >= _screenSince && _jumpPressedAt >= _focusedSince;
+            var pauseToggle = Pressed(Key.Escape) || Pressed(Key.P);
+            var returnToTitle = Pressed(Key.Backspace);
             var jumpHeld = kb.spaceKey.isPressed;
 
             switch (_flow.Screen)
             {
                 case AppScreen.Title:
-                    if (startOrRetry)
+                    if (enter || space)
                     {
                         _flow.StartRun(jumpCurrentlyHeld: jumpHeld);
                         _flow.SyncClock(nowSeconds);
@@ -335,7 +384,7 @@ namespace Game.Unity
                     {
                         _flow.ReturnToTitle();
                     }
-                    else if (startOrRetry)
+                    else if (enter || (space && _settings!.CanRetryWithSpace(_screenSince, _jumpPressedAt)))
                     {
                         _flow.StartRun(jumpCurrentlyHeld: jumpHeld);
                         _flow.SyncClock(nowSeconds);
@@ -348,6 +397,7 @@ namespace Game.Unity
 
         private void SyncCurrentlyPressedKeys(double nowSeconds)
         {
+            _playingSince = nowSeconds;
             if (_flow == null)
             {
                 return;

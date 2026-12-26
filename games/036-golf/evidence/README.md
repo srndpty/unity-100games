@@ -14,7 +14,7 @@
 | Windows ビルド | 成功、StandaloneWindows64 |
 | ビルド起動 | dev capture で起動・全場面撮影・正常終了 |
 | 証跡 | JPEG 品質 85、11 枚 |
-| 撮影再現 | 同じビルド（Build GUID `4f77499217f84baf98b1cf45cf982340`）を 2 回撮影し、11 枚すべての SHA-256 が一致した（撮影記録 `20261124T182842Z-f2d0fecd` と [`20261124T182904Z-aba49f20`](runs/20261124T182904Z-aba49f20/manifest.json)、どちらも画像世代 `2aed8ea9e139cc73`）。1 回目の記録は次の公開で消える |
+| 撮影再現 | 同じビルド（Build GUID `4f77499217f84baf98b1cf45cf982340`）を 2 回撮影し、11 枚すべての SHA-256 が一致した（撮影記録 `20261124T182842Z-f2d0fecd` と `20261124T182904Z-aba49f20`、どちらも画像世代 `2aed8ea9e139cc73`）。1 回目の記録は次の公開で消える |
 | .NET との一致 | 操縦役のシード 1 は 7 打・4086 Tick・最終ハッシュ 0x6E6BB7DA。Mono の EditMode でも同じ。平らなフェアウェイでの着地点の差の表も同じ |
 | 性能 | 予測線（ウッド、最初の着地まで）p50 0.086 ms・p95 0.089 ms・最大 0.143 ms、飛んでいる球の Core の Step p95 0.001 ms、描画の更新（実際の軌跡を打ち出しから進め直す）p50 0.125 ms・p95 0.212 ms、割り当て 0 バイト（Unity エディタのバッチ実行、Mono、`ProfilerRecorder` の「GC Allocated In Frame」。4096 バイトを割り当てたフレームは 4458 バイトとして検出した） |
 
@@ -66,3 +66,9 @@
 | 一時停止 | 結果 |
 |---|---|
 | ![一時停止](captures/2aed8ea9e139cc73/10-paused.jpg) | ![結果](captures/2aed8ea9e139cc73/11-result.jpg) |
+
+## B-5.3b の入力検証（2026-12-26）
+
+- .NET の Core・App、Unity の EditMode・PlayMode の順で、合格は 92・30、237・32 件。Unity は共通テストを含む。操作の再現手順と変異は [検証表](../../../plan/refactoring/phase-b5/test-matrix.md) に記載した。
+- Windows ビルド `868ff261e585446290fccc6c6dc04057` で `20261226T055244Z-e903cd34` と [`20261226T055250Z-2c5b032c`](runs/20261226T055250Z-2c5b032c/manifest.json) を撮影。11 枚の SHA-256 が一致した。画像世代は `2aed8ea9e139cc73`。
+- 起点の公開画像とも全枚一致した。

@@ -16,6 +16,11 @@ namespace Game.Unity
         [Range(0f, 1f)]
         public float MasterVolume = 0.35f;
 
+        [Range(0, 60)] public int GuardTicks = 15;
+
+        public bool CanRetryWithSpace(double finishedAt, double pressedAt) =>
+            pressedAt >= finishedAt + ((double)GuardTicks / SnowboardConfig.TicksPerSecond);
+
         public void Validate()
         {
             if (Config == null)
@@ -24,6 +29,7 @@ namespace Game.Unity
             }
 
             Config.Validate();
+            if (GuardTicks < 0 || GuardTicks > 60) { throw new System.ArgumentOutOfRangeException(nameof(GuardTicks)); }
 
             if (!float.IsFinite(MasterVolume) || MasterVolume < 0f || MasterVolume > 1f)
             {

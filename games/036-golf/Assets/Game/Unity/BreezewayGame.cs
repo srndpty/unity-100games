@@ -34,7 +34,7 @@ namespace Game.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private BreezewayStage _stage;
 
-        private readonly List<Intent> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private Course _course;
@@ -97,7 +97,7 @@ namespace Game.Unity
 
             // 再戦のシードは起動時の値からラウンドごとに進める（010 の知見）。撮影では固定のシード。
             var seed = EvidenceCapture.IsRunning ? EvidenceCapture.Seed : Environment.TickCount;
-            Flow = new GolfFlow(_settings.Rules, _course, seed);
+            Flow = new GolfFlow(_settings.Rules, _course, seed, _settings.GuardTicks);
             _stage.Configure(_settings.Rules, _settings.HeightScale);
 
             _audio = GetComponent<AudioSource>();
@@ -183,14 +183,14 @@ namespace Game.Unity
 
         private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput()) { _intents.Add((intent, Flow.ScreenVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                foreach (var intent in _intents) { Apply(intent); }
+                foreach (var (intent, version) in _intents) { Flow.ApplyReceived(intent, version); }
             }
 
             _intents.Clear();
@@ -211,7 +211,7 @@ namespace Game.Unity
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
 
             // 同じフレームに届いていた入力も捨てる（フォーカス喪失の後に再開しないように）。
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Now);
             _intents.Clear();
         }
 

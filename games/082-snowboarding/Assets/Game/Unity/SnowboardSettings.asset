@@ -46,4 +46,5 @@ MonoBehaviour:
     TimeBonusPerSecond: 20
     Star2ScoreThreshold: 2500
     Star3ScoreThreshold: 5000
+  GuardTicks: 15
   MasterVolume: 0.35

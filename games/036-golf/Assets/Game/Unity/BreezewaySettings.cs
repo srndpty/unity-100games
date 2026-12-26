@@ -1,4 +1,5 @@
 using System;
+using Game.App;
 using Game.Core;
 using UnityEngine;
 
@@ -15,6 +16,8 @@ namespace Game.Unity
 
         /// <summary>コース（<see cref="Course"/> の書式）。</summary>
         public TextAsset Course;
+
+        [Range(0, 60)] public int GuardTicks = GolfFlow.DefaultGuardTicks;
 
         [Range(0, 1)] public float Volume = .12f;
 

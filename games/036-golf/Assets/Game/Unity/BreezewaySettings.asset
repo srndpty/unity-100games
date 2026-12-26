@@ -47,6 +47,7 @@ MonoBehaviour:
     PuttAimStep: 16
     PuttPreviewTicks: 40
   Course: {fileID: 4900000, guid: f7f7ce8973c0cd14da45948cedb3365c, type: 3}
+  GuardTicks: 9
   Volume: 0.12
   HeightScale: 0.5
   BannerSeconds: 2

@@ -24,6 +24,7 @@ MonoBehaviour:
     MaxLinks: 32
   Puzzles: {fileID: 4900000, guid: 8f911e96a4a89d343a938766582c3ed0, type: 3}
   Solutions: {fileID: 4900000, guid: d543ec1fa7215df4faa0f33fee07e21a, type: 3}
+  GuardTicks: 15
   Volume: 0.12
   EffectTicks: 18
   TrailTicks: 10

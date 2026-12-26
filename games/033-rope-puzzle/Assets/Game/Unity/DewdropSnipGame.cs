@@ -23,7 +23,7 @@ namespace Game.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private DewdropSnipStage _stage;
 
-        private readonly List<Intent> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private readonly List<(FlowEvents Event, AudioClip Clip)> _sounds = new();
@@ -65,7 +65,7 @@ namespace Game.Unity
             var mismatch = _stage.Mismatch();
             if (mismatch != null) { throw new InvalidOperationException("Stage Prefab が欠けています：" + mismatch); }
 
-            Flow = new SnipFlow(_settings.Rules, book);
+            Flow = new SnipFlow(_settings.Rules, book, _settings.GuardTicks);
             _stage.Configure(_settings.Rules);
             _cameraSize = _camera.orthographicSize;
 
@@ -155,14 +155,14 @@ namespace Game.Unity
 
         private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput()) { _intents.Add((intent, Flow.ScreenVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                foreach (var intent in _intents) { Apply(intent); }
+                foreach (var (intent, version) in _intents) { ApplyReceived(intent, version); }
             }
 
             _intents.Clear();
@@ -175,12 +175,14 @@ namespace Game.Unity
         }
 
         /// <summary>意図を Flow へ渡し、なぞりの軌跡を記録する（撮影台本も使う）。</summary>
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, Flow.ScreenVersion);
+
+        private void ApplyReceived(Intent intent, int version)
         {
             var before = Flow.SwipePoint;
-            Flow.Apply(intent);
+            if (!Flow.ApplyReceived(intent, version)) { return; }
             var run = Flow.Run;
-            if (run == null || Flow.Screen != AppScreen.Playing) { return; }
+            if (run == null || Flow.Screen != AppScreen.Playing || version != Flow.ScreenVersion) { return; }
             if (intent.Kind == IntentKind.PointerDown) { _trailCount = 0; }
             if (intent.Kind == IntentKind.PointerDown || ((intent.Kind == IntentKind.PointerMove || intent.Kind == IntentKind.PointerUp) && before != null && before != intent.Point))
             {
@@ -208,7 +210,7 @@ namespace Game.Unity
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
 
             // 同じフレームに届いていた入力も捨てる（フォーカス喪失の後に再開しないように）。
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Now);
             _intents.Clear();
         }
 

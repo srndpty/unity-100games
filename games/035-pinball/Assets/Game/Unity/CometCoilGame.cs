@@ -28,7 +28,7 @@ namespace Game.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private CometCoilStage _stage;
 
-        private readonly List<Intent> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private PinballRun _preview;
@@ -73,7 +73,7 @@ namespace Game.Unity
 
             // 再戦のシードは起動時の値から試合ごとに進める（010 の知見）。撮影では固定のシード。
             var seed = EvidenceCapture.IsRunning ? EvidenceCapture.Seed : Environment.TickCount;
-            Flow = new PinballFlow(_settings.Rules, table, seed);
+            Flow = new PinballFlow(_settings.Rules, table, seed, _settings.GuardTicks);
             _stage.Configure(_settings.Rules);
 
             // タイトルの背景に出す台の初期状態。描画のために毎フレーム作らないよう、起動時に 1 回だけ作る（008 の知見）。
@@ -147,14 +147,14 @@ namespace Game.Unity
 
         private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput()) { _intents.Add((intent, Flow.ScreenVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                foreach (var intent in _intents) { Apply(intent); }
+                foreach (var (intent, version) in _intents) { ApplyReceived(intent, version); }
             }
 
             _intents.Clear();
@@ -167,10 +167,12 @@ namespace Game.Unity
         }
 
         /// <summary>意図を Flow へ渡す（撮影台本も使う）。フリッパーを上げたら音を鳴らす。</summary>
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, Flow.ScreenVersion);
+
+        private void ApplyReceived(Intent intent, int version)
         {
-            Flow.Apply(intent);
-            if (Flow.Screen == AppScreen.Playing && (intent.Kind == IntentKind.LeftDown || intent.Kind == IntentKind.RightDown)) { _audio.PlayOneShot(_flipSound); }
+            if (!Flow.ApplyReceived(intent, version)) { return; }
+            if (version == Flow.ScreenVersion && Flow.Screen == AppScreen.Playing && (intent.Kind == IntentKind.LeftDown || intent.Kind == IntentKind.RightDown)) { _audio.PlayOneShot(_flipSound); }
         }
 
         private void OnApplicationFocus(bool focus)
@@ -179,7 +181,7 @@ namespace Game.Unity
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
 
             // 同じフレームに届いていた入力も捨てる（フォーカス喪失の後に再開しないように）。押していたキーは Flow が離したとみなす。
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Now);
             _intents.Clear();
         }
 

@@ -101,7 +101,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < ticks && _game.Flow.Screen == AppScreen.Playing; i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(PebbleSiegeGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -112,7 +112,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < TickLimit && !done(); i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(PebbleSiegeGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -233,8 +233,20 @@ namespace Game.Unity.Tests
                 Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
                 Assert.That(_game.Flow.Cursor, Is.EqualTo(i));
                 StepUntil(() => _game.Flow.Screen == AppScreen.Outcome);
+                var deadline = Time.realtimeSinceStartupAsDouble + (_game.Flow.GuardTicks / 60.0);
+                SetMouse(Run.Stage.Launcher, true);
+                yield return null;
+                Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Outcome));
+                SetMouse(Run.Stage.Launcher, false);
+                yield return null;
                 Assert.That(Run.Phase, Is.EqualTo(RunPhase.Won), $"{i + 1} 面「{Run.Stage.Name}」");
                 Assert.That(Text("headline"), Does.StartWith("砦を落とした"));
+                if (Run.Stage.Shots[Run.ShotsUsed - 1] == ShotKind.Bomb)
+                {
+                    yield return _keyboard.Tap(Key.Space);
+                    Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Outcome));
+                    while (Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+                }
             }
 
             yield return _keyboard.Tap(Key.Enter);
@@ -380,7 +392,7 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
-        public IEnumerator ClickDuringABombsFlightDetonatesOnce()
+        public IEnumerator DetonationDuringFlight([Values(Key.None, Key.Space, Key.Enter, Key.NumpadEnter)] Key key)
         {
             Time.timeScale = 0;
             for (var i = 0; i < 3; i++) { _game.Flow.Progress.Record(i, 1, 1); }
@@ -396,7 +408,8 @@ namespace Game.Unity.Tests
             Assert.That(Run.FlyingShot, Is.EqualTo(ShotKind.Bomb));
             Assert.That(Run.Detonated, Is.False, "撃った離しでは起爆しない");
             Assert.That(Text("hint"), Does.StartWith("クリック / Space：起爆"));
-            yield return Click(new V2(20f, 10f));
+            if (key == Key.None) { yield return Click(new V2(20f, 10f)); }
+            else { yield return _keyboard.Tap(key); }
             Step(1);
             Assert.That(Run.Detonated, Is.True);
             Assert.That(World.LastBlastTick, Is.GreaterThanOrEqualTo(0));

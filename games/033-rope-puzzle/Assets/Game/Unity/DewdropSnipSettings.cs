@@ -1,4 +1,5 @@
 using System;
+using Game.App;
 using Game.Core;
 using UnityEngine;
 
@@ -18,6 +19,8 @@ namespace Game.Unity
 
         /// <summary>解答の手順（撮影だけが使う）。</summary>
         public TextAsset Solutions;
+
+        [Range(0, 60)] public int GuardTicks = SnipFlow.DefaultGuardTicks;
 
         [Range(0, 1)] public float Volume = .12f;
 

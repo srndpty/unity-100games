@@ -63,7 +63,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < ticks && _game.Flow.Screen == AppScreen.Playing; i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(BreezewayGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -74,7 +74,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < TickLimit && !done(); i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(BreezewayGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -266,6 +266,14 @@ namespace Game.Unity.Tests
             Near(Stage.Flag.transform.localPosition, BreezewayStage.ToLocal(Round.Hole.Cup), "旗は今のホールのカップ");
 
             StepUntil(() => _game.Flow.Screen == AppScreen.Result);
+            _keyboard.Hold(Key.Space);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Result));
+            var releaseAt = Time.realtimeSinceStartupAsDouble + .28;
+            while (Time.realtimeSinceStartupAsDouble < releaseAt) { yield return null; }
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Result));
+            _keyboard.Hold();
+            yield return null;
             yield return null;
             Assert.That(Text("headline"), Is.EqualTo("ラウンド終了"));
             Assert.That(Text("message").Contains($"合計 {first.Total}", StringComparison.Ordinal), Is.True);

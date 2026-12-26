@@ -79,7 +79,7 @@ namespace Game.Unity
         {
             for (var i = 0; i < ticks && _game.Flow.Screen == AppScreen.Playing; i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(ClockTime);
                 _game.ConsumeEvents();
             }
         }
@@ -95,7 +95,7 @@ namespace Game.Unity
                     throw new InvalidOperationException("撮影場面を作れませんでした: " + scene);
                 }
 
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(ClockTime);
                 _game.ConsumeEvents();
                 if (done()) { return; }
             }

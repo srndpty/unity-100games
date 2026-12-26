@@ -45,7 +45,7 @@ namespace Game.App.Tests
             flow.Pilot = new Autopilot();
             flow.Pilot.Reset(flow.Round!.Seed);
             var ticks = 0;
-            while (flow.Screen == AppScreen.Playing && ticks++ < 100_000) { flow.StepTick(); }
+            while (flow.Screen == AppScreen.Playing && ticks++ < 100_000) { flow.StepTick(0); }
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
             Assert.That(flow.TakeEvents() & FlowEvents.Result, Is.EqualTo(FlowEvents.Result));
             var first = flow.Round!;
@@ -60,7 +60,7 @@ namespace Game.App.Tests
                 Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
             }
 
-            flow.StepTick();
+            flow.StepTick(0);
             Assert.That(first.Hash(), Is.EqualTo(hash));
 
             flow.Apply(new Intent(IntentKind.Swing, 101));
@@ -136,14 +136,14 @@ namespace Game.App.Tests
             var flow = Started();
             flow.Apply(new Intent(IntentKind.Swing, 0));
             flow.Apply(new Intent(IntentKind.AimLeftDown, 0));
-            flow.SetFocus(false);
+            flow.SetFocus(false, 0);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             Assert.That(flow.Round!.Phase, Is.EqualTo(RoundPhase.Aiming));
             Assert.That(flow.AimHeld, Is.EqualTo(0), "押していたキーを離したとみなす");
 
             flow.Apply(new Intent(IntentKind.Cancel, 1));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "フォーカスがない間の入力は捨てる");
-            flow.SetFocus(true);
+            flow.SetFocus(true, 0);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused), "戻っても自動では再開しない");
             flow.Apply(new Intent(IntentKind.Cancel, 2));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
@@ -154,13 +154,13 @@ namespace Game.App.Tests
         {
             // フォーカス喪失 → スイングの順でも、スイング → フォーカス喪失の順でも、振っていない状態で止まる。
             var lostFirst = Started();
-            lostFirst.SetFocus(false);
+            lostFirst.SetFocus(false, 0);
             lostFirst.Apply(new Intent(IntentKind.Swing, 0.5));
             Assert.That(lostFirst.Round!.Phase, Is.EqualTo(RoundPhase.Aiming));
 
             var swingFirst = Started();
             swingFirst.Apply(new Intent(IntentKind.Swing, 0.5));
-            swingFirst.SetFocus(false);
+            swingFirst.SetFocus(false, 0);
             foreach (var round in new[] { lostFirst.Round, swingFirst.Round! })
             {
                 Assert.That(round.Phase, Is.EqualTo(RoundPhase.Aiming));
@@ -261,6 +261,157 @@ namespace Game.App.Tests
             var flow = Started();
             flow.Advance(double.PositiveInfinity);
             Assert.That(flow.Round!.Ticks, Is.EqualTo(0));
+        }
+
+        private static readonly GolfRound _reference = AppKit.PlayOut(4, 100_000);
+        private static readonly long _finish = _reference.Ticks;
+
+        private static GolfFlow NearResult(double start, int guard = GolfFlow.DefaultGuardTicks, int fps = 60)
+        {
+            var flow = new GolfFlow(new GolfConfig(), AppKit.Production(), 4, guard) { Pilot = new Autopilot() };
+            flow.Apply(new Intent(IntentKind.Submit, start));
+            var last = (_finish - .5) / 60;
+            for (var frame = 1; ; frame++)
+            {
+                var at = fps == 0 ? ((frame / 2) * .074) + ((frame % 2) * .004) : frame / (double)fps;
+                flow.Advance(start + Math.Min(at, last));
+                if (at >= last) { break; }
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            return flow;
+        }
+
+        [Test]
+        public void Boundary_OldSubmit([Values(false, true)] bool late)
+        {
+            var flow = NearResult(0, guard: 0);
+            var end = _finish / 60.0;
+            if (late) { flow.Advance(end + .001); }
+            Assert.That(flow.Screen, Is.EqualTo(late ? AppScreen.Result : AppScreen.Playing));
+            flow.Apply(new Intent(IntentKind.Submit, end + (late ? -.001 : .001)));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+        }
+
+        [Test]
+        public void Boundary_ExtraSpace()
+        {
+            var flow = NearResult(0);
+            var end = _finish / 60.0;
+            flow.Advance(end + .001);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(new Intent(IntentKind.Swing, end + .02));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+        }
+
+        [TestCase(0d, 9, 30)]
+        [TestCase(60d, 15, 60)]
+        [TestCase(300d, 24, 120)]
+        [TestCase(1000d, 9, 144)]
+        [TestCase(300d, 15, 0)]
+        public void SpaceDeadline(double start, int guard, int fps)
+        {
+            var flow = NearResult(start, guard, fps);
+            var end = start + (_finish / 60.0);
+            var version = flow.ScreenVersion;
+            flow.Advance(end + .001);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(flow.Round!.Hash(), Is.EqualTo(_reference.Hash()));
+            flow.ApplyReceived(new Intent(IntentKind.Submit, end + .001), version);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            var at = end + (guard / 60.0);
+            var before = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(at) - 1);
+            flow.Apply(new Intent(IntentKind.Swing, before));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            var result = flow.ScreenVersion;
+            flow.Pilot = null;
+            flow.Apply(new Intent(IntentKind.Swing, at));
+            flow.ApplyReceived(new Intent(IntentKind.Swing, at), result);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            var fresh = new GolfRound(flow.Config, flow.Course, flow.Round!.Seed);
+            Assert.That(flow.Round.Hash(), Is.EqualTo(fresh.Hash()));
+            Assert.That(flow.AimHeld, Is.Zero);
+            flow.Apply(new Intent(IntentKind.Swing, at + .001));
+            Assert.That(flow.Round.Phase, Is.EqualTo(RoundPhase.Swinging));
+        }
+
+        [Test]
+        public void OldHoldCannotRepeatAfterPause([Values(1, 2, 3, 4)] int parts)
+        {
+            var flow = AppKit.Flow();
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            var version = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.AimLeftDown, .01));
+            flow.Apply(new Intent(IntentKind.Cancel, .02));
+            flow.Apply(new Intent(IntentKind.Submit, .03));
+            flow.ApplyReceived(new Intent(IntentKind.AimLeftDown, .03), version);
+            flow.Apply(new Intent(IntentKind.AimLeftDown, .031));
+            for (var i = 1; i <= parts; i++) { flow.Advance(.031 + (.04 * i / parts)); }
+            Assert.That(flow.Round!.Ticks, Is.EqualTo(3));
+            Assert.That(flow.AimHeld != 0, Is.False);
+            flow.ApplyReceived(new Intent(IntentKind.AimLeftUp, .072), version);
+            flow.Apply(new Intent(IntentKind.AimLeftDown, .073));
+            Assert.That(flow.AimHeld != 0, Is.True);
+            flow.SetFocus(false, .08);
+            flow.SetFocus(true, .4);
+            flow.Apply(new Intent(IntentKind.Submit, .3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(new Intent(IntentKind.Submit, .4));
+            Assert.That(flow.AimHeld != 0, Is.False);
+        }
+
+        [Test]
+        public void PauseClearsEitherSwingStage([Values(false, true)] bool powerChosen)
+        {
+            var flow = Started();
+            flow.Apply(new Intent(IntentKind.Swing, .01));
+            RunFrames(flow, .01, .3, Tick);
+            if (powerChosen) { flow.Apply(new Intent(IntentKind.Swing, .3)); }
+            Assert.That(flow.Round!.Phase, Is.EqualTo(RoundPhase.Swinging));
+            var version = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Cancel, .301));
+            flow.Apply(new Intent(IntentKind.Submit, .302));
+            flow.ApplyReceived(new Intent(IntentKind.Swing, .303), version);
+            Assert.That(flow.Round.Phase, Is.EqualTo(RoundPhase.Aiming));
+        }
+
+        [Test]
+        public void DedicatedSubmitRestartsAtOnce()
+        {
+            var flow = NearResult(300);
+            var end = 300 + (_finish / 60.0);
+            flow.Advance(end + .001);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(new Intent(IntentKind.Submit, end));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.Round!.Ticks, Is.Zero);
+        }
+
+        [Test]
+        public void MashingAndHoldingDoNotQueueAnotherGame()
+        {
+            var flow = NearResult(60);
+            var end = 60 + (_finish / 60.0);
+            flow.Advance(end + .001);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            for (var i = 1; i <= 3; i++)
+            {
+                flow.Apply(new Intent(IntentKind.Swing, end + (i * .04)));
+            }
+
+            var after = end + (flow.GuardTicks / 60.0) + .001;
+            flow.Advance(after);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Pilot = null;
+            flow.Apply(new Intent(IntentKind.Swing, after));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.Round!.Ticks, Is.Zero);
+            var version = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Cancel, after));
+            flow.Apply(new Intent(IntentKind.Retry, after));
+            flow.ApplyReceived(new Intent(IntentKind.Swing, after), version);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.Round.Phase, Is.EqualTo(RoundPhase.Aiming));
         }
     }
 }

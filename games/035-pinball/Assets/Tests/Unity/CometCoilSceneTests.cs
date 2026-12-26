@@ -60,7 +60,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < ticks && _game.Flow.Screen == AppScreen.Playing; i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(CometCoilGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -71,7 +71,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < TickLimit && !done(); i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(CometCoilGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -275,6 +275,14 @@ namespace Game.Unity.Tests
             _game.Flow.Pilot = new Autopilot();
             var first = Run;
             StepUntil(() => _game.Flow.Screen == AppScreen.Result);
+            _keyboard.Hold(Key.Space);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Result));
+            var releaseAt = Time.realtimeSinceStartupAsDouble + .28;
+            while (Time.realtimeSinceStartupAsDouble < releaseAt) { yield return null; }
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Result));
+            _keyboard.Hold();
+            yield return null;
             yield return null;
             Assert.That(Text("headline"), Is.EqualTo("GAME OVER"));
             Assert.That(Shown("panel"), Is.True);

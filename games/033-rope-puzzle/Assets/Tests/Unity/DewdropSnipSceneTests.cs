@@ -91,7 +91,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < ticks && _game.Flow.Screen == AppScreen.Playing; i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(DewdropSnipGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -102,7 +102,7 @@ namespace Game.Unity.Tests
         {
             for (var i = 0; i < TickLimit && !done(); i++)
             {
-                _game.Flow.StepTick();
+                _game.Flow.StepTick(DewdropSnipGame.Now);
                 _game.ConsumeEvents();
             }
 
@@ -141,6 +141,11 @@ namespace Game.Unity.Tests
             Assert.That(Run.Holds(0), Is.False);
             Assert.That(Text("moves"), Is.EqualTo("手数  1"));
             StepUntil(() => _game.Flow.Screen == AppScreen.Outcome);
+            SetMouse(P(112, 118), true);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            SetMouse(P(112, 118), false);
+            yield return null;
             Assert.That(Run.Status, Is.EqualTo(RunStatus.Succeeded));
             yield return null;
             Assert.That(Shown("panel"), Is.True);
