@@ -25,6 +25,8 @@ namespace Game.Unity.Tests
         /// <summary>回帰テストが設定復元の失敗を再現するための差し替え。通常は null。</summary>
         internal static Action RestoreSettingsForTests;
 
+        internal Keyboard Device => _keyboard;
+
         private readonly Keyboard _keyboard;
         private readonly InputSettings.BackgroundBehavior _backgroundBehavior;
         private readonly InputSettings.EditorInputBehaviorInPlayMode _editorInputBehavior;
@@ -87,6 +89,31 @@ namespace Game.Unity.Tests
             Hold(key);
             yield return null;
             Hold();
+            yield return null;
+        }
+
+        /// <summary>先頭、両方、残ったキー、全解放を各 1 フレーム。途中で列挙をやめる場合は列挙子を破棄する。</summary>
+        public IEnumerator Overlap(Key first, Key second, bool releaseFirst)
+        {
+            if (first == second) { throw new ArgumentException("異なる 2 キーを指定してください。", nameof(second)); }
+            if (_disposed || !_keyboard.added) { throw new ObjectDisposedException(nameof(TestKeyboard)); }
+
+            try
+            {
+                Hold(first);
+                yield return null;
+                if (_disposed || !_keyboard.added) { yield break; }
+                Hold(first, second);
+                yield return null;
+                if (_disposed || !_keyboard.added) { yield break; }
+                Hold(releaseFirst ? second : first);
+                yield return null;
+            }
+            finally
+            {
+                if (!_disposed && _keyboard.added) { Hold(); }
+            }
+
             yield return null;
         }
 
