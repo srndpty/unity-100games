@@ -5,5 +5,6 @@
   <Import Project="../../../../build/Game.Library.props" />
   <ItemGroup>
     <ProjectReference Include="../Core/G021.Core.csproj" />
+    <ProjectReference Include="../../../../packages/com.games100.input/dotnet~/Games100.Input/Games100.Input.csproj" />
   </ItemGroup>
 </Project>

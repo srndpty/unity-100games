@@ -1,5 +1,6 @@
 using System;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -33,7 +34,7 @@ namespace Game.App
         private double _elapsedTicks;
         private double _accountedTicks;
         private double _timeError;
-        private readonly Bindings[] _keys = new Bindings[(int)PlayerAction.Hold + 1];
+        private readonly ActionBindings[] _keys = new ActionBindings[(int)PlayerAction.Hold + 1];
         private bool _hasFocus = true;
         private GameEvents _events;
 
@@ -167,7 +168,7 @@ namespace Game.App
             if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (focus) { return; }
-            Array.Clear(_keys, 0, _keys.Length);
+            for (var i = 0; i < _keys.Length; i++) { _keys[i].Reset(); }
             if (Screen == AppScreen.Playing) { Pause(); }
             ResetInput();
         }
@@ -257,37 +258,6 @@ namespace Game.App
             IsNewBest = Game.Score > BestScore;
             if (IsNewBest) { BestScore = Game.Score; }
             ResetInput();
-        }
-
-        // 操作ごとに割り当て順のビットを持つ。停止前から押したままのキーは離すまで無効。
-        private struct Bindings
-        {
-            private int _down;
-            private int _active;
-
-            public bool Press(int key, bool enabled)
-            {
-                var bit = Bit(key);
-                if ((_down & bit) != 0) { return false; }
-                _down |= bit;
-                if (!enabled) { return false; }
-                var first = _active == 0;
-                _active |= bit;
-                return first;
-            }
-
-            public bool Release(int key)
-            {
-                var bit = Bit(key);
-                _down &= ~bit;
-                var wasActive = _active != 0;
-                _active &= ~bit;
-                return wasActive && _active == 0;
-            }
-
-            public void Invalidate() => _active = 0;
-
-            private static int Bit(int key) => (uint)key < 32 ? 1 << key : throw new ArgumentOutOfRangeException(nameof(key));
         }
     }
 }

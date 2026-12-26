@@ -4,6 +4,11 @@
 
 ## 未対応
 
+### 026・013・021：Windows 撮影終了時の GPU リソースの警告を調べる
+
+B-5.4b の 3 作品で ComputeBuffer の GC 解放と D3D12 の未解放リソース（4096 B）の警告を観測した。
+入力変更との因果関係は未確認。変更前の同条件での再現と、生成元・終了時の解放順を調べる。
+
 ### 094：`dev test 094 -Unity` が、失敗 0 件でも終了コード 1 になる
 
 - **対象：** `games/094-physics-construction/Assets/Tests/App/AfterSaveInputTests.cs` の `UnsavedClearsAllocatesNothingWhenThereIsNothingToShow`
