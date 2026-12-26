@@ -22,6 +22,10 @@ namespace Game.Unity.Tests
         private const int TickLimit = 60 * 60 * 6;
 
         private TestKeyboard _keyboard;
+        private System.Action _afterUpdate;
+        private System.Action<object, InputActionChange> _trace;
+        private Button _observedButton;
+        private bool _delivered;
         private Mouse _mouse;
         private HaloSiegeGame _game;
 
@@ -41,10 +45,49 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator Unload()
         {
-            Time.timeScale = 1;
-            InputSystem.RemoveDevice(_mouse);
-            _keyboard.Dispose();
+            // コルーチン中断時は using や finally が完了しない場合もある。
+            using (_keyboard)
+            {
+                try { Time.timeScale = 1; }
+                finally
+                {
+                    try { StopAfterUpdate(); }
+                    finally
+                    {
+                        try { StopObservingClick(); }
+                        finally
+                        {
+                            try { StopTrace(); }
+                            finally { if (_mouse != null && _mouse.added) { InputSystem.RemoveDevice(_mouse); } }
+                        }
+                    }
+                }
+            }
+
             yield return null;
+        }
+
+        private void OnClicked() => _delivered = true;
+
+        private void StopObservingClick()
+        {
+            if (_observedButton == null) { return; }
+            _observedButton.clicked -= OnClicked;
+            _observedButton = null;
+        }
+
+        private void StopAfterUpdate()
+        {
+            if (_afterUpdate == null) { return; }
+            InputSystem.onAfterUpdate -= _afterUpdate;
+            _afterUpdate = null;
+        }
+
+        private void StopTrace()
+        {
+            if (_trace == null) { return; }
+            InputSystem.onActionChange -= _trace;
+            _trace = null;
         }
 
         private SiegeRun R => _game.Flow.Run;
@@ -592,8 +635,8 @@ namespace Game.Unity.Tests
             var point = new Vector2(panelPoint.x / rootSize.x * Screen.width, Screen.height - (panelPoint.y / rootSize.y * Screen.height));
             Assert.That(panel.Pick(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(point.x, Screen.height - point.y))), Is.SameAs(button));
 
-            var delivered = false;
-            void OnClicked() => delivered = true;
+            _delivered = false;
+            _observedButton = button;
             button.clicked += OnClicked;
             try
             {
@@ -603,33 +646,18 @@ namespace Game.Unity.Tests
                 yield return null;
                 SetMouse(point);
                 yield return null;
-                if (!delivered) { SendButtonClick(name); }
+                if (!_delivered) { SendButtonClick(name); }
                 yield return null;
                 yield return null;
             }
             finally
             {
-                button.clicked -= OnClicked;
+                StopObservingClick();
             }
         }
 
         // ボタンへポインタの押下と離しを送る（ClickEvent では Button.clicked が呼ばれない。013 の知見）。
-        private void SendButtonClick(string name)
-        {
-            var button = _game.HudRoot.Q<Button>(name);
-            var panelPoint = button.worldBound.center;
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = panelPoint, button = 0 }))
-            {
-                down.target = button;
-                button.SendEvent(down);
-            }
-
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = panelPoint, button = 0 }))
-            {
-                up.target = button;
-                button.SendEvent(up);
-            }
-        }
+        private void SendButtonClick(string name) => PointerEvents.Click(_game.HudRoot.Q<Button>(name));
 
         private static IEnumerator WaitForInput(double seconds)
         {
@@ -702,7 +730,8 @@ namespace Game.Unity.Tests
                 previous = keys;
             }
 
-            InputSystem.onActionChange += Trace;
+            _trace = Trace;
+            InputSystem.onActionChange += _trace;
             try
             {
                 // 先押しと後押しを順に解放し、次は停止中に追加。最後はリセットで両方を離す。
@@ -733,7 +762,7 @@ namespace Game.Unity.Tests
                 yield return Hold();
                 Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
             }
-            finally { InputSystem.onActionChange -= Trace; }
+            finally { StopTrace(); }
         }
 
         [UnityTest]
@@ -789,14 +818,15 @@ namespace Game.Unity.Tests
             }
 
             // InputAction が列に積んだ後、ゲームの Update より前に同じ通知を送る。
-            InputSystem.onAfterUpdate += AfterInput;
+            _afterUpdate = AfterInput;
+            InputSystem.onAfterUpdate += _afterUpdate;
             try
             {
                 if (release) { _keyboard.Hold(); }
                 else { _keyboard.Hold(Key.D); }
                 yield return null;
             }
-            finally { InputSystem.onAfterUpdate -= AfterInput; }
+            finally { StopAfterUpdate(); }
 
             Assert.That(notified, Is.True);
             _game.Flow.StepTick(HaloSiegeGame.Now);

@@ -21,6 +21,8 @@ namespace Game.Unity.Tests
         private const int OpenLevel = 3;
 
         private TestKeyboard _keyboard;
+        private System.Action _afterUpdate;
+        private ButtonTrace _trace;
         private Mouse _mouse;
         private HarborShiftGame _game;
 
@@ -39,9 +41,22 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator Unload()
         {
-            InputSystem.RemoveDevice(_mouse);
-            _keyboard.Dispose();
+            // コルーチン中断時は using や finally が完了しない場合もある。
+            using (_keyboard)
+            using (_trace)
+            {
+                try { StopAfterUpdate(); }
+                finally { if (_mouse != null && _mouse.added) { InputSystem.RemoveDevice(_mouse); } }
+            }
+
             yield return null;
+        }
+
+        private void StopAfterUpdate()
+        {
+            if (_afterUpdate == null) { return; }
+            InputSystem.onAfterUpdate -= _afterUpdate;
+            _afterUpdate = null;
         }
 
         private HarborFlow Flow => _game.Flow;
@@ -82,32 +97,6 @@ namespace Game.Unity.Tests
             InputSystem.QueueStateEvent(_mouse, state);
         }
 
-        private static void SendClick(Button button)
-        {
-            SendDown(button);
-            SendUp(button);
-        }
-
-        private static void SendDown(Button button)
-        {
-            var point = button.worldBound.center;
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = point, button = 0 }))
-            {
-                down.target = button;
-                button.SendEvent(down);
-            }
-        }
-
-        private static void SendUp(Button button)
-        {
-            var point = button.worldBound.center;
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = point, button = 0 }))
-            {
-                up.target = button;
-                button.SendEvent(up);
-            }
-        }
-
         // バッチ実行ではUIイベントが配送されないので、実際の座標でボタンに当たることを確かめてから送る。
         private IEnumerator ClickButton(string name)
         {
@@ -124,7 +113,7 @@ namespace Game.Unity.Tests
             yield return null;
             SetMouse(point, MouseButton.Left);
             yield return null;
-            SendClick(button);
+            PointerEvents.Click(button);
             SetMouse(point);
             yield return null;
             yield return null;
@@ -540,7 +529,7 @@ namespace Game.Unity.Tests
             _game.SendMessage("OnApplicationFocus", false);
             yield return null;
             _game.SendMessage("OnApplicationFocus", true);
-            SendClick(_game.HudRoot.Q<Button>("undo"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("undo"));
             yield return null;
             yield return null;
             Assert.That(Game.MoveCount, Is.EqualTo(1), "復帰のクリックでは戻さない");
@@ -559,7 +548,7 @@ namespace Game.Unity.Tests
             _game.SendMessage("OnApplicationFocus", false);
             yield return null;
             _game.SendMessage("OnApplicationFocus", true);
-            SendClick(_game.HudRoot.Q<Button>("quit"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("quit"));
             yield return null;
             yield return null;
             Assert.That(calls, Is.Zero, "復帰のクリックでは終了しない");
@@ -607,31 +596,9 @@ namespace Game.Unity.Tests
         [UnityTest]
         public IEnumerator PhysicalCallbacks()
         {
-            var actual = new System.Collections.Generic.List<string>();
-            void Trace(object source, InputActionChange change)
-            {
-                if (source is InputAction action && action.name.StartsWith("Right", System.StringComparison.Ordinal) &&
-                    change is InputActionChange.ActionStarted or InputActionChange.ActionPerformed or InputActionChange.ActionCanceled)
-                {
-                    actual.Add($"{action.name}.{change}");
-                }
-            }
-
-            InputSystem.onActionChange += Trace;
-            try
-            {
-                _keyboard.Hold(Key.RightArrow);
-                yield return null;
-                _keyboard.Hold(Key.RightArrow, Key.D);
-                yield return null;
-                _keyboard.Hold(Key.D);
-                yield return null;
-                _keyboard.Hold();
-                yield return null;
-            }
-            finally { InputSystem.onActionChange -= Trace; }
-
-            Assert.That(string.Join(" ", actual), Is.EqualTo(
+            using var trace = _trace = new ButtonTrace(action => action.name.StartsWith("Right", System.StringComparison.Ordinal));
+            yield return _keyboard.Overlap(Key.RightArrow, Key.D, releaseFirst: true);
+            Assert.That(string.Join(" ", trace.Events), Is.EqualTo(
                 "Right0.ActionStarted Right0.ActionPerformed Right1.ActionStarted Right1.ActionPerformed " +
                 "Right0.ActionCanceled Right1.ActionCanceled"));
         }
@@ -686,7 +653,7 @@ namespace Game.Unity.Tests
         {
             yield return null;
             yield return null;
-            SendClick(_game.HudRoot.Q<Button>("submit"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("submit"));
             _keyboard.Hold(Key.Enter);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.LevelSelect));
@@ -752,14 +719,15 @@ namespace Game.Unity.Tests
             }
 
             // InputAction が列に積んだ後、ゲームの Update より前に同じ通知を送る。
-            InputSystem.onAfterUpdate += AfterInput;
+            _afterUpdate = AfterInput;
+            InputSystem.onAfterUpdate += _afterUpdate;
             try
             {
                 if (release) { _keyboard.Hold(); }
                 else { _keyboard.Hold(Key.D); }
                 yield return null;
             }
-            finally { InputSystem.onAfterUpdate -= AfterInput; }
+            finally { StopAfterUpdate(); }
 
             Assert.That(notified, Is.True);
             if (release)
@@ -799,7 +767,7 @@ namespace Game.Unity.Tests
             _keyboard.Hold();
             yield return null;
             _game.SendMessage("OnApplicationFocus", true);
-            SendClick(_game.HudRoot.Q<Button>("back"));
+            PointerEvents.Click(_game.HudRoot.Q<Button>("back"));
             _keyboard.Hold(Key.RightArrow);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
@@ -845,13 +813,13 @@ namespace Game.Unity.Tests
             _game.SendMessage("OnApplicationFocus", false);
             yield return null;
             _game.SendMessage("OnApplicationFocus", true);
-            SendDown(submit);
+            PointerEvents.Down(submit);
             yield return null;
             yield return null;
-            SendUp(submit);
+            PointerEvents.Up(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Title));
-            SendClick(submit);
+            PointerEvents.Click(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.LevelSelect));
         }
@@ -862,12 +830,12 @@ namespace Game.Unity.Tests
             yield return null;
             yield return null;
             var submit = _game.HudRoot.Q<Button>("submit");
-            SendDown(submit);
+            PointerEvents.Down(submit);
             yield return _keyboard.Tap(Key.Enter);
-            SendUp(submit);
+            PointerEvents.Up(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.LevelSelect));
-            SendClick(submit);
+            PointerEvents.Click(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
         }
