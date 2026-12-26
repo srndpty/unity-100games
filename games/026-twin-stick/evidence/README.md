@@ -85,4 +85,8 @@ PlayMode テスト `Performance_AtTheMaximumDensity`（Unity エディタのバ�
 
 ## B-5.4a の再検証
 
-Unity EditMode 165 件、PlayMode 47 件成功（共通分を含む）。Windows ビルド `3f8dc7d86ad34b43885f8a4e798a6e3c` を `20261226T071952Z-81b80fae` と [`20261226T071958Z-336022bc`](runs/20261226T071958Z-336022bc/manifest.json) の 2 回撮影した。画像世代は `1e7755e1858eaac4`。全 11 枚の SHA-256 は 2 回とも起点の公開画像と一致した。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)
+Unity EditMode 165 件、PlayMode 47 件成功（共通分を含む）。Windows ビルド `3f8dc7d86ad34b43885f8a4e798a6e3c` を `20261226T071952Z-81b80fae` と `20261226T071958Z-336022bc` の 2 回撮影した。画像世代は `1e7755e1858eaac4`。全 11 枚の SHA-256 は 2 回とも起点の公開画像と一致した。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)
+
+## B-5.4b の再検証
+
+Unity EditMode 182 件、PlayMode 47 件成功（EditMode は Games100.Input.Tests の 17 件を含む）。Windows ビルド `dba7fd62d783417fb6c676013ef7cf4f` を `20261226T074311Z-6dd3a303` と [`20261226T074318Z-2a2d3438`](runs/20261226T074318Z-2a2d3438/manifest.json) の 2 回撮影した。画像世代は `1e7755e1858eaac4`。全 11 枚の SHA-256 は 2 回とも起点の公開画像と一致した。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)

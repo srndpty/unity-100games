@@ -1,0 +1,7 @@
+{
+  "name": "com.games100.input",
+  "version": "0.1.0",
+  "displayName": "Games100 Input",
+  "description": "1 操作に割り当てた複数キーの物理押下と有効保持を区別する。Unity API に依存しない。",
+  "unity": "6000.6"
+}
