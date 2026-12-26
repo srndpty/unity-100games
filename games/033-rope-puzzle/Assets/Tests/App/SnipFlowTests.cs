@@ -261,11 +261,11 @@ namespace Game.App.Tests
         {
             var flow = Playing();
             Pointer(flow, IntentKind.PointerDown, P(100, 120));
-            flow.SetFocus(false);
+            flow.SetFocus(false, 0);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             Assert.That(flow.SwipePoint, Is.Null);
             Pointer(flow, IntentKind.PointerMove, P(146, 120));
-            flow.SetFocus(true);
+            flow.SetFocus(true, 0);
             Key(flow, IntentKind.Submit);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing), "復帰後は手動で再開する");
             Pointer(flow, IntentKind.PointerMove, P(146, 120));
@@ -276,8 +276,8 @@ namespace Game.App.Tests
         public void ClickThatRefocusesIsDropped()
         {
             var flow = Flow();
-            flow.SetFocus(false);
-            flow.SetFocus(true);
+            flow.SetFocus(false, 0);
+            flow.SetFocus(true, 0);
             Pointer(flow, IntentKind.PointerDown, P(10, 10));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title), "ウィンドウを選び直したクリックは操作にしない");
             Pointer(flow, IntentKind.PointerDown, P(10, 10));
@@ -291,8 +291,8 @@ namespace Game.App.Tests
         {
             var flow = Flow();
             Key(flow, IntentKind.Submit);
-            flow.SetFocus(false);
-            flow.SetFocus(true);
+            flow.SetFocus(false, 0);
+            flow.SetFocus(true, 0);
             Pointer(flow, IntentKind.PointerDown, P(10, 10));
             if (chooseBeforeUp) { flow.Apply(Intent.Choose(0, 0)); }
             Pointer(flow, IntentKind.PointerUp, P(10, 10));
@@ -307,9 +307,9 @@ namespace Game.App.Tests
         {
             // クリックが先に届き、その後でフォーカスが戻る順序：フォーカスのない間のクリックは捨てる。
             var flow = Flow();
-            flow.SetFocus(false);
+            flow.SetFocus(false, 0);
             Pointer(flow, IntentKind.PointerDown, P(10, 10));
-            flow.SetFocus(true);
+            flow.SetFocus(true, 0);
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
         }
 
@@ -359,7 +359,7 @@ namespace Game.App.Tests
             {
                 Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
                 Assert.That(flow.Cursor, Is.EqualTo(i));
-                for (var t = 0; t < 1800 && flow.Screen == AppScreen.Playing; t++) { flow.StepTick(); }
+                for (var t = 0; t < 1800 && flow.Screen == AppScreen.Playing; t++) { flow.StepTick(0); }
                 Assert.That(flow.Run!.Status, Is.EqualTo(RunStatus.Succeeded), $"{i + 1} 問目");
                 Assert.That(flow.Progress.Best(i), Is.EqualTo(flow.Book.Puzzles[i].Par));
                 Key(flow, IntentKind.Submit);
@@ -385,12 +385,12 @@ namespace Game.App.Tests
             Key(flow, IntentKind.Submit);
             for (var i = 0; i < 3; i++)
             {
-                for (var t = 0; t < 1800 && flow.Screen == AppScreen.Playing; t++) { flow.StepTick(); }
+                for (var t = 0; t < 1800 && flow.Screen == AppScreen.Playing; t++) { flow.StepTick(0); }
                 Key(flow, IntentKind.Submit);
             }
 
             Assert.That(flow.Cursor, Is.EqualTo(3));
-            for (var t = 0; t < 1800 && flow.Screen == AppScreen.Playing; t++) { flow.StepTick(); }
+            for (var t = 0; t < 1800 && flow.Screen == AppScreen.Playing; t++) { flow.StepTick(0); }
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
             Assert.That(flow.Run!.Reason, Is.EqualTo(FailReason.Spike));
             Assert.That(flow.Progress.Unlocked, Is.EqualTo(4), "失敗では解放しない");
@@ -423,6 +423,137 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => Intent.Of((IntentKind)99, 0));
             var far = Intent.Mouse(IntentKind.PointerMove, new Vec2i(int.MaxValue, int.MinValue), 0);
             Assert.That(Board.AcceptsSwipePoint(far.Point), Is.True, "画面の外のマウスは範囲へ寄せる");
+        }
+
+        private static (SnipFlow Flow, int Tick) FinishFirst(double start, int stop = 600, int guard = 15, int fps = 60)
+        {
+            var flow = new SnipFlow(new RopeConfig(), Book(), guard);
+            flow.Apply(Intent.Of(IntentKind.Submit, start));
+            flow.Apply(Intent.Of(IntentKind.Submit, start));
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), start));
+            flow.Apply(Intent.Mouse(IntentKind.PointerUp, P(144, 118), start));
+            var frame = 0;
+            var tick = 0;
+            while (tick < stop && flow.Screen == AppScreen.Playing)
+            {
+                frame++;
+                var seconds = fps == 0 ? ((frame / 2) * .056) + ((frame % 2) * .003) : frame / (double)fps;
+                var elapsed = Math.Min((stop + .25) / 60, seconds + (1.0 / 240));
+                tick = (int)(elapsed * 60);
+                flow.Advance(start + elapsed);
+            }
+
+            return (flow, tick);
+        }
+
+        [Test]
+        public void Boundary_OldSubmit([Values(false, true)] bool late)
+        {
+            var (_, tick) = FinishFirst(0);
+            var (flow, _) = FinishFirst(0, late ? tick : tick - 1, guard: 0);
+            Assert.That(flow.Screen, Is.EqualTo(late ? AppScreen.Outcome : AppScreen.Playing));
+            flow.Apply(Intent.Of(IntentKind.Submit, (tick + (late ? -.1 : .1)) / 60));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+        }
+
+        [Test]
+        public void Boundary_ExtraClick()
+        {
+            var (flow, tick) = FinishFirst(0);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), (tick / 60.0) + .02));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+        }
+
+        [Test]
+        public void ClickDeadline([Values(0d, 60d, 300d, 1000d)] double start, [Values(9, 15, 24)] int guard)
+        {
+            var (flow, tick) = FinishFirst(start, guard: guard);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            var at = start + (tick / 60.0) + (guard / 60.0);
+            var before = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(at) - 1);
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), before));
+            flow.Advance(at + 1);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            flow.Apply(Intent.Mouse(IntentKind.PointerUp, P(112, 118), at + 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+            foreach (var delay in new[] { 0d, .001 })
+            {
+                var (next, _) = FinishFirst(start, guard: guard);
+                next.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), before));
+                next.Apply(Intent.Mouse(IntentKind.PointerUp, P(112, 118), before));
+                next.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), at + delay));
+                next.Apply(Intent.Mouse(IntentKind.PointerUp, P(112, 118), at + delay));
+                Assert.That((next.Screen, next.Cursor), Is.EqualTo((AppScreen.Playing, 1)));
+                Assert.That(next.SwipePoint, Is.Null);
+                Assert.That(next.Run!.Moves, Is.Zero);
+            }
+        }
+
+        [Test]
+        public void OldClickCannotCrossDecision([Values(30, 60, 120, 144, 0)] int fps)
+        {
+            var (reference, tick) = FinishFirst(0);
+            var at = tick / 60.0;
+            foreach (var offset in new[] { -.001, 0, .001 })
+            {
+                var (flow, _) = FinishFirst(0, tick - 1, 0, fps);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+                var version = flow.ScreenVersion;
+                flow.ApplyReceived(Intent.Mouse(IntentKind.PointerDown, P(112, 118), at + offset), version);
+                flow.Advance(at + .002);
+                flow.ApplyReceived(Intent.Mouse(IntentKind.PointerUp, P(112, 118), at + .002), version);
+                flow.ApplyReceived(Intent.Of(IntentKind.Submit, at + .002), version);
+                Assert.That(flow.ApplyReceived(Intent.Mouse(IntentKind.PointerDown, P(112, 118), at - .001), flow.ScreenVersion), Is.False);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Outcome));
+                Assert.That(flow.Run!.Hash(), Is.EqualTo(reference.Run!.Hash()));
+                flow.Apply(Intent.Of(IntentKind.Submit, at + .003));
+                Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((AppScreen.Playing, 1)));
+                Assert.That(flow.SwipePoint, Is.Null);
+            }
+        }
+
+        [Test]
+        public void FocusAndRetryInvalidateOldInput()
+        {
+            var (flow, _) = FinishFirst(0, 1);
+            var old = flow.ScreenVersion;
+            flow.SetFocus(false, .03);
+            flow.SetFocus(true, .1);
+            flow.Apply(Intent.Of(IntentKind.Submit, .08));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, .1));
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), .11));
+            var version = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Retry, .11));
+            flow.ApplyReceived(Intent.Mouse(IntentKind.PointerUp, P(112, 118), .12), version);
+            flow.ApplyReceived(Intent.Of(IntentKind.Cancel, .12), old);
+            flow.Apply(Intent.Mouse(IntentKind.PointerDown, P(112, 118), .13));
+            flow.Apply(Intent.Mouse(IntentKind.PointerMove, P(116, 118), .14));
+            Assert.That(flow.SwipePoint, Is.EqualTo(P(116, 118)));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.SwipePoint, Is.Not.Null);
+        }
+
+        [Test]
+        public void SameFrameSubmitsStopAtSelect()
+        {
+            var flow = Flow();
+            var title = flow.ScreenVersion;
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, 1), title);
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, 1), title);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Select));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void ImmediateOutcomeKeys([Values(IntentKind.Submit, IntentKind.Back, IntentKind.Retry, IntentKind.Cancel)] IntentKind key)
+        {
+            var (flow, tick) = FinishFirst(300);
+            flow.Apply(Intent.Of(key, 300 + (tick / 60.0)));
+            Assert.That(flow.Screen, Is.EqualTo(key == IntentKind.Cancel || key == IntentKind.Back ? AppScreen.Select : AppScreen.Playing));
+            Assert.That(flow.Cursor, Is.EqualTo(key == IntentKind.Submit ? 1 : 0));
         }
     }
 }

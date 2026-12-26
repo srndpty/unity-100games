@@ -1,4 +1,5 @@
 using System;
+using Game.App;
 using Game.Core;
 using UnityEngine;
 
@@ -15,6 +16,8 @@ namespace Game.Unity
 
         /// <summary>台（<see cref="Table"/> の書式）。</summary>
         public TextAsset Table;
+
+        [Range(0, 60)] public int GuardTicks = PinballFlow.DefaultGuardTicks;
 
         [Range(0, 1)] public float Volume = .12f;
 

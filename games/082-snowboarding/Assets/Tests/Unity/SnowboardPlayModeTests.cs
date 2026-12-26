@@ -167,5 +167,164 @@ namespace Game.Unity.Tests
 
             Assert.IsTrue(game.IsHudReady, "HUD が初期化されること。");
         }
+
+        [UnityTest]
+        public IEnumerator JumpOnNextFrameCannotRestart([Values(Key.Space, Key.Enter, Key.None)] Key retry)
+        {
+            yield return LoadMainScene();
+            var game = Object.FindAnyObjectByType<SnowboardGame>()!;
+            yield return _keyboard!.Tap(Key.Enter);
+            var flow = game.Flow!;
+            Assert.AreEqual(AppScreen.Playing, flow.Screen);
+            _keyboard.Hold(Key.Space);
+            var timeout = Time.realtimeSinceStartupAsDouble + 1;
+            while (flow.Run.State == RiderState.Grounded && Time.realtimeSinceStartupAsDouble < timeout)
+            {
+                yield return null;
+            }
+
+            Assert.AreEqual(RiderState.Airborne, flow.Run.State);
+            _keyboard.Hold();
+            yield return null;
+
+            // 最後の Tick は通常の Update で進め、決着直後の入力も実際のキーボード経路で送る。
+            var pilot = new SnowboardPilot(PilotMode.CleanTrickRun);
+            while (flow.Screen == AppScreen.Playing)
+            {
+                if (flow.Run.ProgressPermille < 990)
+                {
+                    flow.StepSingleTick(pilot.Decide(flow.Run));
+                    continue;
+                }
+
+                // 最後の 1% は予測と実行を同じ無操作にそろえる。
+                var probe = flow.Run.Clone();
+                probe.Step(RiderCommand.None);
+                if (probe.IsFinished) { break; }
+                flow.StepSingleTick(RiderCommand.None);
+            }
+
+            Assert.AreEqual(AppScreen.Playing, flow.Screen);
+            flow.SyncClock(Time.realtimeSinceStartupAsDouble - SnowboardFlow.FixedDeltaSeconds);
+            yield return null;
+            Assert.AreEqual(RunOutcome.Completed, flow.Run.Outcome);
+            Assert.AreEqual(AppScreen.Finished, flow.Screen);
+            var finished = flow.Run;
+            _keyboard.Hold(Key.Space);
+            yield return null;
+            Assert.AreEqual(AppScreen.Finished, flow.Screen);
+            Assert.AreSame(finished, flow.Run);
+            if (retry == Key.Space)
+            {
+                var releaseAt = Time.realtimeSinceStartupAsDouble + .28;
+                while (Time.realtimeSinceStartupAsDouble < releaseAt) { yield return null; }
+                Assert.AreSame(finished, flow.Run, "長押しは再戦しない");
+                _keyboard.Hold();
+                yield return null;
+                _keyboard.HoldAt(Time.realtimeSinceStartupAsDouble, Key.Space, Key.D);
+            }
+            else if (retry == Key.Enter)
+            {
+                _keyboard.Hold(Key.Enter, Key.Space, Key.D);
+            }
+            else
+            {
+                // ボタンのコールバックを、Space を離す前に実行する。
+                game.SendMessage("OnPrimaryButton");
+                _keyboard.HoldAt(Time.realtimeSinceStartupAsDouble, Key.Space, Key.D);
+            }
+
+            yield return null;
+            Assert.AreEqual(AppScreen.Playing, flow.Screen);
+            Assert.AreNotSame(finished, flow.Run);
+            timeout = Time.realtimeSinceStartupAsDouble + 1;
+            while (flow.Run.ElapsedTicks < 3 && Time.realtimeSinceStartupAsDouble < timeout) { yield return null; }
+            Assert.AreEqual(RiderState.Grounded, flow.Run.State);
+            Assert.AreNotEqual(0, flow.Run.CurrentSteer);
+            _keyboard.Hold();
+            timeout = Time.realtimeSinceStartupAsDouble + 1;
+            while (flow.Run.CurrentSteer != 0 && Time.realtimeSinceStartupAsDouble < timeout) { yield return null; }
+            Assert.AreEqual(0, flow.Run.CurrentSteer);
+        }
+
+        [Test]
+        public void RetryDeadline([Values(0d, 60d, 300d, 1000d)] double start, [Values(9, 15, 24)] int ticks)
+        {
+            var settings = ScriptableObject.CreateInstance<SnowboardSettings>();
+            try
+            {
+                settings.GuardTicks = ticks;
+                var end = start + 3.9;
+                var at = end + (ticks / 60.0);
+                Assert.IsFalse(settings.CanRetryWithSpace(end, BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(at) - 1)));
+                Assert.IsTrue(settings.CanRetryWithSpace(end, at));
+                Assert.IsTrue(settings.CanRetryWithSpace(end, at + .001));
+            }
+            finally
+            {
+                Object.Destroy(settings);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DelayedResultKey([Values(Key.Enter, Key.Backspace)] Key key, [Values(0, 1, 2)] int boundary)
+        {
+            yield return LoadMainScene();
+            var game = Object.FindAnyObjectByType<SnowboardGame>()!;
+            yield return _keyboard!.Tap(Key.Enter);
+            var flow = game.Flow!;
+            var pilot = new SnowboardPilot();
+            while (flow.Run.ProgressPermille < 990 && !flow.Run.IsFinished)
+            {
+                flow.StepSingleTick(pilot.Decide(flow.Run));
+            }
+
+            while (!flow.Run.IsFinished)
+            {
+                var probe = flow.Run.Clone();
+                probe.Step(RiderCommand.None);
+                if (probe.IsFinished) { break; }
+                flow.StepSingleTick(RiderCommand.None);
+            }
+
+            Assert.AreEqual(AppScreen.Playing, flow.Screen);
+            var at = Time.realtimeSinceStartupAsDouble;
+            game.StepControlled(RiderCommand.None);
+            Assert.AreEqual(AppScreen.Finished, flow.Screen);
+            if (boundary != 0)
+            {
+                at = Time.realtimeSinceStartupAsDouble;
+                game.SendMessage("OnApplicationFocus", false);
+                if (boundary == 2) { at = Time.realtimeSinceStartupAsDouble; }
+                game.SendMessage("OnApplicationFocus", true);
+            }
+
+            _keyboard.HoldAt(at, key);
+            yield return null;
+            Assert.IsTrue(Keyboard.current[key].isPressed);
+            Assert.AreEqual(AppScreen.Finished, flow.Screen);
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(key);
+            Assert.AreEqual(key == Key.Enter ? AppScreen.Playing : AppScreen.Title, flow.Screen);
+        }
+
+        [UnityTest]
+        public IEnumerator LatePauseCannotResume([Values(Key.P, Key.Escape)] Key key)
+        {
+            yield return LoadMainScene();
+            var game = Object.FindAnyObjectByType<SnowboardGame>()!;
+            yield return _keyboard!.Tap(Key.Enter);
+            var at = Time.realtimeSinceStartupAsDouble;
+            game.SendMessage("OnApplicationFocus", false);
+            game.SendMessage("OnApplicationFocus", true);
+            _keyboard.HoldAt(at, key);
+            yield return null;
+            Assert.AreEqual(AppScreen.Paused, game.Flow!.Screen);
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(key);
+            Assert.AreEqual(AppScreen.Playing, game.Flow.Screen);
+        }
     }
 }

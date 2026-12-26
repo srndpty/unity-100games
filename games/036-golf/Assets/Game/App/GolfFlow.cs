@@ -60,17 +60,29 @@ namespace Game.App
         private readonly int _baseSeed;
         private int _rounds;
         private bool _hasFocus = true;
+        private double _focusedSince = double.NegativeInfinity;
+        private double _screenSince = double.NegativeInfinity;
+
+        public const int DefaultGuardTicks = 9;
+
+        public int GuardTicks { get; }
+
+        public int ScreenVersion { get; private set; }
         private bool _aimLeft;
         private bool _aimRight;
         private int _aimHeldTicks;
+        private bool _downAimLeft;
+        private bool _downAimRight;
         private double _origin;
         private long _ticksDone;
         private int _frameBudget = MaxTicksPerFrame;
         private FlowEvents _events;
         private RoundEvents _roundEvents;
 
-        public GolfFlow(GolfConfig config, Course course, int seed)
+        public GolfFlow(GolfConfig config, Course course, int seed, int guardTicks = DefaultGuardTicks)
         {
+            if (guardTicks < 0 || guardTicks > 60) { throw new ArgumentOutOfRangeException(nameof(guardTicks)); }
+            GuardTicks = guardTicks;
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
             _course = course ?? throw new ArgumentNullException(nameof(course));
             config.Validate();
@@ -100,10 +112,18 @@ namespace Game.App
         /// <summary>押している向きのキー（+1：左、−1：右、0：なし・両方）。</summary>
         public int AimHeld => (_aimLeft ? 1 : 0) - (_aimRight ? 1 : 0);
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>入力を列に入れた時の画面の版と、操作が起きた時刻を照合する。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
+            if (!TrackKey(intent)) { return; }
+            if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+            if (intent.Kind == IntentKind.Swing && Screen == AppScreen.Result &&
+                intent.Time < _screenSince + ((double)GuardTicks / TickRate)) { return; }
+
             switch (Screen)
             {
                 case AppScreen.Title:
@@ -115,11 +135,11 @@ namespace Game.App
                 case AppScreen.Paused:
                     if (intent.Kind == IntentKind.Cancel || intent.Kind == IntentKind.Submit) { Resume(intent.Time); }
                     else if (intent.Kind == IntentKind.Retry) { Begin(intent.Time); }
-                    else if (intent.Kind == IntentKind.Back) { ToTitle(); }
+                    else if (intent.Kind == IntentKind.Back) { ToTitle(intent.Time); }
                     break;
                 case AppScreen.Result:
                     if (intent.Kind == IntentKind.Submit || intent.Kind == IntentKind.Swing) { Begin(intent.Time); }
-                    else if (intent.Kind == IntentKind.Cancel) { ToTitle(); }
+                    else if (intent.Kind == IntentKind.Cancel) { ToTitle(intent.Time); }
                     break;
                 default:
                     throw new InvalidOperationException($"未定義の画面です：{Screen}");
@@ -127,12 +147,16 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとキーを離したとみなし、プレイ中は一時停止する（戻っても自動では再開しない）。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now)
         {
+            if (_hasFocus == focus) { return; }
+            if (focus) { _focusedSince = now; }
             _hasFocus = focus;
             if (focus) { return; }
+            _downAimLeft = false;
+            _downAimRight = false;
             ReleaseAll();
-            if (Screen == AppScreen.Playing) { Pause(); }
+            if (Screen == AppScreen.Playing) { Pause(now); }
         }
 
         /// <summary>時刻 <paramref name="now"/> までの Tick を進め、フレームを終える。1 フレームに 1 回、入力を全て反映した後に呼ぶ。</summary>
@@ -146,10 +170,10 @@ namespace Game.App
         public void EndFrame() => _frameBudget = MaxTicksPerFrame;
 
         /// <summary>時刻と無関係に 1 Tick 進める（撮影・テスト用）。プレイ中でなければ何もしない。</summary>
-        public void StepTick()
+        public void StepTick(double now)
         {
             if (Screen != AppScreen.Playing) { return; }
-            Step();
+            Step(now);
         }
 
         /// <summary>前回の呼び出し以降に起きた画面の出来事を取り出す。</summary>
@@ -169,6 +193,34 @@ namespace Game.App
             return events;
         }
 
+        // 無効な押下も離すまでは物理的に押下中。画面を越えて有効な保持に昇格させない。
+        private bool TrackKey(Intent intent)
+        {
+            switch (intent.Kind)
+            {
+                case IntentKind.AimLeftDown:
+                    if (_downAimLeft) { return false; }
+                    _downAimLeft = true;
+                    return true;
+                case IntentKind.AimLeftUp:
+                    _downAimLeft = false;
+                    _aimLeft = false;
+                    _aimHeldTicks = 0;
+                    return false;
+                case IntentKind.AimRightDown:
+                    if (_downAimRight) { return false; }
+                    _downAimRight = true;
+                    return true;
+                case IntentKind.AimRightUp:
+                    _downAimRight = false;
+                    _aimRight = false;
+                    _aimHeldTicks = 0;
+                    return false;
+                default:
+                    return true;
+            }
+        }
+
         private void ApplyPlaying(Intent intent)
         {
             var round = Round!;
@@ -177,16 +229,8 @@ namespace Game.App
                 case IntentKind.AimLeftDown:
                     if (!_aimLeft) { StartAim(round, ref _aimLeft); }
                     break;
-                case IntentKind.AimLeftUp:
-                    _aimLeft = false;
-                    _aimHeldTicks = 0;
-                    break;
                 case IntentKind.AimRightDown:
                     if (!_aimRight) { StartAim(round, ref _aimRight); }
-                    break;
-                case IntentKind.AimRightUp:
-                    _aimRight = false;
-                    _aimHeldTicks = 0;
                     break;
                 case IntentKind.ClubUp:
                     round.ShiftClub(-1);
@@ -210,7 +254,7 @@ namespace Game.App
                     round.Press();
                     break;
                 case IntentKind.Cancel:
-                    Pause();
+                    Pause(intent.Time);
                     break;
             }
         }
@@ -224,7 +268,7 @@ namespace Game.App
             if (direction != 0) { round.TurnAim(direction); }
         }
 
-        private void Step()
+        private void Step(double time)
         {
             var round = Round!;
             Pilot?.Act(round);
@@ -234,7 +278,7 @@ namespace Game.App
             IsNewBest = BestTotal == 0 || round.Total < BestTotal;
             if (IsNewBest) { BestTotal = round.Total; }
             ReleaseAll();
-            Screen = AppScreen.Result;
+            SwitchTo(AppScreen.Result, time);
             _events |= FlowEvents.Result;
         }
 
@@ -265,7 +309,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
-                Step();
+                Step(_origin + ((double)_ticksDone / TickRate));
             }
         }
 
@@ -283,26 +327,33 @@ namespace Game.App
             Resume(time);
         }
 
-        private void Pause()
+        private void Pause(double time)
         {
             ReleaseAll();
             Round?.CancelSwing();
-            Screen = AppScreen.Paused;
+            SwitchTo(AppScreen.Paused, time);
             _events |= FlowEvents.Paused;
+        }
+
+        private void SwitchTo(AppScreen screen, double time)
+        {
+            ScreenVersion = unchecked(ScreenVersion + 1);
+            Screen = screen;
+            _screenSince = time;
         }
 
         private void Resume(double time)
         {
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing, time);
             _origin = time;
             _ticksDone = 0;
         }
 
-        private void ToTitle()
+        private void ToTitle(double time)
         {
             Round = null;
             ReleaseAll();
-            Screen = AppScreen.Title;
+            SwitchTo(AppScreen.Title, time);
             _events |= FlowEvents.Title;
         }
 

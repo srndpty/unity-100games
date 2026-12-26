@@ -61,6 +61,14 @@ namespace Game.App
         private readonly RopeConfig _config;
         private readonly PuzzleBook _book;
         private bool _hasFocus = true;
+        private double _focusedSince = double.NegativeInfinity;
+        private double _screenSince = double.NegativeInfinity;
+
+        public const int DefaultGuardTicks = 15;
+
+        public int GuardTicks { get; }
+
+        public int ScreenVersion { get; private set; }
         private bool _dropNextClick;
         private bool _dropUntilUp;
         private bool _clickOnSelect;
@@ -70,8 +78,10 @@ namespace Game.App
         private int _frameBudget = MaxTicksPerFrame;
         private FlowEvents _events;
 
-        public SnipFlow(RopeConfig config, PuzzleBook book)
+        public SnipFlow(RopeConfig config, PuzzleBook book, int guardTicks = DefaultGuardTicks)
         {
+            if (guardTicks < 0 || guardTicks > 60) { throw new ArgumentOutOfRangeException(nameof(guardTicks)); }
+            GuardTicks = guardTicks;
             if (config == null) { throw new ArgumentNullException(nameof(config)); }
             _book = book ?? throw new ArgumentNullException(nameof(book));
             book.Validate(config);
@@ -100,26 +110,29 @@ namespace Game.App
         /// <summary>設定されていれば、マウスの代わりにこれで切る（撮影・テスト用）。</summary>
         public ISnipPilot? Pilot { get; set; }
 
-        public void Apply(Intent intent)
-        {
-            if (!_hasFocus) { return; }
-            // ウィンドウを選び直したクリックは操作にしない（010）。押下から離すまでを捨てる。
-            if (DropsRefocusClick(intent)) { return; }
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
 
-            // 札のクリック（Choose）は、問題選択の画面で押したクリックにだけ 1 回効く。
-            // タイトルでクリックして問題選択へ移ったとき、同じクリックを離して届く札のクリックで問を始めない。
+        /// <summary>入力を列に入れた時の画面の版と、操作が起きた時刻を照合する。</summary>
+        /// <returns>入力の照合を通過し、画面ごとの処理に渡したときだけ true。軌跡や音も同じ判定に従う。</returns>
+        public bool ApplyReceived(Intent intent, int receivedOn)
+        {
+            if (!_hasFocus || intent.Time < _focusedSince) { return false; }
+            if (DropsRefocusClick(intent)) { return false; }
+            AdvanceTo(intent.Time);
+            if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return false; }
+            if (intent.Kind == IntentKind.PointerDown && Screen == AppScreen.Outcome &&
+                intent.Time < _screenSince + (GuardTicks / 60.0)) { return false; }
             if (intent.Kind == IntentKind.PointerDown) { _clickOnSelect = Screen == AppScreen.Select; }
             else if (intent.Kind == IntentKind.Choose)
             {
-                if (!_clickOnSelect) { return; }
+                if (!_clickOnSelect) { return false; }
                 _clickOnSelect = false;
             }
 
-            AdvanceTo(intent.Time);
             switch (Screen)
             {
                 case AppScreen.Title:
-                    if (intent.Kind == IntentKind.Submit || intent.Kind == IntentKind.PointerDown) { ToSelect(); }
+                    if (intent.Kind == IntentKind.Submit || intent.Kind == IntentKind.PointerDown) { ToSelect(intent.Time); }
                     break;
                 case AppScreen.Select:
                     ApplySelect(intent);
@@ -130,17 +143,19 @@ namespace Game.App
                 case AppScreen.Paused:
                     if (intent.Kind == IntentKind.Cancel || intent.Kind == IntentKind.Submit) { Resume(intent.Time); }
                     else if (intent.Kind == IntentKind.Retry) { Retry(intent.Time); }
-                    else if (intent.Kind == IntentKind.Back) { ToSelect(); }
+                    else if (intent.Kind == IntentKind.Back) { ToSelect(intent.Time); }
                     break;
                 case AppScreen.Outcome:
                     ApplyOutcome(intent);
                     break;
                 case AppScreen.Result:
-                    if (intent.Kind == IntentKind.Submit || intent.Kind == IntentKind.PointerDown || intent.Kind == IntentKind.Cancel) { ToTitle(); }
+                    if (intent.Kind == IntentKind.Submit || intent.Kind == IntentKind.PointerDown || intent.Kind == IntentKind.Cancel) { ToTitle(intent.Time); }
                     break;
                 default:
                     throw new InvalidOperationException($"未定義の画面です：{Screen}");
             }
+
+            return true;
         }
 
         /// <summary>
@@ -167,16 +182,18 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとなぞりを打ち切り、プレイ中は一時停止する。戻った直後のクリックは捨てる。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double now)
         {
-            if (focus && !_hasFocus) { _dropNextClick = true; }
+            if (_hasFocus == focus) { return; }
+            if (focus) { _focusedSince = now; }
+            if (focus) { _dropNextClick = true; }
             _hasFocus = focus;
             if (focus) { return; }
             _swipe = null;
             _clickOnSelect = false;
             if (Screen == AppScreen.Playing)
             {
-                Screen = AppScreen.Paused;
+                SwitchTo(AppScreen.Paused, now);
                 _events |= FlowEvents.Paused;
             }
         }
@@ -192,10 +209,10 @@ namespace Game.App
         public void EndFrame() => _frameBudget = MaxTicksPerFrame;
 
         /// <summary>時刻と無関係に 1 Tick 進める（撮影・テスト用）。プレイ中でなければ何もしない。</summary>
-        public void StepTick()
+        public void StepTick(double now)
         {
             if (Screen != AppScreen.Playing) { return; }
-            Step();
+            Step(now);
         }
 
         /// <summary>前回の呼び出し以降に起きた出来事を取り出す。</summary>
@@ -227,7 +244,7 @@ namespace Game.App
                     break;
                 case IntentKind.Cancel:
                 case IntentKind.Back:
-                    ToTitle();
+                    ToTitle(intent.Time);
                     break;
             }
         }
@@ -258,12 +275,12 @@ namespace Game.App
                     break;
                 case IntentKind.Cancel:
                     _swipe = null;
-                    Screen = AppScreen.Paused;
+                    SwitchTo(AppScreen.Paused, intent.Time);
                     _events |= FlowEvents.Paused;
                     break;
             }
 
-            CheckEnd();
+            CheckEnd(intent.Time);
         }
 
         private void ApplyOutcome(Intent intent)
@@ -274,21 +291,21 @@ namespace Game.App
                 case IntentKind.Submit:
                 case IntentKind.PointerDown:
                     if (!solved) { Retry(intent.Time); }
-                    else if (Progress.AllSolved && Cursor == Progress.Count - 1) { ToResult(); }
+                    else if (Progress.AllSolved && Cursor == Progress.Count - 1) { ToResult(intent.Time); }
                     else if (Cursor + 1 < Progress.Count) { Begin(Cursor + 1, intent.Time); }
-                    else { ToSelect(); }
+                    else { ToSelect(intent.Time); }
                     break;
                 case IntentKind.Retry:
                     Retry(intent.Time);
                     break;
                 case IntentKind.Back:
                 case IntentKind.Cancel:
-                    ToSelect();
+                    ToSelect(intent.Time);
                     break;
             }
         }
 
-        private void Step()
+        private void Step(double time)
         {
             var run = Run!;
             if (Pilot != null)
@@ -297,15 +314,15 @@ namespace Game.App
             }
 
             run.Tick();
-            CheckEnd();
+            CheckEnd(time);
         }
 
-        private void CheckEnd()
+        private void CheckEnd(double time)
         {
             var run = Run!;
             _events |= (FlowEvents)((int)run.TakeEvents() << RunShift);
             if (Screen != AppScreen.Playing || run.Status == RunStatus.Playing) { return; }
-            Screen = AppScreen.Outcome;
+            SwitchTo(AppScreen.Outcome, time);
             _swipe = null;
             if (run.Status == RunStatus.Succeeded) { IsNewBest = Progress.Record(Cursor, run.Moves); }
         }
@@ -323,7 +340,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
-                Step();
+                Step(_origin + (_ticksDone / 60.0));
             }
         }
 
@@ -350,33 +367,41 @@ namespace Game.App
             Resume(time);
         }
 
+        private void SwitchTo(AppScreen screen, double time)
+        {
+            ScreenVersion = unchecked(ScreenVersion + 1);
+            Screen = screen;
+            _screenSince = time;
+            _clickOnSelect = false;
+        }
+
         private void Resume(double time)
         {
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing, time);
             _origin = time;
             _ticksDone = 0;
         }
 
-        private void ToSelect()
+        private void ToSelect(double time)
         {
             Run = null;
             _swipe = null;
             Cursor = Math.Min(Cursor, Progress.Unlocked - 1);
-            Screen = AppScreen.Select;
+            SwitchTo(AppScreen.Select, time);
             _events |= FlowEvents.ToSelect;
         }
 
-        private void ToTitle()
+        private void ToTitle(double time)
         {
             Run = null;
             _swipe = null;
-            Screen = AppScreen.Title;
+            SwitchTo(AppScreen.Title, time);
             _events |= FlowEvents.Title;
         }
 
-        private void ToResult()
+        private void ToResult(double time)
         {
-            Screen = AppScreen.Result;
+            SwitchTo(AppScreen.Result, time);
             _events |= FlowEvents.Result;
         }
     }
