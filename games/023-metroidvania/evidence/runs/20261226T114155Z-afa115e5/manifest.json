@@ -1,0 +1,85 @@
+{
+    "Product": "MOSSLIGHT DEPTHS",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "e3f8acbdd14b46328c4f38cfb77c50f6",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-26T11:41:54.2877922Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "settings",
+            "Value": "{\"Rules\":{\"MoveSpeed\":36,\"GroundAccel\":6,\"AirAccel\":4,\"GroundDecel\":6,\"AirDecel\":2,\"Gravity\":4,\"MaxFallSpeed\":96,\"JumpSpeed\":84,\"DoubleJumpSpeed\":72,\"JumpCutSpeed\":24,\"CoyoteTicks\":6,\"JumpBufferTicks\":6,\"MaxHealth\":5,\"InvincibleTicks\":60,\"KnockbackSpeedX\":32,\"KnockbackSpeedY\":40,\"KnockbackTicks\":12,\"ShotSpeed\":96,\"ShotRangeTicks\":40,\"ShotCooldownTicks\":10,\"MaxShots\":2,\"FruitHeal\":2,\"WalkerSpeed\":8,\"WalkerHealth\":2,\"ContactDamage\":1,\"BossHealth\":20,\"BossIdleTicks\":60,\"BossChargeSpeed\":48,\"BossStunTicks\":40,\"BossBulletSpeed\":56,\"BulletDamage\":1},\"Volume\":0.11999999731779099,\"ToastTicks\":180}"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "6339ba0196e6da9a829167145f8eb0eacf8af04f1f139c8046d6fa78b22e91d6",
+            "Note": "タイトル（拠点の配置を Stage Prefab のまま描く。試合はまだない）"
+        },
+        {
+            "File": "02-start.jpg",
+            "Sha256": "11e5e4dab4bdcd62155f16ad217f3bb5b41f8f7d275032b7becec60cb15ba075",
+            "Note": "拠点、試合の開始直後。拠点、経過 0 Tick、自機 (1072, 512)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "03-corridor.jpg",
+            "Sha256": "e2f78c71b1e96d810953a711db2f513b7794fedc353c6dc2dd08410d455c6224",
+            "Note": "回廊。歩く敵の間を抜ける。回廊、経過 295 Tick、自機 (2060, 808)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "04-double-jump-get.jpg",
+            "Sha256": "96c65c4bb53f5bf0728ac984331e8849eb714df886499ac5d488d58f7512b405",
+            "Note": "洞穴の穴の底で二段ジャンプを手に入れた（案内が出る）。洞穴、経過 786 Tick、自機 (7636, 808)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "05-double-jump.jpg",
+            "Sha256": "84e49d97569539a78da4da96aaf2b3e7acdd3ede20a1e4c0f9e06e76b7aadfb7",
+            "Note": "穴の壁（5 タイル）を二段ジャンプで越える途中。洞穴、経過 927 Tick、自機 (3072, 1332)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "06-ledge.jpg",
+            "Sha256": "5c26447853a9785c4da60ffb8b476392be0ef9e646f6665dfca640954718b103",
+            "Note": "拠点に戻り、二段ジャンプで高い段から塔へ登る。拠点、経過 1329 Tick、自機 (8704, 1820)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "07-break-shot-get.jpg",
+            "Sha256": "c0cbff1d0b2bc7cc9635f15aa24baa06c1883956c7e3535e20c8537d623e776c",
+            "Note": "塔の台の上で破壊ショットを手に入れた。塔、経過 1682 Tick、自機 (2928, 1792)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "08-wall-broken.jpg",
+            "Sha256": "32c2d73d7c1df207bbd155f29d885aaffd94054bd9e5fdc01924675a6b873e02",
+            "Note": "塔の右の通路、ひびの壁を撃って壊した直後。塔、経過 1883 Tick、自機 (8890, 768)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "09-map.jpg",
+            "Sha256": "b8b481f2fb71b898d5efa7de25c649179786b836069b2bc7ccf91fb2a7099777",
+            "Note": "一時停止の地図（訪れた 4 部屋と今いる塔）。塔、経過 1883 Tick、自機 (8890, 768)、体力 5、力尽きた 0"
+        },
+        {
+            "File": "10-boss.jpg",
+            "Sha256": "ec61426343a40825a5de2f224d79d807a362669b3ee91c66c2f9596470910de0",
+            "Note": "ボスの間。気絶の後の 3 方向の弾を避けながら撃つ。ボスの間、経過 2182 Tick、自機 (2116, 648)、体力 4、力尽きた 0"
+        },
+        {
+            "File": "11-victory.jpg",
+            "Sha256": "acee6794a02bfa271f4df6895cdd232fc8ab93fa6c355d98249ebe773e81e436",
+            "Note": "ボスを倒した結果（タイム・力尽きた回数・見つけたもの）。ボスの間、経過 2565 Tick、自機 (7052, 512)、体力 3、力尽きた 0"
+        },
+        {
+            "File": "12-game-over.jpg",
+            "Sha256": "d37ea362f8c35e107824e806fe47aff2fc58c63b6550ce1f73d5fbd575933e95",
+            "Note": "ボスの間で力尽きた。最後に触れたセーブ像から再開できる。ボスの間、経過 2552 Tick、自機 (9824, 512)、体力 0、力尽きた 1"
+        },
+        {
+            "File": "13-continue.jpg",
+            "Sha256": "3a974cadcb9c06309641cde2dc9391f5f6b58f115fd1d1381326e5448b6e6c39",
+            "Note": "塔のセーブ像の前から体力満タンで再開（破壊ショットは残り、セーブの後に壊した壁は元に戻る）。塔、経過 2554 Tick、自機 (5186, 512)、体力 5、力尽きた 1"
+        }
+    ]
+}

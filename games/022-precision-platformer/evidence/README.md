@@ -2,7 +2,7 @@
 
 2026-11-22実施。2026-11-22に人間の動作確認OKと完了承認を受領した。コードレビュー（P2-1：1 フレームに入力が複数たまると Tick の上限を超えて進む、P3-1：DashSpeed 1 で斜めのダッシュが動かない、P3-2：状態のハッシュが猶予・バッファなどの内部状態を含まない）を受けて修正し、全検証をやり直した。続く PR レビュー（P1：トゲとの接触を Tick の終わりの位置だけで判定していて角のかすりを見逃す、P1：処理落ちで飛ばした時間が完走タイムから消える）を受けて修正し、全検証をやり直した。
 
-## 自動検証
+## 制作時の自動検証
 
 | 項目 | 結果 |
 |---|---|
@@ -14,9 +14,9 @@
 | Windowsビルド | 成功、StandaloneWindows64 |
 | ビルド起動 | dev captureで起動・全場面撮影・正常終了 |
 | 証跡 | JPEG品質85、11枚 |
-| 撮影再現 | 修正前の同じビルドを2回撮影し、11枚すべての SHA-256 が一致した（画像世代 498cb29b438d1abc、撮影記録 `20261121T183617Z-d8240150` と `20261121T183830Z-97f0e9d9`）。レビュー対応は描画を変えないので、修正後のビルドでも同じ画像世代になり、`20261121T183830Z-97f0e9d9` と 11 枚の SHA-256 が一致した。PR レビュー対応（トゲの経路判定・完走タイム、3 部屋目のルートの終盤を探し直し）後のビルド（公開中）でも同じ画像世代になり、`20261121T191104Z-52b93726` と 11 枚の SHA-256 が一致した。比較した古い撮影記録は次の公開で消える |
+| 撮影再現 | 修正前の同じビルドを2回撮影し、11枚すべての SHA-256 が一致した（画像世代 498cb29b438d1abc、撮影記録 `20261121T183617Z-d8240150` と `20261121T183830Z-97f0e9d9`）。レビュー対応は描画を変えないので、修正後のビルドでも同じ画像世代になり、`20261121T183830Z-97f0e9d9` と 11 枚の SHA-256 が一致した。PR レビュー対応（トゲの経路判定・完走タイム、3 部屋目のルートの終盤を探し直し）後のビルド（旧公開分）でも同じ画像世代になり、`20261121T191104Z-52b93726` と 11 枚の SHA-256 が一致した。比較した古い撮影記録は次の公開で消える |
 
-Build GUID：`671cff998a42490ea24208d5706702e5`。公開ポインタは[current.json](current.json)、実行記録は[manifest.json](runs/20261121T193844Z-389c7a85/manifest.json)。台本は乱数を使わず、意図と Tick を順に渡すだけで場面を作る（manifest のシード 1 は共通処理の記録で、ゲームには使っていない）。
+現在の公開分の Build GUID は `22dfcf2212dc44c58708bf964c516f73`。公開ポインタは[current.json](current.json)、実行記録は[manifest.json](runs/20261226T114001Z-3cf90ec8/manifest.json)。台本は乱数を使わず、意図と Tick を順に渡すだけで場面を作る（manifest のシード 1 は共通処理の記録で、ゲームには使っていない）。
 
 ## ルールの検証
 
@@ -43,18 +43,22 @@ Build GUID：`671cff998a42490ea24208d5706702e5`。公開ポインタは[current.
 
 | タイトル | 1 部屋目 | ジャンプ |
 |---|---|---|
-| ![タイトル](captures/498cb29b438d1abc/01-title.jpg) | ![開始](captures/498cb29b438d1abc/02-start.jpg) | ![ジャンプ](captures/498cb29b438d1abc/03-jump.jpg) |
+| ![タイトル](captures/4b0249d7fb693bf7/01-title.jpg) | ![開始](captures/4b0249d7fb693bf7/02-start.jpg) | ![ジャンプ](captures/4b0249d7fb693bf7/03-jump.jpg) |
 
 | ダッシュ（使い切りで青） | 壁蹴り | 斜めのダッシュ |
 |---|---|---|
-| ![ダッシュ](captures/498cb29b438d1abc/04-dash.jpg) | ![壁蹴り](captures/498cb29b438d1abc/05-walljump.jpg) | ![斜め](captures/498cb29b438d1abc/06-diagonal.jpg) |
+| ![ダッシュ](captures/4b0249d7fb693bf7/04-dash.jpg) | ![壁蹴り](captures/4b0249d7fb693bf7/05-walljump.jpg) | ![斜め](captures/4b0249d7fb693bf7/06-diagonal.jpg) |
 
 | 10 部屋目 | 結果 | 死亡 |
 |---|---|---|
-| ![頂上](captures/498cb29b438d1abc/07-summit.jpg) | ![結果](captures/498cb29b438d1abc/08-result.jpg) | ![死亡](captures/498cb29b438d1abc/09-death.jpg) |
+| ![頂上](captures/4b0249d7fb693bf7/07-summit.jpg) | ![結果](captures/4b0249d7fb693bf7/08-result.jpg) | ![死亡](captures/4b0249d7fb693bf7/09-death.jpg) |
 
 | 即時リトライ | 一時停止 |
 |---|---|
-| ![再開](captures/498cb29b438d1abc/10-respawn.jpg) | ![一時停止](captures/498cb29b438d1abc/11-paused.jpg) |
+| ![再開](captures/4b0249d7fb693bf7/10-respawn.jpg) | ![一時停止](captures/4b0249d7fb693bf7/11-paused.jpg) |
 
 Unityのビルドログにライセンスクライアントの検証メッセージが出たが、ビルドとPlayerの撮影起動は成功した。
+
+## B-5.4c-2 の再検証
+
+Unity EditMode 222 件、PlayMode 47 件成功。共通入力の通常 17 件を含む。Windows ビルド `22dfcf2212dc44c58708bf964c516f73` を `20261226T113935Z-646ee37e` と [`20261226T114001Z-3cf90ec8`](runs/20261226T114001Z-3cf90ec8/manifest.json) で撮影した。画像世代は `4b0249d7fb693bf7`。同一ビルドの全 11 枚で SHA-256 が一致。起点と比較して 0 枚が一致した。起点も同じ解像度で撮影すると全枚一致（比較用ビルド `af4175e3a6024648bfa4ba649561ef01`）。[比較条件と差分](../../../plan/refactoring/phase-b5/test-matrix.md)

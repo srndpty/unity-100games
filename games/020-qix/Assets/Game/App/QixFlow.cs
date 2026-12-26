@@ -90,11 +90,10 @@ namespace Game.App
                     // アプリの終了は Unity 層が行う。ここでは状態を変えない。
                     break;
                 case IntentKind.ControlDown:
-                    // 押しっぱなしのキーを次の画面へ持ち越さないよう、プレイ中に押したものだけを数える。
-                    if (Screen == AppScreen.Playing) { _held.Press(intent.Control); }
+                    _held.Press(intent.Control, intent.Key, Screen == AppScreen.Playing);
                     break;
                 case IntentKind.ControlUp:
-                    _held.Release(intent.Control);
+                    _held.Release(intent.Control, intent.Key);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
@@ -104,10 +103,11 @@ namespace Game.App
         /// <summary>フォーカスを失うとプレイ中は一時停止する。戻っても自動では再開しない。失っている間は操作を受け付けない。</summary>
         public void SetFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (focus) { return; }
             if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
-            ResetInput();
+            _held.Clear(lostFocus: true);
         }
 
         /// <summary>実時間を進める。処理落ちしても 1 回で進める Tick 数には上限がある。</summary>

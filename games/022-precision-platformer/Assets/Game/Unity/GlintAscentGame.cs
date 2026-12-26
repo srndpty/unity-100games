@@ -22,7 +22,7 @@ namespace Game.Unity
         [SerializeField] private GlintAscentStage[] _stages = Array.Empty<GlintAscentStage>();
 
         // 種類の違う操作も起きた順に 1 本の列で処理する。Pointer は HUD のボタン由来（フォーカス復帰直後は捨てる）。
-        private readonly List<(Intent Intent, bool Pointer)> _intents = new();
+        private readonly List<(Intent Intent, bool Pointer, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private bool _hasFocus = true;
@@ -113,9 +113,13 @@ namespace Game.Unity
         // 押している間だけ効くキー。押した・離したの両方を、起きた時刻つきで列に入れる。
         private void Hold(Control control, params string[] bindings)
         {
-            var action = NewAction(control.ToString(), bindings);
-            action.started += context => Queue(Intent.Down(control, EventTime(context)), false);
-            action.canceled += context => Queue(Intent.Up(control, EventTime(context)), false);
+            for (var i = 0; i < bindings.Length; i++)
+            {
+                var key = i;
+                var action = NewAction($"{control}{key}", bindings[i]);
+                action.started += context => Queue(Intent.Down(control, EventTime(context), key), false);
+                action.canceled += context => Queue(Intent.Up(control, EventTime(context), key), false);
+            }
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>
@@ -132,7 +136,7 @@ namespace Game.Unity
 
         private void Queue(Intent intent, bool pointer)
         {
-            if (AcceptInput()) { _intents.Add((intent, pointer)); }
+            if (AcceptInput()) { _intents.Add((intent, pointer, Flow.ScreenVersion)); }
         }
 
         private void Update()
@@ -140,18 +144,18 @@ namespace Game.Unity
             if (AcceptInput())
             {
                 var justRestored = Time.frameCount <= _focusRestoredFrame + 1;
-                foreach (var (intent, pointer) in _intents)
+                foreach (var (intent, pointer, version) in _intents)
                 {
                     // ウィンドウを選び直すクリックで HUD のボタンを押さない。
                     if (pointer && justRestored) { continue; }
                     if (intent.Kind == IntentKind.Quit)
                     {
-                        if (Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        if (version == Flow.ScreenVersion && Flow.Screen == AppScreen.Title) { QuitHandler(); }
                         continue;
                     }
 
                     // 入力の時刻までの Tick を進めてから反映する（フレームの区切りに依らない）。
-                    Flow.Apply(intent);
+                    Flow.ApplyReceived(intent, version);
                 }
             }
 
@@ -167,9 +171,10 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Now);
             _intents.Clear();
             if (focus) { _focusRestoredFrame = Time.frameCount; }
         }

@@ -389,5 +389,166 @@ namespace Game.App.Tests
             held.Clear();
             Assert.That(held.TakeTickInput(), Is.EqualTo(PlayerInput.None));
         }
+
+        [Test]
+        public void DelayedSubmitCannotResume()
+        {
+            var flow = Playing();
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start + Tick));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void AlternateDoesNotChangePriority([Values(0, 1)] int first, [Values(0, 1)] int release)
+        {
+            HeldControls held = new();
+            held.Press(Control.Right, first);
+            held.Press(Control.Left);
+            held.Press(Control.Right, 1 - first);
+            held.Press(Control.Right, first);
+            Assert.That(held.Horizontal, Is.EqualTo(-1));
+            held.Release(Control.Right, release);
+            held.Release(Control.Right, release);
+            held.Release(Control.Left);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+            held.Release(Control.Right, 1 - release);
+            Assert.That(held.Horizontal, Is.Zero);
+            held.Press(Control.Right);
+            held.Clear();
+            held.Press(Control.Right);
+            Assert.That(held.Horizontal, Is.Zero);
+            held.Press(Control.Right, 1);
+            held.Release(Control.Right);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+            held.Clear(lostFocus: true);
+            held.Press(Control.Right, 1);
+            Assert.That(held.Horizontal, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ExtraKeysNeverRelatch([Values(Control.Jump, Control.Shoot)] Control control)
+        {
+            var count = control == Control.Jump ? 4 : 2;
+            for (var first = 0; first < count; first++)
+            {
+                for (var other = 0; other < count; other++)
+                {
+                    foreach (var release in new[] { first, other })
+                    {
+                        HeldControls held = new();
+                        held.Press(control, first);
+                        Assert.That(held.TakeTickInput(), Is.Not.EqualTo(PlayerInput.None));
+                        held.Press(control, other);
+                        held.Release(control, release);
+                        held.Release(control, release == first ? other : first);
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(PlayerInput.None));
+                        held.Press(control, first);
+                        held.Release(control, first);
+                        Assert.That(held.TakeTickInput(), Is.Not.EqualTo(PlayerInput.None));
+                        Assert.That(held.TakeTickInput(), Is.EqualTo(PlayerInput.None));
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void VersionAndFocusBoundariesKeepOnlyValidEdges()
+        {
+            var flow = Playing();
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right, Start));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, Start));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause, Start), old);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(Intent.Up(Control.Right, Start), old);
+            flow.ApplyReceived(Intent.Down(Control.Left, Start), old);
+            flow.Apply(Intent.Down(Control.Right, Start));
+            flow.Apply(Intent.Down(Control.Left, Start));
+            flow.StepTick();
+            Assert.That(flow.Expedition!.Player.VelocityX, Is.GreaterThan(0));
+            flow.SetFocus(false, Start);
+            flow.SetFocus(true, Start + 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, Start + .5));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start + 1));
+            flow.Apply(Intent.Down(Control.Right, Start + 1));
+            flow.SetFocus(true, Start + 2);
+            flow.Apply(Intent.Up(Control.Right, Start));
+            flow.StepTick();
+            Assert.That(flow.Expedition!.Player.VelocityX, Is.GreaterThan(6));
+        }
+
+        [Test]
+        public void TransitionDuringAdvanceCannotReuseSubmit([Values(false, true)] bool split)
+        {
+            var flow = Playing(config: new ExplorerConfig { MaxHealth = 1 });
+            flow.Apply(Intent.Down(Control.Right, Start));
+            var ticks = 0;
+            while (flow.Screen == AppScreen.Playing && ticks < 600)
+            {
+                ticks++;
+                flow.Advance(Start + ((ticks + .5) * Tick));
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.GameOver));
+            flow = Playing(config: new ExplorerConfig { MaxHealth = 1 });
+            flow.Apply(Intent.Down(Control.Right, Start));
+            for (var i = 1; i < ticks; i++) { flow.Advance(Start + ((i + .5) * Tick)); }
+            var version = flow.ScreenVersion;
+            var time = Start + ((ticks + .5) * Tick);
+            if (split) { flow.Advance(time); }
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, time), version);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.GameOver));
+            flow.Apply(Intent.Of(IntentKind.Submit, Start));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.GameOver));
+            flow.Apply(Intent.Of(IntentKind.Submit, time));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void JumpRequiresFreshEdgeEvenWithAbility([Values(false, true)] bool acquired)
+        {
+            var expedition = Playing().Expedition!;
+            var player = expedition.Player;
+            HeldControls held = new();
+            PlayerActions Step() => player.Step(expedition.Run.Terrain, held.TakeTickInput(), acquired ? Ability.DoubleJump : Ability.None, true);
+            Step();
+            held.Press(Control.Jump);
+            Assert.That(Step(), Is.EqualTo(PlayerActions.Jumped));
+            held.Press(Control.Jump, 1);
+            held.Release(Control.Jump);
+            Assert.That(Step(), Is.EqualTo(PlayerActions.None));
+            Assert.That(player.VelocityY, Is.GreaterThan(new ExplorerConfig().JumpCutSpeed));
+            Assert.That(player.AirJumpUsed, Is.False);
+            held.Release(Control.Jump, 1);
+            Step();
+            Assert.That(player.VelocityY, Is.LessThanOrEqualTo(new ExplorerConfig().JumpCutSpeed));
+            held.Press(Control.Jump);
+            Assert.That(Step(), Is.EqualTo(acquired ? PlayerActions.DoubleJumped : PlayerActions.None));
+        }
+
+        [TestCase(9, false)]
+        [TestCase(10, false)]
+        [TestCase(11, true)]
+        [TestCase(12, true)]
+        public void ShotCooldownAndAlternate(int delay, bool fires)
+        {
+            var flow = Playing();
+            flow.StepTick();
+            flow.Apply(Intent.Down(Control.Shoot, Start));
+            flow.StepTick();
+            Assert.That(flow.TakeEvents() & FlowEvents.Shot, Is.EqualTo(FlowEvents.Shot));
+            flow.Apply(Intent.Down(Control.Shoot, Start, 1));
+            flow.Apply(Intent.Up(Control.Shoot, Start));
+            for (var i = 1; i < delay - 1; i++) { flow.StepTick(); }
+            flow.Apply(Intent.Up(Control.Shoot, Start, 1));
+            flow.StepTick();
+            Assert.That(flow.TakeEvents() & FlowEvents.Shot, Is.EqualTo(FlowEvents.None));
+            flow.Apply(Intent.Down(Control.Shoot, Start));
+            flow.StepTick();
+            Assert.That(flow.TakeEvents() & FlowEvents.Shot, Is.EqualTo(fires ? FlowEvents.Shot : FlowEvents.None));
+        }
     }
 }

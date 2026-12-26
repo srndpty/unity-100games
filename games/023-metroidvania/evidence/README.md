@@ -2,7 +2,7 @@
 
 2026-11-22実施。2026-11-22に人間の動作確認OKと完了承認を受領した。コードレビュー（P2-1：Prefab の照合が物の数しか見ず、位置・種類の変化を見逃す、P2-2：床に扉がある部屋では扉でない穴に落ちても倒れず落ち続ける、P3-1：ボスの操縦役の判断が次の試合へ残る）を受けて修正し、全検証をやり直した。続く PR レビュー（P1：設定の検証が跳躍の高さしか見ず、横の速さが小さい設定で足場の間を越えられない）を受けて修正し、全検証をやり直した。
 
-## 自動検証
+## 制作時の自動検証
 
 | 項目 | 結果 |
 |---|---|
@@ -14,9 +14,9 @@
 | Windowsビルド | 成功、StandaloneWindows64 |
 | ビルド起動 | dev captureで起動・全場面撮影・正常終了 |
 | 証跡 | JPEG品質85、13枚 |
-| 撮影再現 | 同じビルドを2回撮影し、13枚すべての SHA-256 が一致した（画像世代 75e7ca3ae36ac7d7、撮影記録 `20261122T042124Z-5914682e` と `20261122T044043Z-167028b4`、Build GUID `47f7e04c6585404f8bf88e56eb577906`）。レビュー対応は描画を変えないので、修正後のビルド（Build GUID `ee84c841d9ae4fab897bc00fbe2cce22`）と、PR レビュー対応後のビルド（Build GUID `8e1abb19116e402b942b53accd2ed15a`、公開中）でも同じ画像世代になり、13 枚の SHA-256 が一致した。比較した古い撮影記録は次の公開で消える |
+| 撮影再現 | 同じビルドを2回撮影し、13枚すべての SHA-256 が一致した（画像世代 75e7ca3ae36ac7d7、撮影記録 `20261122T042124Z-5914682e` と `20261122T044043Z-167028b4`、Build GUID `47f7e04c6585404f8bf88e56eb577906`）。レビュー対応は描画を変えないので、修正後のビルド（Build GUID `ee84c841d9ae4fab897bc00fbe2cce22`）と、PR レビュー対応後のビルド（Build GUID `8e1abb19116e402b942b53accd2ed15a`、旧公開分）でも同じ画像世代になり、13 枚の SHA-256 が一致した。比較した古い撮影記録は次の公開で消える |
 
-公開ポインタは[current.json](current.json)、実行記録は[manifest.json](runs/20261122T081156Z-07900f27/manifest.json)。台本は乱数を使わず、意図と Tick を順に渡すだけで場面を作る（manifest のシード 1 は共通処理の記録で、ゲームには使っていない）。
+公開ポインタは[current.json](current.json)、実行記録は[manifest.json](runs/20261226T114155Z-afa115e5/manifest.json)。台本は乱数を使わず、意図と Tick を順に渡すだけで場面を作る（manifest のシード 1 は共通処理の記録で、ゲームには使っていない）。
 
 ## ルールの検証
 
@@ -50,22 +50,26 @@
 
 | タイトル | 拠点（開始） | 回廊 |
 |---|---|---|
-| ![タイトル](captures/75e7ca3ae36ac7d7/01-title.jpg) | ![開始](captures/75e7ca3ae36ac7d7/02-start.jpg) | ![回廊](captures/75e7ca3ae36ac7d7/03-corridor.jpg) |
+| ![タイトル](captures/4ac95792ba668f66/01-title.jpg) | ![開始](captures/4ac95792ba668f66/02-start.jpg) | ![回廊](captures/4ac95792ba668f66/03-corridor.jpg) |
 
 | 二段ジャンプを入手 | 穴の壁を二段ジャンプで越える | 拠点の高い段から塔へ |
 |---|---|---|
-| ![二段ジャンプ入手](captures/75e7ca3ae36ac7d7/04-double-jump-get.jpg) | ![二段ジャンプ](captures/75e7ca3ae36ac7d7/05-double-jump.jpg) | ![高い段](captures/75e7ca3ae36ac7d7/06-ledge.jpg) |
+| ![二段ジャンプ入手](captures/4ac95792ba668f66/04-double-jump-get.jpg) | ![二段ジャンプ](captures/4ac95792ba668f66/05-double-jump.jpg) | ![高い段](captures/4ac95792ba668f66/06-ledge.jpg) |
 
 | 破壊ショットを入手 | ひびの壁を壊した直後 | 一時停止の地図 |
 |---|---|---|
-| ![破壊ショット入手](captures/75e7ca3ae36ac7d7/07-break-shot-get.jpg) | ![壁](captures/75e7ca3ae36ac7d7/08-wall-broken.jpg) | ![地図](captures/75e7ca3ae36ac7d7/09-map.jpg) |
+| ![破壊ショット入手](captures/4ac95792ba668f66/07-break-shot-get.jpg) | ![壁](captures/4ac95792ba668f66/08-wall-broken.jpg) | ![地図](captures/4ac95792ba668f66/09-map.jpg) |
 
 | ボス戦 | 勝利 | ゲームオーバー |
 |---|---|---|
-| ![ボス](captures/75e7ca3ae36ac7d7/10-boss.jpg) | ![勝利](captures/75e7ca3ae36ac7d7/11-victory.jpg) | ![ゲームオーバー](captures/75e7ca3ae36ac7d7/12-game-over.jpg) |
+| ![ボス](captures/4ac95792ba668f66/10-boss.jpg) | ![勝利](captures/4ac95792ba668f66/11-victory.jpg) | ![ゲームオーバー](captures/4ac95792ba668f66/12-game-over.jpg) |
 
 | セーブ像から再開（壁は戻り、破壊ショットは残る） |
 |---|
-| ![再開](captures/75e7ca3ae36ac7d7/13-continue.jpg) |
+| ![再開](captures/4ac95792ba668f66/13-continue.jpg) |
 
 Unityのビルドログにライセンスクライアントの検証メッセージが出たが、ビルドとPlayerの撮影起動は成功した。
+
+## B-5.4c-2 の再検証
+
+Unity EditMode 178 件、PlayMode 50 件成功。共通入力の通常 17 件を含む。Windows ビルド `e3f8acbdd14b46328c4f38cfb77c50f6` を `20261226T114136Z-16622d4c` と [`20261226T114155Z-afa115e5`](runs/20261226T114155Z-afa115e5/manifest.json) で撮影した。画像世代は `4ac95792ba668f66`。同一ビルドの全 13 枚で SHA-256 が一致。起点と比較して 0 枚が一致した。起点も同じ解像度で撮影すると全枚一致（比較用ビルド `88fa30563fdf43379db870dc859f7458`）。[比較条件と差分](../../../plan/refactoring/phase-b5/test-matrix.md)

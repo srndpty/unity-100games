@@ -1,0 +1,65 @@
+{
+    "Product": "TIDE CLAIM",
+    "Version": "1.0",
+    "UnityVersion": "6000.6.9f1",
+    "BuildGuid": "4a5020be91cb4263847461b823e03bb4",
+    "Seed": 1,
+    "CapturedAtUtc": "2026-12-26T11:39:54.1284724Z",
+    "Info": [
+        {
+            "Key": "imageEncoding",
+            "Value": "JPEG (quality 85)"
+        },
+        {
+            "Key": "settings",
+            "Value": "{\"Rules\":{\"Width\":80,\"Height\":56,\"PlayerStepTicks\":2,\"EnemyRadius\":384,\"EnemySpeed\":40,\"EnemyTurnMinTicks\":40,\"EnemyTurnMaxTicks\":150,\"Lives\":3,\"TargetPercent\":75},\"Volume\":0.11999999731779099}"
+        }
+    ],
+    "Shots": [
+        {
+            "File": "01-title.jpg",
+            "Sha256": "1e57c64b59f1c1d810be738246c53580393a513eca1df88e582cd8cf61c1f7d8",
+            "Note": "タイトル（試合の前の盤。試合はまだない）"
+        },
+        {
+            "File": "02-start.jpg",
+            "Sha256": "14e69d270e21ffe532569911bac164b3137ea3c407e3ddddcf49c328d4a9c7b7",
+            "Note": "開始直後。自機は下の縁の中央。シード 1、Tick 0、陸 0.0%（0/4212）、残機 3、スコア 0"
+        },
+        {
+            "File": "03-drawing.jpg",
+            "Sha256": "2403227576fda3e7bd4201dcbcd71e21eb9f4ef8bb27e045d570d25522c6c1fe",
+            "Note": "Space を押しながら海へ線を引いている途中。シード 1、Tick 23、陸 0.0%（0/4212）、残機 3、スコア 0"
+        },
+        {
+            "File": "04-claimed.jpg",
+            "Sha256": "cb529095d4d67075e23fe1e694b1746a1a30156cd1f773b1de217b3441a7c5f5",
+            "Note": "線を閉じ、渦のいない側が陸になった直後。シード 1、Tick 141、陸 15.6%（660/4212）、残機 3、スコア 660"
+        },
+        {
+            "File": "05-paused.jpg",
+            "Sha256": "2aa791912d9579fc9f99c263ad1ae7cb2de0387d4b2fb061ee4b552cc9e0e7cf",
+            "Note": "一時停止のメニュー。シード 1、Tick 141、陸 15.6%（660/4212）、残機 3、スコア 660"
+        },
+        {
+            "File": "06-won.jpg",
+            "Sha256": "2f958c2734addfa5994910ea8d4c86125db41faa6d0c90ac4802b39a361b515a",
+            "Note": "自動操縦で占有率 75% 以上に達した結果。シード 1、Tick 933、陸 75.1%（3167/4212）、残機 3、スコア 3167"
+        },
+        {
+            "File": "07-miss.jpg",
+            "Sha256": "cc814dc5bfe8dbee96fbd9b89b5301fc6b75389e5ca94c893f060c08b2622e03",
+            "Note": "止めた線に渦が触れた直後。線は消え、自機は始点に戻る。シード 2、Tick 4777、陸 0.0%（0/4212）、残機 2、スコア 0"
+        },
+        {
+            "File": "08-lost.jpg",
+            "Sha256": "82ee1cc3f41af53ea192c07d8211f65b02733d51fe6248a09cf5fff7768e5fc1",
+            "Note": "残機がなくなった結果。シード 2、Tick 4794、陸 0.0%（0/4212）、残機 0、スコア 0"
+        },
+        {
+            "File": "09-next.jpg",
+            "Sha256": "f7400bed21d33b292ecb9d636a931fbd7900f46572525ebec47ea5acde50089c",
+            "Note": "結果から次の試合（新しいシード）。シード 3、Tick 0、陸 0.0%（0/4212）、残機 3、スコア 0"
+        }
+    ]
+}
