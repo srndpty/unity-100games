@@ -926,6 +926,15 @@ P1 ではなく、この 11 作品に残っていたものも B-4.4 で直した
 
 **最終再監査（2026-12-26）：** 5 作品とも、画面の操作ではこの契約を満たす。テストの参照モデルとは別に、一時フォルダの実ファイルのバイト列と `TryWrite`・`TryDelete` の回数だけで確かめた（[final-audit.md](final-audit.md) の「F26 の独立検証」）。例外は 095 の公開 API で、「もう一度」の確認で別のセーブを見つけてやめた後に `SaveNow()` を直接呼ぶと置き換える（F28。画面からは届かない）。
 
+**B-4.5c（2026-12-26）：** 095 の例外（F28）も直した。違反は公開 API も含めて 5 作品とも 0 件。足した契約は次の 2 行。
+
+| 契約 | 091・092 | 093・094 | 095 |
+|---|---|---|---|
+| 確認で見つけた別のセーブを、やめた・断られた後も守る | 結果の画面からは毎回確かめる | `ASaveFoundByTheQuestion_…`・`WhenMyRecordComesBack_…` | 同左と `OperationsAroundTheResultMatchTheModel`（参照モデル） |
+| 進行がなければ、`SaveNow()` は読み書きしない | `Run == null` で返す | 同左（094 は `_kept`） | `WithoutAWorld_SaveNowDoesNothing` |
+
+078 の `SaveException_IsShownAsUnsaved` は、書けた瞬間の状態と比べる形に変えた（F29）。期待の強さは同じで、丸ごとの一致を求める。
+
 作品だけの条件：091 は `AWorldTooLargeToSave_…`（符号化できない保存でも同意を使う）、092 は `ResettingTheWorld_…`・`SavingAnAchievementResetInTheSameTick_…`、095 は `FoundSave_StartsAtOnce_ButStaysProtected`（後から見つかったセーブは、確かめずに始めて守る）。
 
 ### 期待値を変えた既存のテスト
