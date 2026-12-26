@@ -534,9 +534,17 @@ namespace Game.Unity.Tests
 
             yield return _keyboard.Tap(Key.Space);
             Assert.That(game.Flow.Game.TotalProduced, Is.GreaterThan(produced));
+
+            // 工房は実時間で動き続けるので、期待する中身は書けた瞬間に控える（後の状態と比べると、間に進んだ Tick だけ食い違う。F29）
+            var (written, ticks, writes) = (default(string), -1L, store.SuccessfulWrites);
+            store.AfterWrite = () => (written, ticks) = (IncrementalSaveCodec.Encode(game.Flow.Game!), game.Flow.Game!.OnlineTicks);
             yield return _keyboard.Tap(Key.K);
             Assert.That(game.Hud.StatusText, Does.Contain("セーブしました").And.Not.Contain("まだ保存できていません"));
-            Assert.That(store.Content, Is.EqualTo(IncrementalSaveCodec.Encode(game.Flow.Game)));
+            for (var limit = Time.realtimeSinceStartup + 5f; game.Flow.Game.OnlineTicks <= ticks && Time.realtimeSinceStartup < limit;) { yield return null; }
+            Assert.That(game.Flow.Game.OnlineTicks, Is.GreaterThan(ticks), "保存した後も工房が進んでいる");
+            Assert.That(store.SuccessfulWrites, Is.EqualTo(writes + 1));
+            Assert.That(written, Is.Not.Null);
+            Assert.That(store.Content, Is.EqualTo(written));
         }
     }
 }

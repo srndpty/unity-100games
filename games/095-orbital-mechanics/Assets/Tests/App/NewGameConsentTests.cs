@@ -521,6 +521,157 @@ namespace Game.App.Tests
             Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.NewGameConfirm, 3)));
         }
 
+        // ---- 「もう一度」の確認で見つけたセーブ（F28） ----
+
+        private static OrbitFlow ResultScreen(bool loaded, out ProbeStore store)
+        {
+            store = new ProbeStore(loaded ? _complete : null);
+            if (loaded) { return Restart(store); }
+            var flow = NewFlow(store);
+            StartNew(flow);
+            for (var i = 0; i < 3; i++) { AchieveAndNext(flow); }
+            Assert.That((flow.Screen, flow.SaveFailed, store.WriteCalls), Is.EqualTo((FlowScreen.Result, false, 3)));
+            return flow;
+        }
+
+        /// <summary>
+        /// 「もう一度」の確認で見つけた別のセーブは、やめた後も、開始を拒否された後も、確かめるまで置き換えない。
+        /// この状態の結果画面には保存の項目がなく、書けるのは公開の SaveNow だけ（通常の UI からは届かない）。
+        /// </summary>
+        [Test]
+        public void ASaveFoundByTheQuestion_StaysProtected([Values("やめる", "Cに替わって拒否", "やめてからCに替わる")] string scene, [Values] bool loaded)
+        {
+            var flow = ResultScreen(loaded, out var store);
+            var (writes, mine) = (store.WriteCalls, store.Content);
+            store.Content = _b;
+            Pick(flow, Again);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            if (scene == "Cに替わって拒否")
+            {
+                store.Content = _a;
+                Yes(flow);
+            }
+            else { No(flow); }
+
+            if (scene == "やめてからCに替わる") { store.Content = _a; }
+            var other = scene == "やめる" ? _b : _a;
+            Assert.That((flow.Screen, flow.AllCleared, flow.SaveFailed, flow.HasUnsaved), Is.EqualTo((FlowScreen.Result, true, false, false)));
+            Assert.That(flow.CurrentItems, Is.EqualTo(new[] { Again, "タイトルへ" }), "通常の UI に保存の項目はない");
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.That((flow.SaveNow(), store.WriteCalls, store.Content), Is.EqualTo((false, writes, other)), $"{i}");
+            }
+
+            Assert.That((flow.SaveFailed, flow.Notice), Is.EqualTo((true, Texts.HeldByTheOldSave)));
+            Pick(flow, "保存を再試行");
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.OverwriteConfirm, writes)), "手動の保存は確かめる");
+            Yes(flow);
+            Assert.That((flow.Screen, flow.SaveFailed, store.WriteCalls, store.Content), Is.EqualTo((FlowScreen.Result, false, writes + 1, mine)), "達成は残っていて、確かめれば保存できる");
+        }
+
+        /// <summary>やめた後にもう一度選んで確かめたら、その相手への最初の 1 回だけ置き換える。見つけたことは、同意を減らしも増やしもしない。</summary>
+        [Test]
+        public void AskingAgainAfterACancel_AgreesOnce([Values("書ける", "書けない", "例外")] string trouble)
+        {
+            var flow = ResultScreen(false, out var store);
+            store.Content = _b;
+            Pick(flow, Again);
+            No(flow);
+            StartOver(flow, Again);
+            var writes = store.WriteCalls;
+            store.WriteFailure = trouble == "書けない" ? "容量が足りません" : null;
+            store.WriteThrows = trouble == "例外";
+            Save(flow, auto: true);
+            (store.WriteFailure, store.WriteThrows) = (null, false);
+            var saved = trouble == "書ける";
+            Assert.That((store.WriteCalls, flow.SaveFailed, flow.UnsavedRecords), Is.EqualTo((writes + 1, !saved, saved ? 0 : 1)));
+            Assert.That(flow.SaveNow(), Is.EqualTo(saved), "失敗した後は保留する");
+            Assert.That(store.Content == _b, Is.EqualTo(!saved));
+        }
+
+        /// <summary>見つけた別のセーブが、自分の書いた記録に戻った。「もう一度」は今までどおり確かめずに始まり、やめた後の保存も止めない。</summary>
+        [Test]
+        public void WhenMyRecordComesBack_ItIsMineAgain([Values] bool replay)
+        {
+            var flow = ResultScreen(false, out var store);
+            var mine = store.Content;
+            store.Content = _b;
+            Pick(flow, Again);
+            store.Content = mine;
+            Yes(flow);
+            Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Result, false)), "B について答えたので、始めない");
+            if (!replay)
+            {
+                Assert.That((flow.SaveNow(), store.Content), Is.EqualTo((true, mine)));
+                return;
+            }
+
+            Pick(flow, Again);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Flight));
+            Achieve(flow);
+            Assert.That((flow.SaveFailed, store.WriteCalls), Is.EqualTo((false, 4)));
+        }
+
+        /// <summary>続きから読んだ記録がそのまま残っていれば、確認をやめても、その記録は今の進行のもの。</summary>
+        [Test]
+        public void ALoadedRecordThatDidNotChange_IsStillMineAfterACancel()
+        {
+            var flow = ResultScreen(true, out var store);
+            Pick(flow, Again);
+            No(flow);
+            Assert.That((flow.SaveNow(), store.Content), Is.EqualTo((true, _complete)));
+        }
+
+        /// <summary>見つけた後の読み直しが例外で抜けても、守りは残る。原因がなくなれば、もう一度確かめられる。</summary>
+        [Test]
+        public void AReadExceptionAfterTheDiscovery_KeepsTheProtection()
+        {
+            var flow = ResultScreen(false, out var store);
+            var writes = store.WriteCalls;
+            store.Content = _b;
+            Pick(flow, Again);
+            No(flow);
+            store.ReadThrows = true;
+            Assert.That(() => Pick(flow, Again), Throws.TypeOf<NotSupportedException>());
+            Assert.That(() => flow.SaveNow(), Throws.TypeOf<NotSupportedException>());
+            store.ReadThrows = false;
+            Assert.That((flow.Screen, flow.SaveNow(), store.WriteCalls, store.Content), Is.EqualTo((FlowScreen.Result, false, writes, _b)));
+            Pick(flow, "保存を再試行");
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+        }
+
+        /// <summary>
+        /// 進行を捨てて（か、保存して）タイトルへ戻った後と、起動した直後は、保存する進行がない。
+        /// 公開の SaveNow を呼んでも、捨てた進行や空の進行で既存のセーブを置き換えず、読み書きも知らせもしない（通常の UI からは届かない）。
+        /// </summary>
+        [Test]
+        public void WithoutAWorld_SaveNowDoesNothing(
+            [Values("起動した直後", "捨てた後", "保存した後")] string scene, [Values("別のセーブ", "そのまま", "消失")] string change, [Values] bool howTo)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            if (scene != "起動した直後")
+            {
+                Pick(flow, Texts.Continue);
+                store.WriteFailure = scene == "捨てた後" ? "容量が足りません" : null;
+                AchieveAndNext(flow);
+                store.WriteFailure = null;
+                Assert.That((flow.Screen, flow.SaveFailed), Is.EqualTo((FlowScreen.Result, scene == "捨てた後")));
+                Change(store, change);
+                Pick(flow, flow.CurrentItems.Length - 1);
+                if (scene == "捨てた後") { Yes(flow); }
+            }
+            else { Change(store, change); }
+
+            if (howTo) { Pick(flow, Texts.HowTo); }
+            var before = (flow.Screen, flow.Notice, flow.SaveFailed, flow.MenuVersion, store.Content, store.ReadCalls, store.WriteCalls);
+            flow.TakeEvents();
+            Assert.That(flow.Screen, Is.EqualTo(howTo ? FlowScreen.HowTo : FlowScreen.Title));
+            for (var i = 0; i < 2; i++) { Assert.That(flow.SaveNow(), Is.False); }
+            Assert.That((flow.Screen, flow.Notice, flow.SaveFailed, flow.MenuVersion, store.Content, store.ReadCalls, store.WriteCalls), Is.EqualTo(before));
+            Assert.That(flow.TakeEvents(), Is.Empty);
+        }
+
         // ---- 後から見つかったセーブ ----
 
         /// <summary>

@@ -96,6 +96,7 @@ namespace Game.App
 
         /// <summary>
         /// 失うと承知で始めた（確認の「はい」か、自分の記録からの「もう一度」）後、まだ置き換えていないセーブか、その後に入れ替わった物の中身。
+        /// 結果画面の「もう一度」の読み直しで見つけた、別のセーブも入る（<see cref="GuardDiscovered"/>）。
         /// <see cref="SnapshotSave{T}"/> には自分のセーブに見えて守りに入らないので、作品側で守る。
         /// 今の進行を書けた・進行を替えた・読み直して別の状態（守りは向こうに移る）と分かったときに null になる。
         /// </summary>
@@ -362,10 +363,11 @@ namespace Game.App
         /// 確かめずに書けるときだけ保存する（達成時の自動保存）。書けなければ進行を持ったまま知らせ、確認の画面は開かない。
         /// 次に試すのは、次の達成か、プレイヤーが保存を選んだとき。
         /// 確認の画面では、答えを待っている相手と進行を変えないように、読み書きも知らせもせず false を返す。
+        /// タイトルと遊び方では、保存する進行がない（前の進行は、保存したか、捨てると確かめたもの）ので、同じく何もしない。
         /// </summary>
         public bool SaveNow()
         {
-            if (InConfirm)
+            if (InConfirm || Screen is FlowScreen.Title or FlowScreen.HowTo)
             {
                 return false;
             }
@@ -820,6 +822,7 @@ namespace Game.App
         /// <summary>読み直す。タイトルでは、例外で抜けても、項目と案内を今分かっている状態に合わせておく。</summary>
         private void ReadAgain()
         {
+            var known = _foreign ?? _save.Content;
             try
             {
                 _save.Reload();
@@ -833,6 +836,28 @@ namespace Game.App
                 }
 
                 throw;
+            }
+
+            if (Screen == FlowScreen.Result)
+            {
+                GuardDiscovered(known);
+            }
+        }
+
+        /// <summary>
+        /// 結果画面で、前に知っていた <paramref name="known"/> と違う正常なセーブを見つけたら、同意のない相手として守る。
+        /// 「もう一度」をやめても、始めるのを断っても残るので、その後の保存も確かめずには置き換えない。
+        /// 今の進行で書いた記録に戻っていれば守らない。壊れた・消えた・読めないなら <see cref="SnapshotSave{T}"/> に任せる。
+        /// </summary>
+        private void GuardDiscovered(string? known)
+        {
+            if (!ReadsAsOwn || Same(_save.Content, _written))
+            {
+                (_foreign, _mayReplace) = (null, false);
+            }
+            else if (!Same(_save.Content, known))
+            {
+                (_foreign, _mayReplace) = (_save.Content, false);
             }
         }
 
