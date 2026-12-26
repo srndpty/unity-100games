@@ -29,6 +29,8 @@ dev capture 078  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | `Y` | 上書きの確認で「上書きする」（`Space`・`Enter`・`Esc` は「やめる」） |
 | `Esc` | 一時停止 / 再開 / 遊び方を閉じる |
 
+HUD のボタンはクリック専用で、キーボードのフォーカスを受けない。クリックで買った後の `Enter` は生産だけをする（前は、押したボタンも一緒に押して追加で買っていた）。そのため、`Tab`・矢印でボタンを移って `Enter` で押す操作はできない。キーで行う操作は上の表のとおりで、「閉じる」「あそびかた」「保存してタイトルへ」「保存せずタイトルへ」と、結果画面の「タイトルへ戻る」はクリックだけになる。
+
 ## 採用ルール（固定仕様）
 
 ### 1. 数値方針（Decimal 固定・整数＋有理剰余）
@@ -105,10 +107,20 @@ dev capture 078  # 証跡を evidence/ に撮る（画像は captures/<画像世
 | 種類 | 場所 | 実行方法 | 件数 |
 |---|---|---|---|
 | Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 078` / `dev test 078 -Unity` | 18 |
-| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 87（ほかに手動の全件照合 1） |
+| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 117（ほかに手動の全件照合 1） |
 | Editor EditMode (Mono) | `Assets/Tests/Editor/` | `dev test 078 -Unity` | 3 |
 | 共通パッケージ (SaveText / TileMotion) | `packages/` | `dev test 078 -Unity` | 169 |
-| Unity PlayMode (実シーン + EvidencePublisher) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 34 |
+| Unity PlayMode (実シーン + EvidencePublisher) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 39（ほかに画面付きの 7） |
+
+### 画面付きの検証
+
+バッチ実行の PlayMode には、UI Toolkit のクリックも `Enter` も届かない。`ButtonFocusTests` の `Input…` の 5 種類 7 件は、仮想のマウスとキーボードから Input System に入れて購入数と生産量を確かめるもので、`dev test 078 -Unity` では飛ばされる（`[Explicit]`）。HUD・入力・Unity の版を変えたときは、エディタを閉じてから、`-batchmode` を付けずに次を流す（約 20 秒。流している間はマウスに触らない）。
+
+```
+& "C:\Program Files\Unity\Hub\Editor\6000.6.9f1\Editor\Unity.exe" -projectPath games\078-incremental -runTests -testPlatform PlayMode -testFilter Game.Unity.Tests.ButtonFocusTests -testResults "$PWD\tmp\078-gui.xml" -logFile "$PWD\tmp\078-gui.log"
+```
+
+10 件すべてが成功（スキップ 0）なら合格。保存先は、シーンを読む前にメモリへ差し替え、差し替わったことも各テストが確かめるので、本物のセーブは読まない。
 
 ## 未実装範囲
 

@@ -69,6 +69,7 @@ namespace Game.App
         private World? _world;
         private int _lineTicks;
         private double _accumulator;
+        private bool _skipNextDelta;
         private int _hoverHotspot = -1;
         private int _hoverItem = -1;
 
@@ -213,6 +214,15 @@ namespace Game.App
         public void UpdateFrame(double deltaSeconds)
         {
             FlushIntents();
+            if (!HasFocus) { return; }
+
+            // 戻った最初のフレームの経過時間は、見ていなかった間のもの。まとめて進めない。
+            if (_skipNextDelta)
+            {
+                _skipNextDelta = false;
+                return;
+            }
+
             _accumulator += Math.Max(0, deltaSeconds) * _settings.TickRate;
             var ticks = (int)Math.Floor(_accumulator);
             _accumulator -= ticks;
@@ -236,10 +246,17 @@ namespace Game.App
             while (_intents.Count > 0) { Apply(_intents.Dequeue()); }
         }
 
+        /// <summary>
+        /// フォーカスの喪失・復帰。失っている間は、入力を受け付けず遊ぶ画面の時計も止める（一時停止の画面にはしない）。
+        /// 戻ったら続きから通常の速さで進む。手動の一時停止はそのまま。
+        /// </summary>
         public void OnFocusChanged(bool hasFocus)
         {
+            // 変わっていない通知（起動の直後など）では、入力も時間も捨てない。
+            if (hasFocus == HasFocus) { return; }
             HasFocus = hasFocus;
-            if (!hasFocus) { _intents.Clear(); }
+            _intents.Clear();
+            _skipNextDelta = hasFocus;
         }
 
         /// <summary>
@@ -597,8 +614,8 @@ namespace Game.App
 
         private void TickOnce()
         {
-            // 一時停止の間は時計も止める（044）。
-            if (Screen != FlowScreen.Playing || _world == null) { return; }
+            // 一時停止の間と、フォーカスを失っている間は時計も止める（044）。
+            if (!HasFocus || Screen != FlowScreen.Playing || _world == null) { return; }
             Ticks++;
             var shown = CurrentLine;
             _world.Step();
