@@ -486,5 +486,165 @@ namespace Game.Unity.Tests
                 }
             }
         }
+
+        [UnityTest]
+        public IEnumerator TitleBatchStopsAtInstructions([Values(2, 3, 4)] int count)
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("submit");
+            for (int i = 0; i < count; i++) { SendButtonClick(button); }
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            yield return _keyboard.Tap(Key.NumpadEnter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator ClickAndKeyShareOneScreen([Values(false, true)] bool keyFirst)
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("submit");
+            void Click()
+            {
+                InputSystem.onAfterUpdate -= Click;
+                SendButtonClick(button);
+            }
+
+            if (keyFirst) { InputSystem.onAfterUpdate += Click; }
+            else { Click(); }
+            try
+            {
+                _keyboard.Hold(Key.Enter);
+                yield return null;
+            }
+            finally { InputSystem.onAfterUpdate -= Click; }
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoKeyboardDecisionsBeforeUpdate()
+        {
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold();
+            _keyboard.Hold(Key.NumpadEnter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+        }
+
+        private static void SendButtonClick(Button button)
+        {
+            PointerDown(button);
+            PointerUp(button);
+        }
+
+        private static void PointerDown(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            var panelPoint = button.worldBound.center;
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = panelPoint, button = 0 }))
+            {
+                down.target = button;
+                button.SendEvent(down);
+            }
+        }
+
+        private static void PointerUp(Button button)
+        {
+            var panelPoint = button.worldBound.center;
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = panelPoint, button = 0 }))
+            {
+                up.target = button;
+                button.SendEvent(up);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OpeningInventoryCannotEatOrMoveInSameUpdate()
+        {
+            yield return StartGame();
+            QuietRoom();
+            R.Player.Inventory.Add(ItemKind.Bread);
+            R.Player.Satiety = 10;
+            R.Refresh();
+            uint before = R.Hash();
+            _keyboard.Hold(Key.I);
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Inventory));
+            Assert.That(R.Hash(), Is.EqualTo(before));
+            _keyboard.Hold(Key.I);
+            _keyboard.Hold(Key.RightArrow);
+            yield return null;
+            _game.Flow.Advance(LanternGame.Now + 2);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(R.Hash(), Is.EqualTo(before));
+        }
+
+        [UnityTest]
+        public IEnumerator StartingCannotAlsoWait()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold(Key.Space);
+            yield return null;
+            _game.Flow.Advance(LanternGame.Now + 2);
+            Assert.That(R.Player.Actions, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator PressOnTitleDoesNotStartFromInstructions()
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("submit");
+            PointerDown(button);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            PointerUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            SendButtonClick(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator RestorationClickAndDelayedKeyCannotSubmit()
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("submit");
+            _game.SendMessage("OnApplicationFocus", false);
+            double lost = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            PointerDown(button);
+            _keyboard.HoldAt(lost, Key.Enter);
+            yield return null;
+            _keyboard.Hold();
+            yield return null;
+            PointerUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+        }
+
+        [UnityTest]
+        public IEnumerator KeyBeforeFirstRenderOfInstructionsBelongsToTitle()
+        {
+            _game.Flow.Apply(Intent.Of(IntentKind.Submit, Time.realtimeSinceStartupAsDouble));
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
     }
 }

@@ -39,6 +39,9 @@ namespace Game.App
         private readonly FloorSet _floors;
         private readonly HeldControls _held = new();
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        // 入力、時計、失焦の各経路が画面を切り替える時刻。手動進行時は最後の時刻を使う。
+        private double _transitionTime = double.NegativeInfinity;
         private int _nextSeed;
         private double _origin;
         private long _ticksDone;
@@ -70,10 +73,18 @@ namespace Game.App
         /// <summary>直前の持ち物の操作の結果（画面の案内）。</summary>
         public ItemResult LastItemResult { get; private set; }
 
-        public void Apply(Intent intent)
+        public int ScreenVersion { get; private set; }
+
+        /// <summary>直接の指示は呼び出し時に受信。Unity の列は描画時の版を渡す。</summary>
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        public bool ApplyReceived(Intent intent, int receivedOn)
         {
-            if (!_hasFocus) { return; }
+            if (!_hasFocus) { return false; }
             AdvanceTo(intent.Time);
+            bool release = intent.Kind == IntentKind.ControlUp;
+            if (!release && (receivedOn != ScreenVersion || intent.Time < _screenSince)) { return false; }
+            if (!release) { _transitionTime = intent.Time; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -122,14 +133,19 @@ namespace Game.App
                 default:
                     throw new ArgumentOutOfRangeException(nameof(intent), intent.Kind, "未定義の操作です。");
             }
+
+            return true;
         }
 
         public void SetAim(Vec2i point) => _aim = point;
 
         /// <summary>フォーカスを失うとプレイ中は一時停止し、押しているキーを捨てる。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
             if (focus) { return; }
             if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
             _held.Clear();
@@ -189,6 +205,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
+                _transitionTime = _origin + ((double)_ticksDone / Units.TickRate);
                 Step();
             }
         }
@@ -219,6 +236,8 @@ namespace Game.App
         private void SwitchTo(AppScreen screen)
         {
             Screen = screen;
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
             _held.Clear();
         }
     }

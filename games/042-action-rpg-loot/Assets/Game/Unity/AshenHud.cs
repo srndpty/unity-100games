@@ -35,7 +35,7 @@ namespace Game.Unity
         private DelveRun _toastRun;
         private long _toastUntilTick;
 
-        public AshenHud(VisualElement root, int inventorySize, int tagCount, Action<Intent> queue)
+        public AshenHud(VisualElement root, int inventorySize, int tagCount, Action<Intent> queue, Action<Button, Action> connect)
         {
             _root = root ?? throw new ArgumentNullException(nameof(root));
             _queue = queue ?? throw new ArgumentNullException(nameof(queue));
@@ -46,7 +46,7 @@ namespace Game.Unity
                 tag.AddToClassList("tag");
                 tag.style.display = DisplayStyle.None;
                 int index = i;
-                tag.clicked += () => { if (_tagIds[index] > 0) { _queue(Intent.With(IntentKind.PickGround, _tagIds[index], AshenGame.Now)); } };
+                connect(tag, () => { if (_tagIds[index] > 0) { _queue(Intent.With(IntentKind.PickGround, _tagIds[index], AshenGame.Now)); } });
                 tags.Add(tag);
                 _tags.Add(tag);
                 _tagIds.Add(0);
@@ -58,7 +58,7 @@ namespace Game.Unity
                 var button = new Button { focusable = false };
                 button.AddToClassList("slot");
                 int slot = s;
-                button.clicked += () => Select(new Selection(true, slot));
+                connect(button, () => Select(new Selection(true, slot)));
                 equip.Add(button);
                 _slots[s] = button;
             }
@@ -69,15 +69,15 @@ namespace Game.Unity
                 var button = new Button { focusable = false };
                 button.AddToClassList("cell");
                 int index = i;
-                button.clicked += () => Select(new Selection(false, index));
+                connect(button, () => Select(new Selection(false, index)));
                 bag.Add(button);
                 _cells.Add(button);
             }
 
-            root.Q<Button>("act-equip").clicked += () => { if (!Selected.IsSlot && Selected.Index >= 0) { _queue(Intent.With(IntentKind.Equip, Selected.Index, AshenGame.Now)); } };
-            root.Q<Button>("act-unequip").clicked += () => { if (Selected.IsSlot) { _queue(Intent.With(IntentKind.Unequip, Selected.Index, AshenGame.Now)); } };
-            root.Q<Button>("act-discard").clicked += () => { if (!Selected.IsSlot && Selected.Index >= 0) { _queue(Intent.With(IntentKind.Discard, Selected.Index, AshenGame.Now)); } };
-            root.Q<Button>("act-close").clicked += () => _queue(Intent.Of(IntentKind.ToggleInventory, AshenGame.Now));
+            connect(root.Q<Button>("act-equip"), () => { if (!Selected.IsSlot && Selected.Index >= 0) { _queue(Intent.With(IntentKind.Equip, Selected.Index, AshenGame.Now)); } });
+            connect(root.Q<Button>("act-unequip"), () => { if (Selected.IsSlot) { _queue(Intent.With(IntentKind.Unequip, Selected.Index, AshenGame.Now)); } });
+            connect(root.Q<Button>("act-discard"), () => { if (!Selected.IsSlot && Selected.Index >= 0) { _queue(Intent.With(IntentKind.Discard, Selected.Index, AshenGame.Now)); } });
+            connect(root.Q<Button>("act-close"), () => _queue(Intent.Of(IntentKind.ToggleInventory, AshenGame.Now)));
             root.Query<Button>().ForEach(button => button.focusable = false);
         }
 
