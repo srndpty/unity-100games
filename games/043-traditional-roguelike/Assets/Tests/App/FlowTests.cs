@@ -371,5 +371,122 @@ namespace Game.App.Tests
             Assert.That(() => Intent.Of(IntentKind.KeyDown, 0), Throws.ArgumentException);
             Assert.That(() => new CrawlFlow(new CrawlConfig(), 1, repeatDelay: double.PositiveInfinity), Throws.TypeOf<System.ArgumentOutOfRangeException>());
         }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SameTimeBatchBelongsToOneVisit(int count)
+        {
+            var flow = new CrawlFlow(new CrawlConfig(), 1);
+            int title = flow.ScreenVersion;
+            var submit = Intent.Of(IntentKind.Submit, 1);
+            for (int i = 0; i < count; i++) { flow.ApplyReceived(submit, title); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            int first = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Back, 1));
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, first);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void FocusBoundaryRejectsLateSubmitOnly()
+        {
+            var flow = Quiet();
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 100);
+            flow.SetFocus(true, 101);
+            flow.Apply(Intent.Of(IntentKind.Submit, 99));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, 100));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void OldPressCannotRestartButReleaseStillEndsHold()
+        {
+            var flow = Quiet();
+            int previous = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Back, 0));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            flow.ApplyReceived(Intent.Down(Control.Wait, 0), previous);
+            Assert.That(flow.Run!.Player.Actions, Is.Zero);
+            flow.Apply(Intent.Down(Control.Wait, 0));
+            flow.ApplyReceived(Intent.Up(Control.Wait, 0), previous);
+            flow.Advance(5);
+            Assert.That(flow.Run.Player.Actions, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void InventoryAndPauseDoNotSpendExtraTurns()
+        {
+            var flow = Quiet();
+            var run = flow.Run!;
+            run.Player.Inventory.Add(ItemKind.Bread);
+            run.Player.Satiety = 10;
+            run.Refresh();
+            var submit = Intent.Of(IntentKind.Submit, 0);
+            var toggle = Intent.Of(IntentKind.ToggleInventory, 0);
+            var move = Intent.Down(Control.Right, 0);
+            var hash = run.Hash();
+            int playing = flow.ScreenVersion;
+            flow.Apply(toggle);
+            flow.ApplyReceived(submit, playing);
+            Assert.That(run.Hash(), Is.EqualTo(hash));
+            Assert.That(run.Player.Inventory.Count, Is.EqualTo(1));
+            int bag = flow.ScreenVersion;
+            flow.Apply(submit);
+            Assert.That(run.Player.Inventory.Count, Is.Zero);
+            Assert.That(run.Player.Actions, Is.EqualTo(1));
+            hash = run.Hash();
+            int hp = run.Player.Hp;
+            flow.ApplyReceived(move, bag);
+            flow.Apply(toggle);
+            bag = flow.ScreenVersion;
+            flow.Apply(toggle);
+            flow.ApplyReceived(move, bag);
+            flow.Apply(Intent.Of(IntentKind.Back, 0));
+            int paused = flow.ScreenVersion;
+            flow.Apply(submit);
+            flow.ApplyReceived(move, paused);
+            flow.Advance(5);
+            Assert.That(run.Player.Hp, Is.EqualTo(hp));
+            Assert.That(run.Hash(), Is.EqualTo(hash));
+            flow.Apply(move);
+            flow.Apply(Intent.Up(Control.Right, 0));
+            flow.Apply(Intent.Down(Control.Left, 0));
+            Assert.That(run.Player.Actions, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ResultSubmitCannotAlsoOpenInstructions()
+        {
+            var flow = Playing();
+            flow.Run!.Player.Hp = 1;
+            flow.Run.Player.Satiety = 0;
+            int playing = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Wait, 1));
+            var submit = Intent.Of(IntentKind.Submit, 1);
+            flow.ApplyReceived(submit, playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            int result = flow.ScreenVersion;
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, result);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+        }
+
+        [Test]
+        public void WaitRepeatEndsWhenOpeningInventory()
+        {
+            var flow = Quiet();
+            flow.Apply(Intent.Down(Control.Wait, 0));
+            var hash = flow.Run!.Hash();
+            flow.Apply(Intent.Of(IntentKind.ToggleInventory, .1));
+            flow.Apply(Intent.Of(IntentKind.Back, .2));
+            flow.Advance(2);
+            Assert.That(flow.Run.Hash(), Is.EqualTo(hash));
+        }
     }
 }

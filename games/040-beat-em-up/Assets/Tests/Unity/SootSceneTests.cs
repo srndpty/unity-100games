@@ -391,5 +391,132 @@ namespace Game.Unity.Tests
             yield return null;
             for (var i = 0; i < ticks; i++) { _game.Flow.StepTick(); }
         }
+
+        [UnityTest]
+        public IEnumerator TitleBatchStopsAtInstructions([Values(2, 3, 4)] int count)
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            for (int i = 0; i < count; i++) { SendButtonClick(button); }
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            yield return _keyboard.Tap(Key.NumpadEnter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator ClickAndKeyShareOneScreen([Values(false, true)] bool keyFirst)
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            void Click()
+            {
+                InputSystem.onAfterUpdate -= Click;
+                SendButtonClick(button);
+            }
+
+            if (keyFirst) { InputSystem.onAfterUpdate += Click; }
+            else { Click(); }
+            try
+            {
+                _keyboard.Hold(Key.Enter);
+                yield return null;
+            }
+            finally { InputSystem.onAfterUpdate -= Click; }
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoKeyboardDecisionsBeforeUpdate()
+        {
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold();
+            _keyboard.Hold(Key.NumpadEnter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+        }
+
+        private static void SendButtonClick(Button button)
+        {
+            PointerDown(button);
+            PointerUp(button);
+        }
+
+        private static void PointerDown(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            var panelPoint = button.worldBound.center;
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = panelPoint, button = 0 }))
+            {
+                down.target = button;
+                button.SendEvent(down);
+            }
+        }
+
+        private static void PointerUp(Button button)
+        {
+            var panelPoint = button.worldBound.center;
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = panelPoint, button = 0 }))
+            {
+                up.target = button;
+                button.SendEvent(up);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PressOnTitleDoesNotStartFromInstructions()
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            PointerDown(button);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            PointerUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            SendButtonClick(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator RestorationClickAndDelayedKeyCannotSubmit()
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            _game.SendMessage("OnApplicationFocus", false);
+            double lost = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            PointerDown(button);
+            _keyboard.HoldAt(lost, Key.Enter);
+            yield return null;
+            _keyboard.Hold();
+            yield return null;
+            PointerUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Title));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+        }
+
+        [UnityTest]
+        public IEnumerator KeyBeforeFirstRenderOfInstructionsBelongsToTitle()
+        {
+            _game.Flow.Apply(new Intent(IntentKind.Submit, Time.realtimeSinceStartupAsDouble));
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
     }
 }

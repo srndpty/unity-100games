@@ -45,3 +45,7 @@
 | ![ボス戦](captures/30adf74770d1c254/10-boss.jpg) | ![面クリア](captures/30adf74770d1c254/11-clear.jpg) | ![敗北](captures/30adf74770d1c254/12-gameover.jpg) |
 
 判定箱（F1）は、箱の正面を奥行きの中心の高さに、奥行きの帯を地面に描く。09 では攻撃箱（赤）と喰らい箱（緑）の正面は重なって見えるが、地面の帯が離れているので当たらない。
+
+## B-5.5b の再検証
+
+1280×720 で 2 回撮影し、12 枚すべて旧公開分と SHA-256 が一致。[公開中の記録](current.json)・[比較条件](../../../plan/refactoring/phase-b5/test-matrix.md)。

@@ -36,6 +36,9 @@ namespace Game.App
         private bool _jumpPressed;
         private bool _specialPressed;
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        // 入力、時計、失焦の各経路が画面を切り替える時刻。手動進行時は最後の時刻を使う。
+        private double _transitionTime = double.NegativeInfinity;
         private double _origin;
         private long _ticksDone;
         private int _frameBudget = MaxTicksPerFrame;
@@ -69,18 +72,27 @@ namespace Game.App
         /// <summary>プレイヤー側の操縦役。未設定ならキー入力。</summary>
         public Autopilot? Pilot { get; set; }
 
-        public void Apply(Intent intent)
+        public int ScreenVersion { get; private set; }
+
+        /// <summary>直接の指示は呼び出し時に受信。Unity の列は描画時の版を渡す。</summary>
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
             AdvanceTo(intent.Time);
+            bool release = intent.Kind is IntentKind.LeftUp or IntentKind.RightUp or IntentKind.UpUp or IntentKind.DownUp
+                or IntentKind.AttackUp or IntentKind.JumpUp or IntentKind.SpecialUp;
+            if (!release && (!double.IsFinite(intent.Time) || receivedOn != ScreenVersion || intent.Time < _screenSince)) { return; }
+            if (!release) { _transitionTime = intent.Time; }
             switch (Screen)
             {
                 case BrawlScreen.Title:
-                    if (intent.Kind == IntentKind.Submit) { Screen = BrawlScreen.Howto; }
+                    if (intent.Kind == IntentKind.Submit) { SwitchTo(BrawlScreen.Howto); }
                     break;
                 case BrawlScreen.Howto:
                     if (intent.Kind == IntentKind.Submit) { StartMatch(intent.Time); }
-                    else if (intent.Kind == IntentKind.Cancel || intent.Kind == IntentKind.Back) { Screen = BrawlScreen.Title; }
+                    else if (intent.Kind == IntentKind.Cancel || intent.Kind == IntentKind.Back) { SwitchTo(BrawlScreen.Title); }
                     break;
                 case BrawlScreen.Playing:
                     ApplyLive(intent);
@@ -99,9 +111,12 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとキーと先行入力を捨て、試合中は一時停止する。復帰は手動。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
             if (focus) { return; }
             ReleaseKeys();
             Brawl?.ClearInput();
@@ -178,7 +193,7 @@ namespace Game.App
             if (brawl.Outcome != Outcome.Running)
             {
                 ReleaseKeys();
-                Screen = BrawlScreen.Result;
+                SwitchTo(BrawlScreen.Result);
             }
         }
 
@@ -193,6 +208,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
+                _transitionTime = _origin + ((double)_ticksDone / _config.TickRate);
                 Step();
             }
         }
@@ -206,28 +222,35 @@ namespace Game.App
             ReleaseKeys();
             _origin = time;
             _ticksDone = 0;
-            Screen = BrawlScreen.Playing;
+            SwitchTo(BrawlScreen.Playing);
         }
 
         private void Pause()
         {
             ReleaseKeys();
             Brawl?.ClearInput();
-            Screen = BrawlScreen.Paused;
+            SwitchTo(BrawlScreen.Paused);
         }
 
         private void Resume(double time)
         {
             _origin = time;
             _ticksDone = 0;
-            Screen = BrawlScreen.Playing;
+            SwitchTo(BrawlScreen.Playing);
         }
 
         private void ToTitle()
         {
             Brawl = null;
             ReleaseKeys();
-            Screen = BrawlScreen.Title;
+            SwitchTo(BrawlScreen.Title);
+        }
+
+        private void SwitchTo(BrawlScreen screen)
+        {
+            Screen = screen;
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
         }
 
         private void ReleaseKeys()

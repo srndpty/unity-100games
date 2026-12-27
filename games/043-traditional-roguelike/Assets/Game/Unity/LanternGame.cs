@@ -27,12 +27,13 @@ namespace Game.Unity
         [SerializeField] private LanternStage _stage;
 
         // 種類の違う操作も起きた順に 1 本の列で処理する。Pointer は HUD のボタン由来（フォーカス復帰直後は捨てる）。
-        private readonly List<(Intent Intent, bool Pointer)> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private readonly List<(Func<RunEvent, bool> Match, AudioClip Clip)> _sounds = new();
         private readonly List<RunEvent> _events = new();
         private bool _hasFocus = true;
+        private int _drawnVersion = -1;
         private int _focusRestoredFrame = -2;
         private int _version = -1;
         private bool _titleShown;
@@ -138,18 +139,38 @@ namespace Game.Unity
             Render();
         }
 
+        private void ConnectClick(Button button, Action click)
+        {
+            int pressedOn = -1;
+            int pressedFrame = -1;
+            button.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0) { return; }
+                pressedFrame = Time.frameCount;
+                pressedOn = AcceptInput() ? _drawnVersion : -1;
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => pressedOn = -1);
+            button.clicked += () =>
+            {
+                int version = pressedOn;
+                pressedOn = -1;
+                if (!AcceptInput() || pressedFrame <= _focusRestoredFrame + 1) { return; }
+                if (version == _drawnVersion && version == Flow.ScreenVersion) { click(); }
+            };
+        }
+
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
         private void Bind(IntentKind[] kinds, params string[] bindings)
         {
             NewAction(kinds[0].ToString(), bindings).performed += context =>
             {
-                foreach (var kind in kinds) { Queue(Intent.Of(kind, EventTime(context)), false); }
+                foreach (var kind in kinds) { Queue(Intent.Of(kind, EventTime(context))); }
             };
         }
 
         private void Select(int delta, params string[] bindings) =>
-            NewAction($"Select{delta}", bindings).performed += context => Queue(Intent.Move(delta, EventTime(context)), false);
+            NewAction($"Select{delta}", bindings).performed += context => Queue(Intent.Move(delta, EventTime(context)));
 
         /// <summary>
         /// 押したままの操作。物理キーごとに別のアクションにし、キーの番号を付けて送る。1 つのアクションに束ねると、
@@ -162,8 +183,8 @@ namespace Game.Unity
             {
                 int key = i;
                 var action = NewAction($"{control}{key}", bindings[i]);
-                action.started += context => Queue(Intent.Down(control, EventTime(context), key), false);
-                action.canceled += context => Queue(Intent.Up(control, EventTime(context), key), false);
+                action.started += context => Queue(Intent.Down(control, EventTime(context), key));
+                action.canceled += context => Queue(Intent.Up(control, EventTime(context), key));
             }
         }
 
@@ -178,27 +199,24 @@ namespace Game.Unity
             return action;
         }
 
-        private void Queue(Intent intent, bool pointer)
+        private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add((intent, pointer)); }
+            if (AcceptInput()) { _intents.Add((intent, _drawnVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                var justRestored = Time.frameCount <= _focusRestoredFrame + 1;
-                foreach (var (intent, pointer) in _intents)
+                foreach (var (intent, version) in _intents)
                 {
-                    // ウィンドウを選び直すクリックで HUD のボタンを押さない。
-                    if (pointer && justRestored) { continue; }
                     if (intent.Kind == IntentKind.Quit)
                     {
-                        if (Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        if (version == Flow.ScreenVersion && Flow.Screen == AppScreen.Title) { QuitHandler(); }
                         continue;
                     }
 
-                    Flow.Apply(intent);
+                    Flow.ApplyReceived(intent, version);
                 }
             }
 
@@ -212,9 +230,10 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Time.realtimeSinceStartupAsDouble);
             _intents.Clear();
             if (focus) { _focusRestoredFrame = Time.frameCount; }
         }
@@ -256,6 +275,7 @@ namespace Game.Unity
 
             Frame();
             Hud?.Render(Flow);
+            if (Hud != null) { _drawnVersion = Flow.ScreenVersion; }
         }
 
         /// <summary>
@@ -295,7 +315,7 @@ namespace Game.Unity
             if (Hud != null && _version == version) { return; }
             _version = version;
             root.style.unityFont = _font;
-            Hud = new LanternHud(root, _rules.InventoryCapacity, _stage.ItemSprite, _minimap, intent => Queue(intent, true));
+            Hud = new LanternHud(root, _rules.InventoryCapacity, _stage.ItemSprite, _minimap, Queue);
             Connect(root, "submit", IntentKind.Submit);
             Connect(root, "back", IntentKind.Back);
             Connect(root, "title", IntentKind.BackToTitle);
@@ -303,7 +323,7 @@ namespace Game.Unity
             Render();
         }
 
-        private void Connect(VisualElement root, string name, IntentKind kind) => root.Q<Button>(name).clicked += () => Queue(Intent.Of(kind, Now), true);
+        private void Connect(VisualElement root, string name, IntentKind kind) => ConnectClick(root.Q<Button>(name), () => Queue(Intent.Of(kind, Now)));
 
         // 音程を from から to へ動かす矩形波。振幅は控えめ。
         private void Sound(Func<RunEvent, bool> match, string name, int from, int to, float seconds)

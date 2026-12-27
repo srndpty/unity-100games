@@ -42,6 +42,9 @@ namespace Game.App
         private readonly List<RunEvent> _pendingEvents = new();
         private readonly HashSet<int> _seenMonsters = new();
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        // 入力、時計、失焦の各経路が画面を切り替える時刻。手動進行時は最後の時刻を使う。
+        private double _transitionTime = double.NegativeInfinity;
         private int _nextSeed;
         private bool _repeating;
         private bool _repeatWait;
@@ -93,9 +96,17 @@ namespace Game.App
 
         internal CrawlRun? Run { get; private set; }
 
-        public void Apply(Intent intent)
+        public int ScreenVersion { get; private set; }
+
+        /// <summary>直接の指示は呼び出し時に受信。Unity の列は描画時の版を渡す。</summary>
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
+            bool release = intent.Kind == IntentKind.KeyUp;
+            if (!release && (receivedOn != ScreenVersion || intent.Time < _screenSince)) { return; }
+            if (!release) { _transitionTime = intent.Time; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -152,6 +163,7 @@ namespace Game.App
         {
             if (!_hasFocus || Screen != AppScreen.Playing || !_repeating || _halted || !double.IsFinite(now)) { return; }
             if (now < _repeatAt) { return; }
+            _transitionTime = now;
             if (_repeatWait)
             {
                 Repeat(Command.Wait());
@@ -173,9 +185,12 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとプレイ中は一時停止し、押しているキーと連続移動を捨てる。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
             if (focus) { return; }
             if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
             StopKeys();
@@ -353,6 +368,8 @@ namespace Game.App
         private void SwitchTo(AppScreen screen)
         {
             Screen = screen;
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
             StopKeys();
         }
 

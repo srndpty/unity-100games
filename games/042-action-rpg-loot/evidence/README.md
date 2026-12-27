@@ -25,23 +25,23 @@
 
 | タイトル | 操作説明 | 最初の戦い |
 |---|---|---|
-| ![タイトル](captures/30a5ecef495cd4c6/01-title.jpg) | ![操作説明](captures/30a5ecef495cd4c6/02-howto.jpg) | ![最初の戦い](captures/30a5ecef495cd4c6/03-fight.jpg) |
+| ![タイトル](captures/aa385ea875883ab5/01-title.jpg) | ![操作説明](captures/aa385ea875883ab5/02-howto.jpg) | ![最初の戦い](captures/aa385ea875883ab5/03-fight.jpg) |
 
 | ドロップと名前札 | 持ち物と説明・比較 | 装備中の品と能力値 |
 |---|---|---|
-| ![ドロップと名前札](captures/30a5ecef495cd4c6/04-drop.jpg) | ![持ち物と説明・比較](captures/30a5ecef495cd4c6/05-inventory.jpg) | ![装備中の品と能力値](captures/30a5ecef495cd4c6/06-equipped.jpg) |
+| ![ドロップと名前札](captures/aa385ea875883ab5/04-drop.jpg) | ![持ち物と説明・比較](captures/aa385ea875883ab5/05-inventory.jpg) | ![装備中の品と能力値](captures/aa385ea875883ab5/06-equipped.jpg) |
 
 | 地下 2 階 | 角獣の突進の構え | 地下 3 階 |
 |---|---|---|
-| ![地下 2 階](captures/30a5ecef495cd4c6/07-floor2.jpg) | ![角獣の突進の構え](captures/30a5ecef495cd4c6/08-charger.jpg) | ![地下 3 階](captures/30a5ecef495cd4c6/09-floor3.jpg) |
+| ![地下 2 階](captures/aa385ea875883ab5/07-floor2.jpg) | ![角獣の突進の構え](captures/aa385ea875883ab5/08-charger.jpg) | ![地下 3 階](captures/aa385ea875883ab5/09-floor3.jpg) |
 
 | 灰の番人（激昂） | 番人のドロップ（希少 2 つ） | 結果 |
 |---|---|---|
-| ![灰の番人（激昂）](captures/30a5ecef495cd4c6/10-boss.jpg) | ![番人のドロップ](captures/30a5ecef495cd4c6/11-boss-drop.jpg) | ![結果](captures/30a5ecef495cd4c6/12-result.jpg) |
+| ![灰の番人（激昂）](captures/aa385ea875883ab5/10-boss.jpg) | ![番人のドロップ](captures/aa385ea875883ab5/11-boss-drop.jpg) | ![結果](captures/aa385ea875883ab5/12-result.jpg) |
 
 | 倒れた | 入口で復活 | 一時停止 |
 |---|---|---|
-| ![倒れた](captures/30a5ecef495cd4c6/13-down.jpg) | ![入口で復活](captures/30a5ecef495cd4c6/14-respawn.jpg) | ![一時停止](captures/30a5ecef495cd4c6/15-pause.jpg) |
+| ![倒れた](captures/aa385ea875883ab5/13-down.jpg) | ![入口で復活](captures/aa385ea875883ab5/14-respawn.jpg) | ![一時停止](captures/aa385ea875883ab5/15-pause.jpg) |
 
 05 の右の欄は Core の `ItemText.Describe`（名前・希少度と枠・基礎の性能・Affix ごとの行）と、装備したときの能力値の差（`ItemText.Compare`、装備一式から計算し直した値）をそのまま出している。
 
@@ -60,3 +60,7 @@
 - 移動キーを 1 つの Button 型のアクションに束ねていたため、A を押したまま一時停止して再開した後に左矢印を押しても移動が再開しなかった。物理キーごとのアクションにし、意図にキーの番号を付け、`HeldControls` もキーごとに持つ。PlayMode のテストは修正前のコードで失敗することを確かめた。
 - 弾・突進との当たりを自機の移動後の位置だけで掃引していたため、移動の途中でかすめた弾が当たらなかった。自機の経路（横 → 縦の折れ線）を移動量の割合で区間に分け、相手を分け目の時刻へ補間して区間ごとに掃引する（025）。
 - 描画・撮影台本は変わらず、シード 1 の通しのハッシュも変わらない（`0x7F2DB26E`）ので、画像は撮り直していない（上の撮影記録のまま）。
+
+## B-5.5b の再検証
+
+現在の画像リンクは 1280×720 の世代 aa385ea875883ab5。旧公開分は 1200×720 で、同じ 1280×720 にそろえた起点と今回の 3 回で 15 枚すべて SHA-256 が一致。[公開中の記録](current.json)・[比較条件](../../../plan/refactoring/phase-b5/test-matrix.md)。

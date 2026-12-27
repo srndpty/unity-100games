@@ -23,11 +23,12 @@ namespace Game.Unity
         [SerializeField] private AshenStage _stage;
 
         // 種類の違う操作も起きた順に 1 本の列で処理する。Pointer は HUD のボタン由来（フォーカス復帰直後は捨てる）。
-        private readonly List<(Intent Intent, bool Pointer)> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private readonly List<(RunEvents Event, AudioClip Clip)> _sounds = new();
         private bool _hasFocus = true;
+        private int _drawnVersion = -1;
         private int _focusRestoredFrame = -2;
         private int _version = -1;
         private DelveConfig _rules;
@@ -112,21 +113,41 @@ namespace Game.Unity
 
             // HUD のボタン・名前札の上で押したクリックは攻撃にしない（ボタンの操作として扱う）。
             var attack = NewAction(nameof(Control.Attack), "<Mouse>/leftButton");
-            attack.started += context => { if (!PointerOverButton()) { Queue(Intent.Down(Control.Attack, EventTime(context)), false); } };
-            attack.canceled += context => Queue(Intent.Up(Control.Attack, EventTime(context)), false);
+            attack.started += context => { if (!PointerOverButton()) { Queue(Intent.Down(Control.Attack, EventTime(context))); } };
+            attack.canceled += context => Queue(Intent.Up(Control.Attack, EventTime(context)));
             var skill = NewAction(nameof(Control.Skill), "<Mouse>/rightButton");
-            skill.started += context => { if (!PointerOverButton()) { Queue(Intent.Down(Control.Skill, EventTime(context)), false); } };
-            skill.canceled += context => Queue(Intent.Up(Control.Skill, EventTime(context)), false);
+            skill.started += context => { if (!PointerOverButton()) { Queue(Intent.Down(Control.Skill, EventTime(context))); } };
+            skill.canceled += context => Queue(Intent.Up(Control.Skill, EventTime(context)));
 
             _font = Font.CreateDynamicFontFromOSFont("Yu Gothic", 24);
             _hudRenderer.RegisterUIReloadCallback(OnHudReloaded);
             Render();
         }
 
+        private void ConnectClick(Button button, Action click)
+        {
+            int pressedOn = -1;
+            int pressedFrame = -1;
+            button.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0) { return; }
+                pressedFrame = Time.frameCount;
+                pressedOn = AcceptInput() ? _drawnVersion : -1;
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => pressedOn = -1);
+            button.clicked += () =>
+            {
+                int version = pressedOn;
+                pressedOn = -1;
+                if (!AcceptInput() || pressedFrame <= _focusRestoredFrame + 1) { return; }
+                if (version == _drawnVersion && version == Flow.ScreenVersion) { click(); }
+            };
+        }
+
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
         private void Bind(IntentKind kind, params string[] bindings) =>
-            NewAction(kind.ToString(), bindings).performed += context => Queue(Intent.Of(kind, EventTime(context)), false);
+            NewAction(kind.ToString(), bindings).performed += context => Queue(Intent.Of(kind, EventTime(context)));
 
         /// <summary>
         /// 押したままの操作。物理キーごとに別のアクションにし、キーの番号を付けて送る。1 つのアクションに束ねると、
@@ -138,8 +159,8 @@ namespace Game.Unity
             {
                 int key = i;
                 var action = NewAction($"{control}{key}", bindings[i]);
-                action.started += context => Queue(Intent.Down(control, EventTime(context), key), false);
-                action.canceled += context => Queue(Intent.Up(control, EventTime(context), key), false);
+                action.started += context => Queue(Intent.Down(control, EventTime(context), key));
+                action.canceled += context => Queue(Intent.Up(control, EventTime(context), key));
             }
         }
 
@@ -154,9 +175,9 @@ namespace Game.Unity
             return action;
         }
 
-        private void Queue(Intent intent, bool pointer)
+        private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add((intent, pointer)); }
+            if (AcceptInput()) { _intents.Add((intent, _drawnVersion)); }
         }
 
         private bool PointerOverButton()
@@ -179,18 +200,15 @@ namespace Game.Unity
 
             if (AcceptInput())
             {
-                var justRestored = Time.frameCount <= _focusRestoredFrame + 1;
-                foreach (var (intent, pointer) in _intents)
+                foreach (var (intent, version) in _intents)
                 {
-                    // ウィンドウを選び直すクリックで HUD のボタンを押さない。
-                    if (pointer && justRestored) { continue; }
                     if (intent.Kind == IntentKind.Quit)
                     {
-                        if (Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        if (version == Flow.ScreenVersion && Flow.Screen == AppScreen.Title) { QuitHandler(); }
                         continue;
                     }
 
-                    Apply(intent);
+                    ApplyReceived(intent, version);
                 }
             }
 
@@ -204,10 +222,12 @@ namespace Game.Unity
         }
 
         /// <summary>意図を Flow に渡す。持ち物の画面を開いたら選択を消す。撮影台本・テストもこれを使う。</summary>
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, Flow.ScreenVersion);
+
+        private void ApplyReceived(Intent intent, int version)
         {
             var before = Flow.Screen;
-            Flow.Apply(intent);
+            if (!Flow.ApplyReceived(intent, version)) { return; }
             if (Flow.Screen == AppScreen.Inventory && before != AppScreen.Inventory) { Hud?.Select(AshenHud.Selection.None); }
             // 装備・外す・捨てると品の並びが変わるので、選択を消す（別の品を選んだまま操作しない）。
             bool changed = intent.Kind == IntentKind.Equip || intent.Kind == IntentKind.Unequip || intent.Kind == IntentKind.Discard;
@@ -231,9 +251,10 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Time.realtimeSinceStartupAsDouble);
             _intents.Clear();
             if (focus) { _focusRestoredFrame = Time.frameCount; }
         }
@@ -270,6 +291,7 @@ namespace Game.Unity
             Frame(run);
             UnityEngine.Cursor.visible = !(playing && Flow.Pilot == null);
             Hud?.Render(Flow, _rules, _camera, _stage, true);
+            if (Hud != null) { _drawnVersion = Flow.ScreenVersion; }
         }
 
         /// <summary>カメラは自機を中央に、階の外が映らないよう地図の範囲で止める。</summary>
@@ -293,7 +315,7 @@ namespace Game.Unity
             if (Hud != null && _version == version) { return; }
             _version = version;
             root.style.unityFont = _font;
-            Hud = new AshenHud(root, _rules.InventorySize, _rules.GroundCap, intent => Queue(intent, true));
+            Hud = new AshenHud(root, _rules.InventorySize, _rules.GroundCap, Queue, ConnectClick);
             Connect(root, "submit", IntentKind.Submit);
             Connect(root, "back", IntentKind.Back);
             Connect(root, "title", IntentKind.BackToTitle);
@@ -301,7 +323,7 @@ namespace Game.Unity
             Render();
         }
 
-        private void Connect(VisualElement root, string name, IntentKind kind) => root.Q<Button>(name).clicked += () => Queue(Intent.Of(kind, Now), true);
+        private void Connect(VisualElement root, string name, IntentKind kind) => ConnectClick(root.Q<Button>(name), () => Queue(Intent.Of(kind, Now)));
 
         // 音程を from から to へ動かす矩形波。振幅は控えめ。
         private AudioClip Tone(string name, int from, int to, float seconds)

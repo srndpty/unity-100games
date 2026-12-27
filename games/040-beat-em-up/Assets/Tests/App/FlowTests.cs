@@ -272,5 +272,130 @@ namespace Game.App.Tests
             for (int s = 0; s < sections.Count; s++) { total += sections[s].Waves.Count; }
             return total;
         }
+
+        private static BrawlFlow WithPilot()
+        {
+            var flow = Started();
+            flow.Pilot = new Autopilot(1);
+            return flow;
+        }
+
+        private static BrawlFlow LastTick()
+        {
+            var reference = WithPilot();
+            int ticks = 0;
+            while (reference.Screen == BrawlScreen.Playing && ticks < 60000)
+            {
+                reference.StepTick();
+                ticks++;
+            }
+
+            Assert.That(reference.Screen, Is.EqualTo(BrawlScreen.Result));
+            var flow = WithPilot();
+            for (int i = 30; i < ticks; i++) { flow.StepTick(); }
+            for (int i = 1; i <= 29; i++) { flow.Advance((i + .1) / 60); }
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+            return flow;
+        }
+
+        [TestCase(IntentKind.Submit, .5)]
+        [TestCase(IntentKind.Submit, .5001)]
+        [TestCase(IntentKind.Cancel, .5)]
+        [TestCase(IntentKind.Back, .5)]
+        [TestCase(IntentKind.AttackDown, .5)]
+        [TestCase(IntentKind.JumpDown, .5)]
+        [TestCase(IntentKind.RightDown, .5)]
+        public void InputCompletingLastTickStaysOnResult(IntentKind kind, double time)
+        {
+            var flow = LastTick();
+            flow.Apply(new Intent(kind, time));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Result));
+        }
+
+        [Test]
+        public void ResultRejectsLateDecisionButAcceptsBoundary()
+        {
+            var flow = LastTick();
+            flow.Advance(.501);
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Result));
+            flow.Apply(new Intent(IntentKind.Submit, .4999));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Result));
+            flow.Apply(new Intent(IntentKind.Submit, .5));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SameTimeBatchBelongsToOneVisit(int count)
+        {
+            var flow = AppLab.Flow();
+            int title = flow.ScreenVersion;
+            var submit = new Intent(IntentKind.Submit, 1);
+            for (int i = 0; i < count; i++) { flow.ApplyReceived(submit, title); }
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            int first = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Cancel, 1));
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, first);
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Howto));
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [Test]
+        public void FocusBoundaryRejectsLateSubmitOnly()
+        {
+            var flow = Started();
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 100);
+            flow.SetFocus(true, 101);
+            flow.Apply(new Intent(IntentKind.Submit, 99));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Paused));
+            flow.Apply(new Intent(IntentKind.Submit, 100));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [Test]
+        public void OldPressCannotRestartButReleaseStillEndsHold()
+        {
+            var flow = Started();
+            int previous = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Cancel, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.ApplyReceived(new Intent(IntentKind.RightDown, 0), previous);
+            Assert.That(flow.KeyPad(), Is.EqualTo(Pad.Neutral));
+            flow.Apply(new Intent(IntentKind.LeftDown, 0));
+            flow.ApplyReceived(new Intent(IntentKind.LeftUp, 0), previous);
+            Assert.That(flow.KeyPad(), Is.EqualTo(Pad.Neutral));
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(0)]
+        public void PendingSubmitAcrossFrames(int fps)
+        {
+            var flow = LastTick();
+            int playing = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Submit, .4999));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+            double end = fps == 0 ? 10 : .4999 + (1.0 / fps);
+            flow.Advance(end);
+            flow.ApplyReceived(new Intent(IntentKind.Submit, end), playing);
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Result));
+            flow.Apply(new Intent(IntentKind.Submit, end));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+        }
+
+        [Test]
+        public void PendingHoldEndsAtPauseEvenWithoutRelease()
+        {
+            var flow = Started();
+            flow.Apply(new Intent(IntentKind.RightDown, 0));
+            flow.Apply(new Intent(IntentKind.Cancel, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            Assert.That(flow.KeyPad(), Is.EqualTo(Pad.Neutral));
+        }
     }
 }

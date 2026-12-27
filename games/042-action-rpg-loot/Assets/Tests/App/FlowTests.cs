@@ -255,5 +255,155 @@ namespace Game.App.Tests
             flow.Apply(Intent.Of(IntentKind.Submit, time));
             flow.Apply(Intent.Of(IntentKind.Submit, time));
         }
+
+        private static DelveFlow WithPilot()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            flow.Pilot = new Autopilot();
+            return flow;
+        }
+
+        private static DelveFlow LastTick()
+        {
+            var reference = WithPilot();
+            int ticks = 0;
+            while (reference.Screen == AppScreen.Playing && ticks < 60000)
+            {
+                reference.StepTick();
+                ticks++;
+            }
+
+            Assert.That(reference.Screen, Is.EqualTo(AppScreen.Result));
+            var flow = WithPilot();
+            for (int i = 30; i < ticks; i++) { flow.StepTick(); }
+            for (int i = 1; i <= 29; i++) { flow.Advance((i + .1) / 60); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            return flow;
+        }
+
+        [TestCase(IntentKind.Submit, .5)]
+        [TestCase(IntentKind.Submit, .5001)]
+        [TestCase(IntentKind.BackToTitle, .5)]
+        public void InputCompletingLastTickStaysOnResult(IntentKind kind, double time)
+        {
+            var flow = LastTick();
+            flow.Apply(Intent.Of(kind, time));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+        }
+
+        [Test]
+        public void ResultRejectsLateDecisionButAcceptsBoundary()
+        {
+            var flow = LastTick();
+            flow.Advance(.501);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, .4999));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, .5));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SameTimeBatchBelongsToOneVisit(int count)
+        {
+            var flow = AppLab.NewFlow();
+            int title = flow.ScreenVersion;
+            var submit = Intent.Of(IntentKind.Submit, 1);
+            for (int i = 0; i < count; i++) { flow.ApplyReceived(submit, title); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            int first = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Back, 1));
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, first);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.HowTo));
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void FocusBoundaryRejectsLateSubmitOnly()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 100);
+            flow.SetFocus(true, 101);
+            flow.Apply(Intent.Of(IntentKind.Submit, 99));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, 100));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void OldPressCannotRestartButReleaseStillEndsHold()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            int previous = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Back, 0));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            var start = flow.Run!.Hero.Position;
+            flow.ApplyReceived(Intent.Down(Control.Right, 0), previous);
+            flow.StepTick();
+            Assert.That(flow.Run.Hero.Position, Is.EqualTo(start));
+            flow.Apply(Intent.Down(Control.Right, 0));
+            flow.ApplyReceived(Intent.Up(Control.Right, 0), previous);
+            flow.StepTick();
+            Assert.That(flow.Run.Hero.Position, Is.EqualTo(start));
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(0)]
+        public void PendingSubmitAcrossFrames(int fps)
+        {
+            var flow = LastTick();
+            int playing = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Submit, .4999));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            double end = fps == 0 ? 10 : .4999 + (1.0 / fps);
+            flow.Advance(end);
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, end), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, end));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+        }
+
+        [Test]
+        public void ClosingInventoryDoesNotArmAttack()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            var toggle = Intent.Of(IntentKind.ToggleInventory, 0);
+            flow.Apply(toggle);
+            int bag = flow.ScreenVersion;
+            flow.Apply(toggle);
+            flow.ApplyReceived(Intent.Down(Control.Attack, 0), bag);
+            var control = AppLab.NewFlow();
+            Begin(control, 0);
+            for (int i = 0; i < 20; i++)
+            {
+                flow.StepTick();
+                control.StepTick();
+                Assert.That(flow.Run!.Hash(), Is.EqualTo(control.Run!.Hash()));
+            }
+        }
+
+        [Test]
+        public void PendingHoldEndsAtPauseEvenWithoutRelease()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            flow.Apply(Intent.Down(Control.Right, 0));
+            flow.Apply(Intent.Of(IntentKind.Back, 0));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            var start = flow.Run!.Hero.Position;
+            flow.StepTick();
+            Assert.That(flow.Run.Hero.Position, Is.EqualTo(start));
+        }
     }
 }
