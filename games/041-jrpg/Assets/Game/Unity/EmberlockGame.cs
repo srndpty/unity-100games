@@ -177,7 +177,7 @@ namespace Game.Unity
                 return;
             }
 
-            Flow.OnFocusChanged(hasFocus);
+            Flow.OnFocusChanged(hasFocus, Time.realtimeSinceStartupAsDouble);
         }
 
         private void OnApplicationFocus(bool hasFocus) => SetFocus(hasFocus);
@@ -295,6 +295,7 @@ namespace Game.Unity
             }
 
             _hudView?.Render(Flow);
+            if (_hudView != null) { Flow.MarkConfirmationDrawn(Time.realtimeSinceStartupAsDouble); }
             _audio?.PlayNewCues(Flow.AudioCues, _settings!.Volume);
         }
 
@@ -309,6 +310,7 @@ namespace Game.Unity
             _hudVersion = version;
             _hudView = new EmberlockHudView(root, _font);
             _hudView.Render(Flow);
+            Flow.MarkConfirmationDrawn(Time.realtimeSinceStartupAsDouble);
         }
 
         private void BindPhysicalKey(InputButton button, int keySlot, string bindingPath)

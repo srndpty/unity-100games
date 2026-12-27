@@ -313,5 +313,101 @@ namespace Game.App.Tests
             Autopilot.Step(f);
             SaveSteps.AssertNotSaved(f, store, SaveSteps.Broken);
         }
+
+        [Test]
+        public void LateChurchInput([Values(0, 28, 29, 30, 31, 40)] int wait,
+            [Values("old", "new", "none")] string direction, [Values(true, false)] bool oldDecision,
+            [Values(true, false)] bool split)
+        {
+            var flow = BeforeAsking(out var store);
+            void Send(InputButton button, double time)
+            {
+                flow.EnqueueIntent(new Intent(button, 0, true, time));
+                flow.EnqueueIntent(new Intent(button, 0, false, time));
+            }
+
+            flow.UpdateFrame(10, 0);
+            Send(InputButton.Confirm, 10);
+            flow.UpdateFrame(10, 0);
+            AssertAsking(flow, store);
+            flow.StepTicks(wait);
+            if (direction != "none") { Send(InputButton.Down, direction == "old" ? 1 : 10); }
+            if (split) { flow.UpdateFrame(10, 0); }
+            Send(InputButton.Confirm, oldDecision ? 1 : 10);
+            flow.UpdateFrame(10, 0);
+            var approved = direction == "new" && !oldDecision;
+            Assert.That(store.WriteCalls, Is.EqualTo(approved ? 1 : 0));
+            var waiting = oldDecision || (direction != "new" && wait < QuestFlow.GuardTicks);
+            Assert.That(flow.ChurchMode, Is.EqualTo(waiting ? ChurchSubMode.OverwriteConfirm : ChurchSubMode.Root));
+            if (waiting) { Assert.That(flow.OverwriteCursor, Is.EqualTo(direction == "new" ? 1 : 0)); }
+            if (!approved) { Assert.That(store.Content, Is.EqualTo(SaveSteps.Broken)); }
+        }
+
+        [Test]
+        public void LateHoldCannotRepeatInReopenedChurch([Values(-1, 0, 1)] int offset, [Values] bool manual)
+        {
+            var flow = BeforeAsking(out var store);
+            flow.UpdateFrame(10, 0);
+            flow.TapButton(InputButton.Confirm);
+            flow.TapButton(InputButton.Cancel);
+            flow.StepTicks(40);
+            if (manual)
+            {
+                flow.EnqueueIntent(new Intent(InputButton.Confirm, 0, true, 11));
+                flow.EnqueueIntent(new Intent(InputButton.Confirm, 0, false, 11));
+                flow.FlushPendingIntents();
+            }
+            else
+            {
+                flow.UpdateFrame(11, 0);
+                flow.TapButton(InputButton.Confirm);
+            }
+
+            AssertAsking(flow, store);
+            flow.EnqueueIntent(new Intent(InputButton.Down, 1, true, 11 + (offset * 0.0001)));
+            flow.UpdateFrame(11.01, 0);
+            Assert.That(flow.OverwriteCursor, Is.EqualTo(offset < 0 ? 0 : 1));
+            if (offset < 0)
+            {
+                for (var i = 0; i < 50; i++)
+                {
+                    flow.StepTicks(1);
+                    Assert.That(flow.OverwriteCursor, Is.Zero);
+                }
+            }
+
+            flow.EnqueueIntent(new Intent(InputButton.Down, 1, false, 1));
+            flow.UpdateFrame(11.02, 0);
+            flow.TapButton(InputButton.Down);
+            Assert.That(flow.OverwriteCursor, Is.EqualTo(offset < 0 ? 1 : 0));
+        }
+
+        [Test]
+        public void LatePressBeforeHudOrFocus([Values(false, true)] bool restore)
+        {
+            var flow = BeforeAsking(out _);
+            void Tap(InputButton button, double time)
+            {
+                flow.EnqueueIntent(new Intent(button, 1, true, time));
+                flow.EnqueueIntent(new Intent(button, 1, false, time));
+                flow.UpdateFrame(Math.Max(10, time), 0);
+            }
+
+            Tap(InputButton.Confirm, 10);
+            flow.MarkConfirmationDrawn(11);
+            if (restore)
+            {
+                flow.OnFocusChanged(false, 11.1);
+                flow.OnFocusChanged(true, 12);
+                flow.OnFocusChanged(true, 13);
+            }
+
+            flow.MarkConfirmationDrawn(14);
+            var boundary = restore ? 12 : 11;
+            Tap(InputButton.Down, boundary - 0.001);
+            Assert.That(flow.OverwriteCursor, Is.Zero);
+            Tap(InputButton.Down, boundary);
+            Assert.That(flow.OverwriteCursor, Is.EqualTo(1));
+        }
     }
 }

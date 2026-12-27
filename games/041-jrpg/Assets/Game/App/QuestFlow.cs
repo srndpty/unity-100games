@@ -99,6 +99,8 @@ namespace Game.App
         /// </summary>
         public const int MaxSaveFileBytes = 64 * 1024;
 
+        private double _confirmSince = double.MinValue;
+        private bool _confirmationDrawn;
         private const int MaxReasonLength = 80;
 
         private static readonly string[] _campRootLabels = { "つよさ", "じゅもん", "どうぐ", "そうび", "とじる", "タイトルへ" };
@@ -329,7 +331,7 @@ namespace Game.App
 
                 if (_hasFocus)
                 {
-                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, epoch);
+                    ApplyTimedKey(intent, epoch);
                 }
             }
 
@@ -357,7 +359,7 @@ namespace Game.App
                 if (_hasFocus)
                 {
                     var (intent, epoch) = _pendingIntents[i];
-                    ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, epoch);
+                    ApplyTimedKey(intent, epoch);
                 }
             }
 
@@ -376,8 +378,21 @@ namespace Game.App
             ThrowStoreErrors();
         }
 
-        public void OnFocusChanged(bool hasFocus)
+        /// <summary>確認を初めて HUD に反映した時刻。再描画やカーソル移動では更新しない。</summary>
+        public void MarkConfirmationDrawn(double time)
         {
+            if (!IsConfirmingOverwrite || _confirmationDrawn || !double.IsFinite(time)) { return; }
+            _confirmationDrawn = true;
+            _confirmSince = Math.Max(_confirmSince, time);
+        }
+
+        public void OnFocusChanged(bool hasFocus, double time = double.NaN)
+        {
+            if (hasFocus && !HasFocus && IsConfirmingOverwrite && double.IsFinite(time))
+            {
+                _confirmSince = Math.Max(_confirmSince, time);
+            }
+
             if (!hasFocus)
             {
                 _hasFocus = false;
@@ -747,6 +762,17 @@ namespace Game.App
                     _pendingBossGroupId = groupId;
                     Screen = QuestScreen.Dialogue;
                     break;
+            }
+        }
+
+        private void ApplyTimedKey(Intent intent, (int Menu, int Screen) epoch)
+        {
+            var confirming = IsConfirmingOverwrite;
+            if (confirming && intent.Pressed && double.IsFinite(intent.Time) && intent.Time < _confirmSince) { return; }
+            ApplyKeyChange(intent.Button, Math.Clamp(intent.KeySlot, 0, 31), intent.Pressed, epoch);
+            if (!confirming && IsConfirmingOverwrite && double.IsFinite(intent.Time))
+            {
+                _confirmSince = Math.Max(_confirmSince, intent.Time);
             }
         }
 
@@ -1964,6 +1990,8 @@ namespace Game.App
             };
             OverwriteCursor = 0;
             MenuFeedback = string.Empty;
+            _confirmationDrawn = false;
+            if (_clockInitialized) { _confirmSince = Math.Max(_confirmSince, _clockTime); }
             ChurchMode = ChurchSubMode.OverwriteConfirm;
             AudioCues.Confirm++;
             Guard();

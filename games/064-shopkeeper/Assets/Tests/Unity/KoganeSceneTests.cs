@@ -572,5 +572,87 @@ namespace Game.Unity.Tests
             Delete();
             Assert.That(System.IO.Directory.Exists(folder), Is.False);
         }
+
+        [UnityTest]
+        public IEnumerator LateConfirmationInput([Values(true, false)] bool oldDirection,
+            [Values(true, false)] bool oldDecision)
+        {
+            var original = MorningSave();
+            _store.Content = original;
+            yield return LoadScene();
+            Time.timeScale = 1f;
+            var direction = InputSystem.AddDevice<Keyboard>();
+            var decision = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                yield return new WaitForSecondsRealtime(0.2f);
+                var old = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+                yield return null;
+                yield return _keyboard.Tap(Key.Enter);
+                yield return new WaitForSecondsRealtime(0.7f);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+
+                // 各端末で最初のイベントにし、直前の通常入力より古いために機器側で落ちる列を避ける。
+                void Send(Keyboard device, Key key, bool delayed)
+                {
+                    var at = delayed ? old : UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+                    InputSystem.QueueStateEvent(device, new UnityEngine.InputSystem.LowLevel.KeyboardState(key), at);
+                    InputSystem.QueueStateEvent(device, new UnityEngine.InputSystem.LowLevel.KeyboardState(), at);
+                }
+
+                Send(direction, Key.DownArrow, oldDirection);
+                yield return null;
+                yield return null;
+                var selected = Flow.MenuCursor;
+                Send(decision, Key.Enter, oldDecision);
+                yield return null;
+                yield return null;
+                var approved = !oldDirection && !oldDecision;
+                Assert.That(_store.Writes, Is.EqualTo(approved ? 1 : 0));
+                Assert.That(selected, Is.EqualTo(oldDirection ? 0 : 1));
+                Assert.That(Flow.Screen, Is.EqualTo(oldDecision ? FlowScreen.Confirm : approved ? FlowScreen.Morning : FlowScreen.Title));
+                if (!approved) { Assert.That(_store.Content, Is.EqualTo(original)); }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(direction);
+                InputSystem.RemoveDevice(decision);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LateMouseKeepsDeadline()
+        {
+            var original = MorningSave();
+            _store.Content = original;
+            yield return LoadScene();
+            Time.timeScale = 1f;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var old = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+                yield return new WaitForSecondsRealtime(0.7f);
+                yield return _keyboard.Tap(Key.Enter);
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+                var point = Hud.MenuRowBounds(FlowScreen.Confirm, ShopFlow.ConfirmYes).center;
+                var at = _game.ScreenOfPanel(point)!.Value;
+                double Deadline() => (double)typeof(ShopFlow)
+                    .GetField("_guardUntil", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .GetValue(Flow)!;
+                var deadline = Deadline();
+                InputSystem.QueueStateEvent(mouse,
+                    new UnityEngine.InputSystem.LowLevel.MouseState { position = at }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left), old);
+                InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState { position = at }, old);
+                yield return null;
+                yield return null;
+                Assert.That(Deadline(), Is.EqualTo(deadline));
+                Assert.That(_store.Content, Is.EqualTo(original));
+                yield return new WaitForSecondsRealtime(0.7f);
+                yield return RealClick(point);
+                Assert.That(_store.Writes, Is.EqualTo(1));
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
     }
 }

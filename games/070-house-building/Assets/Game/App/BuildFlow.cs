@@ -126,6 +126,8 @@ namespace Game.App
         public const int ConfirmYes = 1;
         public const int ConfirmCount = 2;
 
+        private double _confirmSince = double.MinValue;
+        private bool _confirmationDrawn;
         private const int LogSize = 64;
 
         private readonly FlowSettings _settings;
@@ -133,6 +135,7 @@ namespace Game.App
         private readonly Queue<Intent> _intents = new();
         private readonly List<CommandRecord> _log = new();
         private readonly ReadOnlyCollection<CommandRecord> _logView;
+        private bool _focusNotified;
         private double _focusRegainedAt = double.NaN;
         private int _dragVersion;
         private Vec2i _carryOffset;
@@ -276,7 +279,15 @@ namespace Game.App
                 var pick = PickVersion;
                 try
                 {
-                    Apply(_intents.Dequeue());
+                    var intent = _intents.Dequeue();
+                    var confirming = InConfirmation;
+                    if (confirming && double.IsFinite(intent.Time) && intent.Time < _confirmSince) { continue; }
+                    Apply(intent);
+                    // 時計を持たないので、確認を開いた操作の時刻だけを使う。
+                    if (!confirming && InConfirmation && double.IsFinite(intent.Time))
+                    {
+                        _confirmSince = Math.Max(_confirmSince, intent.Time);
+                    }
                 }
                 catch
                 {
@@ -290,12 +301,30 @@ namespace Game.App
             }
         }
 
+        private bool InConfirmation => Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm;
+
+        /// <summary>確認を初めて HUD に反映した時刻。再描画やカーソル移動では更新しない。</summary>
+        public void MarkConfirmationDrawn(double time)
+        {
+            if (!InConfirmation || _confirmationDrawn || !double.IsFinite(time)) { return; }
+            _confirmationDrawn = true;
+            _confirmSince = Math.Max(_confirmSince, time);
+        }
+
         /// <summary>
         /// フォーカスを失ったら保留の入力とドラッグを捨て、編集中なら一時停止にする（戻っても手で再開する）。
         /// 戻ったときは時刻を覚え、その前後に起きたクリック（ウィンドウを選び直すクリック）を捨てる（010）。
         /// </summary>
         public void OnFocusChanged(bool hasFocus, double time = double.NaN)
         {
+            // 起動時の最初の通知は従来どおり扱い、重複通知では復帰クリックの猶予を動かさない。
+            if (_focusNotified && HasFocus == hasFocus) { return; }
+            _focusNotified = true;
+            if (hasFocus && !HasFocus && InConfirmation && double.IsFinite(time))
+            {
+                _confirmSince = Math.Max(_confirmSince, time);
+            }
+
             HasFocus = hasFocus;
             if (hasFocus)
             {
@@ -918,6 +947,7 @@ namespace Game.App
         {
             Notice = "";
             _confirmFrom = Screen;
+            _confirmationDrawn = false;
             _confirmRow = MenuCursor;
             ConfirmMessage = message;
             ConfirmYesText = yes;

@@ -211,6 +211,7 @@ namespace Game.Unity
             {
                 _hud.Hover = PanelHoverOverride ?? (!EvidenceCapture.IsRunning && Mouse.current is { } m ? PanelPoint(m.position.ReadValue()) : null);
                 _hud.Render(Flow, _preview);
+                Flow.MarkConfirmationDrawn(Now);
             }
 
             _audio?.PlayNew(Flow.Cues, Settings.Volume);
@@ -241,6 +242,7 @@ namespace Game.Unity
 
             // 作った直後に一度描き、UXML の初期状態を見せない
             _hud.Render(Flow, _preview);
+            Flow.MarkConfirmationDrawn(Now);
         }
 
         /// <summary>画面の点をパネルの座標にする（y を反転、046）。</summary>

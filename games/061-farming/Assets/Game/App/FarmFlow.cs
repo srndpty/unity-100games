@@ -101,6 +101,8 @@ namespace Game.App
         /// <summary>確認を開いた・閉じた後に、決定・使う・戻るを受け付けない秒数（連打が次の画面へ漏れない）。</summary>
         public const double ConfirmGuardSeconds = 0.5;
 
+        private double _confirmSince = double.MinValue;
+        private bool _confirmationDrawn;
         private readonly FarmRules _rules;
         private readonly SnapshotSave<FarmState> _save;
         private readonly FlowSettings _settings;
@@ -242,6 +244,7 @@ namespace Game.App
                     break;
                 }
 
+                if (!CanApply(intent)) { continue; }
                 if (time < _guardUntil && IsDecision(intent)) { continue; }
                 ApplyOne(intent);
             }
@@ -259,12 +262,37 @@ namespace Game.App
 
         public void FlushIntents()
         {
-            while (_intents.Count > 0) { ApplyOne(_intents.Dequeue()); }
+            while (_intents.Count > 0)
+            {
+                var intent = _intents.Dequeue();
+                if (!CanApply(intent)) { continue; }
+                var confirming = InConfirmation;
+                ApplyOne(intent);
+                if (!confirming && InConfirmation && double.IsFinite(intent.Time))
+                {
+                    _confirmSince = Math.Max(_confirmSince, intent.Time);
+                }
+            }
+        }
+
+        private bool InConfirmation => Screen == FlowScreen.Confirm;
+
+        /// <summary>確認を初めて HUD に反映した時刻。再描画やカーソル移動では更新しない。</summary>
+        public void MarkConfirmationDrawn(double time)
+        {
+            if (!InConfirmation || _confirmationDrawn || !double.IsFinite(time)) { return; }
+            _confirmationDrawn = true;
+            _confirmSince = Math.Max(_confirmSince, time);
         }
 
         /// <summary>フォーカスを失ったら保留の入力と押しているキーを捨て、農場なら一時停止にする（戻っても手で再開する）。</summary>
-        public void OnFocusChanged(bool hasFocus)
+        public void OnFocusChanged(bool hasFocus, double time = double.NaN)
         {
+            if (hasFocus && !HasFocus && InConfirmation && double.IsFinite(time))
+            {
+                _confirmSince = Math.Max(_confirmSince, time);
+            }
+
             HasFocus = hasFocus;
             if (hasFocus) { return; }
             _intents.Clear();
@@ -380,10 +408,20 @@ namespace Game.App
 
         // ---- 内部：入力 ----
 
+        private bool CanApply(Intent intent) =>
+            !InConfirmation || !intent.Pressed || !double.IsFinite(intent.Time) || intent.Time >= _confirmSince;
+
         private void ApplyOne(Intent intent)
         {
             var screen = Screen;
-            Apply(intent);
+            try { Apply(intent); }
+            catch
+            {
+                // 保存失敗で一時停止に留まる場合も、後続の取消や決定を次の更新に持ち越さない。
+                _intents.Clear();
+                throw;
+            }
+
             if (Screen != screen) { _intents.Clear(); }
         }
 
@@ -667,6 +705,8 @@ namespace Game.App
             _confirmTicket = overwrites ? _save.AskOverwrite() : null;
             _confirmTarget = overwrites ? _save.Content : null;
             _confirmFrom = Screen;
+            _confirmationDrawn = false;
+            if (double.IsFinite(_now)) { _confirmSince = Math.Max(_confirmSince, _now); }
             Confirming = kind;
             ConfirmQuestion = Question(kind);
             MenuCursor = ConfirmNo;

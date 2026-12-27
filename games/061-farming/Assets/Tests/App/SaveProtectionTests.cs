@@ -608,5 +608,158 @@ namespace Game.App.Tests
                 Directory.Delete(folder, recursive: true);
             }
         }
+
+        [Test]
+        public void LateDirectionAndDecision([Values(0, 300)] int origin, [Values(30, 60, 120)] int fps,
+            [Values("old", "new", "none", "up", "held")] string direction, [Values(false, true)] bool late)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = AppLab.NewFlow(store: store);
+            flow.Advance(origin);
+            void Send(InputButton button, double at, double now)
+            {
+                flow.Press(button, 2, origin + at);
+                if (direction != "held" || button != InputButton.Down) { flow.Release(button, 2, origin + at); }
+                flow.Advance(origin + now);
+            }
+
+            Send(InputButton.Confirm, 10, 10);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            if (direction != "none")
+            {
+                Send(direction == "up" ? InputButton.Up : InputButton.Down, direction == "new" ? 10.01 : 1, 10.01);
+            }
+
+            for (var i = 1; i <= fps / 2; i++) { flow.Advance(origin + 10 + ((double)i / fps)); }
+            var cursor = flow.MenuCursor;
+            Send(InputButton.Confirm, late ? 1 : 10.6, 10.6);
+            var approved = direction == "new" && !late;
+            Assert.That(store.WriteCalls, Is.EqualTo(approved ? 1 : 0));
+            Assert.That(cursor, Is.EqualTo(direction == "new" ? 1 : 0));
+            Assert.That(flow.Screen, Is.EqualTo(late ? FlowScreen.Confirm : approved ? FlowScreen.Farm : FlowScreen.Title));
+            if (!approved) { Assert.That(store.Content, Is.EqualTo(_a)); }
+
+            flow = AppLab.NewFlow(store: store);
+            flow.Advance(origin + 20);
+            Send(InputButton.Down, 21, 21);
+            Send(InputButton.Confirm, 22, 22);
+            Assert.That(flow.State!.Day, Is.EqualTo(approved ? 1 : 3));
+            Assert.That(flow.State.Seed, Is.EqualTo(approved ? 7 : 11));
+        }
+
+        [Test]
+        public void ReopenedQuestionTime([Values(-1, 0, 1)] int offset)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = AppLab.NewFlow(store: store);
+            flow.Advance(0);
+            void Send(InputButton button, double at, double now)
+            {
+                flow.Press(button, 2, at);
+                flow.Release(button, 2, at);
+                flow.Advance(now);
+            }
+
+            Send(InputButton.Confirm, 10, 10);
+            Send(InputButton.Cancel, 11, 11);
+            Send(InputButton.Confirm, 12, 12);
+            Send(InputButton.Down, 12 + (offset * 0.0001), 22);
+            Assert.That(flow.MenuCursor, Is.EqualTo(offset < 0 ? 0 : 1));
+            Send(InputButton.Cancel, 11, 22);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Send(InputButton.Cancel, 22, 22);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(store.Content, Is.EqualTo(_a));
+        }
+
+        [Test]
+        public void LatePressBeforeHudOrFocus([Values(false, true)] bool restore)
+        {
+            var flow = AppLab.NewFlow(store: new ProbeStore { Content = _a });
+            void Tap(InputButton button, double time)
+            {
+                flow.Press(button, 1, time);
+                flow.Release(button, 1, time);
+                flow.Advance(Math.Max(10, time));
+            }
+
+            Tap(InputButton.Confirm, 10);
+            flow.MarkConfirmationDrawn(11);
+            if (restore)
+            {
+                flow.OnFocusChanged(false, 11.1);
+                flow.OnFocusChanged(true, 12);
+                flow.OnFocusChanged(true, 13);
+            }
+
+            flow.MarkConfirmationDrawn(14);
+            var boundary = restore ? 12 : 11;
+            Tap(InputButton.Down, boundary - 0.001);
+            Assert.That(flow.MenuCursor, Is.Zero);
+            Tap(InputButton.Down, boundary);
+            Assert.That(flow.MenuCursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LateManualConfirmAndCancel([Values(false, true)] bool cancel)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = AppLab.NewFlow(store: store);
+            void Tap(InputButton button, double time = double.NaN)
+            {
+                flow.Press(button, 3, time);
+                flow.Release(button, 3, time);
+                flow.FlushIntents();
+            }
+
+            Tap(InputButton.Confirm, 10);
+            Tap(InputButton.Down, 10);
+            Tap(cancel ? InputButton.Cancel : InputButton.Confirm, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Tap(InputButton.Use);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PendingDirectionAfterException([Values] bool manual)
+        {
+            var store = new ProbeStore { Content = _a, WriteThrows = true };
+            var flow = AppLab.NewFlow(store: store);
+            flow.Press(InputButton.Confirm, time: 10);
+            flow.Advance(10);
+            flow.Press(InputButton.Down, time: 11);
+            flow.Press(InputButton.Confirm, time: 11);
+            flow.Press(InputButton.Down, time: 11);
+            void Run()
+            {
+                if (manual) { flow.FlushIntents(); }
+                else { flow.Advance(11); }
+            }
+
+            Assert.Throws<NotSupportedException>(Run);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            var cursor = flow.MenuCursor;
+            Run();
+            Assert.That(flow.MenuCursor, Is.EqualTo(cursor));
+            Assert.That(store.Content, Is.EqualTo(_a));
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ExceptionWhilePausedDropsTheRest()
+        {
+            var store = new ProbeStore();
+            var flow = AppLab.NewFlow(store: store);
+            AppLab.StartFarm(flow);
+            Pause(flow);
+            for (var i = 0; i < FarmFlow.PauseSaveTitle; i++) { AppLab.Tap(flow, InputButton.Down); }
+            store.WriteThrows = true;
+            flow.Press(InputButton.Confirm);
+            flow.Press(InputButton.Cancel);
+            Assert.Throws<NotSupportedException>(flow.FlushIntents);
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+        }
     }
 }

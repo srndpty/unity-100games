@@ -162,6 +162,8 @@ namespace Game.App
         public const int ResultTitle = 1;
         public const int ResultCount = 2;
 
+        private double _confirmSince = double.MinValue;
+        private bool _confirmationDrawn;
         private readonly ShopRules _rules;
         private readonly SnapshotSave<ShopRun> _save;
         private readonly FlowSettings _settings;
@@ -189,6 +191,7 @@ namespace Game.App
         private double _origin;
         private long _ticksDone;
         private int _frameBudget;
+        private bool _focusNotified;
         private double _focusRegainedAt = double.NaN;
         private FlowScreen _pausedFrom;
 
@@ -371,10 +374,11 @@ namespace Game.App
                 }
 
                 // 確認を開いた・閉じた直後の決定とクリックは、前の画面に向けた連打とみなす。選ぶ操作は止めない
+                if (!CanApply(intent)) { continue; }
                 if (time < _guardUntil && (intent.IsPointer || intent.Key is InputKey.Confirm or InputKey.Cancel))
                 {
                     // 初めの選択が「やめる」のキーと違い、クリックは「はい」を直に指しうるので、確認の間は連打が続く限り受け付けない
-                    if (intent.IsPointer && Screen == FlowScreen.Confirm) { _guardUntil = time + ConfirmGuardSeconds; }
+                    if (intent.IsPointer && Screen == FlowScreen.Confirm) { _guardUntil = Math.Max(_guardUntil, time + ConfirmGuardSeconds); }
                     continue;
                 }
 
@@ -394,7 +398,27 @@ namespace Game.App
 
         public void FlushIntents()
         {
-            while (_intents.Count > 0) { ApplyOne(_intents.Dequeue()); }
+            while (_intents.Count > 0)
+            {
+                var intent = _intents.Dequeue();
+                if (!CanApply(intent)) { continue; }
+                var confirming = InConfirmation;
+                ApplyOne(intent);
+                if (!confirming && InConfirmation && double.IsFinite(intent.Time))
+                {
+                    _confirmSince = Math.Max(_confirmSince, intent.Time);
+                }
+            }
+        }
+
+        private bool InConfirmation => Screen == FlowScreen.Confirm;
+
+        /// <summary>確認を初めて HUD に反映した時刻。再描画やカーソル移動では更新しない。</summary>
+        public void MarkConfirmationDrawn(double time)
+        {
+            if (!InConfirmation || _confirmationDrawn || !double.IsFinite(time)) { return; }
+            _confirmationDrawn = true;
+            _confirmSince = Math.Max(_confirmSince, time);
         }
 
         /// <summary>
@@ -403,6 +427,14 @@ namespace Game.App
         /// </summary>
         public void OnFocusChanged(bool hasFocus, double time = double.NaN)
         {
+            // 起動時の最初の通知は従来どおり扱い、重複通知では復帰クリックの猶予を動かさない。
+            if (_focusNotified && HasFocus == hasFocus) { return; }
+            _focusNotified = true;
+            if (hasFocus && !HasFocus && InConfirmation && double.IsFinite(time))
+            {
+                _confirmSince = Math.Max(_confirmSince, time);
+            }
+
             HasFocus = hasFocus;
             if (hasFocus)
             {
@@ -502,6 +534,18 @@ namespace Game.App
 
         // ---- 内部：入力 ----
 
+        // 無効なクリックは受付待ちの延長にも使わない。
+        private bool CanApply(Intent intent)
+        {
+            if (InConfirmation && double.IsFinite(intent.Time) && intent.Time < _confirmSince) { return false; }
+            if (!intent.IsPointer) { return true; }
+            if (intent.Version != PickVersion) { return false; }
+            if (double.IsFinite(_focusRegainedAt) && double.IsFinite(intent.Time) &&
+                intent.Time >= _focusRegainedAt - _settings.FocusGuardSeconds &&
+                intent.Time <= _focusRegainedAt + _settings.FocusGuardSeconds) { return false; }
+            return !InConfirmation || (intent.Target == PickTarget.Menu && intent.Value >= 0 && intent.Value < ConfirmCount);
+        }
+
         private void ApplyOne(Intent intent)
         {
             var screen = Screen;
@@ -517,12 +561,6 @@ namespace Game.App
         private void Apply(Intent intent)
         {
             if (!HasFocus) { return; }
-            if (intent.IsPointer)
-            {
-                if (double.IsFinite(_focusRegainedAt) && double.IsFinite(intent.Time) && Math.Abs(intent.Time - _focusRegainedAt) <= _settings.FocusGuardSeconds) { return; }
-                if (intent.Version != PickVersion) { return; }
-            }
-
             switch (Screen)
             {
                 case FlowScreen.Title:
@@ -1000,6 +1038,8 @@ namespace Game.App
             _confirmTicket = overwrites ? _save.AskOverwrite() : null;
             _confirmTarget = overwrites ? _save.Content : null;
             _confirmFrom = Screen;
+            _confirmationDrawn = false;
+            if (double.IsFinite(_now)) { _confirmSince = Math.Max(_confirmSince, _now); }
             Confirming = kind;
             ConfirmQuestion = Question(kind);
             MenuCursor = ConfirmNo;

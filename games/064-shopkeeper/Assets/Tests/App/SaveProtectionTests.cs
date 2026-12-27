@@ -731,5 +731,175 @@ namespace Game.App.Tests
                 Directory.Delete(folder, recursive: true);
             }
         }
+
+        [Test]
+        public void LateDirectionAndDecision([Values(0, 300)] int origin, [Values(30, 60, 120)] int fps,
+            [Values("old", "new", "none", "up", "held")] string direction, [Values(false, true)] bool late)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = FlowLab.NewFlow(store);
+            flow.Advance(origin);
+            void Send(InputKey button, double at, double now)
+            {
+                flow.Enqueue(Intent.Press(button, origin + at));
+                flow.Advance(origin + now);
+            }
+
+            Send(InputKey.Confirm, 10, 10);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            if (direction != "none")
+            {
+                Send(direction == "up" ? InputKey.Up : InputKey.Down, direction == "new" ? 10.01 : 1, 10.01);
+            }
+
+            for (var i = 1; i <= fps / 2; i++) { flow.Advance(origin + 10 + ((double)i / fps)); }
+            var cursor = flow.MenuCursor;
+            Send(InputKey.Confirm, late ? 1 : 10.6, 10.6);
+            var approved = direction == "new" && !late;
+            Assert.That(store.WriteCalls, Is.EqualTo(approved ? 1 : 0));
+            Assert.That(cursor, Is.EqualTo(direction == "new" ? 1 : 0));
+            Assert.That(flow.Screen, Is.EqualTo(late ? FlowScreen.Confirm : approved ? FlowScreen.Morning : FlowScreen.Title));
+            if (!approved) { Assert.That(store.Content, Is.EqualTo(_a)); }
+
+            flow = FlowLab.NewFlow(store);
+            flow.Advance(origin + 20);
+            Send(InputKey.Down, 21, 21);
+            Send(InputKey.Confirm, 22, 22);
+            Assert.That(flow.Run!.Day, Is.EqualTo(approved ? 1 : 3));
+            Assert.That(flow.Run.Seed, Is.EqualTo(approved ? 7 : 11));
+        }
+
+        [Test]
+        public void ReopenedQuestionTime([Values(-1, 0, 1)] int offset)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = FlowLab.NewFlow(store);
+            flow.Advance(0);
+            void Send(InputKey button, double at, double now)
+            {
+                flow.Enqueue(Intent.Press(button, at));
+                flow.Advance(now);
+            }
+
+            Send(InputKey.Confirm, 10, 10);
+            Send(InputKey.Cancel, 11, 11);
+            Send(InputKey.Confirm, 12, 12);
+            Send(InputKey.Down, 12 + (offset * 0.0001), 22);
+            Assert.That(flow.MenuCursor, Is.EqualTo(offset < 0 ? 0 : 1));
+            Send(InputKey.Cancel, 11, 22);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Send(InputKey.Cancel, 22, 22);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(store.Content, Is.EqualTo(_a));
+        }
+
+        [Test]
+        public void OnlyValidClicksExtendTheDeadline([Values("old", "version", "row", "target", "valid", "reverse")] string path,
+            [Values(-1, 0, 1)] int offset)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = FlowLab.NewFlow(store);
+            flow.Advance(0);
+            flow.Enqueue(Intent.Press(InputKey.Confirm, 10));
+            flow.Advance(10);
+            var version = flow.PickVersion;
+            void Click(double at, int v, int row, PickTarget target)
+            {
+                flow.Enqueue(Intent.Pick(target, row, v, at));
+                flow.Advance(Math.Max(10.05, at));
+            }
+
+            var extended = path is "valid" or "reverse";
+            if (extended) { Click(10.05, version, 1, PickTarget.Menu); }
+            Click(path == "old" ? 1 : path == "reverse" ? 10.01 : 10.05,
+                path == "version" ? version - 1 : version, path == "row" ? 2 : 1,
+                path == "target" ? (PickTarget)999 : PickTarget.Menu);
+            Assert.That(store.WriteCalls, Is.Zero);
+            Click((extended ? 10.55 : 10.5) + (offset * 0.0001), version, 1, PickTarget.Menu);
+            Assert.That(store.WriteCalls, Is.EqualTo(offset < 0 ? 0 : 1));
+        }
+
+        [Test]
+        public void LatePressBeforeHudOrFocus([Values(false, true)] bool restore)
+        {
+            var flow = FlowLab.NewFlow(new ProbeStore { Content = _a });
+            void Tap(InputKey button, double time)
+            {
+                flow.Enqueue(Intent.Press(button, time));
+                flow.Advance(Math.Max(10, time));
+            }
+
+            Tap(InputKey.Confirm, 10);
+            flow.MarkConfirmationDrawn(11);
+            if (restore)
+            {
+                flow.OnFocusChanged(false, 11.1);
+                flow.OnFocusChanged(true, 12);
+                flow.OnFocusChanged(true, 13);
+            }
+
+            flow.MarkConfirmationDrawn(14);
+            var boundary = restore ? 12 : 11;
+            Tap(InputKey.Down, boundary - 0.001);
+            Assert.That(flow.MenuCursor, Is.Zero);
+            Tap(InputKey.Down, boundary);
+            Assert.That(flow.MenuCursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LateManualConfirmAndCancel([Values(false, true)] bool cancel)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = FlowLab.NewFlow(store);
+            void Tap(InputKey button, double time = double.NaN)
+            {
+                flow.Enqueue(Intent.Press(button, time));
+                flow.FlushIntents();
+            }
+
+            Tap(InputKey.Confirm, 10);
+            Tap(InputKey.Down, 10);
+            Tap(cancel ? InputKey.Cancel : InputKey.Confirm, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Tap(InputKey.Confirm);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void DuplicateRestoreKeepsClickBoundary([Values(11.99, 12, 12.05, 12.15, 12.151, 13.05)] double at)
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = FlowLab.NewFlow(store);
+            flow.Enqueue(Intent.Press(InputKey.Confirm, 10));
+            flow.Advance(10);
+            flow.OnFocusChanged(false, 11);
+            flow.OnFocusChanged(true, 12);
+            flow.OnFocusChanged(true, 13);
+            flow.Enqueue(Intent.Pick(PickTarget.Menu, ShopFlow.ConfirmYes, flow.PickVersion, at));
+            flow.Advance(13.1);
+            var accepted = at > 12.15;
+            Assert.That(store.WriteCalls, Is.EqualTo(accepted ? 1 : 0));
+            if (!accepted) { Assert.That(store.Content, Is.EqualTo(_a)); }
+        }
+
+        [Test]
+        public void DuplicateRestoreDoesNotExtendConfirmation()
+        {
+            var store = new ProbeStore { Content = _a };
+            var flow = FlowLab.NewFlow(store);
+            flow.Enqueue(Intent.Press(InputKey.Confirm, 10));
+            flow.Advance(10);
+            flow.OnFocusChanged(false, 10.1);
+            flow.OnFocusChanged(true, 10.2);
+            flow.OnFocusChanged(true, 11);
+            foreach (var at in new[] { 10.25, 10.5 })
+            {
+                flow.Enqueue(Intent.Pick(PickTarget.Menu, ShopFlow.ConfirmYes, flow.PickVersion, at));
+                flow.Advance(11.1);
+            }
+
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
     }
 }

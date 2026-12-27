@@ -1251,3 +1251,7 @@ Windows ビルドは 5 作とも終了コード 0。各ログに LicensingClient
 [設計・修正前後・検証結果](5.6b-1.md)。095・096 は QuestionUsesTheOpeningTickEnd、RegisteredBeforeOpeningCannotSelectEvenAtTheBoundary、RestartClockWhileConfirming と実シーンの DelayedKeys 系を組み合わせる。096 は SkippedPressCannotRepeatAfterAnotherSourceReleases と RemakeGuardCountsOpeningTick も実行。078 は ConfirmGuardEndsAtPointEightSeconds と画面付き ButtonFocusTests（レビュー後 25 件）を分けて実行。
 
 レビューでは ApprovalNeedsItsOwnPress と ClockChangeDropsPendingAnswers を追加。[入口別の再現・変異とテストの操作変更](5.6b-1.md)を参照。
+
+## B-5.6b-2　[保存確認の検証記録](5.6b-2.md)
+
+061・064 は LateDirectionAndDecision、ReopenedQuestionTime、LateManualConfirmAndCancel、064 は OnlyValidClicksExtendTheDeadline も実行。041 は LateChurchInput と LateHoldCannotRepeatInReopenedChurch、070 は LateHouseInput と ReopenedHouseRejectsPreviousClick。全作で LatePressBeforeHudOrFocus と実シーンの仮想入力を組み合わせる。
