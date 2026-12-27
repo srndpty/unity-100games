@@ -101,3 +101,7 @@ dev capture 026  # 証跡を evidence/ に撮る（画像は captures/<画像世
 ## 保持の共通化（B-5.4b）
 
 App は [Games100.Input](../../packages/com.games100.input/README.md) の `ActionBindings` を操作ごとに持つ。移動と射撃で使う。受信時の版・画面開始・復帰の照合は SiegeFlow に残し、旧画面の押下は物理状態だけに記録する。
+
+## B-5.5e-4 の入力境界
+
+Game.App は Games100.Input.InputBoundary で画面の版と発生時刻を照合する。Unity で受信した時点の版を保存し、復帰より前の入力を時計の更新前に除く。実際のフォーカス切替には有限時刻を渡す。同じフォーカス区間なら旧画面の解放も通し、古い押下は物理状態だけに反映する。初期下限は 0。SetAim では版を変えない。手動 StepTick の決着には渡した有限時刻を使う。

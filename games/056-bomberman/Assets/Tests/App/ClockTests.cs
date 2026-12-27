@@ -16,8 +16,8 @@ namespace Game.App.Tests
     {
         private const double Tick = 1.0 / FlowSettings.TickRate;
 
-        /// <summary>人間（0）と、離れた小部屋の CPU（1）。よーいなしで、時刻 0 に始める。</summary>
-        private static BombFlow Begin(int maxTicksPerFrame = 8)
+        /// <summary>人間（0）と、離れた小部屋の CPU（1）。よーいなしで、指定時刻に始める。</summary>
+        private static BombFlow Begin(int maxTicksPerFrame = 8, double origin = 0)
         {
             var flow = new BombFlow(new MatchConfig(), new CpuConfig(), 7, new FlowSettings { ReadyTicks = 0, FinishTicks = 10, MaxTicksPerFrame = maxTicksPerFrame })
             {
@@ -30,8 +30,8 @@ namespace Game.App.Tests
                     "#0......#",
                     "#########"),
             };
-            flow.Press(InputButton.Confirm, time: 0);
-            flow.Advance(0);
+            flow.Press(InputButton.Confirm, time: origin);
+            flow.Advance(origin);
             Assert.That(flow.IsRunning, Is.True);
             Assert.That(flow.Match!.Tick, Is.Zero);
             return flow;
@@ -338,6 +338,100 @@ namespace Game.App.Tests
             flow.Press(InputButton.Bomb, time: boundary);
             flow.Advance(11);
             Assert.That(flow.MatchSerial, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void 復帰後からの時間だけ進める(
+            [Values(0, 300)] double origin, [Values(false, true)] bool flush, [Values(false, true)] bool delayedCancel)
+        {
+            var flow = Begin(origin: origin);
+            flow.OnFocusChanged(false, origin + .01);
+            var paused = flow.ScreenVersion;
+            flow.OnFocusChanged(true, origin + .05);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(paused));
+            flow.Press(InputButton.Confirm);
+            if (flush) { flow.FlushIntents(); }
+            if (delayedCancel) { flow.Press(InputButton.Cancel, time: origin + .04); }
+            flow.Advance(origin + .06);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(flow.Match!.Tick, Is.Zero);
+            flow.Advance(origin + .07);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(flow.Match.Tick, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 手動再開は版だけを照合して進んだ時計を戻さない()
+        {
+            var flow = Begin();
+            flow.OnFocusChanged(false, .01);
+            flow.OnFocusChanged(true, .05);
+            flow.Advance(1);
+            flow.Press(InputButton.Confirm, time: .02);
+            flow.FlushIntents();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            flow.StepTicks(1);
+            flow.Advance(1.01);
+            Assert.That(flow.Match!.Tick, Is.EqualTo(1));
+            flow.Advance(1.02);
+            Assert.That(flow.Match.Tick, Is.EqualTo(2));
+            flow.Press(InputButton.Cancel, time: 1.02);
+            flow.Advance(1.02);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            flow.OnFocusChanged(false, 1.03);
+            flow.OnFocusChanged(false, 5);
+            flow.OnFocusChanged(true, 2);
+            flow.OnFocusChanged(true, 5);
+            flow.Press(InputButton.Confirm);
+            flow.FlushIntents();
+            flow.Advance(2.02);
+            Assert.That(flow.Match.Tick, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void 非有限時刻は省略として直近の時計で再開する(
+            [Values(double.NaN, double.NegativeInfinity, double.PositiveInfinity)] double time)
+        {
+            var flow = Begin();
+            flow.OnFocusChanged(false, .01);
+            flow.OnFocusChanged(true, .05);
+            flow.Press(InputButton.Confirm, time: time);
+            flow.Advance(.07);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Playing));
+            Assert.That(flow.Match!.Tick, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 時計初期化前の手動開始と表示版()
+        {
+            var flow = new BombFlow(new MatchConfig(), new CpuConfig(), 1, new FlowSettings { ReadyTicks = 0 });
+            flow.Press(InputButton.Down);
+            flow.Press(InputButton.Up);
+            flow.Press(InputButton.Confirm);
+            flow.FlushIntents();
+            Assert.That(flow.Version, Is.GreaterThan(flow.ScreenVersion));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+            flow.OnFocusChanged(false, 300);
+            flow.OnFocusChanged(true, 301);
+            flow.Press(InputButton.Confirm);
+            flow.FlushIntents();
+            flow.Advance(301.01);
+            Assert.That(flow.Match!.Tick, Is.Zero);
+            flow.Advance(301.02);
+            Assert.That(flow.Match.Tick, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 未来の再開時刻はフレーム末までに制限する()
+        {
+            var flow = Begin();
+            flow.OnFocusChanged(false, .01);
+            flow.OnFocusChanged(true, .05);
+            flow.Press(InputButton.Confirm, time: 300);
+            flow.Advance(.06);
+            Assert.That(flow.Match!.Tick, Is.Zero);
+            flow.Advance(.08);
+            Assert.That(flow.Match.Tick, Is.EqualTo(1));
         }
     }
 }

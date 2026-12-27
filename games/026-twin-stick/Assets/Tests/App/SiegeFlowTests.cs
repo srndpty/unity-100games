@@ -356,5 +356,135 @@ namespace Game.App.Tests
             flow.StepTick(.15);
             Assert.That(flow.LastCommand.MoveX, Is.EqualTo(release ? 0 : 1));
         }
+
+        [Test]
+        public void ReversedFocusTimesCannotReopenAnEarlierScreen()
+        {
+            var flow = new SiegeFlow(Quiet(), 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, 10));
+            flow.SetFocus(false, 8);
+            flow.SetFocus(true, 9);
+            flow.Apply(Intent.Of(IntentKind.Submit, 9));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, 10));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void InvalidFocusTimeDoesNotPartiallyPause()
+        {
+            var flow = new SiegeFlow(Quiet(), 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => flow.SetFocus(false, double.NaN));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void OnlyTheFreshBindingMovesAfterResume()
+        {
+            var flow = new SiegeFlow(Quiet(), 1);
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 1));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            flow.ApplyReceived(Intent.Down(Control.Right, 1), old);
+            flow.Apply(Intent.Down(Control.Right, 1));
+            var x = flow.Run!.Ship.Position.X;
+            flow.StepTick(1);
+            Assert.That(flow.Run!.Ship.Position.X, Is.EqualTo(x));
+            flow.Apply(Intent.Down(Control.Right, 1, 1));
+            flow.StepTick(1);
+            Assert.That(flow.Run!.Ship.Position.X, Is.GreaterThan(x));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(old + 2));
+        }
+
+        [Test]
+        public void NegativeFocusTimeCannotLowerInitialBoundary()
+        {
+            var flow = new SiegeFlow(Quiet(), 1);
+            flow.SetFocus(false, -2);
+            flow.SetFocus(true, -1);
+            flow.Apply(Intent.Down(Control.Right, -1));
+            flow.Apply(Intent.Of(IntentKind.Submit, -1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.Apply(Intent.Down(Control.Right, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => flow.StepTick(double.PositiveInfinity));
+            Assert.That(flow.Run!.Elapsed, Is.Zero);
+            flow.StepTick(0);
+            Assert.That(flow.LastCommand.MoveX, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void EarlierSecondRestoreDoesNotLowerTheFirst()
+        {
+            var flow = new SiegeFlow(Quiet(), 1);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 3);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 2);
+            Assert.That(flow.ScreenVersion, Is.Zero);
+            flow.Apply(Intent.Of(IntentKind.Submit, 2));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+            flow.Apply(Intent.Of(IntentKind.Submit, 3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void ManualLastTickUsesItsOwnTime()
+        {
+            var flow = Started(Quiet(c => c.DurationTicks = 30));
+            for (int i = 1; i <= 30; i++) { flow.StepTick(300 + (i * Tick)); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, 300.499));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, 300.5));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void InputAndAdvanceShareTheTickBudget()
+        {
+            var flow = Started();
+            flow.Apply(Intent.Down(Control.Right, .051));
+            Assert.That(flow.Run!.Elapsed, Is.EqualTo(3));
+            flow.Advance(10);
+            Assert.That(flow.Run.Elapsed, Is.EqualTo(SiegeFlow.MaxTicksPerFrame));
+        }
+
+        [Test]
+        public void LongFrameResultStartsAtTheFirstExecutedTick()
+        {
+            var flow = Started(Quiet(c => c.DurationTicks = 30));
+            for (int i = 1; i < 30; i++) { flow.StepTick(i * Tick); }
+            flow.Advance(10);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            double end = 596.0 / Units.TickRate;
+            flow.Apply(Intent.Of(IntentKind.Submit, end - .0001));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, end));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void EarlierRestoreCannotAdmitOldPhysicalEvents([Values(false, true)] bool release)
+        {
+            var flow = new SiegeFlow(Quiet(), 1);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 3);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 2);
+            flow.Apply(Intent.Of(IntentKind.Submit, 3));
+            if (!release) { flow.Apply(Intent.Down(Control.Right, 2.5)); }
+            flow.Apply(Intent.Down(Control.Right, 3.1));
+            if (release) { flow.Apply(Intent.Up(Control.Right, 2.5)); }
+            var x = flow.Run!.Ship.Position.X;
+            flow.StepTick(3.12);
+            Assert.That(flow.Run!.Ship.Position.X, Is.GreaterThan(x));
+        }
     }
 }

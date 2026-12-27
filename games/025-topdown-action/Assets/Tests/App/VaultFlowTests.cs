@@ -689,5 +689,81 @@ namespace Game.App.Tests
             flow.StepTick();
             Assert.That(hero.SwingSerial, Is.EqualTo(2));
         }
+
+        [Test]
+        public void ReversedFocusTimesCannotReopenAnEarlierScreen()
+        {
+            var flow = Create();
+            flow.Apply(Intent.Of(IntentKind.Submit, 10));
+            flow.SetFocus(false, 8);
+            flow.SetFocus(true, 9);
+            flow.Apply(Intent.Of(IntentKind.Submit, 9));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, 10));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void InvalidFocusTimeDoesNotPartiallyPause()
+        {
+            var flow = Create();
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => flow.SetFocus(false, double.NaN));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void OnlyTheFreshBindingMovesAfterResume()
+        {
+            var flow = Create();
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            var old = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.TogglePause, 1));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            flow.ApplyReceived(Intent.Down(Control.Right, 1), old);
+            flow.Apply(Intent.Down(Control.Right, 1));
+            var x = flow.Dungeon!.Hero.Body.X;
+            flow.StepTick();
+            Assert.That(flow.Dungeon!.Hero.Body.X, Is.EqualTo(x));
+            flow.Apply(Intent.Down(Control.Right, 1, 1));
+            flow.StepTick();
+            Assert.That(flow.Dungeon!.Hero.Body.X, Is.GreaterThan(x));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(old + 2));
+        }
+
+        [Test]
+        public void EarlierSecondRestoreDoesNotLowerTheFirst()
+        {
+            var flow = Create();
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 3);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 2);
+            Assert.That(flow.ScreenVersion, Is.Zero);
+            flow.Apply(Intent.Of(IntentKind.Submit, 2));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+            flow.Apply(Intent.Of(IntentKind.Submit, 3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void EarlierRestoreCannotAdmitOldPhysicalEvents([Values(false, true)] bool release)
+        {
+            var flow = Create();
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 3);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 2);
+            flow.Apply(Intent.Of(IntentKind.Submit, 3));
+            if (!release) { flow.Apply(Intent.Down(Control.Right, 2.5)); }
+            flow.Apply(Intent.Down(Control.Right, 3.1));
+            if (release) { flow.Apply(Intent.Up(Control.Right, 2.5)); }
+            var x = flow.Dungeon!.Hero.Body.X;
+            flow.StepTick();
+            Assert.That(flow.Dungeon!.Hero.Body.X, Is.GreaterThan(x));
+        }
     }
 }

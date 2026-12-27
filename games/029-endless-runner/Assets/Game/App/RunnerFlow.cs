@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using Games100.Input;
 using TileMotion;
 
 namespace Game.App
@@ -62,7 +63,8 @@ namespace Game.App
         private int _nextSeed;
         private double _origin;
         private long _ticksDone;
-        private double _screenSince = double.NegativeInfinity;
+        private double _resultSince;
+        private readonly InputBoundary _boundary = new();
         private int _frameBudget = MaxTicksPerFrame;
         private FlowEvents _events;
 
@@ -84,7 +86,7 @@ namespace Game.App
         public AppScreen Screen { get; private set; }
 
         /// <summary>画面が替わるたびに 1 進む番号。同じ種類の画面に戻っても、前とは違う値になる。</summary>
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         /// <summary>
         /// ぶつかってから、遊ぶ操作と兼用のキーの決定（<see cref="IntentKind.SharedSubmit"/>）を受け付けない Tick 数。
@@ -115,10 +117,10 @@ namespace Game.App
         {
             if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
-            if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+            if (!_boundary.Accept(receivedOn, intent.Time)) { return; }
             switch (intent.Kind)
             {
-                case IntentKind.SharedSubmit when Screen == AppScreen.Result && intent.Time < _screenSince + ((double)ResultGuardTicks / Units.TickRate):
+                case IntentKind.SharedSubmit when Screen == AppScreen.Result && intent.Time < _resultSince + ((double)ResultGuardTicks / Units.TickRate):
                     break;
                 case IntentKind.Submit:
                 case IntentKind.SharedSubmit:
@@ -156,11 +158,13 @@ namespace Game.App
         public void SetFocus(bool focus, double now)
         {
             if (_hasFocus == focus) { return; }
+            if (!double.IsFinite(now)) { throw new ArgumentOutOfRangeException(nameof(now)); }
             _hasFocus = focus;
             if (focus)
             {
                 // 復帰後に届く古い入力を除く。結果画面の待ちの起点は動かさない。
-                _focusedSince = now;
+                _focusedSince = Math.Max(_focusedSince, now);
+                _boundary.Restore(now);
                 return;
             }
 
@@ -270,9 +274,9 @@ namespace Game.App
 
         private void SwitchTo(AppScreen screen, double since)
         {
+            _boundary.Change(since);
             Screen = screen;
-            ScreenVersion = unchecked(ScreenVersion + 1);
-            _screenSince = since;
+            if (screen == AppScreen.Result) { _resultSince = since; }
             _pending.Clear();
         }
     }

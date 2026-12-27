@@ -369,5 +369,35 @@ namespace Game.App.Tests
             Assert.That(() => new RunnerFlow(_rules, 1, RunnerFlow.MaxResultGuardTicks + 1), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(new RunnerFlow(_rules, 1).ResultGuardTicks * Tick, Is.EqualTo(.25).Within(1e-12));
         }
+
+        [TestCase(.1)]
+        [TestCase(.4)]
+        public void FocusReturnDoesNotRestartTheSpaceWait(double delay)
+        {
+            var (flow, _) = Crashed();
+            double restored = _crash + delay;
+            double deadline = _crash + (Guard * Tick);
+            flow.SetFocus(false, _crash + .01);
+            flow.SetFocus(true, restored);
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, restored - .001));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.ApplyNow(Intent.Of(IntentKind.SharedSubmit, Math.Max(restored, deadline)));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void GuardStartsOnTheFirstExecutedTickOfALongFrame()
+        {
+            var (reference, _) = Crashed();
+            var flow = Started();
+            for (long i = 1; i < reference.Run!.Ticks; i++) { flow.StepTick(); }
+            flow.Advance(10);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            double deadline = ((601.0 - RunnerFlow.MaxTicksPerFrame) / Units.TickRate) + (Guard * Tick);
+            flow.ApplyNow(Intent.Of(IntentKind.SharedSubmit, deadline - .0001));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.ApplyNow(Intent.Of(IntentKind.SharedSubmit, deadline));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
     }
 }

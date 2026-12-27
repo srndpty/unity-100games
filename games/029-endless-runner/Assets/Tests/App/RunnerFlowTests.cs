@@ -243,5 +243,55 @@ namespace Game.App.Tests
             Assert.That(() => Intent.Of(IntentKind.Submit, double.NaN), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(() => Intent.Of((IntentKind)99, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
         }
+
+        [Test]
+        public void ReversedFocusTimesCannotReopenAnEarlierScreen()
+        {
+            var flow = new RunnerFlow(Rules, 1);
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, 10));
+            flow.SetFocus(false, 8);
+            flow.SetFocus(true, 9);
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, 9));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, 10));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void InvalidFocusTimeDoesNotPartiallyPause()
+        {
+            var flow = new RunnerFlow(Rules, 1);
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => flow.SetFocus(false, double.NaN));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyNow(Intent.Of(IntentKind.TogglePause, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [Test]
+        public void EarlierSecondRestoreDoesNotLowerTheFirst()
+        {
+            var flow = new RunnerFlow(Rules, 1);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 3);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 2);
+            Assert.That(flow.ScreenVersion, Is.Zero);
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, 2));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+            flow.ApplyNow(Intent.Of(IntentKind.Submit, 3));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void InputAndAdvanceShareTheTickBudget()
+        {
+            var flow = Started();
+            flow.ApplyNow(Intent.Press(RunMove.Left, .051));
+            Assert.That(flow.Run!.Ticks, Is.EqualTo(3));
+            flow.Advance(10);
+            Assert.That(flow.Run.Ticks, Is.EqualTo(RunnerFlow.MaxTicksPerFrame));
+        }
     }
 }

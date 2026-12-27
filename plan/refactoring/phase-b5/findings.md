@@ -429,3 +429,11 @@ B-5.6 では OS の復帰時の再同期、同じボタンに対する複数ポ�
 PlayMode の AMissionStepAndTheWorldViewAreFastAndRenderingDoesNotAllocate は移行後の初回に最大 1,350 B（60 中 3 フレーム）、起点の一時コピーでも単独実行で 13,086 B（60 中 1）となり上限 64 B を超えた。両版とも全体実行で 0 B の回もある。この試験は seed 2 の Mission を直接 Step し、Show のあるフレーム全体を測る。入力境界を通らない。
 
 別コピーで Show 前後の GC.GetAllocatedBytesForCurrentThread の差も取ると 2 回とも直接分は 0 B。1 回目は空フレームまで全件非ゼロで陽性対照も 4,088 B と不足し、計測失敗。2 回目は対照 4,128 B、描画フレーム最大 0 B。初回失敗時の割り当て元は特定できていない。次回は同じ失敗フレームの呼出元と空フレームを採取する。閾値は維持。
+
+### B-5.5e-4　029 の重複通知（既存、B-5.6）
+
+起点の一時コピーで実シーンのタイトルを開き、TestKeyboard.Hold(Key.Enter) → InputSystem.Update() で受信。ゲームの Update 前に SendMessage で OnApplicationFocus(true) を重ねると Title のまま（1/1）。重ねない対照は Playing（1/1）。tmp/e4focus29.xml に両方を保存。RunnerFlow.SetFocus は重複を無視するが、CinderLanesGame はその後も _intents.Clear() と _focusRestoredFrame の再設定を行う。今回は製品の Unity 層は変更していない。実 OS での通知頻度、クリックへの影響、起動時の初回通知と真の復帰の区別を次の監査で確認する。
+
+### B-5.5e-4　056 の承認済み修正
+
+入力版が同じでも復帰下限を維持して遅配 Cancel を拒否する変更と、手動再開の時計を復帰以降にする変更は独立。前者だけだと誤った停止は消えるが 3 Tick 進む。後者も適用して 0 Tick になる。Unity の通常経路と手動・実時間の混在を区別して [検証表](test-matrix.md) に記録した。

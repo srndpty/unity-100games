@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -60,7 +61,7 @@ namespace Game.App
         private int _nextSeed;
         private bool _bombPending;
         private double _now = double.NaN;
-        private double _screenSince = double.NegativeInfinity;
+        private readonly InputBoundary _boundary = new();
         private double _origin;
         private long _ticksDone;
         private int _frameBudget;
@@ -87,7 +88,7 @@ namespace Game.App
         public int Version { get; private set; }
 
         /// <summary>入力の受信画面。表示用の Version と違い、カーソル移動や早送りでは変えない。</summary>
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         public AudioCues Cues { get; } = new();
 
@@ -172,10 +173,10 @@ namespace Game.App
             {
                 var (intent, receivedOn) = _intents.Dequeue();
                 // 時刻省略時は直近の時計を使うが、復帰より前には戻さない。
-                var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : Math.Max(_now, _screenSince);
+                var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _boundary.Untimed(_now);
                 AdvanceTo(time);
                 if (time > _now) { _now = time; }
-                Apply(intent, receivedOn == ScreenVersion && time >= _screenSince);
+                Apply(intent, _boundary.Accept(receivedOn, time));
             }
 
             AdvanceTo(now);
@@ -201,7 +202,8 @@ namespace Game.App
         /// <summary>時計を今の時刻から数え直す（試合を始めた・再開した）。</summary>
         private void RestartClock()
         {
-            _origin = double.IsNaN(_now) ? 0 : _now;
+            // FlushIntents は時計を進めない。復帰より古い時計から失焦中の Tick を数えない。
+            _origin = _boundary.Untimed(double.IsNaN(_now) ? 0 : _now);
             _ticksDone = 0;
         }
 
@@ -228,7 +230,7 @@ namespace Game.App
             HasFocus = hasFocus;
             if (hasFocus)
             {
-                if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+                if (double.IsFinite(time)) { _boundary.Restore(time); }
                 return;
             }
 
@@ -523,11 +525,10 @@ namespace Game.App
 
         private void SetScreen(FlowScreen screen, double tickEnd = double.NaN)
         {
+            // 決着は実行した Tick 末。時計未初期化の手動遷移では下限を進めない。
+            var time = double.IsFinite(tickEnd) ? tickEnd : _now;
+            _boundary.Change(double.IsFinite(time) ? time : double.MinValue);
             Screen = screen;
-            ScreenVersion++;
-            // 進行中の遷移は Advance の終了時刻より早い。上限で飛ばした区間も含む Tick 末を使う。
-            if (double.IsFinite(tickEnd)) { _screenSince = tickEnd; }
-            else if (double.IsFinite(_now)) { _screenSince = _now; }
             RestartClock();
             Version++;
         }
