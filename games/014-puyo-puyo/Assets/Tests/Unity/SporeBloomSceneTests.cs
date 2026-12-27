@@ -549,6 +549,7 @@ namespace Game.Unity.Tests
             yield return null;
             Flow.TogglePause();
             Flow.Submit();
+            _game.Render(); // 直接再開した画面を表示してから X を押す。
             _keyboard.Hold(Key.UpArrow, Key.X);
             yield return null;
             Assert.That(Active.Orientation, Is.EqualTo(PairOrientation.Down));
@@ -578,6 +579,166 @@ namespace Game.Unity.Tests
             PointerEvents.Click(submit);
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        // 入力を同期配送し、ゲームの Update 前に両方が製品の列に入ったことも確認する。
+        private void QueueTap(Key key)
+        {
+            _keyboard.Hold(key);
+            _keyboard.Hold();
+            InputSystem.Update();
+        }
+
+        private int PendingCount()
+        {
+            var field = _game.GetType().GetField("_intents", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            return ((ICollection)field.GetValue(_game)).Count;
+        }
+
+        private Button HudButton(string name) => _game.HudRoot.Q<Button>(name);
+
+        [UnityTest]
+        public IEnumerator PauseBatch([Values(2, 3, 4)] int count)
+        {
+            yield return Begin();
+            for (int i = 0; i < count; i++) { QueueTap(i == 0 ? Key.Escape : Key.Enter); }
+            Assert.That(PendingCount(), Is.EqualTo(count));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator EscapeTwiceStaysPaused()
+        {
+            yield return Begin();
+            QueueTap(Key.Escape);
+            QueueTap(Key.Escape);
+            Assert.That(PendingCount(), Is.EqualTo(2));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator MenuClickAndEnter([Values("title", "submit", "restart", "start")] string name)
+        {
+            if (name != "start")
+            {
+                yield return Begin();
+                yield return _keyboard.Tap(Key.Escape);
+            }
+
+            yield return null;
+            PointerEvents.Click(HudButton(name == "start" ? "submit" : name));
+            QueueTap(Key.Enter);
+            Assert.That(PendingCount(), Is.EqualTo(2));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(name == "title" ? AppScreen.Title : AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator PressOnPauseCannotStartAtTitle()
+        {
+            yield return Begin();
+            yield return _keyboard.Tap(Key.Escape);
+            var button = HudButton("submit");
+            PointerEvents.Down(button);
+            yield return _keyboard.Tap(Key.T);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            PointerEvents.Up(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            PointerEvents.Click(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator TitleClickThenRightDoesNotMove()
+        {
+            yield return null;
+            PointerEvents.Click(HudButton("submit"));
+            _keyboard.Hold(Key.RightArrow);
+            InputSystem.Update();
+            Assert.That(PendingCount(), Is.EqualTo(2));
+            yield return null;
+            var flow = _game.Flow;
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(Active.X, Is.EqualTo(Board.SpawnX));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoClicksCannotRestartFromTitle()
+        {
+            yield return Begin();
+            yield return _keyboard.Tap(Key.Escape);
+            PointerEvents.Click(HudButton("title"));
+            PointerEvents.Click(HudButton("submit"));
+            Assert.That(PendingCount(), Is.EqualTo(2));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+        }
+
+        [UnityTest]
+        public IEnumerator DecisionBeforeResultRender()
+        {
+            var flow = _game.Flow;
+            flow.MatchFactory = seed => DemoMatches.PlayerAboutToLose(_game.Settings.Rules, seed);
+            yield return Begin();
+            flow.Perform(GameCommand.SoftDropOn);
+            for (int i = 0; i < 2000 && flow.Screen == AppScreen.Playing; i++) { flow.StepTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            QueueTap(Key.Enter);
+            yield return null;
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator TitleKeyThenClickCannotStart()
+        {
+            yield return Begin();
+            yield return _keyboard.Tap(Key.Escape);
+            QueueTap(Key.T);
+            PointerEvents.Click(HudButton("submit"));
+            Assert.That(PendingCount(), Is.EqualTo(2));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+        }
+
+        [UnityTest]
+        public IEnumerator OldSubmitAfterRoundTrip()
+        {
+            yield return Begin();
+            yield return _keyboard.Tap(Key.Escape);
+            var button = HudButton("submit");
+            PointerEvents.Down(button);
+            yield return _keyboard.Tap(Key.T);
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Escape);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            PointerEvents.Up(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator PressBeforeFocusLossCannotSubmitAfterReturn()
+        {
+            yield return null;
+            var button = HudButton("submit");
+            PointerEvents.Down(button);
+            _game.SendMessage("OnApplicationFocus", false);
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            yield return null;
+            yield return null;
+            PointerEvents.Up(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
         }
     }
 }

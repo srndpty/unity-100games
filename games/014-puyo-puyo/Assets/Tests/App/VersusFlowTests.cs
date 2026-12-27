@@ -189,5 +189,59 @@ namespace Game.App.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new VersusFlow(new SporeConfig(), 0, 0, RepeatDelay, RepeatInterval, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => new VersusFlow(new SporeConfig(), 1, 101, RepeatDelay, RepeatInterval, 1));
         }
+
+        [Test]
+        public void PauseAndSubmitReceivedTogetherStayPaused()
+        {
+            var flow = NewFlow();
+            flow.Submit();
+            int playing = flow.ScreenVersion;
+            flow.TogglePause();
+            flow.ApplyReceived(new Intent(IntentKind.Submit), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.ApplyReceived(new Intent(IntentKind.Submit), flow.ScreenVersion);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(new Intent(IntentKind.Pause), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void OldDownIsPhysicalOnlyAndOldReleaseAllowsNewPress()
+        {
+            var flow = NewFlow();
+            int title = flow.ScreenVersion;
+            flow.Submit();
+            var start = flow.Match!.Player.Active!.Value.X;
+            var down = new Intent(IntentKind.Press, PlayerAction.Right);
+            flow.ApplyReceived(down, title);
+            flow.ApplyReceived(down, flow.ScreenVersion);
+            flow.StepTick();
+            Assert.That(flow.Match!.Player.Active!.Value.X, Is.EqualTo(start));
+            flow.ApplyReceived(new Intent(IntentKind.Release, PlayerAction.Right), title);
+            flow.ApplyReceived(down, flow.ScreenVersion);
+            flow.StepTick();
+            Assert.That(flow.Match!.Player.Active!.Value.X, Is.GreaterThan(start));
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void AliasReleaseLeavesOtherKeyActive(int first, int second)
+        {
+            var flow = NewFlow();
+            flow.Submit();
+            void Down(int key) => flow.Press(PlayerAction.Right, key);
+            void Up(int key) => flow.Release(PlayerAction.Right, key);
+            Down(first);
+            flow.TogglePause();
+            Down(second);
+            flow.Submit();
+            Up(second);
+            Down(second);
+            Up(first);
+            var start = flow.Match!.Player.Active!.Value.X;
+            for (int i = 0; i < 12; i++) { flow.StepTick(); }
+            Assert.That(flow.Match!.Player.Active!.Value.X, Is.GreaterThan(start));
+            Up(second);
+        }
     }
 }

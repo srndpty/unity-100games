@@ -869,3 +869,56 @@ Unity の 4 ビルドに LicensingClient has failed validation のログが出�
 ### B-5.5c レビュー補強
 
 4 作で LongFrameEndsOnFirstOfFiveRemainingTicks を追加。起点 0 秒と停止後 300 秒で再開する場合に、残り 1 Tick から 10 秒進める。上限 5 Tick で最初に実行する 596 / 60 秒の直前は拒否、同時・直後・9.95 秒は再戦。全 8 ケース成功。10 秒以上のときだけフレーム末を使う一時変異は全 8 ケースで正規の再戦に失敗。037・038 の DrawnVersion の初期値と単独利用の契約を XML コメントに明記した。
+
+## B-5.5d　時刻なしの列の追加監査
+
+起点 d43f6f23。原表 49 件の外で [変更前の契約](5d-survey.md) を確認した。
+
+### 修正前の再現
+
+|作品|最初の PlayMode 失敗|ケース追加後の旧版|固定条件で同じ失敗|修正後|
+|---|---:|---:|---|---|
+|014|7|11|seed 100 で 11|停止・タイトル・結果を維持|
+|013|11|16|seed 77 で 16。別途回転 2 件も再現|画面遷移前の落下と回転も無効|
+|021|10|15|乱数なしで 15|停止後は改めて決定するまで停止|
+
+各列は重複する。初回の 014・013 は Environment.TickCount の値を採取していない。起点の一時コピーでは起動 seed だけを固定した。旧 App の PauseAndSubmitReceivedTogetherStayPaused は各作 1 件ずつ Playing で失敗。旧 App に同一更新の概念はなく、開始 → 停止 → 決定を逐次呼び出した観測である。修正後は停止前の版の決定と停止画面を見た後の決定を渡し分けた。直接呼び出しの逐次契約は維持した。
+
+実シーンは TestKeyboard の状態イベントを InputSystem.Update で同期配送し、PointerEvents で UI Toolkit の実ボタンに押下と解放を送った。混在の両順では途中でフレームを進めず、ゲーム Update 前に製品の _intents の件数も検査した。入力適用の分岐をテストで再実装していない。
+
+- PauseBatch は Esc と後続 Enter の計 2・3・4 操作。EscapeTwiceStaysPaused も即再開。TitleKeyThenClickCannotStart、TwoClicksCannotRestartFromTitle と MenuClickAndEnter の title はタイトルへ戻った直後に開始した。開始・再開・やり直しクリック → Enter は Playing に留まった。
+- PressOnPauseCannotStartAtTitle と OldSubmitAfterRoundTrip は停止で押して T で戻り、タイトルまたは再度開始・停止した画面で離すと開始・再開した。TitleClickThenRightDoesNotMove は右に 1 列、021 は速度 2。DecisionBeforeResultRender は直接 Tick または固定操作で決着を用意し、描画前の実キーだけで再戦した。通常の Update 内で描画との間に OS イベントが割り込んだという主張はしない。
+- 013 の DropNeedsANewPress は開始と再開の双方で同じ更新の Space が 4 セルを固定。LosingDropCannotReplay は初回の連続投入を、同じ seed の別盤面で敗北手数を測って最後の Space → Enter だけを送る形に絞り、再現を確認した。追加の ResumeAndRotationNeedSeparateUpdates は旧版で再開クリック → Z・X が North から West・East になった。修正後は North を保ち、次の押し直しで回転する。
+- 021 の PauseButtonAndDecision はクリック → Enter と停止 2 クリックで即再開、Enter → クリックは停止。014・013 は停止クリックの割り当てなし。ReturnClickHeldAcrossFrames と PressBeforeFocusLossCannotSubmitAfterReturn は 013・021 のみ漏れた。014 の既存 FocusClickReleasedLaterDoesNotSubmit は旧版でも成功。OnlyFreshKeysAfterFocus の遅配キーは全作で旧版から拒否できていた。
+
+### 維持した入力と進行
+
+- 右矢印 → 停止 → 再開 → D を実キーで確認。App は割り当て 0 と 1 の両順で、停止中の追加、再開後の解放・押し直し、先押し側だけの解放を検査。既存の Overlap、物理通知列、重複フォーカス通知と喪失後の押し直しも実行。OldDownIsPhysicalOnlyAndOldReleaseAllowsNewPress は古い押下の直後に同じ物理キーの重複通知を送り、旧版の解放後に初めて有効になることを検査。
+- 014 は初回移動と左右の後押し優先、10 Tick 待ち・2 Tick 間隔、接地固定後の時計、連鎖中の回転と急降下の無予約、CPU の両勝敗を確認。修正後最初の AlternateRotationAfterPauseAndSimultaneousReleases は Down を期待して Right。テストが直接停止・再開し、表示前に X を送っていた。再開後に Render を挟むと成功。回転の期待値は維持した。
+- 013 は左移動・左回転・連続 HardDrop と Core の逐次指示の得点、ピース、Revision を比較。左回転の再指示、Hold、ソフトドロップ、消去、左右リピートも確認。021 はミスとクリア、面の合間の方向・最後の Tick 直前の押下、短押しと長押し、着地後の押し直しを確認。ジャンプは接地中の新しい押下で発生し、短い押下を次 Tick まで残す。着地を待つ予約や離地後の猶予は追加していない。
+
+起点と修正後を別々の .NET プロジェクトで開始・停止・再開して同じ正規入力列を送り、全 54,401 Tick の出力がバイト一致。014・013 は試合全体の Hash API がないため、Core の非公開フィールドを含む状態を一定順で読み SHA-256 にした。盤面だけでなく次の組・ピース、供給元の乱数、得点、消去、ホールドを含み、014 は双方の CPU 操縦状態も含めた。021 は Run.Hash と面・残機・得点・勝敗を照合した。
+
+|作品|操縦役の Tick|手動相当の Tick|条件|
+|---|---|---|---|
+|014|4687・15006・19446|1098・1893・1334|seed 1・77・2024。CPU 対 CPU は敗・勝・敗。手動相当は左右・回転・急降下|
+|013|2068・2119・2170|342・311・280|同じ 3 seed。操縦役は各 300 ピースで 119・113・117 行。手動相当は方向・左回転・固定・ホールド|
+|021|2237|1410|実 3 面の操縦役は勝利。方向と長さの違うジャンプは残機 0 まで|
+
+### 通常検査と一時変異
+
+|作品|Core|App|EditMode 成功|PlayMode 成功|Windows|2 回と公開画像の一致|
+|---|---:|---:|---:|---:|---|---:|
+|014|87|67|202|84|成功|11/11|
+|013|80|68|196|84|成功|9/9|
+|021|141|44|233|79|成功|11/11|
+
+EditMode は各作で Explicit の MillionOperationsMatchReference 1 件が通常実行対象外。固定値は順に 196083508、3139383851、3356844846。ビルドは 3 作とも LicensingClient has failed validation のログあり。終了コード 0 で起動・撮影とも成功し、1280×720 の全 JPEG と manifest の SHA-256 が一致。既存の判定閾値・期待値・撮影台本は変更なし。公開先の更新で旧実行記録への固定リンクを外した。
+
+変異は変更を一つずつ一時コピーに適用した。非変異の App 全件と実シーン各 46・44・41 件を対照にし、意図した失敗だけを検出として数えた。013 の単発は追加試験後の App 68 件を再度対照とした。計 41 変異を検出し未検出なし。コンパイル失敗・中断・性能測定の失敗は含まない。
+
+|対象|検出数|検査|
+|---|---:|---|
+|App 3 作で版無視・画面種類のみ・旧解放拒否・旧押下有効・新決定拒否・別キーも解除|18|停止往復、物理押下と解放、別割り当て保持|
+|014 固定で左右リセット、013 HardDrop と左回転をそれぞれ保持型に、021 短押し消去と面間の保持解除|5|固定後の移動、連続落下・左回転、短押し、面の合間の引き継ぎ|
+|Unity 3 作で適用時に版を取り直す、キーだけ・クリックだけ判定を外す、押下版・復帰クリック・遅配キーの保護を各々外す|18|描画前の決定、混在両順、停止からの往復、復帰後の長押しと遅配キー|

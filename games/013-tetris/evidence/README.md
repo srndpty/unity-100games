@@ -16,7 +16,7 @@
 | 証跡 | JPEG品質85、9枚 |
 | 撮影再現 | 同一ビルドを2回撮影し、画像世代e8f32410a1a454e5が一致 |
 
-今回の Build GUID：`1644e3ff6c734947af318ad7ce576eae`。シード：1。公開ポインタは[current.json](current.json)、実行記録は末尾のリンク。
+前回の Build GUID は `1644e3ff6c734947af318ad7ce576eae`。シード：1。公開ポインタは[current.json](current.json)。
 
 同じシードと入力列の最終盤面は、固定のハッシュ値と照合するテストが dotnet（.NET）と Unity EditMode（Mono）の両方で通っている。
 
@@ -76,4 +76,8 @@ Unity EditMode 172 件、PlayMode 46 件成功（共通分を含む）。Windows
 
 ## B-5.4b の再検証
 
-Unity EditMode 189 件、PlayMode 46 件成功（EditMode は Games100.Input.Tests の 17 件を含む）。Windows ビルド `1644e3ff6c734947af318ad7ce576eae` を `20261226T074526Z-3c9a83e5` と [`20261226T074533Z-fc7a0b29`](runs/20261226T074533Z-fc7a0b29/manifest.json) の 2 回撮影した。画像世代は `e8f32410a1a454e5`。全 9 枚の SHA-256 は 2 回とも起点の公開画像と一致した。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)
+Unity EditMode 189 件、PlayMode 46 件成功（EditMode は Games100.Input.Tests の 17 件を含む）。Windows ビルド `1644e3ff6c734947af318ad7ce576eae` を `20261226T074526Z-3c9a83e5` と `20261226T074533Z-fc7a0b29` の 2 回撮影した。画像世代は `e8f32410a1a454e5`。全 9 枚の SHA-256 は 2 回とも起点の公開画像と一致した。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)
+
+## B-5.5d の検証
+
+Windows ビルド `e365f143fa724375aa0754e0cf275e20` を `20261227T044228Z-12bdbfce` と `20261227T044235Z-fcc0cd14` の 2 回撮影し、全 9 枚で SHA-256 が相互に一致し、変更前の公開画像とも一致した。最新の記録は [current.json](current.json) から参照できる。

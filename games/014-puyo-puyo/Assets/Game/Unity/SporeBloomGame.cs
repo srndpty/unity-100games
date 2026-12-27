@@ -27,10 +27,10 @@ namespace Game.Unity
         private readonly List<AudioClip> _clips = new();
 
         // 押した順序が入れ替わらないよう、すべての操作を1本の列で処理する。
-        private readonly List<Intent> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private bool _hasFocus = true;
         private double _focusedSince;
-        private bool _acceptClick;
+        private int _drawnVersion = -1;
         private int _focusRestoredFrame = -10;
         private VisualElement _root;
         private int _version = -1;
@@ -60,17 +60,6 @@ namespace Game.Unity
         private AudioClip _popSound;
         private AudioClip _garbageSound;
         private AudioClip _overSound;
-
-        private enum IntentKind
-        {
-            Press,
-            Release,
-            Submit,
-            Pause,
-            Restart,
-            Title,
-            Quit,
-        }
 
         public VersusFlow Flow { get; private set; }
         public SporeBloomSettings Settings => _settings;
@@ -113,15 +102,9 @@ namespace Game.Unity
 
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
 
-        private void RequestClick(Intent intent)
-        {
-            if (_acceptClick) { Request(intent); }
-            _acceptClick = false;
-        }
-
         private void Request(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput()) { _intents.Add((intent, _drawnVersion)); }
         }
 
         private void BindPlayer(string name, PlayerAction action, params string[] bindings)
@@ -153,7 +136,17 @@ namespace Game.Unity
         {
             if (AcceptInput())
             {
-                foreach (var intent in _intents) { Apply(intent); }
+                foreach (var (intent, version) in _intents)
+                {
+                    if (intent.Kind == IntentKind.Quit)
+                    {
+                        if (version == Flow.ScreenVersion && Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        continue;
+                    }
+
+                    Flow.ApplyReceived(intent, version);
+                }
+
                 Flow.Advance(Time.deltaTime);
             }
 
@@ -162,18 +155,24 @@ namespace Game.Unity
             Render();
         }
 
-        private void Apply(Intent intent)
+        private void Connect(Button button, IntentKind kind)
         {
-            switch (intent.Kind)
+            int pressedOn = -1;
+            int pressedFrame = -1;
+            button.RegisterCallback<PointerDownEvent>(evt =>
             {
-                case IntentKind.Press: Flow.Press(intent.Action, intent.Key); break;
-                case IntentKind.Release: Flow.Release(intent.Action, intent.Key); break;
-                case IntentKind.Submit: Flow.Submit(); break;
-                case IntentKind.Pause: Flow.TogglePause(); break;
-                case IntentKind.Restart: Flow.Restart(); break;
-                case IntentKind.Title: Flow.BackToTitle(); break;
-                case IntentKind.Quit when Flow.Screen == AppScreen.Title: QuitHandler(); break;
-            }
+                if (evt.button != 0) { return; }
+                pressedFrame = Time.frameCount;
+                pressedOn = AcceptInput() ? _drawnVersion : -1;
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => pressedOn = -1, TrickleDown.TrickleDown);
+            button.clicked += () =>
+            {
+                int version = pressedOn;
+                pressedOn = -1;
+                if (pressedFrame <= _focusRestoredFrame + 1) { return; }
+                if (version == _drawnVersion && version == Flow.ScreenVersion) { Request(new Intent(kind)); }
+            };
         }
 
         private void OnApplicationFocus(bool focus)
@@ -182,7 +181,6 @@ namespace Game.Unity
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             Flow.SetFocus(focus);
-            _acceptClick = false;
             _intents.Clear();
             if (focus)
             {
@@ -235,15 +233,10 @@ namespace Game.Unity
             _controlsLabel = root.Q<Label>("controls");
             _controlsLabel.text = Controls;
 
-            // clicked は解放時に届く。復帰のために押してから数フレーム待って離す場合も除外する。
-            root.RegisterCallback<PointerDownEvent>(evt =>
-            {
-                if (evt.button == 0) { _acceptClick = AcceptInput() && Time.frameCount > _focusRestoredFrame + 1; }
-            }, TrickleDown.TrickleDown);
-            _submitButton.clicked += () => RequestClick(new Intent(IntentKind.Submit));
-            _restartButton.clicked += () => RequestClick(new Intent(IntentKind.Restart));
-            _titleButton.clicked += () => RequestClick(new Intent(IntentKind.Title));
-            _quitButton.clicked += () => RequestClick(new Intent(IntentKind.Quit));
+            Connect(_submitButton, IntentKind.Submit);
+            Connect(_restartButton, IntentKind.Restart);
+            Connect(_titleButton, IntentKind.Title);
+            Connect(_quitButton, IntentKind.Quit);
             root.Query<Button>().ForEach(button => button.focusable = false);
             _shownHud = null;
             RenderHud();
@@ -252,6 +245,7 @@ namespace Game.Unity
         private void RenderHud()
         {
             if (_root == null) { return; }
+            _drawnVersion = Flow.ScreenVersion;
             var screen = Flow.Screen;
             var match = Flow.Match;
             var player = match?.Player;
@@ -346,21 +340,6 @@ namespace Game.Unity
             if (_hudRenderer != null) { _hudRenderer.UnregisterUIReloadCallback(OnHudReloaded); }
             Destroy(_font);
             foreach (var clip in _clips) { Destroy(clip); }
-        }
-
-        private readonly struct Intent
-        {
-            public Intent(IntentKind kind, PlayerAction action = default, int key = 0)
-            {
-                Kind = kind;
-                Action = action;
-                Key = key;
-            }
-
-            public IntentKind Kind { get; }
-            public int Key { get; }
-
-            public PlayerAction Action { get; }
         }
     }
 }
