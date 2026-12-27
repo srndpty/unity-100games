@@ -965,5 +965,181 @@ namespace Game.App.Tests
             Assert.That(Fly(new MemorySaveStore { Content = _a, ReadFailure = Locked }), Is.EqualTo(saved), "読み込み失敗");
             Assert.That(Fly(new MemorySaveStore { Content = Broken }), Is.EqualTo(saved), "保存の保留");
         }
+
+        [Test]
+        public void DelayedDiscardCannotLoseTheAchievement([Values(true, false)] bool oldDirection,
+            [Values(true, false)] bool oldDecision)
+        {
+            var store = new ProbeStore(_a);
+            store.Memory.ReadFailure = Locked;
+            var flow = NewFlow(store);
+            StartNew(flow);
+            AchieveAndNext(flow);
+            store.Memory.ReadFailure = null;
+            var mine = flow.RecordAt(0)!;
+            Pause(flow, PauseTitle);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.DiscardConfirm));
+            for (var i = 0; i < 40; i++) { flow.StepOneTick(); }
+
+            void Send(FlowKey key, bool delayed)
+            {
+                var time = delayed ? 0.001 : flow.TimeOf(flow.Tick);
+                flow.Key(time, key, true);
+                flow.Key(time, key, false);
+                flow.StepOneTick();
+            }
+
+            Send(FlowKey.Down, oldDirection);
+            Assert.That(flow.Cursor, Is.EqualTo(oldDirection ? 0 : 1));
+            Send(FlowKey.Confirm, oldDecision);
+            var expected = oldDecision ? FlowScreen.DiscardConfirm :
+                oldDirection ? FlowScreen.Paused : FlowScreen.Title;
+            Assert.That(flow.Screen, Is.EqualTo(expected));
+            if (oldDecision || oldDirection)
+            {
+                Assert.That(flow.UnsavedRecords, Is.EqualTo(1));
+                Assert.That(flow.RecordAt(0)!.SameState(mine), Is.True);
+            }
+
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(store.Memory.Content, Is.EqualTo(_a));
+            Assert.That(NewFlow(store).HasSave, Is.True);
+        }
+
+        [Test]
+        public void QuestionUsesTheOpeningTickEnd([Values(0, 300)] int origin,
+            [Values(30, 60, 120)] int fps, [Values(-1, 0, 1)] int offset)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            flow.Start(origin);
+            Pick(flow, Texts.NewGame);
+            var opened = flow.TimeOf(flow.Tick);
+            for (var frame = 1; frame <= fps; frame++) { flow.Advance(opened + ((double)frame / fps)); }
+
+            flow.Key(opened + (offset * 0.0001), FlowKey.Down, true, (int)FlowKey.Down + 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(offset < 0 ? 0 : 1));
+            flow.Key(opened - 0.01, FlowKey.Down, false, (int)FlowKey.Down + 1);
+            flow.StepOneTick();
+            Tap(flow, FlowKey.Down);
+            Assert.That(flow.Cursor, Is.EqualTo(offset < 0 ? 1 : 0));
+            Assert.That(store.WriteCalls, Is.Zero);
+        }
+
+        [Test]
+        public void ReopenedQuestionRejectsPreviousClickAndHeldDirection()
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            Pick(flow, Texts.NewGame);
+            var previous = flow.TimeOf(flow.Tick);
+            Tap(flow, FlowKey.Back);
+            Pick(flow, Texts.NewGame);
+            for (var i = 0; i < 40; i++) { flow.StepOneTick(); }
+            flow.MenuClick(previous, 1);
+            flow.Key(previous, FlowKey.Down, true);
+            flow.Key(previous, FlowKey.Back, true);
+            flow.StepOneTick();
+            flow.Advance(flow.TimeOf(flow.Tick) + 10);
+            for (var i = 0; i < 60; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
+            flow.FocusLost();
+            Tap(flow, FlowKey.Down);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RegisteredBeforeOpeningCannotSelectEvenAtTheBoundary()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            var end = flow.TimeOf(flow.Tick + 1);
+            flow.MenuClick(flow.TimeOf(flow.Tick), Array.IndexOf(flow.CurrentItems, Texts.NewGame));
+            flow.Key(end, FlowKey.Down, true, 4);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+
+            // 無効な長押しは別のキーを離してもリピートを引き継がない。
+            flow.Key(end, FlowKey.Down, true, 5);
+            flow.Key(end, FlowKey.Down, false, 5);
+            flow.StepOneTick();
+            for (var i = 0; i < 14; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            flow.Key(end - 0.001, FlowKey.Down, false, 4);
+            flow.StepOneTick();
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 4);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+        }
+
+        [Test]
+        public void FreshApprovalStillChecksTheOriginalSave()
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            Pick(flow, Texts.NewGame);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            store.Memory.Content = _b;
+            Pick(flow, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(store.Memory.Content, Is.EqualTo(_b));
+        }
+
+        [Test]
+        public void RestartClockWhileConfirming()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            flow.Start(300);
+            Pick(flow, Texts.NewGame);
+            flow.Start(1);
+            flow.Key(0.99, FlowKey.Down, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+            flow.Key(1, FlowKey.Down, true, 3);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ClockChangeDropsPendingAnswers([Values(1, 300)] int origin,
+            [Values("key", "early", "click", "held")] string path)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            flow.Start(301 - origin);
+            Pick(flow, Texts.NewGame);
+            var question = flow.CurrentItems;
+            if (path == "held")
+            {
+                flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 2);
+                flow.StepOneTick();
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+            else if (path == "click")
+            {
+                flow.MenuClick(origin + 1.1, 1);
+            }
+            else
+            {
+                flow.Key(origin + (path == "early" ? 0.1 : 1.1), FlowKey.Down, true, 2);
+                flow.Key(origin + (path == "early" ? 0.1 : 1.1), FlowKey.Confirm, true, 3);
+            }
+
+            flow.Start(origin);
+            Assert.That(flow.CurrentItems, Is.EqualTo(question));
+            for (var i = 0; i < (path == "held" ? 15 : 72); i++) { flow.StepOneTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == "held" ? 1 : 0));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(store.Memory.Content, Is.EqualTo(_a));
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(path == "held" ? 0 : 1));
+        }
     }
 }

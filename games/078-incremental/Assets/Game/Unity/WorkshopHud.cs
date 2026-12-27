@@ -79,7 +79,7 @@ namespace Game.Unity
         private int _lastRunId = -1;
         private ScreenState _lastScreen = (ScreenState)(-1);
 
-        public WorkshopHud(VisualElement root, Font? font, Action<Intent> dispatch)
+        public WorkshopHud(VisualElement root, Font? font, Action<Intent> dispatch, Action<Button, Action> connectAnswer)
         {
             Root = root ?? throw new ArgumentNullException(nameof(root));
             _dispatch = dispatch ?? throw new ArgumentNullException(nameof(dispatch));
@@ -392,10 +392,10 @@ namespace Game.Unity
             var confirmRow = new VisualElement();
             confirmRow.style.flexDirection = FlexDirection.Row;
             confirmCard.Add(confirmRow);
-            _confirmNoButton = MakeActionButton("やめる (Space / Enter / Esc)", 400, 56, () => _dispatch(Intent.ConfirmNo()));
+            _confirmNoButton = MakeActionButton("やめる (Space / Enter / Esc)", 400, 56, () => _dispatch(Intent.ConfirmNo()), connectAnswer);
             _confirmNoButton.style.marginRight = 24;
             SetCardBorder(_confirmNoButton, _accent);
-            _confirmYesButton = MakeActionButton("上書きする (Y)", 300, 56, () => _dispatch(Intent.ConfirmYes()));
+            _confirmYesButton = MakeActionButton("上書きする (Y)", 300, 56, () => _dispatch(Intent.ConfirmYes()), connectAnswer);
             confirmRow.Add(_confirmNoButton);
             confirmRow.Add(_confirmYesButton);
 
@@ -631,9 +631,12 @@ namespace Game.Unity
         /// </summary>
         private static Button MakeButton(Action onClick) => new(onClick) { focusable = false };
 
-        private static Button MakeActionButton(string text, float width, float height, Action onClick)
+        private static Button MakeActionButton(string text, float width, float height, Action onClick,
+            Action<Button, Action>? connectAnswer = null)
         {
-            var btn = MakeButton(onClick);
+            var btn = new Button { focusable = false };
+            if (connectAnswer == null) { btn.clicked += onClick; }
+            else { connectAnswer(btn, onClick); }
             btn.text = text;
             StyleCardButton(btn, height);
             btn.style.width = width;

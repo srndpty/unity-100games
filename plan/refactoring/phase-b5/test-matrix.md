@@ -1245,3 +1245,9 @@ Windows ビルドは 5 作とも終了コード 0。各ログに LicensingClient
 ### B-5.6a レビュー追試
 
 [追加の再現記録](5.6-findings.md) に選択、書込と再読込を記載。061・064 の App は方向 7 列 × 5 時点 × 2 作と 064 のクリック 4 列 × 5 時点。Unity は各作で仮想キーの新旧 4 組を確認。091〜094 は各 5 列（達成、書込失敗、確認後 B、確認中 B、未達成）。既存の試験補助に追加した一時試験だけを用いた。094 の空の機械では走行できず、見本を操作で組んでから測り直した。092 にない Seed 参照も試験側で訂正した。通常の物理入力での遅配頻度は未確認。
+
+### B-5.6b-1　保存確認の遅配
+
+[設計・修正前後・検証結果](5.6b-1.md)。095・096 は QuestionUsesTheOpeningTickEnd、RegisteredBeforeOpeningCannotSelectEvenAtTheBoundary、RestartClockWhileConfirming と実シーンの DelayedKeys 系を組み合わせる。096 は SkippedPressCannotRepeatAfterAnotherSourceReleases と RemakeGuardCountsOpeningTick も実行。078 は ConfirmGuardEndsAtPointEightSeconds と画面付き ButtonFocusTests（レビュー後 25 件）を分けて実行。
+
+レビューでは ApprovalNeedsItsOwnPress と ClockChangeDropsPendingAnswers を追加。[入口別の再現・変異とテストの操作変更](5.6b-1.md)を参照。

@@ -452,5 +452,187 @@ namespace Game.App.Tests
             SaveSteps.Tap(flow, FlowKey.Confirm);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((0, 1)));
         }
+
+        [Test]
+        public void DelayedRemakeCannotReplaceRecord([Values(true, false)] bool oldDirection,
+            [Values(true, false)] bool oldDecision, [Values(true, false)] bool split)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            var old = SaveSteps.Now(flow);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            void Send(FlowKey key, bool delayed)
+            {
+                var time = delayed ? old : SaveSteps.Now(flow);
+                flow.Key(time, key, true);
+                flow.Key(time, key, false);
+            }
+
+            Send(FlowKey.Down, oldDirection);
+            if (split) { flow.StepOneTick(); }
+            Send(FlowKey.Confirm, oldDecision);
+            flow.StepOneTick();
+            var remake = !oldDirection && !oldDecision;
+            Assert.That(store.WriteCalls, Is.EqualTo(remake ? 1 : 0));
+            Assert.That(flow.Screen, Is.EqualTo(oldDecision ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+            if (oldDecision) { Assert.That(flow.Cursor, Is.EqualTo(oldDirection ? 0 : 1)); }
+            if (!remake) { Assert.That(store.Memory.Content, Is.EqualTo(SaveSteps.Broken)); }
+            Assert.That(SaveSteps.NewFlow(store).IsProtected, Is.EqualTo(!remake));
+        }
+
+        [Test]
+        public void QuestionUsesTheOpeningTickEnd([Values(0, 300)] int origin,
+            [Values(30, 60, 120)] int fps, [Values(-1, 0, 1)] int offset)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            flow.Start(origin);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            var opened = flow.TimeOf(flow.Tick);
+            for (var frame = 1; frame <= fps; frame++) { flow.Advance(opened + ((double)frame / fps)); }
+
+            flow.Key(opened + (offset * 0.0001), FlowKey.Down, true, (int)FlowKey.Down + 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(offset < 0 ? 0 : 1));
+            flow.Key(opened - 0.01, FlowKey.Down, false, (int)FlowKey.Down + 1);
+            flow.StepOneTick();
+            SaveSteps.Tap(flow, FlowKey.Down);
+            Assert.That(flow.Cursor, Is.EqualTo(offset < 0 ? 1 : 0));
+            Assert.That(store.WriteCalls, Is.Zero);
+        }
+
+        [Test]
+        public void ReopenedQuestionRejectsPreviousClickAndHeldDirection()
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            var previous = flow.TimeOf(flow.Tick);
+            SaveSteps.Tap(flow, FlowKey.Back);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            for (var i = 0; i < 40; i++) { flow.StepOneTick(); }
+            flow.MenuClick(previous, flow.MenuVersion, 1);
+            flow.Key(previous, FlowKey.Down, true);
+            flow.Key(previous, FlowKey.Back, true);
+            flow.StepOneTick();
+            flow.Advance(flow.TimeOf(flow.Tick) + 10);
+            for (var i = 0; i < 60; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            Assert.That(store.WriteCalls, Is.Zero);
+            flow.FocusLost();
+            SaveSteps.Tap(flow, FlowKey.Down);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RemakeGuardCountsOpeningTick([Values(28, 29, 30)] int wait)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            for (var i = 0; i < wait; i++) { flow.StepOneTick(); }
+            flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
+            flow.StepOneTick();
+            Assert.That(store.WriteCalls, Is.EqualTo(wait < 29 ? 0 : 1));
+        }
+
+        [Test]
+        public void SkippedPressCannotRepeatAfterAnotherSourceReleases()
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            var now = flow.TimeOf(flow.Tick);
+            flow.Key(now + 1, FlowKey.Down, true, 3);
+            flow.Advance(now + 10);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            for (var i = 0; i < 14; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            flow.Key(now, FlowKey.Down, false, 3);
+            flow.StepOneTick();
+            flow.Key(SaveSteps.Now(flow), FlowKey.Down, true, 3);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+        }
+
+        [Test]
+        public void RegisteredBeforeOpeningCannotSelectEvenAtTheBoundary()
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore(SaveSteps.Broken));
+            SaveSteps.Rest(flow);
+            var end = flow.TimeOf(flow.Tick + 1);
+            flow.MenuClick(flow.TimeOf(flow.Tick), flow.MenuVersion, Array.IndexOf(flow.CurrentItems, SaveSteps.Remake));
+            flow.Key(end, FlowKey.Down, true, 4);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+
+            // 無効な長押しは別のキーを離してもリピートを引き継がない。
+            flow.Key(end, FlowKey.Down, true, 5);
+            flow.Key(end, FlowKey.Down, false, 5);
+            flow.StepOneTick();
+            for (var i = 0; i < 14; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            flow.Key(end - 0.001, FlowKey.Down, false, 4);
+            flow.StepOneTick();
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 4);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+        }
+
+        [Test]
+        public void RestartClockWhileConfirming()
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore(SaveSteps.Broken));
+            flow.Start(300);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            flow.Start(1);
+            flow.Key(0.99, FlowKey.Down, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+            flow.Key(1, FlowKey.Down, true, 3);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ClockChangeDropsPendingAnswers([Values(1, 300)] int origin,
+            [Values("key", "early", "click", "held")] string path)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            flow.Start(301 - origin);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            var question = flow.CurrentItems;
+            if (path == "held")
+            {
+                flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 2);
+                flow.StepOneTick();
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+            else if (path == "click")
+            {
+                flow.MenuClick(origin + 1.1, flow.MenuVersion, 1);
+            }
+            else
+            {
+                flow.Key(origin + (path == "early" ? 0.1 : 1.1), FlowKey.Down, true, 2);
+                flow.Key(origin + (path == "early" ? 0.1 : 1.1), FlowKey.Confirm, true, 3);
+            }
+
+            flow.Start(origin);
+            Assert.That(flow.CurrentItems, Is.EqualTo(question));
+            for (var i = 0; i < (path == "held" ? 15 : 72); i++) { flow.StepOneTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == "held" ? 1 : 0));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(store.Memory.Content, Is.EqualTo(SaveSteps.Broken));
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(path == "held" ? 0 : 1));
+        }
     }
 }

@@ -8,6 +8,7 @@ using Game.Unity.Evidence;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -34,6 +35,11 @@ namespace Game.Unity
         private Font? _font;
         private int _hudVersion = -1;
         private bool _hasFocus = true;
+        private double? _confirmDrawnAt;
+        private double? _mouseDownAt;
+        private int _mouseFrame = -1;
+        private Button? _pressed;
+        private double _pressedAt;
         private int _ignorePointerUntilFrame = -1;
 
         public IncrementalFlow Flow { get; private set; } = null!;
@@ -102,7 +108,22 @@ namespace Game.Unity
         public void RenderAll(float deltaSeconds, bool deterministic)
         {
             _stage?.Render(Flow.Game, deltaSeconds, deterministic);
+            RenderHud();
+        }
+
+        // UTC はオフライン精算専用。確認の最初の描画は入力と同じ時計で控える。
+        private void RenderHud()
+        {
             _hud?.Render(Flow);
+            if (Flow.Screen != ScreenState.Confirm || _hud == null)
+            {
+                _pressed = null;
+                _confirmDrawnAt = null;
+            }
+            else
+            {
+                _confirmDrawnAt ??= InputState.currentTime;
+            }
         }
 
         private void Awake()
@@ -153,6 +174,12 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            if (hasFocus && !_hasFocus && _confirmDrawnAt.HasValue)
+            {
+                _confirmDrawnAt = Math.Max(_confirmDrawnAt.Value, InputState.currentTime);
+            }
+
+            if (!hasFocus) { _pressed = null; }
             _hasFocus = hasFocus;
             if (hasFocus)
             {
@@ -195,8 +222,8 @@ namespace Game.Unity
             {
                 if (EvidenceCapture.IsRunning) { return; }
                 DispatchFromPointer(intent);
-            });
-            _hud.Render(Flow);
+            }, ConnectAnswer);
+            RenderHud();
         }
 
         private void PlayPendingAudio()
@@ -232,8 +259,9 @@ namespace Game.Unity
             }
 
             var click = new InputAction("StageClick", InputActionType.Button, "<Mouse>/leftButton");
-            click.performed += _ =>
+            click.performed += context =>
             {
+                ObservePress(context.time);
                 if (EvidenceCapture.IsRunning) { return; }
                 if (Flow.Screen != ScreenState.Playing || Mouse.current == null || _camera == null || _stage == null) { return; }
                 var pos = Mouse.current.position.ReadValue();
@@ -245,12 +273,43 @@ namespace Game.Unity
             _actions.Add(click);
         }
 
+        private void ObservePress(double time)
+        {
+            // 同一フレームの古い押下を、後続の新しい押下で有効にしない。
+            _mouseDownAt = _mouseFrame == Time.frameCount && _mouseDownAt.HasValue
+                ? Math.Min(_mouseDownAt.Value, time) : time;
+            _mouseFrame = Time.frameCount;
+        }
+
+        private void ConnectAnswer(Button button, Action answer)
+        {
+            button.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _pressed = null;
+                if (e.button != 0 || !button.worldBound.Contains(e.position) || ShouldIgnorePointerInput() || Flow.Screen != ScreenState.Confirm) { return; }
+                // Input System を通らない UI 直接操作でも、押した時点で記録する。
+                _pressedAt = _mouseDownAt ?? InputState.currentTime;
+                if (CanPress(_pressedAt)) { _pressed = button; }
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => _pressed = null, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_ => _pressed = null);
+            button.clickable.clickedWithEventInfo += e =>
+            {
+                var valid = _pressed == button && e is PointerUpEvent && CanPress(_pressedAt);
+                _pressed = null;
+                if (valid) { answer(); }
+            };
+        }
+
+        private bool CanPress(double time) =>
+            Flow.Screen != ScreenState.Confirm || (_hasFocus && time >= _confirmDrawnAt);
+
         private void BindKey(string binding, Action handler)
         {
             var action = new InputAction(binding, InputActionType.Button, binding);
-            action.performed += _ =>
+            action.performed += context =>
             {
-                if (EvidenceCapture.IsRunning) { return; }
+                if (EvidenceCapture.IsRunning || !CanPress(context.time)) { return; }
                 handler();
             };
             _actions.Add(action);

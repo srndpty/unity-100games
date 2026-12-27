@@ -273,5 +273,183 @@ namespace Game.Unity.Tests
             Assert.That(buttons, Has.Length.GreaterThanOrEqualTo(IncrementalConfig.FacilityCount + IncrementalConfig.UpgradeCount + 10), when);
             foreach (var b in buttons) { Assert.That(b.focusable, Is.False, $"{when}：{b.text}{string.Join(" ", b.Query<Label>().ToList().Select(l => l.text))}"); }
         }
+
+        [UnityTest, Explicit(NeedsScreen)]
+        public IEnumerator DelayedAnswer([Values(Key.Y, Key.Enter, Key.Space, Key.Escape)] Key key)
+        {
+            _store.Content = "broken";
+            yield return Load();
+            yield return new WaitForSecondsRealtime(1.2f);
+            var before = InputState.currentTime;
+            yield return null;
+            Assert.That(_game.Dispatch(Intent.StartNew()), Is.True);
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(_game.Flow.IsInputReady, Is.True);
+            _keyboard.HoldAt(before, key);
+            yield return null;
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            Assert.That(_store.Writes, Is.Zero);
+            Assert.That(_store.Content, Is.EqualTo("broken"));
+            _keyboard.HoldAt(InputState.currentTime);
+            yield return null;
+            yield return _keyboard.Tap(key);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(key == Key.Y ? ScreenState.Playing : ScreenState.Title));
+            Assert.That(_store.Writes, Is.EqualTo(key == Key.Y ? 1 : 0));
+        }
+
+        [UnityTest, Explicit(NeedsScreen)]
+        public IEnumerator DelayedMouseCannotApproveNewWorkshop()
+        {
+            _store.Content = "broken";
+            yield return Load();
+            yield return new WaitForSecondsRealtime(1.2f);
+            var before = InputState.currentTime;
+            yield return Click(Buttons().First(b => b.text == "さいしょから（作り直し）"));
+            Assert.That(_game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            yield return new WaitForSecondsRealtime(1.3f);
+            var yes = Buttons().First(b => b.text == "上書きする (Y)");
+            var state = new MouseState { position = ScreenPointIn(yes) };
+            InputSystem.QueueStateEvent(_mouse, state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left), before);
+            yield return null;
+            yield return null;
+            InputSystem.QueueStateEvent(_mouse, state);
+            yield return null;
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            Assert.That(_store.Writes, Is.Zero);
+            Assert.That(_store.Content, Is.EqualTo("broken"));
+            yield return Click(yes);
+            Assert.That(_store.Writes, Is.EqualTo(1));
+        }
+
+        [UnityTest, Explicit(NeedsScreen)]
+        public IEnumerator PreviousQuestionOrFocusCannotApprove()
+        {
+            _store.Content = "broken";
+            yield return Load();
+            yield return new WaitForSecondsRealtime(1.1f);
+            Assert.That(_game.Dispatch(Intent.StartNew()), Is.True);
+            yield return new WaitForSecondsRealtime(1.1f);
+            var previous = InputState.currentTime;
+            Assert.That(_game.Dispatch(Intent.ConfirmNo()), Is.True);
+            yield return new WaitForSecondsRealtime(1.1f);
+            Assert.That(_game.Dispatch(Intent.StartNew()), Is.True);
+            yield return new WaitForSecondsRealtime(1.1f);
+            _keyboard.HoldAt(previous, Key.Y);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(ScreenState.Confirm));
+            _keyboard.HoldAt(InputState.currentTime);
+            yield return null;
+            _game.NotifyFocusForTest(false);
+            var lost = InputState.currentTime;
+            yield return null;
+            _game.NotifyFocusForTest(true);
+            yield return null;
+            _keyboard.HoldAt(lost, Key.Y);
+            yield return null;
+            Assert.That(_store.Writes, Is.Zero);
+            Assert.That(_store.Content, Is.EqualTo("broken"));
+            _keyboard.HoldAt(InputState.currentTime);
+            yield return null;
+            yield return _keyboard.Tap(Key.Y);
+            Assert.That(_store.Writes, Is.EqualTo(1));
+        }
+
+        [UnityTest, Explicit(NeedsScreen)]
+        public IEnumerator ApprovalNeedsItsOwnPress([Values("submit", "cancel", "focus", "late", "mixed", "reopen", "other", "again", "normal")] string path)
+        {
+            _store.Content = "broken";
+            yield return Load();
+            var store = _store;
+            var flow = _game.Flow;
+            var old = InputState.currentTime;
+            yield return null;
+            Assert.That(_game.Dispatch(Intent.StartNew()), Is.True);
+            var yes = Buttons().First(b => b.text == "上書きする (Y)");
+            yield return new WaitForSecondsRealtime(1.1f);
+            var original = store.Content;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                if (path is "late" or "mixed")
+                {
+                    var state = new MouseState();
+                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
+                    InputSystem.QueueStateEvent(mouse, down, old);
+                    InputSystem.QueueStateEvent(mouse, state, old);
+                    if (path == "mixed")
+                    {
+                        InputSystem.QueueStateEvent(mouse, down);
+                        InputSystem.QueueStateEvent(mouse, state);
+                    }
+
+                    yield return null;
+                }
+
+                var pointer = new Event { type = EventType.MouseDown, mousePosition = yes.worldBound.center, button = 0 };
+                if (path == "submit")
+                {
+                    using var submit = NavigationSubmitEvent.GetPooled();
+                    yes.SendEvent(submit);
+                }
+                else
+                {
+                    using (var press = PointerDownEvent.GetPooled(pointer)) { yes.SendEvent(press); }
+                    if (path == "cancel")
+                    {
+                        using var cancel = PointerCancelEvent.GetPooled();
+                        yes.SendEvent(cancel);
+                    }
+
+                    if (path == "focus")
+                    {
+                        _game.NotifyFocusForTest(false);
+                        _game.NotifyFocusForTest(true);
+                        yield return null;
+                        yield return null;
+                        yield return null;
+                    }
+
+                    if (path == "reopen")
+                    {
+                        Assert.That(_game.Dispatch(Intent.ConfirmNo()), Is.True);
+                        yield return new WaitForSecondsRealtime(1.1f);
+                        Assert.That(_game.Dispatch(Intent.StartNew()), Is.True);
+                        yield return new WaitForSecondsRealtime(1.1f);
+                    }
+
+                    if (path == "other")
+                    {
+                        var no = Buttons().First(b => b.text == "やめる (Space / Enter / Esc)");
+                        var second = new Event { type = EventType.MouseDown, mousePosition = no.worldBound.center, button = 0 };
+                        using var another = PointerDownEvent.GetPooled(second);
+                        no.SendEvent(another);
+                    }
+
+                    pointer.type = EventType.MouseUp;
+                    using var release = PointerUpEvent.GetPooled(pointer);
+                    yes.SendEvent(release);
+                    if (path == "again")
+                    {
+                        using var submit = NavigationSubmitEvent.GetPooled();
+                        yes.SendEvent(submit);
+                    }
+                }
+
+                yield return new WaitForSecondsRealtime(0.15f);
+                if (path is "normal" or "again")
+                {
+                    Assert.That(flow.Screen, Is.Not.EqualTo(ScreenState.Confirm));
+                }
+                else
+                {
+                    Assert.That(flow.Screen, Is.EqualTo(ScreenState.Confirm));
+                    Assert.That(store.Content, Is.EqualTo(original));
+                    Assert.That(store.Writes, Is.Zero);
+                }
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
     }
 }

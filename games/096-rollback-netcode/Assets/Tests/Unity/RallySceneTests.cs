@@ -806,5 +806,130 @@ namespace Game.Unity.Tests
                 yield return null;
             }
         }
+
+        [UnityTest]
+        public IEnumerator DelayedKeysCannotRemake([Values(false, true)] bool oldDirection,
+            [Values(false, true)] bool oldDecision)
+        {
+            _firstStore.Content = "壊れた記録";
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var flow = Find(manual: false).Flow;
+            yield return new WaitForSecondsRealtime(0.9f);
+            for (var i = 0; i < flow.CurrentItems.Length && flow.CurrentItems[flow.Cursor] != Texts.RemakeItem; i++)
+            {
+                yield return keyboard.Tap(Key.DownArrow);
+                yield return new WaitForSecondsRealtime(0.1f);
+            }
+
+            var before = InputState.currentTime;
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            yield return new WaitForSecondsRealtime(0.95f);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            keyboard.HoldAt(oldDirection ? before : InputState.currentTime, Key.DownArrow);
+            yield return new WaitForSecondsRealtime(0.08f);
+            keyboard.HoldAt(InputState.currentTime);
+            yield return null;
+            Assert.That(flow.Cursor, Is.EqualTo(oldDirection ? 0 : 1));
+            keyboard.HoldAt(oldDecision ? before : InputState.currentTime, Key.Enter);
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.That(flow.Screen, Is.EqualTo(oldDecision ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+            var remake = !oldDirection && !oldDecision;
+            Assert.That(_firstStore.Writes, Is.EqualTo(remake ? 1 : 0));
+            if (!remake) { Assert.That(_firstStore.Content, Is.EqualTo("壊れた記録")); }
+        }
+
+        [UnityTest]
+        public IEnumerator ApprovalNeedsItsOwnPress([Values("submit", "cancel", "focus", "late", "mixed", "other", "again", "normal")] string path)
+        {
+            using var keys = new TestKeyboard();
+            _firstStore.Content = Broken;
+            yield return Load();
+            var game = Find();
+            var store = _firstStore;
+            var flow = game.Flow;
+            var old = InputState.currentTime;
+            Choose(game, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            yield return new WaitForSecondsRealtime(1.1f);
+            var original = store.Content;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                if (path is "late" or "mixed")
+                {
+                    var state = new MouseState();
+                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
+                    InputSystem.QueueStateEvent(mouse, down, old);
+                    InputSystem.QueueStateEvent(mouse, state, old);
+                    if (path == "mixed")
+                    {
+                        InputSystem.QueueStateEvent(mouse, down);
+                        InputSystem.QueueStateEvent(mouse, state);
+                    }
+
+                    yield return null;
+                }
+
+                var pointer = new Event { type = EventType.MouseDown, mousePosition = yes.worldBound.center, button = 0 };
+                if (path == "submit")
+                {
+                    using var submit = NavigationSubmitEvent.GetPooled();
+                    yes.SendEvent(submit);
+                }
+                else
+                {
+                    using (var press = PointerDownEvent.GetPooled(pointer)) { yes.SendEvent(press); }
+                    if (path == "cancel")
+                    {
+                        using var cancel = PointerCancelEvent.GetPooled();
+                        yes.SendEvent(cancel);
+                    }
+
+                    if (path == "focus")
+                    {
+                        game.OnApplicationFocus(false);
+                        game.OnApplicationFocus(true);
+                        yield return null;
+                        yield return null;
+                        yield return null;
+                    }
+
+                    if (path == "other")
+                    {
+                        var no = Item(game.Hud.Root, "やめる");
+                        var second = new Event { type = EventType.MouseDown, mousePosition = no.worldBound.center, button = 0 };
+                        using var another = PointerDownEvent.GetPooled(second);
+                        no.SendEvent(another);
+                    }
+
+                    pointer.type = EventType.MouseUp;
+                    using var release = PointerUpEvent.GetPooled(pointer);
+                    yes.SendEvent(release);
+                    if (path == "again")
+                    {
+                        using var submit = NavigationSubmitEvent.GetPooled();
+                        yes.SendEvent(submit);
+                    }
+                }
+
+                yield return new WaitForSecondsRealtime(0.15f);
+                if (path is "normal" or "again")
+                {
+                    Assert.That(flow.Screen, Is.Not.EqualTo(FlowScreen.RemakeConfirm));
+                }
+                else
+                {
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+                    Assert.That(store.Content, Is.EqualTo(original));
+                    Assert.That(store.Writes, Is.Zero);
+                }
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
     }
 }

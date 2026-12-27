@@ -76,7 +76,7 @@
 075,rail-dispatch,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
 076,board-game,—,R4,—,—,—,App,—,—,—,結果後の新規操作
 077,baseball,—,R4,—,—,—,App,—,—,—,結果後の新規操作
-078,incremental,I03,—,保存 I03対照,—,—,App Unity,S1,—,—,I03対照と遅配Yを別に検査／保存・未保存分に作用
+078,incremental,I03,—,保存 I03対照,—,—,App Unity,S1,—,—,I03対照と遅配Yを別に検査／保存・未保存分に作用／B-5.6b-1で修正・レビュー待ち
 079,circuit-puzzle,—,R3,保存,clicked等 Down登録,—,App Unity,—,—,—,R3 3キーの初回クリック後を観測／保存対照・OS遅配未確認
 080,programmable-automation,—,R3,保存,clicked等 Down登録,—,App Unity,—,—,—,R3 3キーの初回クリック後を観測／保存対照・OS遅配未確認
 081,tactical-fps,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
@@ -93,8 +93,8 @@
 092,pixel-physics,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
 093,audio-navigation,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
 094,physics-construction,—,—,保存,—,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
-095,orbital-mechanics,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
-096,rollback-netcode,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
+095,orbital-mechanics,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-1で修正・レビュー待ち
+096,rollback-netcode,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-1で修正・レビュー待ち
 097,asymmetric-coop,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
 098,social-deduction,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
 099,physics-character,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用

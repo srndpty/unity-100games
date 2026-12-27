@@ -37,6 +37,12 @@ namespace Game.Unity
         private OrbitHud _hud;
         private FontAsset _font;
         private bool _focused = true;
+        private int _drawnMenu = -1;
+        private double _confirmDrawnAt;
+        private double? _mouseDownAt;
+        private int _mouseFrame = -1;
+        private Button _pressed;
+        private double _pressedAt;
         private int _ignoreUntilFrame;
         private Mesh _mesh;
         private AudioClip _tone;
@@ -98,6 +104,8 @@ namespace Game.Unity
             Manual = true;
             Store = store;
             _flow = new OrbitFlow(settings.Rules, settings.Flow, store);
+            _drawnMenu = -1;
+            _mouseDownAt = null;
             _flow.Start(0);
             Render();
         }
@@ -160,6 +168,12 @@ namespace Game.Unity
 
             builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
             _hud?.Show(_flow);
+            if (_hud != null && _drawnMenu != _flow.MenuVersion)
+            {
+                _pressed = null;
+                _drawnMenu = _flow.MenuVersion;
+                _confirmDrawnAt = InputState.currentTime;
+            }
         }
 
         public void OnApplicationFocus(bool value)
@@ -169,6 +183,12 @@ namespace Game.Unity
                 return;
             }
 
+            if (value && !_focused && _flow != null && _flow.InConfirm)
+            {
+                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
+            }
+
+            if (!value) { _pressed = null; }
             _focused = value;
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
@@ -209,13 +229,14 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
-            _hud = new OrbitHud(root, item =>
+            _hud = new OrbitHud(root, (version, item) =>
             {
-                if (AcceptInput)
+                var now = InputState.currentTime;
+                if (AcceptInput && version == _flow.MenuVersion)
                 {
-                    _flow.MenuClick(InputState.currentTime, item);
+                    _flow.MenuClick(now, item);
                 }
-            });
+            }, ConnectAnswer);
             Render();
         }
 
@@ -261,8 +282,46 @@ namespace Game.Unity
             Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
             Time.frameCount > _ignoreUntilFrame && _flow != null;
 
+        private void ObservePress(double time)
+        {
+            // 同一フレームの古い押下を、後続の新しい押下で有効にしない。
+            _mouseDownAt = _mouseFrame == Time.frameCount && _mouseDownAt.HasValue
+                ? Math.Min(_mouseDownAt.Value, time) : time;
+            _mouseFrame = Time.frameCount;
+        }
+
+        private void ConnectAnswer(Button button, Action answer)
+        {
+            button.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _pressed = null;
+                if (e.button != 0 || !button.worldBound.Contains(e.position) || !AcceptInput || !_flow.InConfirm) { return; }
+                // Input System を通らない UI 直接操作でも、押した時点で記録する。
+                _pressedAt = _mouseDownAt ?? InputState.currentTime;
+                if (CanPress(_pressedAt)) { _pressed = button; }
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => _pressed = null, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_ => _pressed = null);
+            button.clickable.clickedWithEventInfo += e =>
+            {
+                var valid = _pressed == button && e is PointerUpEvent && CanPress(_pressedAt);
+                _pressed = null;
+                if (valid) { answer(); }
+            };
+        }
+
+        private bool CanPress(double time) =>
+            !_flow.InConfirm || (_drawnMenu == _flow.MenuVersion && time >= _confirmDrawnAt);
+
         private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
         {
+            // clicked は解放時に届くため、押したイベントの時刻を別に控える。
+            if (device is Mouse mouse && mouse.leftButton.ReadValueFromEvent(inputEvent, out var pressed) &&
+                pressed >= 0.5f && !mouse.leftButton.isPressed)
+            {
+                ObservePress(inputEvent.time);
+            }
+
             if (!AcceptInput || device is not Keyboard keyboard)
             {
                 return;
@@ -293,7 +352,8 @@ namespace Game.Unity
 
         private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
         {
-            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed &&
+                (value < 0.5f || CanPress(inputEvent.time)))
             {
                 _flow.Key(inputEvent.time, key, value >= 0.5f, source);
             }

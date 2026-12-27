@@ -74,6 +74,7 @@ namespace Game.App
         private double _startTime;
         private long _tick;
         private int _screenVersion;
+        private double _confirmSince = double.MinValue;
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
@@ -210,8 +211,16 @@ namespace Game.App
 
         public void Start(double now)
         {
+            // 旧時計の押下・予約・リピートを新しい時刻で再生しない。
+            _queue.Clear();
+            _held.Clear();
+            _stale.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
             _startTime = now;
             _tick = 0;
+            // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
+            _confirmSince = InConfirm ? now : double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -440,11 +449,15 @@ namespace Game.App
             return byTime != 0 ? byTime : a.Seq.CompareTo(b.Seq);
         });
 
+        // 確認を開いた Tick 末を含める。同時刻でも、登録済みの押下は版で区別する。
+        private bool CurrentPress(Input input) =>
+            input.Version == _screenVersion && (!InConfirm || input.Time >= _confirmSince);
+
         private void Apply(Input input)
         {
             if (input.Kind == InputKind.MenuClick)
             {
-                if (Screen != FlowScreen.Flight && input.Version == _screenVersion &&
+                if (Screen != FlowScreen.Flight && CurrentPress(input) &&
                     input.X >= 0 && input.X < CurrentItems.Length)
                 {
                     Cursor = input.X;
@@ -467,7 +480,7 @@ namespace Game.App
                 return;
             }
 
-            if (input.Version != _screenVersion)
+            if (!CurrentPress(input))
             {
                 _stale.Add(id);
                 return;
@@ -1095,7 +1108,7 @@ namespace Game.App
             Notice ??= "今回の進行は保存していません。";
         }
 
-        private bool InConfirm => Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm;
+        public bool InConfirm => Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm;
 
         private void OpenConfirm(FlowScreen confirm, string message, string yes)
         {
@@ -1106,6 +1119,7 @@ namespace Game.App
             _confirmNotice = Notice;
             Notice = null;
             SetScreen(confirm);
+            _confirmSince = Math.Max(_confirmSince, TimeOf(_tick + 1));
         }
 
         /// <summary>確認を開いた画面の、選んでいた項目へ戻す（済んだ操作の行が消えて、位置がずれることがある）。</summary>

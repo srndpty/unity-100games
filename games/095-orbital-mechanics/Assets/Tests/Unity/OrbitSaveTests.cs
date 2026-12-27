@@ -541,5 +541,127 @@ namespace Game.Unity.Tests
                 yield return null;
             }
         }
+
+        [UnityTest]
+        public IEnumerator DelayedKeysCannotStartOver()
+        {
+            using var keyboard = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<OrbitGame>();
+            var content = ClearedSave();
+            var store = new MemorySaveStore { Content = content };
+            game.ReinitializeForCaptureOrTests(store);
+            yield return Settle(game);
+            yield return Live(game);
+            var flow = game.Flow;
+            var before = InputState.currentTime;
+            yield return null;
+            Click(game, Array.IndexOf(flow.CurrentItems, Texts.NewGame));
+            yield return WaitFor(() => flow.Screen == FlowScreen.NewGameConfirm);
+            yield return new WaitForSecondsRealtime(0.7f);
+            keyboard.HoldAt(before, Key.DownArrow, Key.Enter);
+            yield return new WaitForSecondsRealtime(0.1f);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(content));
+            keyboard.HoldAt(InputState.currentTime);
+            yield return null;
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Flight);
+        }
+
+        [UnityTest]
+        public IEnumerator ApprovalNeedsItsOwnPress([Values("submit", "cancel", "focus", "late", "mixed", "other", "again", "normal")] string path)
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<OrbitGame>();
+            var store = new MemorySaveStore { Content = ClearedSave() };
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            var old = InputState.currentTime;
+            Choose(game, Array.IndexOf(flow.CurrentItems, Texts.NewGame));
+            yield return Settle(game);
+            yield return Live(game);
+            var yes = Buttons(game)[1];
+            yield return new WaitForSecondsRealtime(1.1f);
+            var original = store.Content;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                if (path is "late" or "mixed")
+                {
+                    var state = new MouseState();
+                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
+                    InputSystem.QueueStateEvent(mouse, down, old);
+                    InputSystem.QueueStateEvent(mouse, state, old);
+                    if (path == "mixed")
+                    {
+                        InputSystem.QueueStateEvent(mouse, down);
+                        InputSystem.QueueStateEvent(mouse, state);
+                    }
+
+                    yield return null;
+                }
+
+                var pointer = new Event { type = EventType.MouseDown, mousePosition = yes.worldBound.center, button = 0 };
+                if (path == "submit")
+                {
+                    using var submit = NavigationSubmitEvent.GetPooled();
+                    yes.SendEvent(submit);
+                }
+                else
+                {
+                    using (var press = PointerDownEvent.GetPooled(pointer)) { yes.SendEvent(press); }
+                    if (path == "cancel")
+                    {
+                        using var cancel = PointerCancelEvent.GetPooled();
+                        yes.SendEvent(cancel);
+                    }
+
+                    if (path == "focus")
+                    {
+                        game.OnApplicationFocus(false);
+                        game.OnApplicationFocus(true);
+                        yield return null;
+                        yield return null;
+                        yield return null;
+                    }
+
+                    if (path == "other")
+                    {
+                        var no = Buttons(game)[0];
+                        var second = new Event { type = EventType.MouseDown, mousePosition = no.worldBound.center, button = 0 };
+                        using var another = PointerDownEvent.GetPooled(second);
+                        no.SendEvent(another);
+                    }
+
+                    pointer.type = EventType.MouseUp;
+                    using var release = PointerUpEvent.GetPooled(pointer);
+                    yes.SendEvent(release);
+                    if (path == "again")
+                    {
+                        using var submit = NavigationSubmitEvent.GetPooled();
+                        yes.SendEvent(submit);
+                    }
+                }
+
+                yield return new WaitForSecondsRealtime(0.15f);
+                if (path is "normal" or "again")
+                {
+                    Assert.That(flow.Screen, Is.Not.EqualTo(FlowScreen.NewGameConfirm));
+                }
+                else
+                {
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+                    Assert.That(store.Content, Is.EqualTo(original));
+                    Assert.That(store.Writes, Is.Zero);
+                }
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
     }
 }
