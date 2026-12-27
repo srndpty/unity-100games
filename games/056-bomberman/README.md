@@ -182,3 +182,7 @@ dev capture 056  # 証跡を evidence/ に撮る（画像は captures/<画像世
 - 蹴る・投げるなどの爆弾の操作、終盤に盤が狭まる仕組み、複数ラウンド。
 
 証跡画像はJPEG（`.jpg`）、品質85を標準とし、保存したJPEGのSHA-256をマニフェストに記録する。
+
+## B-5.5e-4 の入力境界
+
+Game.App は Games100.Input.InputBoundary で画面の版と発生時刻を照合する。Unity は描画済みの版、直接 Enqueue は登録時の版を使う。表示用 Version は別。Advance は明示時刻をフレーム末までに制限し、NaN・±∞ は省略として時計と下限の遅い方を使う。FlushIntents は版のみ照合し、時計を進めない。再開時の起点は復帰より前に戻さない。StepTicks は手動のまま。

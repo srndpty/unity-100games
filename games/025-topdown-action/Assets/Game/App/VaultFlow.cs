@@ -1,5 +1,6 @@
 using System;
 using Game.Core;
+using Games100.Input;
 using TileMotion;
 
 namespace Game.App
@@ -48,7 +49,7 @@ namespace Game.App
         private bool _hasFocus = true;
         private int _nextSeed;
         private double _focusedSince = double.NegativeInfinity;
-        private double _screenSince = double.NegativeInfinity;
+        private readonly InputBoundary _boundary = new();
         private double _origin;
         private long _ticksDone;
         private long _playedBase;
@@ -80,7 +81,7 @@ namespace Game.App
         /// <summary>直前の試合のクリアタイム（勝っていなければ null）。</summary>
         public long? ClearTicks { get; private set; }
 
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
 
@@ -89,7 +90,7 @@ namespace Game.App
         {
             if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
-            var current = receivedOn == ScreenVersion && intent.Time >= _screenSince;
+            var current = _boundary.Accept(receivedOn, intent.Time);
             // 旧画面でも物理押下と解放だけは同じフォーカス区間の状態に反映する。
             if (!current && intent.Kind != IntentKind.ControlDown && intent.Kind != IntentKind.ControlUp) { return; }
             switch (intent.Kind)
@@ -131,8 +132,15 @@ namespace Game.App
         public void SetFocus(bool focus, double now)
         {
             if (_hasFocus == focus) { return; }
+            if (!double.IsFinite(now)) { throw new ArgumentOutOfRangeException(nameof(now)); }
             _hasFocus = focus;
-            if (focus) { _focusedSince = now; return; }
+            if (focus)
+            {
+                _focusedSince = Math.Max(_focusedSince, now);
+                _boundary.Restore(now);
+                return;
+            }
+
             if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
             _held.Clear(lostFocus: true);
         }
@@ -226,8 +234,7 @@ namespace Game.App
 
         private void SwitchTo(AppScreen screen, double time)
         {
-            ScreenVersion++;
-            _screenSince = time;
+            _boundary.Change(time);
             Screen = screen;
             _held.Clear();
         }

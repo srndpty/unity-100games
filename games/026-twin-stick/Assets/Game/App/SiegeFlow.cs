@@ -49,7 +49,7 @@ namespace Game.App
         private readonly ActionBindings[] _keys = new ActionBindings[(int)Control.Fire + 1];
         private bool _hasFocus = true;
         private int _nextSeed;
-        private double _screenSince;
+        private readonly InputBoundary _boundary = new();
         private double _focusedSince;
         private double _origin;
         private long _ticksDone;
@@ -65,6 +65,7 @@ namespace Game.App
             config.Validate();
             _config = config.Copy();
             _nextSeed = firstSeed;
+            _boundary.Restore(0);
         }
 
         public AppScreen Screen { get; private set; }
@@ -82,13 +83,13 @@ namespace Game.App
 
         public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
 
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus || intent.Time < _focusedSince) { return; }
             AdvanceTo(intent.Time);
-            var current = receivedOn == ScreenVersion && intent.Time >= _screenSince;
+            var current = _boundary.Accept(receivedOn, intent.Time);
             if (!current && intent.Kind != IntentKind.ControlDown && intent.Kind != IntentKind.ControlUp) { return; }
             switch (intent.Kind)
             {
@@ -135,8 +136,15 @@ namespace Game.App
         public void SetFocus(bool focus, double now)
         {
             if (_hasFocus == focus) { return; }
+            if (!double.IsFinite(now)) { throw new ArgumentOutOfRangeException(nameof(now)); }
             _hasFocus = focus;
-            if (focus) { _focusedSince = now; return; }
+            if (focus)
+            {
+                _focusedSince = Math.Max(_focusedSince, now);
+                _boundary.Restore(now);
+                return;
+            }
+
             for (var i = 0; i < _keys.Length; i++) { _keys[i].Reset(); }
             if (Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused, now); }
             _held.Clear();
@@ -156,6 +164,7 @@ namespace Game.App
         public void StepTick(double now)
         {
             if (Screen != AppScreen.Playing) { return; }
+            if (!double.IsFinite(now)) { throw new ArgumentOutOfRangeException(nameof(now)); }
             Step(now);
         }
 
@@ -212,9 +221,8 @@ namespace Game.App
 
         private void SwitchTo(AppScreen screen, double time)
         {
+            _boundary.Change(time);
             Screen = screen;
-            ScreenVersion++;
-            _screenSince = time;
             for (var i = 0; i < _keys.Length; i++) { _keys[i].Invalidate(); }
             _held.Clear();
         }
