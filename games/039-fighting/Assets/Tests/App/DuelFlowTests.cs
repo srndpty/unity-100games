@@ -508,5 +508,36 @@ namespace Game.App.Tests
                 Assert.That(flow.Screen, Is.EqualTo(time < boundary ? DuelScreen.Result : DuelScreen.Intro));
             }
         }
+
+        [Test]
+        public void OnlyInputScreenChangesAdvanceVersion()
+        {
+            var flow = Flow();
+            flow.Apply(new Intent(IntentKind.Submit, -1));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+            flow.Apply(new Intent(IntentKind.Submit, -1));
+            flow.StepTick();
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+            flow.SetFocus(false, 0);
+            flow.SetFocus(true, 0);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            flow.Apply(new Intent(IntentKind.Submit, -1));
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Paused));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void SameTimeSubmitUsesTheNewScreenOnlyWhenReceivedThere()
+        {
+            var flow = Flow();
+            var submit = new Intent(IntentKind.Submit, .001);
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, 0);
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+            flow.Apply(submit);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+        }
     }
 }

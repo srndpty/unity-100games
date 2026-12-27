@@ -1,7 +1,7 @@
 {
   "name": "Game.App",
   "rootNamespace": "Game.App",
-  "references": ["Game.Core", "IntGeometry", "TileMotion"],
+  "references": ["Game.Core", "Games100.Input", "IntGeometry", "TileMotion"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

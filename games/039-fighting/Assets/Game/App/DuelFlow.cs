@@ -1,5 +1,6 @@
 using System;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -37,8 +38,8 @@ namespace Game.App
         private int _heavy;
         private int _sweep;
         private bool _hasFocus = true;
-        private double _screenSince = double.NegativeInfinity;
-        private double _transitionTime = double.NegativeInfinity;
+        private readonly InputBoundary _boundary = new();
+        private double _transitionTime = double.MinValue;
         private bool _paused;
         private double _origin;
         private long _ticksDone;
@@ -55,7 +56,7 @@ namespace Game.App
             _cpu = new CpuPilot(1, _bootSeed);
         }
 
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         public DuelScreen Screen { get; private set; } = DuelScreen.Title;
 
@@ -91,7 +92,7 @@ namespace Game.App
                 or IntentKind.LightUp or IntentKind.HeavyUp or IntentKind.SweepUp;
             if (!release)
             {
-                if (receivedOn != ScreenVersion || intent.Time < _screenSince || !double.IsFinite(intent.Time)) { return; }
+                if (!_boundary.Accept(receivedOn, intent.Time)) { return; }
                 _transitionTime = intent.Time;
             }
 
@@ -126,8 +127,9 @@ namespace Game.App
         {
             if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
-            _transitionTime = _screenSince;
+            if (double.IsFinite(time)) { _boundary.Restore(time); }
+            // 下限は Restore が保持する。直前の入力や Tick を失焦による遷移の時刻に使わない。
+            _transitionTime = double.MinValue;
             if (focus) { return; }
             ReleaseKeys();
             if (Match == null) { return; }
@@ -278,8 +280,7 @@ namespace Game.App
             bool sameMatch = IsLivePhase(Screen) && IsLivePhase(next);
             Screen = next;
             if (sameMatch) { return; }
-            ScreenVersion++;
-            _screenSince = Math.Max(_screenSince, _transitionTime);
+            _boundary.Change(_transitionTime);
         }
 
         private static bool IsLivePhase(DuelScreen screen) =>
