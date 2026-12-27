@@ -21,14 +21,16 @@ namespace Game.Unity
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
         private readonly Action<int, int> _clickItem;
+        private readonly Action<Button, Action> _connectAnswer;
         private string _shownKey = string.Empty;
         private int _shownVersion;
         private ShrineFlow _shownFlow;
 
         /// <param name="clickItem">項目を描いた時の <see cref="ShrineFlow.MenuVersion"/> と、項目の番号。</param>
-        public ShrineHud(VisualElement root, Action<int, int> clickItem)
+        public ShrineHud(VisualElement root, Action<int, int> clickItem, Action<Button, Action> connectAnswer)
         {
             _clickItem = clickItem;
+            _connectAnswer = connectAnswer;
             Root = root;
             _play = root.Q("play");
             _menu = root.Q("menu");
@@ -113,7 +115,10 @@ namespace Game.Unity
                 for (var i = 0; i < items.Length; i++)
                 {
                     var index = i;
-                    var button = new Button(() => _clickItem(version, index)) { text = items[i] };
+                    var button = new Button { text = items[i] };
+                    void Click() => _clickItem(version, index);
+                    if (flow.Screen == FlowScreen.RemakeConfirm) { _connectAnswer(button, Click); }
+                    else { button.clicked += Click; }
                     button.AddToClassList("item");
                     _items.Add(button);
                 }

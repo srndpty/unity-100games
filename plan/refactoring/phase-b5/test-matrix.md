@@ -1255,3 +1255,7 @@ Windows ビルドは 5 作とも終了コード 0。各ログに LicensingClient
 ## B-5.6b-2　[保存確認の検証記録](5.6b-2.md)
 
 061・064 は LateDirectionAndDecision、ReopenedQuestionTime、LateManualConfirmAndCancel、064 は OnlyValidClicksExtendTheDeadline も実行。041 は LateChurchInput と LateHoldCannotRepeatInReopenedChurch、070 は LateHouseInput と ReopenedHouseRejectsPreviousClick。全作で LatePressBeforeHudOrFocus と実シーンの仮想入力を組み合わせる。
+
+## B-5.6b-3　[つくりなおしの承認](5.6b-3.md)
+
+097〜100 は DelayedRemakeCannotReplaceRecord、QuestionUsesTheOpeningTickEnd、LateDirectionPreservesPendingRecord、RestartDropsOldAnswer、SkippedAnswerDoesNotConsumeNextPress を実行。097 は ExceptionCannotRetryWithPendingClick、098〜100 は RemakeGuardCountsOpeningTick も実施。実シーンでは BoundaryKeyboard、BoundaryFirstDisplayAndRestore、BoundaryPointer を分け、受信時刻への置換を負例にした。

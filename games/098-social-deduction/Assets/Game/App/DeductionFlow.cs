@@ -67,6 +67,7 @@ namespace Game.App
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
         private readonly Queue<byte[]> _outgoing = new();
         private double _startTime;
+        private double _confirmSince = double.MinValue;
         private long _tick;
         private int _screenVersion;
         private long _inputSeq;
@@ -86,6 +87,7 @@ namespace Game.App
         private bool _waitingForMatch;
         private Phase _lastPhase = Phase.Action;
         private int _guardTicks;
+        private double _answerSince = double.MinValue;
         private FlowScreen _remakeFrom;
         private ExceptionDispatchInfo? _saveError;
         private PlayerView _guestView = EmptyView(1);
@@ -164,6 +166,12 @@ namespace Game.App
 
         public void Start(double now)
         {
+            // 原点が替わる。進行や確認内容は保ち、以前の時計の操作だけを切り離す。
+            _queue.Clear();
+            _held.Clear();
+            _stale.Clear();
+            _confirmSince = Screen == FlowScreen.RemakeConfirm ? now : double.MinValue;
+            _answerSince = double.MinValue;
             _startTime = now;
             _tick = 0;
         }
@@ -373,6 +381,8 @@ namespace Game.App
                 PlayTick();
             }
 
+            // 開始 Tick と連打による延長を含め、実際に待ち終えた Tick 末を使う。
+            if (_guardTicks == 1) { _answerSince = TimeOf(_tick + 1); }
             _guardTicks = Math.Max(0, _guardTicks - 1);
             _tick++;
         }
@@ -747,6 +757,14 @@ namespace Game.App
 
         private void Apply(Input input, bool discardPress)
         {
+            // 受信版が合っても発生時刻が古い押下は保持に入れない。解放は版・時刻を問わず通す。
+            if (Screen == FlowScreen.RemakeConfirm && (input.IsClick || input.Down) &&
+                (input.Version != _screenVersion || input.Time < _confirmSince ||
+                 ((input.IsClick || input.Key == FlowKey.Confirm) && input.Time < _answerSince)))
+            {
+                return;
+            }
+
             if (input.IsClick)
             {
                 if (!discardPress && input.Version == _screenVersion && Screen != FlowScreen.Play &&
@@ -766,6 +784,7 @@ namespace Game.App
                 return;
             }
 
+            if (discardPress && Screen == FlowScreen.RemakeConfirm) { return; }
             if (!_held.Add((input.Key, input.Source)) || discardPress ||
                 _stale.Contains((input.Key, input.Source)) ||
                 input.Version != _screenVersion)
@@ -988,6 +1007,8 @@ namespace Game.App
                 FlowScreen.RemakeConfirm => null,
                 _ => Texts.ShortSaveNotice(HasUnsaved, IsProtected),
             };
+            // 項目の意味が替わった Tick の末から次の操作を受け付ける。
+            if (Screen == FlowScreen.RemakeConfirm) { _confirmSince = TimeOf(_tick + 1); }
             _screenVersion++;
             foreach (var held in _held)
             {
