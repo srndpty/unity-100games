@@ -534,5 +534,39 @@ namespace Game.App.Tests
                 Assert.That(flow.Screen, Is.EqualTo(time < boundary ? AppScreen.Result : AppScreen.Playing));
             }
         }
+
+        [Test]
+        public void WordKeepsVersionAndLastLetterSetsResultTime()
+        {
+            var flow = new VigilFlow(Quick(goal: 2), _book, 1);
+            flow.Apply(Intent.Of(IntentKind.Down, -1));
+            flow.Apply(Intent.Of(IntentKind.Up, -1));
+            Assert.That(flow.ScreenVersion, Is.Zero);
+            flow.Apply(Intent.Of(IntentKind.Submit, -1));
+            DefeatFirst(flow, -1);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+            DefeatFirst(flow, -.999);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+            flow.Apply(Intent.Of(IntentKind.Submit, -1));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, -.999));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void RestoringTitleOnlyRaisesTimeFloor()
+        {
+            var flow = new VigilFlow(Quick(), _book, 1);
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 2);
+            flow.SetFocus(false);
+            flow.SetFocus(true, 1);
+            flow.SetFocus(true, 3);
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            Assert.That(flow.ScreenVersion, Is.Zero);
+            flow.Apply(Intent.Of(IntentKind.Submit, 2));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+        }
     }
 }

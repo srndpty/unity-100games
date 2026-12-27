@@ -1,5 +1,6 @@
 using System;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -39,8 +40,8 @@ namespace Game.App
         private readonly WordBook _book;
         private readonly long[] _best = new long[3];
         private bool _hasFocus = true;
-        private double _screenSince = double.NegativeInfinity;
-        private double _transitionTime = double.NegativeInfinity;
+        private readonly InputBoundary _boundary = new();
+        private double _transitionTime = double.MinValue;
         private int _nextSeed;
         private double _origin;
         private long _ticksDone;
@@ -60,7 +61,7 @@ namespace Game.App
             _nextSeed = firstSeed;
         }
 
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         public AppScreen Screen { get; private set; }
 
@@ -94,7 +95,7 @@ namespace Game.App
         {
             if (!_hasFocus) { return; }
             AdvanceTo(intent.Time);
-            if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+            if (!_boundary.Accept(receivedOn, intent.Time)) { return; }
             _transitionTime = intent.Time;
             switch (Screen)
             {
@@ -127,8 +128,9 @@ namespace Game.App
         {
             if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
-            _transitionTime = _screenSince;
+            if (double.IsFinite(time)) { _boundary.Restore(time); }
+            // 下限は Restore が保持する。直前の入力や Tick を失焦による遷移の時刻に使わない。
+            _transitionTime = double.MinValue;
             if (!focus && Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
         }
 
@@ -202,8 +204,7 @@ namespace Game.App
         private void SwitchTo(AppScreen next)
         {
             Screen = next;
-            ScreenVersion++;
-            _screenSince = Math.Max(_screenSince, _transitionTime);
+            _boundary.Change(_transitionTime);
         }
 
         private void AdvanceTo(double time)

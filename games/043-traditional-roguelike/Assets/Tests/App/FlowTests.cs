@@ -398,6 +398,7 @@ namespace Game.App.Tests
             flow.SetFocus(false, 1);
             flow.SetFocus(true, 100);
             flow.SetFocus(true, 101);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
             flow.Apply(Intent.Of(IntentKind.Submit, 99));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, 100));
@@ -487,6 +488,78 @@ namespace Game.App.Tests
             flow.Apply(Intent.Of(IntentKind.Back, .2));
             flow.Advance(2);
             Assert.That(flow.Run.Hash(), Is.EqualTo(hash));
+        }
+
+        [Test]
+        public void FatalRepeatUsesRepeatTimeAndAdvancesOnce()
+        {
+            var flow = Quiet();
+            flow.Run!.Player.Hp = 2;
+            flow.Run.Player.Satiety = 0;
+            flow.Apply(Intent.Down(Control.Wait, 0));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+            flow.Advance(1);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            flow.Apply(Intent.Of(IntentKind.Submit, .99));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, 1));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(4));
+        }
+
+        [TestCase(IntentKind.InventoryUse)]
+        [TestCase(IntentKind.InventoryThrow)]
+        [TestCase(IntentKind.InventoryDrop)]
+        public void InventoryActionDoesNotForwardPendingWait(IntentKind action)
+        {
+            var flow = Quiet();
+            var run = flow.Run!;
+            run.Player.Inventory.Add(ItemKind.Bread);
+            run.Player.Satiety = 10;
+            run.Refresh();
+            flow.Apply(Intent.Of(IntentKind.ToggleInventory, 1));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            flow.Apply(Intent.Of(action, 2));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(4));
+            var hash = run.Hash();
+            flow.ApplyReceived(Intent.Down(Control.Wait, 2), 3);
+            Assert.That(run.Hash(), Is.EqualTo(hash));
+        }
+
+        [Test]
+        public void SameTimeSubmitUsesTheNewScreenOnlyWhenReceivedThere()
+        {
+            var flow = new CrawlFlow(new CrawlConfig(), 1);
+            var submit = Intent.Of(IntentKind.Submit, .001);
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, 0);
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+            flow.Apply(submit);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void DescendingKeepsExplorationAndAdvancesOnlyTheScheduler()
+        {
+            var flow = Quiet(9);
+            var run = flow.Run!;
+            var playing = flow.ScreenVersion;
+            flow.ApplyReceived(Intent.Down(Control.Right, 0), playing);
+            flow.ApplyReceived(Intent.Up(Control.Right, 0), playing);
+            flow.ApplyReceived(Intent.Down(Control.Left, 0), playing);
+            flow.ApplyReceived(Intent.Up(Control.Left, 0), playing);
+            Assert.That(run.Player.Actions, Is.EqualTo(2));
+            run.Teleport(run.Grid.Stairs);
+            var time = run.Scheduler.TimeOf(TurnScheduler.PlayerId);
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, 1), playing);
+            flow.Advance(2);
+            Assert.That(run.Floor, Is.EqualTo(2));
+            // 階段は次階の時刻に移動コストを加え、満腹度用の行動数は増やさない。
+            Assert.That(run.Scheduler.TimeOf(TurnScheduler.PlayerId), Is.EqualTo(time + CrawlConfig.PlayerActionCost));
+            Assert.That(run.Player.Actions, Is.EqualTo(2));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(playing));
         }
     }
 }
