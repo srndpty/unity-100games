@@ -498,5 +498,42 @@ namespace Game.Unity.Tests
             while (!condition() && Time.realtimeSinceStartup < limit) { yield return null; }
             Assert.That(condition(), Is.True, $"{seconds} 秒待っても条件が成り立たなかった");
         }
+
+        [UnityTest]
+        public IEnumerator KeyBeforeResultRenderCannotReplay()
+        {
+            using var keyboard = new TestKeyboard();
+            _game.enabled = true;
+            var flow = _game.Flow;
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            _game.Render();
+            for (int i = 0; i < 200000 && flow.Screen == AppScreen.Playing; i++) { flow.StepTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            keyboard.Hold();
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator LateEnterAcrossFocusIsIgnoredThenNewEnterStarts()
+        {
+            using var keyboard = new TestKeyboard();
+            _game.enabled = true;
+            _game.SendMessage("OnApplicationFocus", false);
+            double lost = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            keyboard.HoldAt(lost, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            keyboard.Hold();
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
     }
 }

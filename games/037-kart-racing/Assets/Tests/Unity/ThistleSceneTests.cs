@@ -256,9 +256,9 @@ namespace Game.Unity.Tests
             yield return null;
 
             Assert.That(input.Pending, Has.Count.EqualTo(3));
-            AssertIntent(input.Pending[0], IntentKind.AccelDown, 4, down);
-            AssertIntent(input.Pending[1], IntentKind.AccelUp, 4, up);
-            AssertIntent(input.Pending[2], IntentKind.SteerLeftDown, 1, up);
+            AssertIntent(input.Pending[0].Intent, IntentKind.AccelDown, 4, down);
+            AssertIntent(input.Pending[1].Intent, IntentKind.AccelUp, 4, up);
+            AssertIntent(input.Pending[2].Intent, IntentKind.SteerLeftDown, 1, up);
             keyboard.Hold();
             yield return null;
         }
@@ -285,13 +285,14 @@ namespace Game.Unity.Tests
             var perKey = Started(config, track, start, down - tick);
             var none = Started(config, track, start, down - tick);
 
+            input.DrawnVersion = oneFrame.ScreenVersion;
             keyboard.HoldAt(down, Key.W);
             keyboard.HoldAt(up);
             yield return null;
             Assert.That(input.Pending, Has.Count.EqualTo(2));
-            perKey.Apply(input.Pending[0]);
+            perKey.Apply(input.Pending[0].Intent);
             perKey.Advance(down + tick);
-            perKey.Apply(input.Pending[1]);
+            perKey.Apply(input.Pending[1].Intent);
             input.ApplyTo(oneFrame);
 
             var end = up + (10 * tick);
@@ -448,6 +449,44 @@ namespace Game.Unity.Tests
 
             flow.Pilot = null;
             return text.ToString();
+        }
+
+        [UnityTest]
+        public IEnumerator KeyBeforeResultRenderCannotReplay()
+        {
+            using var keyboard = new TestKeyboard();
+            _game.enabled = true;
+            var flow = _game.Flow;
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            _game.Render();
+            flow.Pilot = new Autopilot();
+            for (int i = 0; i < 200000 && flow.Screen == AppScreen.Playing; i++) { flow.StepTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            keyboard.Hold();
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator LateEnterAcrossFocusIsIgnoredThenNewEnterStarts()
+        {
+            using var keyboard = new TestKeyboard();
+            _game.enabled = true;
+            _game.SendMessage("OnApplicationFocus", false);
+            double lost = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            keyboard.HoldAt(lost, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            keyboard.Hold();
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
         }
     }
 }

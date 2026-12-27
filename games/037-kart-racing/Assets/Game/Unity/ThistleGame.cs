@@ -90,9 +90,10 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_focused == focus) { return; }
             _focused = focus;
-            _flow?.SetFocus(focus);
-            if (!focus) { _input?.Clear(); }
+            _flow?.SetFocus(focus, Time.realtimeSinceStartupAsDouble);
+            _input?.Clear();
         }
 
         public void Render()
@@ -100,7 +101,11 @@ namespace Game.Unity
             if (_flow == null) { return; }
             PresentWorld();
             _audio.Play(_flow.Race, _flow.TakeMoments());
-            _hud?.Show(_flow);
+            if (_hud != null)
+            {
+                _hud.Show(_flow);
+                _input.DrawnVersion = _flow.ScreenVersion;
+            }
         }
 
         /// <summary>車・煙・カメラだけを、その Tick の状態で置く。HUD の文字列は作らない。</summary>
@@ -146,7 +151,7 @@ namespace Game.Unity
             _root = root;
             _hudVersion = version;
             _hud = new ThistleHud(root, _track, _rules);
-            if (_flow != null) { _hud.Show(_flow); }
+            if (_flow != null) { _hud.Show(_flow); _input.DrawnVersion = _flow.ScreenVersion; }
         }
     }
 }

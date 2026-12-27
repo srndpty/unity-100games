@@ -39,6 +39,8 @@ namespace Game.App
         private readonly MissionConfig _config;
         private readonly int[] _held = new int[HeldCount];
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        private double _transitionTime = double.NegativeInfinity;
         private bool _fire;
         private bool _cycle;
         private int _nextSeed;
@@ -57,6 +59,8 @@ namespace Game.App
             _nextSeed = firstSeed;
             Mission = new Mission(_flight, _config, _nextSeed);
         }
+
+        public int ScreenVersion { get; private set; }
 
         public AppScreen Screen { get; private set; } = AppScreen.Title;
 
@@ -78,10 +82,22 @@ namespace Game.App
             AxisValue(IsHeld(HeldKey.YawRight), IsHeld(HeldKey.YawLeft)),
             AxisValue(IsHeld(HeldKey.ThrottleUp), IsHeld(HeldKey.ThrottleDown)));
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>描画時の版を受け取り、入力時刻まで進めた後の画面と照合する。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
             AdvanceTo(intent.Time);
+            bool release = intent.Kind is IntentKind.PitchUpUp or IntentKind.PitchDownUp
+                or IntentKind.RollLeftUp or IntentKind.RollRightUp or IntentKind.YawLeftUp or IntentKind.YawRightUp
+                or IntentKind.ThrottleUpUp or IntentKind.ThrottleDownUp or IntentKind.FireUp or IntentKind.CycleUp;
+            if (!release)
+            {
+                if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+                _transitionTime = intent.Time;
+            }
+
             switch (Screen)
             {
                 case AppScreen.Title:
@@ -105,9 +121,12 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとキーを離し、まだ渡していない発射・切り替えも捨て、プレイ中は一時停止する。復帰は手動。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
             if (focus) { return; }
             if (Screen == AppScreen.Playing) { Pause(); }
             else { ReleaseAll(); }
@@ -193,8 +212,15 @@ namespace Game.App
             _moments |= moments;
             if (!Mission.IsOver) { return; }
             ReleaseAll();
-            Screen = AppScreen.Result;
+            SwitchTo(AppScreen.Result);
             _events |= FlowEvents.Result;
+        }
+
+        private void SwitchTo(AppScreen next)
+        {
+            Screen = next;
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
         }
 
         private void AdvanceTo(double time)
@@ -209,6 +235,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
+                _transitionTime = _origin + ((double)_ticksDone / TickRate);
                 Step();
             }
         }
@@ -229,13 +256,13 @@ namespace Game.App
         private void Pause()
         {
             ReleaseAll();
-            Screen = AppScreen.Paused;
+            SwitchTo(AppScreen.Paused);
             _events |= FlowEvents.Paused;
         }
 
         private void Resume(double time)
         {
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing);
             _origin = time;
             _ticksDone = 0;
         }
@@ -244,7 +271,7 @@ namespace Game.App
         {
             Mission = new Mission(_flight, _config, _nextSeed);
             ReleaseAll();
-            Screen = AppScreen.Title;
+            SwitchTo(AppScreen.Title);
             _events |= FlowEvents.Title;
         }
 

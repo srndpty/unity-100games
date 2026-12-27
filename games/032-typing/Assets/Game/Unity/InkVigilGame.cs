@@ -25,7 +25,7 @@ namespace Game.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private InkVigilStage _stage;
 
-        private readonly List<Intent> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private readonly List<(FlowEvents Event, AudioClip Clip)> _sounds = new();
@@ -33,6 +33,7 @@ namespace Game.Unity
         private readonly List<Enemy> _order = new();
         private readonly Difficulty[] _difficulties = { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard };
         private bool _hasFocus = true;
+        private int _drawnVersion = -1;
         private VisualElement _root;
         private int _version = -1;
         private object _shownHud;
@@ -134,14 +135,14 @@ namespace Game.Unity
 
         private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput()) { _intents.Add((intent, _drawnVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                foreach (var intent in _intents) { Flow.Apply(intent); }
+                foreach (var (intent, version) in _intents) { Flow.ApplyReceived(intent, version); }
             }
 
             _intents.Clear();
@@ -155,11 +156,12 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
 
             // 同じフレームに届いていた打鍵も捨てる（フォーカス喪失の後に再開しないように）。
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Time.realtimeSinceStartupAsDouble);
             _intents.Clear();
         }
 
@@ -209,6 +211,7 @@ namespace Game.Unity
         private void RenderHud()
         {
             if (_root == null) { return; }
+            _drawnVersion = Flow.ScreenVersion;
             var run = Flow.Run;
             var screen = Flow.Screen;
             var state = (screen, Flow.Selected, run?.Defeated ?? 0, run?.Score ?? 0, run?.Combo ?? 0, run?.Hp ?? 0, run?.Status ?? RunStatus.Playing);

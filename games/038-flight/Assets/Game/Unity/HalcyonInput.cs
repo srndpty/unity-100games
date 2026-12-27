@@ -15,7 +15,7 @@ namespace Game.Unity
     public sealed class HalcyonInput : IDisposable
     {
         private readonly List<InputAction> _actions = new();
-        private readonly List<Intent> _pending = new();
+        private readonly List<(Intent Intent, int Version)> _pending = new();
 
         public HalcyonInput()
         {
@@ -35,6 +35,14 @@ namespace Game.Unity
             Bind(IntentKind.Back, "<Keyboard>/backspace");
         }
 
+        /// <summary>
+        /// 最後に HUD に表示した画面の入力版。初回描画前の押下は無効。
+        /// 単独利用時は初期画面の ScreenVersion を設定し、遷移後も描画に合わせて更新する。
+        /// </summary>
+        public int DrawnVersion { get; set; } = -1;
+
+        private void Queue(Intent intent) => _pending.Add((intent, DrawnVersion));
+
         /// <summary>入力と時刻の時計（秒）。Input System のイベントの時刻と同じ時計。</summary>
         public static double Now => Time.realtimeSinceStartupAsDouble;
 
@@ -52,7 +60,7 @@ namespace Game.Unity
         /// <summary>溜めた意図を起きた順に Flow へ渡して空にする。</summary>
         public void ApplyTo(SortieFlow flow)
         {
-            for (var i = 0; i < _pending.Count; i++) { flow.Apply(_pending[i]); }
+            foreach (var (intent, version) in _pending) { flow.ApplyReceived(intent, version); }
             _pending.Clear();
         }
 
@@ -76,7 +84,7 @@ namespace Game.Unity
                 foreach (var key in keys)
                 {
                     if (key.Key != control.keyCode) { continue; }
-                    _pending.Add(new Intent(control.isPressed ? down : up, EventTime(context), key.Bit));
+                    Queue(new Intent(control.isPressed ? down : up, EventTime(context), key.Bit));
                     return;
                 }
             };
@@ -87,7 +95,7 @@ namespace Game.Unity
         {
             var action = new InputAction(kind.ToString(), InputActionType.Button);
             foreach (var binding in bindings) { action.AddBinding(binding); }
-            action.performed += context => _pending.Add(new Intent(kind, EventTime(context)));
+            action.performed += context => Queue(new Intent(kind, EventTime(context)));
             _actions.Add(action);
         }
 

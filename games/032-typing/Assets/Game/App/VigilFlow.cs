@@ -39,6 +39,8 @@ namespace Game.App
         private readonly WordBook _book;
         private readonly long[] _best = new long[3];
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        private double _transitionTime = double.NegativeInfinity;
         private int _nextSeed;
         private double _origin;
         private long _ticksDone;
@@ -57,6 +59,8 @@ namespace Game.App
             _config = config.Copy();
             _nextSeed = firstSeed;
         }
+
+        public int ScreenVersion { get; private set; }
 
         public AppScreen Screen { get; private set; }
 
@@ -83,10 +87,15 @@ namespace Game.App
         /// <summary>受け付けた打鍵の速さ（1 分あたり）。遊んだ時間から数える。</summary>
         public int KeysPerMinute => Run == null ? 0 : TypingRun.KeysPerMinute(Run.CorrectKeys, PlayedTicks);
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>描画時の版を受け取り、入力時刻まで進めた後の画面と照合する。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
             AdvanceTo(intent.Time);
+            if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+            _transitionTime = intent.Time;
             switch (Screen)
             {
                 case AppScreen.Title:
@@ -97,7 +106,7 @@ namespace Game.App
                 case AppScreen.Playing:
                     if (intent.Kind == IntentKind.Key && Pilot == null) { Run!.Type(intent.Key); }
                     else if (intent.Kind == IntentKind.Backspace && Pilot == null) { Run!.Backspace(); }
-                    else if (intent.Kind == IntentKind.Cancel) { Screen = AppScreen.Paused; }
+                    else if (intent.Kind == IntentKind.Cancel) { SwitchTo(AppScreen.Paused); }
                     CheckEnd();
                     break;
                 case AppScreen.Paused:
@@ -114,10 +123,13 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとプレイ中は一時停止する。戻っても自動では再開しない。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (!focus && Screen == AppScreen.Playing) { Screen = AppScreen.Paused; }
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
+            if (!focus && Screen == AppScreen.Playing) { SwitchTo(AppScreen.Paused); }
         }
 
         /// <summary>時刻 <paramref name="now"/> までの Tick を進め、フレームを終える。1 フレームに 1 回、入力を全て反映した後に呼ぶ。</summary>
@@ -181,10 +193,17 @@ namespace Game.App
             var run = Run!;
             _events |= (FlowEvents)((int)run.TakeEvents() << 2);
             if (Screen != AppScreen.Playing || run.Status == RunStatus.Playing) { return; }
-            Screen = AppScreen.Result;
+            SwitchTo(AppScreen.Result);
             var index = Index(run.Difficulty);
             IsNewBest = run.Score > _best[index];
             if (IsNewBest) { _best[index] = run.Score; }
+        }
+
+        private void SwitchTo(AppScreen next)
+        {
+            Screen = next;
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
         }
 
         private void AdvanceTo(double time)
@@ -200,6 +219,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
+                _transitionTime = _origin + ((double)_ticksDone / TickRate);
                 Step();
             }
         }
@@ -219,7 +239,7 @@ namespace Game.App
 
         private void Resume(double time)
         {
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing);
             _playedBase += _ticksDone;
             _origin = time;
             _ticksDone = 0;
@@ -228,7 +248,7 @@ namespace Game.App
         private void ToTitle()
         {
             Run = null;
-            Screen = AppScreen.Title;
+            SwitchTo(AppScreen.Title);
             _events |= FlowEvents.Title;
         }
     }

@@ -128,7 +128,7 @@ namespace Game.Unity.Tests
             Assert.That(_game.Stage.Left.flipX, Is.EqualTo(duel.At(0).Facing < 0));
             Assert.That(_game.Stage.Right.flipX, Is.EqualTo(duel.At(1).Facing < 0));
 
-            _game.Flow.Apply(new Intent(IntentKind.Overlay, 0));
+            _game.Flow.Apply(new Intent(IntentKind.Overlay, Time.realtimeSinceStartupAsDouble));
             _game.Render();
             var mesh = _game.Stage.BoxMesh.vertices;
             var drawn = false;
@@ -176,7 +176,7 @@ namespace Game.Unity.Tests
             while (_game.Flow.Screen != DuelScreen.Result && guard++ < 40000) { _game.Flow.StepTick(); }
             Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Result));
 
-            _game.Flow.Apply(new Intent(IntentKind.Submit, 0));
+            _game.Flow.Apply(new Intent(IntentKind.Submit, Time.realtimeSinceStartupAsDouble));
             for (var i = 0; i < _game.Flow.Config.IntroTicks; i++) { _game.Flow.StepTick(); }
             Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Fighting));
             var tick = _game.Flow.Match.Duel.Tick;
@@ -276,6 +276,139 @@ namespace Game.Unity.Tests
         {
             var duel = _game.Flow.Match.Duel;
             return Math.Abs(duel.At(0).X - duel.At(1).X);
+        }
+
+        [UnityTest]
+        public IEnumerator KeyBeforeResultRenderCannotReplay()
+        {
+            var flow = _game.Flow;
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            _game.Render();
+            flow.PlayerPilot = new CpuPilot(0, 1, PilotStyle.Cpu);
+            for (int i = 0; i < 200000 && flow.Screen != DuelScreen.Result; i++) { flow.StepTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [UnityTest]
+        public IEnumerator TitleBatchStopsAtSelection([Values(2, 3, 4)] int count)
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            for (int i = 0; i < count; i++) { SendButtonClick(button); }
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
+            yield return _keyboard.Tap(Key.NumpadEnter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [UnityTest]
+        public IEnumerator ClickAndKeyShareOneScreen([Values(false, true)] bool keyFirst)
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            void Click()
+            {
+                InputSystem.onAfterUpdate -= Click;
+                SendButtonClick(button);
+            }
+
+            if (keyFirst) { InputSystem.onAfterUpdate += Click; }
+            else { Click(); }
+            try
+            {
+                _keyboard.Hold(Key.Enter);
+                yield return null;
+            }
+            finally { InputSystem.onAfterUpdate -= Click; }
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoKeyboardDecisionsBeforeUpdate()
+        {
+            _keyboard.Hold(Key.Enter);
+            _keyboard.Hold();
+            _keyboard.Hold(Key.NumpadEnter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
+        }
+
+        private static void SendButtonClick(Button button)
+        {
+            PointerDown(button);
+            PointerUp(button);
+        }
+
+        private static void PointerDown(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            var panelPoint = button.worldBound.center;
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = panelPoint, button = 0 }))
+            {
+                down.target = button;
+                button.SendEvent(down);
+            }
+        }
+
+        private static void PointerUp(Button button)
+        {
+            var panelPoint = button.worldBound.center;
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = panelPoint, button = 0 }))
+            {
+                up.target = button;
+                button.SendEvent(up);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PressOnTitleDoesNotStartFromSelection()
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            PointerDown(button);
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
+            PointerUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
+            SendButtonClick(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [UnityTest]
+        public IEnumerator RestorationClickAndDelayedKeyCannotSubmit()
+        {
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("primary");
+            _game.SendMessage("OnApplicationFocus", false);
+            double lost = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            PointerDown(button);
+            _keyboard.HoldAt(lost, Key.Enter);
+            yield return null;
+            _keyboard.Hold();
+            yield return null;
+            PointerUp(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Title));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(DuelScreen.Select));
         }
     }
 }

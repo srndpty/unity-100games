@@ -44,6 +44,8 @@ namespace Game.App
         private readonly KartConfig _config;
         private readonly Track _track;
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        private double _transitionTime = double.NegativeInfinity;
         private int _left;
         private int _right;
         private int _accel;
@@ -63,6 +65,8 @@ namespace Game.App
             Race = new Race(_config, _track);
         }
 
+        public int ScreenVersion { get; private set; }
+
         public AppScreen Screen { get; private set; } = AppScreen.Title;
 
         public Race Race { get; private set; }
@@ -76,10 +80,21 @@ namespace Game.App
 
         public Drive Held => DriveFromKeys();
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>描画時の版を受け取り、入力時刻まで進めた後の画面と照合する。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
             AdvanceTo(intent.Time);
+            bool release = intent.Kind is IntentKind.SteerLeftUp or IntentKind.SteerRightUp
+                or IntentKind.AccelUp or IntentKind.BrakeUp or IntentKind.DriftUp;
+            if (!release)
+            {
+                if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+                _transitionTime = intent.Time;
+            }
+
             switch (Screen)
             {
                 case AppScreen.Title:
@@ -103,9 +118,12 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとキーを離し、ドリフトの溜めをブーストにせず消し、プレイ中は一時停止する。復帰は手動。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
             if (focus) { return; }
             if (Screen == AppScreen.Playing)
             {
@@ -202,8 +220,15 @@ namespace Game.App
             _moments |= Race.Step(drive);
             if (!Race.IsOver) { return; }
             ReleaseAll();
-            Screen = AppScreen.Result;
+            SwitchTo(AppScreen.Result);
             _events |= FlowEvents.Result;
+        }
+
+        private void SwitchTo(AppScreen next)
+        {
+            Screen = next;
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
         }
 
         private void AdvanceTo(double time)
@@ -218,6 +243,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
+                _transitionTime = _origin + ((double)_ticksDone / TickRate);
                 Step();
             }
         }
@@ -235,13 +261,13 @@ namespace Game.App
         private void Pause()
         {
             ReleaseAll();
-            Screen = AppScreen.Paused;
+            SwitchTo(AppScreen.Paused);
             _events |= FlowEvents.Paused;
         }
 
         private void Resume(double time)
         {
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing);
             _origin = time;
             _ticksDone = 0;
         }
@@ -250,7 +276,7 @@ namespace Game.App
         {
             Race = new Race(_config, _track);
             ReleaseAll();
-            Screen = AppScreen.Title;
+            SwitchTo(AppScreen.Title);
             _events |= FlowEvents.Title;
         }
 

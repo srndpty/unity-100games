@@ -801,3 +801,71 @@ dev lint・check は全体で実行。EditMode の除外は 056 の CPU 統計 2
 |040|4d6e9a7bdd7c4a9ab1fb1de4611086c7|20261227T012436Z-23a3c60a、20261227T012444Z-ead1493a|12 枚すべて 2 回と旧公開が一致|
 |042|8ea0a77c2f0e48aeb638f32fb6fa2b91|20261227T012511Z-2ad5a3ce、20261227T012519Z-902dc612、リンク更新後 20261227T012639Z-f73f4669|15 枚すべて 3 回一致。旧 1200×720 とは 0 枚一致。起点を同じ 1280×720 で撮った 20261227T012818Z-1ab0a3f1 と 15 枚一致。入力による差はない|
 |043|e8807bbba8af4382a0ab372534e01da6|20261227T012709Z-d8ee0a74、20261227T012717Z-4fde5d9c|14 枚すべて 2 回と旧公開が一致|
+
+## B-5.5c　039・032・037・038
+
+### 修正前の失敗
+
+別の走行で長さを測定し、決着前 30 Tick を残して時計進行に切り替えた。各作で FinalTickInputCannotLeaveResult の Submit（0.5000 秒・0.5001 秒）と Cancel（0.5000 秒）が各 2 条件で失敗。039 はさらに Back でも失敗。LateSubmitAndExactResultTime は 0.504 秒まで別途進めてからの 0.4999 秒の決定が通った。修正後は Result に留まり、新しい 0.5000 秒の決定は受理する。
+
+|作品|条件|旧 App の失敗|旧 PlayMode の失敗|実際の画面|
+|---|---|---:|---:|---|
+|039|seed 11、無操作と左 CPU（1）|8|9|決定で Intro、取消と Back で Title|
+|032|seed 1、Quick の無操作と Typist(8)|7|2|決定で Playing、取消で Title|
+|037|TestKit の操縦役と無操作|7|1|決定で Playing、取消で Title|
+|038|seed 1、無操作と操縦役|7|1|決定で Playing、取消で Title|
+
+- 4 作の KeyBeforeResultRenderCannotReplay は決着済みで HUD 未反映の Enter で再戦。032 の LastLetterAndEnterStayOnResult も最後の文字と Enter で Playing に戻った。
+- 039 の TitleBatchStopsAtSelection（クリック 2〜4 回）、ClickAndKeyShareOneScreen（両順）、TwoKeyboardDecisionsBeforeUpdate（Enter 解放後テンキー Enter）は全 6 ケースで選択を飛ばして Intro。PressOnTitleDoesNotStartFromSelection も押下後に Enter → 選択で解放すると Intro。RestorationClickAndDelayedKeyCannotSubmit は復帰時の長押しと遅配を合わせると Title から Select に進んだ。最後の複合試験で個々の原因を二重計上しない。
+- 初回の 039 はテストの列挙名 BrawlScreen の誤記でコンパイル失敗。037 の初回は更新を無効にしたため正規の対照も Result のまま。更新を有効にして旧版で再実行した。038 の独立比較器は Fighter.Air の参照でコンパイルに失敗し、View.Air に訂正した。いずれも製品の再現件数に含めない。実シーンの起動時 seed は記録がなく、固定した App 条件と区別する。
+
+### 修正後の対照と進行
+
+PendingInputsGiveSameResultAcrossFrames は 30・60・120 fps と 10 秒への飛びで、0.4999 秒の Submit と同時刻の Submit・Cancel の組の間に Advance を挟む場合とまとめる場合の版をそろえ、画面とハッシュを照合。既存の上限 5 Tick を変えていない。失焦 1、復帰 100、重複通知 101 で 99 の押下を拒否し 100 を受理。往復前の版の押下と解放を分けた。
+
+起点と変更後の別プロジェクトで開始・停止・再開後、操縦役の通しと手動相当の列を流した。毎 Tick の画面と Core ハッシュ、以下の値を出力し 42,112 行がバイト一致。乱数を使う作品の seed は順に 1・2・11。Core・保存・物理・CPU・乱数の実装、操縦役、撮影台本に変更なし。
+
+|作品|操縦役の Tick|手動相当の Tick|入力と比較値|
+|---|---|---|---|
+|039|1713・2293・2357|各 900|7 Tick ごとの方向・しゃがみ・弱強。Duel、ラウンド、残り、両者の勝数、結果、CPU の乱数状態|
+|032|2129・2295・2167|900・892・900|5 Tick ごとに t → Backspace → a。Run、得点、HP、誤打、正打、コンボ、結果。別途実シーンで 5・10 文字を一括入力|
+|037|5471|900|7 Tick ごとの加減速・操舵・ドリフト。Race、順位、周回。乱数なし|
+|038|5703・5316・4687|各 563|7 Tick ごとの軸・射撃・対象変更。Mission、弾数、ロック、速度、射撃 Tick、勝利と墜落|
+
+032 の固定値 0x3476B187、038 の単体操縦 925928182 と機体 1290656686 を維持。039 は開始前の弱、終了直前の方向、次ラウンドの強、Tick 間に完結する短押し、ヒットストップ中の強予約も確認。037 は開始待ち、別キー解放、停止・再開と再挑戦、038 は独立した物理キーと Fire・Cycle の短押し・保持・押し直しを確認した。
+
+既存の期待値は変更なし。039 の DrawnPoseMatchesTheDuelAndTitleRestoresTheBootPicture と PilotFinishesAndFocusDropsInput は実時間のキーに続く Overlay と Submit の直送時刻を 0 から実時間にした。037 の AKeyTappedBetweenFramesArrivesWithItsOwnTimes と TheTappedKeyDrivesTheTicksBetweenItsTimes は Pending の Intent を参照し、単独入力器には表示した版を指定した。
+
+### 一時コピーの変異
+
+各作の非変異 FlowTests と Unity 対照（039 は EmberSceneTests 15 件、残りは描画前の 1 件ずつ）が成功。以下はアサーション失敗のみ。App 39、Unity 5 の計 44 変異を検出し未検出なし。
+
+|変異|検出数|主な検査|
+|---|---:|---|
+|版照合削除・AdvanceTo 後の版再取得|8|FinalTickInputCannotLeaveResult|
+|画面種類だけ・復帰下限なし|8|FocusAndReturnToSameScreenInvalidateOldDecisions|
+|発生時刻なし・フレーム末を決着時刻にする・新しい決定も拒否|12|LateSubmitAndExactResultTime|
+|解放も拒否・旧押下を保持|6|OldPressIsIgnoredAndOldReleaseStillClears。032 は保持なし|
+|039 ヒットストップ中の入力消去、032 同一更新の後続文字欠落、037 アクセル全解除、038 Cycle 重複と片方の解放で全解除|5|BufferedHeavySurvivesHitStopInTheSameFight、BackspaceAndTFollowTheScreenOfReceipt、StartingGridAndRetryKeepIndependentKeys、CycleAndFireAreEdgesEvenForShortTaps、HeldKeysBecomeAxesAndEachPhysicalKeyIsTrackedSeparately|
+|描画済み版を現在版へ・039 押下版を無視|5|KeyBeforeResultRenderCannotReplay、PressOnTitleDoesNotStartFromSelection|
+
+### 通常検証
+
+|作品|Core|App|EditMode|PlayMode|Windows|公開 JPEG と一致|
+|---|---:|---:|---:|---:|---|---:|
+|039|43|39|197|53|成功|10/10|
+|032|125|39|269|62|成功|11/11|
+|037|68|41|224|56|成功|8/8|
+|038|80|35|230|54|成功|11/11|
+
+Unity の 4 ビルドに LicensingClient has failed validation のログが出たが、いずれも終了コード 0 で撮影も成功。各 2 回の 1280×720 JPEG の SHA-256 は manifest、相互、公開中の全 40 枚と一致。画像差がなく起点再撮影は不要。032・037・038 は証跡 README の古い実行記録への固定リンクを外し、既存の current.json 参照に集約。公開処理で旧記録を整理するためもう一度撮影した。
+
+### 旧版の追加対照
+
+初回の動的 seed を復元できないため、一時コピーの旧版で起動 seed を 039 は 11、032・038 は 1 に固定し、現在のシーン試験を再実行した。初回の入力失敗を再確認。さらに初回の試験群に未収録の LateEnterAcrossFocusIsIgnoredThenNewEnterStarts が 032・038 と乱数を使わない 037 の旧版で失敗した。タイトルで失焦中に発生した Enter を復帰後に配送すると Playing に進む。修正後はタイトルを維持し、新しい Enter で開始する。これは初回件数と区別する。
+
+旧版 039 の StepAndDrawStayCheap はこの追加対照で描画の割り当て最大 2912 B（上限 64 B）で失敗。同じ seed の単独再実行と変更後の通常試験は成功した。原因は未確定。入力の失敗や変異検出には数えず、040 と併せて B-5.6 の測定条件の監査に残す。
+
+### B-5.5c レビュー補強
+
+4 作で LongFrameEndsOnFirstOfFiveRemainingTicks を追加。起点 0 秒と停止後 300 秒で再開する場合に、残り 1 Tick から 10 秒進める。上限 5 Tick で最初に実行する 596 / 60 秒の直前は拒否、同時・直後・9.95 秒は再戦。全 8 ケース成功。10 秒以上のときだけフレーム末を使う一時変異は全 8 ケースで正規の再戦に失敗。037・038 の DrawnVersion の初期値と単独利用の契約を XML コメントに明記した。

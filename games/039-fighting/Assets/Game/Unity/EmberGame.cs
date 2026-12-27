@@ -22,7 +22,7 @@ namespace Game.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private EmberStage _stage;
 
-        private readonly List<Intent> _intents = new();
+        private readonly List<(Intent Intent, int Version)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private AudioSource _audio;
         private AudioClip _swing;
@@ -33,7 +33,8 @@ namespace Game.Unity
         private VisualElement _root;
         private int _hudVersion = -1;
         private bool _hasFocus = true;
-        private int _focusRestoredFrame = -1;
+        private int _drawnVersion = -1;
+        private int _focusRestoredFrame = -2;
         private readonly CombatFeedback _feedback = new();
         private Label _banner;
         private Label _timer;
@@ -127,9 +128,10 @@ namespace Game.Unity
         /// <summary>フォーカスの変化。撮影中は止めない。テストからも同じ経路を使う。</summary>
         public void SetFocus(bool focus)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.SetFocus(focus);
+            Flow.SetFocus(focus, Time.realtimeSinceStartupAsDouble);
             _intents.Clear();
             if (focus) { _focusRestoredFrame = Time.frameCount; }
         }
@@ -143,6 +145,26 @@ namespace Game.Unity
             else { _stage.Show(Flow.Match.Duel, Flow.ShowBoxes); }
             RenderHud();
             PlaySounds();
+        }
+
+        private void ConnectClick(Button button, Action click)
+        {
+            int pressedOn = -1;
+            int pressedFrame = -1;
+            button.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0) { return; }
+                pressedFrame = Time.frameCount;
+                pressedOn = AcceptInput() ? _drawnVersion : -1;
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => pressedOn = -1);
+            button.clicked += () =>
+            {
+                int version = pressedOn;
+                pressedOn = -1;
+                if (!AcceptInput() || pressedFrame <= _focusRestoredFrame + 1) { return; }
+                if (version == _drawnVersion && version == Flow.ScreenVersion) { click(); }
+            };
         }
 
         private bool AcceptInput() => _hasFocus && !EvidenceCapture.IsRunning;
@@ -182,19 +204,14 @@ namespace Game.Unity
 
         private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add(intent); }
+            if (AcceptInput()) { _intents.Add((intent, _drawnVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                var restored = Time.frameCount <= _focusRestoredFrame + 1;
-                for (var i = 0; i < _intents.Count; i++)
-                {
-                    if (restored && _intents[i].Kind == IntentKind.Submit) { continue; }
-                    Flow.Apply(_intents[i]);
-                }
+                foreach (var (intent, version) in _intents) { Flow.ApplyReceived(intent, version); }
             }
 
             _intents.Clear();
@@ -288,7 +305,7 @@ namespace Game.Unity
             {
                 var card = new Button { name = "character-" + i, focusable = false };
                 var direction = i == 0 ? IntentKind.LeftDown : IntentKind.RightDown;
-                card.clicked += () => Queue(new Intent(direction, Time.realtimeSinceStartupAsDouble));
+                ConnectClick(card, () => Queue(new Intent(direction, Time.realtimeSinceStartupAsDouble)));
                 card.style.width = 236;
                 card.style.height = 280;
                 card.style.marginLeft = 8;
@@ -318,14 +335,15 @@ namespace Game.Unity
             _secondary = Button(_menu, "secondary");
             _secondary.style.backgroundColor = new Color(0.16f, 0.12f, 0.15f);
             _secondary.style.color = Color.white;
-            _primary.clicked += () => Queue(new Intent(IntentKind.Submit, Time.realtimeSinceStartupAsDouble));
-            _secondary.clicked += () => Queue(new Intent(IntentKind.Back, Time.realtimeSinceStartupAsDouble));
+            ConnectClick(_primary, () => Queue(new Intent(IntentKind.Submit, Time.realtimeSinceStartupAsDouble)));
+            ConnectClick(_secondary, () => Queue(new Intent(IntentKind.Back, Time.realtimeSinceStartupAsDouble)));
             root.Add(_menu);
         }
 
         private void RenderHud()
         {
             if (_root == null || Flow == null) { return; }
+            _drawnVersion = Flow.ScreenVersion;
             var screen = Flow.Screen;
             var match = Flow.Match;
             var health0 = match == null ? int.MinValue : match.Duel.At(0).Health;
