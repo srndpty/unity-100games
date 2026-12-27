@@ -67,6 +67,8 @@ namespace Game.App
 
         public AppScreen Screen { get; private set; }
 
+        public int ScreenVersion { get; private set; }
+
         public Campaign? Campaign { get; private set; }
 
         public int InterludeTicks { get; }
@@ -80,9 +82,14 @@ namespace Game.App
         /// <summary>直前の試合で最高スコアを更新したか。</summary>
         public bool IsNewBest { get; private set; }
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>面の合間とプレイは同じ入力版。停止・結果・タイトルでは失効する。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
+            var current = receivedOn == ScreenVersion;
+            if (!current && intent.Kind is not (IntentKind.ControlDown or IntentKind.ControlUp)) { return; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -109,7 +116,7 @@ namespace Game.App
                     break;
                 case IntentKind.ControlDown:
                     // 押しっぱなしのキーを一時停止・結果の後へ持ち越さないよう、プレイ中と面の合間に押したものだけを数える。
-                    if (_keys[(int)intent.Control].Press(intent.Key, Screen == AppScreen.Playing || Screen == AppScreen.Interlude))
+                    if (_keys[(int)intent.Control].Press(intent.Key, current && (Screen == AppScreen.Playing || Screen == AppScreen.Interlude)))
                     {
                         _held.Press(intent.Control);
                     }
@@ -206,6 +213,7 @@ namespace Game.App
         private void SwitchTo(AppScreen screen)
         {
             Screen = screen;
+            ScreenVersion++;
             for (var i = 0; i < _keys.Length; i++) { _keys[i].Invalidate(); }
             _held.Clear();
             ResetTime();

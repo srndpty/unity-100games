@@ -577,5 +577,106 @@ namespace Game.App.Tests
             Steps(flow, RepeatDelay);
             Assert.That(ActiveOf(flow).X, Is.EqualTo(x + 1));
         }
+
+        [Test]
+        public void PauseAndSubmitReceivedTogetherStayPaused()
+        {
+            var flow = NewFlow();
+            flow.Submit();
+            int playing = flow.ScreenVersion;
+            flow.TogglePause();
+            flow.ApplyReceived(new Intent(IntentKind.Submit), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.ApplyReceived(new Intent(IntentKind.Submit), flow.ScreenVersion);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(new Intent(IntentKind.Pause), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void OldDownIsPhysicalOnlyAndOldReleaseAllowsNewPress()
+        {
+            var flow = NewFlow();
+            int title = flow.ScreenVersion;
+            flow.Submit();
+            var start = flow.Game!.Active!.Value.X;
+            var down = new Intent(IntentKind.Press, PlayerAction.Right);
+            flow.ApplyReceived(down, title);
+            flow.ApplyReceived(down, flow.ScreenVersion);
+            flow.StepTick();
+            Assert.That(flow.Game!.Active!.Value.X, Is.EqualTo(start));
+            flow.ApplyReceived(new Intent(IntentKind.Release, PlayerAction.Right), title);
+            flow.ApplyReceived(down, flow.ScreenVersion);
+            flow.StepTick();
+            Assert.That(flow.Game!.Active!.Value.X, Is.GreaterThan(start));
+        }
+
+        [Test]
+        public void SeparateDropsCanLockSuccessivePiecesInOneBatch()
+        {
+            var flow = Started();
+            var version = flow.ScreenVersion;
+            var expected = new StrataGame(new StrataConfig(), Seed);
+            foreach (var action in new[] { PlayerAction.Left, PlayerAction.RotateCounterClockwise, PlayerAction.HardDrop, PlayerAction.HardDrop })
+            {
+                flow.ApplyReceived(new Intent(IntentKind.Press, action), version);
+            }
+
+            expected.Apply(GameCommand.MoveLeft);
+            expected.Apply(GameCommand.RotateCounterClockwise);
+            expected.Apply(GameCommand.HardDrop);
+            expected.Apply(GameCommand.HardDrop);
+            Assert.That(flow.Game!.Score, Is.EqualTo(expected.Score));
+            Assert.That(flow.Game.Active, Is.EqualTo(expected.Active));
+            Assert.That(flow.Game.Revision, Is.EqualTo(expected.Revision));
+        }
+
+        [Test]
+        public void OldSingleActionsCannotAffectResumedGame()
+        {
+            var flow = Started();
+            if (ActiveOf(flow).Kind == PieceKind.O) { flow.Perform(GameCommand.HardDrop); }
+            flow.TogglePause();
+            var paused = flow.ScreenVersion;
+            flow.Submit();
+            var before = ActiveOf(flow);
+            flow.ApplyReceived(new Intent(IntentKind.Press, PlayerAction.RotateCounterClockwise), paused);
+            flow.ApplyReceived(new Intent(IntentKind.Press, PlayerAction.HardDrop), paused);
+            Assert.That(ActiveOf(flow), Is.EqualTo(before));
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void AliasReleaseLeavesOtherKeyActive(int first, int second)
+        {
+            var flow = NewFlow();
+            flow.Submit();
+            void Down(int key) => flow.Press(PlayerAction.Right, key);
+            void Up(int key) => flow.Release(PlayerAction.Right, key);
+            Down(first);
+            flow.TogglePause();
+            Down(second);
+            flow.Submit();
+            Up(second);
+            Down(second);
+            Up(first);
+            var start = flow.Game!.Active!.Value.X;
+            for (int i = 0; i < 12; i++) { flow.StepTick(); }
+            Assert.That(flow.Game!.Active!.Value.X, Is.GreaterThan(start));
+            Up(second);
+        }
+
+        [Test]
+        public void CounterClockwisePressDoesNotRequireARelease()
+        {
+            var flow = Started();
+            if (ActiveOf(flow).Kind == PieceKind.O) { flow.Perform(GameCommand.HardDrop); }
+            var version = flow.ScreenVersion;
+            var rotate = new Intent(IntentKind.Press, PlayerAction.RotateCounterClockwise);
+            flow.ApplyReceived(rotate, version);
+            var first = ActiveOf(flow).Rotation;
+            flow.ApplyReceived(rotate, version);
+            Assert.That(ActiveOf(flow).Rotation, Is.Not.EqualTo(first));
+        }
     }
 }

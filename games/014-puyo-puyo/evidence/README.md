@@ -16,7 +16,7 @@
 | 証跡 | JPEG品質85、11枚 |
 | 撮影再現 | 同一ビルドを2回撮影し、画像世代861e6587f065edfeが一致。レビュー対応後に再ビルドして撮影した画像も同じ世代 |
 
-現在の公開分の Build GUID は `5d9a67e25f4244199698f151db0f98f5`。シード：1。公開ポインタは[current.json](current.json)、実行記録は[manifest.json](runs/20261226T110045Z-84a46e88/manifest.json)。
+前回の Build GUID は `5d9a67e25f4244199698f151db0f98f5`。シード：1。公開ポインタは[current.json](current.json)。
 
 同じシードと入力列の最終盤面は、固定のハッシュ値と照合するテストが dotnet（.NET）と Unity EditMode（Mono）の両方で通っている。
 
@@ -80,4 +80,8 @@ Unityのビルドログにライセンスクライアントの検証メッセー
 
 ## B-5.4c-1 の再検証
 
-Unity EditMode 198 件、PlayMode 52 件成功。共通入力の通常 17 件を含み、Explicit の 1 件は対象外。Core 87 件と App 63 件は .NET と Mono の両方で成功。Windows ビルド `5d9a67e25f4244199698f151db0f98f5` を `20261226T110039Z-dd070701` と [`20261226T110045Z-84a46e88`](runs/20261226T110045Z-84a46e88/manifest.json) の 2 回撮影した。画像世代は `861e6587f065edfe`。2 回の SHA-256 は全 11 枚で一致し、起点の公開画像とは 11 枚が一致した。撮影終了時の GPU 警告の原因は未確認。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)
+Unity EditMode 198 件、PlayMode 52 件成功。共通入力の通常 17 件を含み、Explicit の 1 件は対象外。Core 87 件と App 63 件は .NET と Mono の両方で成功。Windows ビルド `5d9a67e25f4244199698f151db0f98f5` を `20261226T110039Z-dd070701` と `20261226T110045Z-84a46e88` の 2 回撮影した。画像世代は `861e6587f065edfe`。2 回の SHA-256 は全 11 枚で一致し、起点の公開画像とは 11 枚が一致した。撮影終了時の GPU 警告の原因は未確認。[入力の検証表](../../../plan/refactoring/phase-b5/test-matrix.md)
+
+## B-5.5d の検証
+
+Windows ビルド `6eb7d6392edd46338807d47796ac421b` を `20261227T044248Z-2d486c48` と `20261227T044255Z-b4505e44` の 2 回撮影し、全 11 枚で SHA-256 が相互に一致し、変更前の公開画像とも一致した。最新の記録は [current.json](current.json) から参照できる。

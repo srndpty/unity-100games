@@ -23,6 +23,32 @@ namespace Game.App
         Hold,
     }
 
+    public enum IntentKind
+    {
+        Press,
+        Release,
+        Submit,
+        Pause,
+        Restart,
+        Title,
+        Quit,
+    }
+
+    public readonly struct Intent
+    {
+        public Intent(IntentKind kind, PlayerAction action = default, int key = 0)
+        {
+            Kind = kind;
+            Action = action;
+            Key = key;
+        }
+
+        public IntentKind Kind { get; }
+        public int Key { get; }
+
+        public PlayerAction Action { get; }
+    }
+
     /// <summary>画面遷移と、プレイヤーの操作を Core へ渡す窓口。実時間を固定 Tick へ変換する。</summary>
     public sealed class StrataFlow
     {
@@ -48,6 +74,8 @@ namespace Game.App
         }
 
         public AppScreen Screen { get; private set; }
+
+        public int ScreenVersion { get; private set; }
         public StrataGame? Game { get; private set; }
 
         /// <summary>遊んでいる試合のシード。</summary>
@@ -58,6 +86,21 @@ namespace Game.App
 
         /// <summary>直前の試合で最高スコアを更新したか。</summary>
         public bool IsNewBest { get; private set; }
+
+        /// <summary>Unity の列を処理する。古い押下も物理状態だけ記録し、解放は必ず通す。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
+        {
+            var current = receivedOn == ScreenVersion;
+            switch (intent.Kind)
+            {
+                case IntentKind.Press: Press(intent.Action, intent.Key, current); break;
+                case IntentKind.Release: Release(intent.Action, intent.Key); break;
+                case IntentKind.Submit when current: Submit(); break;
+                case IntentKind.Pause when current: TogglePause(); break;
+                case IntentKind.Restart when current: Restart(); break;
+                case IntentKind.Title when current: BackToTitle(); break;
+            }
+        }
 
         /// <summary>決定。タイトルと結果画面では試合を始め、一時停止中は再開する。</summary>
         public void Submit()
@@ -93,19 +136,21 @@ namespace Game.App
         {
             if (!_hasFocus || (Screen != AppScreen.Paused && Screen != AppScreen.Result)) { return; }
             Game = null;
-            Screen = AppScreen.Title;
+            SwitchTo(AppScreen.Title);
             ResetInput();
         }
 
         /// <summary>キーの押下。プレイ中だけ受け付ける。</summary>
-        public void Press(PlayerAction action, int key = 0)
+        public void Press(PlayerAction action, int key = 0) => Press(action, key, true);
+
+        private void Press(PlayerAction action, int key, bool current)
         {
             if (!_hasFocus) { return; }
             if (action == PlayerAction.HardDrop || action == PlayerAction.RotateCounterClockwise)
             {
-                if (Screen != AppScreen.Playing) { return; }
+                if (!current || Screen != AppScreen.Playing) { return; }
             }
-            else if (!_keys[(int)action].Press(key, Screen == AppScreen.Playing)) { return; }
+            else if (!_keys[(int)action].Press(key, current && Screen == AppScreen.Playing)) { return; }
             switch (action)
             {
                 case PlayerAction.Left:
@@ -215,13 +260,19 @@ namespace Game.App
             return events;
         }
 
+        private void SwitchTo(AppScreen screen)
+        {
+            Screen = screen;
+            ScreenVersion++;
+        }
+
         private void Begin()
         {
             GameSeed = _nextSeed;
             _nextSeed = unchecked(_nextSeed + 1);
             Game = new StrataGame(_config, GameSeed);
             IsNewBest = false;
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing);
             ResetInput();
             _events = GameEvents.None;
             Collect();
@@ -229,13 +280,13 @@ namespace Game.App
 
         private void Pause()
         {
-            Screen = AppScreen.Paused;
+            SwitchTo(AppScreen.Paused);
             ResetInput();
         }
 
         private void Resume()
         {
-            Screen = AppScreen.Playing;
+            SwitchTo(AppScreen.Playing);
             ResetInput();
         }
 
@@ -254,7 +305,7 @@ namespace Game.App
         {
             _events |= Game!.TakeEvents();
             if (Game.Phase != GamePhase.GameOver || Screen != AppScreen.Playing) { return; }
-            Screen = AppScreen.Result;
+            SwitchTo(AppScreen.Result);
             IsNewBest = Game.Score > BestScore;
             if (IsNewBest) { BestScore = Game.Score; }
             ResetInput();

@@ -416,5 +416,84 @@ namespace Game.App.Tests
             for (var i = 0; i < 4; i++) { expected.StepTick(); }
             Assert.That(flow.Campaign!.Run.Hash(), Is.EqualTo(expected.Campaign!.Run.Hash()));
         }
+
+        [Test]
+        public void PauseAndSubmitReceivedTogetherStayPaused()
+        {
+            var flow = Create();
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            int playing = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.TogglePause));
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit), flow.ScreenVersion);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void OldDownIsPhysicalOnlyAndOldReleaseAllowsNewPress()
+        {
+            var flow = Create();
+            int title = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            var start = flow.Campaign!.Run.Player.Body.X;
+            var down = Intent.Down(Control.Right);
+            flow.ApplyReceived(down, title);
+            flow.ApplyReceived(down, flow.ScreenVersion);
+            flow.StepTick();
+            Assert.That(flow.Campaign!.Run.Player.Body.X, Is.EqualTo(start));
+            flow.ApplyReceived(Intent.Up(Control.Right), title);
+            flow.ApplyReceived(down, flow.ScreenVersion);
+            flow.StepTick();
+            Assert.That(flow.Campaign!.Run.Player.Body.X, Is.GreaterThan(start));
+        }
+
+        [Test]
+        public void InterludeKeepsDirectionButNotAnAutomaticJump()
+        {
+            var flow = Playing(Short(), Level.Parse("flat", _flat));
+            int version = flow.ScreenVersion;
+            flow.Apply(Intent.Down(Control.Right));
+            StepWhile(flow, AppScreen.Playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Interlude));
+            flow.ApplyReceived(Intent.Up(Control.Right), version);
+            for (int i = 1; i < Interlude; i++) { flow.StepTick(); }
+            flow.ApplyReceived(Intent.Down(Control.Right, 1), version);
+            flow.ApplyReceived(Intent.Down(Control.Jump), version);
+            flow.StepTick();
+            flow.StepTick();
+            var player = flow.Campaign!.Run.Player;
+            Assert.That(player.VelocityX, Is.GreaterThan(0));
+            Assert.That(player.Grounded, Is.True);
+            flow.ApplyReceived(Intent.Up(Control.Jump), version);
+            flow.StepTick();
+            flow.ApplyReceived(Intent.Down(Control.Jump), version);
+            flow.ApplyReceived(Intent.Up(Control.Jump), version);
+            flow.StepTick();
+            Assert.That(player.VelocityY, Is.GreaterThan(0));
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void AliasReleaseLeavesOtherKeyActive(int first, int second)
+        {
+            var flow = Create();
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            void Down(int key) => flow.Apply(Intent.Down(Control.Right, key));
+            void Up(int key) => flow.Apply(Intent.Up(Control.Right, key));
+            Down(first);
+            flow.Apply(Intent.Of(IntentKind.TogglePause));
+            Down(second);
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            Up(second);
+            Down(second);
+            Up(first);
+            var start = flow.Campaign!.Run.Player.Body.X;
+            for (int i = 0; i < 12; i++) { flow.StepTick(); }
+            Assert.That(flow.Campaign!.Run.Player.Body.X, Is.GreaterThan(start));
+            Up(second);
+        }
     }
 }

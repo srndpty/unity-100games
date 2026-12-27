@@ -115,3 +115,7 @@ unity run games/013-tetris -- -executeMethod Game.Unity.Editor.StrataDropSceneBu
 ## 保持の共通化（B-5.4b）
 
 App は [Games100.Input](../../packages/com.games100.input/README.md) の `ActionBindings` を操作ごとに持つ。複数割り当ての開始と終了だけを判定する。ShiftRepeater、ソフトドロップと単独キーの単発処理は従来どおり。
+
+## 画面をまたぐ入力（B-5.5d）
+
+HUD に表示した画面の版をキーとクリックに添え、受信順に処理する。クリックは押し始めた画面と復帰フレームも確認する。画面が替わった後は古い決定を使わず、保持型の押下は物理状態だけ記録し、解放を処理する。同じ試合の連続操作は次のピースにも届く。開始・再開前の Space や回転は新しい画面に渡さない。 新しい画面を表示した後の操作に追加の待ち時間はない。
