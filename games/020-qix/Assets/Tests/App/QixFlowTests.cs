@@ -23,6 +23,47 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void PauseRejectsOldDecisionsEvenAfterReturningToPlaying()
+        {
+            var flow = Playing();
+            var playing = flow.ScreenVersion;
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause), playing);
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit), playing);
+            flow.ApplyReceived(Intent.Of(IntentKind.Restart), playing);
+            flow.ApplyReceived(Intent.Of(IntentKind.BackToTitle), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            flow.ApplyReceived(Intent.Of(IntentKind.TogglePause), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void ReleaseAndRepressAcrossResume()
+        {
+            var flow = Playing();
+            var playing = flow.ScreenVersion;
+            flow.ApplyReceived(Intent.Down(Control.Right), playing);
+            flow.ApplyReceived(Intent.Down(Control.Up), playing);
+            flow.ApplyReceived(Intent.Down(Control.Draw), playing);
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.Up));
+            Assert.That(flow.Held.Draw, Is.True);
+            flow.Apply(Intent.Of(IntentKind.TogglePause));
+            var paused = flow.ScreenVersion;
+            flow.Apply(Intent.Of(IntentKind.Submit));
+            flow.ApplyReceived(Intent.Down(Control.Left), paused);
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.None));
+            Assert.That(flow.Held.Draw, Is.False);
+            flow.ApplyReceived(Intent.Up(Control.Draw), paused);
+            flow.ApplyReceived(Intent.Up(Control.Up), paused);
+            flow.Apply(Intent.Down(Control.Draw));
+            flow.Apply(Intent.Down(Control.Up));
+            Assert.That(flow.Held.Draw, Is.True);
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.Up));
+            flow.Apply(Intent.Up(Control.Up));
+            Assert.That(flow.Held.Direction, Is.EqualTo(Direction.None));
+        }
+
+        [Test]
         public void StartsAtTitleWithoutAGame()
         {
             var flow = new QixFlow(new QixConfig(), 1);

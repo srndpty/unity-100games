@@ -338,5 +338,67 @@ namespace Game.Unity.Tests
             yield return Press(Key.Enter);
             Assert.That(_quits, Is.EqualTo(1));
         }
+
+        private void PrepareFinish()
+        {
+            Flow.MatchFactory = _ => HanabiCaptureScenario.ChainScene(_settings.ToConfig());
+            var start = HanabiGame.Now;
+            Flow.Press(InputButton.Confirm, time: start);
+            Flow.Advance(start);
+            for (var i = 0; i < 20000 && Flow.FinishTicks > 1; i++) { Flow.StepTicks(1); }
+        }
+
+        [UnityTest]
+        public IEnumerator UnrenderedResultCannotReplay()
+        {
+            PrepareFinish();
+            _game.Render();
+            Flow.StepTicks(1);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(Visible("result"), Is.False);
+            _keyboard.Hold(Key.Space);
+            yield return null;
+            Flow.FlushIntents();
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(Visible("result"), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ResultBoundary([Values(Key.Space, Key.J, Key.Enter, Key.NumpadEnter)] Key key)
+        {
+            PrepareFinish();
+            Assert.That(Flow.FinishTicks, Is.EqualTo(1));
+            _game.Render();
+            yield return new WaitForSecondsRealtime(.05f);
+            _keyboard.Hold(key);
+            yield return null;
+            Flow.Advance(HanabiGame.Now);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(Flow.MatchSerial, Is.EqualTo(1));
+            _game.Render();
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(key);
+            Flow.Advance(HanabiGame.Now);
+            Assert.That(Flow.MatchSerial, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator LateConfirmCannotResumeAfterFocus()
+        {
+            yield return StartMatch();
+            var old = HanabiGame.Now;
+            _game.SendMessage("OnApplicationFocus", false);
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            _keyboard.HoldAt(old, Key.Enter);
+            yield return null;
+            Flow.Advance(HanabiGame.Now);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            _keyboard.Hold();
+            yield return null;
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Playing));
+        }
     }
 }

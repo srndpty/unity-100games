@@ -576,16 +576,135 @@ namespace Game.Unity.Tests
         }
 
         [UnityTest]
-        [Category("KnownIssue")]
-        public IEnumerator KnownIssue_ClickPauseAndEnterResumesInSameUpdate()
+        public IEnumerator ClickPauseAndEnterInOneUpdate()
         {
             yield return _keyboard.Tap(Key.Enter);
             yield return null;
-            // B-5.6 で混在を修正したら Paused を期待し、既知の問題から外す。
             SendButtonClick("pause");
             _keyboard.Hold(Key.Enter);
             yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
             Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator KeyBeforePauseClick([Values(Key.Enter, Key.Escape)] Key first)
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            // 入力システムの通知の後、ゲームの Update の前にクリックする。
+            var sent = false;
+            void Click()
+            {
+                if (sent) { return; }
+                sent = true;
+                SendButtonClick("pause");
+            }
+
+            _afterUpdate = Click;
+            InputSystem.onAfterUpdate += _afterUpdate;
+            try
+            {
+                _keyboard.Hold(first);
+                yield return null;
+            }
+            finally { StopAfterUpdate(); }
+
+            Assert.That(sent, Is.True);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator MultipleDecisionsDoNotCrossPause([Values(false, true)] bool pointer)
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            if (pointer)
+            {
+                SendButtonClick("pause");
+                SendButtonClick("pause");
+            }
+            else
+            {
+                _keyboard.Hold(Key.Escape);
+                _keyboard.Hold();
+                _keyboard.Hold(Key.Enter);
+                _keyboard.Hold();
+                _keyboard.Hold(Key.R);
+            }
+
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+        }
+
+        [UnityTest]
+        public IEnumerator OldSubmitCannotStartFromTitle()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            yield return _keyboard.Tap(Key.Escape);
+            yield return null;
+            var button = _game.HudRoot.Q<Button>("submit");
+            PointerEvents.Down(button);
+            yield return _keyboard.Tap(Key.T);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            PointerEvents.Up(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            PointerEvents.Click(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator RestoringClickHeldAcrossFramesIsIgnored()
+        {
+            _game.SendMessage("OnApplicationFocus", false);
+            _game.SendMessage("OnApplicationFocus", true);
+            var button = _game.HudRoot.Q<Button>("submit");
+            PointerEvents.Down(button);
+            for (var i = 0; i < 4; i++) { yield return null; }
+            PointerEvents.Up(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            PointerEvents.Click(button);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator ResumeAndOldClickCannotPauseAgain()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            yield return null;
+            SendButtonClick("pause");
+            _game.Flow.Apply(Intent.Of(IntentKind.TogglePause));
+            _game.Flow.Apply(Intent.Of(IntentKind.Submit));
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator ReleaseDrawAcrossPauseAndPressAgain()
+        {
+            yield return _keyboard.Tap(Key.Enter);
+            _keyboard.Hold(Key.Space, Key.UpArrow);
+            yield return null;
+            _game.Flow.StepTick();
+            Assert.That(_game.Flow.Held.Draw, Is.True);
+            SendButtonClick("pause");
+            _keyboard.Hold();
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Paused));
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Held.Draw, Is.False);
+            Assert.That(_game.Flow.Held.Direction, Is.EqualTo(Direction.None));
+            _keyboard.Hold(Key.Space, Key.UpArrow);
+            yield return null;
+            Assert.That(_game.Flow.Held.Draw, Is.True);
+            Assert.That(_game.Flow.Held.Direction, Is.EqualTo(Direction.Up));
         }
 
         [UnityTest]

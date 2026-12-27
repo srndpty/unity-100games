@@ -21,11 +21,12 @@ namespace Game.Unity
         [SerializeField] private TideClaimFieldView _view;
 
         // 種類の違う操作も押した順に 1 本の列で処理する。Pointer は HUD のボタン由来（フォーカス復帰直後は捨てる）。
-        private readonly List<(Intent Intent, bool Pointer)> _intents = new();
+        private readonly List<(Intent Intent, int ReceivedOn)> _intents = new();
         private readonly List<InputAction> _actions = new();
         private readonly List<AudioClip> _clips = new();
         private double _focusedSince = double.NegativeInfinity;
         private bool _hasFocus = true;
+        private int? _pressedVersion;
         private int _focusRestoredFrame = -2;
         private VisualElement _root;
         private int _version = -1;
@@ -109,30 +110,27 @@ namespace Game.Unity
 
         private void QueueKey(InputAction.CallbackContext context, Intent intent)
         {
-            if (context.time >= _focusedSince) { Queue(intent, false); }
+            if (context.time >= _focusedSince) { Queue(intent); }
         }
 
-        private void Queue(Intent intent, bool pointer)
+        private void Queue(Intent intent)
         {
-            if (AcceptInput()) { _intents.Add((intent, pointer)); }
+            if (AcceptInput()) { _intents.Add((intent, Flow.ScreenVersion)); }
         }
 
         private void Update()
         {
             if (AcceptInput())
             {
-                var justRestored = Time.frameCount <= _focusRestoredFrame + 1;
-                foreach (var (intent, pointer) in _intents)
+                foreach (var (intent, receivedOn) in _intents)
                 {
-                    // ウィンドウを選び直すクリックで HUD のボタンを押さない。
-                    if (pointer && justRestored) { continue; }
                     if (intent.Kind == IntentKind.Quit)
                     {
-                        if (Flow.Screen == AppScreen.Title) { QuitHandler(); }
+                        if (receivedOn == Flow.ScreenVersion && Flow.Screen == AppScreen.Title) { QuitHandler(); }
                         continue;
                     }
 
-                    Flow.Apply(intent);
+                    Flow.ApplyReceived(intent, receivedOn);
                 }
             }
 
@@ -148,6 +146,7 @@ namespace Game.Unity
         {
             if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            _pressedVersion = null;
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             if (focus) { _focusedSince = Time.realtimeSinceStartupAsDouble; }
             Flow.SetFocus(focus);
@@ -192,7 +191,21 @@ namespace Game.Unity
             RenderHud();
         }
 
-        private void Connect(string name, IntentKind kind) => _root.Q<Button>(name).clicked += () => Queue(Intent.Of(kind), true);
+        private void Connect(string name, IntentKind kind)
+        {
+            var button = _root.Q<Button>(name);
+            // 同じ submit を停止とタイトルで再利用する。復帰クリックも押し始めで判定する。
+            button.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0) { return; }
+                _pressedVersion = AcceptInput() && Time.frameCount > _focusRestoredFrame + 1 ? Flow.ScreenVersion : null;
+            }, TrickleDown.TrickleDown);
+            button.clicked += () =>
+            {
+                if (_pressedVersion == Flow.ScreenVersion) { Queue(Intent.Of(kind)); }
+                _pressedVersion = null;
+            };
+        }
 
         // 文字とボタンは表示が変わるときだけ書き換える。
         private void RenderHud()

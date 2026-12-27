@@ -23,7 +23,7 @@ namespace Game.App
 
     /// <summary>
     /// 画面の流れと、プレイヤーの操作を Core へ渡す窓口。人間は座席 0、CPU は座席 1〜3。
-    /// 入力は意図の列にため、順に当てはめる。意図を当てはめて画面が変わったら、同じフレームにたまった残りの意図を捨てる。
+    /// 入力は意図の列にため、順に当てはめる。押下は受け取った画面でだけ有効。画面が変わっても解放を通す。
     /// 押している移動キーはキーごとに持ち、最後に押したものの向きに進む。爆弾は押下を次の Tick の 1 回に変える。
     /// 時刻と Tick の対応（022 の PrecisionFlow と同じ）：試合を始めた・再開した時刻を t0 とし、Tick n は区間 [t0 + (n−1)/60, t0 + n/60) を表す。
     /// 時刻 τ の入力は、τ より前に終わる Tick を先に進めてから当てはめ、τ を含む区間の Tick から効く（<see cref="Advance"/>）。
@@ -53,13 +53,14 @@ namespace Game.App
         private readonly MatchConfig _config;
         private readonly CpuConfig _cpu;
         private readonly FlowSettings _settings;
-        private readonly Queue<Intent> _intents = new();
+        private readonly Queue<(Intent Intent, int ReceivedOn)> _intents = new();
         private readonly List<(InputButton Button, int Key)> _held = new();
         private readonly CpuBrain?[] _brains = new CpuBrain?[Match.Seats];
         private readonly FighterInput[] _inputs = new FighterInput[Match.Seats];
         private int _nextSeed;
         private bool _bombPending;
         private double _now = double.NaN;
+        private double _screenSince = double.NegativeInfinity;
         private double _origin;
         private long _ticksDone;
         private int _frameBudget;
@@ -84,6 +85,9 @@ namespace Game.App
 
         /// <summary>画面の版。画面の切り替え・メニューの値の変化で進む（表示の更新に使う）。</summary>
         public int Version { get; private set; }
+
+        /// <summary>入力の受信画面。表示用の Version と違い、カーソル移動や早送りでは変えない。</summary>
+        public int ScreenVersion { get; private set; }
 
         public AudioCues Cues { get; } = new();
 
@@ -143,7 +147,13 @@ namespace Game.App
 
         // ---- 入力 ----
 
-        public void Enqueue(Intent intent) => _intents.Enqueue(intent);
+        public void Enqueue(Intent intent) => EnqueueReceived(intent, ScreenVersion);
+
+        /// <summary>Unity からは最後に表示した画面の版を受け取る。</summary>
+        public void EnqueueReceived(Intent intent, int receivedOn)
+        {
+            if (HasFocus) { _intents.Enqueue((intent, receivedOn)); }
+        }
 
         public void Press(InputButton button, int key = 0, double time = double.NaN) => Enqueue(Intent.Press(button, key, time));
 
@@ -160,13 +170,12 @@ namespace Game.App
             _frameBudget = _settings.MaxTicksPerFrame;
             while (_intents.Count > 0)
             {
-                var intent = _intents.Dequeue();
-                var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _now;
+                var (intent, receivedOn) = _intents.Dequeue();
+                // 時刻省略時は直近の時計を使うが、復帰より前には戻さない。
+                var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : Math.Max(_now, _screenSince);
                 AdvanceTo(time);
                 if (time > _now) { _now = time; }
-                var screen = Screen;
-                Apply(intent);
-                if (Screen != screen) { _intents.Clear(); }
+                Apply(intent, receivedOn == ScreenVersion && time >= _screenSince);
             }
 
             AdvanceTo(now);
@@ -185,7 +194,7 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
-                TickOnce();
+                TickOnce(_origin + ((double)_ticksDone / FlowSettings.TickRate));
             }
         }
 
@@ -207,17 +216,22 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var screen = Screen;
-                Apply(_intents.Dequeue());
-                if (Screen != screen) { _intents.Clear(); }
+                var (intent, receivedOn) = _intents.Dequeue();
+                Apply(intent, receivedOn == ScreenVersion);
             }
         }
 
         /// <summary>フォーカスを失ったら保留の入力と押しているキーを捨て、試合中なら一時停止にする（戻っても手で再開する）。</summary>
-        public void OnFocusChanged(bool hasFocus)
+        public void OnFocusChanged(bool hasFocus, double time = double.NaN)
         {
+            if (HasFocus == hasFocus) { return; }
             HasFocus = hasFocus;
-            if (hasFocus) { return; }
+            if (hasFocus)
+            {
+                if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+                return;
+            }
+
             _intents.Clear();
             ReleaseAll();
             if (Screen == FlowScreen.Playing) { Pause(); }
@@ -234,10 +248,9 @@ namespace Game.App
             _ => Dir.None,
         };
 
-        private void Apply(Intent intent)
+        private void Apply(Intent intent, bool current)
         {
-            // フォーカスを失っている間は当てはめない（喪失の通知の後に届いた入力も遷移させない）。
-            if (!HasFocus) { return; }
+            if (intent.Pressed && !current) { return; }
             if (Screen == FlowScreen.Playing)
             {
                 ApplyPlaying(intent);
@@ -404,7 +417,7 @@ namespace Game.App
         /// <summary>Tick を進める画面（試合中。決着の後の待ちも含む）。</summary>
         private bool IsTicking => Screen == FlowScreen.Playing && Match != null;
 
-        private void TickOnce()
+        private void TickOnce(double tickEnd = double.NaN)
         {
             // 一時停止・試合の外では時計を止める（044）。
             if (!IsTicking) { return; }
@@ -417,7 +430,7 @@ namespace Game.App
 
             if (match.IsOver)
             {
-                if (--FinishTicks <= 0) { ToResult(); }
+                if (--FinishTicks <= 0) { ToResult(tickEnd); }
                 return;
             }
 
@@ -469,14 +482,15 @@ namespace Game.App
             if (exploded) { Cues.Explode++; }
         }
 
-        private void ToResult()
+        private void ToResult(double tickEnd)
         {
             var match = Match!;
             Outcome = match.Winner == HumanSeat ? App.Outcome.Win
                 : match.Winner < 0 && match.Rank(HumanSeat) == 1 ? App.Outcome.Draw
                 : App.Outcome.Loss;
             MenuCursor = ResultAgain;
-            SetScreen(FlowScreen.Result);
+            ReleaseAll();
+            SetScreen(FlowScreen.Result, tickEnd);
         }
 
         private void Pause()
@@ -507,9 +521,13 @@ namespace Game.App
             _bombPending = false;
         }
 
-        private void SetScreen(FlowScreen screen)
+        private void SetScreen(FlowScreen screen, double tickEnd = double.NaN)
         {
             Screen = screen;
+            ScreenVersion++;
+            // 進行中の遷移は Advance の終了時刻より早い。上限で飛ばした区間も含む Tick 末を使う。
+            if (double.IsFinite(tickEnd)) { _screenSince = tickEnd; }
+            else if (double.IsFinite(_now)) { _screenSince = _now; }
             RestartClock();
             Version++;
         }

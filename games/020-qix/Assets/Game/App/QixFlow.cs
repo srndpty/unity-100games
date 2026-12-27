@@ -48,6 +48,8 @@ namespace Game.App
 
         public AppScreen Screen { get; private set; }
 
+        public int ScreenVersion { get; private set; }
+
         public QixGame? Game { get; private set; }
 
         /// <summary>設定されていれば、キー入力の代わりに自動操縦で動かす（撮影・テスト用）。</summary>
@@ -62,9 +64,14 @@ namespace Game.App
         /// <summary>今の試合で使っている向きと描画キー（HUD の案内用）。</summary>
         public HeldControls Held => _held;
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>画面をまたいだ押下は物理状態だけに反映し、解放は常に通す。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
+            var current = receivedOn == ScreenVersion;
+            if (!current && intent.Kind is not (IntentKind.ControlDown or IntentKind.ControlUp)) { return; }
             switch (intent.Kind)
             {
                 case IntentKind.Submit:
@@ -90,7 +97,7 @@ namespace Game.App
                     // アプリの終了は Unity 層が行う。ここでは状態を変えない。
                     break;
                 case IntentKind.ControlDown:
-                    _held.Press(intent.Control, intent.Key, Screen == AppScreen.Playing);
+                    _held.Press(intent.Control, intent.Key, current && Screen == AppScreen.Playing);
                     break;
                 case IntentKind.ControlUp:
                     _held.Release(intent.Control, intent.Key);
@@ -169,6 +176,7 @@ namespace Game.App
 
         private void SwitchTo(AppScreen screen)
         {
+            ScreenVersion++;
             Screen = screen;
             ResetInput();
         }
