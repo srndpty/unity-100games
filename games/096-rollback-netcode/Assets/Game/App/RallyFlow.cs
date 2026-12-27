@@ -70,6 +70,7 @@ namespace Game.App
         private double _startTime;
         private long _tick;
         private int _screenVersion;
+        private double _confirmSince = double.MinValue;
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
@@ -149,6 +150,7 @@ namespace Game.App
 
         /// <summary>画面か項目が変わるたびに進む版。</summary>
         public int MenuVersion => _screenVersion;
+        public bool InConfirm => Screen == FlowScreen.RemakeConfirm;
 
         public long Tick => _tick;
 
@@ -161,8 +163,16 @@ namespace Game.App
 
         public void Start(double now)
         {
+            // 旧時計の押下・予約・リピートを新しい時刻で再生しない。
+            _queue.Clear();
+            _held.Clear();
+            _stale.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
             _startTime = now;
             _tick = 0;
+            // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
+            _confirmSince = InConfirm ? now : double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -325,7 +335,11 @@ namespace Game.App
                     var input = _queue[dropped++];
                     if (input.Kind == InputKind.Key)
                     {
-                        TrackKey(input);
+                        // 省略区間で押した方向が別のキーのリピートを引き継がないようにする。
+                        if (TrackKey(input) && InConfirm)
+                        {
+                            _stale.Add((input.Key, input.Source));
+                        }
                     }
                 }
 
@@ -439,6 +453,7 @@ namespace Game.App
                 case RecoveryAction.Remake:
                     _remakeFrom = Screen;
                     SetScreen(FlowScreen.RemakeConfirm);
+                    _confirmSince = Math.Max(_confirmSince, TimeOf(_tick + 1));
                     break;
             }
 
@@ -787,11 +802,15 @@ namespace Game.App
             return byTime != 0 ? byTime : a.Seq.CompareTo(b.Seq);
         });
 
+        // 確認を開いた Tick 末を含める。同時刻でも、登録済みの押下は版で区別する。
+        private bool CurrentPress(Input input) =>
+            input.Version == _screenVersion && (!InConfirm || input.Time >= _confirmSince);
+
         private void Apply(Input input)
         {
             if (input.Kind == InputKind.MenuClick)
             {
-                if (Screen != FlowScreen.Play && input.Version == _screenVersion &&
+                if (Screen != FlowScreen.Play && CurrentPress(input) &&
                     input.X >= 0 && input.X < Menu.Count && !Suppressed())
                 {
                     Cursor = input.X;
@@ -866,7 +885,7 @@ namespace Game.App
                 return false;
             }
 
-            if (input.Version != _screenVersion)
+            if (!CurrentPress(input))
             {
                 _stale.Add(id);
                 return false;

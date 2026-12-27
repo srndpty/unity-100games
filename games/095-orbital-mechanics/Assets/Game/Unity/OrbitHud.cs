@@ -30,12 +30,14 @@ namespace Game.Unity
         private readonly Label _menuNotice;
         private readonly Label _menuGuide;
         private bool _doneRow;
-        private readonly Action<int> _clickItem;
+        private readonly Action<int, int> _clickItem;
+        private readonly Action<Button, Action> _connectAnswer;
         private string _shownKey = string.Empty;
 
-        public OrbitHud(VisualElement root, Action<int> clickItem)
+        public OrbitHud(VisualElement root, Action<int, int> clickItem, Action<Button, Action> connectAnswer)
         {
             _clickItem = clickItem;
+            _connectAnswer = connectAnswer;
             _victory = root.Q("victory");
             _lapName = root.Q<Label>("lap-name");
             _lapTitle = root.Q<Label>("lap-title");
@@ -208,13 +210,17 @@ namespace Game.Unity
             var items = flow.CurrentItems;
 
             // 確認は横に並べて「やめる」を中央に置く。縦に並ぶ画面で押した所を続けて押しても、上書き・破棄に当たらない
+            var version = flow.MenuVersion;
             var confirm = flow.Screen is FlowScreen.OverwriteConfirm or FlowScreen.DiscardConfirm or FlowScreen.NewGameConfirm;
             _items.EnableInClassList("confirm", confirm);
             _menuGuide.text = confirm ? Texts.ConfirmGuide : Texts.MenuGuide;
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
-                var button = new Button(() => _clickItem(index)) { text = items[i] };
+                var button = new Button { text = items[i] };
+                void Click() => _clickItem(version, index);
+                if (flow.InConfirm) { _connectAnswer(button, Click); }
+                else { button.clicked += Click; }
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 button.EnableInClassList("confirm-yes", confirm && i > 0);

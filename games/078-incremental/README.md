@@ -102,15 +102,21 @@ HUD のボタンはクリック専用で、キーボードのフォーカスを�
 - **Game.App**（`noEngineReferences`）：`IClock` / `FakeClock`・`Intent`・`Texts`・`IncrementalFlow`・`Autopilot`・`Playability`。実時間の固定刻み変換・オートセーブ・オフライン精算時の即時保存とロールバックを担当。
 - **Game.Unity**：`IncrementalSettings`（ScriptableObject、`decimal` は整数文字列で保持し検証）・`WorkshopStage`（2D スプライト Prefab）・`WorkshopHud`（`PanelRenderer`）・`WorkshopAudio`（`AudioPolicy.ShouldMute` 対応）・`WorkshopGame`・`WorkshopCaptureScenario`。ビルド前検証 `WorkshopBuildCheck` で設定と `Playability.Verify` を検査。
 
+### 保存確認の遅配入力
+
+確認ボタンは同じボタン上の押下と解放を照合し、押下だけ・解放だけ・NavigationSubmit 単独では承認しない。失焦・取消・確認終了で押下を無効にする。
+
+確認を表示する前、または復帰前に押した Y・Enter・Space・Esc とマウス左押下は、後から届いても確認への返答にしない。Input System の発生秒と描画時刻を比較する。0.8 秒の待ちとオフライン精算用の UTC は別に扱う。
+
 ## テスト
 
 | 種類 | 場所 | 実行方法 | 件数 |
 |---|---|---|---|
 | Core EditMode (.NET / Mono) | `Assets/Tests/Core/` | `dev test 078` / `dev test 078 -Unity` | 18 |
-| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 117（ほかに手動の全件照合 1） |
+| App EditMode (.NET / Mono) | `Assets/Tests/App/` | `dev test 078` / `dev test 078 -Unity` | 120（ほかに手動の全件照合 1） |
 | Editor EditMode (Mono) | `Assets/Tests/Editor/` | `dev test 078 -Unity` | 3 |
-| 共通パッケージ (SaveText / TileMotion) | `packages/` | `dev test 078 -Unity` | 169 |
-| Unity PlayMode (実シーン + EvidencePublisher) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 39（ほかに画面付きの 7） |
+| 共通パッケージ (SaveText / TileMotion / Evidence / UnitySupport) | `packages/` | `dev test 078 -Unity` | 391（ほかに手動 2） |
+| Unity PlayMode (実シーン + TestSupport) | `Assets/Tests/Unity/` | `dev test 078 -Unity -Mode PlayMode` | 56（ほかに画面付きの 22） |
 
 ### 画面付きの検証
 
@@ -120,7 +126,7 @@ HUD のボタンはクリック専用で、キーボードのフォーカスを�
 & "C:\Program Files\Unity\Hub\Editor\6000.6.9f1\Editor\Unity.exe" -projectPath games\078-incremental -runTests -testPlatform PlayMode -testFilter Game.Unity.Tests.ButtonFocusTests -testResults "$PWD\tmp\078-gui.xml" -logFile "$PWD\tmp\078-gui.log"
 ```
 
-10 件すべてが成功（スキップ 0）なら合格。保存先は、シーンを読む前にメモリへ差し替え、差し替わったことも各テストが確かめるので、本物のセーブは読まない。
+遅配キー 4 件、マウス 1 件、確認再入場と復帰 1 件を含み、押下対応の 9 件を加えた 25 件すべてが成功（スキップ 0）なら合格。保存先は、シーンを読む前にメモリへ差し替え、差し替わったことも各テストが確かめるので、本物のセーブは読まない。
 
 ## 未実装範囲
 

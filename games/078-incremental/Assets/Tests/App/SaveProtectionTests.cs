@@ -785,5 +785,17 @@ namespace Game.App.Tests
 
             public bool TryDelete(out string failure) => throw new NotSupportedException();
         }
+
+        [Test]
+        public void ConfirmGuardEndsAtPointEightSeconds([Values(-1, 0, 1)] int offset)
+        {
+            var store = new MemorySaveStore { Content = Broken };
+            var flow = NewFlow(store, new FakeClock(T0));
+            Assert.That(Do(flow, Intent.StartNew()), Is.True);
+            flow.StepFixedTicks((IncrementalConfig.TickRate * 4 / 5) + offset);
+            Assert.That(flow.Apply(Intent.ConfirmYes()), Is.EqualTo(offset >= 0));
+            Assert.That(store.Writes, Is.EqualTo(offset >= 0 ? 1 : 0));
+            Assert.That(NewFlow(store, new FakeClock(T0)).CanContinue, Is.EqualTo(offset >= 0));
+        }
     }
 }

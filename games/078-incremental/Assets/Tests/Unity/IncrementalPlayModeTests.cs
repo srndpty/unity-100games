@@ -295,7 +295,7 @@ namespace Game.Unity.Tests
             foreach (var key in new[] { Key.Space, Key.Enter, Key.Escape })
             {
                 Submit(game.Hud!.StartNewButton);
-                Submit(game.Hud.ConfirmYesButton);
+                ClickAnswer(game.Hud.ConfirmYesButton);
                 yield return _keyboard!.Tap(Key.Y);
                 Assert.That(game.Flow.Screen, Is.EqualTo(ScreenState.Confirm), "開いた直後の決定は捨てる");
                 Assert.That(game.Hud.ConfirmText, Does.Contain("失われます"));
@@ -307,7 +307,7 @@ namespace Game.Unity.Tests
 
             Submit(game.Hud!.StartNewButton);
             yield return new WaitForSecondsRealtime(1.2f);
-            Submit(game.Hud.ConfirmYesButton);
+            ClickAnswer(game.Hud.ConfirmYesButton);
             Assert.That((game.Flow.Screen, store.Writes), Is.EqualTo((ScreenState.Playing, 1)));
             Assert.That(game.Flow.Game!.TotalProduced, Is.EqualTo(0m));
         }
@@ -428,7 +428,7 @@ namespace Game.Unity.Tests
                 yield return PassGuard(game);
                 if (mash == Key.None)
                 {
-                    Submit(game.Hud.ConfirmNoButton);
+                    ClickAnswer(game.Hud.ConfirmNoButton);
                     Submit(game.Hud.PauseSaveButton);
                     Submit(game.Hud.ResumeButton);
                 }
@@ -470,6 +470,16 @@ namespace Game.Unity.Tests
         {
             game.Flow.StepFixedTicks(IncrementalConfig.TickRate);
             yield return null;
+        }
+
+        // 確認ボタンはフォーカス対象外。押下を伴わない NavigationSubmit を承認に使わない。
+        private static void ClickAnswer(UnityEngine.UIElements.Button button)
+        {
+            var pointer = new Event { type = EventType.MouseDown, mousePosition = button.worldBound.center, button = 0 };
+            using (var down = UnityEngine.UIElements.PointerDownEvent.GetPooled(pointer)) { button.SendEvent(down); }
+            pointer.type = EventType.MouseUp;
+            using var up = UnityEngine.UIElements.PointerUpEvent.GetPooled(pointer);
+            button.SendEvent(up);
         }
 
         private static void Submit(UnityEngine.UIElements.Button button)
