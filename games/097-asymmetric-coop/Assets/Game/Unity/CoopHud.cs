@@ -20,14 +20,16 @@ namespace Game.Unity
         private readonly VisualElement _items;
         private readonly Label _menuNotice;
         private readonly Action<int, int> _clickItem;
+        private readonly Action<Button, Action> _connectAnswer;
         private string _shownKey = string.Empty;
         private CoopFlow _shownFlow;
 
         /// <param name="root">画面のルート要素。</param>
         /// <param name="clickItem">ボタンを描いた時のメニューの版と、項目の番号を渡す。</param>
-        public CoopHud(VisualElement root, Action<int, int> clickItem)
+        public CoopHud(VisualElement root, Action<int, int> clickItem, Action<Button, Action> connectAnswer)
         {
             _clickItem = clickItem;
+            _connectAnswer = connectAnswer;
             Root = root;
             _play = root.Q("play");
             _menu = root.Q("menu");
@@ -117,7 +119,10 @@ namespace Game.Unity
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
-                var button = new Button(() => _clickItem(version, index)) { text = items[i] };
+                var button = new Button { text = items[i] };
+                void Click() => _clickItem(version, index);
+                if (flow.Screen == FlowScreen.RemakeConfirm) { _connectAnswer(button, Click); }
+                else { button.clicked += Click; }
                 button.AddToClassList("item");
                 button.AddToClassList("item-" + i);
                 button.EnableInClassList("cursor", i == flow.Cursor);

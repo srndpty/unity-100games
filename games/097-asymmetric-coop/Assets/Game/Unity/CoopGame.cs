@@ -40,6 +40,13 @@ namespace Game.Unity
         private FontAsset _font;
         private bool _focused = true;
         private int _ignoreUntilFrame;
+        private int _drawnMenu = -1;
+        private double _confirmDrawnAt;
+        private double _mouseDownAt;
+        private int _pendingDowns;
+        private int _mouseFrame;
+        private Button _pressed;
+        private double _pressedAt;
         private Mesh _mesh;
         private AudioClip _tone;
         private bool _audioChanged;
@@ -104,6 +111,7 @@ namespace Game.Unity
             Manual = true;
             CloseUdp();
             _flow = new CoopFlow(settings.Rules, settings.Flow, store, EvidenceCapture.Seed);
+            _drawnMenu = -1;
             _flow.Start(0);
             Render();
         }
@@ -124,6 +132,12 @@ namespace Game.Unity
             DrawRoom(builder, _flow.View, _flow.SelectedDial);
             builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
             _hud?.Show(_flow);
+            if (_hud != null && _drawnMenu != _flow.MenuVersion)
+            {
+                _pressed = null;
+                _drawnMenu = _flow.MenuVersion;
+                if (_flow.Screen == FlowScreen.RemakeConfirm) { _confirmDrawnAt = InputState.currentTime; }
+            }
         }
 
         public void OnApplicationFocus(bool value)
@@ -131,6 +145,13 @@ namespace Game.Unity
             if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
             {
                 return;
+            }
+
+            if (_focused == value) { return; }
+            _pressed = null;
+            if (value && _flow?.Screen == FlowScreen.RemakeConfirm)
+            {
+                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
             }
 
             _focused = value;
@@ -173,13 +194,14 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
+            _pressed = null;
             _hud = new CoopHud(root, (menuVersion, item) =>
             {
                 if (AcceptInput)
                 {
                     _flow.MenuClick(InputState.currentTime, menuVersion, item);
                 }
-            });
+            }, ConnectAnswer);
             Render();
         }
 
@@ -196,6 +218,8 @@ namespace Game.Unity
         private void OnDisable()
         {
             InputSystem.onEvent -= ReadInputEvent;
+            _pendingDowns = 0;
+            _pressed = null;
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
 
@@ -222,11 +246,53 @@ namespace Game.Unity
         }
 
         private bool AcceptInput =>
-            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
+            isActiveAndEnabled && Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
             Time.frameCount > _ignoreUntilFrame && _flow != null;
+
+        private void ObservePress(double time)
+        {
+            // 同一フレームの古い押下を、後続の新しい押下で有効にしない。
+            if (_mouseFrame != Time.frameCount) { _pendingDowns = 0; }
+            _mouseDownAt = _pendingDowns == 0 ? time : Math.Min(_mouseDownAt, time);
+            _pendingDowns++;
+            _mouseFrame = Time.frameCount;
+        }
+
+        private void ConnectAnswer(Button button, Action answer)
+        {
+            var version = _flow.MenuVersion;
+            button.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _pressed = null;
+                if (e.button != 0 || !button.worldBound.Contains(e.position) || !AcceptInput || version != _flow.MenuVersion || _flow.Screen != FlowScreen.RemakeConfirm) { return; }
+                // Input System を通らない UI 直接操作でも、押した時点で記録する。
+                _pressedAt = _pendingDowns == 0 ? InputState.currentTime : _mouseDownAt;
+                if (_pendingDowns > 0) { _pendingDowns--; }
+                if (CanPress(_pressedAt)) { _pressed = button; }
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => _pressed = null, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_ => _pressed = null);
+            button.clickable.clickedWithEventInfo += e =>
+            {
+                var valid = _pressed == button && e is PointerUpEvent && AcceptInput &&
+                    version == _flow.MenuVersion && CanPress(_pressedAt);
+                _pressed = null;
+                if (valid) { answer(); }
+            };
+        }
+
+        private bool CanPress(double time) =>
+            _flow.Screen != FlowScreen.RemakeConfirm || (_drawnMenu == _flow.MenuVersion && time >= _confirmDrawnAt);
 
         private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
         {
+            // clicked は解放時に届くため、押したイベントの時刻を別に控える。
+            if (device is Mouse mouse && mouse.leftButton.ReadValueFromEvent(inputEvent, out var pressed) &&
+                pressed >= 0.5f && !mouse.leftButton.isPressed)
+            {
+                ObservePress(inputEvent.time);
+            }
+
             if (!AcceptInput || device is not Keyboard keyboard)
             {
                 return;
@@ -251,7 +317,8 @@ namespace Game.Unity
 
         private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
         {
-            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed &&
+                (value < 0.5f || CanPress(inputEvent.time)))
             {
                 _flow.Key(inputEvent.time, key, value >= 0.5f, source);
             }

@@ -65,6 +65,7 @@ namespace Game.App
         private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
         private readonly Queue<byte[]> _outgoing = new();
         private double _startTime;
+        private double _confirmSince = double.MinValue;
         private long _tick;
         private int _screenVersion;
         private long _inputSeq;
@@ -209,6 +210,13 @@ namespace Game.App
 
         public void Start(double now)
         {
+            // 原点が替わる。進行や確認内容は保ち、以前の時計の操作だけを切り離す。
+            _queue.Clear();
+            _held.Clear();
+            _stale.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+            _confirmSince = Screen == FlowScreen.RemakeConfirm ? now : double.MinValue;
             _startTime = now;
             _tick = 0;
         }
@@ -474,9 +482,16 @@ namespace Game.App
         /// <summary>確認の間に元の記録が戻っていて、未保存のクリアもなければ、書かずにそのまま使う。</summary>
         private void Remake()
         {
-            var result = _records.RemakeUnlessRestored();
-            _outcome = !Report(result) ? Texts.NotSavedItem : result.Saved ? Texts.SavedItem : Texts.ReadItem;
-            RenewMenu();
+            try
+            {
+                var result = _records.RemakeUnlessRestored();
+                _outcome = !Report(result) ? Texts.NotSavedItem : result.Saved ? Texts.SavedItem : Texts.ReadItem;
+            }
+            finally
+            {
+                // 例外で確認に留まるときも、残りの入力で再試行しない。
+                RenewMenu();
+            }
         }
 
         /// <summary>まだ終わっていなければ、続きの項目に戻す（続けて押した決定で試合を始めない）。</summary>
@@ -746,6 +761,13 @@ namespace Game.App
 
         private void Apply(Input input)
         {
+            // 受信版が合っても発生時刻が古い押下は保持に入れない。解放は版・時刻を問わず通す。
+            if (Screen == FlowScreen.RemakeConfirm && (input.Kind == InputKind.MenuClick || input.Down) &&
+                (input.Version != _screenVersion || input.Time < _confirmSince))
+            {
+                return;
+            }
+
             if (input.Kind == InputKind.MenuClick)
             {
                 if (Screen != FlowScreen.Play && input.Version == _screenVersion &&
@@ -993,6 +1015,8 @@ namespace Game.App
         /// <summary>画面か項目の意味が変わった。それより前に押した入力は効かせず、押したままのキーは押し直しを求める。</summary>
         private void RenewMenu()
         {
+            // 結果表示を含め、項目の意味が替わった Tick の末から次の操作を受け付ける。
+            if (Screen == FlowScreen.RemakeConfirm) { _confirmSince = TimeOf(_tick + 1); }
             _screenVersion++;
             _stale.Clear();
             foreach (var id in _held)

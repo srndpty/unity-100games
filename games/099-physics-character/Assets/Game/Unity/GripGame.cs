@@ -46,6 +46,14 @@ namespace Game.Unity
         private AudioClip _tone;
         private bool _focused = true;
         private int _ignoreUntilFrame;
+        private int _drawnMenu = -1;
+        private double _confirmDrawnAt;
+        private double _mouseDownAt;
+        private int _pendingDowns;
+        private int _mouseFrame;
+        private Button _pressed;
+        private double _pressedAt;
+        private readonly Dictionary<UnityEngine.InputSystem.Controls.KeyControl, double> _answerTimes = new();
         private float _yaw = 90f;
         private float _pitch;
         private readonly FixedJoint[] _joints = new FixedJoint[2];
@@ -133,6 +141,7 @@ namespace Game.Unity
             ReleaseJoint(Hand.Left);
             ReleaseJoint(Hand.Right);
             _flow = new GripFlow(settings.Rules, settings.Flow, store);
+            _drawnMenu = -1;
             _flow.Start(0);
             Render();
         }
@@ -155,6 +164,12 @@ namespace Game.Unity
             }
 
             _hud?.Show(_flow);
+            if (_hud != null && _drawnMenu != _flow.MenuVersion)
+            {
+                _pressed = null;
+                _drawnMenu = _flow.MenuVersion;
+                if (_flow.Screen == FlowScreen.RemakeConfirm) { _confirmDrawnAt = InputState.currentTime; }
+            }
         }
 
         /// <summary>テスト・撮影用に掴みを試みる。</summary>
@@ -223,6 +238,14 @@ namespace Game.Unity
                 return;
             }
 
+            if (_focused == value) { return; }
+            _pressed = null;
+            _answerTimes.Clear();
+            if (value && _flow?.Screen == FlowScreen.RemakeConfirm)
+            {
+                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
+            }
+
             _focused = value;
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
@@ -265,12 +288,17 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                InputSystem.onEvent += ReadInputEvent;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             }
         }
 
         private void OnDisable()
         {
+            InputSystem.onEvent -= ReadInputEvent;
+            _pendingDowns = 0;
+            _answerTimes.Clear();
+            _pressed = null;
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
             RestorePhysicsClock();
             if (Application.isPlaying)
@@ -399,6 +427,73 @@ namespace Game.Unity
             }
         }
 
+        private bool AcceptInput =>
+            isActiveAndEnabled && Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
+            Time.frameCount > _ignoreUntilFrame && _flow != null;
+
+        private void ObservePress(double time)
+        {
+            // 同一フレームの古い押下を、後続の新しい押下で有効にしない。
+            if (_mouseFrame != Time.frameCount) { _pendingDowns = 0; }
+            _mouseDownAt = _pendingDowns == 0 ? time : Math.Min(_mouseDownAt, time);
+            _pendingDowns++;
+            _mouseFrame = Time.frameCount;
+        }
+
+        private void ConnectAnswer(Button button, Action answer)
+        {
+            var version = _flow.MenuVersion;
+            button.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _pressed = null;
+                if (e.button != 0 || !button.worldBound.Contains(e.position) || !AcceptInput || version != _flow.MenuVersion || _flow.Screen != FlowScreen.RemakeConfirm) { return; }
+                // Input System を通らない UI 直接操作でも、押した時点で記録する。
+                _pressedAt = _pendingDowns == 0 ? InputState.currentTime : _mouseDownAt;
+                if (_pendingDowns > 0) { _pendingDowns--; }
+                if (CanPress(_pressedAt)) { _pressed = button; }
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => _pressed = null, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_ => _pressed = null);
+            button.clickable.clickedWithEventInfo += e =>
+            {
+                var valid = _pressed == button && e is PointerUpEvent && AcceptInput &&
+                    version == _flow.MenuVersion && CanPress(_pressedAt);
+                _pressed = null;
+                if (valid) { answer(); }
+            };
+        }
+
+        private bool CanPress(double time) =>
+            _flow.Screen != FlowScreen.RemakeConfirm || (_drawnMenu == _flow.MenuVersion && time >= _confirmDrawnAt);
+
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
+        {
+            // clicked は解放時に届くため、押したイベントの時刻を別に控える。
+            if (device is Mouse mouse && mouse.leftButton.ReadValueFromEvent(inputEvent, out var pressed) &&
+                pressed >= 0.5f && !mouse.leftButton.isPressed)
+            {
+                ObservePress(inputEvent.time);
+            }
+
+            // 通常の操作は従来のポーリングのまま。確認中のメニューキーだけ押下の発生秒を補う。
+            if (!AcceptInput || _flow.Screen != FlowScreen.RemakeConfirm || device is not Keyboard keyboard) { return; }
+            ObserveKey(keyboard.upArrowKey, inputEvent);
+            ObserveKey(keyboard.wKey, inputEvent);
+            ObserveKey(keyboard.downArrowKey, inputEvent);
+            ObserveKey(keyboard.sKey, inputEvent);
+            ObserveKey(keyboard.enterKey, inputEvent);
+            ObserveKey(keyboard.escapeKey, inputEvent);
+        }
+
+        private void ObserveKey(UnityEngine.InputSystem.Controls.KeyControl key, InputEventPtr inputEvent)
+        {
+            if (key.ReadValueFromEvent(inputEvent, out var value) && value >= 0.5f && !key.isPressed)
+            {
+                _answerTimes[key] = _answerTimes.TryGetValue(key, out var first)
+                    ? Math.Min(first, inputEvent.time) : inputEvent.time;
+            }
+        }
+
         private void ReadInput()
         {
             var keyboard = Keyboard.current;
@@ -415,6 +510,7 @@ namespace Game.Unity
             ReadKey(keyboard.sKey, FlowKey.Down, 3, now, menuOnly: true);
             ReadKey(keyboard.enterKey, FlowKey.Confirm, 4, now);
             ReadKey(keyboard.escapeKey, FlowKey.Back, 5, now);
+            _answerTimes.Clear();
 
             if (_flow.Screen != FlowScreen.Play || !_focused ||
                 Time.frameCount <= _ignoreUntilFrame)
@@ -447,7 +543,11 @@ namespace Game.Unity
         {
             if (key.wasPressedThisFrame && (!menuOnly || _flow.Screen != FlowScreen.Play))
             {
-                _flow.Key(now, flowKey, true, source);
+                if (_flow.Screen != FlowScreen.RemakeConfirm) { _flow.Key(now, flowKey, true, source); }
+                else if (_answerTimes.TryGetValue(key, out var time) && CanPress(time))
+                {
+                    _flow.Key(time, flowKey, true, source);
+                }
             }
 
             if (key.wasReleasedThisFrame)
@@ -777,14 +877,16 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(_font);
             }
 
+            _pressed = null;
             _hud = new GripHud(root, (version, index) =>
             {
-                if (!Manual && !EvidenceCapture.IsRunning && _focused &&
-                    Time.frameCount > _ignoreUntilFrame)
+                if (AcceptInput)
                 {
-                    _flow.MenuClick(InputState.currentTime, version, index);
+                    // 確認は解放時に成立するが、待ち時間の判定には押下時刻を渡す。
+                    var time = _flow.Screen == FlowScreen.RemakeConfirm ? _pressedAt : InputState.currentTime;
+                    _flow.MenuClick(time, version, index);
                 }
-            });
+            }, ConnectAnswer);
             Render();
         }
 

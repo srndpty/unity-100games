@@ -21,13 +21,15 @@ namespace Game.Unity
         private readonly Label _transport;
         private readonly Label _menuTransport;
         private readonly Action<int, int> _clickItem;
+        private readonly Action<Button, Action> _connectAnswer;
         private DeductionFlow _shownFlow;
         private int _shownVersion;
 
         /// <param name="clickItem">項目を描いた時の <see cref="DeductionFlow.MenuVersion"/> と、項目の番号。</param>
-        public DeductionHud(VisualElement root, Action<int, int> clickItem)
+        public DeductionHud(VisualElement root, Action<int, int> clickItem, Action<Button, Action> connectAnswer)
         {
             _clickItem = clickItem;
+            _connectAnswer = connectAnswer;
             Root = root;
             _transport = root.Q<Label>("transport");
             _menuTransport = root.Q<Label>("menu-transport");
@@ -100,7 +102,10 @@ namespace Game.Unity
                 for (var i = 0; i < items.Length; i++)
                 {
                     var index = i;
-                    var button = new Button(() => _clickItem(version, index)) { text = items[i] };
+                    var button = new Button { text = items[i] };
+                    void Click() => _clickItem(version, index);
+                    if (flow.Screen == FlowScreen.RemakeConfirm) { _connectAnswer(button, Click); }
+                    else { button.clicked += Click; }
                     button.AddToClassList("item");
                     _items.Add(button);
                 }
