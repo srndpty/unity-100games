@@ -301,6 +301,7 @@ namespace Game.App.Tests
             flow.SetFocus(false, 1);
             flow.SetFocus(true, 100);
             flow.SetFocus(true, 101);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(previous + 1));
             flow.Apply(new Intent(IntentKind.Submit, 99));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(new Intent(IntentKind.Submit, 100));
@@ -372,6 +373,36 @@ namespace Game.App.Tests
                 flow.Apply(new Intent(IntentKind.Submit, time));
                 Assert.That(flow.Screen, Is.EqualTo(time < boundary ? AppScreen.Result : AppScreen.Playing));
             }
+        }
+
+        [Test]
+        public void UntimedFocusLossDoesNotReuseTheLastPressTime()
+        {
+            var flow = TestKit.Flow();
+            var submit = new Intent(IntentKind.Submit, .001);
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.Apply(new Intent(IntentKind.Submit, .01));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(1));
+            flow.SetFocus(false);
+            flow.SetFocus(true);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void InputAndAdvanceShareFiveTicks()
+        {
+            var flow = TestKit.Flow();
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.AccelDown, .051));
+            Assert.That(flow.Race.Tick, Is.EqualTo(3));
+            flow.Advance(10);
+            Assert.That(flow.Race.Tick, Is.EqualTo(5));
         }
     }
 }

@@ -331,6 +331,7 @@ namespace Game.App.Tests
             flow.SetFocus(false, 1);
             flow.SetFocus(true, 100);
             flow.SetFocus(true, 101);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
             flow.Apply(Intent.Of(IntentKind.Submit, 99));
             Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
             flow.Apply(Intent.Of(IntentKind.Submit, 100));
@@ -404,6 +405,81 @@ namespace Game.App.Tests
             var start = flow.Run!.Hero.Position;
             flow.StepTick();
             Assert.That(flow.Run.Hero.Position, Is.EqualTo(start));
+        }
+
+        [Test]
+        public void UntimedFocusLossDoesNotReuseTheLastPressTime()
+        {
+            var flow = AppLab.NewFlow();
+            var submit = Intent.Of(IntentKind.Submit, .001);
+            flow.Apply(submit);
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.Apply(Intent.Of(IntentKind.Submit, .01));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+            flow.SetFocus(false);
+            flow.SetFocus(true);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(4));
+        }
+
+        [TestCase(0)]
+        [TestCase(300)]
+        public void LongFrameEndsOnFirstOfFiveRemainingTicks(double origin)
+        {
+            double boundary = origin + (596.0 / 60);
+            foreach (double time in new[] { boundary - .0001, boundary, boundary + .0001, origin + 9.95 })
+            {
+                var flow = LastTick();
+                if (origin > 0)
+                {
+                    flow.Apply(Intent.Of(IntentKind.Back, .4999));
+                    Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+                    flow.Apply(Intent.Of(IntentKind.Submit, origin));
+                }
+
+                flow.Advance(origin + 10);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+                flow.Apply(Intent.Of(IntentKind.Submit, time));
+                Assert.That(flow.Screen, Is.EqualTo(time < boundary ? AppScreen.Result : AppScreen.Title));
+            }
+        }
+
+        [Test]
+        public void ReceiptReportsAdmissionEvenWhenOperationHasNoEffect()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            int playing = flow.ScreenVersion;
+            var remove = Intent.With(IntentKind.Unequip, (int)Slot.Weapon, 1);
+            Assert.That(flow.ApplyReceived(remove, playing), Is.True);
+            Assert.That(flow.ApplyReceived(Intent.Of(IntentKind.ToggleInventory, 1), playing), Is.True);
+            int bag = flow.ScreenVersion;
+            Assert.That(bag, Is.EqualTo(playing + 1));
+            Assert.That(flow.ApplyReceived(remove, playing), Is.False);
+            Assert.That(flow.Run!.EquippedAt(Slot.Weapon), Is.Not.Null);
+            Assert.That(flow.ApplyReceived(remove, bag), Is.True);
+            Assert.That(flow.Run.EquippedAt(Slot.Weapon), Is.Null);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(bag));
+            Assert.That(flow.ApplyReceived(Intent.Up(Control.Right, 0), playing), Is.True);
+            Assert.That(flow.ApplyReceived(Intent.Of(IntentKind.Back, 0), bag), Is.False);
+            Assert.That(flow.ApplyReceived(Intent.Of(IntentKind.Back, 1), bag), Is.True);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(bag + 1));
+        }
+
+        [Test]
+        public void InputAndAdvanceShareFiveTicks()
+        {
+            var flow = AppLab.NewFlow();
+            Begin(flow, 0);
+            flow.Apply(Intent.Down(Control.Right, .051));
+            Assert.That(flow.Run!.Tick, Is.EqualTo(3));
+            flow.Advance(10);
+            Assert.That(flow.Run!.Tick, Is.EqualTo(5));
         }
     }
 }

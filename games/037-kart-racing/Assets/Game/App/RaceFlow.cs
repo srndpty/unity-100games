@@ -1,5 +1,6 @@
 using System;
 using Game.Core;
+using Games100.Input;
 
 namespace Game.App
 {
@@ -44,8 +45,8 @@ namespace Game.App
         private readonly KartConfig _config;
         private readonly Track _track;
         private bool _hasFocus = true;
-        private double _screenSince = double.NegativeInfinity;
-        private double _transitionTime = double.NegativeInfinity;
+        private readonly InputBoundary _boundary = new();
+        private double _transitionTime = double.MinValue;
         private int _left;
         private int _right;
         private int _accel;
@@ -65,7 +66,7 @@ namespace Game.App
             Race = new Race(_config, _track);
         }
 
-        public int ScreenVersion { get; private set; }
+        public int ScreenVersion => _boundary.Version;
 
         public AppScreen Screen { get; private set; } = AppScreen.Title;
 
@@ -91,7 +92,7 @@ namespace Game.App
                 or IntentKind.AccelUp or IntentKind.BrakeUp or IntentKind.DriftUp;
             if (!release)
             {
-                if (receivedOn != ScreenVersion || intent.Time < _screenSince) { return; }
+                if (!_boundary.Accept(receivedOn, intent.Time)) { return; }
                 _transitionTime = intent.Time;
             }
 
@@ -122,8 +123,9 @@ namespace Game.App
         {
             if (_hasFocus == focus) { return; }
             _hasFocus = focus;
-            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
-            _transitionTime = _screenSince;
+            if (double.IsFinite(time)) { _boundary.Restore(time); }
+            // 下限は Restore が保持する。直前の入力や Tick を失焦による遷移の時刻に使わない。
+            _transitionTime = double.MinValue;
             if (focus) { return; }
             if (Screen == AppScreen.Playing)
             {
@@ -227,8 +229,7 @@ namespace Game.App
         private void SwitchTo(AppScreen next)
         {
             Screen = next;
-            ScreenVersion++;
-            _screenSince = Math.Max(_screenSince, _transitionTime);
+            _boundary.Change(_transitionTime);
         }
 
         private void AdvanceTo(double time)

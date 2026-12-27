@@ -488,5 +488,22 @@ namespace Game.Unity.Tests
             yield return keyboard.Tap(Key.Enter);
             Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
         }
+
+        [UnityTest]
+        public IEnumerator StandaloneInputNeedsTheDrawnVersionAtReceipt()
+        {
+            using var keyboard = new TestKeyboard();
+            using var input = new ThistleInput();
+            input.Enable();
+            Assert.That(input.DrawnVersion, Is.EqualTo(-1));
+            yield return keyboard.Tap(Key.Enter);
+            Assert.That(input.Pending, Has.Count.EqualTo(1));
+            input.DrawnVersion = _game.Flow.ScreenVersion;
+            input.ApplyTo(_game.Flow);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            yield return keyboard.Tap(Key.Enter);
+            input.ApplyTo(_game.Flow);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
     }
 }
