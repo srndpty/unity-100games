@@ -115,3 +115,5 @@ dev capture 038  # 証跡を evidence/ に撮る（画像は captures/<画像世
 操縦キーの解放は画面をまたいでも処理する。Fire と Cycle の短押しは次の Tick に残し、停止時には予約と保持を消す。
 
 Unity は最後に HUD に反映した画面の版と発生時刻を入力に添える。App の直接の Apply は呼び出した時点の版を使う。入力時刻まで進めてから、別の版の押下や画面の切り替え・フォーカス復帰より前の押下を除く。決着を進めた決定は結果画面へ持ち越さず、結果表示後の新しい決定は直ちに受け付ける。
+
+App の [InputBoundary](../../packages/com.games100.input/README.md) が入力版と発生時刻の下限を管理する。飛行中の姿勢・標的の変化では版を進めない。物理キーごとの解放と Fire・Cycle の押下印は SortieFlow が管理する。HalcyonInput を単独で使う場合も、初回表示時と再描画時に DrawnVersion を設定する。

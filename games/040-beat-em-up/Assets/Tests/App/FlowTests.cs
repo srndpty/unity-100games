@@ -9,9 +9,9 @@ namespace Game.App.Tests
     {
         private static void Press(BrawlFlow flow, IntentKind kind, double time) => flow.Apply(new Intent(kind, time));
 
-        private static BrawlFlow Started(double time = 0)
+        private static BrawlFlow Started(double time = 0, int rate = 60)
         {
-            var flow = AppLab.Flow();
+            var flow = AppLab.Flow(config: new BrawlConfig { TickRate = rate });
             Press(flow, IntentKind.Submit, time);
             Press(flow, IntentKind.Submit, time);
             Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
@@ -273,16 +273,16 @@ namespace Game.App.Tests
             return total;
         }
 
-        private static BrawlFlow WithPilot()
+        private static BrawlFlow WithPilot(int rate = 60)
         {
-            var flow = Started();
+            var flow = Started(rate: rate);
             flow.Pilot = new Autopilot(1);
             return flow;
         }
 
-        private static BrawlFlow LastTick()
+        private static BrawlFlow LastTick(int rate = 60)
         {
-            var reference = WithPilot();
+            var reference = WithPilot(rate);
             int ticks = 0;
             while (reference.Screen == BrawlScreen.Playing && ticks < 60000)
             {
@@ -291,9 +291,9 @@ namespace Game.App.Tests
             }
 
             Assert.That(reference.Screen, Is.EqualTo(BrawlScreen.Result));
-            var flow = WithPilot();
+            var flow = WithPilot(rate);
             for (int i = 30; i < ticks; i++) { flow.StepTick(); }
-            for (int i = 1; i <= 29; i++) { flow.Advance((i + .1) / 60); }
+            for (int i = 1; i <= 29; i++) { flow.Advance((i + .1) / rate); }
             Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
             return flow;
         }
@@ -350,6 +350,7 @@ namespace Game.App.Tests
             flow.SetFocus(false, 1);
             flow.SetFocus(true, 100);
             flow.SetFocus(true, 101);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
             flow.Apply(new Intent(IntentKind.Submit, 99));
             Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Paused));
             flow.Apply(new Intent(IntentKind.Submit, 100));
@@ -396,6 +397,94 @@ namespace Game.App.Tests
             flow.Apply(new Intent(IntentKind.Cancel, 0));
             flow.Apply(new Intent(IntentKind.Submit, 0));
             Assert.That(flow.KeyPad(), Is.EqualTo(Pad.Neutral));
+        }
+
+        [Test]
+        public void UntimedFocusLossDoesNotReuseTheLastPressTime()
+        {
+            var flow = AppLab.Flow();
+            var submit = new Intent(IntentKind.Submit, .001);
+            flow.Apply(submit);
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+            flow.Apply(new Intent(IntentKind.Submit, .01));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(2));
+            flow.SetFocus(false);
+            flow.SetFocus(true);
+            Assert.That(flow.ScreenVersion, Is.EqualTo(3));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Paused));
+            flow.Apply(submit);
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Playing));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(4));
+        }
+
+        [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
+        public void NonFiniteTimeRejectsPressButAllowsRelease(double time)
+        {
+            var flow = Started();
+            flow.Apply(new Intent(IntentKind.LeftDown, time));
+            Assert.That(flow.KeyPad(), Is.EqualTo(Pad.Neutral));
+            flow.Apply(new Intent(IntentKind.LeftDown, 0));
+            Assert.That(flow.KeyPad(), Is.Not.EqualTo(Pad.Neutral));
+            flow.Apply(new Intent(IntentKind.LeftUp, time));
+            Assert.That(flow.KeyPad(), Is.EqualTo(Pad.Neutral));
+        }
+
+        [TestCase(0, 60)]
+        [TestCase(300, 60)]
+        [TestCase(0, 90)]
+        [TestCase(300, 90)]
+        public void LongFrameEndsOnFirstOfFiveRemainingTicks(double origin, int rate)
+        {
+            double boundary = origin + (((10 * rate) - 4.0) / rate);
+            foreach (double time in new[] { boundary - .0001, boundary, boundary + .0001, origin + 9.95, origin + 9.99 })
+            {
+                var flow = LastTick(rate);
+                if (origin > 0)
+                {
+                    flow.Apply(new Intent(IntentKind.Cancel, 29.5 / rate));
+                    Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Paused));
+                    flow.Apply(new Intent(IntentKind.Submit, origin));
+                }
+
+                flow.Advance(origin + 10);
+                Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Result));
+                flow.Apply(new Intent(IntentKind.Submit, time));
+                Assert.That(flow.Screen, Is.EqualTo(time < boundary ? BrawlScreen.Result : BrawlScreen.Playing));
+            }
+        }
+
+        [Test]
+        public void InputAndAdvanceShareFiveTicks()
+        {
+            var flow = Started();
+            flow.Apply(new Intent(IntentKind.RightDown, .051));
+            Assert.That(flow.Brawl!.Tick, Is.EqualTo(3));
+            flow.Advance(10);
+            Assert.That(flow.Brawl!.Tick, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void SecondTapDuringAttackStaysBufferedUntilPause()
+        {
+            var flow = Started();
+            int fighting = flow.ScreenVersion;
+            for (int i = 0; i < 2; i++)
+            {
+                double time = i / 60.0;
+                flow.ApplyReceived(new Intent(IntentKind.AttackDown, time + .002), fighting);
+                flow.ApplyReceived(new Intent(IntentKind.AttackUp, time + .004), fighting);
+                flow.Advance(time + .017);
+            }
+
+            Assert.That(flow.ScreenVersion, Is.EqualTo(fighting));
+            Assert.That(flow.Brawl!.AttackBuffer, Is.GreaterThan(0));
+            flow.Apply(new Intent(IntentKind.Cancel, .035));
+            Assert.That(flow.Screen, Is.EqualTo(BrawlScreen.Paused));
+            Assert.That(flow.Brawl.AttackBuffer, Is.Zero);
         }
     }
 }
