@@ -1,0 +1,101 @@
+番号,作品,既往I分類（再集計外）,当初R,照合した追加候補・対照,Unity入口,App共通部品,今回の実行,P1候補,P2候補,P3候補,主な判定・限界
+001,pong,—,R1,—,—,—,App Unity,—,—,R1,無操作進行・仕様判断
+002,breakout,—,R1,—,—,—,App Unity,—,—,R1,無操作進行・仕様判断
+003,snake,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+004,space-invaders,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+005,asteroids,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+006,flappy-bird,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+007,fishing,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+008,frogger,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+009,pacman,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+010,minesweeper,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+011,2048,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+012,sokoban,I02 I05 I06,R2,—,clicked等 Down登録,Bindings,静的,—,—,—,finallyでR2再実行候補から除外
+013,tetris,I02,R2,優先クリック,clicked等 Down登録,Bindings,Unity,—,—,H R2 D,同一ルート再登録で二重登録／例外注入で再訪／current依存・2台試験
+014,puyo-puyo,I02,R2,優先クリック,clicked等 Down登録,Bindings,Unity,—,—,H R2,同一ルート再登録で二重登録／例外注入で再訪
+015,match-3,—,R2,—,clicked等,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+016,othello,—,R2,—,clicked等,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+017,sudoku,—,R2,—,clicked等,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+018,solitaire,—,R2,—,clicked等,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+019,lights-out,—,R2,—,clicked等,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+020,qix,I02,R2,優先クリック,clicked等 Down登録,Bindings,Unity,—,—,M R2,例外注入で再訪／別ID・取消残留の合成試験
+021,platformer-2d,I02,R2,優先クリック,clicked等 Down登録,Bindings,Unity,—,—,H R2 D,同一ルート再登録で二重登録／例外注入で再訪／current依存・2台試験
+022,precision-platformer,I02 I04,R2,優先クリック,clicked等,Bindings,Unity,—,C,H R2,同一ルート再登録で二重登録／例外注入で再訪／押下版なし
+023,metroidvania,I02 I04,R2,優先クリック,clicked等,Bindings,Unity,—,C,H R2,同一ルート再登録で二重登録／例外注入で再訪／押下版なし
+024,tennis,I02 I04,R2,—,clicked等 Down登録,Boundary Bindings,静的,—,—,R2,列消去前の例外は静的候補
+025,topdown-action,I02 I04,R2,—,clicked等 Down登録,Boundary Bindings,静的,—,—,R2,列消去前の例外は静的候補
+026,twin-stick,I02 I04,R2,優先クリック,clicked等,Boundary Bindings,Unity,—,C,H R2 D,同一ルート再登録で二重登録／例外注入で再訪／押下版なし／current依存・2台試験
+027,bullet-hell,I02 I04,R2,計測・安定性,clicked等 Down登録,Bindings,静的,—,—,R2,列消去前の例外は静的候補／過去の保留・上限を継続
+028,survivors,I02 I04,R2,計測・安定性,clicked等 Down登録,Bindings,静的,—,—,R2,列消去前の例外は静的候補／過去の保留・上限を継続
+029,endless-runner,I01 I04,R2,—,clicked等,Boundary,Unity,—,—,F R2,列消去前の例外は静的候補／重複trueで決定消失
+030,stealth,I02 I04,R2,—,clicked等 Down登録,Bindings,静的,—,—,R2,列消去前の例外は静的候補
+031,rhythm-notes,—,R5,—,clicked等 Prefs,—,静的,—,—,R5,PlayerPrefs実経路は実行対象外
+032,typing,I04,R2,—,—,Boundary,静的,—,—,R2,列消去前の例外は静的候補
+033,rope-puzzle,I01 I04 I05,R2 R3,—,clicked等,—,Unity,—,—,F R2,列消去前の例外は静的候補／R3 3キーの初回クリック後を観測／重複trueで決定消失
+034,projectile-puzzle,I01 I04 I05,R2 R3,—,clicked等,—,Unity,—,—,F R2,列消去前の例外は静的候補／R3 3キーの初回クリック後を観測／重複trueで決定消失
+035,pinball,I01 I04,R2,—,—,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+036,golf,I01 I04,R2,—,—,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+037,kart-racing,I04,R2,—,—,Boundary,静的,—,—,R2,列消去前の例外は静的候補
+038,flight,I04,R2,計測・安定性,—,Boundary,Unity,—,—,R2,列消去前の例外は静的候補／不安定性の原因未特定
+039,fighting,I04 I05,R2,優先クリック 計測・安定性,clicked等 Down登録 ConnectClick,Boundary,Unity,—,—,R2,例外注入で再訪／不安定性の原因未特定
+040,beat-em-up,I04 I05,R2,優先クリック 計測・安定性,clicked等 Down登録 ConnectClick,Boundary,Unity,—,—,R2,例外注入で再訪／不安定性の原因未特定
+041,jrpg,—,—,保存,—,—,App,S1,—,—,保存・未保存分に作用
+042,action-rpg-loot,I04 I05,R2,優先クリック 計測・安定性,clicked等 Down登録 ConnectClick,Boundary,Unity,—,T,H R2,同一ルート再登録で二重登録／例外注入で再訪／同じ欄の別の品を操作／不安定性の原因未特定
+043,traditional-roguelike,I05,R2,優先クリック,clicked等 Down登録 ConnectClick,Boundary,Unity,—,—,H R2,同一ルート再登録で二重登録／例外注入で再訪
+044,deckbuilder,—,R2,—,Down登録,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+045,monster-collector,—,—,保存,—,—,App,—,—,—,保存対照・OS遅配未確認
+046,visual-novel,—,—,保存,—,—,App,—,—,—,保存対照・OS遅配未確認
+047,point-click,I07,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+048,escape-room,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+049,deduction,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+050,dating-sim,—,—,保存,—,—,App,—,—,—,保存対照・OS遅配未確認
+051,tactical-rpg,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+052,tower-defense,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+053,soccer,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+054,riichi-mahjong,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+055,go,—,—,—,clicked等,—,静的,—,—,—,追加再現なし・静的照合のみ
+056,bomberman,I04,R4,—,—,Boundary,App,—,—,—,結果後の新規操作
+057,worms,—,R4,—,—,—,App,—,—,—,結果後の新規操作
+058,4x,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+059,rts,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+060,moba,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+061,farming,—,R4,保存,—,—,App Unity,S1,—,—,結果後の新規操作／遅配方向と正規決定でA置換
+062,co-op-cooking,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+063,restaurant,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+064,shopkeeper,—,—,保存,—,—,App Unity,S1 G,—,—,旧版でも期限後退／遅配方向と正規決定でA置換
+065,city-builder,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+066,metro,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+067,factory,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+068,colony,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+069,survival-crafting,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+070,house-building,—,—,保存,—,—,App,S1,—,—,保存・未保存分に作用
+071,ecosystem,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+072,life-sim,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+073,survival-horror,—,R2,—,—,—,静的,—,—,F R2,列消去前の例外は静的候補／重複trueの消去は静的候補
+074,delivery-routing,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+075,rail-dispatch,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+076,board-game,—,R4,—,—,—,App,—,—,—,結果後の新規操作
+077,baseball,—,R4,—,—,—,App,—,—,—,結果後の新規操作
+078,incremental,I03,—,保存 I03対照,—,—,App Unity,S1,—,—,I03対照と遅配Yを別に検査／保存・未保存分に作用
+079,circuit-puzzle,—,R3,保存,clicked等 Down登録,—,App Unity,—,—,—,R3 3キーの初回クリック後を観測／保存対照・OS遅配未確認
+080,programmable-automation,—,R3,保存,clicked等 Down登録,—,App Unity,—,—,—,R3 3キーの初回クリック後を観測／保存対照・OS遅配未確認
+081,tactical-fps,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+082,snowboarding,I01,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+083,platformer-3d,—,—,—,—,—,静的,—,—,—,追加再現なし・静的照合のみ
+084,photography,—,R3,—,clicked等 Down登録,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+085,portal,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+086,perspective-puzzle,—,R3,—,clicked等,—,Unity,—,—,—,R3 3キーの初回クリック後を観測
+087,rule-rewrite,—,—,—,—,—,App Unity,—,L,—,遅配Enterで結果から進む
+088,time-rewind,—,R4,—,—,—,App,—,—,—,結果後の新規操作
+089,rhythm-minigames,—,R5,—,Prefs,—,静的,—,—,R5,PlayerPrefs実経路は実行対象外
+090,gravity-reversal,—,R4,—,—,—,App,—,—,—,結果後の新規操作
+091,voxel-world,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
+092,pixel-physics,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
+093,audio-navigation,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
+094,physics-construction,—,—,保存,—,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
+095,orbital-mechanics,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
+096,rollback-netcode,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
+097,asymmetric-coop,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
+098,social-deduction,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
+099,physics-character,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用
+100,systemic-action,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／要素押下列は別用途
