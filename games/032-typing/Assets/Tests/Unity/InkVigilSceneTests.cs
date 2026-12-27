@@ -479,5 +479,77 @@ namespace Game.Unity.Tests
 
         private static void Set(InkVigilStage stage, string field, object value) =>
             typeof(InkVigilStage).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(stage, value);
+
+        [UnityTest]
+        public IEnumerator KeyBeforeResultRenderCannotReplay()
+        {
+            var flow = _game.Flow;
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            _game.Render();
+            for (int i = 0; i < 200000 && flow.Screen == AppScreen.Playing; i++) { flow.StepTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator LastLetterAndEnterStayOnResult()
+        {
+            yield return StartPaused();
+            var flow = _game.Flow;
+            for (int count = 0; count < Run.Goal - 1; count++)
+            {
+                StepUntil(() => Run.Enemies.Count > 0);
+                foreach (char key in Run.Enemies[0].Matcher.Guide) { flow.Apply(Intent.Type(key, Time.realtimeSinceStartupAsDouble)); }
+            }
+
+            StepUntil(() => Run.Enemies.Count > 0);
+            var guide = Run.Enemies[0].Matcher.Guide;
+            for (int i = 0; i < guide.Length - 1; i++) { flow.Apply(Intent.Type(guide[i], Time.realtimeSinceStartupAsDouble)); }
+            _keyboard.Hold(KeyOf(guide[guide.Length - 1]));
+            _keyboard.Hold(Key.Enter);
+            yield return null;
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(Run.Status, Is.EqualTo(RunStatus.Cleared));
+        }
+
+        [UnityTest]
+        public IEnumerator LateEnterAcrossFocusIsIgnoredThenNewEnterStarts()
+        {
+            _game.SendMessage("OnApplicationFocus", false);
+            double lost = Time.realtimeSinceStartupAsDouble;
+            yield return null;
+            _game.SendMessage("OnApplicationFocus", true);
+            _keyboard.HoldAt(lost, Key.Enter);
+            yield return null;
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Title));
+            _keyboard.Hold();
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [UnityTest]
+        public IEnumerator WholeWordsInOneUpdate([Values(5, 10)] int letters)
+        {
+            yield return StartPaused();
+            Run.Place(Word("つき"), 0, 100);
+            Run.Place(Word("ほし"), 1, 90);
+            foreach (char c in "tsukihoshi".Substring(0, letters))
+            {
+                _keyboard.Hold(KeyOf(c));
+                _keyboard.Hold();
+            }
+
+            yield return null;
+            Assert.That(Run.CorrectKeys, Is.EqualTo(letters));
+            Assert.That(Run.Defeated, Is.EqualTo(letters / 5));
+            Assert.That(Run.Misses, Is.Zero);
+        }
     }
 }

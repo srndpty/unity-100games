@@ -37,6 +37,8 @@ namespace Game.App
         private int _heavy;
         private int _sweep;
         private bool _hasFocus = true;
+        private double _screenSince = double.NegativeInfinity;
+        private double _transitionTime = double.NegativeInfinity;
         private bool _paused;
         private double _origin;
         private long _ticksDone;
@@ -52,6 +54,8 @@ namespace Game.App
             _nextSeed = _bootSeed;
             _cpu = new CpuPilot(1, _bootSeed);
         }
+
+        public int ScreenVersion { get; private set; }
 
         public DuelScreen Screen { get; private set; } = DuelScreen.Title;
 
@@ -76,14 +80,25 @@ namespace Game.App
 
         public bool HasMatch => Match != null;
 
-        public void Apply(Intent intent)
+        public void Apply(Intent intent) => ApplyReceived(intent, ScreenVersion);
+
+        /// <summary>描画時の版を受け取り、入力時刻まで進めた後の画面と照合する。</summary>
+        public void ApplyReceived(Intent intent, int receivedOn)
         {
             if (!_hasFocus) { return; }
             AdvanceTo(intent.Time);
+            bool release = intent.Kind is IntentKind.LeftUp or IntentKind.RightUp or IntentKind.DownUp or IntentKind.UpUp
+                or IntentKind.LightUp or IntentKind.HeavyUp or IntentKind.SweepUp;
+            if (!release)
+            {
+                if (receivedOn != ScreenVersion || intent.Time < _screenSince || !double.IsFinite(intent.Time)) { return; }
+                _transitionTime = intent.Time;
+            }
+
             switch (Screen)
             {
                 case DuelScreen.Title:
-                    if (intent.Kind == IntentKind.Submit) { Screen = DuelScreen.Select; }
+                    if (intent.Kind == IntentKind.Submit) { SwitchTo(DuelScreen.Select); }
                     break;
                 case DuelScreen.Select:
                     ApplySelect(intent);
@@ -107,9 +122,12 @@ namespace Game.App
         }
 
         /// <summary>フォーカスを失うとキーを離し、履歴と先行入力を消し、試合中は一時停止する。復帰は手動。</summary>
-        public void SetFocus(bool focus)
+        public void SetFocus(bool focus, double time = double.NaN)
         {
+            if (_hasFocus == focus) { return; }
             _hasFocus = focus;
+            if (double.IsFinite(time)) { _screenSince = Math.Max(_screenSince, time); }
+            _transitionTime = _screenSince;
             if (focus) { return; }
             ReleaseKeys();
             if (Match == null) { return; }
@@ -141,7 +159,7 @@ namespace Game.App
             if (intent.Kind == IntentKind.LeftDown) { PlayerCharacter = 0; }
             else if (intent.Kind == IntentKind.RightDown) { PlayerCharacter = 1; }
             else if (intent.Kind == IntentKind.Submit) { StartMatch(intent.Time); }
-            else if (intent.Kind == IntentKind.Cancel || intent.Kind == IntentKind.Back) { Screen = DuelScreen.Title; }
+            else if (intent.Kind == IntentKind.Cancel || intent.Kind == IntentKind.Back) { SwitchTo(DuelScreen.Title); }
         }
 
         private void ApplyLive(Intent intent)
@@ -236,22 +254,36 @@ namespace Game.App
             switch (match.Phase)
             {
                 case MatchPhase.Intro:
-                    Screen = DuelScreen.Intro;
+                    SwitchTo(DuelScreen.Intro);
                     break;
                 case MatchPhase.Fight:
-                    Screen = DuelScreen.Fighting;
+                    SwitchTo(DuelScreen.Fighting);
                     break;
                 case MatchPhase.RoundEnd:
-                    Screen = DuelScreen.RoundEnd;
+                    SwitchTo(DuelScreen.RoundEnd);
                     break;
                 case MatchPhase.MatchEnd:
                     ReleaseKeys();
-                    Screen = DuelScreen.Result;
+                    SwitchTo(DuelScreen.Result);
                     break;
                 default:
                     throw new InvalidOperationException($"未定義の局面です：{match.Phase}");
             }
         }
+
+        private void SwitchTo(DuelScreen next)
+        {
+            // Intro・Fighting・RoundEnd は同じ対戦の入力を共有する。Sync は毎 Tick 呼ばれる。
+            if (Screen == next) { return; }
+            bool sameMatch = IsLivePhase(Screen) && IsLivePhase(next);
+            Screen = next;
+            if (sameMatch) { return; }
+            ScreenVersion++;
+            _screenSince = Math.Max(_screenSince, _transitionTime);
+        }
+
+        private static bool IsLivePhase(DuelScreen screen) =>
+            screen is DuelScreen.Intro or DuelScreen.Fighting or DuelScreen.RoundEnd;
 
         private void AdvanceTo(double time)
         {
@@ -264,12 +296,13 @@ namespace Game.App
             {
                 _ticksDone++;
                 _frameBudget--;
+                _transitionTime = _origin + ((double)_ticksDone / TickRate);
                 Step();
             }
         }
 
         private bool Live =>
-            !_paused && Match != null && Screen != DuelScreen.Result && Screen != DuelScreen.Title && Screen != DuelScreen.Select;
+            !_paused && Match != null && IsLivePhase(Screen);
 
         private void StartMatch(double time)
         {
@@ -290,7 +323,7 @@ namespace Game.App
             ReleaseKeys();
             _paused = true;
             Match?.Duel.ClearCommands();
-            Screen = DuelScreen.Paused;
+            SwitchTo(DuelScreen.Paused);
         }
 
         private void Resume(double time)
@@ -306,7 +339,7 @@ namespace Game.App
             _paused = false;
             Match = null;
             ReleaseKeys();
-            Screen = DuelScreen.Title;
+            SwitchTo(DuelScreen.Title);
         }
 
         private void ReleaseKeys()

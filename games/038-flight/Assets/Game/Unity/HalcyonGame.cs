@@ -97,9 +97,10 @@ namespace Game.Unity
         {
             // 撮影は台本が Tick を進めるので、ウィンドウのフォーカスで一時停止しない（別のウィンドウを触っても撮影が止まらない）。
             if (EvidenceCapture.IsRunning) { return; }
+            if (_focused == focus) { return; }
             _focused = focus;
-            _flow?.SetFocus(focus);
-            if (!focus) { _input?.Clear(); }
+            _flow?.SetFocus(focus, Time.realtimeSinceStartupAsDouble);
+            _input?.Clear();
         }
 
         public void Render()
@@ -107,7 +108,11 @@ namespace Game.Unity
             if (_flow == null) { return; }
             PresentWorld();
             _audio.Play(_flow, _flow.TakeMoments());
-            _hud?.Show(_flow, _camera);
+            if (_hud != null)
+            {
+                _hud.Show(_flow, _camera);
+                _input.DrawnVersion = _flow.ScreenVersion;
+            }
         }
 
         /// <summary>機体・ミサイル・煙・カメラだけを、その Tick の状態で置く。</summary>
@@ -152,7 +157,7 @@ namespace Game.Unity
             _root = root;
             _hudVersion = version;
             _hud = new HalcyonHud(root, _flight, _mission);
-            if (_flow != null) { _hud.Show(_flow, _camera); }
+            if (_flow != null) { _hud.Show(_flow, _camera); _input.DrawnVersion = _flow.ScreenVersion; }
         }
     }
 }

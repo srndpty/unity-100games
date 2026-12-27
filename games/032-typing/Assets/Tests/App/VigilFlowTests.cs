@@ -379,5 +379,160 @@ namespace Game.App.Tests
 
             throw new FileNotFoundException("Assets/Game/Data/Words.txt が見つかりません。");
         }
+
+        private static VigilFlow FinalRun(bool alternate)
+        {
+            var flow = Started(Quick());
+            if (alternate) { flow.Pilot = new Typist(8); }
+            return flow;
+        }
+
+        // 別試合で決着までの長さを測り、最後の 30 Tick を時計で進める。
+        private static VigilFlow BeforeResult(bool alternate = false, int fps = 60)
+        {
+            var reference = FinalRun(alternate);
+            int ticks = 0;
+            while (reference.Screen == AppScreen.Playing && ticks < 200000)
+            {
+                reference.StepTick();
+                ticks++;
+            }
+
+            Assert.That(reference.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(reference.Run!.Status, Is.EqualTo(alternate ? RunStatus.Cleared : RunStatus.Failed));
+            var flow = FinalRun(alternate);
+            for (int i = 30; i < ticks; i++) { flow.StepTick(); }
+            int rate = fps == 0 ? 60 : fps;
+            for (int i = 1; i < rate / 2; i++) { flow.Advance((i + .1) / rate); }
+            Assert.That(flow.Screen, Is.Not.EqualTo(AppScreen.Result));
+            return flow;
+        }
+
+        [TestCase(IntentKind.Submit, .5, false)]
+        [TestCase(IntentKind.Submit, .5, true)]
+        [TestCase(IntentKind.Submit, .5001, false)]
+        [TestCase(IntentKind.Submit, .5001, true)]
+        [TestCase(IntentKind.Cancel, .5, false)]
+        [TestCase(IntentKind.Cancel, .5, true)]
+        [TestCase(IntentKind.Backspace, .5, false)]
+        public void FinalTickInputCannotLeaveResult(IntentKind kind, double time, bool alternate)
+        {
+            var flow = BeforeResult(alternate);
+            flow.Apply(Intent.Of(kind, time));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+        }
+
+        [Test]
+        public void LateSubmitAndExactResultTime()
+        {
+            var flow = BeforeResult();
+            flow.Advance(.504);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, .4999));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            flow.Apply(Intent.Of(IntentKind.Submit, .5));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(0)]
+        public void PendingInputsGiveSameResultAcrossFrames(int fps)
+        {
+            var grouped = BeforeResult(fps: fps);
+            var split = BeforeResult(fps: fps);
+            double end = fps == 0 ? 10 : .4999 + (1.0 / fps);
+            foreach (var flow in new[] { grouped, split })
+            {
+                int received = flow.ScreenVersion;
+                flow.ApplyReceived(Intent.Of(IntentKind.Submit, .4999), received);
+                Assert.That(flow.Screen, Is.Not.EqualTo(AppScreen.Result));
+                if (flow == split) { flow.Advance(end); }
+                flow.ApplyReceived(Intent.Of(IntentKind.Submit, end), received);
+                flow.ApplyReceived(Intent.Of(IntentKind.Cancel, end), received);
+                flow.Advance(end);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            }
+
+            Assert.That(grouped.Run!.Hash(), Is.EqualTo(split.Run!.Hash()));
+        }
+
+        [Test]
+        public void FocusAndReturnToSameScreenInvalidateOldDecisions()
+        {
+            var flow = Started(Quick());
+            int previous = flow.ScreenVersion;
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 100);
+            flow.SetFocus(true, 101);
+            flow.Apply(Intent.Of(IntentKind.Submit, 99));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Of(IntentKind.Submit, 100));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.ApplyReceived(Intent.Of(IntentKind.Cancel, 100), previous);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+            flow.Advance(100.01);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void FinalCharacterConsumesOnlyThePlayingBatch()
+        {
+            var flow = Started(Quick(goal: 1));
+            var guide = WaitForEnemy(flow).Matcher.Guide;
+            int playing = flow.ScreenVersion;
+            foreach (var c in guide) { flow.ApplyReceived(Intent.Type(c, 0), playing); }
+            var hash = flow.Run!.Hash();
+            flow.ApplyReceived(Intent.Of(IntentKind.Submit, 0), playing);
+            flow.ApplyReceived(Intent.Type('t', 0), playing);
+            flow.ApplyReceived(Intent.Type('a', 0), playing);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+            Assert.That(flow.Run.Hash(), Is.EqualTo(hash));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Playing));
+        }
+
+        [Test]
+        public void BackspaceAndTFollowTheScreenOfReceipt()
+        {
+            var flow = Started(Quick());
+            int live = flow.ScreenVersion;
+            flow.ApplyReceived(Intent.Type('t', 0), live);
+            flow.ApplyReceived(Intent.Of(IntentKind.Backspace, 0), live);
+            flow.ApplyReceived(Intent.Type('a', 0), live);
+            Assert.That(flow.Run!.Misses, Is.EqualTo(2));
+            flow.Apply(Intent.Of(IntentKind.Cancel, 0));
+            flow.ApplyReceived(Intent.Type('t', 0), live);
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+            flow.Apply(Intent.Type('t', 0));
+            Assert.That(flow.Screen, Is.EqualTo(AppScreen.Title));
+            flow.Apply(Intent.Of(IntentKind.Down, 0));
+            flow.Apply(Intent.Of(IntentKind.Submit, 0));
+            Assert.That(flow.Run!.Difficulty, Is.EqualTo(Difficulty.Hard));
+        }
+
+        [TestCase(0)]
+        [TestCase(300)]
+        public void LongFrameEndsOnFirstOfFiveRemainingTicks(double origin)
+        {
+            // あと 1 Tick。10 秒分の 600 Tick のうち実行するのは 596〜600。
+            double boundary = origin + (596.0 / 60);
+            foreach (double time in new[] { boundary - .0001, boundary, boundary + .0001, origin + 9.95 })
+            {
+                var flow = BeforeResult();
+                if (origin > 0)
+                {
+                    flow.Apply(Intent.Of(IntentKind.Cancel, .4999));
+                    Assert.That(flow.Screen, Is.EqualTo(AppScreen.Paused));
+                    flow.Apply(Intent.Of(IntentKind.Submit, origin));
+                }
+
+                flow.Advance(origin + 10);
+                Assert.That(flow.Screen, Is.EqualTo(AppScreen.Result));
+                flow.Apply(Intent.Of(IntentKind.Submit, time));
+                Assert.That(flow.Screen, Is.EqualTo(time < boundary ? AppScreen.Result : AppScreen.Playing));
+            }
+        }
     }
 }

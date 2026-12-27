@@ -282,5 +282,231 @@ namespace Game.App.Tests
             var path = Path.GetFullPath(Path.Combine(dir, "..", "..", "..", "Assets", "Game", "Data", "Moves.txt"));
             return MoveTable.Parse(File.ReadAllText(path));
         }
+
+        private static DuelFlow FinalRun(bool alternate)
+        {
+            var flow = Flow();
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            if (alternate) { flow.PlayerPilot = new CpuPilot(0, 1, PilotStyle.Cpu); }
+            return flow;
+        }
+
+        // 別試合で決着までの長さを測り、最後の 30 Tick を時計で進める。
+        private static DuelFlow BeforeResult(bool alternate = false, int fps = 60)
+        {
+            var reference = FinalRun(alternate);
+            int ticks = 0;
+            while (reference.Screen != DuelScreen.Result && ticks < 200000)
+            {
+                reference.StepTick();
+                ticks++;
+            }
+
+            Assert.That(reference.Screen, Is.EqualTo(DuelScreen.Result));
+            var flow = FinalRun(alternate);
+            for (int i = 30; i < ticks; i++) { flow.StepTick(); }
+            int rate = fps == 0 ? 60 : fps;
+            for (int i = 1; i < rate / 2; i++) { flow.Advance((i + .1) / rate); }
+            Assert.That(flow.Screen, Is.Not.EqualTo(DuelScreen.Result));
+            return flow;
+        }
+
+        [TestCase(IntentKind.Submit, .5, false)]
+        [TestCase(IntentKind.Submit, .5, true)]
+        [TestCase(IntentKind.Submit, .5001, false)]
+        [TestCase(IntentKind.Submit, .5001, true)]
+        [TestCase(IntentKind.Cancel, .5, false)]
+        [TestCase(IntentKind.Cancel, .5, true)]
+        [TestCase(IntentKind.Back, .5, false)]
+        [TestCase(IntentKind.LightDown, .5, false)]
+        [TestCase(IntentKind.LeftDown, .5, false)]
+        [TestCase(IntentKind.DownDown, .5, false)]
+        public void FinalTickInputCannotLeaveResult(IntentKind kind, double time, bool alternate)
+        {
+            var flow = BeforeResult(alternate);
+            flow.Apply(new Intent(kind, time));
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+        }
+
+        [Test]
+        public void LateSubmitAndExactResultTime()
+        {
+            var flow = BeforeResult();
+            flow.Advance(.504);
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+            flow.Apply(new Intent(IntentKind.Submit, .4999));
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+            flow.Apply(new Intent(IntentKind.Submit, .5));
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(0)]
+        public void PendingInputsGiveSameResultAcrossFrames(int fps)
+        {
+            var grouped = BeforeResult(fps: fps);
+            var split = BeforeResult(fps: fps);
+            double end = fps == 0 ? 10 : .4999 + (1.0 / fps);
+            foreach (var flow in new[] { grouped, split })
+            {
+                int received = flow.ScreenVersion;
+                flow.ApplyReceived(new Intent(IntentKind.Submit, .4999), received);
+                Assert.That(flow.Screen, Is.Not.EqualTo(DuelScreen.Result));
+                if (flow == split) { flow.Advance(end); }
+                flow.ApplyReceived(new Intent(IntentKind.Submit, end), received);
+                flow.ApplyReceived(new Intent(IntentKind.Cancel, end), received);
+                flow.Advance(end);
+                Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+            }
+
+            Assert.That(grouped.Match!.Duel.Hash(), Is.EqualTo(split.Match!.Duel.Hash()));
+        }
+
+        [Test]
+        public void FocusAndReturnToSameScreenInvalidateOldDecisions()
+        {
+            var flow = Flow();
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            int previous = flow.ScreenVersion;
+            flow.SetFocus(false, 1);
+            flow.SetFocus(true, 100);
+            flow.SetFocus(true, 101);
+            flow.Apply(new Intent(IntentKind.Submit, 99));
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Paused));
+            flow.Apply(new Intent(IntentKind.Submit, 100));
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Intro));
+            flow.ApplyReceived(new Intent(IntentKind.Cancel, 100), previous);
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Intro));
+            flow.Advance(100.01);
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void OldPressIsIgnoredAndOldReleaseStillClears(bool press)
+        {
+            var flow = Flow();
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            int previous = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Cancel, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            var down = new Intent(IntentKind.LightDown, 0);
+            if (press) { flow.ApplyReceived(down, previous); }
+            else
+            {
+                flow.Apply(down);
+                flow.ApplyReceived(new Intent(IntentKind.LightUp, 0), previous);
+            }
+
+            for (int i = 0; i <= flow.Config.IntroTicks; i++) { flow.StepTick(); }
+            Assert.That(flow.Match!.Duel.At(0).Move, Is.Null);
+        }
+
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SelectionKeepsOnlyThisVisitsCommands(int count)
+        {
+            var flow = Flow();
+            var submit = new Intent(IntentKind.Submit, 0);
+            int title = flow.ScreenVersion;
+            for (int i = 0; i < count; i++) { flow.ApplyReceived(submit, title); }
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Select));
+            int first = flow.ScreenVersion;
+            flow.Apply(new Intent(IntentKind.Back, 0));
+            flow.Apply(submit);
+            flow.ApplyReceived(submit, first);
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Select));
+            int current = flow.ScreenVersion;
+            flow.ApplyReceived(new Intent(IntentKind.RightDown, 0), current);
+            Assert.That(flow.PlayerCharacter, Is.EqualTo(1));
+            flow.ApplyReceived(new Intent(IntentKind.LeftDown, 0), current);
+            Assert.That(flow.PlayerCharacter, Is.Zero);
+            flow.ApplyReceived(submit, current);
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Intro));
+        }
+
+        [Test]
+        public void RoundPhasesShareHeldKeysAndPendingCommands()
+        {
+            var flow = Flow(new DuelConfig { IntroTicks = 2, RoundEndTicks = 2, RoundTicks = 3 });
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            int live = flow.ScreenVersion;
+            flow.StepTick();
+            flow.Apply(new Intent(IntentKind.LightDown, 0));
+            flow.StepTick();
+            flow.StepTick();
+            Assert.That(flow.Match!.Duel.At(0).Move!.Id, Is.EqualTo("light"));
+            flow.Apply(new Intent(IntentKind.LightUp, 0));
+            flow.StepTick();
+            flow.Apply(new Intent(IntentKind.LeftDown, 0));
+            flow.StepTick();
+            Assert.That(flow.Screen, Is.EqualTo(DuelScreen.RoundEnd));
+            flow.ApplyReceived(new Intent(IntentKind.HeavyDown, 0), live);
+            for (int i = 0; i < 5; i++) { flow.StepTick(); }
+            Assert.That(flow.Match.Round, Is.EqualTo(2));
+            Assert.That(flow.ScreenVersion, Is.EqualTo(live));
+            Assert.That(flow.Match.Duel.At(0).Move!.Id, Is.EqualTo("heavy"));
+        }
+
+        [Test]
+        public void TapBetweenFightTicksDoesNotLeaveAnAttack()
+        {
+            var flow = FinalRun(false);
+            for (int i = 0; i < flow.Config.IntroTicks; i++) { flow.StepTick(); }
+            flow.Apply(new Intent(IntentKind.LightDown, 0));
+            flow.Apply(new Intent(IntentKind.LightUp, 0));
+            flow.StepTick();
+            Assert.That(flow.Match!.Duel.At(0).Move, Is.Null);
+        }
+
+        [Test]
+        public void BufferedHeavySurvivesHitStopInTheSameFight()
+        {
+            var flow = Flow(new DuelConfig { IntroTicks = 1, StartRight = 214 * 256, BufferTicks = 60 });
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            flow.Apply(new Intent(IntentKind.Submit, 0));
+            int live = flow.ScreenVersion;
+            flow.StepTick();
+            flow.ApplyReceived(new Intent(IntentKind.LightDown, 0), live);
+            var duel = flow.Match!.Duel;
+            for (int i = 0; i < 30 && duel.HitStop == 0; i++) { flow.StepTick(); }
+            Assert.That(duel.HitStop, Is.GreaterThan(0));
+            flow.ApplyReceived(new Intent(IntentKind.LightUp, 0), live);
+            flow.ApplyReceived(new Intent(IntentKind.HeavyDown, 0), live);
+            flow.StepTick();
+            flow.ApplyReceived(new Intent(IntentKind.HeavyUp, 0), live);
+            for (int i = 0; i < 80 && duel.At(0).Move?.Id != "heavy"; i++) { flow.StepTick(); }
+            Assert.That(duel.At(0).Move?.Id, Is.EqualTo("heavy"));
+        }
+
+        [TestCase(0)]
+        [TestCase(300)]
+        public void LongFrameEndsOnFirstOfFiveRemainingTicks(double origin)
+        {
+            // あと 1 Tick。10 秒分の 600 Tick のうち実行するのは 596〜600。
+            double boundary = origin + (596.0 / 60);
+            foreach (double time in new[] { boundary - .0001, boundary, boundary + .0001, origin + 9.95 })
+            {
+                var flow = BeforeResult();
+                if (origin > 0)
+                {
+                    flow.Apply(new Intent(IntentKind.Cancel, .4999));
+                    Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Paused));
+                    flow.Apply(new Intent(IntentKind.Submit, origin));
+                }
+
+                flow.Advance(origin + 10);
+                Assert.That(flow.Screen, Is.EqualTo(DuelScreen.Result));
+                flow.Apply(new Intent(IntentKind.Submit, time));
+                Assert.That(flow.Screen, Is.EqualTo(time < boundary ? DuelScreen.Result : DuelScreen.Intro));
+            }
+        }
     }
 }
