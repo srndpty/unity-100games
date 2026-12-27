@@ -687,5 +687,52 @@ namespace Game.Unity.Tests
             Assert.DoesNotThrow(() => HidamariGame.RequireIsolatedCapture(normal, capturing: false));
             Assert.DoesNotThrow(() => HidamariGame.RequireIsolatedCapture(HidamariGame.CreateStore(isolated: true), capturing: true));
         }
+
+        [UnityTest]
+        public IEnumerator LateConfirmationInput([Values(true, false)] bool oldDirection,
+            [Values(true, false)] bool oldDecision)
+        {
+            var original = MorningSave();
+            _store.Content = original;
+            yield return LoadScene();
+            Time.timeScale = 1f;
+            var direction = InputSystem.AddDevice<Keyboard>();
+            var decision = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                yield return new WaitForSecondsRealtime(0.2f);
+                var old = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+                yield return null;
+                yield return _keyboard.Tap(Key.Enter);
+                yield return new WaitForSecondsRealtime(0.7f);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+
+                // 各端末で最初のイベントにし、直前の通常入力より古いために機器側で落ちる列を避ける。
+                void Send(Keyboard device, Key key, bool delayed)
+                {
+                    var at = delayed ? old : UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+                    InputSystem.QueueStateEvent(device, new UnityEngine.InputSystem.LowLevel.KeyboardState(key), at);
+                    InputSystem.QueueStateEvent(device, new UnityEngine.InputSystem.LowLevel.KeyboardState(), at);
+                }
+
+                Send(direction, Key.DownArrow, oldDirection);
+                yield return null;
+                yield return null;
+                var selected = Flow.MenuCursor;
+                Send(decision, Key.Enter, oldDecision);
+                yield return null;
+                yield return null;
+                var approved = !oldDirection && !oldDecision;
+                Assert.That(_store.Writes, Is.EqualTo(approved ? 1 : 0));
+                Assert.That(selected, Is.EqualTo(oldDirection ? 0 : 1));
+                Assert.That(Flow.Screen, Is.EqualTo(oldDecision ? FlowScreen.Confirm : approved ? FlowScreen.Farm : FlowScreen.Title));
+                if (!approved) { Assert.That(_store.Content, Is.EqualTo(original)); }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(direction);
+                InputSystem.RemoveDevice(decision);
+            }
+        }
     }
 }

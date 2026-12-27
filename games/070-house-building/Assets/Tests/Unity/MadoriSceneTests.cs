@@ -730,5 +730,35 @@ namespace Game.Unity.Tests
             Assert.That((Flow.Screen, Flow.SaveFailed, store.Memory.Content), Is.EqualTo((FlowScreen.Paused, false, house)));
             Assert.That(Hud.Root.Q<Label>("pause-note").text, Is.EqualTo("保存しました"));
         }
+
+        [UnityTest]
+        public IEnumerator LateHouseDirectionCannotApprove([Values(BuildFlow.PauseSave, BuildFlow.PauseTitle)] int row)
+        {
+            _store.Content = "broken";
+            yield return LoadScene();
+            yield return StartBrief(0);
+            yield return PaintFloor(new Vec2i(2, 2), new Vec2i(5, 4));
+            var hash = B.StateHash();
+            yield return Press(Key.Escape);
+            for (var i = 0; i < row; i++) { yield return Press(Key.DownArrow); }
+            var old = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+            yield return null;
+            yield return Press(Key.Enter);
+            Assert.That(Flow.Screen, Is.EqualTo(row == BuildFlow.PauseSave ? FlowScreen.OverwriteConfirm : FlowScreen.DiscardConfirm));
+            var delayed = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(delayed, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.DownArrow), old);
+                yield return Frames(2);
+                Assert.That(Flow.MenuCursor, Is.Zero);
+                yield return Press(Key.Enter);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+                Assert.That(B.StateHash(), Is.EqualTo(hash));
+                Assert.That(Flow.HasUnsaved, Is.True);
+                Assert.That(_store.Writes, Is.Zero);
+                Assert.That(_store.Content, Is.EqualTo("broken"));
+            }
+            finally { InputSystem.RemoveDevice(delayed); }
+        }
     }
 }

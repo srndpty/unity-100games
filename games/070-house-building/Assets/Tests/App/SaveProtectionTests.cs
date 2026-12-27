@@ -792,5 +792,124 @@ namespace Game.App.Tests
             Assert.That(flow.Notice, Is.Empty, "前の失敗の案内を残さない");
             Assert.That(flow.ConfirmMessage.Contains("失うもの", StringComparison.Ordinal) && flow.ConfirmMessage.Contains("保存するもの", StringComparison.Ordinal), Is.True);
         }
+
+        [Test]
+        public void LateHouseInput([Values(BuildFlow.PauseSave, BuildFlow.PauseSaveAndTitle, BuildFlow.PauseTitle)] int row,
+            [Values(true, false)] bool oldDirection, [Values(true, false)] bool oldDecision,
+            [Values(true, false)] bool split)
+        {
+            var store = new MemorySaveStore { Content = Broken };
+            var flow = NewFlow(store);
+            StartNew(flow);
+            Build(flow, 0);
+            Key(flow, InputKey.Back);
+            for (var i = 0; i < row; i++) { Key(flow, InputKey.Down); }
+            var hash = flow.Builder!.StateHash();
+            flow.Enqueue(Intent.KeyPress(InputKey.Confirm, 10));
+            flow.Advance();
+            var question = row == BuildFlow.PauseTitle ? FlowScreen.DiscardConfirm : FlowScreen.OverwriteConfirm;
+            Assert.That(flow.Screen, Is.EqualTo(question));
+            flow.Enqueue(Intent.KeyPress(InputKey.Down, oldDirection ? 1 : 10));
+            if (split) { flow.Advance(); }
+            flow.Enqueue(Intent.KeyPress(InputKey.Confirm, oldDecision ? 1 : 10));
+            flow.Advance();
+            var approved = !oldDirection && !oldDecision;
+            Assert.That(store.Writes, Is.EqualTo(approved && row != BuildFlow.PauseTitle ? 1 : 0));
+            if (!approved)
+            {
+                Assert.That(flow.Screen, Is.EqualTo(oldDecision ? question : FlowScreen.Paused));
+                if (oldDecision) { Assert.That(flow.MenuCursor, Is.EqualTo(oldDirection ? 0 : 1)); }
+                Assert.That(flow.Builder!.StateHash(), Is.EqualTo(hash));
+                Assert.That(flow.HasUnsaved, Is.True);
+                Assert.That(store.Content, Is.EqualTo(Broken));
+            }
+            else if (row != BuildFlow.PauseSave)
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+                Assert.That(flow.Builder, Is.Null);
+            }
+        }
+
+        [Test]
+        public void ReopenedHouseRejectsPreviousClick([Values(-1, 0, 1)] int offset,
+            [Values(true, false)] bool staleVersion)
+        {
+            var store = new MemorySaveStore { Content = Broken };
+            var flow = NewFlow(store);
+            StartNew(flow);
+            Build(flow, 0);
+            Key(flow, InputKey.Back);
+            Key(flow, InputKey.Down);
+            flow.Enqueue(Intent.KeyPress(InputKey.Confirm, 10));
+            flow.Advance();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            var previous = flow.PickVersion;
+            No(flow);
+            flow.Enqueue(Intent.KeyPress(InputKey.Confirm, 300));
+            flow.Advance();
+            flow.Enqueue(Intent.Pick(PickTarget.Menu, BuildFlow.ConfirmYes,
+                staleVersion ? previous : flow.PickVersion, 300 + (offset * 0.0001)));
+            flow.Advance();
+            Assert.That(store.Writes, Is.EqualTo(staleVersion || offset < 0 ? 0 : 1));
+        }
+
+        [Test]
+        public void LatePressBeforeHudOrFocus([Values(false, true)] bool restore)
+        {
+            var flow = NewFlow(new MemorySaveStore { Content = Broken });
+            StartNew(flow);
+            Build(flow, 0);
+            Key(flow, InputKey.Back);
+            Key(flow, InputKey.Down);
+            void Tap(InputKey button, double time)
+            {
+                flow.Enqueue(Intent.KeyPress(button, time));
+                flow.Advance();
+            }
+
+            Tap(InputKey.Confirm, 10);
+            flow.MarkConfirmationDrawn(11);
+            if (restore)
+            {
+                flow.OnFocusChanged(false, 11.1);
+                flow.OnFocusChanged(true, 12);
+                flow.OnFocusChanged(true, 13);
+            }
+
+            flow.MarkConfirmationDrawn(14);
+            var boundary = restore ? 12 : 11;
+            Tap(InputKey.Down, boundary - 0.001);
+            Assert.That(flow.MenuCursor, Is.Zero);
+            Tap(InputKey.Down, boundary);
+            Assert.That(flow.MenuCursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void DuplicateRestoreKeepsClickBoundary([Values] bool discard, [Values(11.99, 12, 12.05, 12.25, 12.251, 13.05)] double at)
+        {
+            var store = new MemorySaveStore { Content = Broken };
+            var flow = NewFlow(store);
+            StartNew(flow);
+            Build(flow, 0);
+            Key(flow, InputKey.Back);
+            var row = discard ? BuildFlow.PauseTitle : BuildFlow.PauseSave;
+            for (var i = 0; i < row; i++) { Key(flow, InputKey.Down); }
+            flow.Enqueue(Intent.KeyPress(InputKey.Confirm, 10));
+            flow.Advance();
+            flow.OnFocusChanged(false, 11);
+            flow.OnFocusChanged(true, 12);
+            flow.OnFocusChanged(true, 13);
+            flow.Enqueue(Intent.Pick(PickTarget.Menu, BuildFlow.ConfirmYes, flow.PickVersion, at));
+            flow.Advance();
+            var accepted = at > 12.25;
+            Assert.That(store.Writes, Is.EqualTo(accepted && !discard ? 1 : 0));
+            if (!accepted)
+            {
+                Assert.That(flow.HasUnsaved, Is.True);
+                Assert.That(store.Content, Is.EqualTo(Broken));
+                Assert.That(flow.MenuCursor, Is.Zero);
+            }
+            else if (discard) { Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title)); }
+        }
     }
 }

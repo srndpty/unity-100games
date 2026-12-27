@@ -159,7 +159,7 @@ namespace Game.Unity
         {
             // 撮影中はフォーカスで止めない（038）。
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.OnFocusChanged(hasFocus);
+            Flow.OnFocusChanged(hasFocus, Now);
         }
 
         private void Update()
@@ -184,6 +184,7 @@ namespace Game.Unity
             _camera.transform.position = StageLayout.CameraPosition;
             _stage.Show(Flow);
             _hud?.Render(Flow);
+            if (_hud != null) { Flow.MarkConfirmationDrawn(Now); }
             _audio?.PlayNew(Flow.Cues, Settings.Volume);
         }
 
@@ -195,6 +196,7 @@ namespace Game.Unity
 
             // 作った直後に一度描き、UXML の初期状態を見せない。
             _hud.Render(Flow);
+            Flow.MarkConfirmationDrawn(Now);
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>

@@ -544,5 +544,32 @@ namespace Game.Unity.Tests
             _keyboard.Hold();
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator LateChurchDirectionCannotApprove()
+        {
+            const string broken = "broken";
+            Assert.That(_saveStore.TryWrite(broken, out _), Is.True);
+            yield return ReloadScene();
+            yield return StartNewGameFromTitle();
+            yield return OpenChurch();
+            var old = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+            yield return null;
+            yield return _keyboard.Tap(Key.Enter);
+            Assert.That(_game.Flow.ChurchMode, Is.EqualTo(ChurchSubMode.OverwriteConfirm));
+            _game.Flow.StepTicks(40);
+            var delayed = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(delayed, new UnityEngine.InputSystem.LowLevel.KeyboardState(Key.DownArrow), old);
+                yield return null;
+                yield return null;
+                Assert.That(_game.Flow.OverwriteCursor, Is.Zero);
+                yield return _keyboard.Tap(Key.Enter);
+                Assert.That(_game.Flow.ChurchMode, Is.EqualTo(ChurchSubMode.Root));
+                Assert.That(File.ReadAllText(_saveStore.FilePath), Is.EqualTo(broken));
+            }
+            finally { InputSystem.RemoveDevice(delayed); }
+        }
     }
 }

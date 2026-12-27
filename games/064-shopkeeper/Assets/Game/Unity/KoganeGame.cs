@@ -172,6 +172,7 @@ namespace Game.Unity
             _camera.transform.position = KoganeLayout.CameraPosition;
             _stage.Show(Flow);
             _hud?.Render(Flow);
+            if (_hud != null) { Flow.MarkConfirmationDrawn(Now); }
             _audio?.PlayNew(Flow.Cues, Settings.Volume);
         }
 
@@ -183,6 +184,7 @@ namespace Game.Unity
 
             // 作った直後に一度描き、UXML の初期状態を見せない。
             _hud.Render(Flow);
+            Flow.MarkConfirmationDrawn(Now);
         }
 
         /// <summary>画面の点をパネルの座標にする（y を反転、046）。</summary>
