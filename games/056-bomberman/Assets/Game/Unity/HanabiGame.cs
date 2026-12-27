@@ -29,6 +29,7 @@ namespace Game.Unity
         private HanabiHud? _hud;
         private Font? _font;
         private int _hudVersion = -1;
+        private int _renderedScreen = -1;
         private bool _quitCalled;
 
         /// <summary>入力の時刻と Flow の時計（<see cref="InputAction.CallbackContext.time"/> と同じ時計）。</summary>
@@ -114,7 +115,7 @@ namespace Game.Unity
         {
             // 撮影中はフォーカスで止めない（038）。
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
-            Flow.OnFocusChanged(hasFocus);
+            Flow.OnFocusChanged(hasFocus, Now);
         }
 
         private void Update()
@@ -138,7 +139,11 @@ namespace Game.Unity
             _camera.orthographicSize = StageLayout.CameraSizeFor(aspect);
             _camera.transform.position = StageLayout.CameraPosition;
             _stage.Show(Flow);
-            _hud?.Render(Flow);
+            if (_hud != null)
+            {
+                _hud.Render(Flow);
+                _renderedScreen = Flow.ScreenVersion;
+            }
             _audio?.PlayNew(Flow.Cues, Settings.Volume);
         }
 
@@ -150,6 +155,7 @@ namespace Game.Unity
 
             // 作った直後に一度描き、UXML の初期状態を見せない。
             _hud.Render(Flow);
+            _renderedScreen = Flow.ScreenVersion;
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>
@@ -164,11 +170,11 @@ namespace Game.Unity
                 var action = new InputAction($"{button}_{paths[key]}", InputActionType.Button, paths[key]);
                 action.performed += context =>
                 {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Press(button, id, EventTime(context)); }
+                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.EnqueueReceived(Intent.Press(button, id, EventTime(context)), _renderedScreen); }
                 };
                 action.canceled += context =>
                 {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Release(button, id, EventTime(context)); }
+                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.EnqueueReceived(Intent.Release(button, id, EventTime(context)), _renderedScreen); }
                 };
                 _actions.Add(action);
             }
