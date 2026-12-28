@@ -29,6 +29,7 @@ namespace Game.Unity.Tests
     {
         private const string SceneName = "LanternWake";
 
+        private EventDevices? _events;
         private TestKeyboard _keyboard = null!;
         private TestMouse _mouse = null!;
         private string _dir = "";
@@ -55,9 +56,13 @@ namespace Game.Unity.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            _unsubscribe?.Invoke();
+            _unsubscribe = null;
+            _events?.Dispose();
             Time.timeScale = 1f;
             NovelGame.SetStoresForTests(null, null);
             NovelGame.QuitHandler = Application.Quit;
+            if (_game != null) { _game.enabled = false; }
             _mouse.Dispose();
             _keyboard.Dispose();
             if (Directory.Exists(_dir)) { Directory.Delete(_dir, true); }
@@ -686,18 +691,14 @@ namespace Game.Unity.Tests
                 yield return null;
             }
 
-            var device = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                var key = direction ? Key.DownArrow : Key.Enter;
-                InputSystem.QueueStateEvent(device, new KeyboardState(key), old);
-                InputSystem.QueueStateEvent(device, new KeyboardState(), old);
-                yield return null;
-                if (direction) { yield return Press(Key.Enter); }
-                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
-                Assert.That(Flow.Screen, Is.EqualTo(direction ? FlowScreen.Title : FlowScreen.ReadLogConfirm));
-            }
-            finally { InputSystem.RemoveDevice(device); }
+            using var events = _events = new EventDevices();
+            var device = events.AddKeyboard();
+            var key = direction ? Key.DownArrow : Key.Enter;
+            events.Stroke(device, old, key);
+            yield return null;
+            if (direction) { yield return Press(Key.Enter); }
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            Assert.That(Flow.Screen, Is.EqualTo(direction ? FlowScreen.Title : FlowScreen.ReadLogConfirm));
         }
         [UnityTest]
         public IEnumerator LateConfirmationClick()
@@ -712,18 +713,14 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
             Flow.StepTicks(40);
             yield return null;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                var position = ScreenPointIn(Hud.Q("pause-row-1"));
-                var state = new MouseState { position = position };
-                InputSystem.QueueStateEvent(mouse, state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left), old);
-                yield return null;
-                Assert.That(mouse.leftButton.isPressed, Is.True);
-                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
-                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
-            }
-            finally { InputSystem.RemoveDevice(mouse); }
+            using var events = _events = new EventDevices();
+            var mouse = events.AddMouse();
+            var position = ScreenPointIn(Hud.Q("pause-row-1"));
+            events.Left(mouse, position, true, old);
+            yield return null;
+            Assert.That(mouse.leftButton.isPressed, Is.True);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
         }
         [UnityTest]
         public IEnumerator LateDecisionDuringGuard()
@@ -740,17 +737,13 @@ namespace Game.Unity.Tests
             yield return Press(Key.DownArrow);
             Flow.StepTicks(40);
             yield return null;
-            var device = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
-                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
-                yield return null;
-                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
-                yield return Press(Key.Enter);
-                Assert.That(File.ReadAllText(path), Is.Not.EqualTo(before));
-            }
-            finally { InputSystem.RemoveDevice(device); }
+            using var events = _events = new EventDevices();
+            var device = events.AddKeyboard();
+            events.Stroke(device, at, Key.Enter);
+            yield return null;
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+            yield return Press(Key.Enter);
+            Assert.That(File.ReadAllText(path), Is.Not.EqualTo(before));
         }
         [UnityTest]
         public IEnumerator ReviewPointer([Values("cancel", "outside", "yes", "release", "twice", "valid")] string pathKind)
@@ -764,29 +757,21 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
             Flow.StepTicks(40);
             yield return null;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                var yes = ScreenPointIn(Hud.Q("pause-row-1"));
-                var cancel = ScreenPointIn(Hud.Q("pause-row-0"));
-                var outside = new Vector2(2, 2);
-                var accept = pathKind is "yes" or "valid";
-                var start = accept ? yes : pathKind == "outside" ? outside : cancel;
-                void Send(Vector2 pos, bool down)
-                {
-                    var state = new MouseState { position = pos };
-                    if (down) { state = state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left); }
-                    InputSystem.QueueStateEvent(mouse, state);
-                }
+            using var events = _events = new EventDevices();
+            var mouse = events.AddMouse();
+            var yes = ScreenPointIn(Hud.Q("pause-row-1"));
+            var cancel = ScreenPointIn(Hud.Q("pause-row-0"));
+            var outside = new Vector2(2, 2);
+            var accept = pathKind is "yes" or "valid";
+            var start = accept ? yes : pathKind == "outside" ? outside : cancel;
+            void Send(Vector2 pos, bool down) => events.Left(mouse, pos, down);
 
-                Send(start, true);
-                if (pathKind != "valid") { Send(pathKind == "yes" ? outside : yes, true); }
-                if (pathKind is "release" or "twice") { Send(yes, false); }
-                if (pathKind == "twice") { Send(yes, true); }
-                yield return null;
-                Assert.That(File.ReadAllText(path) != before, Is.EqualTo(accept));
-            }
-            finally { InputSystem.RemoveDevice(mouse); }
+            Send(start, true);
+            if (pathKind != "valid") { Send(pathKind == "yes" ? outside : yes, true); }
+            if (pathKind is "release" or "twice") { Send(yes, false); }
+            if (pathKind == "twice") { Send(yes, true); }
+            yield return null;
+            Assert.That(File.ReadAllText(path) != before, Is.EqualTo(accept));
         }
         [UnityTest]
         public IEnumerator ReviewAfterClose()
@@ -805,15 +790,143 @@ namespace Game.Unity.Tests
             var at = InputState.currentTime;
             Flow.StepTicks(40);
             yield return null;
-            var device = InputSystem.AddDevice<Keyboard>();
+            using var events = _events = new EventDevices();
+            var device = events.AddKeyboard();
+            events.Stroke(device, at, Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+        }
+
+        private Action? _unsubscribe;
+
+        [UnityTest]
+        public IEnumerator ControlProbeQuick([Values("cancel", "split", "yes", "outside", "other", "late", "closed", "version")] string path)
+        {
+            var file = Path.Combine(_dir, "quick.txt");
+            yield return Press(Key.Enter);
+            yield return ToChoice();
+            yield return Press(Key.F5);
+            var before = File.ReadAllText(file);
+            using (Lock("quick.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                yield return Press(Key.Enter);
+                yield return Press(Key.F5);
+            }
+
+            yield return Press(Key.Space);
+            var initial = InputSystem.settings.disableRedundantEventsMerging;
+            var oldVersion = Flow.Version;
+            var old = InputState.currentTime;
+            yield return Press(Key.F5);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.QuickOverwriteConfirm));
+            Flow.StepTicks(NovelFlow.GuardTicks);
+            yield return null;
+            Assert.That(InputSystem.settings.disableRedundantEventsMerging, Is.True);
+            var yes = ScreenPointIn(Hud.Q("pause-row-1"));
+            var cancel = ScreenPointIn(Hud.Q("pause-row-0"));
+            var accept = path == "yes";
+            var start = path == "outside" ? new Vector2(2, 2) : accept || path == "late" ? yes : cancel;
+            var end = accept ? cancel : yes;
+            using var events = _events = new EventDevices();
+            // 作品側で控えた旧版だけを差し替える対照。仮想 Mouse の到達検査とは分ける。
+            if (path == "version")
+            {
+                Assert.That(oldVersion, Is.Not.EqualTo(Flow.Version));
+                Flow.Enqueue(Intent.Click(1, oldVersion));
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.QuickOverwriteConfirm));
+                Assert.That(File.ReadAllText(file), Is.EqualTo(before));
+                yield return Click(yes);
+                Assert.That(File.ReadAllText(file), Is.EqualTo(NovelSaveCodec.EncodeQuick(Flow.Runner!)));
+                yield break;
+            }
+
+            if (path == "closed")
+            {
+                yield return Press(Key.Escape);
+                yield return null;
+                var during = InputState.currentTime;
+                var story = Flow.StoryHash;
+                Flow.StepTicks(NovelFlow.GuardTicks);
+                yield return null;
+                var keyboard = events.AddKeyboard();
+                foreach (var key in new[] { Key.F5, Key.F9, Key.S, Key.Enter })
+                {
+                    events.Stroke(keyboard, during, key);
+                    yield return null;
+                    Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Reading), key.ToString());
+                    Assert.That(Flow.StoryHash, Is.EqualTo(story), key.ToString());
+                    Assert.That(Flow.SkipToggled, Is.False);
+                    Assert.That(File.ReadAllText(file), Is.EqualTo(before));
+                }
+
+                yield return Press(Key.F5);
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.QuickOverwriteConfirm));
+                yield break;
+            }
+
+            var mouse = events.AddMouse();
+            var next = path == "other" ? events.AddMouse() : mouse;
+            // 直前の更新から操作中の端末を使う。初回の wasPressedThisFrame は
+            // 同じ更新内の短押しを観測できない場合がある（6b-2 の別調査）。
+            events.Left(mouse, Vector2.one, false, old);
+            yield return null;
+            if (next != mouse)
+            {
+                Assert.That(Mouse.current, Is.SameAs(mouse));
+                Assert.That(mouse.leftButton.wasPressedThisFrame, Is.False);
+                events.Left(next, Vector2.one * 2, false, old);
+                yield return null;
+                Assert.That(Mouse.current, Is.SameAs(next));
+                Assert.That(next.leftButton.wasPressedThisFrame, Is.False);
+            }
+
+            Vector2? first = null;
+            void Observe(InputEventPtr e, InputDevice device)
+            {
+                if (device == mouse && mouse.leftButton.ReadValueFromEvent(e, out var value) && value >= 0.5f)
+                {
+                    first ??= mouse.position.ReadValueFromEvent(e);
+                }
+            }
+
+            _unsubscribe = () => InputSystem.onEvent -= Observe;
+            InputSystem.onEvent += Observe;
             try
             {
-                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
-                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
+                events.Left(mouse, start, true, path == "late" ? old : -1);
+                if (path == "split") { yield return null; }
+                events.Left(next, end, true);
+                events.Left(next, end, false);
                 yield return null;
-                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+                if (next != mouse)
+                {
+                    Assert.That(Mouse.current, Is.SameAs(next));
+                    Assert.That(next.leftButton.wasPressedThisFrame, Is.True);
+                }
+
+                Assert.That(first, Is.EqualTo(start));
+                Assert.That(next.position.ReadValue(), Is.EqualTo(end));
+                Assert.That(File.ReadAllText(file) != before, Is.EqualTo(accept));
+                if (accept) { Assert.That(File.ReadAllText(file), Is.EqualTo(NovelSaveCodec.EncodeQuick(Flow.Runner!))); }
+                if (path is "outside" or "other" or "late")
+                {
+                    Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.QuickOverwriteConfirm));
+                    events.Click(next, yes);
+                    yield return null;
+                    Assert.That(File.ReadAllText(file), Is.EqualTo(NovelSaveCodec.EncodeQuick(Flow.Runner!)));
+                }
+
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Reading));
+                Assert.That(InputSystem.settings.disableRedundantEventsMerging, Is.EqualTo(initial));
             }
-            finally { InputSystem.RemoveDevice(device); }
+            finally
+            {
+                _unsubscribe();
+                _unsubscribe = null;
+            }
         }
     }
 }
