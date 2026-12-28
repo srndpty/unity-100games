@@ -27,6 +27,38 @@ namespace Game.Unity.Tests
             Up(button);
         }
 
+        // 座標指定は、取り外された旧要素や Pick した子要素への直接配送も許す。
+        public static void Down(VisualElement target, Vector2 position)
+        {
+            using var e = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = position, button = 0 });
+            target.SendEvent(e);
+        }
+
+        public static void Up(VisualElement target, Vector2 position)
+        {
+            using var e = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = position, button = 0 });
+            target.SendEvent(e);
+        }
+
+        public static void Cancel(VisualElement target)
+        {
+            using var e = PointerCancelEvent.GetPooled();
+            target.SendEvent(e);
+        }
+
+        public static void CaptureOut(VisualElement target, VisualElement next)
+        {
+            using var e = PointerCaptureOutEvent.GetPooled(target, next, PointerId.mousePointerId);
+            target.SendEvent(e);
+        }
+
+        public static void Submit(VisualElement target)
+        {
+            using var e = NavigationSubmitEvent.GetPooled();
+            e.target = target;
+            target.SendEvent(e);
+        }
+
         private static Event MouseEvent(Button button, EventType type)
         {
             if (button == null) { throw new ArgumentNullException(nameof(button)); }

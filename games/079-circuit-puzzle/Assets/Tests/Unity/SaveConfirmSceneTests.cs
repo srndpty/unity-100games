@@ -17,6 +17,7 @@ namespace Game.Unity.Tests
     /// <summary>セーブの確認画面を、実際のシーンの UI のイベントとキーで操作する。保存先はメモリだけを使う。</summary>
     public sealed class SaveConfirmSceneTests
     {
+        private EventDevices? _events;
         private const string Broken = "こわれたセーブ\n";
 
         private TestKeyboard? _keyboard;
@@ -29,6 +30,7 @@ namespace Game.Unity.Tests
         [TearDown]
         public void TearDown()
         {
+            _events?.Dispose();
             CircuitGame.UseStoreForTests(null);
             _keyboard?.Dispose();
             _keyboard = null;
@@ -60,9 +62,7 @@ namespace Game.Unity.Tests
         {
             var focused = (VisualElement?)Root.focusController.focusedElement;
             Assert.That(focused, Is.Not.Null, "選んでいるボタンがある");
-            using var submit = NavigationSubmitEvent.GetPooled();
-            submit.target = focused;
-            focused!.SendEvent(submit);
+            PointerEvents.Submit(focused!);
         }
 
         private void Click(string name)
@@ -71,10 +71,8 @@ namespace Game.Unity.Tests
             var target = Root.panel.Pick(position);
             Assert.That(target, Is.Not.Null, name);
             Assert.That(target as Button ?? target.GetFirstAncestorOfType<Button>(), Is.SameAs(Find(name)), name + " が押せる場所にある");
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = position, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer)) { target.SendEvent(down); }
-            pointer.type = EventType.MouseUp;
-            using (var up = PointerUpEvent.GetPooled(pointer)) { target.SendEvent(up); }
+            PointerEvents.Down(target!, position);
+            PointerEvents.Up(target!, position);
         }
 
         private IEnumerator WaitUntilDecidable()
@@ -223,22 +221,17 @@ namespace Game.Unity.Tests
             }
 
             yield return WaitUntilDecidable();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
-                InputSystem.QueueStateEvent(mouse, down, old);
-                InputSystem.QueueStateEvent(mouse, new MouseState(), old);
-                yield return null;
-                for (var i = 0; i < gap; i++) { yield return null; }
-                Click("save-replace");
-                Assert.That(_store.Writes, Is.Zero);
-                Assert.That(_store.Content, Is.EqualTo(Broken));
-                yield return null;
-                Click("save-replace");
-                Assert.That(_store.Writes, Is.EqualTo(1));
-            }
-            finally { InputSystem.RemoveDevice(mouse); }
+            using var events = _events = new EventDevices();
+            var mouse = events.AddMouse();
+            events.Click(mouse, Vector2.zero, old);
+            yield return null;
+            for (var i = 0; i < gap; i++) { yield return null; }
+            Click("save-replace");
+            Assert.That(_store.Writes, Is.Zero);
+            Assert.That(_store.Content, Is.EqualTo(Broken));
+            yield return null;
+            Click("save-replace");
+            Assert.That(_store.Writes, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -248,8 +241,8 @@ namespace Game.Unity.Tests
             Click("save-reset");
             yield return WaitUntilDecidable();
             var button = Find("save-replace");
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = button.worldBound.center, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer)) { button.SendEvent(down); }
+            var position = button.worldBound.center;
+            PointerEvents.Down(button, position);
             yield return _keyboard!.Tap(Key.Escape);
             Assert.That(Flow.Screen, Is.EqualTo(ScreenId.Title));
             // 古い押下がポインターを捕捉中なので、再入場には別の入力を使う。
@@ -257,8 +250,7 @@ namespace Game.Unity.Tests
             Submit();
             Assert.That(Flow.Screen, Is.EqualTo(ScreenId.SaveConfirm));
             yield return WaitUntilDecidable();
-            pointer.type = EventType.MouseUp;
-            using (var up = PointerUpEvent.GetPooled(pointer)) { button.SendEvent(up); }
+            PointerEvents.Up(button, position);
             Assert.That(_store.Writes, Is.Zero);
             Assert.That(_store.Content, Is.EqualTo(Broken));
             Click("save-replace");
@@ -281,22 +273,17 @@ namespace Game.Unity.Tests
             AssertVisibleInside("save-cancel", "save-use-found", "save-replace");
             Assert.That(Root.focusController.focusedElement, Is.SameAs(Find("save-cancel")));
             yield return WaitUntilDecidable();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
-                InputSystem.QueueStateEvent(mouse, down, old);
-                InputSystem.QueueStateEvent(mouse, new MouseState(), old);
-                yield return null;
-                for (var i = 0; i < gap; i++) { yield return null; }
-                Click("save-use-found");
-                Assert.That(Flow.Screen, Is.EqualTo(ScreenId.SaveConfirm));
-                Click("save-use-found");
-                Assert.That(Flow.Screen, Is.EqualTo(ScreenId.Title));
-                Assert.That(_store.Content, Is.EqualTo(other));
-                Assert.That(_store.Writes, Is.Zero);
-            }
-            finally { InputSystem.RemoveDevice(mouse); }
+            using var events = _events = new EventDevices();
+            var mouse = events.AddMouse();
+            events.Click(mouse, Vector2.zero, old);
+            yield return null;
+            for (var i = 0; i < gap; i++) { yield return null; }
+            Click("save-use-found");
+            Assert.That(Flow.Screen, Is.EqualTo(ScreenId.SaveConfirm));
+            Click("save-use-found");
+            Assert.That(Flow.Screen, Is.EqualTo(ScreenId.Title));
+            Assert.That(_store.Content, Is.EqualTo(other));
+            Assert.That(_store.Writes, Is.Zero);
         }
 
         [UnityTest]

@@ -86,5 +86,33 @@ namespace Games100.TestSupport.Tests
             PointerEvents.Click(next);
             Assert.That(_clicks, Is.EqualTo(1));
         }
+
+        [Test]
+        public void ExplicitTargetAndPosition()
+        {
+            var point = _button.worldBound.center + Vector2.left;
+            var end = _button.worldBound.center + Vector2.right;
+            var parent = _button.parent;
+            var targets = new List<object>();
+            parent.RegisterCallback<PointerDownEvent>(e => targets.Add(e.target), TrickleDown.TrickleDown);
+            // 捕捉中の Up は親を通らないことがある。
+            _button.RegisterCallback<PointerUpEvent>(e => targets.Add(e.target), TrickleDown.TrickleDown);
+            var seen = new List<string>();
+            _button.RegisterCallback<PointerDownEvent>(e => seen.Add(e.position == (Vector3)point ? "down" : "wrong"), TrickleDown.TrickleDown);
+            _button.RegisterCallback<PointerUpEvent>(e => seen.Add(e.position == (Vector3)end ? "up" : "wrong"), TrickleDown.TrickleDown);
+            _button.RegisterCallback<PointerCancelEvent>(_ => seen.Add("cancel"), TrickleDown.TrickleDown);
+            _button.RegisterCallback<NavigationSubmitEvent>(_ => seen.Add("submit"), TrickleDown.TrickleDown);
+            PointerEvents.Down(_button, point);
+            PointerEvents.Up(_button, end);
+            Assert.That(targets, Is.EqualTo(new[] { _button, _button }));
+            PointerEvents.Cancel(_button);
+            PointerEvents.Submit(_button);
+            Assert.That(seen, Is.EqualTo(new[] { "down", "up", "cancel", "submit" }));
+            var lost = false;
+            _button.RegisterCallback<PointerCaptureOutEvent>(e =>
+                lost = e.relatedTarget == parent && e.pointerId == PointerId.mousePointerId);
+            PointerEvents.CaptureOut(_button, _button.parent);
+            Assert.That(lost, Is.True);
+        }
     }
 }

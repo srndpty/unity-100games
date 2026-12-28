@@ -34,3 +34,21 @@ PointerEvents.Up(button);
 Down と Up はそれぞれ送信時の worldBound.center に左ボタンのイベントを送る。`Click(button)` は両方を続けて送る。待機は行わない。null は ArgumentNullException、未接続・破棄後にパネルから外れたボタンは InvalidOperationException。中断時に Up を補うと決定が成立し得るため、要素を切り離すかテスト用シーンを破棄する。座標変換やヒットテストまで検査する場合は仮想 Mouse の経路を残す。
 
 検証は `dev test 027 -Unity -Mode PlayMode`。TestKeyboardTests、InputSequenceTests、PointerEventsTests の 3 クラスを XML で確認する。
+
+## 発生時刻を指定した追加端末
+
+既存の TestKeyboard でバッチ時のフォーカス設定を管理したまま、EventDevices で別々の端末を追加できる。既存の端末の有効状態と設定は変更しない。追加すると current が替わり得るので、確認には返された参照を使う。
+
+```csharp
+using var inputs = new EventDevices();
+var direction = inputs.AddKeyboard();
+var answer = inputs.AddKeyboard();
+inputs.Stroke(direction, recent, Key.DownArrow);
+inputs.Stroke(answer, earlier, Key.Enter);
+yield return null;
+```
+
+- Keys(device, time, params Key[]) は全状態を登録し、キーなしで全解放。Stroke は同じ秒に押下と解放を順に登録する。入力更新は呼び出し側で行う。
+- AddMouse() の戻り値に Left(mouse, position, down, time) で位置と左ボタンの全状態を送る。Click(mouse, position, time) は押下と解放。座標はスクリーン座標、時刻は InputState.currentTime と同じ基準。マウスの時刻省略は Input System の既定（-1）。状態イベントの結合や古い時刻の破棄は Input System に従う。
+- using で追加分だけを破棄する。強制停止に備え、コルーチンではフィールドにも控えて TearDown でも Dispose する。二重破棄は安全。他の所有者の端末は送信先にできない。
+- PointerEvents.Down / Up の要素・パネル座標指定、Cancel、CaptureOut、Submit は UI Toolkit への直接送信。接続済みボタンの中央を検査する既存のボタン指定とは別に、取り外した要素への遅配も検査できる。仮想 Mouse のイベントは発生しない。
