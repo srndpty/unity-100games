@@ -35,13 +35,24 @@ namespace Game.Unity.Tests
         }
 
         private EventDevices _devices;
-        private Action _unsubscribe;
+        private PointerTrace _pointer;
+        private KeyTrace _escape;
+        private AfterInputUpdate _release;
+
+        private void StopObserving()
+        {
+            _release?.Dispose();
+            _escape?.Dispose();
+            _pointer?.Dispose();
+            _release = null;
+            _escape = null;
+            _pointer = null;
+        }
 
         [TearDown]
         public void TearDown()
         {
-            _unsubscribe?.Invoke();
-            _unsubscribe = null;
+            StopObserving();
             _devices?.Dispose();
             ShrineGame.UseStoreForTests(null);
         }
@@ -1132,49 +1143,20 @@ namespace Game.Unity.Tests
             var keyboard = events.AddKeyboard();
             // 最初のフレームから短押しを観測できるよう、事前に状態を照会する。
             Assert.That(keyboard.escapeKey.wasPressedThisFrame, Is.False);
-            var downs = 0;
-            var ups = 0;
-            var clicks = 0;
-            var presses = 0;
-            var releases = 0;
-            void Down(PointerDownEvent e) => downs++;
-            void Up(PointerUpEvent e) => ups++;
-            void Clicked() => clicks++;
-            void Observe(InputEventPtr e, InputDevice device)
-            {
-                if (device != keyboard || !keyboard.escapeKey.ReadValueFromEvent(e, out var value)) { return; }
-                if (value >= .5f) { presses++; }
-                else { releases++; }
-            }
-
-            void Release()
-            {
-                if (presses == 0) { return; }
-                InputSystem.onAfterUpdate -= Release;
-                PointerEvents.Up(yes, point);
-            }
-
-            _unsubscribe = () =>
-            {
-                InputSystem.onAfterUpdate -= Release;
-                InputSystem.onEvent -= Observe;
-                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
-                yes.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
-                yes.clicked -= Clicked;
-            };
             try
             {
-                yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
-                yes.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
-                yes.clicked += Clicked;
-                InputSystem.onEvent += Observe;
+                _pointer = new PointerTrace(yes);
+                _escape = new KeyTrace(Key.Escape, keyboard);
                 PointerEvents.Down(yes, point);
                 yield return null;
                 var cancel = path is "manual" or "automatic" or "split" or "reopen";
                 if (cancel)
                 {
                     events.Stroke(keyboard, InputState.currentTime, Key.Escape);
-                    if (path == "automatic") { InputSystem.onAfterUpdate += Release; }
+                    if (path == "automatic")
+                    {
+                        _release = new AfterInputUpdate(() => _escape.Presses != 0, () => PointerEvents.Up(yes, point));
+                    }
                     else
                     {
                         InputSystem.Update();
@@ -1186,7 +1168,7 @@ namespace Game.Unity.Tests
                             game.Render();
                             yield return new WaitForSecondsRealtime(.72f);
                         }
-                        Release();
+                        if (_escape.Presses != 0) { PointerEvents.Up(yes, point); }
                         if (path == "manual") { game.SendMessage("Update"); }
                     }
                 }
@@ -1203,12 +1185,12 @@ namespace Game.Unity.Tests
                 }
 
                 yield return new WaitForSecondsRealtime(.72f);
-                Assert.That(downs, Is.EqualTo(1));
-                Assert.That(presses, Is.EqualTo(cancel || path == "afterClick" ? 1 : 0));
-                Assert.That(releases, Is.EqualTo(presses));
+                Assert.That(_pointer.Downs, Is.EqualTo(1));
+                Assert.That(_escape.Presses, Is.EqualTo(cancel || path == "afterClick" ? 1 : 0));
+                Assert.That(_escape.Releases, Is.EqualTo(_escape.Presses));
                 // 取消の描画後には旧ボタンがパネルから外れ、Up 自体が届かない。
-                Assert.That(ups, Is.EqualTo(path is "split" or "reopen" ? 0 : 1));
-                Assert.That(clicks, Is.EqualTo(ups));
+                Assert.That(_pointer.Ups, Is.EqualTo(path is "split" or "reopen" ? 0 : 1));
+                Assert.That(_pointer.Clicks, Is.EqualTo(_pointer.Ups));
                 Assert.That(flow.Screen, Is.EqualTo(path is "guard" or "reopen" ? FlowScreen.RemakeConfirm : FlowScreen.Title));
                 Assert.That(store.Writes, Is.EqualTo(path is "valid" or "afterClick" ? 1 : 0));
                 Assert.That(store.Content == original, Is.EqualTo(path is not ("valid" or "afterClick")));
@@ -1216,8 +1198,7 @@ namespace Game.Unity.Tests
             }
             finally
             {
-                _unsubscribe();
-                _unsubscribe = null;
+                StopObserving();
             }
         }
 
@@ -1241,34 +1222,10 @@ namespace Game.Unity.Tests
             var keyboard = events.AddKeyboard();
             var yes = Item(game.Hud.Root, "つくりなおす");
             var point = yes.worldBound.center;
-            var downs = 0;
-            var ups = 0;
-            var clicks = 0;
-            var presses = 0;
-            var releases = 0;
-            void Down(PointerDownEvent e) => downs++;
-            void Up(PointerUpEvent e) => ups++;
-            void Clicked() => clicks++;
-            void Observe(InputEventPtr e, InputDevice device)
-            {
-                if (device != keyboard || !keyboard.escapeKey.ReadValueFromEvent(e, out var value)) { return; }
-                if (value >= .5f) { presses++; }
-                else { releases++; }
-            }
-
-            _unsubscribe = () =>
-            {
-                InputSystem.onEvent -= Observe;
-                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
-                yes.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
-                yes.clicked -= Clicked;
-            };
             try
             {
-                yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
-                yes.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
-                yes.clicked += Clicked;
-                InputSystem.onEvent += Observe;
+                _pointer = new PointerTrace(yes);
+                _escape = new KeyTrace(Key.Escape, keyboard);
                 if (path is not ("cold" or "immediate")) { Assert.That(keyboard.escapeKey.wasPressedThisFrame, Is.False); }
                 PointerEvents.Down(yes, point);
                 if (path != "immediate") { yield return null; }
@@ -1298,11 +1255,11 @@ namespace Game.Unity.Tests
                     yield return Ticks(game, 2);
                 }
 
-                Assert.That(downs, Is.EqualTo(1));
-                Assert.That(ups, Is.EqualTo(click ? 1 : 0));
-                Assert.That(clicks, Is.EqualTo(ups));
-                Assert.That(presses, Is.EqualTo(path is "mixed" or "twice" or "around" ? 2 : 1));
-                Assert.That(releases, Is.EqualTo(path == "disconnect" ? 0 : presses));
+                Assert.That(_pointer.Downs, Is.EqualTo(1));
+                Assert.That(_pointer.Ups, Is.EqualTo(click ? 1 : 0));
+                Assert.That(_pointer.Clicks, Is.EqualTo(_pointer.Ups));
+                Assert.That(_escape.Presses, Is.EqualTo(path is "mixed" or "twice" or "around" ? 2 : 1));
+                Assert.That(_escape.Releases, Is.EqualTo(path == "disconnect" ? 0 : _escape.Presses));
                 Assert.That(_firstStore.Writes, Is.EqualTo(path == "old" && click ? 1 : 0));
                 Assert.That(_firstStore.Content == Broken, Is.EqualTo(path != "old" || !click));
                 Assert.That(flow.HasUnsaved, Is.False);
@@ -1311,8 +1268,7 @@ namespace Game.Unity.Tests
             }
             finally
             {
-                _unsubscribe();
-                _unsubscribe = null;
+                StopObserving();
                 if (!click && yes.panel != null) { PointerEvents.Cancel(yes); }
             }
         }

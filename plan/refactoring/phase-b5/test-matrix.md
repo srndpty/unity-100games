@@ -1291,3 +1291,7 @@ Windows ビルドは 5 作とも終了コード 0。各ログに LicensingClient
 ## [B-5.6b-6b-3c](5.6b-6b-3c.md)
 
 099・100 の AnswerEscDelivery、AnswerKeyOrder、AnswerPhysicalKeys、AnswerQueueKeepsEachEdgeOnce、AnswerPendingRecovery を各45件追加。先行44件は修正前に各31件失敗。PlayMode 各149件を2回、変異各12種類を検出。仮想 Mouse 単独では確認ボタンに未到達。詳細と引数別結果は上記参照。
+
+## [B-5.6b-6b-3d](5.6b-6b-3d.md)
+
+既存 PlayMode 417件の試験名・結果、61組の端末・時刻・到達、製品変異延べ70種類の失敗集合が前後一致。共通補助の変異8種類を検出。詳細は比較CSV参照。

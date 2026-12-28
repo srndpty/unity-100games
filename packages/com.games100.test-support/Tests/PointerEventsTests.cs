@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Game.Unity.Tests;
 using NUnit.Framework;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace Games100.TestSupport.Tests
         private VisualTreeAsset _tree;
         private Button _button;
         private int _clicks;
+        private PointerTrace _first;
+        private PointerTrace _second;
 
         [UnitySetUp]
         public IEnumerator Connect()
@@ -43,6 +46,8 @@ namespace Games100.TestSupport.Tests
         public IEnumerator Disconnect()
         {
             // 中断時に Up を補うとクリックになる。要素ごと切り離す。
+            _first?.Dispose();
+            _second?.Dispose();
             _button?.RemoveFromHierarchy();
             Object.Destroy(_host);
             Object.Destroy(_tree);
@@ -113,6 +118,44 @@ namespace Games100.TestSupport.Tests
                 lost = e.relatedTarget == parent && e.pointerId == PointerId.mousePointerId);
             PointerEvents.CaptureOut(_button, _button.parent);
             Assert.That(lost, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ObserversFollowOnlyTheirButton()
+        {
+            var parent = _button.parent;
+            var other = new Button { text = "別の選択" };
+            parent.Add(other);
+            yield return null;
+            PointerEvents.Click(_button);
+            using var first = _first = new PointerTrace(_button);
+            using var second = _second = new PointerTrace(other);
+            Assert.That(first.Events, Is.Empty);
+            PointerEvents.Click(_button);
+            Assert.That(first.Events.Where(k => k != PointerTrace.Kind.CaptureOut), Is.EqualTo(new[]
+            {
+                PointerTrace.Kind.Down, PointerTrace.Kind.Up, PointerTrace.Kind.Click,
+            }));
+            Assert.That(first.Downs, Is.EqualTo(1));
+            Assert.That(first.Ups, Is.EqualTo(1));
+            Assert.That(first.Clicks, Is.EqualTo(1));
+            Assert.That(second.Events, Is.Empty);
+            PointerEvents.Cancel(_button);
+            PointerEvents.CaptureOut(other, _button);
+            Assert.That(first.Count(PointerTrace.Kind.Cancel), Is.EqualTo(1));
+            Assert.That(second.Count(PointerTrace.Kind.CaptureOut), Is.GreaterThanOrEqualTo(1));
+            _button.RemoveFromHierarchy();
+            first.Dispose();
+            first.Dispose();
+            var count = first.Events.Count;
+            parent.Insert(0, _button);
+            yield return null;
+            PointerEvents.Click(_button);
+            PointerEvents.Cancel(_button);
+            PointerEvents.CaptureOut(_button, other);
+            Assert.That(first.Events.Count, Is.EqualTo(count));
+            PointerEvents.Click(other);
+            Assert.That(second.Clicks, Is.EqualTo(1));
         }
     }
 }
