@@ -19,6 +19,7 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの保存：保存先の隔離、読めないセーブの保護、確認の画面の配置と入力。</summary>
     public sealed class VoxelSaveTests
     {
+        private EventDevices _events;
         private const string Locked = "別のプログラムが使用中です。";
 
         private string folder;
@@ -36,6 +37,7 @@ namespace Game.Unity.Tests
         [TearDown]
         public void TearDown()
         {
+            _events?.Dispose();
             VoxelGame.SetStoreForTests(null);
             Directory.Delete(folder, recursive: true);
         }
@@ -255,15 +257,15 @@ namespace Game.Unity.Tests
             var flow = game.Flow;
             var old = Buttons(game)[1];
             var place = old.worldBound.center;
-            SendPointer(old, place, down: true);
+            PointerEvents.Down(old, place);
             yield return keyboard.Tap(Key.DownArrow);
             yield return WaitFor(() => flow.Cursor == 1);
             yield return keyboard.Tap(Key.Enter);
             yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
             yield return Quiet(flow);
-            SendPointer(old, place, down: false);
+            PointerEvents.Up(old, place);
             var now = Buttons(game).Find(b => b.worldBound.Contains(place));
-            if (now != null) { SendPointer(now, place, down: false); }
+            if (now != null) { PointerEvents.Up(now, place); }
             yield return Quiet(flow);
             Assert.That((flow.Screen, flow.Run), Is.EqualTo((FlowScreen.Confirm, default(VoxelRun))));
         }
@@ -409,15 +411,8 @@ namespace Game.Unity.Tests
         {
             var button = Buttons(game).Find(b => b.worldBound.Contains(place));
             if (button == null) { return; }
-            SendPointer(button, place, down: true);
-            SendPointer(button, place, down: false);
-        }
-
-        private static void SendPointer(Button button, Vector2 place, bool down)
-        {
-            var pointer = new Event { type = down ? EventType.MouseDown : EventType.MouseUp, mousePosition = place, button = 0 };
-            using EventBase sent = down ? PointerDownEvent.GetPooled(pointer) : PointerUpEvent.GetPooled(pointer);
-            button.SendEvent(sent);
+            PointerEvents.Down(button, place);
+            PointerEvents.Up(button, place);
         }
 
         private static IEnumerator WaitFor(Func<bool> condition)
@@ -452,28 +447,19 @@ namespace Game.Unity.Tests
             game.OnApplicationFocus(true);
             yield return Settle(game);
             yield return null;
-            var direction = InputSystem.AddDevice<Keyboard>();
-            var answer = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                var at = path == "focus" ? old : path == "before" ? before : InputState.currentTime;
-                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), at);
-                InputSystem.QueueStateEvent(direction, new KeyboardState(), at);
-                yield return Quiet(flow);
-                var decision = path == "decision" ? old : InputState.currentTime;
-                InputSystem.QueueStateEvent(answer, new KeyboardState(Key.Enter), decision);
-                InputSystem.QueueStateEvent(answer, new KeyboardState(), decision);
-                yield return Quiet(flow);
-                Assert.That(flow.Screen, Is.EqualTo(path == "valid" ? FlowScreen.Play :
-                    path == "decision" ? FlowScreen.Confirm : FlowScreen.Title));
-                Assert.That(store.Writes, Is.Zero);
-                Assert.That(store.Content, Is.EqualTo(original));
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(direction);
-                InputSystem.RemoveDevice(answer);
-            }
+            using var events = _events = new EventDevices();
+            var direction = events.AddKeyboard();
+            var answer = events.AddKeyboard();
+            var at = path == "focus" ? old : path == "before" ? before : InputState.currentTime;
+            events.Stroke(direction, at, Key.DownArrow);
+            yield return Quiet(flow);
+            var decision = path == "decision" ? old : InputState.currentTime;
+            events.Stroke(answer, decision, Key.Enter);
+            yield return Quiet(flow);
+            Assert.That(flow.Screen, Is.EqualTo(path == "valid" ? FlowScreen.Play :
+                path == "decision" ? FlowScreen.Confirm : FlowScreen.Title));
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(original));
         }
 
         [UnityTest]
@@ -503,87 +489,77 @@ namespace Game.Unity.Tests
 
             var yes = Buttons(game)[1];
             var point = yes.worldBound.center;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var events = _events = new EventDevices();
+            var mouse = events.AddMouse();
+            if (path is "late" or "mixed")
             {
-                if (path is "late" or "mixed")
+                var old = before;
+                events.Click(mouse, Vector2.zero, old);
+                if (path == "mixed")
                 {
-                    var old = before;
-                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
-                    InputSystem.QueueStateEvent(mouse, down, old);
-                    InputSystem.QueueStateEvent(mouse, new MouseState(), old);
-                    if (path == "mixed")
-                    {
-                        InputSystem.QueueStateEvent(mouse, down);
-                        InputSystem.QueueStateEvent(mouse, new MouseState());
-                    }
-
-                    yield return null;
+                    events.Click(mouse, Vector2.zero);
                 }
 
-                if (path == "submit")
-                {
-                    using var submit = NavigationSubmitEvent.GetPooled();
-                    yes.SendEvent(submit);
-                }
-                else
-                {
-                    if (path == "disabled") { game.enabled = false; }
-                    SendPointer(yes, point, true);
-                    switch (path)
-                    {
-                        case "guard":
-                            yield return Quiet(flow);
-                            break;
-                        case "cancel":
-                            using (var cancel = PointerCancelEvent.GetPooled()) { yes.SendEvent(cancel); }
-                            break;
-                        case "capture":
-                            using (var lost = PointerCaptureOutEvent.GetPooled(yes, Buttons(game)[0], PointerId.mousePointerId))
-                            {
-                                yes.SendEvent(lost);
-                            }
-                            break;
-                        case "other":
-                            var no = Buttons(game)[0];
-                            SendPointer(no, no.worldBound.center, true);
-                            break;
-                        case "focus":
-                            game.OnApplicationFocus(false);
-                            game.OnApplicationFocus(true);
-                            yield return Settle(game);
-                            yield return null;
-                            break;
-                        case "disable":
-                            game.enabled = false;
-                            game.enabled = true;
-                            break;
-                        case "duplicate":
-                            game.OnApplicationFocus(true);
-                            break;
-                        case "reopen":
-                            Tap(game, FlowKey.Back);
-                            yield return Choose(game, 1);
-                            break;
-                    }
-
-                    SendPointer(yes, point, false);
-                    game.enabled = true;
-                }
-
-                yield return Quiet(flow);
-                var accepted = path is "valid" or "duplicate";
-                Assert.That(flow.Screen, Is.EqualTo(accepted ? FlowScreen.Play : FlowScreen.Confirm));
-                Assert.That(store.Content, Is.EqualTo(original));
-                Assert.That(store.Writes, Is.Zero);
-                if (path is "late" or "disable" or "disabled")
-                {
-                    Click(game, 1);
-                    yield return Quiet(flow);
-                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
-                }
+                yield return null;
             }
-            finally { InputSystem.RemoveDevice(mouse); }
+
+            if (path == "submit")
+            {
+                PointerEvents.Submit(yes);
+            }
+            else
+            {
+                if (path == "disabled") { game.enabled = false; }
+                PointerEvents.Down(yes, point);
+                switch (path)
+                {
+                    case "guard":
+                        yield return Quiet(flow);
+                        break;
+                    case "cancel":
+                        PointerEvents.Cancel(yes);
+                        break;
+                    case "capture":
+                        PointerEvents.CaptureOut(yes, Buttons(game)[0]);
+                        break;
+                    case "other":
+                        var no = Buttons(game)[0];
+                        PointerEvents.Down(no, no.worldBound.center);
+                        break;
+                    case "focus":
+                        game.OnApplicationFocus(false);
+                        game.OnApplicationFocus(true);
+                        yield return Settle(game);
+                        yield return null;
+                        break;
+                    case "disable":
+                        game.enabled = false;
+                        game.enabled = true;
+                        break;
+                    case "duplicate":
+                        game.OnApplicationFocus(true);
+                        break;
+                    case "reopen":
+                        Tap(game, FlowKey.Back);
+                        yield return Choose(game, 1);
+                        break;
+                }
+
+                PointerEvents.Up(yes, point);
+                game.enabled = true;
+            }
+
+            yield return Quiet(flow);
+            var accepted = path is "valid" or "duplicate";
+            Assert.That(flow.Screen, Is.EqualTo(accepted ? FlowScreen.Play : FlowScreen.Confirm));
+            Assert.That(store.Content, Is.EqualTo(original));
+            Assert.That(store.Writes, Is.Zero);
+            if (path is "late" or "disable" or "disabled")
+            {
+                Click(game, 1);
+                yield return Quiet(flow);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            }
         }
 
         [UnityTest]
@@ -604,19 +580,15 @@ namespace Game.Unity.Tests
             yield return Settle(game);
             game.Manual = false;
             yield return Quiet(flow);
-            var direction = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), at);
-                InputSystem.QueueStateEvent(direction, new KeyboardState(), at);
-                yield return Quiet(flow);
-                Assert.That(flow.Cursor, Is.Zero);
-                Assert.That(store.Writes, Is.Zero);
-                yield return keys.Tap(Key.DownArrow);
-                yield return Quiet(flow);
-                Assert.That(flow.Cursor, Is.EqualTo(1));
-            }
-            finally { InputSystem.RemoveDevice(direction); }
+            using var events = _events = new EventDevices();
+            var direction = events.AddKeyboard();
+            events.Stroke(direction, at, Key.DownArrow);
+            yield return Quiet(flow);
+            Assert.That(flow.Cursor, Is.Zero);
+            Assert.That(store.Writes, Is.Zero);
+            yield return keys.Tap(Key.DownArrow);
+            yield return Quiet(flow);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
         }
     }
 }
