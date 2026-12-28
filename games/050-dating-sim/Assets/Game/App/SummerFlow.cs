@@ -1041,7 +1041,7 @@ namespace Game.App
         /// 戻った直後に、今の項目のまま決定を続けて押すと、確かめずに夏休みが始まるところか。
         /// 「つづきから」も、続けた連打が朝の行動と次の朝の保存まで届くので含める。
         /// </summary>
-        private bool GuardsTitle => Ticks < _guardUntil && (MenuCursor != TitleNew || !_save.IsProtected);
+        public bool GuardsTitle => Ticks < _guardUntil && (MenuCursor != TitleNew || !_save.IsProtected);
 
         private string MorningDetail() => _save.Stored == null ? "保存した朝から" : $"{_save.Stored.Summer.Day} 日目の朝から";
 

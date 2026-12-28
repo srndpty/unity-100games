@@ -10,6 +10,7 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -826,6 +827,177 @@ namespace Game.Unity.Tests
             yield return null;
             _keyboard.Hold();
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LateConfirmation([Values(true, false)] bool direction, [Values(true, false)] bool restore)
+        {
+            var old = InputState.currentTime;
+            var path = Path.Combine(_dir, "records.txt");
+            var before = "こわれた記録\n";
+            Assert.That(_records.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.RecordConfirm));
+            Flow.StepTicks(40);
+            if (!direction) { yield return Press(Key.DownArrow); }
+            if (restore)
+            {
+                _game.SendMessage("OnApplicationFocus", false);
+                old = InputState.currentTime;
+                yield return null;
+                _game.SendMessage("OnApplicationFocus", true);
+                yield return null;
+            }
+
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var key = direction ? Key.DownArrow : Key.Enter;
+                InputSystem.QueueStateEvent(device, new KeyboardState(key), old);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), old);
+                yield return null;
+                if (direction) { yield return Press(Key.Enter); }
+                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+                Assert.That(Flow.Screen, Is.EqualTo(direction ? FlowScreen.Title : FlowScreen.RecordConfirm));
+            }
+            finally { InputSystem.RemoveDevice(device); }
+        }
+        [UnityTest]
+        public IEnumerator LateDecisionDuringGuard()
+        {
+            var path = Path.Combine(_dir, "records.txt");
+            var before = "こわれた記録\n";
+            Assert.That(_records.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.RecordConfirm));
+            Assert.That(Flow.DecisionWaiting, Is.True);
+            var at = InputState.currentTime;
+            yield return Press(Key.DownArrow);
+            Flow.StepTicks(40);
+            yield return null;
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
+                yield return null;
+                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+                yield return Press(Key.Enter);
+                Assert.That(File.ReadAllText(path), Is.Not.EqualTo(before));
+            }
+            finally { InputSystem.RemoveDevice(device); }
+        }
+        [UnityTest]
+        public IEnumerator ReviewAfterClose()
+        {
+            var path = Path.Combine(_dir, "records.txt");
+            var before = "こわれた記録\n";
+            Assert.That(_records.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.RecordConfirm));
+            Flow.StepTicks(40);
+            yield return Press(Key.Escape);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            var at = InputState.currentTime;
+            Flow.StepTicks(40);
+            yield return null;
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            }
+            finally { InputSystem.RemoveDevice(device); }
+        }
+
+        [UnityTest]
+        public IEnumerator ReviewDirectionRecord([Values(false, true)] bool fresh)
+        {
+            var path = Path.Combine(_dir, "records.txt");
+            var old = "こわれた記録\n";
+            Assert.That(_records.TryWrite(old, out _), Is.True);
+            yield return LoadScene();
+            yield return Press(Key.DownArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.RecordConfirm));
+            Assert.That(Flow.DecisionWaiting, Is.True);
+            var earlier = InputState.currentTime;
+            yield return null;
+            var later = InputState.currentTime;
+            var direction = InputSystem.AddDevice<Keyboard>();
+            var decision = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), fresh ? earlier : later);
+                InputSystem.QueueStateEvent(direction, new KeyboardState(), fresh ? earlier : later);
+                InputSystem.QueueStateEvent(decision, new KeyboardState(Key.Enter), fresh ? later : earlier);
+                InputSystem.QueueStateEvent(decision, new KeyboardState(), fresh ? later : earlier);
+                yield return null;
+                Assert.That(File.ReadAllText(path) != old, Is.EqualTo(fresh));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(direction);
+                InputSystem.RemoveDevice(decision);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ReviewDirectionCenter([Values(false, true)] bool fresh)
+        {
+            yield return StartToField();
+            Flow.World!.WarpForTest("town", 10, 4, Direction.Up);
+            yield return SaveAtCenter();
+            var old = File.ReadAllText(_save.FilePath);
+            using (Lock("save.txt", FileShare.None))
+            {
+                yield return LoadScene();
+                yield return StartToField();
+                Flow.World!.WarpForTest("town", 10, 4, Direction.Up);
+                yield return SaveAtCenter();
+                Assert.That(Flow.Cues.Save, Is.Zero);
+            }
+
+            Flow.World!.AddPlayTicks(12_345);
+            yield return Press(Key.UpArrow);
+            for (int i = 0; Flow.Cursor != 0 && i < 5; i++) { yield return Press(Key.DownArrow); }
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.SaveOverwriteConfirm));
+            var path = _save.FilePath;
+            Assert.That(Flow.DecisionWaiting, Is.True);
+            var earlier = InputState.currentTime;
+            yield return null;
+            var later = InputState.currentTime;
+            var direction = InputSystem.AddDevice<Keyboard>();
+            var decision = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), fresh ? earlier : later);
+                InputSystem.QueueStateEvent(direction, new KeyboardState(), fresh ? earlier : later);
+                InputSystem.QueueStateEvent(decision, new KeyboardState(Key.Enter), fresh ? later : earlier);
+                InputSystem.QueueStateEvent(decision, new KeyboardState(), fresh ? later : earlier);
+                yield return null;
+                Assert.That(File.ReadAllText(path) != old, Is.EqualTo(fresh));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(direction);
+                InputSystem.RemoveDevice(decision);
+            }
         }
     }
 }

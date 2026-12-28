@@ -108,7 +108,7 @@ namespace Game.App
         private static readonly string[] _resultItems = { "タイトルへ" };
         private readonly FlowSettings _settings;
         private readonly RandomSeries _seedRng;
-        private readonly Queue<(Intent Intent, (int Menu, int Screen) Epoch)> _intents = new();
+        private readonly Queue<(Intent Intent, (int Menu, int Screen) Epoch, double Time)> _intents = new();
         private readonly Queue<string> _dialogue = new();
         private readonly int[] _heldSlots = new int[4];
         private readonly List<Direction> _heldOrder = new();
@@ -211,6 +211,9 @@ namespace Game.App
             }
         }
 
+        public int ConfirmationVersion => _epoch.Screen;
+        public bool DecisionWaiting => TotalTicks < _guardUntil;
+
         public bool HasFocus { get; private set; } = true;
 
         public bool HasSave { get; private set; }
@@ -266,7 +269,9 @@ namespace Game.App
 
         // --- 入力 ---
 
-        public void Enqueue(Intent intent) => _intents.Enqueue((intent, _epoch));
+        private double _unlockedAt = double.MinValue;
+
+        public void Enqueue(Intent intent, double time = double.NaN) => _intents.Enqueue((intent, _epoch, time));
 
         public void Press(InputButton button, int keySlot = 0) => Enqueue(new Intent(button, keySlot, true));
 
@@ -318,7 +323,7 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var (intent, _) = _intents.Dequeue();
+                var (intent, _, _) = _intents.Dequeue();
                 if (!intent.Pressed || !InGame) { continue; }
                 if (intent.Button == InputButton.Pause) { IsPaused = !IsPaused; }
                 else if (intent.Button == InputButton.Confirm && IsPaused) { IsPaused = false; }
@@ -345,8 +350,8 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var (intent, epoch) = _intents.Dequeue();
-                Apply(intent, epoch);
+                var (intent, epoch, time) = _intents.Dequeue();
+                Apply(intent, epoch, time);
             }
         }
 
@@ -386,7 +391,7 @@ namespace Game.App
             World?.Explorer.ClearBufferedInput();
         }
 
-        private void Apply(Intent intent, (int Menu, int Screen) epoch)
+        private void Apply(Intent intent, (int Menu, int Screen) epoch, double time)
         {
             // フォーカスを失っている間は、入力による遷移（再開を含む）をしない。押しているキーも登録しない。
             if (!HasFocus) { return; }
@@ -409,6 +414,8 @@ namespace Game.App
                     {
                         _heldOrder.Remove(dir);
                         _heldOrder.Add(dir);
+                        // 同じ列の後ろに、待ちを解除した方向より前の決定が届くことがある。
+                        if (DecisionWaiting && double.IsFinite(time)) { _unlockedAt = time; }
                         if (!IsPaused) { OnDirection(dir); }
                     }
                 }
@@ -448,6 +455,7 @@ namespace Game.App
 
             if (intent.Button == InputButton.Confirm)
             {
+                if (double.IsFinite(time) && time < _unlockedAt) { return; }
                 OnConfirm();
             }
             else if (intent.Button == InputButton.Cancel) { OnCancel(); }
@@ -615,6 +623,7 @@ namespace Game.App
         /// </summary>
         private void Guard()
         {
+            _unlockedAt = double.MinValue;
             _guardUntil = TotalTicks + GuardTicks;
             ChangeInput(screen: false);
             ClearHeld();

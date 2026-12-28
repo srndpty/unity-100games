@@ -7,6 +7,7 @@ using Game.Unity.Evidence;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -141,7 +142,7 @@ namespace Game.Unity
         }
 
         public bool CanAcceptClick() =>
-            _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
+            isActiveAndEnabled && _hasFocus && Time.frameCount != _focusRestoredFrame && !_suppressFocusClick;
 
         public void NotifyFocusForTest(bool hasFocus) => OnApplicationFocus(hasFocus);
 
@@ -368,6 +369,33 @@ namespace Game.Unity
 #else
             Application.Quit();
 #endif
+        }
+
+        private void OnEnable() => InputSystem.onEvent += ObserveAnswer;
+
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ObserveAnswer;
+            _hud?.ClearAnswer();
+        }
+
+        private void ObserveAnswer(InputEventPtr e, InputDevice device)
+        {
+            if (_hud == null || !_hasFocus || _flow?.Screen != ScreenId.SaveConfirm) { return; }
+            if (device is Mouse mouse && !mouse.leftButton.isPressed &&
+                mouse.leftButton.ReadValueFromEvent(e, out var value) && value >= 0.5f)
+            {
+                _hud.ObservePress(e.time);
+            }
+
+            if (device is Keyboard keys &&
+                (Pressed(keys.enterKey) || Pressed(keys.numpadEnterKey) || Pressed(keys.spaceKey)))
+            {
+                _hud.ObserveSubmit(e.time);
+            }
+
+            bool Pressed(UnityEngine.InputSystem.Controls.KeyControl key) =>
+                !key.isPressed && key.ReadValueFromEvent(e, out var v) && v >= 0.5f;
         }
     }
 }
