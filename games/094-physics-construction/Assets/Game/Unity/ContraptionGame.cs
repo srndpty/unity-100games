@@ -68,7 +68,55 @@ namespace Game.Unity
             ? new MemorySaveStore()
             : new FileSaveStore(Path.Combine(Application.persistentDataPath, SaveFile), SaveCodec.MaxFileBytes);
 
-        internal bool Manual { get; set; }
+        private bool _manual;
+        internal bool Manual
+        {
+            get => _manual;
+            set
+            {
+                _manual = value;
+                SyncMouseEvents();
+            }
+        }
+
+        // 押下と移動が onEvent より前に統合されると、確認先が別の項目になる。
+        // 設定は全端末共通。最後の確認が終了した時だけ、自分で変えた値を戻す。
+        private static int _confirmations;
+        private static InputSettings _changedSettings;
+        private bool _trackingPress;
+
+        private void SyncMouseEvents()
+        {
+            var needed = Application.isPlaying && isActiveAndEnabled && _focused &&
+                !Manual && !EvidenceCapture.IsRunning && _flow?.Screen == FlowScreen.Confirm;
+            if (needed == _trackingPress) { return; }
+            if (!needed)
+            {
+                ReleaseMouseEvents();
+                return;
+            }
+
+            _trackingPress = true;
+            if (++_confirmations == 1 && !InputSystem.settings.disableRedundantEventsMerging)
+            {
+                _changedSettings = InputSystem.settings;
+                _changedSettings.disableRedundantEventsMerging = true;
+            }
+        }
+
+        private void ReleaseMouseEvents()
+        {
+            if (!_trackingPress) { return; }
+            _trackingPress = false;
+            if (--_confirmations != 0) { return; }
+
+            var settings = _changedSettings;
+            _changedSettings = null;
+            if (settings != null && settings.disableRedundantEventsMerging)
+            {
+                settings.disableRedundantEventsMerging = false;
+            }
+        }
 
         public void Configure(
             ContraptionSettings tuning, Camera camera, PanelRenderer renderer,
@@ -127,6 +175,7 @@ namespace Game.Unity
                 return;
             }
 
+            SyncMouseEvents();
             foreach (var flowEvent in _flow.TakeEvents())
             {
                 PlayEvent(flowEvent);
@@ -174,6 +223,7 @@ namespace Game.Unity
             }
 
             _focused = value;
+            SyncMouseEvents();
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
             {
@@ -223,6 +273,7 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                SyncMouseEvents();
                 InputSystem.onEvent += ReadInputEvent;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             }
@@ -230,6 +281,7 @@ namespace Game.Unity
 
         private void OnDisable()
         {
+            ReleaseMouseEvents();
             InputSystem.onEvent -= ReadInputEvent;
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
@@ -278,6 +330,12 @@ namespace Game.Unity
                     menuPress >= 0.5f && !mouse.leftButton.isPressed &&
                     _flow.Screen is not (FlowScreen.Edit or FlowScreen.Run))
                 {
+                    // 別の所有者が統合を再開した場合、押下位置を保証できない。
+                    if (_flow.Screen == FlowScreen.Confirm && !InputSystem.settings.disableRedundantEventsMerging)
+                    {
+                        return;
+                    }
+
                     var item = _hud?.MenuItemAt(PointerOf(mouse, inputEvent)) ?? -1;
                     if (item >= 0 && CanPress(inputEvent.time))
                     {
@@ -346,7 +404,8 @@ namespace Game.Unity
 
             if (AcceptInput)
             {
-                _flow.Advance(InputState.currentTime);
+                try { _flow.Advance(InputState.currentTime); }
+                finally { SyncMouseEvents(); }
             }
 
             Render();
