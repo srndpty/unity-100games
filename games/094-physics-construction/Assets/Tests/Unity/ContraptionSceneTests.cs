@@ -6,7 +6,6 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -16,12 +15,18 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class ContraptionSceneTests
     {
+        private EventDevices _devices;
+
         /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
         [SetUp]
         public void SetUp() => ContraptionGame.SetStoreForTests(new MemorySaveStore());
 
         [TearDown]
-        public void TearDown() => ContraptionGame.SetStoreForTests(null);
+        public void TearDown()
+        {
+            _devices?.Dispose();
+            ContraptionGame.SetStoreForTests(null);
+        }
 
         [UnityTest]
         public IEnumerator PilotClearsAllChallengesInTheRealScene()
@@ -72,40 +77,34 @@ namespace Game.Unity.Tests
         public IEnumerator PaletteClickSelectsPartWithRealMouse()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                yield return Load();
-                var game = Find(manual: false);
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-                game.Manual = false;
-                game.OnApplicationFocus(true);
-                yield return null;
-                yield return null;
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit));
-                yield return null;
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Find(manual: false);
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit));
+            yield return null;
 
-                foreach (var part in new[] { Part.Balloon, Part.Propeller, Part.Core, Part.Iron })
-                {
-                    var slot = game.Hud.ScreenCenterOf(part);
-                    Assert.That(game.Hud.PartAt(slot), Is.EqualTo(part), "札の中心はその部品");
-                    yield return Click(mouse, slot);
-                    yield return WaitFor(() => game.Flow.Selected == part);
-                    Assert.That(game.Flow.Selected, Is.EqualTo(part), $"{part} の札で選ぶ");
-                }
-
-                var cell = game.ScreenOfCell(10, 6);
-                Assert.That(game.Hud.PartAt(cell), Is.EqualTo(Part.Empty), "セルの上はパレットではない");
-                yield return Click(mouse, cell);
-                yield return WaitFor(() => game.Flow.Machine.At(10, 6) == Part.Iron);
-                Assert.That(game.Flow.Machine.At(10, 6), Is.EqualTo(Part.Iron), "選んだ部品がセルに置かれる");
-            }
-            finally
+            foreach (var part in new[] { Part.Balloon, Part.Propeller, Part.Core, Part.Iron })
             {
-                InputSystem.RemoveDevice(mouse);
+                var slot = game.Hud.ScreenCenterOf(part);
+                Assert.That(game.Hud.PartAt(slot), Is.EqualTo(part), "札の中心はその部品");
+                yield return Click(mouse, slot);
+                yield return WaitFor(() => game.Flow.Selected == part);
+                Assert.That(game.Flow.Selected, Is.EqualTo(part), $"{part} の札で選ぶ");
             }
+
+            var cell = game.ScreenOfCell(10, 6);
+            Assert.That(game.Hud.PartAt(cell), Is.EqualTo(Part.Empty), "セルの上はパレットではない");
+            yield return Click(mouse, cell);
+            yield return WaitFor(() => game.Flow.Machine.At(10, 6) == Part.Iron);
+            Assert.That(game.Flow.Machine.At(10, 6), Is.EqualTo(Part.Iron), "選んだ部品がセルに置かれる");
         }
 
         /// <summary>
@@ -116,63 +115,57 @@ namespace Game.Unity.Tests
         public IEnumerator MenuClickThatRefocusesTheWindowIsIgnored()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Find(manual: false);
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore());
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            yield return null;
+            yield return null;
+            var resume = game.Hud.ScreenCenterOfItem(0);
+            Assert.That(game.Hud.MenuItemAt(resume), Is.EqualTo(0), "「つづける」の中心");
+
+            // フォーカスの通知が先：同じフレームの押下は捨てる。
+            game.OnApplicationFocus(false);
+            devices.Left(mouse, resume, false);
+            yield return null;
+            devices.Left(mouse, resume, true);
+            game.OnApplicationFocus(true);
+            yield return null;
+            devices.Left(mouse, resume, false);
+            for (var i = 0; i < 10; i++)
             {
-                yield return Load();
-                var game = Find(manual: false);
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore());
-                game.Manual = false;
-                game.OnApplicationFocus(true);
                 yield return null;
-                yield return null;
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
-                yield return keyboard.Tap(Key.Escape);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Paused);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused));
-                yield return null;
-                yield return null;
-                var resume = game.Hud.ScreenCenterOfItem(0);
-                Assert.That(game.Hud.MenuItemAt(resume), Is.EqualTo(0), "「つづける」の中心");
-
-                // フォーカスの通知が先：同じフレームの押下は捨てる。
-                game.OnApplicationFocus(false);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume }.WithButton(MouseButton.Left));
-                game.OnApplicationFocus(true);
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
-                for (var i = 0; i < 10; i++)
-                {
-                    yield return null;
-                }
-
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "通知が先：再開しない");
-
-                // 押下が先：フォーカスを失っている間の押下は捨て、その後の通知で効かせない。
-                game.OnApplicationFocus(false);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume }.WithButton(MouseButton.Left));
-                yield return null;
-                game.OnApplicationFocus(true);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = resume });
-                for (var i = 0; i < 10; i++)
-                {
-                    yield return null;
-                }
-
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "押下が先：再開しない");
-
-                // 落ち着いた後の押下は効く（同じ経路で押せることの確認）。
-                yield return Click(mouse, resume);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit), "「つづける」で再開する");
             }
-            finally
+
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "通知が先：再開しない");
+
+            // 押下が先：フォーカスを失っている間の押下は捨て、その後の通知で効かせない。
+            game.OnApplicationFocus(false);
+            devices.Left(mouse, resume, true);
+            yield return null;
+            game.OnApplicationFocus(true);
+            devices.Left(mouse, resume, false);
+            for (var i = 0; i < 10; i++)
             {
-                InputSystem.RemoveDevice(mouse);
+                yield return null;
             }
+
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Paused), "押下が先：再開しない");
+
+            // 落ち着いた後の押下は効く（同じ経路で押せることの確認）。
+            yield return Click(mouse, resume);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Edit);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Edit), "「つづける」で再開する");
         }
 
         /// <summary>音声の構成が変わったら、実行時に作った操作音を破棄して作り直す。</summary>
@@ -265,14 +258,13 @@ namespace Game.Unity.Tests
             flow.StepOneTick();
         }
 
-        private static IEnumerator Click(Mouse mouse, Vector2 position)
+        private IEnumerator Click(Mouse mouse, Vector2 position)
         {
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            _devices.Left(mouse, position, false);
             yield return null;
-            InputSystem.QueueStateEvent(
-                mouse, new MouseState { position = position }.WithButton(MouseButton.Left));
+            _devices.Left(mouse, position, true);
             yield return null;
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            _devices.Left(mouse, position, false);
             yield return null;
         }
 

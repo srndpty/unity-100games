@@ -6,7 +6,6 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Material = Game.Core.Material;
@@ -17,12 +16,18 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・座標の一致・実入力・タイトル復帰。</summary>
     public sealed class SandSceneTests
     {
+        private EventDevices _devices;
+
         /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
         [SetUp]
         public void SetUp() => SandGame.SetStoreForTests(new MemorySaveStore());
 
         [TearDown]
-        public void TearDown() => SandGame.SetStoreForTests(null);
+        public void TearDown()
+        {
+            _devices?.Dispose();
+            SandGame.SetStoreForTests(null);
+        }
 
         [UnityTest]
         public IEnumerator PilotCompletesLoopInTheRealScene()
@@ -67,57 +72,50 @@ namespace Game.Unity.Tests
         public IEnumerator RealKeyboardAndMouseInput()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                yield return Load();
-                var game = Find(manual: false);
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
-                game.Manual = false;
-                game.OnApplicationFocus(true);
-                yield return null;
-                yield return null;
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
-                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "Enter で始まる");
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Find(manual: false);
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Play), "Enter で始まる");
 
-                yield return keyboard.Tap(Key.Digit5);
-                yield return WaitFor(() => game.Flow.Selected == Material.Stone);
-                Assert.That(game.Flow.Selected, Is.EqualTo(Material.Stone), "5 で石を選ぶ");
+            yield return keyboard.Tap(Key.Digit5);
+            yield return WaitFor(() => game.Flow.Selected == Material.Stone);
+            Assert.That(game.Flow.Selected, Is.EqualTo(Material.Stone), "5 で石を選ぶ");
 
-                var edited = game.Flow.Run!.World.EditedCells;
-                var hover = new Vector2(Screen.width * 0.3f, Screen.height * 0.9f);
-                var center = new Vector2(Screen.width / 2f, Screen.height * 0.9f);
-                var (cx, cy) = game.CellAt(center);
-                var (hx, hy) = game.CellAt(hover);
-                Assert.That(game.Flow.Run.World.At(cx, cy), Is.EqualTo(Material.Air), "押す位置は空気");
-                Assert.That(game.Flow.Run.World.At(hx, hy), Is.EqualTo(Material.Air), "移動前の位置は空気");
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = hover });
-                yield return null;
-                // 移動と押下が同じイベントで届いても、押した位置に塗る。
-                InputSystem.QueueStateEvent(
-                    mouse, new MouseState { position = center, buttons = 1 });
-                yield return null;
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = center });
-                yield return WaitFor(() => game.Flow.Run.World.EditedCells > edited);
-                Assert.That(
-                    game.Flow.Run.World.EditedCells,
-                    Is.GreaterThan(edited),
-                    "マウスのクリックでブラシが効く");
-                Assert.That(
-                    game.Flow.Run.World.At(cx, cy),
-                    Is.EqualTo(Material.Stone),
-                    "押したイベントの位置に塗る");
-                Assert.That(
-                    game.Flow.Run.World.At(hx, hy),
-                    Is.EqualTo(Material.Air),
-                    "押す前の位置には塗らない");
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-            }
+            var edited = game.Flow.Run!.World.EditedCells;
+            var hover = new Vector2(Screen.width * 0.3f, Screen.height * 0.9f);
+            var center = new Vector2(Screen.width / 2f, Screen.height * 0.9f);
+            var (cx, cy) = game.CellAt(center);
+            var (hx, hy) = game.CellAt(hover);
+            Assert.That(game.Flow.Run.World.At(cx, cy), Is.EqualTo(Material.Air), "押す位置は空気");
+            Assert.That(game.Flow.Run.World.At(hx, hy), Is.EqualTo(Material.Air), "移動前の位置は空気");
+            devices.Left(mouse, hover, false);
+            yield return null;
+            // 移動と押下が同じイベントで届いても、押した位置に塗る。
+            devices.Left(mouse, center, true);
+            yield return null;
+            yield return null;
+            devices.Left(mouse, center, false);
+            yield return WaitFor(() => game.Flow.Run.World.EditedCells > edited);
+            Assert.That(
+                game.Flow.Run.World.EditedCells,
+                Is.GreaterThan(edited),
+                "マウスのクリックでブラシが効く");
+            Assert.That(
+                game.Flow.Run.World.At(cx, cy),
+                Is.EqualTo(Material.Stone),
+                "押したイベントの位置に塗る");
+            Assert.That(
+                game.Flow.Run.World.At(hx, hy),
+                Is.EqualTo(Material.Air),
+                "押す前の位置には塗らない");
         }
 
         [UnityTest]

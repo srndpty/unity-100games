@@ -221,7 +221,7 @@ namespace Game.Unity
                 var now = InputState.currentTime;
                 if (AcceptInput && version == _flow.MenuVersion)
                 {
-                    _flow.MenuClick(now, version, item);
+                    _flow.MenuClick(now, version, item, _flow.InConfirm ? _pressedAt : now);
                 }
             }, ConnectAnswer);
             Render();
