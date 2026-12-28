@@ -33,9 +33,12 @@ namespace Game.Unity.Tests
             OrbitGame.SetStoreForTests(new MemorySaveStore());
         }
 
+        private EventDevices _devices;
+
         [TearDown]
         public void TearDown()
         {
+            _devices?.Dispose();
             OrbitGame.SetStoreForTests(null);
             Directory.Delete(_folder, recursive: true);
         }
@@ -522,15 +525,8 @@ namespace Game.Unity.Tests
 
         private static void Send(Button button, Vector2 place)
         {
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = place, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer))
-            {
-                button.SendEvent(down);
-            }
-
-            pointer.type = EventType.MouseUp;
-            using var up = PointerUpEvent.GetPooled(pointer);
-            button.SendEvent(up);
+            PointerEvents.Down(button, place);
+            PointerEvents.Up(button, place);
         }
 
         private static IEnumerator WaitFor(Func<bool> condition)
@@ -589,79 +585,62 @@ namespace Game.Unity.Tests
             var yes = Buttons(game)[1];
             yield return new WaitForSecondsRealtime(1.1f);
             var original = store.Content;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            if (path is "late" or "mixed")
             {
-                if (path is "late" or "mixed")
-                {
-                    var state = new MouseState();
-                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
-                    InputSystem.QueueStateEvent(mouse, down, old);
-                    InputSystem.QueueStateEvent(mouse, state, old);
-                    if (path == "mixed")
-                    {
-                        InputSystem.QueueStateEvent(mouse, down);
-                        InputSystem.QueueStateEvent(mouse, state);
-                    }
+                devices.Click(mouse, Vector2.zero, old);
+                if (path == "mixed") { devices.Click(mouse, Vector2.zero); }
 
+                yield return null;
+            }
+
+            var point = yes.worldBound.center;
+            if (path == "submit")
+            {
+                PointerEvents.Submit(yes);
+            }
+            else
+            {
+                PointerEvents.Down(yes, point);
+                if (path == "cancel")
+                {
+                    PointerEvents.Cancel(yes);
+                }
+
+                if (path == "focus")
+                {
+                    game.OnApplicationFocus(false);
+                    game.OnApplicationFocus(true);
+                    yield return null;
+                    yield return null;
                     yield return null;
                 }
 
-                var pointer = new Event { type = EventType.MouseDown, mousePosition = yes.worldBound.center, button = 0 };
-                if (path == "submit")
+                if (path == "other")
                 {
-                    using var submit = NavigationSubmitEvent.GetPooled();
-                    yes.SendEvent(submit);
-                }
-                else
-                {
-                    using (var press = PointerDownEvent.GetPooled(pointer)) { yes.SendEvent(press); }
-                    if (path == "cancel")
-                    {
-                        using var cancel = PointerCancelEvent.GetPooled();
-                        yes.SendEvent(cancel);
-                    }
-
-                    if (path == "focus")
-                    {
-                        game.OnApplicationFocus(false);
-                        game.OnApplicationFocus(true);
-                        yield return null;
-                        yield return null;
-                        yield return null;
-                    }
-
-                    if (path == "other")
-                    {
-                        var no = Buttons(game)[0];
-                        var second = new Event { type = EventType.MouseDown, mousePosition = no.worldBound.center, button = 0 };
-                        using var another = PointerDownEvent.GetPooled(second);
-                        no.SendEvent(another);
-                    }
-
-                    pointer.type = EventType.MouseUp;
-                    using var release = PointerUpEvent.GetPooled(pointer);
-                    yes.SendEvent(release);
-                    if (path == "again")
-                    {
-                        using var submit = NavigationSubmitEvent.GetPooled();
-                        yes.SendEvent(submit);
-                    }
+                    var no = Buttons(game)[0];
+                    PointerEvents.Down(no, no.worldBound.center);
                 }
 
-                yield return new WaitForSecondsRealtime(0.15f);
-                if (path is "normal" or "again")
+                PointerEvents.Up(yes, point);
+                if (path == "again")
                 {
-                    Assert.That(flow.Screen, Is.Not.EqualTo(FlowScreen.NewGameConfirm));
-                }
-                else
-                {
-                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
-                    Assert.That(store.Content, Is.EqualTo(original));
-                    Assert.That(store.Writes, Is.Zero);
+                    PointerEvents.Submit(yes);
                 }
             }
-            finally { InputSystem.RemoveDevice(mouse); }
+
+            yield return new WaitForSecondsRealtime(0.15f);
+            if (path is "normal" or "again")
+            {
+                Assert.That(flow.Screen, Is.Not.EqualTo(FlowScreen.NewGameConfirm));
+            }
+            else
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.NewGameConfirm));
+                Assert.That(store.Content, Is.EqualTo(original));
+                Assert.That(store.Writes, Is.Zero);
+            }
         }
     }
 }

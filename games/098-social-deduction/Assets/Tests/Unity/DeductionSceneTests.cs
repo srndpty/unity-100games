@@ -32,8 +32,14 @@ namespace Game.Unity.Tests
             DeductionGame.UseStoreForTests(_firstStore);
         }
 
+        private EventDevices _devices;
+
         [TearDown]
-        public void TearDown() => DeductionGame.UseStoreForTests(null);
+        public void TearDown()
+        {
+            _devices?.Dispose();
+            DeductionGame.UseStoreForTests(null);
+        }
 
         /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
         [UnityTest]
@@ -859,11 +865,15 @@ namespace Game.Unity.Tests
             var button = target as Button ?? target.GetFirstAncestorOfType<Button>();
             void Count() => clicked++;
             if (button != null) { button.clicked += Count; }
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = position, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer)) { target.SendEvent(down); }
-            pointer.type = EventType.MouseUp;
-            using (var up = PointerUpEvent.GetPooled(pointer)) { target.SendEvent(up); }
-            if (button != null) { button.clicked -= Count; }
+            try
+            {
+                PointerEvents.Down(target, position);
+                PointerEvents.Up(target, position);
+            }
+            finally
+            {
+                if (button != null) { button.clicked -= Count; }
+            }
             return clicked;
         }
 
@@ -955,104 +965,87 @@ namespace Game.Unity.Tests
             var yes = Item(game.Hud.Root, "つくりなおす");
             if (path != "guard") { yield return new WaitForSecondsRealtime(1.1f); }
             var original = store.Content;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            if (path is "late" or "mixed")
             {
-                if (path is "late" or "mixed")
-                {
-                    var state = new MouseState();
-                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
-                    InputSystem.QueueStateEvent(mouse, down, old);
-                    InputSystem.QueueStateEvent(mouse, state, old);
-                    if (path == "mixed")
-                    {
-                        InputSystem.QueueStateEvent(mouse, down);
-                        InputSystem.QueueStateEvent(mouse, state);
-                    }
+                devices.Click(mouse, Vector2.zero, old);
+                if (path == "mixed") { devices.Click(mouse, Vector2.zero); }
 
+                yield return null;
+            }
+
+            var point = yes.worldBound.center;
+            if (path == "submit")
+            {
+                PointerEvents.Submit(yes);
+            }
+            else
+            {
+                if (path == "disabled") { game.enabled = false; }
+                PointerEvents.Down(yes, point);
+                if (path == "disable")
+                {
+                    game.enabled = false;
+                    game.enabled = true;
+                }
+
+                if (path == "cancel")
+                {
+                    PointerEvents.Cancel(yes);
+                }
+
+                if (path == "focus")
+                {
+                    game.OnApplicationFocus(false);
+                    game.OnApplicationFocus(true);
+                    yield return null;
+                    yield return null;
                     yield return null;
                 }
 
-                var pointer = new Event { type = EventType.MouseDown, mousePosition = yes.worldBound.center, button = 0 };
-                if (path == "submit")
+                if (path == "guard") { yield return new WaitForSecondsRealtime(1.1f); }
+                if (path == "duplicate") { game.OnApplicationFocus(true); }
+                if (path == "reopen")
                 {
-                    using var submit = NavigationSubmitEvent.GetPooled();
-                    yes.SendEvent(submit);
-                }
-                else
-                {
-                    if (path == "disabled") { game.enabled = false; }
-                    using (var press = PointerDownEvent.GetPooled(pointer)) { yes.SendEvent(press); }
-                    if (path == "disable")
-                    {
-                        game.enabled = false;
-                        game.enabled = true;
-                    }
-
-                    if (path == "cancel")
-                    {
-                        using var cancel = PointerCancelEvent.GetPooled();
-                        yes.SendEvent(cancel);
-                    }
-
-                    if (path == "focus")
-                    {
-                        game.OnApplicationFocus(false);
-                        game.OnApplicationFocus(true);
-                        yield return null;
-                        yield return null;
-                        yield return null;
-                    }
-
-                    if (path == "guard") { yield return new WaitForSecondsRealtime(1.1f); }
-                    if (path == "duplicate") { game.OnApplicationFocus(true); }
-                    if (path == "reopen")
-                    {
-                        Tap(game, FlowKey.Back);
-                        Choose(game, Texts.RemakeItem);
-                        game.Render();
-                    }
-
-                    if (path == "other")
-                    {
-                        var no = Item(game.Hud.Root, "やめる");
-                        var second = new Event { type = EventType.MouseDown, mousePosition = no.worldBound.center, button = 0 };
-                        using var another = PointerDownEvent.GetPooled(second);
-                        no.SendEvent(another);
-                    }
-
-                    pointer.type = EventType.MouseUp;
-                    using var release = PointerUpEvent.GetPooled(pointer);
-                    yes.SendEvent(release);
-                    game.enabled = true;
-                    if (path == "again")
-                    {
-                        using var submit = NavigationSubmitEvent.GetPooled();
-                        yes.SendEvent(submit);
-                    }
+                    Tap(game, FlowKey.Back);
+                    Choose(game, Texts.RemakeItem);
+                    game.Render();
                 }
 
-                yield return new WaitForSecondsRealtime(0.15f);
-                if (path is "normal" or "again" or "duplicate")
+                if (path == "other")
                 {
-                    Assert.That(store.Writes, Is.EqualTo(1));
+                    var no = Item(game.Hud.Root, "やめる");
+                    PointerEvents.Down(no, no.worldBound.center);
                 }
-                else
-                {
-                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
-                    Assert.That(store.Content, Is.EqualTo(original));
-                    Assert.That(store.Writes, Is.Zero);
 
-                    if (path is "late" or "disable" or "disabled")
-                    {
-                        // 消費した旧押下を、次の UI 直接操作の発生時刻に再利用しない。
-                        Assert.That(PointerClick(game.Hud.Root, yes.worldBound.center), Is.EqualTo(1));
-                        yield return Ticks(game, 5);
-                        Assert.That(store.Writes, Is.EqualTo(1));
-                    }
+                PointerEvents.Up(yes, point);
+                game.enabled = true;
+                if (path == "again")
+                {
+                    PointerEvents.Submit(yes);
                 }
             }
-            finally { InputSystem.RemoveDevice(mouse); }
+
+            yield return new WaitForSecondsRealtime(0.15f);
+            if (path is "normal" or "again" or "duplicate")
+            {
+                Assert.That(store.Writes, Is.EqualTo(1));
+            }
+            else
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+                Assert.That(store.Content, Is.EqualTo(original));
+                Assert.That(store.Writes, Is.Zero);
+
+                if (path is "late" or "disable" or "disabled")
+                {
+                    // 消費した旧押下を、次の UI 直接操作の発生時刻に再利用しない。
+                    Assert.That(PointerClick(game.Hud.Root, yes.worldBound.center), Is.EqualTo(1));
+                    yield return Ticks(game, 5);
+                    Assert.That(store.Writes, Is.EqualTo(1));
+                }
+            }
         }
         [UnityTest]
         public IEnumerator BoundaryKeyboard([Values(false, true)] bool oldDirection,
@@ -1070,28 +1063,21 @@ namespace Game.Unity.Tests
             yield return PlayForReal(game);
             yield return Ticks(game, 40);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
-            var direction = InputSystem.AddDevice<Keyboard>();
-            var decision = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), oldDirection ? old : InputState.currentTime);
-                yield return Ticks(game, 3);
-                var cursor = flow.Cursor;
-                InputSystem.QueueStateEvent(direction, new KeyboardState());
-                yield return Ticks(game, 2);
-                InputSystem.QueueStateEvent(decision, new KeyboardState(Key.Enter), oldDecision ? old : InputState.currentTime);
-                yield return Ticks(game, 4);
-                var remake = !oldDirection && !oldDecision;
-                Assert.That(_firstStore.Writes, Is.EqualTo(remake ? 1 : 0));
-                Assert.That(cursor, Is.EqualTo(oldDirection ? 0 : 1));
-                Assert.That(flow.Screen, Is.EqualTo(oldDecision ? FlowScreen.RemakeConfirm : FlowScreen.Title));
-                if (!remake) { Assert.That(_firstStore.Content, Is.EqualTo(Broken)); }
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(direction);
-                InputSystem.RemoveDevice(decision);
-            }
+            using var devices = _devices = new EventDevices();
+            var direction = devices.AddKeyboard();
+            var decision = devices.AddKeyboard();
+            devices.Keys(direction, oldDirection ? old : InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 3);
+            var cursor = flow.Cursor;
+            devices.Keys(direction, -1);
+            yield return Ticks(game, 2);
+            devices.Keys(decision, oldDecision ? old : InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            var remake = !oldDirection && !oldDecision;
+            Assert.That(_firstStore.Writes, Is.EqualTo(remake ? 1 : 0));
+            Assert.That(cursor, Is.EqualTo(oldDirection ? 0 : 1));
+            Assert.That(flow.Screen, Is.EqualTo(oldDecision ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+            if (!remake) { Assert.That(_firstStore.Content, Is.EqualTo(Broken)); }
         }
 
         [UnityTest]
@@ -1121,20 +1107,17 @@ namespace Game.Unity.Tests
                 yield return Ticks(game, 4);
             }
 
-            var delayed = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                InputSystem.QueueStateEvent(delayed, new KeyboardState(Key.DownArrow), old);
-                yield return Ticks(game, 4);
-                Assert.That(flow.Cursor, Is.Zero);
-                InputSystem.QueueStateEvent(delayed, new KeyboardState());
-                yield return Ticks(game, 2);
-                InputSystem.QueueStateEvent(delayed, new KeyboardState(Key.S));
-                yield return Ticks(game, 3);
-                Assert.That(flow.Cursor, Is.EqualTo(1));
-                Assert.That(_firstStore.Writes, Is.Zero);
-            }
-            finally { InputSystem.RemoveDevice(delayed); }
+            using var devices = _devices = new EventDevices();
+            var delayed = devices.AddKeyboard();
+            devices.Keys(delayed, old, Key.DownArrow);
+            yield return Ticks(game, 4);
+            Assert.That(flow.Cursor, Is.Zero);
+            devices.Keys(delayed, -1);
+            yield return Ticks(game, 2);
+            devices.Keys(delayed, -1, Key.S);
+            yield return Ticks(game, 3);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            Assert.That(_firstStore.Writes, Is.Zero);
         }
     }
 }

@@ -181,17 +181,8 @@ namespace Game.Unity.Tests
             yield return null;
             var button = game.Hud.FirstItem;
             var point = button.worldBound.center;
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = point, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer))
-            {
-                button.SendEvent(down);
-            }
-
-            pointer.type = EventType.MouseUp;
-            using (var up = PointerUpEvent.GetPooled(pointer))
-            {
-                button.SendEvent(up);
-            }
+            PointerEvents.Down(button, point);
+            PointerEvents.Up(button, point);
 
             yield return WaitFor(() => game.Flow.Screen == FlowScreen.Flight);
             Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Flight));
