@@ -52,3 +52,17 @@ yield return null;
 - AddMouse() の戻り値に Left(mouse, position, down, time) で位置と左ボタンの全状態を送る。Click(mouse, position, time) は押下と解放。座標はスクリーン座標、時刻は InputState.currentTime と同じ基準。マウスの時刻省略は Input System の既定（-1）。状態イベントの結合や古い時刻の破棄は Input System に従う。
 - using で追加分だけを破棄する。強制停止に備え、コルーチンではフィールドにも控えて TearDown でも Dispose する。二重破棄は安全。他の所有者の端末は送信先にできない。
 - PointerEvents.Down / Up の要素・パネル座標指定、Cancel、CaptureOut、Submit は UI Toolkit への直接送信。接続済みボタンの中央を検査する既存のボタン指定とは別に、取り外した要素への遅配も検査できる。仮想 Mouse のイベントは発生しない。
+
+## 入力の観測と更新後の予約
+
+- `PointerTrace(button)` はそのボタンで観測した Down、Up、clicked、Cancel、CaptureOut を受信順に記録する。別ボタンには別の観測を作る。捕捉の自動解除が混ざることがある。直接配送には引き続き `PointerEvents` を使う。
+- `KeyTrace(Key.Escape, a, b)` は指定端末の対象キーを読めた状態通知を記録する。Events の Device、Time、Down、Changed は順に端末、イベント発生秒、押下状態、適用前の状態との差。Presses と Releases は同じ状態の再通知も含む。変化だけを数える場合は Changed を使う。OS から届く前に捨てられた入力や、製品が受理したかどうかは判定しない。
+- `AfterInputUpdate(条件, 処理)` は onAfterUpdate で初めて条件が成立したときに購読を外してから1回実行する。条件の例外でも解除する。実行前の Dispose は取消となる。例外は Input System のログに出る。
+- いずれも入力送信、事前照会、時計の進行や更新を自動で行わない。各試験で using または finally を使い、強制中断に備えてフィールドと TearDown でも解除する。Dispose は複数回呼べる。
+
+```csharp
+using var pointer = new PointerTrace(button);
+using var escape = new KeyTrace(Key.Escape, keyboard);
+using var release = new AfterInputUpdate(
+    () => escape.Presses > 0, () => PointerEvents.Up(button, point));
+```
