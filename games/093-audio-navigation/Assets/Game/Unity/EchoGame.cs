@@ -515,7 +515,7 @@ namespace Game.Unity
                 var valid = _pressed == button && e is PointerUpEvent && AcceptInput &&
                     version == _flow.ScreenVersion && CanPress(_pressedAt);
                 _pressed = null;
-                if (valid) { _flow.MenuClick(_pressedAt, version, item); }
+                if (valid) { _flow.MenuClick(InputState.currentTime, version, item, _pressedAt); }
             };
         }
 

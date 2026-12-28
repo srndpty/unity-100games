@@ -730,5 +730,107 @@ namespace Game.Unity.Tests
             yield return null;
             Assert.That(mouse.leftButton.isPressed, Is.False);
         }
+
+        [UnityTest]
+        public IEnumerator AnswerCompletionOrder([Values("manual", "automatic", "split", "valid", "guard")] string path)
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var store = new MemorySaveStore { Content = World(7) };
+            var original = store.Content;
+            yield return null;
+            game.ReinitializeForCaptureOrTests(store, 42);
+            var flow = game.Flow;
+            if (path == "guard")
+            {
+                flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, flow.ScreenVersion, 1);
+                flow.StepOneTick();
+                yield return Settle(game);
+            }
+            else { yield return Choose(game, 1); }
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return Live(game);
+            if (path != "guard") { yield return Quiet(flow); }
+
+            var yes = Buttons(game)[1];
+            var point = yes.worldBound.center;
+            using var events = _devices = new EventDevices();
+            var keyboard = events.AddKeyboard();
+            var downs = 0;
+            var ups = 0;
+            var clicks = 0;
+            var presses = 0;
+            var releases = 0;
+            void Down(PointerDownEvent e) => downs++;
+            void Up(PointerUpEvent e) => ups++;
+            void Clicked() => clicks++;
+            void Observe(InputEventPtr e, InputDevice device)
+            {
+                if (device != keyboard || !keyboard.escapeKey.ReadValueFromEvent(e, out var value)) { return; }
+                if (value >= .5f) { presses++; }
+                else { releases++; }
+            }
+
+            void Release()
+            {
+                if (presses == 0) { return; }
+                InputSystem.onAfterUpdate -= Release;
+                PointerEvents.Up(yes, point);
+            }
+
+            _unsubscribe = () =>
+            {
+                InputSystem.onAfterUpdate -= Release;
+                InputSystem.onEvent -= Observe;
+                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+                yes.clicked -= Clicked;
+            };
+            try
+            {
+                yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+                yes.clicked += Clicked;
+                InputSystem.onEvent += Observe;
+                PointerEvents.Down(yes, point);
+                yield return null;
+                var cancel = path is "manual" or "automatic" or "split";
+                if (cancel)
+                {
+                    events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+                    if (path == "automatic") { InputSystem.onAfterUpdate += Release; }
+                    else
+                    {
+                        InputSystem.Update();
+                        if (path == "split") { yield return Quiet(flow); }
+                        Release();
+                    }
+                }
+                else
+                {
+                    if (path == "guard") { yield return Quiet(flow); }
+                    PointerEvents.Up(yes, point);
+                }
+
+                yield return Quiet(flow);
+                Assert.That(downs, Is.EqualTo(1));
+                Assert.That(presses, Is.EqualTo(cancel ? 1 : 0));
+                Assert.That(releases, Is.EqualTo(presses));
+                // 取消の描画後には旧ボタンがパネルから外れ、Up 自体が届かない。
+                Assert.That(ups, Is.EqualTo(path == "split" ? 0 : 1));
+                Assert.That(clicks, Is.EqualTo(ups));
+                Assert.That(flow.Screen, Is.EqualTo(cancel ? FlowScreen.Title :
+                    path == "guard" ? FlowScreen.Confirm : FlowScreen.Play));
+                Assert.That(store.Content, Is.EqualTo(original));
+                Assert.That(store.Writes, Is.Zero);
+            }
+            finally
+            {
+                _unsubscribe();
+                _unsubscribe = null;
+            }
+        }
     }
 }

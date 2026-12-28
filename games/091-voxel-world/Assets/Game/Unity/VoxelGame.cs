@@ -252,7 +252,7 @@ namespace Game.Unity
                 var valid = _pressed == button && e is PointerUpEvent && AcceptInput &&
                     version == flow.ScreenVersion && CanPress(_pressedAt);
                 _pressed = null;
-                if (valid) { flow.Click(_pressedAt, version, item); }
+                if (valid) { flow.Click(InputState.currentTime, version, item, _pressedAt); }
             };
         }
 

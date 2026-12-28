@@ -306,10 +306,15 @@ namespace Game.App
         }
 
         /// <summary>画面の項目のクリック。押した時に描かれていた画面の版を渡す。当てる時に画面が変わっていたら捨てる。</summary>
-        public void Click(double time, int screenVersion, int item)
+        public void Click(double time, int screenVersion, int item) =>
+            Click(time, screenVersion, item, time);
+
+        /// <summary>同じ時計の押下秒で受付資格を、成立秒で処理順と適用 Tick を決める。</summary>
+        public void Click(double completedAt, int screenVersion, int item, double pressedAt)
         {
-            if (!double.IsFinite(time) || item < 0 || _queue.Count >= PendingLimit) { return; }
-            Insert(new Input(time, FlowKey.Confirm, false, item, 0, 0, screenVersion, 0));
+            if (!double.IsFinite(completedAt) || !double.IsFinite(pressedAt) || pressedAt > completedAt) { return; }
+            if (item < 0 || _queue.Count >= PendingLimit) { return; }
+            Insert(new Input(completedAt, FlowKey.Confirm, false, item, 0, 0, screenVersion, 0, pressedAt));
         }
 
         /// <summary>まだ当てていないクリックを捨てる（フォーカスを取り戻すためのクリック）。</summary>
@@ -429,9 +434,9 @@ namespace Game.App
                 _queue.RemoveAt(0);
                 if (input.Down || input.IsClick || input.IsLook || input.IsWheel)
                 {
-                    if (input.Time < _confirmationBoundary) { continue; }
+                    if (input.PressedAt < _confirmationBoundary) { continue; }
                     if (Screen == FlowScreen.Confirm && (skipping || input.ScreenVersion != ScreenVersion)) { continue; }
-                    if (input.Time < _answerSince && (input.IsClick || (input.Down && IsDecision(input.Key)))) { continue; }
+                    if (input.PressedAt < _answerSince && (input.IsClick || (input.Down && IsDecision(input.Key)))) { continue; }
                 }
 
                 if (input.IsClick)
@@ -1208,9 +1213,10 @@ namespace Game.App
 
         private readonly struct Input
         {
-            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source)
+            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null)
             {
                 Time = time;
+                PressedAt = pressedAt ?? time;
                 Key = key;
                 Down = down;
                 ClickItem = clickItem;
@@ -1221,6 +1227,8 @@ namespace Game.App
             }
 
             public double Time { get; }
+
+            public double PressedAt { get; }
 
             public FlowKey Key { get; }
 
