@@ -30,8 +30,17 @@ namespace Game.Unity.Tests
             RallyGame.UseStoreForTests(_firstStore);
         }
 
+        private EventDevices _devices;
+        private Action _unsubscribe;
+
         [TearDown]
-        public void TearDown() => RallyGame.UseStoreForTests(null);
+        public void TearDown()
+        {
+            _devices?.Dispose();
+            _unsubscribe?.Invoke();
+            _unsubscribe = null;
+            RallyGame.UseStoreForTests(null);
+        }
 
         /// <summary>最初の読み込みから隔離されている。本物のセーブには触れず、選んだ保存先の種類とパスだけを見る。</summary>
         [UnityTest]
@@ -734,11 +743,15 @@ namespace Game.Unity.Tests
             var button = target as Button ?? target.GetFirstAncestorOfType<Button>();
             void Count() => clicked++;
             if (button != null) { button.clicked += Count; }
-            var pointer = new Event { type = EventType.MouseDown, mousePosition = position, button = 0 };
-            using (var down = PointerDownEvent.GetPooled(pointer)) { target.SendEvent(down); }
-            pointer.type = EventType.MouseUp;
-            using (var up = PointerUpEvent.GetPooled(pointer)) { target.SendEvent(up); }
-            if (button != null) { button.clicked -= Count; }
+            try
+            {
+                PointerEvents.Down(target, position);
+                PointerEvents.Up(target, position);
+            }
+            finally
+            {
+                if (button != null) { button.clicked -= Count; }
+            }
             return clicked;
         }
 
@@ -857,86 +870,69 @@ namespace Game.Unity.Tests
             var yes = Item(game.Hud.Root, "つくりなおす");
             yield return new WaitForSecondsRealtime(1.1f);
             var original = store.Content;
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            if (path is "late" or "mixed")
             {
-                if (path is "late" or "mixed")
-                {
-                    var state = new MouseState();
-                    var down = new MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left);
-                    InputSystem.QueueStateEvent(mouse, down, old);
-                    InputSystem.QueueStateEvent(mouse, state, old);
-                    if (path == "mixed")
-                    {
-                        InputSystem.QueueStateEvent(mouse, down);
-                        InputSystem.QueueStateEvent(mouse, state);
-                    }
+                devices.Click(mouse, Vector2.zero, old);
+                if (path == "mixed") { devices.Click(mouse, Vector2.zero); }
 
+                yield return null;
+            }
+
+            var point = yes.worldBound.center;
+            if (path == "submit")
+            {
+                PointerEvents.Submit(yes);
+            }
+            else
+            {
+                PointerEvents.Down(yes, point);
+                if (path == "cancel")
+                {
+                    PointerEvents.Cancel(yes);
+                }
+
+                if (path == "focus")
+                {
+                    game.OnApplicationFocus(false);
+                    game.OnApplicationFocus(true);
+                    yield return null;
+                    yield return null;
                     yield return null;
                 }
 
-                var pointer = new Event { type = EventType.MouseDown, mousePosition = yes.worldBound.center, button = 0 };
-                if (path == "submit")
+                if (path == "other")
                 {
-                    using var submit = NavigationSubmitEvent.GetPooled();
-                    yes.SendEvent(submit);
-                }
-                else
-                {
-                    using (var press = PointerDownEvent.GetPooled(pointer)) { yes.SendEvent(press); }
-                    if (path == "cancel")
-                    {
-                        using var cancel = PointerCancelEvent.GetPooled();
-                        yes.SendEvent(cancel);
-                    }
-
-                    if (path == "focus")
-                    {
-                        game.OnApplicationFocus(false);
-                        game.OnApplicationFocus(true);
-                        yield return null;
-                        yield return null;
-                        yield return null;
-                    }
-
-                    if (path == "other")
-                    {
-                        var no = Item(game.Hud.Root, "やめる");
-                        var second = new Event { type = EventType.MouseDown, mousePosition = no.worldBound.center, button = 0 };
-                        using var another = PointerDownEvent.GetPooled(second);
-                        no.SendEvent(another);
-                    }
-
-                    pointer.type = EventType.MouseUp;
-                    using var release = PointerUpEvent.GetPooled(pointer);
-                    yes.SendEvent(release);
-                    if (path == "again")
-                    {
-                        using var submit = NavigationSubmitEvent.GetPooled();
-                        yes.SendEvent(submit);
-                    }
+                    var no = Item(game.Hud.Root, "やめる");
+                    PointerEvents.Down(no, no.worldBound.center);
                 }
 
-                yield return new WaitForSecondsRealtime(0.15f);
-                if (path is "normal" or "again")
+                PointerEvents.Up(yes, point);
+                if (path == "again")
                 {
-                    Assert.That(flow.Screen, Is.Not.EqualTo(FlowScreen.RemakeConfirm));
-                }
-                else
-                {
-                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
-                    Assert.That(store.Content, Is.EqualTo(original));
-                    Assert.That(store.Writes, Is.Zero);
+                    PointerEvents.Submit(yes);
                 }
             }
-            finally { InputSystem.RemoveDevice(mouse); }
+
+            yield return new WaitForSecondsRealtime(0.15f);
+            if (path is "normal" or "again")
+            {
+                Assert.That(flow.Screen, Is.Not.EqualTo(FlowScreen.RemakeConfirm));
+            }
+            else
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+                Assert.That(store.Content, Is.EqualTo(original));
+                Assert.That(store.Writes, Is.Zero);
+            }
         }
 
         [UnityTest]
         public IEnumerator AnswerHold([Values("direct", "mixed", "freshMouse", "fresh")] string path)
         {
             using var settings = new TestKeyboard();
-            using var devices = new EventDevices();
+            using var devices = _devices = new EventDevices();
             var mouse = devices.AddMouse();
             _firstStore.Content = Broken;
             yield return Load();
@@ -950,24 +946,39 @@ namespace Game.Unity.Tests
             Assert.That(at, Is.LessThan(flow.TimeOf(RallyFlow.GuardTicks - 1)));
             var downs = 0;
             var clicks = 0;
-            yes.RegisterCallback<PointerDownEvent>(_ => downs++, TrickleDown.TrickleDown);
-            yes.clicked += () => clicks++;
-            if (path == "direct") { PointerEvents.Down(yes); }
-            yield return Ticks(game, 40);
-            if (path == "mixed" || path == "freshMouse")
+            void Down(PointerDownEvent e) => downs++;
+            void Clicked() => clicks++;
+            _unsubscribe = () =>
             {
-                devices.Click(mouse, Vector2.zero, path == "mixed" ? at : InputState.currentTime);
-                InputSystem.Update();
-            }
+                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.clicked -= Clicked;
+            };
+            yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+            yes.clicked += Clicked;
+            try
+            {
+                if (path == "direct") { PointerEvents.Down(yes); }
+                yield return Ticks(game, 40);
+                if (path == "mixed" || path == "freshMouse")
+                {
+                    devices.Click(mouse, Vector2.zero, path == "mixed" ? at : InputState.currentTime);
+                    InputSystem.Update();
+                }
 
-            if (path != "direct") { PointerEvents.Down(yes); }
-            PointerEvents.Up(yes);
-            var fresh = path is "fresh" or "freshMouse";
-            yield return Ticks(game, 8);
-            Assert.That((downs, clicks), Is.EqualTo((1, 1)));
-            Assert.That(_firstStore.Writes, Is.EqualTo(fresh ? 1 : 0));
-            Assert.That(flow.InConfirm, Is.EqualTo(!fresh));
-            if (flow.InConfirm) { Assert.That(_firstStore.Content, Is.EqualTo(Broken)); }
+                if (path != "direct") { PointerEvents.Down(yes); }
+                PointerEvents.Up(yes);
+                var fresh = path is "fresh" or "freshMouse";
+                yield return Ticks(game, 8);
+                Assert.That((downs, clicks), Is.EqualTo((1, 1)));
+                Assert.That(_firstStore.Writes, Is.EqualTo(fresh ? 1 : 0));
+                Assert.That(flow.InConfirm, Is.EqualTo(!fresh));
+                if (flow.InConfirm) { Assert.That(_firstStore.Content, Is.EqualTo(Broken)); }
+            }
+            finally
+            {
+                _unsubscribe();
+                _unsubscribe = null;
+            }
         }
     }
 }

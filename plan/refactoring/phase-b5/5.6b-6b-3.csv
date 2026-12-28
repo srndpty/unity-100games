@@ -1,0 +1,292 @@
+作品,変異,引数付き試験名,移行前,移行後,失敗の先頭行
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""again"")",Passed,Passed,
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""cancel"")",Passed,Passed,
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""focus"")",Passed,Passed,
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""late"")",Failed,Failed,Expected: NewGameConfirm
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""mixed"")",Failed,Failed,Expected: NewGameConfirm
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""normal"")",Passed,Passed,
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""other"")",Passed,Passed,
+095,mouse,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""submit"")",Passed,Passed,
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""again"")",Failed,Failed,Expected: not equal to NewGameConfirm
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""cancel"")",Passed,Passed,
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""focus"")",Passed,Passed,
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""late"")",Passed,Passed,
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""mixed"")",Passed,Passed,
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""normal"")",Failed,Failed,Expected: not equal to NewGameConfirm
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""other"")",Passed,Passed,
+095,reject,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""submit"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""again"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""cancel"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""focus"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""late"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""mixed"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""normal"")",Passed,Passed,
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""other"")",Failed,Failed,Expected: NewGameConfirm
+095,source,"Game.Unity.Tests.OrbitSaveTests.ApprovalNeedsItsOwnPress(""submit"")",Passed,Passed,
+095,stamp,Game.Unity.Tests.OrbitSaveTests.DelayedKeysCannotStartOver,Failed,Failed,Expected: NewGameConfirm
+095,time,Game.Unity.Tests.OrbitSaveTests.DelayedKeysCannotStartOver,Passed,Passed,
+096,hold,"Game.Unity.Tests.RallySceneTests.AnswerHold(""direct"")",Failed,Failed,Expected: 0
+096,hold,"Game.Unity.Tests.RallySceneTests.AnswerHold(""fresh"")",Passed,Passed,
+096,hold,"Game.Unity.Tests.RallySceneTests.AnswerHold(""freshMouse"")",Passed,Passed,
+096,hold,"Game.Unity.Tests.RallySceneTests.AnswerHold(""mixed"")",Failed,Failed,Expected: 0
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""again"")",Passed,Passed,
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""cancel"")",Passed,Passed,
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""focus"")",Passed,Passed,
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""late"")",Failed,Failed,Expected: RemakeConfirm
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""mixed"")",Failed,Failed,Expected: RemakeConfirm
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""normal"")",Passed,Passed,
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""other"")",Passed,Passed,
+096,mouse,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""submit"")",Passed,Passed,
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""again"")",Failed,Failed,Expected: not equal to RemakeConfirm
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""cancel"")",Passed,Passed,
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""focus"")",Passed,Passed,
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""late"")",Passed,Passed,
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""mixed"")",Passed,Passed,
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""normal"")",Failed,Failed,Expected: not equal to RemakeConfirm
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""other"")",Passed,Passed,
+096,reject,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""submit"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""again"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""cancel"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""focus"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""late"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""mixed"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""normal"")",Passed,Passed,
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""other"")",Failed,Failed,Expected: RemakeConfirm
+096,source,"Game.Unity.Tests.RallySceneTests.ApprovalNeedsItsOwnPress(""submit"")",Passed,Passed,
+096,stamp,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(False,False)",Passed,Passed,
+096,stamp,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(False,True)",Failed,Failed,Expected: RemakeConfirm
+096,stamp,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(True,False)",Failed,Failed,Expected: 0
+096,stamp,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(True,True)",Failed,Failed,Expected: 0
+096,time,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(False,False)",Passed,Passed,
+096,time,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(False,True)",Passed,Passed,
+096,time,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(True,False)",Passed,Passed,
+096,time,"Game.Unity.Tests.RallySceneTests.DelayedKeysCannotRemake(True,True)",Passed,Passed,
+096,整列秒（App別枠）,AnswerClickKeepsCompletionOrder,通常 Passed,変異 Failed,成立秒を押下秒に変更
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected string length 5 but was 79. Strings differ at index 0.
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+097,active,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected string length 5 but was 79. Strings differ at index 0.
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""mixed"")",Failed,Failed,Expected string length 5 but was 79. Strings differ at index 0.
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+097,mouse,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""again"")",Failed,Failed,Expected: 1
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: 1
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: 1
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""duplicate"")",Failed,Failed,Expected: 1
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: 1
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""normal"")",Failed,Failed,Expected: 1
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+097,reject,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected string length 5 but was 79. Strings differ at index 0.
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""other"")",Failed,Failed,Expected string length 5 but was 79. Strings differ at index 0.
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+097,source,"Game.Unity.Tests.CoopSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+097,stamp,Game.Unity.Tests.CoopSceneTests.BoundaryFirstDisplayAndRestore(False),Failed,Failed,Expected: 0
+097,stamp,Game.Unity.Tests.CoopSceneTests.BoundaryFirstDisplayAndRestore(True),Failed,Failed,Expected: 0
+097,stamp,"Game.Unity.Tests.CoopSceneTests.BoundaryKeyboard(False,False)",Passed,Passed,
+097,stamp,"Game.Unity.Tests.CoopSceneTests.BoundaryKeyboard(False,True)",Failed,Failed,Expected: 0
+097,stamp,"Game.Unity.Tests.CoopSceneTests.BoundaryKeyboard(True,False)",Failed,Failed,Expected: 0
+097,stamp,"Game.Unity.Tests.CoopSceneTests.BoundaryKeyboard(True,True)",Failed,Failed,Expected: 0
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: RemakeConfirm
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+098,active,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: RemakeConfirm
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""mixed"")",Failed,Failed,Expected: RemakeConfirm
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+098,mouse,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""again"")",Failed,Failed,Expected: 1
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: 1
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: 1
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""duplicate"")",Failed,Failed,Expected: 1
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: 1
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""normal"")",Failed,Failed,Expected: 1
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+098,reject,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: RemakeConfirm
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""other"")",Failed,Failed,Expected: RemakeConfirm
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+098,source,"Game.Unity.Tests.DeductionSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+098,stamp,Game.Unity.Tests.DeductionSceneTests.BoundaryFirstDisplayAndRestore(False),Failed,Failed,Expected: 0
+098,stamp,Game.Unity.Tests.DeductionSceneTests.BoundaryFirstDisplayAndRestore(True),Failed,Failed,Expected: 0
+098,stamp,"Game.Unity.Tests.DeductionSceneTests.BoundaryKeyboard(False,False)",Passed,Passed,
+098,stamp,"Game.Unity.Tests.DeductionSceneTests.BoundaryKeyboard(False,True)",Failed,Failed,Expected: 0
+098,stamp,"Game.Unity.Tests.DeductionSceneTests.BoundaryKeyboard(True,False)",Failed,Failed,Expected: 0
+098,stamp,"Game.Unity.Tests.DeductionSceneTests.BoundaryKeyboard(True,True)",Failed,Failed,Expected: 0
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: RemakeConfirm
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+099,active,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: RemakeConfirm
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""mixed"")",Failed,Failed,Expected: RemakeConfirm
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+099,mouse,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""again"")",Failed,Failed,Expected: 1
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: 1
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: 1
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""duplicate"")",Failed,Failed,Expected: 1
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: 1
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""normal"")",Failed,Failed,Expected: 1
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+099,reject,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: RemakeConfirm
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""other"")",Failed,Failed,Expected: RemakeConfirm
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+099,source,"Game.Unity.Tests.GripSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+099,stamp,Game.Unity.Tests.GripSceneTests.BoundaryFirstDisplayAndRestore(False),Failed,Failed,Expected: 0
+099,stamp,Game.Unity.Tests.GripSceneTests.BoundaryFirstDisplayAndRestore(True),Failed,Failed,Expected: 0
+099,stamp,"Game.Unity.Tests.GripSceneTests.BoundaryKeyboard(False,False)",Passed,Passed,
+099,stamp,"Game.Unity.Tests.GripSceneTests.BoundaryKeyboard(False,True)",Failed,Failed,Expected: 0
+099,stamp,"Game.Unity.Tests.GripSceneTests.BoundaryKeyboard(True,False)",Failed,Failed,Expected: 0
+099,stamp,"Game.Unity.Tests.GripSceneTests.BoundaryKeyboard(True,True)",Failed,Failed,Expected: 0
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: RemakeConfirm
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+100,active,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disable"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: RemakeConfirm
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""mixed"")",Failed,Failed,Expected: RemakeConfirm
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+100,mouse,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""again"")",Failed,Failed,Expected: 1
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: 1
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disabled"")",Failed,Failed,Expected: 1
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""duplicate"")",Failed,Failed,Expected: 1
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""late"")",Failed,Failed,Expected: 1
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""normal"")",Failed,Failed,Expected: 1
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""other"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+100,reject,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""again"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""cancel"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disable"")",Failed,Failed,Expected: RemakeConfirm
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""disabled"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""duplicate"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""focus"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""guard"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""late"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""mixed"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""normal"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""other"")",Failed,Failed,Expected: RemakeConfirm
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""reopen"")",Passed,Passed,
+100,source,"Game.Unity.Tests.ShrineSceneTests.BoundaryPointer(""submit"")",Passed,Passed,
+100,stamp,Game.Unity.Tests.ShrineSceneTests.BoundaryFirstDisplayAndRestore(False),Failed,Failed,Expected: 0
+100,stamp,Game.Unity.Tests.ShrineSceneTests.BoundaryFirstDisplayAndRestore(True),Failed,Failed,Expected: 0
+100,stamp,"Game.Unity.Tests.ShrineSceneTests.BoundaryKeyboard(False,False)",Passed,Passed,
+100,stamp,"Game.Unity.Tests.ShrineSceneTests.BoundaryKeyboard(False,True)",Failed,Failed,Expected: 0
+100,stamp,"Game.Unity.Tests.ShrineSceneTests.BoundaryKeyboard(True,False)",Failed,Failed,Expected: 0
+100,stamp,"Game.Unity.Tests.ShrineSceneTests.BoundaryKeyboard(True,True)",Failed,Failed,Expected: 0
