@@ -5,6 +5,7 @@ using System.Text;
 using Game.App;
 using Game.Core;
 using UnityEngine;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -601,12 +602,20 @@ namespace Game.Unity
             var saveBtns = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 24 } };
             _saveCancelBtn = CreateActionButton("やめる (Esc)", Accent, () => _dispatch(AutomationIntent.CancelSaveConfirm(_saveConfirmVersion)));
             _saveCancelBtn.name = "save-cancel";
-            _saveUseFoundBtn = CreateActionButton("見つかったセーブを使う", Border, () => _dispatch(AutomationIntent.UseFoundSave(_saveConfirmVersion)));
+            _saveUseFoundBtn = CreateActionButton("見つかったセーブを使う", Border, () =>
+            {
+                if (ConsumeAnswer(_saveUseFoundBtn)) { _dispatch(AutomationIntent.UseFoundSave(_saveConfirmVersion)); }
+            });
             _saveUseFoundBtn.name = "save-use-found";
-            _saveReplaceBtn = CreateActionButton("", Warn, () => _dispatch(AutomationIntent.ReplaceSave(_saveConfirmVersion)));
+            _saveReplaceBtn = CreateActionButton("", Warn, () =>
+            {
+                if (ConsumeAnswer(_saveReplaceBtn)) { _dispatch(AutomationIntent.ReplaceSave(_saveConfirmVersion)); }
+            });
             _saveReplaceBtn.name = "save-replace";
             saveBtns.Add(_saveCancelBtn);
+            ConnectAnswer(_saveUseFoundBtn);
             saveBtns.Add(_saveUseFoundBtn);
+            ConnectAnswer(_saveReplaceBtn);
             saveBtns.Add(_saveReplaceBtn);
             saveCard.Add(saveBtns);
         }
@@ -664,6 +673,14 @@ namespace Game.Unity
 
         private void RenderSaveConfirm(AutomationFlow flow)
         {
+            if (_saveConfirmVersion != flow.SaveConfirmVersion || !flow.CanDecideSave)
+            {
+                _readyAt = double.PositiveInfinity;
+                _pressed = _answer = null;
+                _submitAt = null;
+            }
+
+            if (flow.CanDecideSave && double.IsPositiveInfinity(_readyAt)) { _readyAt = InputState.currentTime; }
             _saveUseFoundBtn.SetEnabled(flow.CanDecideSave);
             _saveReplaceBtn.SetEnabled(flow.CanDecideSave);
             if (_saveConfirmVersion == flow.SaveConfirmVersion) { return; }
@@ -1131,6 +1148,59 @@ namespace Game.Unity
         private static void SetVisible(VisualElement el, bool visible)
         {
             el.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private double _readyAt = double.PositiveInfinity;
+        private double? _downAt;
+        private double? _submitAt;
+        private Button? _pressed;
+        private Button? _answer;
+
+        public void ClearAnswer()
+        {
+            _pressed = _answer = null;
+            _downAt = _submitAt = null;
+            _readyAt = double.PositiveInfinity;
+        }
+
+        public void ObservePress(double time)
+        {
+            // UI の配送フレームに依存しない。未消費の押下が混ざった場合は古い方で判定する。
+            _downAt = Math.Min(_downAt ?? time, time);
+        }
+
+        public void ObserveSubmit(double time) => _submitAt = time;
+
+        private void ConnectAnswer(Button button)
+        {
+            button.RegisterCallback<PointerDownEvent>(e =>
+            {
+                // 直接送信された UI 操作では、この Down を発生点とする。
+                if (e.button != 0) { return; }
+                var at = _downAt ?? InputState.currentTime;
+                _downAt = null;
+                _answer = null;
+                _pressed = at >= _readyAt && _canClick() ? button : null;
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerUpEvent>(e =>
+            {
+                _answer = e.button == 0 && _pressed == button && button.worldBound.Contains(e.position) ? button : null;
+                _pressed = null;
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => _pressed = _answer = null, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_ => _pressed = null);
+            button.RegisterCallback<NavigationSubmitEvent>(_ =>
+            {
+                _answer = _submitAt >= _readyAt ? button : null;
+                _submitAt = null;
+            }, TrickleDown.TrickleDown);
+        }
+
+        private bool ConsumeAnswer(Button? button)
+        {
+            var accepted = button != null && _answer == button;
+            _answer = null;
+            return accepted;
         }
     }
 }

@@ -8,6 +8,7 @@ using Game.Unity.Evidence;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.UIElements;
 
@@ -209,6 +210,7 @@ namespace Game.Unity
         {
             // 撮影中と眺める自動プレイの間は、フォーカスで止めない（038。自動プレイは人のキーで再開できないので止めない）。
             if (Flow == null || EvidenceCapture.IsRunning || IsAutoplaying) { return; }
+            if (hasFocus && !Flow.HasFocus) { _shownAt = InputState.currentTime; }
             Flow.OnFocusChanged(hasFocus);
         }
 
@@ -312,6 +314,7 @@ namespace Game.Unity
             }
 
             _hud?.Render(Flow, Data, IsAutoplaying ? _settings!.AutoplaySpeed : 0f);
+            if (_hud != null) { MarkConfirmation(); }
             _audio?.PlayNew(Flow.Cues, _settings!.Volume);
         }
 
@@ -323,6 +326,7 @@ namespace Game.Unity
 
             // 作った直後に一度描き、UXML の初期状態を見せない。
             _hud.Render(Flow, Data, IsAutoplaying ? _settings!.AutoplaySpeed : 0f);
+            if (_hud != null) { MarkConfirmation(); }
         }
 
         private void Bind(InputButton button, int slot, string path)
@@ -331,7 +335,10 @@ namespace Game.Unity
             action.performed += ctx =>
             {
                 if (Flow == null || EvidenceCapture.IsRunning) { return; }
-                if (ctx.control is KeyControl key) { Flow.Enqueue(new Intent(button, slot, key.isPressed)); }
+                if (ctx.control is KeyControl key && (!key.isPressed || AcceptPress(ctx.time, button == InputButton.Confirm)))
+                {
+                    Flow.Enqueue(new Intent(button, slot, key.isPressed), ctx.time);
+                }
             };
             _actions.Add(action);
         }
@@ -344,5 +351,52 @@ namespace Game.Unity
 
         private static float Clamp(float target, float span, float half) =>
             span <= half * 2f ? span * 0.5f : Mathf.Clamp(target, half, span - half);
+
+        private int _shownVersion = -1;
+        private double _shownAt;
+        private bool _waiting;
+        private double _readyAt;
+        private bool Confirming => Flow.Screen is FlowScreen.RecordConfirm or FlowScreen.SaveOverwriteConfirm;
+        private int _afterVersion = -1;
+        private double _closedAt;
+
+        private void MarkConfirmation()
+        {
+            if (!Confirming)
+            {
+                if (_shownVersion >= 0)
+                {
+                    _afterVersion = Flow.ConfirmationVersion;
+                    _closedAt = _readyAt = InputState.currentTime;
+                    _shownVersion = -1;
+                }
+
+                if (_afterVersion == Flow.ConfirmationVersion)
+                {
+                    if (_waiting && !Flow.DecisionWaiting) { _readyAt = InputState.currentTime; }
+                    _waiting = Flow.DecisionWaiting;
+                }
+
+                return;
+            }
+
+            if (_shownVersion != Flow.ConfirmationVersion)
+            {
+                _shownVersion = Flow.ConfirmationVersion;
+                _shownAt = InputState.currentTime;
+                _readyAt = _shownAt;
+            }
+
+            if (_waiting && !Flow.DecisionWaiting) { _readyAt = InputState.currentTime; }
+            _waiting = Flow.DecisionWaiting;
+        }
+
+        private bool AcceptPress(double time, bool decision) =>
+            isActiveAndEnabled && (IsAutoplaying || Flow.HasFocus) &&
+            (Confirming
+                ? _shownVersion == Flow.ConfirmationVersion && time >= (decision ? System.Math.Max(_shownAt, _readyAt) : _shownAt)
+                : _afterVersion != Flow.ConfirmationVersion || time >= (decision ? _readyAt : _closedAt));
+
+        private void OnDisable() => _shownVersion = -1;
     }
 }

@@ -12,6 +12,7 @@ using SaveText;
 using SaveText.TestSupport;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -661,6 +662,158 @@ namespace Game.Unity.Tests
             Assert.That(Hud.Q<Label>("notice").text, Does.StartWith("クイックセーブを終えられませんでした"));
             yield return Press(Key.F9);
             Assert.That(NovelSaveCodec.EncodeQuick(Flow.Runner!), Is.EqualTo(quick.Content), "押し直した F9 は効く");
+        }
+
+        [UnityTest]
+        public IEnumerator LateConfirmation([Values(true, false)] bool direction, [Values(true, false)] bool restore)
+        {
+            var old = InputState.currentTime;
+            var path = Path.Combine(_dir, "read.txt");
+            var before = "壊れたデータ\n";
+            Assert.That(_read.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            Flow.StepTicks(40);
+            if (!direction) { yield return Press(Key.DownArrow); }
+            if (restore)
+            {
+                _game.SendMessage("OnApplicationFocus", false);
+                old = InputState.currentTime;
+                yield return null;
+                _game.SendMessage("OnApplicationFocus", true);
+                yield return null;
+            }
+
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var key = direction ? Key.DownArrow : Key.Enter;
+                InputSystem.QueueStateEvent(device, new KeyboardState(key), old);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), old);
+                yield return null;
+                if (direction) { yield return Press(Key.Enter); }
+                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+                Assert.That(Flow.Screen, Is.EqualTo(direction ? FlowScreen.Title : FlowScreen.ReadLogConfirm));
+            }
+            finally { InputSystem.RemoveDevice(device); }
+        }
+        [UnityTest]
+        public IEnumerator LateConfirmationClick()
+        {
+            var old = InputState.currentTime;
+            var path = Path.Combine(_dir, "read.txt");
+            var before = "壊れたデータ\n";
+            Assert.That(_read.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            Flow.StepTicks(40);
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var position = ScreenPointIn(Hud.Q("pause-row-1"));
+                var state = new MouseState { position = position };
+                InputSystem.QueueStateEvent(mouse, state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left), old);
+                yield return null;
+                Assert.That(mouse.leftButton.isPressed, Is.True);
+                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+        [UnityTest]
+        public IEnumerator LateDecisionDuringGuard()
+        {
+            var path = Path.Combine(_dir, "read.txt");
+            var before = "壊れたデータ\n";
+            Assert.That(_read.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            Assert.That(Flow.DecisionWaiting, Is.True);
+            var at = InputState.currentTime;
+            yield return Press(Key.DownArrow);
+            Flow.StepTicks(40);
+            yield return null;
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
+                yield return null;
+                Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+                yield return Press(Key.Enter);
+                Assert.That(File.ReadAllText(path), Is.Not.EqualTo(before));
+            }
+            finally { InputSystem.RemoveDevice(device); }
+        }
+        [UnityTest]
+        public IEnumerator ReviewPointer([Values("cancel", "outside", "yes", "release", "twice", "valid")] string pathKind)
+        {
+            var path = Path.Combine(_dir, "read.txt");
+            var before = "壊れたデータ\n";
+            Assert.That(_read.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            Flow.StepTicks(40);
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var yes = ScreenPointIn(Hud.Q("pause-row-1"));
+                var cancel = ScreenPointIn(Hud.Q("pause-row-0"));
+                var outside = new Vector2(2, 2);
+                var accept = pathKind is "yes" or "valid";
+                var start = accept ? yes : pathKind == "outside" ? outside : cancel;
+                void Send(Vector2 pos, bool down)
+                {
+                    var state = new MouseState { position = pos };
+                    if (down) { state = state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left); }
+                    InputSystem.QueueStateEvent(mouse, state);
+                }
+
+                Send(start, true);
+                if (pathKind != "valid") { Send(pathKind == "yes" ? outside : yes, true); }
+                if (pathKind is "release" or "twice") { Send(yes, false); }
+                if (pathKind == "twice") { Send(yes, true); }
+                yield return null;
+                Assert.That(File.ReadAllText(path) != before, Is.EqualTo(accept));
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+        [UnityTest]
+        public IEnumerator ReviewAfterClose()
+        {
+            var path = Path.Combine(_dir, "read.txt");
+            var before = "壊れたデータ\n";
+            Assert.That(_read.TryWrite(before, out _), Is.True);
+            yield return LoadScene();
+            yield return Click(ScreenPointIn(Hud.Q("title-row-4")));
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.ReadLogConfirm));
+            Flow.StepTicks(40);
+            yield return Press(Key.Escape);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            var at = InputState.currentTime;
+            Flow.StepTicks(40);
+            yield return null;
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            }
+            finally { InputSystem.RemoveDevice(device); }
         }
     }
 }

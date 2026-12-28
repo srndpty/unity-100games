@@ -7,6 +7,7 @@ using NUnit.Framework;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -803,6 +804,127 @@ namespace Game.Unity.Tests
             yield return null;
             yield return null;
             Assert.That(_quits, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator LateConfirmation([Values(true, false)] bool direction, [Values(true, false)] bool restore)
+        {
+            var old = InputState.currentTime;
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Flow.StepTicks(40);
+            if (!direction) { yield return Press(Key.DownArrow); }
+            if (restore)
+            {
+                _game.SendMessage("OnApplicationFocus", false);
+                old = InputState.currentTime;
+                yield return null;
+                _game.SendMessage("OnApplicationFocus", true);
+                yield return null;
+            }
+
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var key = direction ? Key.DownArrow : Key.Enter;
+                InputSystem.QueueStateEvent(device, new KeyboardState(key), old);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), old);
+                yield return null;
+                if (direction) { yield return Press(Key.Enter); }
+                Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(before));
+                Assert.That(Flow.Screen, Is.EqualTo(direction ? FlowScreen.Title : FlowScreen.OverwriteConfirm));
+            }
+            finally { InputSystem.RemoveDevice(device); }
+        }
+        [UnityTest]
+        public IEnumerator LateConfirmationClick()
+        {
+            var old = InputState.currentTime;
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Flow.StepTicks(40);
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var position = ScreenPointIn(Hud.Q("pause-row-1"));
+                var state = new MouseState { position = position };
+                InputSystem.QueueStateEvent(mouse, state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left), old);
+                yield return null;
+                Assert.That(mouse.leftButton.isPressed, Is.True);
+                Assert.That(File.ReadAllText(_store.FilePath), Is.EqualTo(before));
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+        [UnityTest]
+        public IEnumerator ReviewPointer([Values("cancel", "outside", "yes", "release", "twice", "valid")] string pathKind)
+        {
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Flow.StepTicks(40);
+            yield return null;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var yes = ScreenPointIn(Hud.Q("pause-row-1"));
+                var cancel = ScreenPointIn(Hud.Q("pause-row-0"));
+                var outside = new Vector2(2, 2);
+                var accept = pathKind is "yes" or "valid";
+                var start = accept ? yes : pathKind == "outside" ? outside : cancel;
+                void Send(Vector2 pos, bool down)
+                {
+                    var state = new MouseState { position = pos };
+                    if (down) { state = state.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left); }
+                    InputSystem.QueueStateEvent(mouse, state);
+                }
+
+                Send(start, true);
+                if (pathKind != "valid") { Send(pathKind == "yes" ? outside : yes, true); }
+                if (pathKind is "release" or "twice") { Send(yes, false); }
+                if (pathKind == "twice") { Send(yes, true); }
+                yield return null;
+                Assert.That(File.ReadAllText(_store.FilePath) != before, Is.EqualTo(accept));
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+        [UnityTest]
+        public IEnumerator ReviewAfterClose()
+        {
+            var before = WriteOldSave();
+            yield return LoadScene();
+            yield return Press(Key.UpArrow);
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Flow.StepTicks(40);
+            yield return Press(Key.Escape);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            var at = InputState.currentTime;
+            Flow.StepTicks(40);
+            yield return null;
+            var device = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(device, new KeyboardState(Key.Enter), at);
+                InputSystem.QueueStateEvent(device, new KeyboardState(), at);
+                yield return null;
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
+            }
+            finally { InputSystem.RemoveDevice(device); }
         }
     }
 }

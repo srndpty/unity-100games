@@ -8,6 +8,7 @@ using Game.Unity.Evidence;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.UIElements;
 
@@ -151,8 +152,10 @@ namespace Game.Unity
         {
             // 撮影中はフォーカスで止めない（038）。
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
+            if (_hasFocus == hasFocus) { return; }
             _hasFocus = hasFocus;
             if (hasFocus) { _focusRestoredFrame = Time.frameCount; }
+            if (hasFocus && !Flow.HasFocus) { _shownAt = InputState.currentTime; }
             Flow.OnFocusChanged(hasFocus);
         }
 
@@ -183,6 +186,7 @@ namespace Game.Unity
             // 背景（20 × 11.25）が横長の画面で切れないように収める。
             _camera.orthographicSize = Mathf.Max(5.625f, 10f / aspect);
             _hud?.Render(Flow);
+            if (_hud != null) { MarkConfirmation(); }
             _audio?.PlayNew(Flow.Cues, _settings!.Volume);
         }
 
@@ -195,7 +199,8 @@ namespace Game.Unity
             var mouse = Mouse.current;
             if (mouse == null || !_hasFocus || !mouse.leftButton.wasPressedThisFrame) { return; }
             if (Time.frameCount <= _focusRestoredFrame + 1) { return; }
-            var p = PanelPoint(mouse.position.ReadValue());
+            if (Confirming && (_source != mouse || _mouseFrame != Time.frameCount || !AcceptPress(_mouseAt))) { return; }
+            var p = PanelPoint(Confirming ? _downPosition : mouse.position.ReadValue());
             if (p == null || _hud == null) { return; }
             Flow.Enqueue(Intent.Click(_hud.MenuIndexAt(Flow, p.Value), Flow.Version));
         }
@@ -208,6 +213,7 @@ namespace Game.Unity
 
             // 作った直後に一度描き、UXML の初期状態を見せない。
             _hud.Render(Flow);
+            if (_hud != null) { MarkConfirmation(); }
         }
 
         /// <summary>物理キーごとのアクション（035・037・042）。押下だけを拾う（押し続けて効く操作はない）。</summary>
@@ -217,9 +223,93 @@ namespace Game.Unity
             action.performed += ctx =>
             {
                 if (Flow == null || EvidenceCapture.IsRunning) { return; }
-                if (ctx.control is KeyControl key && key.isPressed) { Flow.Press(button); }
+                if (ctx.control is KeyControl key && key.isPressed && AcceptPress(ctx.time, button == InputButton.Confirm)) { Flow.Press(button); }
             };
             _actions.Add(action);
+        }
+
+        private int _shownVersion = -1;
+        private double _shownAt;
+        private bool _waiting;
+        private double _readyAt;
+        private bool Confirming => Flow.Screen == FlowScreen.OverwriteConfirm;
+        private int _afterVersion = -1;
+        private double _closedAt;
+
+        private void MarkConfirmation()
+        {
+            TrackPressPosition(Confirming && isActiveAndEnabled);
+            if (!Confirming)
+            {
+                if (_shownVersion >= 0)
+                {
+                    _afterVersion = Flow.Version;
+                    _closedAt = _readyAt = InputState.currentTime;
+                    _shownVersion = -1;
+                }
+
+                if (_afterVersion == Flow.Version)
+                {
+                    if (_waiting && !Flow.GuardsTitle) { _readyAt = InputState.currentTime; }
+                    _waiting = Flow.GuardsTitle;
+                }
+
+                return;
+            }
+
+            if (_shownVersion != Flow.Version)
+            {
+                _shownVersion = Flow.Version;
+                _shownAt = InputState.currentTime;
+            }
+        }
+
+        private bool AcceptPress(double time, bool decision = false) =>
+            isActiveAndEnabled && Flow.HasFocus &&
+            (Confirming
+                ? _shownVersion == Flow.Version && time >= _shownAt
+                : _afterVersion != Flow.Version || time >= (decision ? _readyAt : _closedAt));
+
+        private int _mouseFrame = -1;
+        private double _mouseAt;
+        private bool _restoreMerging;
+        private Mouse? _source;
+        private Vector2 _downPosition;
+        private void OnEnable() => InputSystem.onEvent += ObserveMouse;
+
+        private void OnDisable()
+        {
+            TrackPressPosition(false);
+            InputSystem.onEvent -= ObserveMouse;
+            _shownVersion = _mouseFrame = -1;
+        }
+
+        // FastMouse が同じボタン状態の移動と押下を onEvent より前に結合すると、押下位置が失われる。
+        private void TrackPressPosition(bool active)
+        {
+            if (active && !InputSystem.settings.disableRedundantEventsMerging)
+            {
+                InputSystem.settings.disableRedundantEventsMerging = true;
+                _restoreMerging = true;
+            }
+            else if (!active && _restoreMerging)
+            {
+                InputSystem.settings.disableRedundantEventsMerging = false;
+                _restoreMerging = false;
+            }
+        }
+
+        private void ObserveMouse(InputEventPtr e, InputDevice device)
+        {
+            if (device is Mouse mouse && !mouse.leftButton.isPressed &&
+                mouse.leftButton.ReadValueFromEvent(e, out var value) && value >= 0.5f)
+            {
+                // 1 更新につき最初の押下だけ。後続の移動・再押下と混ぜない。
+                if (_mouseFrame == Time.frameCount) { return; }
+                _source = mouse.position.ReadValueFromEvent(e, out _downPosition) ? mouse : null;
+                _mouseAt = e.time;
+                _mouseFrame = Time.frameCount;
+            }
         }
     }
 }

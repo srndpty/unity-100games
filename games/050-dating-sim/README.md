@@ -202,3 +202,7 @@ dev capture 050  # 証跡を evidence/ に撮る（画像は captures/<画像世
 [evidence/README.md](evidence/README.md)
 
 証跡画像はJPEG（`.jpg`）、品質85を標準とし、保存したJPEGのSHA-256をマニフェストに記録する。
+
+## 保存確認の遅配入力
+
+新規開始で保存を置き換える確認では、初回描画・復帰より前のキー押下と左押下を除く。タイトルの待ちは別に扱う。[検証記録](../../plan/refactoring/phase-b5/5.6b-5.md)

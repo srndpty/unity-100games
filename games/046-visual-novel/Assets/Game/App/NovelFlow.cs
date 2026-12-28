@@ -176,6 +176,8 @@ namespace Game.App
             _ => TitleItems,
         };
 
+        public bool DecisionWaiting => Ticks < _guardUntil;
+
         public bool HasFocus { get; private set; } = true;
 
         // ---- 読む画面に出すもの ----
