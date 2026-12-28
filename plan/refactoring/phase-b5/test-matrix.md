@@ -1259,3 +1259,5 @@ Windows ビルドは 5 作とも終了コード 0。各ログに LicensingClient
 ## B-5.6b-3　[つくりなおしの承認](5.6b-3.md)
 
 097〜100 は DelayedRemakeCannotReplaceRecord、QuestionUsesTheOpeningTickEnd、LateDirectionPreservesPendingRecord、RestartDropsOldAnswer、SkippedAnswerDoesNotConsumeNextPress を実行。097 は ExceptionCannotRetryWithPendingClick、098〜100 は RemakeGuardCountsOpeningTick も実施。実シーンでは BoundaryKeyboard、BoundaryFirstDisplayAndRestore、BoundaryPointer を分け、受信時刻への置換を負例にした。
+
+[B-5.6b-4](5.6b-4.md) に 091〜094 の新旧方向と決定、表示・復帰・待ち・無効化、保存失敗と再読込、進行比較、変異の内訳を記録した。

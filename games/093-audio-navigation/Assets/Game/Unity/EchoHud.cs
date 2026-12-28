@@ -26,11 +26,13 @@ namespace Game.Unity
         private readonly Label _saveMessage;
         private readonly Label _menuSaveMessage;
         private readonly Action<int, int> _clickItem;
+        private readonly Action<Button, int, int> _connectAnswer;
         private string _shownKey = string.Empty;
 
-        public EchoHud(VisualElement root, Action<int, int> clickItem)
+        public EchoHud(VisualElement root, Action<int, int> clickItem, Action<Button, int, int> connectAnswer)
         {
             _clickItem = clickItem;
+            _connectAnswer = connectAnswer;
             _play = root.Q("play");
             _menu = root.Q("menu");
             _stage = root.Q<Label>("stage");
@@ -143,7 +145,9 @@ namespace Game.Unity
             for (var i = 0; i < items.Length; i++)
             {
                 var index = i;
-                var button = new Button(() => _clickItem(version, index)) { text = items[i], focusable = false };
+                var button = new Button { text = items[i], focusable = false };
+                if (flow.Screen == FlowScreen.Confirm) { _connectAnswer(button, version, index); }
+                else { button.clicked += () => _clickItem(version, index); }
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 _items.Add(button);

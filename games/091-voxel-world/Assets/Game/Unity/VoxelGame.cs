@@ -40,6 +40,13 @@ namespace Game.Unity
         private AudioClip tone;
         private FontAsset font;
         private bool focused = true;
+        private int _drawnScreen = -1;
+        private double _confirmDrawnAt;
+        private double _mouseDownAt;
+        private int _pendingDowns;
+        private int _mouseFrame;
+        private Button _pressed;
+        private double _pressedAt;
         private int ignoreUntilFrame;
         private VoxelRun shownRun;
         private VoxelWorld titleWorld;
@@ -168,6 +175,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store, int seed)
         {
             Manual = true;
+            _drawnScreen = -1;
             Store = store;
             flow = new VoxelFlow(settings.Rules, settings.Flow, store, seed);
             flow.Start(0);
@@ -183,7 +191,8 @@ namespace Game.Unity
                 root.style.unityFontDefinition = FontDefinition.FromSDFFont(font);
             }
 
-            display = new VoxelHud(root, ClickItem);
+            _pressed = null;
+            display = new VoxelHud(root, ClickItem, ConnectAnswer);
             Render();
         }
 
@@ -205,14 +214,60 @@ namespace Game.Unity
             }
         }
 
-        private void OnDisable() => InputSystem.onEvent -= ReadInputEvent;
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            _pressed = null;
+            _pendingDowns = 0;
+        }
 
         private bool AcceptInput =>
-            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && focused &&
+            isActiveAndEnabled && Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && focused &&
             Time.frameCount > ignoreUntilFrame && flow != null;
+
+        private void ObservePress(double time)
+        {
+            // 同一フレームの古い押下を、後続の新しい押下で有効にしない。
+            if (_mouseFrame != Time.frameCount) { _pendingDowns = 0; }
+            _mouseDownAt = _pendingDowns == 0 ? time : System.Math.Min(_mouseDownAt, time);
+            _pendingDowns++;
+            _mouseFrame = Time.frameCount;
+        }
+
+        private void ConnectAnswer(Button button, int version, int item)
+        {
+            button.RegisterCallback<PointerDownEvent>(e =>
+            {
+                _pressed = null;
+                if (e.button != 0 || !button.worldBound.Contains(e.position) || !AcceptInput || version != flow.ScreenVersion || flow.Screen != FlowScreen.Confirm) { return; }
+                // Input System を通らない UI 直接操作でも、押した時点で記録する。
+                _pressedAt = _pendingDowns == 0 ? InputState.currentTime : _mouseDownAt;
+                if (_pendingDowns > 0) { _pendingDowns--; }
+                if (CanPress(_pressedAt)) { _pressed = button; }
+            }, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCancelEvent>(_ => _pressed = null, TrickleDown.TrickleDown);
+            button.RegisterCallback<PointerCaptureOutEvent>(_ => _pressed = null, TrickleDown.TrickleDown);
+            button.clickable.clickedWithEventInfo += e =>
+            {
+                var valid = _pressed == button && e is PointerUpEvent && AcceptInput &&
+                    version == flow.ScreenVersion && CanPress(_pressedAt);
+                _pressed = null;
+                if (valid) { flow.Click(_pressedAt, version, item); }
+            };
+        }
+
+        private bool CanPress(double time) =>
+            flow.Screen != FlowScreen.Confirm || (_drawnScreen == flow.ScreenVersion && time >= _confirmDrawnAt);
 
         private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
         {
+            // clicked で受け取れるのは解放時刻。確認には左押下の発生秒を使う。
+            if (device is Mouse source && source.leftButton.ReadValueFromEvent(inputEvent, out var pressed) &&
+                pressed >= 0.5f && !source.leftButton.isPressed)
+            {
+                ObservePress(inputEvent.time);
+            }
+
             if (!AcceptInput)
             {
                 return;
@@ -267,6 +322,7 @@ namespace Game.Unity
         {
             if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
             {
+                if (value >= 0.5f && !CanPress(inputEvent.time)) { return; }
                 flow.Key(inputEvent.time, key, value >= 0.5f, source);
             }
         }
@@ -292,6 +348,13 @@ namespace Game.Unity
             if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
             {
                 return;
+            }
+
+            if (focused == value) { return; }
+            _pressed = null;
+            if (value && flow?.Screen == FlowScreen.Confirm)
+            {
+                _confirmDrawnAt = System.Math.Max(_confirmDrawnAt, InputState.currentTime);
             }
 
             focused = value;
@@ -361,6 +424,12 @@ namespace Game.Unity
             UpdateCamera(run);
             UpdateTargetBox(run);
             display?.Show(flow);
+            if (display != null && _drawnScreen != flow.ScreenVersion)
+            {
+                _pressed = null;
+                _drawnScreen = flow.ScreenVersion;
+                if (flow.Screen == FlowScreen.Confirm) { _confirmDrawnAt = InputState.currentTime; }
+            }
             LockPointer();
         }
 

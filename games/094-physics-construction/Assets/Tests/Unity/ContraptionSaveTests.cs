@@ -743,5 +743,132 @@ namespace Game.Unity.Tests
                 yield return null;
             }
         }
+
+        [UnityTest]
+        public IEnumerator BoundaryKeyboard([Values("before", "focus", "valid", "decision")] string path)
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(true, false, false) };
+            var original = store.Content;
+            var before = InputState.currentTime;
+            yield return null;
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            yield return Choose(game, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return Live(game);
+            yield return Quiet(flow);
+
+            game.OnApplicationFocus(false);
+            var old = InputState.currentTime;
+            yield return null;
+            game.OnApplicationFocus(true);
+            yield return Settle(game);
+            yield return null;
+            var direction = InputSystem.AddDevice<Keyboard>();
+            var answer = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var at = path == "focus" ? old : path == "before" ? before : InputState.currentTime;
+                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), at);
+                InputSystem.QueueStateEvent(direction, new KeyboardState(), at);
+                yield return Quiet(flow);
+                var decision = path == "decision" ? old : InputState.currentTime;
+                InputSystem.QueueStateEvent(answer, new KeyboardState(Key.Enter), decision);
+                InputSystem.QueueStateEvent(answer, new KeyboardState(), decision);
+                yield return Quiet(flow);
+                Assert.That(flow.Screen, Is.EqualTo(path == "valid" ? FlowScreen.Edit :
+                    path == "decision" ? FlowScreen.Confirm : FlowScreen.Title));
+                Assert.That(store.Writes, Is.Zero);
+                Assert.That(store.Content, Is.EqualTo(original));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(direction);
+                InputSystem.RemoveDevice(answer);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BoundaryMouse([Values("late", "focus", "duplicate", "valid")] string path)
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(true, false, false) };
+            var original = store.Content;
+            var before = InputState.currentTime;
+            yield return null;
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            yield return Choose(game, 1);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return Live(game);
+            yield return Quiet(flow);
+
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                game.OnApplicationFocus(false);
+                var old = InputState.currentTime;
+                yield return null;
+                game.OnApplicationFocus(true);
+                yield return Settle(game);
+                yield return null;
+                if (path == "duplicate") { game.OnApplicationFocus(true); }
+                var point = game.Hud.ScreenCenterOfItem(1);
+                var at = path == "focus" ? old : path == "late" ? before : InputState.currentTime;
+                var state = new MouseState { position = point };
+                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left), at);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = point }, at);
+                yield return Quiet(flow);
+                if (path is "late" or "focus")
+                {
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+                    yield return Click(mouse, point);
+                    yield return Quiet(flow);
+                }
+
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Edit));
+                Assert.That(store.Content, Is.EqualTo(original));
+                Assert.That(store.Writes, Is.Zero);
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+
+        [UnityTest]
+        public IEnumerator BoundaryBeforeFirstDraw()
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(true, false, false) };
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            var at = InputState.currentTime;
+            flow.Start(at);
+            yield return null;
+            yield return Settle(game);
+            game.Manual = false;
+            yield return Quiet(flow);
+            var direction = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), at);
+                InputSystem.QueueStateEvent(direction, new KeyboardState(), at);
+                yield return Quiet(flow);
+                Assert.That(flow.Cursor, Is.Zero);
+                Assert.That(store.Writes, Is.Zero);
+                yield return keys.Tap(Key.DownArrow);
+                yield return Quiet(flow);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+            finally { InputSystem.RemoveDevice(direction); }
+        }
     }
 }

@@ -141,6 +141,8 @@ namespace Game.App
         private bool _pauseRequested;
         private int _nextSeed;
         private int _guardTicks;
+        private double _confirmationBoundary = double.MinValue;
+        private double _answerSince = double.MinValue;
 
         /// <summary>この Tick に目標を達成したので、Tick の終わりに自動保存する。</summary>
         private bool _autosaveDue;
@@ -273,6 +275,8 @@ namespace Game.App
             Tick = 0;
             _queue.Clear();
             ClearHeld();
+            _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
+            _answerSince = double.MinValue;
         }
 
         /// <summary>
@@ -415,7 +419,21 @@ namespace Game.App
             {
                 // 当てる前に取り除く。保存領域の例外で抜けても、同じ入力を次のフレームでもう一度当てない。
                 var input = _queue[0];
+                // 解禁時刻ちょうどの決定は解禁後に処理する。同時刻の後続も順序を保つ。
+                if (!skipping && _guardTicks == 1 && input.Time == until &&
+                    input.ScreenVersion == ScreenVersion && (input.IsClick || (input.Down && IsDecision(input.Key))))
+                {
+                    break;
+                }
+
                 _queue.RemoveAt(0);
+                if (input.Down || input.IsClick || input.IsLook || input.IsWheel)
+                {
+                    if (input.Time < _confirmationBoundary) { continue; }
+                    if (Screen == FlowScreen.Confirm && (skipping || input.ScreenVersion != ScreenVersion)) { continue; }
+                    if (input.Time < _answerSince && (input.IsClick || (input.Down && IsDecision(input.Key)))) { continue; }
+                }
+
                 if (input.IsClick)
                 {
                     if (!skipping && input.ScreenVersion == ScreenVersion && !Suppressed(decision: true)) { Clicked(input.ClickItem); }
@@ -560,6 +578,8 @@ namespace Game.App
 
             ClearTaps();
             StepRepeat();
+            // 連打による延長と省略 Tick を反映した実際の解禁時刻。
+            if (_guardTicks == 1) { _answerSince = TimeOf(Tick + 1); }
             if (_guardTicks > 0) { _guardTicks--; }
             Tick++;
             if (_autosaveDue)
@@ -1121,6 +1141,8 @@ namespace Game.App
             _confirmFrom = Screen;
             _confirmRow = Cursor;
             _confirmYes = yes;
+            // 初回表示は Unity が別途照合する。ここでは質問を開いた Tick の末を使う。
+            _confirmationBoundary = TimeOf(Tick + 1);
             Confirming = kind;
             ConfirmMessage = message;
             Guard();
@@ -1130,6 +1152,8 @@ namespace Game.App
         /// <summary>確認を閉じ、開いた画面の選んでいた行へ戻す。</summary>
         private void CloseConfirm()
         {
+            // 確認中の操作が遅れて元の画面やプレイに届く場合も除外する。
+            _confirmationBoundary = TimeOf(Tick + 1);
             Confirming = ConfirmKind.None;
             ConfirmMessage = string.Empty;
             _ticket = null;

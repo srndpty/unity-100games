@@ -37,6 +37,8 @@ namespace Game.Unity
         private ContraptionHud _hud;
         private FontAsset _font;
         private bool _focused = true;
+        private int _drawnScreen = -1;
+        private double _confirmDrawnAt;
         private int _ignoreUntilFrame;
         private Mesh _mesh;
         private AudioClip _tone;
@@ -94,6 +96,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store)
         {
             Manual = true;
+            _drawnScreen = -1;
             Store = store;
             _flow = new ContraptionFlow(settings.Rules, settings.Flow, store);
             _flow.Start(0);
@@ -150,6 +153,11 @@ namespace Game.Unity
 
             builder.Apply(ref _mesh, meshFilter, meshRenderer, Application.isPlaying);
             _hud?.Show(_flow);
+            if (_hud != null && _drawnScreen != _flow.ScreenVersion)
+            {
+                _drawnScreen = _flow.ScreenVersion;
+                if (_flow.Screen == FlowScreen.Confirm) { _confirmDrawnAt = InputState.currentTime; }
+            }
         }
 
         public void OnApplicationFocus(bool value)
@@ -157,6 +165,12 @@ namespace Game.Unity
             if (!Application.isPlaying || EvidenceCapture.IsRunning || Manual)
             {
                 return;
+            }
+
+            if (_focused == value) { return; }
+            if (value && _flow?.Screen == FlowScreen.Confirm)
+            {
+                _confirmDrawnAt = System.Math.Max(_confirmDrawnAt, InputState.currentTime);
             }
 
             _focused = value;
@@ -221,8 +235,11 @@ namespace Game.Unity
         }
 
         private bool AcceptInput =>
-            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
+            isActiveAndEnabled && Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
             Time.frameCount > _ignoreUntilFrame && _flow != null;
+
+        private bool CanPress(double time) =>
+            _flow.Screen != FlowScreen.Confirm || (_drawnScreen == _flow.ScreenVersion && time >= _confirmDrawnAt);
 
         private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
         {
@@ -262,7 +279,7 @@ namespace Game.Unity
                     _flow.Screen is not (FlowScreen.Edit or FlowScreen.Run))
                 {
                     var item = _hud?.MenuItemAt(PointerOf(mouse, inputEvent)) ?? -1;
-                    if (item >= 0)
+                    if (item >= 0 && CanPress(inputEvent.time))
                     {
                         _flow.MenuClick(inputEvent.time, item);
                     }
@@ -308,6 +325,7 @@ namespace Game.Unity
         {
             if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
             {
+                if (value >= 0.5f && !CanPress(inputEvent.time)) { return; }
                 _flow.Key(inputEvent.time, key, value >= 0.5f, source);
             }
         }

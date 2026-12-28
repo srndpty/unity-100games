@@ -89,13 +89,13 @@
 088,time-rewind,—,R4,—,—,—,App,—,—,—,結果後の新規操作
 089,rhythm-minigames,—,R5,—,Prefs,—,静的,—,—,R5,PlayerPrefs実経路は実行対象外
 090,gravity-reversal,—,R4,—,—,—,App,—,—,—,結果後の新規操作
-091,voxel-world,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
-092,pixel-physics,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
-093,audio-navigation,—,—,保存,clicked等,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
-094,physics-construction,—,—,保存,—,—,App,S1,—,—,確認直後はA維持、初回自動保存で置換
+091,voxel-world,—,—,保存,clicked等,—,App Unity,S1,—,—,確認直後はA維持、初回自動保存で置換／B-5.6b-4で確認開始・初回表示・復帰・受付待ちの遅配を修正・レビュー待ち
+092,pixel-physics,—,—,保存,clicked等,—,App Unity,S1,—,—,確認直後はA維持、初回自動保存で置換／B-5.6b-4で確認開始・初回表示・復帰・受付待ちの遅配を修正・レビュー待ち
+093,audio-navigation,—,—,保存,clicked等,—,App Unity,S1,—,—,確認直後はA維持、初回自動保存で置換／B-5.6b-4で確認開始・初回表示・復帰・受付待ちの遅配を修正・レビュー待ち
+094,physics-construction,—,—,保存,—,—,App Unity,S1,—,—,確認直後はA維持、初回自動保存で置換／B-5.6b-4で確認開始・初回表示・復帰・受付待ちの遅配を修正・レビュー待ち
 095,orbital-mechanics,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-1で修正・#167合流
 096,rollback-netcode,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-1で修正・#167合流
-097,asymmetric-coop,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-3でS1の遅配を修正・レビュー待ち
-098,social-deduction,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-3でS1の遅配を修正・レビュー待ち
-099,physics-character,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-3でS1の遅配を修正・レビュー待ち
-100,systemic-action,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／要素押下列は別用途／B-5.6b-3でS1の遅配を修正・レビュー待ち
+097,asymmetric-coop,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-3でS1の遅配を修正・#169合流
+098,social-deduction,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-3でS1の遅配を修正・#169合流
+099,physics-character,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／B-5.6b-3でS1の遅配を修正・#169合流
+100,systemic-action,—,R3,保存,clicked等,—,App Unity,S1,—,—,R3 3キーの初回クリック後を観測／保存・未保存分に作用／要素押下列は別用途／B-5.6b-3でS1の遅配を修正・#169合流

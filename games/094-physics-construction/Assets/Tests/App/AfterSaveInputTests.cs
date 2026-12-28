@@ -221,6 +221,9 @@ namespace Game.App.Tests
         // ---- 毎フレーム読まれる案内 ----
 
         /// <summary>HUD が毎フレーム読む「未保存の達成」は、示すものがなければ割り当てをしない。</summary>
+#if UNITY_EDITOR
+        [Explicit("Mono では割り当てを計測できない。通常の検査は .NET で行う。")]
+#endif
         [Test]
         public void UnsavedClearsAllocatesNothingWhenThereIsNothingToShow()
         {
