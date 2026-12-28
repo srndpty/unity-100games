@@ -9,11 +9,11 @@
 B-5.4b の 3 作品で ComputeBuffer の GC 解放と D3D12 の未解放リソース（4096 B）の警告を観測した。
 入力変更との因果関係は未確認。変更前の同条件での再現と、生成元・終了時の解放順を調べる。
 
-### 094：`dev test 094 -Unity` が、失敗 0 件でも終了コード 1 になる
+### 092：撮影解像度が公開時と異なる原因の調査
 
-- **対象：** `games/094-physics-construction/Assets/Tests/App/AfterSaveInputTests.cs` の `UnsavedClearsAllocatesNothingWhenThereIsNothingToShow`
-- **状況：** Mono は割り当てを数えられないので `Assert.Ignore` で飛ばす。そのため全体の結果が `Skipped` になり、`build/DevChecks.ps1` が成功と認めない（PR #126 から。B-4.3d-2 の検証で見つけた）。
-- **対応：** B-4.3d とは別に直す。.NET だけで流すテストにするか、飛ばしたテストを成功と認めるかを決める。
+B-5.6b-4 で公開 1280×720、再撮影 1200×720。同じ寸法で起点と変更後の 8 枚は一致した。撮影基盤の見直しで画面寸法とウィンドウ制約を調査する。
+
+094 の EditMode 終了コード問題は B-5.6b-4 で解消。割り当て検査だけ Editor で Explicit とし、.NET で通常実行する。
 
 ### 031・089：PlayMode テストが本物の PlayerPrefs を書き換える（B-4 の F17）
 

@@ -23,12 +23,14 @@ namespace Game.Unity
         private readonly Label saveMessage;
         private readonly Label menuSaveMessage;
         private readonly Action<int, int> clickItem;
+        private readonly Action<Button, int, int> connectAnswer;
         private readonly VisualElement[] slots = new VisualElement[BlockTiles.KindCount];
         private string shownKey = string.Empty;
 
-        public VoxelHud(VisualElement root, Action<int, int> clickItem)
+        public VoxelHud(VisualElement root, Action<int, int> clickItem, Action<Button, int, int> connectAnswer)
         {
             this.clickItem = clickItem;
+            this.connectAnswer = connectAnswer;
             play = root.Q("play");
             menu = root.Q("menu");
             goals = root.Q<Label>("goals");
@@ -144,7 +146,9 @@ namespace Game.Unity
             for (var i = 0; i < menuItems.Count; i++)
             {
                 var index = i;
-                var button = new Button(() => clickItem(version, index)) { text = menuItems[i], focusable = false };
+                var button = new Button { text = menuItems[i], focusable = false };
+                if (flow.Screen == FlowScreen.Confirm) { connectAnswer(button, version, index); }
+                else { button.clicked += () => clickItem(version, index); }
                 button.AddToClassList("item");
                 button.EnableInClassList("cursor", i == flow.Cursor);
                 items.Add(button);

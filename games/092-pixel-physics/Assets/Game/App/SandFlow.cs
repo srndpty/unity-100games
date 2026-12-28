@@ -129,6 +129,8 @@ namespace Game.App
         private int _brushAppliedThisTick;
         private long _inputSeq;
         private int _guardTicks;
+        private double _confirmationBoundary = double.MinValue;
+        private double _answerSince = double.MinValue;
 
         /// <summary>
         /// この Tick に目標を達成した世界。Tick の終わりに自動保存する。同じ Tick に初期化すると <see cref="Run"/> は別の世界に替わり、
@@ -249,6 +251,15 @@ namespace Game.App
         {
             _startTime = now;
             _tick = 0;
+            _queue.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+            _heldSources = 0;
+            _staleSources = 0;
+            _menuHeldBit = 0;
+            ReleaseAllButtons();
+            _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
+            _answerSince = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -397,6 +408,8 @@ namespace Game.App
                 MenuRepeat();
             }
 
+            // 連打による延長と省略 Tick を反映した実際の解禁時刻。
+            if (_guardTicks == 1) { _answerSince = TimeOf(_tick + 1); }
             if (_guardTicks > 0)
             {
                 _guardTicks--;
@@ -466,6 +479,18 @@ namespace Game.App
 
         private void Apply(Input input)
         {
+            if (input.Down || input.Kind is not (InputKind.Key or InputKind.PointerButton))
+            {
+                if (input.Time < _confirmationBoundary) { return; }
+                if (Screen == FlowScreen.Confirm && input.Version != _screenVersion) { return; }
+                if (input.Time < _answerSince &&
+                    (input.Kind is InputKind.MenuClick or InputKind.PointerButton ||
+                     (input.Kind == InputKind.Key && input.Key is FlowKey.Confirm or FlowKey.Back)))
+                {
+                    return;
+                }
+            }
+
             switch (input.Kind)
             {
                 case InputKind.Key:
@@ -533,6 +558,7 @@ namespace Game.App
                 switch (input.Kind)
                 {
                     case InputKind.Key when input.Down:
+                        if (Screen == FlowScreen.Confirm || input.Time < _confirmationBoundary) { break; }
                         var bit = 1u << (input.Source & 31);
                         _heldSources |= bit;
                         _staleSources |= bit;
@@ -1169,6 +1195,8 @@ namespace Game.App
             _confirmFrom = Screen;
             _confirmRow = Cursor;
             _confirmYes = yes;
+            // 初回表示は Unity が別途照合する。ここでは質問を開いた Tick の末を使う。
+            _confirmationBoundary = TimeOf(_tick + 1);
             Confirming = kind;
             ConfirmMessage = message;
             Notice = null;
@@ -1179,6 +1207,8 @@ namespace Game.App
         /// <summary>確認を閉じ、開いた画面の選んでいた行へ戻す。</summary>
         private void CloseConfirm()
         {
+            // 確認中の操作が遅れて元の画面やプレイに届く場合も除外する。
+            _confirmationBoundary = TimeOf(_tick + 1);
             Confirming = ConfirmKind.None;
             ConfirmMessage = string.Empty;
             _ticket = null;

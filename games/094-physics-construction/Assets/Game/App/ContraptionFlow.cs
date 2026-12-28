@@ -106,9 +106,12 @@ namespace Game.App
         private FlowScreen _pausedFrom = FlowScreen.Edit;
         private int _goalWait = -1;
         private int _guardTicks;
+        private double _confirmationBoundary = double.MinValue;
+        private double _answerSince = double.MinValue;
 
         /// <summary>メニューのクリックで編集の画面へ移った後、盤と札のクリックだけを受け付けない残りの Tick。続けて押しても延ばさない。</summary>
         private int _boardGuardTicks;
+        private double _boardSince = double.MinValue;
 
         /// <summary>この Tick に課題を達成した。Tick の終わりに 1 回だけ自動保存する。</summary>
         private bool _autoSaveDue;
@@ -253,6 +256,14 @@ namespace Game.App
         {
             _startTime = now;
             _tick = 0;
+            _queue.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+            _held.Clear();
+            _stale.Clear();
+            _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
+            _answerSince = double.MinValue;
+            _boardSince = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -431,11 +442,14 @@ namespace Game.App
                 MenuRepeat();
             }
 
+            // 連打による延長と省略 Tick を反映した実際の解禁時刻。
+            if (_guardTicks == 1) { _answerSince = TimeOf(_tick + 1); }
             if (_guardTicks > 0)
             {
                 _guardTicks--;
             }
 
+            if (_boardGuardTicks == 1) { _boardSince = TimeOf(_tick + 1); }
             if (_boardGuardTicks > 0)
             {
                 _boardGuardTicks--;
@@ -618,6 +632,7 @@ namespace Game.App
                 if (input.Down)
                 {
                     // 押したことは覚えるが、離して押し直すまで効かせない。
+                    if (Screen == FlowScreen.Confirm || input.Time < _confirmationBoundary) { continue; }
                     _held.Add(id);
                     _stale.Add(id);
                 }
@@ -650,10 +665,22 @@ namespace Game.App
 
         private void Apply(Input input)
         {
+            if (input.Kind != InputKind.Key || input.Down)
+            {
+                if (input.Time < _confirmationBoundary) { return; }
+                if (Screen == FlowScreen.Confirm && input.Version != _screenVersion) { return; }
+                if (input.Time < _answerSince &&
+                    (input.Kind is InputKind.MenuClick ||
+                     (input.Kind == InputKind.Key && input.Key is FlowKey.Confirm or FlowKey.Back)))
+                {
+                    return;
+                }
+            }
+
             switch (input.Kind)
             {
                 case InputKind.CellClick:
-                    if (Screen == FlowScreen.Edit && input.Version == _screenVersion && _boardGuardTicks <= 0)
+                    if (Screen == FlowScreen.Edit && input.Version == _screenVersion && _boardGuardTicks <= 0 && input.Time >= _boardSince)
                     {
                         EditCell(input.X, input.Y, input.Down);
                     }
@@ -670,7 +697,7 @@ namespace Game.App
                     break;
                 case InputKind.PartClick:
                     if (Screen == FlowScreen.Edit && input.Version == _screenVersion &&
-                        input.X >= 1 && input.X <= Parts.KindCount && _boardGuardTicks <= 0)
+                        input.X >= 1 && input.X <= Parts.KindCount && _boardGuardTicks <= 0 && input.Time >= _boardSince)
                     {
                         Selected = (Part)input.X;
                     }
@@ -1306,6 +1333,8 @@ namespace Game.App
             _confirmFrom = Screen;
             _confirmRow = Cursor;
             _confirmYes = yes;
+            // 初回表示は Unity が別途照合する。ここでは質問を開いた Tick の末を使う。
+            _confirmationBoundary = TimeOf(_tick + 1);
             Confirming = kind;
             ConfirmMessage = message;
             Notice = null;
@@ -1316,6 +1345,8 @@ namespace Game.App
         /// <summary>確認を閉じ、開いた画面の選んでいた行へ戻す。</summary>
         private void CloseConfirm()
         {
+            // 確認中の操作が遅れて元の画面やプレイに届く場合も除外する。
+            _confirmationBoundary = TimeOf(_tick + 1);
             Confirming = ConfirmKind.None;
             ConfirmMessage = string.Empty;
             _ticket = null;

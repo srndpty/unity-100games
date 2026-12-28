@@ -582,5 +582,294 @@ namespace Game.App.Tests
             StartNew(flow);
             Assert.That(flow.SaveMessage.Length, Is.LessThan(200));
         }
+
+        [Test]
+        public void BoundaryAnswers([Values] bool oldDirection, [Values] bool oldAnswer,
+            [Values] bool together, [Values(0, 300)] int origin)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            flow.Start(origin);
+            Pick(flow, Texts.NewWorld);
+            Wait(flow);
+            var reads = store.ReadCalls;
+            var now = flow.TimeOf(flow.Tick);
+            var before = origin + 0.001;
+            var direction = oldDirection ? before : now;
+            flow.Key(direction, FlowKey.Down, true, 1);
+            flow.Key(direction, FlowKey.Down, false, 1);
+            if (!together) { flow.StepOneTick(); }
+            var answer = oldAnswer ? before : flow.TimeOf(flow.Tick);
+            flow.Key(answer, FlowKey.Confirm, true, 2);
+            flow.Key(answer, FlowKey.Confirm, false, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(oldAnswer ? FlowScreen.Confirm :
+                oldDirection ? FlowScreen.Title : FlowScreen.Play));
+            if (oldAnswer) { Assert.That(flow.Cursor, Is.EqualTo(oldDirection ? 0 : 1)); }
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, _a)));
+            if (!oldDirection && !oldAnswer) { return; }
+
+            Assert.That(store.ReadCalls, Is.EqualTo(reads));
+            var restart = NewFlow(store);
+            Pick(restart, Texts.Continue);
+            Assert.That(restart.Run!.World.Seed, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void BoundaryGuard([Values(0, 28, 29, 30, 31, 40)] int ticks,
+            [Values] bool delayed, [Values] bool click)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            Pick(flow, Texts.NewWorld);
+            var at = flow.TimeOf(flow.Tick + ticks);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 1);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, false, 1);
+            Wait(flow, delayed ? 45 : ticks);
+            if (click) { flow.MenuClick(at, flow.ScreenVersion, 1); }
+            else { flow.Key(at, FlowKey.Confirm, true, 2); }
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(ticks < 29 ? FlowScreen.Confirm : FlowScreen.Play));
+            Assert.That(store.WriteCalls, Is.Zero);
+        }
+
+        [Test]
+        public void BoundaryDeadline([Values("normal", "extend", "restart", "skip")] string path,
+            [Values(-1, 0, 1)] int offset)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Pick(flow, Texts.NewWorld);
+            var remaining = 29;
+            if (path == "extend")
+            {
+                Wait(flow, 16);
+                flow.MenuClick(flow.TimeOf(flow.Tick), flow.ScreenVersion, 1);
+                flow.StepOneTick();
+            }
+
+            if (path == "restart") { flow.Start(300); }
+            if (path == "skip")
+            {
+                var tick = flow.Tick;
+                flow.Advance(flow.TimeOf(tick) + 10);
+                remaining -= (int)(flow.Tick - tick);
+            }
+
+            Wait(flow, remaining);
+            var at = flow.TimeOf(flow.Tick) + (offset * 0.0001);
+            Wait(flow);
+            flow.MenuClick(at, flow.ScreenVersion, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(offset < 0 ? FlowScreen.Confirm : FlowScreen.Play));
+        }
+
+        [Test]
+        public void BoundaryDirection([Values(-1, 0, 1)] int offset,
+            [Values(0, 30, 60, 120)] int fps)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Pick(flow, Texts.NewWorld);
+            var opened = flow.TimeOf(flow.Tick);
+            if (fps == 0) { flow.Advance(opened + 10); }
+            else
+            {
+                for (var i = 1; i <= fps; i++) { flow.Advance(opened + ((double)i / fps)); }
+            }
+
+            flow.Key(opened + (offset * 0.0001), FlowKey.Down, true, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(offset < 0 ? 0 : 1));
+            flow.Key(opened - 0.001, FlowKey.Down, false, 1);
+            flow.StepOneTick();
+            Wait(flow, 60);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(offset < 0 ? 1 : 0));
+        }
+
+        [Test]
+        public void BoundaryReentry([Values("click", "back", "direction", "between", "restart")] string path)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Pick(flow, Texts.NewWorld);
+            Wait(flow);
+            var old = flow.TimeOf(flow.Tick);
+            Tap(flow, FlowKey.Back);
+            Pick(flow, Texts.NewWorld);
+            if (path == "click") { flow.MenuClick(old, flow.ScreenVersion, 1); }
+            if (path == "back") { flow.Key(old, FlowKey.Back, true, 2); }
+            if (path == "direction") { flow.Key(old, FlowKey.Down, true, 1); }
+            if (path == "between") { flow.Key(flow.TimeOf(flow.Tick - 1), FlowKey.Down, true, 1); }
+            if (path == "restart")
+            {
+                flow.Key(1.01, FlowKey.Down, true, 1);
+                flow.Start(1);
+            }
+
+            // 長押しのリピートで一周する前にも調べる。
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.Zero);
+            Wait(flow, 28);
+            Assert.That(flow.Cursor, Is.Zero);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 3);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Confirm, true, 4);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        [Test]
+        public void BoundaryOverwrite([Values] bool throwing)
+        {
+            var store = new ProbeStore(Broken);
+            var flow = NewFlow(store);
+            StartNew(flow);
+            Pause(flow, Texts.Save);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.Overwrite));
+            Wait(flow);
+            flow.MenuClick(0.001, flow.ScreenVersion, 1);
+            flow.StepOneTick();
+            Assert.That(store.WriteCalls, Is.Zero);
+            Tap(flow, FlowKey.Down);
+            store.WriteThrows = throwing;
+            var at = flow.TimeOf(flow.Tick);
+            flow.Key(at, FlowKey.Confirm, true, 2);
+            flow.Key(at, FlowKey.Down, true, 3);
+            if (throwing) { Assert.Throws<NotSupportedException>(flow.StepOneTick); }
+            else { flow.StepOneTick(); }
+            var row = flow.Cursor;
+            Wait(flow, 45);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+            Assert.That(flow.Cursor, Is.EqualTo(row));
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+            if (throwing) { Assert.That(store.Memory.Content, Is.EqualTo(Broken)); }
+        }
+
+        [Test]
+        public void BoundaryDiscard()
+        {
+            var store = new ProbeStore(_almost);
+            var flow = Continue(store);
+            store.Memory.WriteFailure = "失敗";
+            Achieve(flow);
+            ToResult(flow);
+            var progress = Encode(flow.Run!);
+            var content = store.Memory.Content;
+            var calls = store.WriteCalls;
+            Pick(flow, Texts.LeaveWithoutSaving);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.Leave));
+            Wait(flow);
+            flow.Key(0.001, FlowKey.Down, true, 1);
+            flow.Key(0.001, FlowKey.Confirm, true, 2);
+            flow.MenuClick(0.001, flow.ScreenVersion, 1);
+            Wait(flow, 60);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            Assert.That(flow.HasUnsaved, Is.True);
+            Assert.That(Encode(flow.Run!), Is.EqualTo(progress));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((calls, content)));
+            Yes(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That((store.WriteCalls, store.Memory.Content), Is.EqualTo((calls, content)));
+        }
+
+        [Test]
+        public void BoundaryRestartClearsHeldAndPending()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            flow.Start(300);
+            Pick(flow, Texts.NewWorld);
+            var at = flow.TimeOf(flow.Tick);
+            flow.Key(at, FlowKey.Down, true, 1);
+            flow.StepOneTick();
+            flow.Key(1.1, FlowKey.Up, true, 2);
+            flow.Start(1);
+            Wait(flow, 45);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            Tap(flow, FlowKey.Up);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void BoundaryOldPressCannotExtend([Values] bool click)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Pick(flow, Texts.NewWorld);
+            var old = flow.TimeOf(flow.Tick) - 0.002;
+            Wait(flow, 12);
+            if (click) { flow.MenuClick(old, flow.ScreenVersion, 1); }
+            else { flow.Key(old, FlowKey.Confirm, true, 2); }
+            Wait(flow, 17);
+            Tap(flow, FlowKey.Down);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Confirm, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        [Test]
+        public void BoundaryQuestionInputDoesNotReachPlay()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            var control = NewFlow(new ProbeStore(_a));
+            foreach (var game in new[] { flow, control })
+            {
+                Pick(game, Texts.NewWorld);
+                Wait(game);
+                Tap(game, FlowKey.Down);
+                Tap(game, FlowKey.Confirm);
+                Wait(game, 40);
+            }
+
+            var old = flow.TimeOf(flow.Tick - 42);
+            flow.BrushPointer(old, 20, 135, 0, true);
+            flow.BrushPointer(old, 21, 135, 0, false, isMove: true);
+            flow.Wheel(old, 1);
+            Wait(flow, 4);
+            Wait(control, 4);
+            Assert.That(Encode(flow.Run!), Is.EqualTo(Encode(control.Run!)));
+            Assert.That(flow.Selected, Is.EqualTo(control.Selected));
+        }
+
+        [Test]
+        public void BoundaryAfterAnswer([Values(false, true)] bool delayed)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Pick(flow, Texts.NewWorld);
+            Wait(flow);
+            Tap(flow, FlowKey.Down);
+            Tap(flow, FlowKey.Confirm);
+            var screen = flow.Screen;
+            var at = flow.TimeOf(flow.Tick) + 0.001;
+            if (delayed) { Wait(flow, 40); }
+            flow.Key(at, FlowKey.Back, true, 1);
+            flow.Key(at, FlowKey.Back, false, 1);
+            Wait(flow, delayed ? 1 : 41);
+            Assert.That(flow.Screen, Is.EqualTo(screen));
+            Tap(flow, FlowKey.Back);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+        }
+
+        [Test]
+        public void BoundaryPlayGuard([Values(false, true)] bool delayed)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            var control = NewFlow(new ProbeStore(_a));
+            foreach (var game in new[] { flow, control })
+            {
+                Pick(game, Texts.NewWorld);
+                Wait(game);
+                Tap(game, FlowKey.Down);
+                Tap(game, FlowKey.Confirm);
+                if (delayed) { Wait(game, 40); }
+            }
+
+            var old = flow.TimeOf(flow.Tick - (delayed ? 40 : 0)) + 0.001;
+            flow.BrushPointer(old, 20, 135, 0, true);
+            Wait(flow, delayed ? 4 : 44);
+            Wait(control, delayed ? 4 : 44);
+            Assert.That(Encode(flow.Run!), Is.EqualTo(Encode(control.Run!)));
+            Assert.That(flow.Selected, Is.EqualTo(control.Selected));
+        }
     }
 }
