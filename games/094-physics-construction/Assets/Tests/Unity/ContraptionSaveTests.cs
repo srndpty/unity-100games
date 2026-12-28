@@ -21,6 +21,8 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの保存：保存先の隔離、読めないセーブの保護、確認の画面の配置と実際のキー・マウス。</summary>
     public sealed class ContraptionSaveTests
     {
+        private EventDevices _devices;
+
         private const string Locked = "別のプログラムが使用中です。";
         private const string Broken = "garbage";
 
@@ -39,6 +41,7 @@ namespace Game.Unity.Tests
         [TearDown]
         public void TearDown()
         {
+            _devices?.Dispose();
             ContraptionGame.SetStoreForTests(null);
             Directory.Delete(_folder, recursive: true);
         }
@@ -257,45 +260,39 @@ namespace Game.Unity.Tests
         public IEnumerator RepeatedMouseClicksNeverAnswerOrEdit()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var content = Save(true, false, false);
+            var store = new MemorySaveStore { Content = content };
+            game.ReinitializeForCaptureOrTests(store);
+            yield return Live(game);
+            var flow = game.Flow;
+            yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            yield return null;
+            yield return null;
+            var yes = game.Hud.ScreenCenterOfItem(1);
+            for (var i = 0; i < 12; i++)
             {
-                yield return Load();
-                var game = Object.FindAnyObjectByType<ContraptionGame>();
-                var content = Save(true, false, false);
-                var store = new MemorySaveStore { Content = content };
-                game.ReinitializeForCaptureOrTests(store);
-                yield return Live(game);
-                var flow = game.Flow;
-                yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
-                yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
-                yield return null;
-                yield return null;
-                var yes = game.Hud.ScreenCenterOfItem(1);
-                for (var i = 0; i < 12; i++)
-                {
-                    yield return Click(mouse, yes);
-                    yield return Ticks(flow, 6);
-                }
-
-                Assert.That((flow.Screen, store.Content), Is.EqualTo((FlowScreen.Confirm, content)));
-                yield return Quiet(flow);
                 yield return Click(mouse, yes);
-                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
-                var cell = game.ScreenOfCell(10, 6);
-                yield return Click(mouse, cell);
-                yield return Click(mouse, game.Hud.ScreenCenterOf(Part.Iron));
-                yield return Ticks(flow, 3);
-                Assert.That((flow.Machine.At(10, 6), flow.Selected), Is.EqualTo((Part.Empty, Part.Wood)), "始めた直後の連打は盤に届かない");
-                yield return Quiet(flow);
-                yield return Click(mouse, cell);
-                yield return WaitFor(() => flow.Machine.At(10, 6) == Part.Wood);
-                Assert.That((flow.Machine.At(10, 6), store.Content), Is.EqualTo((Part.Wood, content)));
+                yield return Ticks(flow, 6);
             }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-            }
+
+            Assert.That((flow.Screen, store.Content), Is.EqualTo((FlowScreen.Confirm, content)));
+            yield return Quiet(flow);
+            yield return Click(mouse, yes);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+            var cell = game.ScreenOfCell(10, 6);
+            yield return Click(mouse, cell);
+            yield return Click(mouse, game.Hud.ScreenCenterOf(Part.Iron));
+            yield return Ticks(flow, 3);
+            Assert.That((flow.Machine.At(10, 6), flow.Selected), Is.EqualTo((Part.Empty, Part.Wood)), "始めた直後の連打は盤に届かない");
+            yield return Quiet(flow);
+            yield return Click(mouse, cell);
+            yield return WaitFor(() => flow.Machine.At(10, 6) == Part.Wood);
+            Assert.That((flow.Machine.At(10, 6), store.Content), Is.EqualTo((Part.Wood, content)));
         }
 
         /// <summary>
@@ -307,71 +304,64 @@ namespace Game.Unity.Tests
             [Values(Texts.Continue, Texts.NewRun, Texts.PlayAgain, Texts.Resume)] string item, [Values(true, false)] bool sameFrame)
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore
             {
-                yield return Load();
-                var game = Object.FindAnyObjectByType<ContraptionGame>();
-                var store = new MemorySaveStore
-                {
-                    Content = item == Texts.NewRun ? null : item == Texts.PlayAgain ? Save(true, true, false) : Save(true, false, false),
-                };
-                game.ReinitializeForCaptureOrTests(store);
-                var flow = game.Flow;
-                if (item == Texts.PlayAgain) { yield return WriteResult(game); }
-                yield return Live(game);
-                if (item == Texts.Resume)
-                {
-                    yield return keyboard.Tap(Key.Enter);
-                    yield return WaitFor(() => flow.Screen != FlowScreen.Title);
-                }
+                Content = item == Texts.NewRun ? null : item == Texts.PlayAgain ? Save(true, true, false) : Save(true, false, false),
+            };
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            if (item == Texts.PlayAgain) { yield return WriteResult(game); }
+            yield return Live(game);
+            if (item == Texts.Resume)
+            {
+                yield return keyboard.Tap(Key.Enter);
+                yield return WaitFor(() => flow.Screen != FlowScreen.Title);
+            }
 
-                if (item == Texts.Resume)
-                {
-                    yield return keyboard.Tap(Key.Escape);
-                    yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
-                }
+            if (item == Texts.Resume)
+            {
+                yield return keyboard.Tap(Key.Escape);
+                yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            }
 
-                yield return Quiet(flow);
-                var index = Array.IndexOf(flow.CurrentItems, item);
-                var point = game.Hud.ScreenCenterOfItem(index);
-                Assert.That(game.Hud.MenuItemAt(point), Is.EqualTo(index));
-                if (sameFrame)
+            yield return Quiet(flow);
+            var index = Array.IndexOf(flow.CurrentItems, item);
+            var point = game.Hud.ScreenCenterOfItem(index);
+            Assert.That(game.Hud.MenuItemAt(point), Is.EqualTo(index));
+            if (sameFrame)
+            {
+                devices.Left(mouse, point, false);
+                for (var i = 0; i < 2; i++)
                 {
-                    InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
-                    for (var i = 0; i < 2; i++)
-                    {
-                        InputSystem.QueueStateEvent(mouse, new MouseState { position = point }.WithButton(MouseButton.Left));
-                        InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
-                    }
+                    devices.Click(mouse, point);
                 }
-                else
-                {
-                    yield return Click(mouse, point);
-                }
-
-                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
-                var before = flow.Machine.ToBytes();
-                Assert.That(game.CellAt(point, out var x, out var y), Is.True, "項目の位置は盤の中");
-                TestContext.WriteLine($"{item}：画面 {Screen.width}x{Screen.height} の {point} はマス ({x}, {y})、今は {flow.Machine.At(x, y)}");
-                Assert.That((flow.Machine.At(x, y), game.Hud.PartAt(point)), Is.EqualTo((Part.Empty, Part.Empty)));
-                if (!sameFrame)
-                {
-                    yield return Ticks(flow, 6);
-                    yield return Click(mouse, point);
-                }
-
-                yield return Ticks(flow, 3);
-                Assert.That(flow.Machine.ToBytes(), Is.EqualTo(before), "ダブルクリックで置かない");
-                yield return Quiet(flow);
+            }
+            else
+            {
                 yield return Click(mouse, point);
-                yield return WaitFor(() => flow.Machine.At(x, y) == Part.Wood);
-                Assert.That(flow.Machine.At(x, y), Is.EqualTo(Part.Wood), "間を空ければ置ける");
             }
-            finally
+
+            yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+            var before = flow.Machine.ToBytes();
+            Assert.That(game.CellAt(point, out var x, out var y), Is.True, "項目の位置は盤の中");
+            TestContext.WriteLine($"{item}：画面 {Screen.width}x{Screen.height} の {point} はマス ({x}, {y})、今は {flow.Machine.At(x, y)}");
+            Assert.That((flow.Machine.At(x, y), game.Hud.PartAt(point)), Is.EqualTo((Part.Empty, Part.Empty)));
+            if (!sameFrame)
             {
-                InputSystem.RemoveDevice(mouse);
+                yield return Ticks(flow, 6);
+                yield return Click(mouse, point);
             }
+
+            yield return Ticks(flow, 3);
+            Assert.That(flow.Machine.ToBytes(), Is.EqualTo(before), "ダブルクリックで置かない");
+            yield return Quiet(flow);
+            yield return Click(mouse, point);
+            yield return WaitFor(() => flow.Machine.At(x, y) == Part.Wood);
+            Assert.That(flow.Machine.At(x, y), Is.EqualTo(Part.Wood), "間を空ければ置ける");
         }
 
         /// <summary>「保存しました。」は、編集の画面へ戻っても出ているが、部品を置く・消すと消える。</summary>
@@ -403,43 +393,37 @@ namespace Game.Unity.Tests
         public IEnumerator EditingInputDoesNothingBehindTheQuestion()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Broken });
+            yield return Live(game);
+            var flow = game.Flow;
+            yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
+            yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.Escape);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
+            yield return null;
+            yield return null;
+            yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
+            yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
+            yield return Quiet(flow);
+            var (bytes, selected) = (flow.Machine.ToBytes(), flow.Selected);
+            foreach (var cell in new[] { game.ScreenOfCell(0, 0), game.ScreenOfCell(Machine.Width - 1, Machine.Height - 1) })
             {
-                yield return Load();
-                var game = Object.FindAnyObjectByType<ContraptionGame>();
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Broken });
-                yield return Live(game);
-                var flow = game.Flow;
-                yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
-                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
-                yield return Quiet(flow);
-                yield return keyboard.Tap(Key.Escape);
-                yield return WaitFor(() => flow.Screen == FlowScreen.Paused);
-                yield return null;
-                yield return null;
-                yield return Click(mouse, game.Hud.ScreenCenterOfItem(1));
-                yield return WaitFor(() => flow.Screen == FlowScreen.Confirm);
-                yield return Quiet(flow);
-                var (bytes, selected) = (flow.Machine.ToBytes(), flow.Selected);
-                foreach (var cell in new[] { game.ScreenOfCell(0, 0), game.ScreenOfCell(Machine.Width - 1, Machine.Height - 1) })
-                {
-                    Assert.That(game.Hud.MenuItemAt(cell), Is.EqualTo(-1), "項目の外");
-                    yield return Click(mouse, cell);
-                    yield return Click(mouse, cell, MouseButton.Right);
-                }
+                Assert.That(game.Hud.MenuItemAt(cell), Is.EqualTo(-1), "項目の外");
+                yield return Click(mouse, cell);
+                yield return Click(mouse, cell, MouseButton.Right);
+            }
 
-                InputSystem.QueueStateEvent(mouse, new MouseState { scroll = new Vector2(0, -1) });
-                yield return null;
-                foreach (var key in new[] { Key.Digit8, Key.Tab, Key.R }) { yield return keyboard.Tap(key); }
-                yield return Ticks(flow, 3);
-                Assert.That((flow.Screen, flow.Selected, flow.Challenge, flow.Simulation), Is.EqualTo((FlowScreen.Confirm, selected, 0, default(Simulation))));
-                Assert.That(flow.Machine.ToBytes(), Is.EqualTo(bytes));
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-            }
+            InputSystem.QueueStateEvent(mouse, new MouseState { scroll = new Vector2(0, -1) });
+            yield return null;
+            foreach (var key in new[] { Key.Digit8, Key.Tab, Key.R }) { yield return keyboard.Tap(key); }
+            yield return Ticks(flow, 3);
+            Assert.That((flow.Screen, flow.Selected, flow.Challenge, flow.Simulation), Is.EqualTo((FlowScreen.Confirm, selected, 0, default(Simulation))));
+            Assert.That(flow.Machine.ToBytes(), Is.EqualTo(bytes));
         }
 
         /// <summary>全課題を達成したセーブで「つづきから」を実際のキーとマウスで連打しても、「もう一度」は選ばれない。</summary>
@@ -447,40 +431,34 @@ namespace Game.Unity.Tests
         public IEnumerator MashingContinueOnAFinishedSaveStaysOnTheResult()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var content = Save(true, true, true);
+            var store = new MemorySaveStore { Content = content };
+            game.ReinitializeForCaptureOrTests(store);
+            yield return Live(game);
+            var flow = game.Flow;
+            for (var i = 0; i < 12; i++)
             {
-                yield return Load();
-                var game = Object.FindAnyObjectByType<ContraptionGame>();
-                var content = Save(true, true, true);
-                var store = new MemorySaveStore { Content = content };
-                game.ReinitializeForCaptureOrTests(store);
-                yield return Live(game);
-                var flow = game.Flow;
-                for (var i = 0; i < 12; i++)
-                {
-                    // 同じ Tick に続けて届くと、押した時の画面の版だけで捨てられる。人の連打のように Tick を空ける
-                    if (i % 3 == 2) { yield return Click(mouse, game.Hud.ScreenCenterOfItem(0)); }
-                    else { yield return keyboard.Tap(Key.Enter); }
-                    yield return Ticks(flow, 6);
-                }
+                // 同じ Tick に続けて届くと、押した時の画面の版だけで捨てられる。人の連打のように Tick を空ける
+                if (i % 3 == 2) { yield return Click(mouse, game.Hud.ScreenCenterOfItem(0)); }
+                else { yield return keyboard.Tap(Key.Enter); }
+                yield return Ticks(flow, 6);
+            }
 
-                Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Result, true, content)));
-                yield return Quiet(flow);
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => flow.Screen != FlowScreen.Result);
-                Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.NewRun), "続きから読んだだけの記録なので、失うと確かめる");
-                yield return Quiet(flow);
-                yield return keyboard.Tap(Key.DownArrow);
-                yield return WaitFor(() => flow.Cursor == 1);
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
-                Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Edit, false, content)));
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-            }
+            Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Result, true, content)));
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen != FlowScreen.Result);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.NewRun), "続きから読んだだけの記録なので、失うと確かめる");
+            yield return Quiet(flow);
+            yield return keyboard.Tap(Key.DownArrow);
+            yield return WaitFor(() => flow.Cursor == 1);
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => flow.Screen == FlowScreen.Edit);
+            Assert.That((flow.Screen, flow.AllCleared, store.Content), Is.EqualTo((FlowScreen.Edit, false, content)));
         }
 
         /// <summary>保存できていない達成は、達成の演出・次の編集・一時停止で名前を示し、達成の案内も隠さない。保存できたら全て消える。</summary>
@@ -672,13 +650,14 @@ namespace Game.Unity.Tests
             yield return Settle(game);
         }
 
-        private static IEnumerator Click(Mouse mouse, Vector2 position, MouseButton button = MouseButton.Left)
+        private IEnumerator Click(Mouse mouse, Vector2 position, MouseButton button = MouseButton.Left)
         {
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            _devices.Left(mouse, position, false);
             yield return null;
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position }.WithButton(button));
+            if (button == MouseButton.Left) { _devices.Left(mouse, position, true); }
+            else { InputSystem.QueueStateEvent(mouse, new MouseState { position = position }.WithButton(button)); }
             yield return null;
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+            _devices.Left(mouse, position, false);
             yield return null;
         }
 
@@ -767,28 +746,19 @@ namespace Game.Unity.Tests
             game.OnApplicationFocus(true);
             yield return Settle(game);
             yield return null;
-            var direction = InputSystem.AddDevice<Keyboard>();
-            var answer = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                var at = path == "focus" ? old : path == "before" ? before : InputState.currentTime;
-                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), at);
-                InputSystem.QueueStateEvent(direction, new KeyboardState(), at);
-                yield return Quiet(flow);
-                var decision = path == "decision" ? old : InputState.currentTime;
-                InputSystem.QueueStateEvent(answer, new KeyboardState(Key.Enter), decision);
-                InputSystem.QueueStateEvent(answer, new KeyboardState(), decision);
-                yield return Quiet(flow);
-                Assert.That(flow.Screen, Is.EqualTo(path == "valid" ? FlowScreen.Edit :
-                    path == "decision" ? FlowScreen.Confirm : FlowScreen.Title));
-                Assert.That(store.Writes, Is.Zero);
-                Assert.That(store.Content, Is.EqualTo(original));
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(direction);
-                InputSystem.RemoveDevice(answer);
-            }
+            using var devices = _devices = new EventDevices();
+            var direction = devices.AddKeyboard();
+            var answer = devices.AddKeyboard();
+            var at = path == "focus" ? old : path == "before" ? before : InputState.currentTime;
+            devices.Stroke(direction, at, Key.DownArrow);
+            yield return Quiet(flow);
+            var decision = path == "decision" ? old : InputState.currentTime;
+            devices.Stroke(answer, decision, Key.Enter);
+            yield return Quiet(flow);
+            Assert.That(flow.Screen, Is.EqualTo(path == "valid" ? FlowScreen.Edit :
+                path == "decision" ? FlowScreen.Confirm : FlowScreen.Title));
+            Assert.That(store.Writes, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(original));
         }
 
         [UnityTest]
@@ -808,34 +778,29 @@ namespace Game.Unity.Tests
             yield return Live(game);
             yield return Quiet(flow);
 
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            game.OnApplicationFocus(false);
+            var old = InputState.currentTime;
+            yield return null;
+            game.OnApplicationFocus(true);
+            yield return Settle(game);
+            yield return null;
+            if (path == "duplicate") { game.OnApplicationFocus(true); }
+            var point = game.Hud.ScreenCenterOfItem(1);
+            var at = path == "focus" ? old : path == "late" ? before : InputState.currentTime;
+            devices.Click(mouse, point, at);
+            yield return Quiet(flow);
+            if (path is "late" or "focus")
             {
-                game.OnApplicationFocus(false);
-                var old = InputState.currentTime;
-                yield return null;
-                game.OnApplicationFocus(true);
-                yield return Settle(game);
-                yield return null;
-                if (path == "duplicate") { game.OnApplicationFocus(true); }
-                var point = game.Hud.ScreenCenterOfItem(1);
-                var at = path == "focus" ? old : path == "late" ? before : InputState.currentTime;
-                var state = new MouseState { position = point };
-                InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left), at);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = point }, at);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+                yield return Click(mouse, point);
                 yield return Quiet(flow);
-                if (path is "late" or "focus")
-                {
-                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
-                    yield return Click(mouse, point);
-                    yield return Quiet(flow);
-                }
-
-                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Edit));
-                Assert.That(store.Content, Is.EqualTo(original));
-                Assert.That(store.Writes, Is.Zero);
             }
-            finally { InputSystem.RemoveDevice(mouse); }
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Edit));
+            Assert.That(store.Content, Is.EqualTo(original));
+            Assert.That(store.Writes, Is.Zero);
         }
 
         [UnityTest]
@@ -856,19 +821,67 @@ namespace Game.Unity.Tests
             yield return Settle(game);
             game.Manual = false;
             yield return Quiet(flow);
-            var direction = InputSystem.AddDevice<Keyboard>();
-            try
-            {
-                InputSystem.QueueStateEvent(direction, new KeyboardState(Key.DownArrow), at);
-                InputSystem.QueueStateEvent(direction, new KeyboardState(), at);
-                yield return Quiet(flow);
-                Assert.That(flow.Cursor, Is.Zero);
-                Assert.That(store.Writes, Is.Zero);
-                yield return keys.Tap(Key.DownArrow);
-                yield return Quiet(flow);
-                Assert.That(flow.Cursor, Is.EqualTo(1));
-            }
-            finally { InputSystem.RemoveDevice(direction); }
+            using var devices = _devices = new EventDevices();
+            var direction = devices.AddKeyboard();
+            devices.Stroke(direction, at, Key.DownArrow);
+            yield return Quiet(flow);
+            Assert.That(flow.Cursor, Is.Zero);
+            Assert.That(store.Writes, Is.Zero);
+            yield return keys.Tap(Key.DownArrow);
+            yield return Quiet(flow);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator DeliveryControlMouse()
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(true, false, false) };
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            flow.MenuClick(flow.TimeOf(flow.Tick) + 0.001, 1);
+            flow.StepOneTick();
+            yield return Settle(game);
+            yield return Live(game);
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            var at = InputState.currentTime;
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(at, Is.LessThan(flow.TimeOf(ContraptionFlow.GuardTicks - 1)));
+            var original = store.Content;
+            var yes = game.Hud.ScreenCenterOfItem(1);
+            var no = game.Hud.ScreenCenterOfItem(0);
+            Assert.That((game.Hud.MenuItemAt(yes), game.Hud.MenuItemAt(no)), Is.EqualTo((1, 0)));
+            yield return Quiet(flow);
+            devices.Left(mouse, yes, true, at);
+            yield return null;
+            Assert.That(mouse.leftButton.isPressed, Is.True);
+            devices.Left(mouse, no, false);
+            yield return Quiet(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That((store.Content, store.Writes), Is.EqualTo((original, 0)));
+
+            // 解放位置は「やめる」。判断に使うのは押下イベントの位置。
+            devices.Left(mouse, yes, true);
+            yield return null;
+            devices.Left(mouse, no, true);
+            devices.Left(mouse, no, false);
+            yield return Ticks(flow, 3);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Edit));
+            Assert.That(mouse.position.ReadValue(), Is.EqualTo(no));
+            Assert.That(mouse.leftButton.isPressed, Is.False);
+            var cell = game.ScreenOfCell(10, 6);
+            var early = InputState.currentTime;
+            Assert.That(flow.Machine.At(10, 6), Is.EqualTo(Part.Empty));
+            yield return Quiet(flow);
+            devices.Click(mouse, cell, early);
+            yield return Ticks(flow, 3);
+            Assert.That(flow.Machine.At(10, 6), Is.EqualTo(Part.Empty));
+            devices.Click(mouse, cell);
+            yield return Ticks(flow, 3);
+            Assert.That(flow.Machine.At(10, 6), Is.EqualTo(Part.Wood));
         }
     }
 }

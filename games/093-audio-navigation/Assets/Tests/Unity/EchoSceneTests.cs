@@ -16,12 +16,18 @@ namespace Game.Unity.Tests
     /// <summary>実シーンでの通し：操縦役・実入力・保存往復。</summary>
     public sealed class EchoSceneTests
     {
+        private EventDevices _devices;
+
         /// <summary>エディタの画面で流しても本物のセーブを読まないよう、シーンより先に保存先を決める。</summary>
         [SetUp]
         public void SetUp() => EchoGame.SetStoreForTests(new MemorySaveStore());
 
         [TearDown]
-        public void TearDown() => EchoGame.SetStoreForTests(null);
+        public void TearDown()
+        {
+            _devices?.Dispose();
+            EchoGame.SetStoreForTests(null);
+        }
 
         [UnityTest]
         public IEnumerator PilotSolvesAllStagesInTheRealScene()
@@ -91,41 +97,35 @@ namespace Game.Unity.Tests
         public IEnumerator WalksAfterTurningWithTheMouse()
         {
             using var keyboard = new TestKeyboard();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            try
-            {
-                yield return Load();
-                var game = Find(manual: false);
-                game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
-                game.Manual = false;
-                game.OnApplicationFocus(true);
-                yield return null;
-                yield return null;
-                yield return keyboard.Tap(Key.Enter);
-                yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
-                var run = game.Flow.Run!;
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            yield return Load();
+            var game = Find(manual: false);
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore(), game.Settings.FirstSeed);
+            game.Manual = false;
+            game.OnApplicationFocus(true);
+            yield return null;
+            yield return null;
+            yield return keyboard.Tap(Key.Enter);
+            yield return WaitFor(() => game.Flow.Screen == FlowScreen.Play);
+            var run = game.Flow.Run!;
 
-                // 軸に沿わない向き（約 10 度）まで回す。
-                InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(57, 0) });
-                yield return WaitFor(() => run.Yaw != 0);
-                InputSystem.QueueStateEvent(mouse, new MouseState());
-                yield return null;
-                Assert.That(run.Yaw % (65536 / 4), Is.Not.Zero, "軸からずれた向き");
+            // 軸に沿わない向き（約 10 度）まで回す。
+            InputSystem.QueueStateEvent(mouse, new MouseState { delta = new Vector2(57, 0) });
+            yield return WaitFor(() => run.Yaw != 0);
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            yield return null;
+            Assert.That(run.Yaw % (65536 / 4), Is.Not.Zero, "軸からずれた向き");
 
-                foreach (var key in new[] { Key.W, Key.S, Key.A, Key.D })
-                {
-                    var x = run.PlayerX;
-                    var z = run.PlayerZ;
-                    keyboard.Hold(key);
-                    yield return WaitFor(() => run.PlayerX != x || run.PlayerZ != z);
-                    keyboard.Hold();
-                    yield return null;
-                    Assert.That(run.PlayerX != x || run.PlayerZ != z, Is.True, $"{key} で動く");
-                }
-            }
-            finally
+            foreach (var key in new[] { Key.W, Key.S, Key.A, Key.D })
             {
-                InputSystem.RemoveDevice(mouse);
+                var x = run.PlayerX;
+                var z = run.PlayerZ;
+                keyboard.Hold(key);
+                yield return WaitFor(() => run.PlayerX != x || run.PlayerZ != z);
+                keyboard.Hold();
+                yield return null;
+                Assert.That(run.PlayerX != x || run.PlayerZ != z, Is.True, $"{key} で動く");
             }
         }
 

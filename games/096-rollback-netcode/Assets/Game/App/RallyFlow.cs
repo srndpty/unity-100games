@@ -71,6 +71,7 @@ namespace Game.App
         private long _tick;
         private int _screenVersion;
         private double _confirmSince = double.MinValue;
+        private double _answerSince = double.MinValue;
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
@@ -173,6 +174,7 @@ namespace Game.App
             _tick = 0;
             // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
             _confirmSince = InConfirm ? now : double.MinValue;
+            _answerSince = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -182,6 +184,7 @@ namespace Game.App
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = time,
                 Kind = InputKind.Key,
                 Key = key,
                 Down = down,
@@ -193,11 +196,16 @@ namespace Game.App
         }
 
         /// <summary>メニューの項目のクリック。<paramref name="menuVersion"/> は、その項目を描いた時の <see cref="MenuVersion"/>。</summary>
-        public void MenuClick(double time, int menuVersion, int index)
+        public void MenuClick(double time, int menuVersion, int index) =>
+            MenuClick(time, menuVersion, index, time);
+
+        // 成立時刻で並べ、押下時刻は確認への回答資格だけに使う。
+        public void MenuClick(double time, int menuVersion, int index, double pressedAt)
         {
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = pressedAt,
                 Kind = InputKind.MenuClick,
                 X = index,
                 Version = menuVersion,
@@ -381,6 +389,8 @@ namespace Game.App
                 }
             }
 
+            // 開いた Tick も数え、省略した Tick は数えない。連打で延びた場合も実行末を使う。
+            if (InConfirm && _guardTicks == 1) { _answerSince = tickEnd; }
             _guardTicks = Math.Max(0, _guardTicks - 1);
             _tick++;
         }
@@ -803,8 +813,13 @@ namespace Game.App
         });
 
         // 確認を開いた Tick 末を含める。同時刻でも、登録済みの押下は版で区別する。
-        private bool CurrentPress(Input input) =>
-            input.Version == _screenVersion && (!InConfirm || input.Time >= _confirmSince);
+        private bool CurrentPress(Input input)
+        {
+            if (input.Version != _screenVersion) { return false; }
+            if (!InConfirm) { return true; }
+            var answer = input.Kind == InputKind.MenuClick || input.Key == FlowKey.Confirm;
+            return input.PressedAt >= _confirmSince && (!answer || input.PressedAt >= _answerSince);
+        }
 
         private void Apply(Input input)
         {
@@ -1034,6 +1049,7 @@ namespace Game.App
         private struct Input
         {
             public double Time;
+            public double PressedAt;
             public InputKind Kind;
             public FlowKey Key;
             public bool Down;
