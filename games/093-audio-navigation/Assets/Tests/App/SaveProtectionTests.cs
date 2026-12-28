@@ -890,5 +890,127 @@ namespace Game.App.Tests
             Tap(flow, FlowKey.Back);
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
         }
+
+        [Test]
+        public void AnswerCompletionOrder([Values("same", "several", "split", "beforeEsc", "afterEsc",
+            "equalDown", "equalEscFirst", "equalClickFirst", "direction", "reopen")] string path)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            Pick(flow, Texts.NewRun);
+            Wait(flow);
+            var version = flow.ScreenVersion;
+            var t = flow.TimeOf(flow.Tick);
+            var down = t + .001;
+            var up = path == "several" ? t + .053 : t + .004;
+            var esc = path switch
+            {
+                "equalDown" => down,
+                "equalEscFirst" or "equalClickFirst" => up,
+                "several" => t + .024,
+                "beforeEsc" => t + .006,
+                "afterEsc" => t,
+                _ => t + .002,
+            };
+            void Answer() => flow.MenuClick(up, version, 1, down);
+            if (path == "equalClickFirst") { Answer(); }
+            var key = path == "direction" ? FlowKey.Down : FlowKey.Back;
+            flow.Key(esc, key, true);
+            flow.Key(esc, key, false);
+            if (path is "split" or "reopen") { Wait(flow); }
+            if (path == "reopen") { Pick(flow, Texts.NewRun); Wait(flow); }
+            if (path != "equalClickFirst") { Answer(); }
+            flow.Advance(flow.TimeOf(flow.Tick + 5) + .0001);
+            var screen = flow.Screen;
+            Assert.That(store.WriteCalls, Is.Zero);
+            Wait(flow);
+            // 誤承認でも直後には書かない。最初の自動保存と再読込まで追う。
+            if (screen == FlowScreen.Play) { SolveStage(flow); }
+            var accepted = path is "beforeEsc" or "equalClickFirst" or "direction";
+            Assert.That(store.WriteCalls, Is.EqualTo(accepted ? 1 : 0));
+            Assert.That(store.DeleteCalls, Is.Zero);
+            Assert.That(store.Content == _a, Is.EqualTo(!accepted));
+            Assert.That(screen, Is.EqualTo(accepted ? FlowScreen.Play :
+                path == "reopen" ? FlowScreen.Confirm : FlowScreen.Title));
+            Assert.That(NewFlow(store).HasSave, Is.True);
+        }
+
+        [Test]
+        public void AnswerPressDeadline([Values(false, true)] bool extend,
+            [Values(-1, 0, 1)] int offset, [Values(false, true)] bool finishAtDeadline)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            Pick(flow, Texts.NewRun);
+            if (extend)
+            {
+                Wait(flow, 16);
+                flow.MenuClick(flow.TimeOf(flow.Tick), flow.ScreenVersion, 1);
+                flow.StepOneTick();
+            }
+
+            Wait(flow, 28);
+            var deadline = flow.TimeOf(flow.Tick + 1);
+            var down = deadline + (offset * .0001);
+            var up = finishAtDeadline ? Math.Max(deadline, down) : deadline + .002;
+            flow.MenuClick(up, flow.ScreenVersion, 1, down);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            flow.StepOneTick();
+            if (offset < 0)
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+                var now = flow.TimeOf(flow.Tick);
+                flow.MenuClick(now, flow.ScreenVersion, 1, now);
+                flow.StepOneTick();
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(store.WriteCalls, Is.Zero);
+        }
+
+        [Test]
+        public void AnswerIsNotAppliedBeforeRelease()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Pick(flow, Texts.NewRun);
+            Wait(flow);
+            var down = flow.TimeOf(flow.Tick);
+            flow.MenuClick(flow.TimeOf(flow.Tick + 2) + .001, flow.ScreenVersion, 1, down);
+            Wait(flow, 2);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+        }
+
+        [Test]
+        public void AnswerKeepsOldRelease()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            Wait(flow);
+            var t = flow.TimeOf(flow.Tick);
+            flow.Key(t, FlowKey.Down, true);
+            flow.MenuClick(t + .001, flow.ScreenVersion, 1);
+            flow.Key(t + .002, FlowKey.Down, false);
+            Wait(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, true);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnswerRequiresCurrentVersion()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            var old = flow.ScreenVersion;
+            Pick(flow, Texts.NewRun);
+            Wait(flow);
+            var at = flow.TimeOf(flow.Tick);
+            flow.MenuClick(at, old, 1, at);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+        }
     }
 }

@@ -269,6 +269,7 @@ namespace Game.App
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = time,
                 Kind = InputKind.Key,
                 Key = key,
                 Down = down,
@@ -285,6 +286,7 @@ namespace Game.App
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = time,
                 Kind = isMove ? InputKind.PointerMove : InputKind.PointerButton,
                 X = x,
                 Y = y,
@@ -301,6 +303,7 @@ namespace Game.App
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = time,
                 Kind = InputKind.Wheel,
                 X = delta,
                 Version = _screenVersion,
@@ -310,11 +313,17 @@ namespace Game.App
         }
 
         /// <summary>項目のクリック。押した時に描かれていた画面の版を渡す。当てる時に変わっていたら捨てる。</summary>
-        public void MenuClick(double time, int screenVersion, int index)
+        public void MenuClick(double time, int screenVersion, int index) =>
+            MenuClick(time, screenVersion, index, time);
+
+        /// <summary>同じ時計の押下秒で受付資格を、成立秒で処理順と適用 Tick を決める。</summary>
+        public void MenuClick(double completedAt, int screenVersion, int index, double pressedAt)
         {
+            if (!double.IsFinite(completedAt) || !double.IsFinite(pressedAt) || pressedAt > completedAt) { return; }
             _queue.Add(new Input
             {
-                Time = time,
+                Time = completedAt,
+                PressedAt = pressedAt,
                 Kind = InputKind.MenuClick,
                 X = index,
                 Version = screenVersion,
@@ -481,9 +490,9 @@ namespace Game.App
         {
             if (input.Down || input.Kind is not (InputKind.Key or InputKind.PointerButton))
             {
-                if (input.Time < _confirmationBoundary) { return; }
+                if (input.PressedAt < _confirmationBoundary) { return; }
                 if (Screen == FlowScreen.Confirm && input.Version != _screenVersion) { return; }
-                if (input.Time < _answerSince &&
+                if (input.PressedAt < _answerSince &&
                     (input.Kind is InputKind.MenuClick or InputKind.PointerButton ||
                      (input.Kind == InputKind.Key && input.Key is FlowKey.Confirm or FlowKey.Back)))
                 {
@@ -558,7 +567,7 @@ namespace Game.App
                 switch (input.Kind)
                 {
                     case InputKind.Key when input.Down:
-                        if (Screen == FlowScreen.Confirm || input.Time < _confirmationBoundary) { break; }
+                        if (Screen == FlowScreen.Confirm || input.PressedAt < _confirmationBoundary) { break; }
                         var bit = 1u << (input.Source & 31);
                         _heldSources |= bit;
                         _staleSources |= bit;
@@ -1382,6 +1391,7 @@ namespace Game.App
         private struct Input
         {
             public double Time;
+            public double PressedAt;
             public InputKind Kind;
             public FlowKey Key;
             public bool Down;
