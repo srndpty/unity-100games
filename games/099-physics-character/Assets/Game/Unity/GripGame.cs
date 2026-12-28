@@ -883,8 +883,9 @@ namespace Game.Unity
                 if (AcceptInput)
                 {
                     // 確認は解放時に成立するが、待ち時間の判定には押下時刻を渡す。
-                    var time = _flow.Screen == FlowScreen.RemakeConfirm ? _pressedAt : InputState.currentTime;
-                    _flow.MenuClick(time, version, index);
+                    var now = InputState.currentTime;
+                    _flow.MenuClick(now, version, index,
+                        _flow.Screen == FlowScreen.RemakeConfirm ? _pressedAt : now);
                 }
             }, ConnectAnswer);
             Render();
