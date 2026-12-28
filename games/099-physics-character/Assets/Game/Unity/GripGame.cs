@@ -53,7 +53,7 @@ namespace Game.Unity
         private int _mouseFrame;
         private Button _pressed;
         private double _pressedAt;
-        private readonly Dictionary<UnityEngine.InputSystem.Controls.KeyControl, double> _answerTimes = new();
+        private readonly Dictionary<UnityEngine.InputSystem.Controls.KeyControl, double> _menuDown = new();
         private float _yaw = 90f;
         private float _pitch;
         private readonly FixedJoint[] _joints = new FixedJoint[2];
@@ -140,6 +140,7 @@ namespace Game.Unity
             RestorePhysicsClock();
             ReleaseJoint(Hand.Left);
             ReleaseJoint(Hand.Right);
+            _menuDown.Clear();
             _flow = new GripFlow(settings.Rules, settings.Flow, store);
             _drawnMenu = -1;
             _flow.Start(0);
@@ -240,7 +241,7 @@ namespace Game.Unity
 
             if (_focused == value) { return; }
             _pressed = null;
-            _answerTimes.Clear();
+            _menuDown.Clear();
             if (value && _flow?.Screen == FlowScreen.RemakeConfirm)
             {
                 _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
@@ -277,6 +278,7 @@ namespace Game.Unity
             Physics.IgnoreCollision(_bodyCollider, rightCollider);
             Physics.IgnoreCollision(leftCollider, rightCollider);
             FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
+            _menuDown.Clear();
             _flow = new GripFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
@@ -288,6 +290,8 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                if (_flow?.Screen == FlowScreen.RemakeConfirm) { _confirmDrawnAt = InputState.currentTime; }
+                InputSystem.onDeviceChange += DeviceChanged;
                 InputSystem.onEvent += ReadInputEvent;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             }
@@ -296,8 +300,21 @@ namespace Game.Unity
         private void OnDisable()
         {
             InputSystem.onEvent -= ReadInputEvent;
+            InputSystem.onDeviceChange -= DeviceChanged;
+            if (_flow?.Screen == FlowScreen.RemakeConfirm)
+            {
+                _flow.FocusLost(InputState.currentTime);
+            }
+            else if (_menuDown.Count != 0)
+            {
+                foreach (var device in InputSystem.devices)
+                {
+                    if (device is Keyboard keyboard) { ReadMenuKeys(keyboard, InputState.currentTime, reset: true); }
+                }
+            }
+
             _pendingDowns = 0;
-            _answerTimes.Clear();
+            _menuDown.Clear();
             _pressed = null;
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
             RestorePhysicsClock();
@@ -475,22 +492,24 @@ namespace Game.Unity
                 ObservePress(inputEvent.time);
             }
 
-            // 通常の操作は従来のポーリングのまま。確認中のメニューキーだけ押下の発生秒を補う。
-            if (!AcceptInput || _flow.Screen != FlowScreen.RemakeConfirm || device is not Keyboard keyboard) { return; }
-            ObserveKey(keyboard.upArrowKey, inputEvent);
-            ObserveKey(keyboard.wKey, inputEvent);
-            ObserveKey(keyboard.downArrowKey, inputEvent);
-            ObserveKey(keyboard.sKey, inputEvent);
-            ObserveKey(keyboard.enterKey, inputEvent);
-            ObserveKey(keyboard.escapeKey, inputEvent);
+            if (!AcceptInput || device is not Keyboard keyboard || !keyboard.added || !keyboard.enabled ||
+                inputEvent.handled || (!inputEvent.IsA<StateEvent>() && !inputEvent.IsA<DeltaStateEvent>()) ||
+                !double.IsFinite(inputEvent.time)) { return; }
+
+            // 確認中は current に依存せず、画面を出た後も元の端末の解放を拾う。
+            if (_flow.Screen == FlowScreen.RemakeConfirm || _menuDown.Count != 0)
+            {
+                ReadMenuKeys(keyboard, inputEvent.time, inputEvent);
+            }
         }
 
-        private void ObserveKey(UnityEngine.InputSystem.Controls.KeyControl key, InputEventPtr inputEvent)
+        private void DeviceChanged(InputDevice device, InputDeviceChange change)
         {
-            if (key.ReadValueFromEvent(inputEvent, out var value) && value >= 0.5f && !key.isPressed)
+            if (device is Keyboard keyboard && _menuDown.Count != 0 &&
+                change is InputDeviceChange.Disconnected or InputDeviceChange.Removed or
+                    InputDeviceChange.Disabled or InputDeviceChange.SoftReset or InputDeviceChange.HardReset)
             {
-                _answerTimes[key] = _answerTimes.TryGetValue(key, out var first)
-                    ? Math.Min(first, inputEvent.time) : inputEvent.time;
+                ReadMenuKeys(keyboard, InputState.currentTime, reset: true);
             }
         }
 
@@ -504,13 +523,7 @@ namespace Game.Unity
             }
 
             var now = InputState.currentTime;
-            ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, now);
-            ReadKey(keyboard.wKey, FlowKey.Up, 1, now, menuOnly: true);
-            ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, now);
-            ReadKey(keyboard.sKey, FlowKey.Down, 3, now, menuOnly: true);
-            ReadKey(keyboard.enterKey, FlowKey.Confirm, 4, now);
-            ReadKey(keyboard.escapeKey, FlowKey.Back, 5, now);
-            _answerTimes.Clear();
+            if (_flow.Screen != FlowScreen.RemakeConfirm) { ReadMenuKeys(keyboard, now); }
 
             if (_flow.Screen != FlowScreen.Play || !_focused ||
                 Time.frameCount <= _ignoreUntilFrame)
@@ -537,22 +550,53 @@ namespace Game.Unity
             }
         }
 
-        private void ReadKey(
-            UnityEngine.InputSystem.Controls.KeyControl key, FlowKey flowKey,
-            int source, double now, bool menuOnly = false)
+        private void ReadMenuKeys(Keyboard keyboard, double now, InputEventPtr inputEvent = default, bool reset = false)
         {
-            if (key.wasPressedThisFrame && (!menuOnly || _flow.Screen != FlowScreen.Play))
+            ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, now, inputEvent, reset);
+            ReadKey(keyboard.wKey, FlowKey.Up, 1, now, inputEvent, reset, menuOnly: true);
+            ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, now, inputEvent, reset);
+            ReadKey(keyboard.sKey, FlowKey.Down, 3, now, inputEvent, reset, menuOnly: true);
+            ReadKey(keyboard.enterKey, FlowKey.Confirm, 4, now, inputEvent, reset);
+            ReadKey(keyboard.escapeKey, FlowKey.Back, 5, now, inputEvent, reset);
+        }
+
+        private void ReadKey(
+            UnityEngine.InputSystem.Controls.KeyControl key, FlowKey flowKey, int slot,
+            double now, InputEventPtr inputEvent, bool reset, bool menuOnly = false)
+        {
+            // 端末ごとに6つの割り当てを区別し、確認をまたぐときも同じ番号で離す。
+            var source = (key.device.deviceId << 3) | slot;
+            if (inputEvent.valid)
             {
-                if (_flow.Screen != FlowScreen.RemakeConfirm) { _flow.Key(now, flowKey, true, source); }
-                else if (_answerTimes.TryGetValue(key, out var time) && CanPress(time))
+                if (!key.ReadValueFromEvent(inputEvent, out var value)) { return; }
+                var down = value >= 0.5f;
+                if (down == key.isPressed) { return; }
+                if (down)
                 {
-                    _flow.Key(time, flowKey, true, source);
+                    if (_flow.Screen == FlowScreen.RemakeConfirm && CanPress(now) && _menuDown.TryAdd(key, now))
+                    {
+                        _flow.Key(now, flowKey, true, source);
+                    }
+
+                    return;
                 }
             }
-
-            if (key.wasReleasedThisFrame)
+            else if (!reset)
             {
-                _flow.Key(now, flowKey, false, source);
+                if (key.wasPressedThisFrame && (!menuOnly || _flow.Screen != FlowScreen.Play))
+                {
+                    _menuDown[key] = now;
+                    _flow.Key(now, flowKey, true, source);
+                }
+
+                if (!key.wasReleasedThisFrame || key.isPressed) { return; }
+            }
+
+            // 通常画面での押下の登録秒は、次の更新で届く物理解放の発生秒より遅いことがある。
+            // 同秒なら Flow は登録順なので、対応する押下の直前に解放が割り込まない。
+            if (_menuDown.Remove(key, out var pressedAt))
+            {
+                _flow.Key(Math.Max(now, pressedAt), flowKey, false, source);
             }
         }
 

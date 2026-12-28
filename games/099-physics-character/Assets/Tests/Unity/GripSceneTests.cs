@@ -1202,5 +1202,409 @@ namespace Game.Unity.Tests
                 _unsubscribe = null;
             }
         }
+
+        [UnityTest]
+        public IEnumerator AnswerEscDelivery(
+            [Values("mixed", "switch", "cold", "immediate", "around", "twice", "held", "disconnect", "old", "fresh")] string path,
+            [Values] bool click)
+        {
+            using var keys = new TestKeyboard();
+            _firstStore.Content = Broken;
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var old = InputState.currentTime;
+            yield return null;
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 32);
+            using var events = _devices = new EventDevices();
+            var keyboard = events.AddKeyboard();
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            var point = yes.worldBound.center;
+            var downs = 0;
+            var ups = 0;
+            var clicks = 0;
+            var presses = 0;
+            var releases = 0;
+            void Down(PointerDownEvent e) => downs++;
+            void Up(PointerUpEvent e) => ups++;
+            void Clicked() => clicks++;
+            void Observe(InputEventPtr e, InputDevice device)
+            {
+                if (device != keyboard || !keyboard.escapeKey.ReadValueFromEvent(e, out var value)) { return; }
+                if (value >= .5f) { presses++; }
+                else { releases++; }
+            }
+
+            _unsubscribe = () =>
+            {
+                InputSystem.onEvent -= Observe;
+                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+                yes.clicked -= Clicked;
+            };
+            try
+            {
+                yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+                yes.clicked += Clicked;
+                InputSystem.onEvent += Observe;
+                if (path is not ("cold" or "immediate")) { Assert.That(keyboard.escapeKey.wasPressedThisFrame, Is.False); }
+                PointerEvents.Down(yes, point);
+                if (path != "immediate") { yield return null; }
+                var now = InputState.currentTime;
+                if (path is "mixed" or "old") { events.Stroke(keyboard, old, Key.Escape); }
+                if (path == "twice") { events.Stroke(keyboard, now, Key.Escape); }
+                if (path is "held" or "disconnect") { events.Keys(keyboard, now, Key.Escape); }
+                else if (path != "old") { events.Stroke(keyboard, now, Key.Escape); }
+
+                var other = path is "switch" or "held" ? events.AddKeyboard() : null;
+                if (other != null) { events.Keys(other, now, Key.A); }
+                InputSystem.Update();
+                if (other != null) { Assert.That(Keyboard.current, Is.SameAs(other)); }
+                if (path == "disconnect") { InputSystem.RemoveDevice(keyboard); }
+                if (click) { PointerEvents.Up(yes, point); }
+                if (path == "around")
+                {
+                    events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+                    InputSystem.Update();
+                }
+
+                game.SendMessage("Update");
+                yield return Ticks(game, 3);
+                if (path == "held")
+                {
+                    events.Keys(keyboard, InputState.currentTime);
+                    yield return Ticks(game, 2);
+                }
+
+                Assert.That(downs, Is.EqualTo(1));
+                Assert.That(ups, Is.EqualTo(click ? 1 : 0));
+                Assert.That(clicks, Is.EqualTo(ups));
+                Assert.That(presses, Is.EqualTo(path is "mixed" or "twice" or "around" ? 2 : 1));
+                Assert.That(releases, Is.EqualTo(path == "disconnect" ? 0 : presses));
+                Assert.That(_firstStore.Writes, Is.EqualTo(path == "old" && click ? 1 : 0));
+                Assert.That(_firstStore.Content == Broken, Is.EqualTo(path != "old" || !click));
+                Assert.That(flow.HasUnsaved, Is.False);
+                Assert.That(flow.Screen, Is.EqualTo(path == "old" && !click
+                    ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+            }
+            finally
+            {
+                _unsubscribe();
+                _unsubscribe = null;
+                if (!click && yes.panel != null) { PointerEvents.Cancel(yes); }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AnswerKeyOrder(
+            [Values(Key.UpArrow, Key.W, Key.DownArrow, Key.S, Key.Enter)] Key key,
+            [Values("mixed", "switch", "cold")] string path)
+        {
+            using var keys = new TestKeyboard();
+            _firstStore.Content = Broken;
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var old = InputState.currentTime;
+            yield return null;
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 32);
+            using var events = _devices = new EventDevices();
+            var control = events.AddKeyboard();
+            Assert.That(control.enterKey.wasPressedThisFrame, Is.False);
+            Assert.That(control.downArrowKey.wasPressedThisFrame, Is.False);
+            events.Stroke(control, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 3);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var keyboard = events.AddKeyboard();
+            var now = InputState.currentTime;
+            if (path != "cold") { Assert.That(keyboard[key].wasPressedThisFrame, Is.False); }
+            if (path == "mixed") { events.Stroke(keyboard, old, key); }
+            events.Stroke(keyboard, now, key);
+            if (path == "switch") { events.Keys(control, now, Key.A); }
+            InputSystem.Update();
+            game.SendMessage("Update");
+            yield return Ticks(game, 3);
+            if (key != Key.Enter)
+            {
+                events.Stroke(control, InputState.currentTime, Key.Enter);
+                yield return Ticks(game, 3);
+            }
+
+            Assert.That(_firstStore.Writes, Is.EqualTo(key == Key.Enter ? 1 : 0));
+            Assert.That(_firstStore.Content == Broken, Is.EqualTo(key != Key.Enter));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+        }
+
+        [UnityTest]
+        public IEnumerator AnswerPhysicalKeys([Values("repeat", "second", "reconnect", "focus", "disable",
+            "transition", "duplicate", "release", "order", "old")] string path)
+        {
+            using var keys = new TestKeyboard();
+            _firstStore.Content = Broken;
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var old = InputState.currentTime;
+            yield return null;
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 32);
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            var now = InputState.currentTime;
+            if (path is "focus" or "disable")
+            {
+                events.Stroke(a, now, Key.DownArrow);
+                events.Stroke(a, now, Key.Enter);
+                InputSystem.Update();
+                if (path == "focus")
+                {
+                    game.OnApplicationFocus(false);
+                    game.OnApplicationFocus(true);
+                }
+                else
+                {
+                    game.enabled = false;
+                    game.enabled = true;
+                }
+
+                yield return Ticks(game, 4);
+                Assert.That(_firstStore.Writes, Is.Zero);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+                Assert.That(flow.Cursor, Is.Zero);
+            }
+            else if (path == "order")
+            {
+                events.Stroke(a, now, Key.Escape);
+                events.Stroke(b, now, Key.DownArrow);
+                events.Stroke(b, now, Key.Enter);
+                InputSystem.Update();
+                game.SendMessage("Update");
+                yield return Ticks(game, 3);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+                Assert.That(_firstStore.Writes, Is.Zero);
+                yield break;
+            }
+            else if (path == "old")
+            {
+                events.Stroke(a, old, Key.DownArrow);
+                events.Stroke(a, old, Key.Enter);
+                yield return Ticks(game, 3);
+                Assert.That(flow.Cursor, Is.Zero);
+                Assert.That(_firstStore.Writes, Is.Zero);
+            }
+            else
+            {
+                events.Keys(a, now, Key.DownArrow);
+                if (path == "duplicate") { events.Keys(a, now, Key.DownArrow); }
+                if (path == "repeat")
+                {
+                    events.Keys(a, now);
+                    events.Keys(a, now, Key.DownArrow);
+                }
+                if (path == "second") { events.Keys(b, now, Key.DownArrow); }
+                InputSystem.Update();
+                game.SendMessage("Update");
+                yield return Ticks(game, 3);
+                Assert.That(flow.Cursor, Is.EqualTo(path is "repeat" or "second" ? 0 : 1));
+                if (path == "transition")
+                {
+                    events.Stroke(b, InputState.currentTime, Key.Escape);
+                    yield return Ticks(game, 3);
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+                    events.Keys(a, InputState.currentTime);
+                    yield return Ticks(game, 3);
+                    Choose(flow, Texts.RemakeItem);
+                    game.Render();
+                    yield return Ticks(game, 32);
+                }
+                else
+                {
+                    if (path == "reconnect")
+                    {
+                        InputSystem.RemoveDevice(a);
+                        InputSystem.AddDevice(a);
+                    }
+                    else
+                    {
+                        events.Keys(a, InputState.currentTime);
+                        events.Keys(b, InputState.currentTime);
+                    }
+
+                    yield return Ticks(game, 3);
+                    if (flow.Cursor != 0)
+                    {
+                        events.Stroke(b, InputState.currentTime, Key.UpArrow);
+                        yield return Ticks(game, 3);
+                    }
+                }
+            }
+
+            Assert.That(flow.Cursor, Is.Zero);
+            events.Stroke(a, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 3);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            events.Stroke(a, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 3);
+            Assert.That(_firstStore.Writes, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator AnswerQueueKeepsEachEdgeOnce()
+        {
+            using var keys = new TestKeyboard();
+            _firstStore.Content = Broken;
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 32);
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            // 適用後は重複した押下が保持判定で隠れるため、Advance 直前の登録列も照合する。
+            var queue = (IList)flow.GetType().GetField("_queue",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(flow);
+            events.Stroke(a, InputState.currentTime - 5, Key.Escape);
+            InputSystem.Update();
+            Assert.That(queue.Count, Is.Zero);
+            var now = InputState.currentTime;
+            events.Keys(a, now, Key.DownArrow);
+            events.Keys(a, now, Key.DownArrow);
+            events.Keys(b, now, Key.DownArrow);
+            events.Keys(a, now);
+            events.Keys(b, now);
+            InputSystem.Update();
+            Assert.That(queue.Count, Is.EqualTo(4));
+            var type = queue[0].GetType();
+            var source = type.GetField("Source");
+            Assert.That(source.GetValue(queue[0]), Is.Not.EqualTo(source.GetValue(queue[1])));
+            for (var i = 0; i < queue.Count; i++)
+            {
+                Assert.That(type.GetField("Down").GetValue(queue[i]), Is.EqualTo(i < 2));
+                Assert.That(type.GetField("Time").GetValue(queue[i]), Is.EqualTo(now).Within(.00001));
+                Assert.That(source.GetValue(queue[i]), Is.EqualTo(source.GetValue(queue[i % 2])));
+            }
+
+            yield return Ticks(game, 3);
+            Assert.That(flow.Cursor, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator AnswerPendingRecovery()
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Find();
+            var store = new ProbeStore(Broken);
+            ShowUnsaved(game, store, false);
+            var flow = game.Flow;
+            Assert.That(flow.HasUnsaved, Is.True);
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 32);
+            var recovered = Record(3000, 7);
+            store.Content = recovered;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            var button = Item(game.Hud.Root, "つくりなおす");
+            var point = button.worldBound.center;
+            PointerEvents.Down(button, point);
+            events.Stroke(a, InputState.currentTime, Key.Escape);
+            events.Keys(b, InputState.currentTime, Key.A);
+            InputSystem.Update();
+            PointerEvents.Up(button, point);
+            yield return Ticks(game, 4);
+            Assert.That(flow.HasUnsaved, Is.True);
+            Assert.That(store.Content, Is.EqualTo(recovered));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(store.DeleteCalls, Is.Zero);
+            Choose(flow, Texts.RetryItem);
+            Assert.That(flow.HasUnsaved, Is.False);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+            Assert.That(flow.Clears, Is.EqualTo(8));
+            game.ReinitializeForCaptureOrTests(store);
+            Assert.That(game.Flow.Clears, Is.EqualTo(8));
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+            Assert.That(store.DeleteCalls, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator AnswerPolledRelease(
+            [Values(Key.DownArrow, Key.Escape)] Key key,
+            [Values("pending", "switch", "applied", "cross")] string path)
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = Find();
+            var store = new ProbeStore(Broken);
+            game.ReinitializeForCaptureOrTests(store);
+            game.Render();
+            yield return PlayForReal(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            var now = InputState.currentTime;
+            events.Keys(a, now - .010, key);
+            InputSystem.Update();
+            flow.Start(InputState.currentTime);
+            game.SendMessage("Update");
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var queue = (IList)flow.GetType().GetField("_queue", flags).GetValue(flow);
+            var held = flow.GetType().GetField("_held", flags).GetValue(flow);
+            int Held() => (int)held.GetType().GetProperty("Count").GetValue(held);
+            Assert.That(queue.Count, Is.EqualTo(1));
+            var down = queue[0];
+            Assert.That((double)down.GetType().GetField("Time").GetValue(down), Is.GreaterThan(now - .005));
+            if (path is "applied" or "cross")
+            {
+                flow.StepOneTick();
+                Assert.That(Held(), Is.EqualTo(1));
+                if (path == "cross") { Choose(flow, Texts.RemakeItem); }
+            }
+
+            events.Keys(a, now - .005);
+            if (path == "switch") { events.Keys(b, now, Key.A); }
+            InputSystem.Update();
+            if (path == "switch") { Assert.That(Keyboard.current, Is.SameAs(b)); }
+            var ordered = queue.Count == 1 || queue[0].Equals(down);
+            Assert.That(queue.Count, Is.EqualTo(path is "applied" or "cross" ? 1 : 2));
+            flow.StepOneTick();
+            var remaining = Held();
+            if (path != "cross") { Choose(flow, Texts.RemakeItem); }
+            game.Render();
+            yield return Ticks(game, 32);
+            events.Stroke(a, InputState.currentTime, key);
+            InputSystem.Update();
+            yield return Ticks(game, 3);
+            TestContext.WriteLine($"ordered={ordered}, held={remaining}, screen={flow.Screen}, cursor={flow.Cursor}");
+            if (key == Key.DownArrow)
+            {
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+                Press(flow, FlowKey.Back);
+            }
+
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(ordered, Is.True);
+            Assert.That(remaining, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(Broken));
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(store.DeleteCalls, Is.Zero);
+        }
     }
 }

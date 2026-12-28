@@ -1287,3 +1287,7 @@ Windows ビルドは 5 作とも終了コード 0。各ログに LicensingClient
 ## [B-5.6b-6b-3b](5.6b-6b-3b.md)
 
 098〜100 に各 App 40 件・PlayMode 7 件を追加。旧 API で各 App 5 件、実シーン 2 件の誤書込を再現。未保存時の取消、復旧後の再試行と合算、同秒、未来、非有限、遅配、旧版解放を検査。変異 35/35 検出。099・100 の複数 Esc と端末切替は Up の有無を分けて起点と比較。仮想 Mouse 単独の UI 配送は未確認。
+
+## [B-5.6b-6b-3c](5.6b-6b-3c.md)
+
+099・100 の AnswerEscDelivery、AnswerKeyOrder、AnswerPhysicalKeys、AnswerQueueKeepsEachEdgeOnce、AnswerPendingRecovery を各45件追加。先行44件は修正前に各31件失敗。PlayMode 各149件を2回、変異各12種類を検出。仮想 Mouse 単独では確認ボタンに未到達。詳細と引数別結果は上記参照。
