@@ -383,5 +383,191 @@ namespace Game.App.Tests
             Assert.That(flow.HasUnsaved, Is.False);
             Assert.That(SaveSteps.Shown(SaveSteps.NewFlow(store)), Is.EqualTo(pending));
         }
+
+        [Test]
+        public void AnswerCompletionOrder(
+            [Values("same", "several", "split", "beforeEsc", "afterEsc", "equalDown",
+                "equalEscFirst", "equalClickFirst", "direction", "reopen", "cancel", "yes")] string path)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var version = flow.MenuVersion;
+            var t = flow.TimeOf(flow.Tick);
+            var down = t + .001;
+            var up = path == "several" ? t + .053 : t + .004;
+            var esc = path switch
+            {
+                "equalDown" => down,
+                "equalEscFirst" or "equalClickFirst" => up,
+                "several" => t + .024,
+                "beforeEsc" => t + .006,
+                "afterEsc" => t,
+                _ => t + .002,
+            };
+            void Answer() => flow.MenuClick(up, version, 1, down);
+            if (path == "equalClickFirst") { Answer(); }
+            if (path != "yes")
+            {
+                var key = path == "direction" ? FlowKey.Down : FlowKey.Back;
+                flow.Key(esc, key, true, 22);
+                flow.Key(esc, key, false, 22);
+            }
+
+            if (path is "split" or "reopen") { SaveSteps.Rest(flow); }
+            if (path == "reopen")
+            {
+                SaveSteps.Choose(flow, SaveSteps.Remake);
+                SaveSteps.Rest(flow);
+            }
+
+            if (path is not ("equalClickFirst" or "cancel")) { Answer(); }
+            flow.Advance(flow.TimeOf(flow.Tick + 5) + .0001);
+            var accepted = path is "beforeEsc" or "equalClickFirst" or "direction" or "yes";
+            Assert.That(flow.Screen, Is.EqualTo(path == "reopen" ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+            Assert.That(store.WriteCalls, Is.EqualTo(accepted ? 1 : 0));
+            Assert.That(store.DeleteCalls, Is.Zero);
+            Assert.That(store.Content, Is.EqualTo(accepted ? SaveSteps.Saved(0, 0) : SaveSteps.Broken));
+            Assert.That(flow.HasUnsaved, Is.False);
+        }
+
+        [Test]
+        public void AnswerWithPendingRecord([Values] bool cancel, [Values] bool recovered)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Clear(flow, CrossingRoute.Bridge);
+            Assert.That(flow.HasUnsaved, Is.True);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var record = SaveSteps.Saved(7, SaveSteps.Plank);
+            if (recovered) { store.Memory.Content = record; }
+            var t = SaveSteps.Now(flow);
+            if (cancel)
+            {
+                flow.Key(t + .001, FlowKey.Back, true);
+                flow.Key(t + .001, FlowKey.Back, false);
+            }
+
+            flow.MenuClick(t + .002, flow.MenuVersion, 1, t);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(store.WriteCalls, Is.EqualTo(cancel ? 0 : 1));
+            Assert.That(store.DeleteCalls, Is.Zero);
+            Assert.That(flow.HasUnsaved, Is.EqualTo(cancel));
+            Assert.That(SaveSteps.Shown(flow), Is.EqualTo(!cancel && recovered ? (8, 2) : (1, 1)));
+            if (cancel)
+            {
+                Assert.That(store.Content, Is.EqualTo(recovered ? record : SaveSteps.Broken));
+                store.Memory.Content = record;
+                SaveSteps.Choose(flow, SaveSteps.Retry);
+            }
+
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+            Assert.That(flow.HasUnsaved, Is.False);
+            // 表示は解法の個数、保存値は解法の集合。
+            Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo(cancel || recovered
+                ? (8, SaveSteps.Both) : (1, SaveSteps.Bridge)));
+            var loaded = SaveSteps.NewFlow(store);
+            Assert.That(SaveSteps.Shown(loaded), Is.EqualTo(cancel || recovered ? (8, 2) : (1, 1)));
+        }
+
+        [Test]
+        public void AnswerPressDeadline([Values] bool extend, [Values(-1, 0, 1)] int offset,
+            [Values] bool immediate)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            if (extend)
+            {
+                for (var i = 0; i < 15; i++) { flow.StepOneTick(); }
+                flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
+                flow.StepOneTick();
+            }
+
+            for (var i = 0; i < 28; i++) { flow.StepOneTick(); }
+            var deadline = flow.TimeOf(flow.Tick + 1);
+            var down = deadline + (offset * .0001);
+            var up = immediate ? Math.Max(deadline, down) : deadline + .002;
+            flow.MenuClick(up, flow.MenuVersion, 1, down);
+            flow.StepOneTick();
+            Assert.That(store.WriteCalls, Is.Zero);
+            flow.StepOneTick();
+            if (offset < 0)
+            {
+                Assert.That(store.WriteCalls, Is.Zero);
+                flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
+                flow.StepOneTick();
+            }
+
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnswerTimes([Values("nan", "positive", "negative", "reverse", "equal")] string path,
+            [Values] bool invalidDown)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var t = SaveSteps.Now(flow);
+            var value = path switch
+            {
+                "nan" => double.NaN,
+                "positive" => double.PositiveInfinity,
+                "negative" => double.NegativeInfinity,
+                "reverse" => t + (invalidDown ? .001 : -.001),
+                _ => t,
+            };
+            flow.MenuClick(invalidDown ? t : value, flow.MenuVersion, 1, invalidDown ? value : t);
+            flow.StepOneTick();
+            if (path != "equal")
+            {
+                Assert.That(store.WriteCalls, Is.Zero);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+                flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
+                flow.StepOneTick();
+            }
+
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnswerWaitsForCompletionAndRequiresCurrentVersion()
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            var old = flow.MenuVersion;
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var t = SaveSteps.Now(flow);
+            flow.MenuClick(t, old, 1, t);
+            flow.MenuClick(flow.TimeOf(flow.Tick + 2), flow.MenuVersion, 1, t);
+            flow.StepOneTick();
+            flow.StepOneTick();
+            Assert.That(store.WriteCalls, Is.Zero);
+            flow.StepOneTick();
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnswerKeepsOldRelease()
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore(SaveSteps.Broken));
+            SaveSteps.Rest(flow);
+            var t = SaveSteps.Now(flow);
+            flow.Key(t, FlowKey.Down, true, 22);
+            flow.MenuClick(t + .001, flow.MenuVersion, Array.IndexOf(flow.CurrentItems, SaveSteps.Remake));
+            flow.Key(t + .002, FlowKey.Down, false, 22);
+            SaveSteps.Rest(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.Zero);
+            flow.Key(SaveSteps.Now(flow), FlowKey.Down, true, 22);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
     }
 }

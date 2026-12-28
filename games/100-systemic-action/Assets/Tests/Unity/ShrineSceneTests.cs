@@ -35,10 +35,13 @@ namespace Game.Unity.Tests
         }
 
         private EventDevices _devices;
+        private Action _unsubscribe;
 
         [TearDown]
         public void TearDown()
         {
+            _unsubscribe?.Invoke();
+            _unsubscribe = null;
             _devices?.Dispose();
             ShrineGame.UseStoreForTests(null);
         }
@@ -1108,6 +1111,114 @@ namespace Game.Unity.Tests
             yield return Ticks(game, 3);
             Assert.That(flow.Cursor, Is.EqualTo(1));
             Assert.That(_firstStore.Writes, Is.Zero);
+        }
+        [UnityTest]
+        public IEnumerator AnswerCompletionOrder([Values("manual", "automatic", "split", "valid", "guard", "reopen", "afterClick")] string path)
+        {
+            using var keys = new TestKeyboard();
+            _firstStore.Content = Broken;
+            yield return Load();
+            var game = Find();
+            var store = _firstStore;
+            var flow = game.Flow;
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            if (path != "guard") { yield return new WaitForSecondsRealtime(1.1f); }
+            var original = store.Content;
+            var point = yes.worldBound.center;
+            using var events = _devices = new EventDevices();
+            var keyboard = events.AddKeyboard();
+            // 最初のフレームから短押しを観測できるよう、事前に状態を照会する。
+            Assert.That(keyboard.escapeKey.wasPressedThisFrame, Is.False);
+            var downs = 0;
+            var ups = 0;
+            var clicks = 0;
+            var presses = 0;
+            var releases = 0;
+            void Down(PointerDownEvent e) => downs++;
+            void Up(PointerUpEvent e) => ups++;
+            void Clicked() => clicks++;
+            void Observe(InputEventPtr e, InputDevice device)
+            {
+                if (device != keyboard || !keyboard.escapeKey.ReadValueFromEvent(e, out var value)) { return; }
+                if (value >= .5f) { presses++; }
+                else { releases++; }
+            }
+
+            void Release()
+            {
+                if (presses == 0) { return; }
+                InputSystem.onAfterUpdate -= Release;
+                PointerEvents.Up(yes, point);
+            }
+
+            _unsubscribe = () =>
+            {
+                InputSystem.onAfterUpdate -= Release;
+                InputSystem.onEvent -= Observe;
+                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+                yes.clicked -= Clicked;
+            };
+            try
+            {
+                yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+                yes.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+                yes.clicked += Clicked;
+                InputSystem.onEvent += Observe;
+                PointerEvents.Down(yes, point);
+                yield return null;
+                var cancel = path is "manual" or "automatic" or "split" or "reopen";
+                if (cancel)
+                {
+                    events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+                    if (path == "automatic") { InputSystem.onAfterUpdate += Release; }
+                    else
+                    {
+                        InputSystem.Update();
+                        if (path is "split" or "reopen") { game.SendMessage("Update"); }
+                        if (path is "split" or "reopen") { yield return new WaitForSecondsRealtime(.72f); }
+                        if (path == "reopen")
+                        {
+                            Choose(flow, Texts.RemakeItem);
+                            game.Render();
+                            yield return new WaitForSecondsRealtime(.72f);
+                        }
+                        Release();
+                        if (path == "manual") { game.SendMessage("Update"); }
+                    }
+                }
+                else
+                {
+                    if (path == "guard") { yield return new WaitForSecondsRealtime(.72f); }
+                    PointerEvents.Up(yes, point);
+                    if (path == "afterClick")
+                    {
+                        events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+                        InputSystem.Update();
+                        game.SendMessage("Update");
+                    }
+                }
+
+                yield return new WaitForSecondsRealtime(.72f);
+                Assert.That(downs, Is.EqualTo(1));
+                Assert.That(presses, Is.EqualTo(cancel || path == "afterClick" ? 1 : 0));
+                Assert.That(releases, Is.EqualTo(presses));
+                // 取消の描画後には旧ボタンがパネルから外れ、Up 自体が届かない。
+                Assert.That(ups, Is.EqualTo(path is "split" or "reopen" ? 0 : 1));
+                Assert.That(clicks, Is.EqualTo(ups));
+                Assert.That(flow.Screen, Is.EqualTo(path is "guard" or "reopen" ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+                Assert.That(store.Writes, Is.EqualTo(path is "valid" or "afterClick" ? 1 : 0));
+                Assert.That(store.Content == original, Is.EqualTo(path is not ("valid" or "afterClick")));
+                Assert.That(flow.HasUnsaved, Is.False);
+            }
+            finally
+            {
+                _unsubscribe();
+                _unsubscribe = null;
+            }
         }
     }
 }

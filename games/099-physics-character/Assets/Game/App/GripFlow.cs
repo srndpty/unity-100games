@@ -123,6 +123,7 @@ namespace Game.App
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = time,
                 Key = key,
                 Down = down,
                 Source = source,
@@ -134,11 +135,17 @@ namespace Game.App
         }
 
         /// <summary>メニューの項目のクリック。<paramref name="menuVersion"/> は、その項目を描いた時の <see cref="MenuVersion"/>。</summary>
-        public void MenuClick(double time, int menuVersion, int index)
+        public void MenuClick(double time, int menuVersion, int index) =>
+            MenuClick(time, menuVersion, index, time);
+
+        /// <summary>同じ時計の押下秒で受付資格を、成立秒で処理順と適用 Tick を決める。</summary>
+        public void MenuClick(double completedAt, int menuVersion, int index, double pressedAt)
         {
+            if (!double.IsFinite(completedAt) || !double.IsFinite(pressedAt) || pressedAt > completedAt) { return; }
             _queue.Add(new Input
             {
-                Time = time,
+                Time = completedAt,
+                PressedAt = pressedAt,
                 X = index,
                 Version = menuVersion,
                 Seq = _inputSeq++,
@@ -387,8 +394,8 @@ namespace Game.App
         {
             // 受信版が合っても発生時刻が古い押下は保持に入れない。解放は版・時刻を問わず通す。
             if (Screen == FlowScreen.RemakeConfirm && (input.IsClick || input.Down) &&
-                (input.Version != _screenVersion || input.Time < _confirmSince ||
-                 ((input.IsClick || input.Key == FlowKey.Confirm) && input.Time < _answerSince)))
+                (input.Version != _screenVersion || input.PressedAt < _confirmSince ||
+                 ((input.IsClick || input.Key == FlowKey.Confirm) && input.PressedAt < _answerSince)))
             {
                 return;
             }
@@ -604,6 +611,7 @@ namespace Game.App
         private struct Input
         {
             public double Time;
+            public double PressedAt;
             public FlowKey Key;
             public bool Down;
             public int Source;
