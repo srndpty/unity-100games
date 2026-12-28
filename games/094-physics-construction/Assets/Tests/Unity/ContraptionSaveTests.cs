@@ -33,6 +33,7 @@ namespace Game.Unity.Tests
         [SetUp]
         public void SetUp()
         {
+            _initial = InputSystem.settings.disableRedundantEventsMerging;
             _folder = Path.Combine(Path.GetTempPath(), "g094-play-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_folder);
             ContraptionGame.SetStoreForTests(new MemorySaveStore());
@@ -41,6 +42,11 @@ namespace Game.Unity.Tests
         [TearDown]
         public void TearDown()
         {
+            InputSystem.onSettingsChange -= CountChanges;
+            if (_other != null) { Object.Destroy(_other.gameObject); }
+            if (_owner != null) { _owner.enabled = false; }
+            InputSystem.onEvent -= ObserveMouse;
+            InputSystem.settings.disableRedundantEventsMerging = _initial;
             _devices?.Dispose();
             ContraptionGame.SetStoreForTests(null);
             Directory.Delete(_folder, recursive: true);
@@ -882,6 +888,201 @@ namespace Game.Unity.Tests
             devices.Click(mouse, cell);
             yield return Ticks(flow, 3);
             Assert.That(flow.Machine.At(10, 6), Is.EqualTo(Part.Wood));
+        }
+
+        private bool _initial;
+        private ContraptionGame _owner;
+        private ContraptionGame _other;
+        private int _changes;
+
+        private void CountChanges() => _changes++;
+
+        [UnityTest]
+        public IEnumerator PressPositionLifetime([Values] bool initial)
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = _owner = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(true, true, false) };
+            game.ReinitializeForCaptureOrTests(store);
+            yield return Choose(game, 1);
+            var settings = InputSystem.settings;
+            settings.disableRedundantEventsMerging = initial;
+            _changes = 0;
+            InputSystem.onSettingsChange += CountChanges;
+            try
+            {
+                yield return Live(game);
+                Assert.That(settings.disableRedundantEventsMerging, Is.True);
+                game.Render();
+                game.OnApplicationFocus(true);
+                Assert.That(_changes, Is.EqualTo(initial ? 0 : 1));
+                game.OnApplicationFocus(false);
+                Assert.That(settings.disableRedundantEventsMerging, Is.EqualTo(initial));
+                game.OnApplicationFocus(true);
+                Assert.That(settings.disableRedundantEventsMerging, Is.True);
+                game.enabled = false;
+                Assert.That(settings.disableRedundantEventsMerging, Is.EqualTo(initial));
+                game.enabled = true;
+                Assert.That(settings.disableRedundantEventsMerging, Is.True);
+                game.ReinitializeForCaptureOrTests(store);
+                Assert.That(settings.disableRedundantEventsMerging, Is.EqualTo(initial));
+                Assert.That(_changes, Is.EqualTo(initial ? 0 : 6));
+
+                yield return Choose(game, 1);
+                yield return Live(game);
+                yield return Quiet(game.Flow);
+                yield return keys.Tap(Key.Escape);
+                yield return Ticks(game.Flow, 3);
+                Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Title));
+                Assert.That(settings.disableRedundantEventsMerging, Is.EqualTo(initial));
+
+                game.ReinitializeForCaptureOrTests(store);
+                yield return Choose(game, 1);
+                yield return Live(game);
+                Object.Destroy(game);
+                yield return null;
+                Assert.That(settings.disableRedundantEventsMerging, Is.EqualTo(initial));
+            }
+            finally { InputSystem.onSettingsChange -= CountChanges; }
+        }
+
+        [UnityTest]
+        public IEnumerator ConcurrentConfirmations()
+        {
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var settings = InputSystem.settings;
+            settings.disableRedundantEventsMerging = false;
+            var game = _owner = Object.FindAnyObjectByType<ContraptionGame>();
+            var other = _other = Object.Instantiate(game);
+            foreach (var owner in new[] { game, other })
+            {
+                owner.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = Save(true, true, false) });
+                yield return Choose(owner, 1);
+                yield return Live(owner);
+            }
+
+            game.enabled = false;
+            Assert.That(settings.disableRedundantEventsMerging, Is.True);
+            other.enabled = false;
+            Assert.That(settings.disableRedundantEventsMerging, Is.False);
+            game.enabled = true;
+            yield return Quiet(game.Flow);
+
+            // 外から統合を再開された場合に、不確かな押下で同意しない。
+            settings.disableRedundantEventsMerging = false;
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            devices.Click(mouse, game.Hud.ScreenCenterOfItem(1));
+            yield return Ticks(game.Flow, 5);
+            Assert.That(game.Flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(settings.disableRedundantEventsMerging, Is.False);
+            game.enabled = false;
+            game.enabled = true;
+            Assert.That(settings.disableRedundantEventsMerging, Is.True);
+            yield return Load();
+            Assert.That(settings.disableRedundantEventsMerging, Is.False);
+        }
+
+        private Mouse _observed;
+        private readonly List<Vector2> _positions = new();
+
+        private void ObserveMouse(InputEventPtr e, InputDevice device)
+        {
+            if (device != _observed || !e.IsA<StateEvent>()) { return; }
+            var position = _observed.position.ReadValueFromEvent(e);
+            var left = _observed.leftButton.ReadValueFromEvent(e);
+            TestContext.WriteLine($"受信 {e.time} {position} {left}");
+            if (left >= 0.5f) { _positions.Add(position); }
+        }
+
+        [UnityTest]
+        public IEnumerator PressPosition([Values] bool sameUpdate, [Values] bool initial,
+            [Values("noYes", "yesNo", "outYes", "yesOut", "yes", "no", "again", "moves")] string path)
+        {
+            InputSystem.settings.disableRedundantEventsMerging = initial;
+            using var devices = _devices = new EventDevices();
+            using var keys = new TestKeyboard();
+            yield return Load();
+            var game = _owner = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = Save(true, true, false) };
+            var original = store.Content;
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            yield return Choose(game, 1);
+            yield return Live(game);
+            yield return Quiet(flow);
+
+            var mouse = _observed = devices.AddMouse();
+            var yes = game.Hud.ScreenCenterOfItem(1);
+            var no = game.Hud.ScreenCenterOfItem(0);
+            var outside = Vector2.one;
+            Assert.That(game.Hud.MenuItemAt(outside), Is.LessThan(0));
+            var approve = path is "yesNo" or "yesOut" or "yes";
+            var start = approve ? yes : path == "outYes" ? outside : no;
+            var end = path is "yesNo" or "no" ? no : path == "yesOut" ? outside : yes;
+            void Send(Vector2 point, bool down)
+            {
+                TestContext.WriteLine($"登録 {point} {down}");
+                devices.Left(mouse, point, down);
+            }
+
+            _positions.Clear();
+            InputSystem.onEvent += ObserveMouse;
+            try
+            {
+                Send(start, true);
+                if (!sameUpdate) { yield return null; }
+                if (path == "moves") { Send(outside, true); }
+                if (end != start) { Send(end, true); }
+                Send(end, false);
+                if (path == "again") { devices.Click(mouse, yes); }
+                yield return Ticks(flow, 5);
+            }
+            finally
+            {
+                InputSystem.onEvent -= ObserveMouse;
+            }
+
+            var screen = flow.Screen;
+            Assert.That(InputSystem.settings.disableRedundantEventsMerging, Is.EqualTo(screen == FlowScreen.Confirm || initial));
+            Assert.That(store.Writes, Is.Zero);
+            if (screen == FlowScreen.Edit)
+            {
+                game.Manual = true;
+                CompleteFirst(game);
+            }
+
+            game.ReinitializeForCaptureOrTests(store);
+            yield return Choose(game, 0);
+            TestContext.WriteLine($"画面 {screen} 保存 {store.Writes} 第2達成 {game.Flow.IsCleared(1)}");
+            Assert.That(store.Writes, Is.EqualTo(approve ? 1 : 0));
+            Assert.That(store.Content == original, Is.EqualTo(!approve));
+            Assert.That(game.Flow.IsCleared(0), Is.True);
+            Assert.That(game.Flow.IsCleared(1), Is.EqualTo(!approve));
+            Assert.That(screen, Is.EqualTo(approve ? FlowScreen.Edit :
+                path == "outYes" ? FlowScreen.Confirm : FlowScreen.Title));
+            Assert.That(_positions.First(), Is.EqualTo(start));
+        }
+
+        private static void CompleteFirst(ContraptionGame game)
+        {
+            var flow = game.Flow;
+            for (var i = 0; i < 40; i++) { flow.StepOneTick(); }
+            var sample = SampleDesigns.For(flow.Challenge);
+            for (var y = 0; y < Machine.Height; y++)
+            {
+                for (var x = 0; x < Machine.Width; x++)
+                {
+                    var part = sample.At(x, y);
+                    if (part == Part.Empty || flow.Machine.At(x, y) == part) { continue; }
+                    flow.PartClick(flow.TimeOf(flow.Tick) + 0.001, part);
+                    flow.CellClick(flow.TimeOf(flow.Tick) + 0.002, x, y, false);
+                    flow.StepOneTick();
+                }
+            }
+            RunToGoal(game);
         }
     }
 }
