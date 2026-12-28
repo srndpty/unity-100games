@@ -1,0 +1,163 @@
+作品,変異,引数付き試験名,移行前,移行後,失敗時の先頭行
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""escape"")",追加,Passed,
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""focus"")",追加,Passed,
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""hold"")",追加,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""old"")",追加,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""valid"")",追加,Passed,
+080,consume,Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeSubmit,追加,Passed,
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(False,0)",Failed,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(False,1)",Failed,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(False,2)",Failed,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(True,0)",Failed,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(True,1)",Failed,Failed,Expected: 1
+080,consume,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(True,2)",Failed,Failed,Expected: 1
+080,consume,Game.Unity.Tests.SaveConfirmSceneTests.ReviewFound(0),Failed,Failed,Expected: Title
+080,consume,Game.Unity.Tests.SaveConfirmSceneTests.ReviewFound(1),Failed,Failed,Expected: Title
+080,consume,Game.Unity.Tests.SaveConfirmSceneTests.ReviewFound(2),Failed,Failed,Expected: Title
+080,reuse,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""escape"")",追加,Passed,
+080,reuse,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""focus"")",追加,Passed,
+080,reuse,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""hold"")",追加,Passed,
+080,reuse,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""old"")",追加,Passed,
+080,reuse,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""valid"")",追加,Passed,
+080,reuse,Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeSubmit,追加,Passed,
+080,reuse,Game.Unity.Tests.SaveConfirmSceneTests.LosingFocus_ClosesTheConfirmation,Passed,Passed,
+080,reuse,Game.Unity.Tests.SaveConfirmSceneTests.PreviousAnswerCannotReplaceAfterReopening,Failed,Failed,Expected: 0
+080,submit,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""escape"")",追加,Passed,
+080,submit,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""focus"")",追加,Passed,
+080,submit,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""hold"")",追加,Passed,
+080,submit,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""old"")",追加,Passed,
+080,submit,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""valid"")",追加,Passed,
+080,submit,Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeSubmit,追加,Failed,Expected: 1
+080,submit,Game.Unity.Tests.SaveConfirmSceneTests.ReviewSubmit(Enter),Failed,Failed,Expected: 1
+080,submit,Game.Unity.Tests.SaveConfirmSceneTests.ReviewSubmit(NumpadEnter),Failed,Failed,Expected: 1
+080,submit,Game.Unity.Tests.SaveConfirmSceneTests.ReviewSubmit(Space),Failed,Failed,Expected: 1
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""escape"")",追加,Passed,
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""focus"")",追加,Passed,
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""hold"")",追加,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""old"")",追加,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeAnswer(""valid"")",追加,Passed,
+080,time,Game.Unity.Tests.SaveConfirmSceneTests.ControlProbeSubmit,追加,Passed,
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(False,0)",Failed,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(False,1)",Failed,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(False,2)",Failed,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(True,0)",Failed,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(True,1)",Failed,Failed,Expected: 0
+080,time,"Game.Unity.Tests.SaveConfirmSceneTests.LateConfirmation(True,2)",Failed,Failed,Expected: 0
+080,time,Game.Unity.Tests.SaveConfirmSceneTests.ReviewFound(0),Failed,Failed,Expected: SaveConfirm
+080,time,Game.Unity.Tests.SaveConfirmSceneTests.ReviewFound(1),Failed,Failed,Expected: SaveConfirm
+080,time,Game.Unity.Tests.SaveConfirmSceneTests.ReviewFound(2),Failed,Failed,Expected: SaveConfirm
+045,release,Game.Unity.Tests.KeeperSceneTests.ControlProbeHeldReleaseAcrossRedraw,追加,Failed,Expected: null
+045,release,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""decisionFirst"")",追加,Passed,
+045,release,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""equal"")",追加,Passed,
+045,release,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""oldDirection"")",追加,Passed,
+045,release,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""release"")",追加,Passed,
+045,release,Game.Unity.Tests.KeeperSceneTests.HoldingAnArrowWalks_ReleasingStops_AndXOpensTheMenu,Failed,Failed,離すと止まる
+045,release,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionCenter(False),Passed,Passed,
+045,release,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionCenter(True),Passed,Passed,
+045,release,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionRecord(False),Passed,Passed,
+045,release,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionRecord(True),Passed,Passed,
+045,time,Game.Unity.Tests.KeeperSceneTests.ControlProbeHeldReleaseAcrossRedraw,追加,Passed,
+045,time,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""decisionFirst"")",追加,Passed,
+045,time,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""equal"")",追加,Passed,
+045,time,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""oldDirection"")",追加,Failed,Expected: False
+045,time,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""release"")",追加,Failed,Expected: 0
+045,time,"Game.Unity.Tests.KeeperSceneTests.LateConfirmation(False,False)",Failed,Failed,Expected string length 7 but was 82. Strings differ at index 0.
+045,time,"Game.Unity.Tests.KeeperSceneTests.LateConfirmation(False,True)",Failed,Failed,Expected string length 7 but was 82. Strings differ at index 0.
+045,time,"Game.Unity.Tests.KeeperSceneTests.LateConfirmation(True,False)",Failed,Failed,Expected string length 7 but was 82. Strings differ at index 0.
+045,time,"Game.Unity.Tests.KeeperSceneTests.LateConfirmation(True,True)",Failed,Failed,Expected string length 7 but was 82. Strings differ at index 0.
+045,time,Game.Unity.Tests.KeeperSceneTests.LateDecisionDuringGuard,Passed,Passed,
+045,unlock,Game.Unity.Tests.KeeperSceneTests.ControlProbeHeldReleaseAcrossRedraw,追加,Passed,
+045,unlock,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""decisionFirst"")",追加,Passed,
+045,unlock,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""equal"")",追加,Passed,
+045,unlock,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""oldDirection"")",追加,Passed,
+045,unlock,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""release"")",追加,Passed,
+045,unlock,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionCenter(False),Failed,Failed,Expected: False
+045,unlock,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionCenter(True),Passed,Passed,
+045,unlock,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionRecord(False),Failed,Failed,Expected: False
+045,unlock,Game.Unity.Tests.KeeperSceneTests.ReviewDirectionRecord(True),Passed,Passed,
+045,version,Game.Unity.Tests.KeeperSceneTests.ControlProbeHeldReleaseAcrossRedraw,追加,Passed,
+045,version,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""decisionFirst"")",追加,Passed,
+045,version,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""equal"")",追加,Passed,
+045,version,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""oldDirection"")",追加,Passed,
+045,version,"Game.Unity.Tests.KeeperSceneTests.ControlProbeOrder(""release"")",追加,Passed,
+045,version,Game.Unity.Tests.KeeperSceneTests.TwoConfirmsInOneFrame_StopAtTheStarterList,Failed,Failed,"Expected: (StarterPick, 0)"
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""cancel"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""closed"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""late"")",追加,Failed,Expected: False
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""other"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""outside"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""split"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""version"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""yes"")",追加,Passed,
+046,guard,"Game.Unity.Tests.NovelSceneTests.LateConfirmation(False,False)",Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,guard,"Game.Unity.Tests.NovelSceneTests.LateConfirmation(False,True)",Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,guard,"Game.Unity.Tests.NovelSceneTests.LateConfirmation(True,False)",Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,guard,"Game.Unity.Tests.NovelSceneTests.LateConfirmation(True,True)",Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,guard,Game.Unity.Tests.NovelSceneTests.LateConfirmationClick,Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,guard,Game.Unity.Tests.NovelSceneTests.LateDecisionDuringGuard,Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""cancel"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""closed"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""late"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""other"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""outside"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""split"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""version"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""yes"")",追加,Failed,Expected: True
+046,merge,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""cancel"")",Failed,Failed,Expected: False
+046,merge,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""outside"")",Failed,Failed,Expected: False
+046,merge,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""release"")",Passed,Passed,
+046,merge,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""twice"")",Failed,Failed,Expected: False
+046,merge,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""valid"")",Passed,Passed,
+046,merge,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""yes"")",Failed,Failed,Expected: True
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""cancel"")",追加,Failed,Expected: False
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""closed"")",追加,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""late"")",追加,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""other"")",追加,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""outside"")",追加,Failed,Expected: False
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""split"")",追加,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""version"")",追加,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""yes"")",追加,Failed,Expected: True
+046,position,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""cancel"")",Failed,Failed,Expected: False
+046,position,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""outside"")",Failed,Failed,Expected: False
+046,position,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""release"")",Passed,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""twice"")",Failed,Failed,Expected: False
+046,position,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""valid"")",Passed,Passed,
+046,position,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""yes"")",Failed,Failed,Expected: True
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""cancel"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""closed"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""late"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""other"")",追加,Failed,Expected: QuickOverwriteConfirm
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""outside"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""split"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""version"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""yes"")",追加,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""cancel"")",Passed,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""outside"")",Passed,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""release"")",Passed,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""twice"")",Passed,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""valid"")",Passed,Passed,
+046,source,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""yes"")",Passed,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""cancel"")",追加,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""closed"")",追加,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""late"")",追加,Failed,Expected: False
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""other"")",追加,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""outside"")",追加,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""split"")",追加,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""version"")",追加,Passed,
+046,time,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""yes"")",追加,Passed,
+046,time,Game.Unity.Tests.NovelSceneTests.LateConfirmationClick,Failed,Failed,Expected string length 7 but was 116. Strings differ at index 0.
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""cancel"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""closed"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""late"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""other"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""outside"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""split"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""version"")",追加,Failed,Expected: QuickOverwriteConfirm
+046,version,"Game.Unity.Tests.NovelSceneTests.ControlProbeQuick(""yes"")",追加,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""cancel"")",Passed,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""outside"")",Passed,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""release"")",Passed,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""twice"")",Passed,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""valid"")",Passed,Passed,
+046,version,"Game.Unity.Tests.NovelSceneTests.ReviewPointer(""yes"")",Passed,Passed,
+046,version,Game.Unity.Tests.NovelSceneTests.TwoConfirmsInOneFrame_CloseHowToOnly,Passed,Passed,
