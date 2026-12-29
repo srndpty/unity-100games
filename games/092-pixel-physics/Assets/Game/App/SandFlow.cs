@@ -129,6 +129,8 @@ namespace Game.App
         private int _brushAppliedThisTick;
         private long _inputSeq;
         private int _guardTicks;
+        private double? _uncertainAt;
+        private double _lastDirection = double.MinValue;
         private double _confirmationBoundary = double.MinValue;
         private double _answerSince = double.MinValue;
 
@@ -252,8 +254,35 @@ namespace Game.App
             _startTime = now;
             _tick = 0;
             ResetInput();
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
             _answerSince = double.MinValue;
+        }
+
+        /// <summary>確認で実際の押下と区別できない方向通知を受けた。古い保持から選択を動かさない。</summary>
+        public void UncertainDirection(double time)
+        {
+            if (Screen == FlowScreen.Confirm && time >= _confirmationBoundary && time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(time, _uncertainAt ?? time);
+            }
+        }
+
+        private bool NeedsReselection(Input input)
+        {
+            if (Screen != FlowScreen.Confirm) { return false; }
+            if (input.Key is FlowKey.Up or FlowKey.Down)
+            {
+                _lastDirection = Math.Max(input.Time, _lastDirection);
+                if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+            }
+
+            // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
+            if (Cursor == 0 || input.Key != FlowKey.Confirm || _uncertainAt is not { } at || input.Time < at) { return false; }
+            _uncertainAt = null;
+            MoveCursor(-1);
+            return true;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -619,6 +648,8 @@ namespace Game.App
             {
                 return;
             }
+
+            if (NeedsReselection(input)) { return; }
 
             if (Screen == FlowScreen.Play)
             {
@@ -1324,6 +1355,8 @@ namespace Game.App
         /// <summary>入力の境目。版を進めて古い押下を捨て、押しているキー・ボタンは押し直すまで効かせない。</summary>
         private void BeginInputEpoch()
         {
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _screenVersion++;
             StopRepeat();
             ReleaseAllButtons();

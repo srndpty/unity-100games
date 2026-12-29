@@ -141,6 +141,8 @@ namespace Game.App
         private bool _pauseRequested;
         private int _nextSeed;
         private int _guardTicks;
+        private double? _uncertainAt;
+        private double _lastDirection = double.MinValue;
         private double _confirmationBoundary = double.MinValue;
         private double _answerSince = double.MinValue;
 
@@ -274,6 +276,8 @@ namespace Game.App
             _origin = now;
             Tick = 0;
             ResetInput();
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
             _answerSince = double.MinValue;
         }
@@ -364,6 +368,31 @@ namespace Game.App
         {
             Consume(_origin + ((Tick + 1) / (double)FlowSettings.TickRate), skipping: false);
             StepTick();
+        }
+
+        /// <summary>確認で実際の押下と区別できない方向通知を受けた。古い保持から選択を動かさない。</summary>
+        public void UncertainDirection(double time)
+        {
+            if (Screen == FlowScreen.Confirm && time >= _confirmationBoundary && time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(time, _uncertainAt ?? time);
+            }
+        }
+
+        private bool NeedsReselection(Input input)
+        {
+            if (Screen != FlowScreen.Confirm) { return false; }
+            if (Repeats(input.Key))
+            {
+                _lastDirection = Math.Max(input.Time, _lastDirection);
+                if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+            }
+
+            // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
+            if (Cursor == 0 || !IsConfirm(input.Key) || _uncertainAt is not { } at || input.Time < at) { return false; }
+            _uncertainAt = null;
+            MoveCursor(-1);
+            return true;
         }
 
         /// <summary>Tick の時刻（入力を Tick に合わせて送るテスト・撮影用）。</summary>
@@ -490,6 +519,7 @@ namespace Game.App
                 if (!_held.Add(physical)) { continue; }
                 if (skipping || input.ScreenVersion != ScreenVersion || Suppressed(IsDecision(input.Key))) { continue; }
 
+                if (NeedsReselection(input)) { continue; }
                 _active.Add(physical);
                 if (++_activeCount[k] == 1) { Pressed(input.Key); }
             }
@@ -1202,6 +1232,8 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = cursor;
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             ScreenVersion++;
             InvalidateHeld();
         }
