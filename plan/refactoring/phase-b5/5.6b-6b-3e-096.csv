@@ -1,0 +1,15 @@
+条件,確認境界,描画,失焦前,更新後境界,Esc生通知,Down/Up/クリック,Flow,画面,書込,結果
+manual,1.7541382,1.7656881,2.4719307,2.5496085,1/1,1/1/1, T37/MenuClick/Up/0/False@1.746142 QBack/6/True@2.511499 QBack/6/False@2.511499 T83/Key/Back/6/True@2.511499 T83/Key/Back/6/False@2.511499 T84/MenuClick/Up/0/False@2.533180,Title,0,Passed
+auto,3.3739540,3.3754248,4.0921657,4.1078206,1/1,1/1/1, T37/MenuClick/Up/0/False@3.360990 QBack/6/True@4.094582 QBack/6/False@4.094582 T81/Key/Back/6/True@4.094582 T81/Key/Back/6/False@4.094582 T81/MenuClick/Up/0/False@4.096270,Title,0,Passed
+alone,5.0314871,5.0321358,5.7492599,5.7656400,1/1,1/0/0, T37/MenuClick/Up/0/False@5.016882 QBack/6/True@5.750873 QBack/6/False@5.750873 T81/Key/Back/6/True@5.750873 T81/Key/Back/6/False@5.750873,Title,0,Passed
+after,6.5720794,6.5727822,7.2897352,7.3092421,1/1,1/1/1, T37/MenuClick/Up/0/False@6.557610 QBack/6/True@7.292226 QBack/6/False@7.292226 T81/MenuClick/Up/0/False@7.291437 T81/Key/Back/6/True@7.292226 T81/Key/Back/6/False@7.292226,Title,1,Passed
+early,8.1094870,8.1101308,8.8273112,8.1101308,0/0,1/1/1, T37/MenuClick/Up/0/False@8.095869 T81/MenuClick/Up/0/False@8.827447,RemakeConfirm,0,Passed
+draw,9.6585072,9.6590473,10.3760932,9.6590473,1/1,0/0/0, T37/MenuClick/Up/0/False@9.644568 QBack/6/False@9.658777 T81/Key/Back/6/False@9.658777,RemakeConfirm,0,Passed
+fresh,11.1910056,11.1917730,11.9086432,11.9266369,1/1,0/0/0, T37/MenuClick/Up/0/False@11.176411 QBack/6/True@11.908661 QBack/6/False@11.908661 T81/Key/Back/6/True@11.908661 T81/Key/Back/6/False@11.908661,Title,0,Passed
+focus,12.7227394,12.7235271,13.4408164,13.4416176,1/1,0/0/0, T37/MenuClick/Up/0/False@12.709766 QBack/6/False@13.440816 T87/Key/Back/6/False@13.440816,RemakeConfirm,0,Passed
+refocus,14.3590879,14.3599338,15.0768374,15.1930620,1/1,0/0/0, T37/MenuClick/Up/0/False@14.344949 QBack/6/True@15.176993 QBack/6/False@15.176993 T87/Key/Back/6/True@15.176993 T87/Key/Back/6/False@15.176993,Title,0,Passed
+Click,15.9868213,15.9874179,16.7046047,16.7210398,1/1,1/1/1, T37/MenuClick/Up/0/False@15.972522 QBack/6/True@16.706231 QBack/6/False@16.706231 T81/MenuClick/Up/0/False@16.704684 T81/Key/Back/6/True@16.706231 T81/Key/Back/6/False@16.706231,Title,1,Failed
+AutoClick,17.5292720,17.5299986,18.2473494,18.2633721,1/1,1/1/1, T37/MenuClick/Up/0/False@17.514920 QBack/6/True@18.248999 QBack/6/False@18.248999 T81/MenuClick/Up/0/False@18.247445 T81/Key/Back/6/True@18.248999 T81/Key/Back/6/False@18.248999,Title,1,Failed
+Draw,19.1357613,19.1365281,19.8537250,19.8697967,1/1,0/0/0, T37/MenuClick/Up/0/False@19.121675 QBack/6/True@19.136145 QBack/6/False@19.136145 T81/Key/Back/6/True@19.136145 T81/Key/Back/6/False@19.136145,Title,0,Failed
+Focus,20.6912755,20.6920070,21.4088814,21.5259952,1/1,0/0/0, T37/MenuClick/Up/0/False@20.677196 QBack/6/True@21.408881 QBack/6/False@21.408881 T87/Key/Back/6/True@21.408881 T87/Key/Back/6/False@21.408881,Title,0,Failed
+Eligible,22.3757697,22.3768605,23.0961617,23.1101002,0/0,1/1/1, T37/MenuClick/Up/0/False@22.362845 T81/MenuClick/Up/0/False@23.096303,Title,1,Failed

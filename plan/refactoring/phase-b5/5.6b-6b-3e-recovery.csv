@@ -1,0 +1,29 @@
+作品,条件,未保存時の表示,未保存,直後画面,直後書込,直後未保存,直後原文,再試行含む書込,削除,再試行後表示,再読込,最後の未保存,096再読込設定
+096,broken,"(1, 0)",True,Title,1,False,changed,1,0,"(1, 0)","(1, 0)",False,"(6, 3, 100, 100)"
+096,cancel,"(1, 0)",True,Title,0,True,broken,1,0,"(8, 3)","(8, 3)",False,"(9, 1, 40, 250)"
+096,locked,"(1, 0)",True,Result,0,True,good,1,0,"(8, 3)","(8, 3)",False,"(9, 1, 40, 250)"
+096,lost,"(1, 0)",True,Title,1,False,changed,1,0,"(1, 0)","(1, 0)",False,"(6, 3, 100, 100)"
+096,missing,"(1, 0)",True,Title,1,False,changed,1,0,"(1, 0)","(1, 0)",False,"(6, 3, 100, 100)"
+096,restore,"(1, 0)",True,Title,1,False,changed,1,0,"(8, 3)","(8, 3)",False,"(9, 1, 40, 250)"
+096,restoreDistinct,"(1, 0)",True,Title,0,True,good,1,0,"(8, 3)","(8, 3)",False,"(9, 1, 40, 250)"
+098,broken,"(1, 0)",True,Title,1,False,changed,1,0,"(1, 0)","(1, 0)",False,
+098,cancel,"(1, 0)",True,Title,0,True,broken,1,0,"(8, 3)","(8, 3)",False,
+098,locked,"(1, 0)",True,Result,0,True,good,1,0,"(8, 3)","(8, 3)",False,
+098,lost,"(1, 0)",True,Title,1,False,changed,1,0,"(1, 0)","(1, 0)",False,
+098,missing,"(1, 0)",True,Title,1,False,changed,1,0,"(1, 0)","(1, 0)",False,
+098,restore,"(1, 0)",True,Title,1,False,changed,1,0,"(8, 3)","(8, 3)",False,
+098,restoreDistinct,"(1, 0)",True,Title,0,True,good,1,0,"(8, 3)","(8, 3)",False,
+099,broken,"(600, 1)",True,Title,1,False,changed,1,0,"(600, 1)","(600, 1)",False,
+099,cancel,"(600, 1)",True,Title,0,True,broken,1,0,"(600, 4)","(600, 4)",False,
+099,locked,"(600, 1)",True,Result,0,True,good,1,0,"(600, 4)","(600, 4)",False,
+099,lost,"(600, 1)",True,Title,1,False,changed,1,0,"(600, 1)","(600, 1)",False,
+099,missing,"(600, 1)",True,Title,1,False,changed,1,0,"(600, 1)","(600, 1)",False,
+099,restore,"(600, 1)",True,Title,1,False,changed,1,0,"(600, 4)","(600, 4)",False,
+099,restoreDistinct,"(600, 1)",True,Title,0,True,good,1,0,"(600, 4)","(600, 4)",False,
+100,broken,"(1, 1)",True,Title,1,False,changed,1,0,"(1, 1)","(1, 1)",False,
+100,cancel,"(1, 1)",True,Title,0,True,broken,1,0,"(8, 2)","(8, 2)",False,
+100,locked,"(1, 1)",True,Result,0,True,good,1,0,"(8, 2)","(8, 2)",False,
+100,lost,"(1, 1)",True,Title,1,False,changed,1,0,"(1, 1)","(1, 1)",False,
+100,missing,"(1, 1)",True,Title,1,False,changed,1,0,"(1, 1)","(1, 1)",False,
+100,restore,"(1, 1)",True,Title,1,False,changed,1,0,"(8, 2)","(8, 2)",False,
+100,restoreDistinct,"(1, 1)",True,Title,0,True,good,1,0,"(8, 2)","(8, 2)",False,
