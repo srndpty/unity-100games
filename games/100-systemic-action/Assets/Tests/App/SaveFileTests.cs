@@ -317,5 +317,20 @@ namespace Game.App.Tests
             var rest = length - SaveLines.Sign(body + SaveLines.Line("pad", "")).Length;
             return SaveLines.Sign(body + SaveLines.Line("pad", new string('あ', rest)));
         }
+
+        [Test]
+        public void RecoveredFileKeepsExtraFieldAndEncoding([Values] bool bom)
+        {
+            File.WriteAllText(SavePath, SaveSteps.Broken);
+            var flow = NewFlow();
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            File.WriteAllText(SavePath, Padded(512), new UTF8Encoding(bom));
+            var original = File.ReadAllBytes(SavePath);
+            SaveSteps.Choose(flow, SaveSteps.RemakeYes);
+            Assert.That(File.ReadAllBytes(SavePath), Is.EqualTo(original));
+            Assert.That(SaveSteps.Shown(flow), Is.EqualTo((7, 1)));
+            Assert.That(SaveSteps.Shown(NewFlow()), Is.EqualTo(SaveSteps.Shown(flow)));
+            Assert.That(flow.HasUnsaved, Is.False);
+        }
     }
 }

@@ -565,5 +565,207 @@ namespace Game.App.Tests
             flow.StepOneTick();
             Assert.That(flow.Cursor, Is.EqualTo(1));
         }
+
+        [TestCase("between")]
+        [TestCase("both")]
+        [TestCase("same")]
+        [TestCase("split")]
+        [TestCase("resolved")]
+        [TestCase("after")]
+        [TestCase("focus")]
+        [TestCase("disable")]
+        [TestCase("lateAnswer")]
+        [TestCase("skip")]
+        [TestCase("boundary")]
+        public void AmbiguousOrder(string path)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var original = store.Memory.Content;
+            var move = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(move, FlowKey.Down, true, 2);
+            flow.Key(move, FlowKey.Down, false, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var first = flow.TimeOf(flow.Tick) + 0.001;
+            var answer = path == "boundary" ? flow.TimeOf(flow.Tick + 1) : path == "same" ? first : first + 0.003;
+            flow.UncertainDirection(path == "skip" ? flow.TimeOf(flow.Tick + 35) : first);
+            if (path == "split") { flow.StepOneTick(); }
+            if (path == "focus") { flow.StepOneTick(); flow.FocusLost(flow.TimeOf(flow.Tick)); }
+            if (path == "disable") { flow.FocusLost(flow.TimeOf(flow.Tick)); }
+            if (path == "lateAnswer")
+            {
+                flow.UncertainDirection(answer + 0.001);
+                flow.StepOneTick();
+            }
+
+            if (path == "skip")
+            {
+                flow.Advance(flow.TimeOf(flow.Tick + 50));
+                answer = flow.TimeOf(flow.Tick) + 0.001;
+            }
+
+            if (path == "resolved")
+            {
+                flow.Key(first + 0.001, FlowKey.Up, true, 0);
+                flow.Key(first + 0.002, FlowKey.Down, true, 2);
+            }
+
+            if (path == "both") { flow.UncertainDirection(first + 0.001); }
+            flow.Key(answer, FlowKey.Confirm, true, 4);
+            if (path == "after") { flow.Key(answer + 0.001, FlowKey.Down, true, 2); }
+            if (path is not ("focus" or "disable"))
+            {
+                flow.UncertainDirection(path == "resolved" ? answer - 0.0005 : answer + 0.001);
+            }
+
+            flow.StepOneTick();
+            if (path == "boundary") { flow.StepOneTick(); }
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == "after" ? 1 : 0));
+        }
+
+        /// <summary>
+        /// 処理落ちで Tick を飛ばした区間の取消・方向が、その後の承認で失われない。
+        /// 同じ入力を 1 Tick ずつ進めた場合とも書込の有無が一致する。秒は確認の解禁後からの経過。
+        /// </summary>
+        [Test]
+        public void SkippedCancelStopsLaterApproval(
+            [Values("esc", "enter", "click", "direction", "directionEnter", "roundTrip")] string action,
+            [Values] bool clickAnswer, [Values(0.05, 8 / 60d, 0.5, 0.9999, 1, 1.0005)] double at,
+            [Values("same", "split", "normal")] string advance)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            if (action is "esc" or "direction" or "directionEnter") { SaveSteps.Tap(flow, FlowKey.Down); }
+            var start = flow.TimeOf(flow.Tick);
+            var version = flow.MenuVersion;
+            void Press(double time, FlowKey key, int source)
+            {
+                flow.Key(start + time, key, true, source);
+                flow.Key(start + time, key, false, source);
+            }
+
+            void Answer()
+            {
+                if (action == "roundTrip") { Press(1.002, FlowKey.Up, 8); }
+                if (clickAnswer) { flow.MenuClick(start + 1.004, version, 1, start + 0.01); }
+                else { Press(1.004, FlowKey.Confirm, 12); }
+            }
+
+            switch (action)
+            {
+                case "esc": Press(at, FlowKey.Back, 13); break;
+                case "enter": Press(at, FlowKey.Confirm, 20); break;
+                case "click": flow.MenuClick(start + at, version, 0); break;
+                case "roundTrip": Press(at, FlowKey.Down, 10); break;
+                default:
+                    Press(at, FlowKey.Up, 8);
+                    if (action == "directionEnter") { Press(at, FlowKey.Confirm, 20); }
+                    break;
+            }
+
+            if (advance != "split") { Answer(); }
+            if (advance != "normal")
+            {
+                var before = flow.Tick;
+                flow.Advance(start + 1.008);
+                Assert.That(flow.Tick - before, Is.EqualTo(8), "Tick を飛ばしている");
+            }
+
+            if (advance == "split") { Answer(); }
+            for (var i = 0; i < 70; i++) { flow.StepOneTick(); }
+
+            // 方向だけを動かした後の明示的なクリックは、ふだんも承認になる。
+            var approved = clickAnswer && action is ("direction" or "roundTrip");
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((approved ? 1 : 0, 0)));
+            if (!approved) { Assert.That(store.Memory.Content, Is.EqualTo(SaveSteps.Broken)); }
+            Assert.That(SaveSteps.NewFlow(store).IsProtected, Is.EqualTo(!approved));
+        }
+
+        /// <summary>飛ばした区間で捨てるのは承認だけ。押し直しと、飛ばした後の明示クリックは 1 回で効く。</summary>
+        [Test]
+        public void SkippedInputKeepsFreshAnswer(
+            [Values("click", "enter", "reselect", "settled", "heldEscape", "oldScreen", "release", "reopen", "guard", "approveClick", "repeatedDirection")] string path)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            var version = flow.MenuVersion;
+            if (path == "heldEscape") { flow.Key(SaveSteps.Now(flow), FlowKey.Back, true, 13); }
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            if (path != "guard") { SaveSteps.Rest(flow); }
+            if (path == "repeatedDirection") { flow.Key(SaveSteps.Now(flow), FlowKey.Down, true, 32); flow.StepOneTick(); }
+            else if (path != "guard") { SaveSteps.Tap(flow, FlowKey.Down); }
+            var start = flow.TimeOf(flow.Tick);
+            void Press(FlowKey key)
+            {
+                flow.Key(start + 0.5, key, true, 30);
+                flow.Key(start + 0.5, key, false, 30);
+            }
+
+            if (path is "click" or "reselect" or "settled") { Press(FlowKey.Up); }
+            if (path is "enter" or "guard") { Press(FlowKey.Confirm); }
+            if (path == "reopen") { Press(FlowKey.Back); }
+            if (path == "heldEscape") { flow.Key(start + 0.5, FlowKey.Back, true, 13); }
+            if (path == "approveClick") { flow.MenuClick(start + 0.5, flow.MenuVersion, 1); }
+            if (path == "repeatedDirection") { flow.Key(start + 0.5, FlowKey.Down, true, 32); }
+            if (path == "oldScreen") { flow.MenuClick(start + 0.5, version, 0); }
+            if (path == "release")
+            {
+                flow.Key(start + 0.01, FlowKey.Up, true, 31);
+                flow.Key(start + 0.5, FlowKey.Up, false, 31);
+            }
+
+            flow.Advance(start + 1.008);
+            Assert.That(store.WriteCalls, Is.Zero);
+            Assert.That(flow.Screen, Is.EqualTo(path == "reopen" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            if (path == "click")
+            {
+                flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
+                flow.StepOneTick();
+            }
+            else if (path == "reopen")
+            {
+                SaveSteps.Choose(flow, SaveSteps.Remake);
+                SaveSteps.Choose(flow, SaveSteps.RemakeYes);
+            }
+            else
+            {
+                if (path == "reselect")
+                {
+                    // 選んだまま決定すると「やめる」へ戻り、選び直せば承認できる。
+                    SaveSteps.Tap(flow, FlowKey.Confirm);
+                    Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+                    SaveSteps.Tap(flow, FlowKey.Down);
+                }
+
+                if (path == "settled")
+                {
+                    SaveSteps.Rest(flow);
+                    SaveSteps.Tap(flow, FlowKey.Up);
+                    SaveSteps.Tap(flow, FlowKey.Down);
+                }
+
+                if (path == "release") { flow.Key(SaveSteps.Now(flow), FlowKey.Up, true, 31); flow.StepOneTick(); }
+                if (path == "guard")
+                {
+                    // 開いた Tick と、上限まで進めた 8 Tick の残り。捨てた決定では延びない。
+                    for (var i = 0; i < 20; i++) { flow.StepOneTick(); }
+                    SaveSteps.Tap(flow, FlowKey.Down);
+                }
+
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+                SaveSteps.Tap(flow, FlowKey.Confirm);
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
+            Assert.That(SaveSteps.NewFlow(store).IsProtected, Is.False);
+        }
     }
 }
