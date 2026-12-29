@@ -695,5 +695,61 @@ namespace Game.App.Tests
             flow.StepOneTick();
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
         }
+
+        [TestCase(FlowKey.Back, 12)]
+        [TestCase(FlowKey.Confirm, 10)]
+        public void StaleKeyDoesNotBlockAnotherKeyboard(FlowKey key, int slot)
+        {
+            var store = new ProbeStore(_a);
+            var flow = NewFlow(store);
+            if (key == FlowKey.Confirm) { Tap(flow, FlowKey.Down); }
+            var t = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(t, key, true, slot, 1);
+            if (key == FlowKey.Back) { flow.Click(t, flow.ScreenVersion, 1); }
+            Wait(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            var at = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(at, key, true, slot, 2);
+            flow.Click(at, flow.ScreenVersion, 1, at);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, _a)));
+        }
+
+        [TestCase(1, 3)]
+        [TestCase(2, 3)]
+        [TestCase(1, 2)]
+        public void OnlyLastReleaseStopsRepeat(int release, int secondSlot)
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            var t = flow.TimeOf(flow.Tick) + 0.001;
+            var second = secondSlot == 3 ? 2 : 1;
+            flow.Key(t, FlowKey.Down, true, 3, 1);
+            flow.Key(t, FlowKey.Down, true, 3, 1);
+            flow.Key(t, FlowKey.Down, true, secondSlot, second);
+            flow.Key(t, FlowKey.Down, false, release == 1 ? 3 : secondSlot, release);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            Wait(flow, flow.Settings.RepeatDelayTicks);
+            Assert.That(flow.Cursor, Is.EqualTo(2));
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Down, false, release == 1 ? secondSlot : 3, release == 1 ? second : 1);
+            Tap(flow, FlowKey.Up);
+            Wait(flow, flow.Settings.RepeatIntervalTicks);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OldConnectionCannotReleaseNewKey()
+        {
+            var flow = NewFlow(new ProbeStore(_a));
+            flow.Key(0, FlowKey.Down, true, 3, 1);
+            flow.Key(0.002, FlowKey.Down, false, 3, 1);
+            flow.Key(0.001, FlowKey.Down, true, 3, 2);
+            flow.Key(0.003, FlowKey.Down, true, 3, 2);
+            Wait(flow, 1);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            Wait(flow, flow.Settings.RepeatDelayTicks);
+            Assert.That(flow.Cursor, Is.EqualTo(2));
+        }
     }
 }

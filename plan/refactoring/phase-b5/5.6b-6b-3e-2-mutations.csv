@@ -1,0 +1,31 @@
+層,変異,変更,対照件数,変異件数,失敗数,失敗名,評価
+App,Repeat,重複押下でもPressed,116,116,4,"OldConnectionCannotReleaseNewKey / OnlyLastReleaseStopsRepeat(1,2) / OnlyLastReleaseStopsRepeat(1,3) / OnlyLastReleaseStopsRepeat(2,3)",検出
+App,OldUp,同じ割当の別接続の保持も解放,116,116,3,"OldConnectionCannotReleaseNewKey / OnlyLastReleaseStopsRepeat(1,3) / OnlyLastReleaseStopsRepeat(2,3)",検出
+App,Tick,Tick末の解禁一致を繰り越さない,116,116,4,"AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(False,0,True) / AnswerPressDeadline(True,-1,True) / AnswerPressDeadline(True,0,True)",検出
+App,Eligible,成立秒で資格判定,116,116,4,"AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True)",検出
+App,Version,クリックの画面版照合を除外,116,116,1,ClickSelectsMenuItem,検出
+Unity mut,Click,クリックを押下秒順へ,2,2,2,"MutClick(True,""automatic"") / MutClick(True,""manual"")",検出
+Unity mut,Component,OnDisableでResetInputせず,2,2,2,"MutComponent(True,""pendingClick"") / MutComponent(True,""pendingEnter"")",検出
+Unity mut,Cross,他端末保持中もReleased,2,2,2,"MutCross(True,""pair"") / MutCross(True,""releaseB"")",検出
+Unity mut,Device,Flowの端末番号を固定,2,2,2,"MutDevice(True,""click"") / MutDevice(True,""direction"")",検出
+Unity mut,Disabled,Disabled時の解放なし,1,1,0,,重複防御。先行するリセットで解放
+Unity mut,Draw,描画時刻検査を削除,1,1,1,"MutDraw(True,""draw"")",検出
+Unity mut,EarlyRelease,生成解放を現在秒に固定,1,1,1,"MutEarlyRelease(True,""future"")",検出
+Unity mut,Held,物理保持のみ残す,1,1,0,,接続番号更新で隠れる物理保持残留
+Unity mut,NoLifetime,端末通知を全て無視,2,2,2,"MutNoLifetime(True,""reconnect"") / MutNoLifetime(True,""reset"")",検出
+Unity mut,Pending,未適用キューを残す,2,2,2,"MutPending(True,""pendingClick"") / MutPending(True,""pendingEnter"")",検出
+Unity mut,Readd,新接続の押下を拒否,2,2,2,"MutReadd(True,""neutral"") / MutReadd(True,""reconnect"")",検出
+Unity mut,Remove,Removed時の解放なし,2,2,0,,試験不足。同一画面で追加検出
+Unity mut,Reset,SoftReset・HardReset時の解放なし,2,2,0,,試験不足。同一画面で追加検出
+Unity mut,Shared,Unityの接続番号を全端末で共有,2,2,2,"MutShared(True,""click"") / MutShared(True,""direction"")",検出
+Unity mut,Stale,失効済みの保持で新しい操作を抑止,2,2,2,"MutStale(True,""click"") / MutStale(True,""direction"")",検出
+Unity life,Component,OnDisableでResetInputせず,1,1,1,"MutComponent(True,""component"")",検出
+Unity life,Disabled,Disabled時の解放なし,1,1,0,,重複防御。先行するリセットで解放
+Unity life,Held,無効化で有効保持・リピートを残す,1,1,1,"MutHeld(True,""component"")",検出
+Unity life,NoLifetime,端末通知を全て無視,4,4,4,"MutNoLifetime(True,""disable"") / MutNoLifetime(True,""hard"") / MutNoLifetime(True,""remove"") / MutNoLifetime(True,""reset"")",検出
+Unity life,Remove,Removed時の解放なし,1,1,1,"MutRemove(True,""remove"")",検出
+Unity life,Reset,SoftReset・HardReset時の解放なし,2,2,2,"MutReset(True,""hard"") / MutReset(True,""reset"")",検出
+Unity 単独通知,Disabled,Disabledのみを直接通知して無視,1,1,1,"DirectNotice(Disabled,True)",検出（実機切断ではない）
+Unity 単独通知,Disconnected,Disconnectedのみを直接通知して無視,1,1,1,"DirectNotice(Disconnected,True)",検出（実機切断ではない）
+Unity 単独通知,SoftReset,SoftResetのみを直接通知して無視,1,1,1,"DirectNotice(SoftReset,True)",検出（実機切断ではない）
+App 観測,Held,ResetInput後の物理保持件数を直接観測,1,1,1,ResetPhysical(True),検出（専用観測）
