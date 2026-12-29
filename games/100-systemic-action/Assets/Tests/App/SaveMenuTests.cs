@@ -771,5 +771,80 @@ namespace Game.App.Tests
             Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
             Assert.That(SaveSteps.NewFlow(store).IsProtected, Is.False);
         }
+
+        /// <summary>
+        /// 方向だけが飛ばされて、取消のつもりの決定が後の Tick で届いても、それより前に押し始めた承認のクリックは効かない。
+        /// 「やめる」に戻った画面を描くまでに押した物も同じ。描いた後に押し直したクリック（fresh）は効く。
+        /// </summary>
+        [Test]
+        public void AnOlderClickDoesNotOutliveTheAmbiguousNo(
+            [Values("beforeEnd", "end", "afterEnd", "nextFrame")] string enter,
+            [Values("before", "sameTime", "unseen", "fresh")] string pressed,
+            [Values("same", "reversed", "split", "normal")] string advance,
+            [Values("same", "other")] string keys)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            var start = flow.TimeOf(flow.Tick);
+            var version = flow.MenuVersion;
+            var end = start + 1;
+            var no = enter switch { "beforeEnd" => end - 0.0005, "end" => end, "afterEnd" => end + 0.0005, _ => start + 1.03 };
+            var down = pressed switch { "before" => start + 0.01, "sameTime" => no, "unseen" => no + 0.0005, _ => start + 1.2 };
+            var up = start + (pressed == "fresh" || advance == "split" ? 1.25 : enter == "nextFrame" ? 1.05 : 1.0075);
+            if (advance == "reversed") { flow.MenuClick(up, version, 1, down); }
+            flow.Key(start + 0.5, FlowKey.Up, true, 8);
+            flow.Key(start + 0.5, FlowKey.Up, false, 8);
+            flow.Key(no, FlowKey.Confirm, true, keys == "same" ? 12 : 20);
+            flow.Key(no, FlowKey.Confirm, false, keys == "same" ? 12 : 20);
+            if (advance is "same" or "normal") { flow.MenuClick(up, version, 1, down); }
+            if (advance != "normal")
+            {
+                var before = flow.Tick;
+                flow.Advance(start + 1.008);
+                Assert.That(flow.Tick - before, Is.EqualTo(8), "Tick を飛ばしている");
+                if (advance == "split") { flow.MenuClick(up, version, 1, down); }
+                flow.Advance(start + 1.1);
+            }
+
+            SaveSteps.Rest(flow);
+            if (pressed == "fresh" && advance != "normal")
+            {
+                Assert.That((store.WriteCalls, store.DeleteCalls, SaveSteps.NewFlow(store).IsProtected), Is.EqualTo((1, 0, false)));
+                return;
+            }
+
+            if (flow.Screen == FlowScreen.RemakeConfirm) { SaveSteps.Tap(flow, FlowKey.Back); }
+            Assert.That((flow.Screen, store.WriteCalls, store.DeleteCalls, store.Memory.Content),
+                Is.EqualTo((FlowScreen.Title, 0, 0, SaveSteps.Broken)));
+        }
+
+        /// <summary>保持と区別できない方向の通知の後も、決定と同じ時刻の押下まで同じ。「やめる」のクリックは、前から押していても取消になる。</summary>
+        [Test]
+        public void AnOlderClickDoesNotOutliveAnUncertainNotice([Values] bool sameTime)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            var start = SaveSteps.Now(flow);
+            var pressed = sameTime ? start + 0.002 : start;
+            flow.UncertainDirection(start + 0.001);
+            flow.Key(start + 0.002, FlowKey.Confirm, true, 12);
+            flow.Key(start + 0.002, FlowKey.Confirm, false, 12);
+            flow.StepOneTick();
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1, pressed);
+            flow.StepOneTick();
+            Assert.That((flow.Screen, store.WriteCalls), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 0, pressed);
+            flow.StepOneTick();
+            SaveSteps.Rest(flow);
+            Assert.That((flow.Screen, store.WriteCalls, store.DeleteCalls, store.Memory.Content),
+                Is.EqualTo((FlowScreen.Title, 0, 0, SaveSteps.Broken)));
+        }
     }
 }

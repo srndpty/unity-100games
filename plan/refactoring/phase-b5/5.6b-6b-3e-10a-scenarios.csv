@@ -1,0 +1,1891 @@
+層,作品,取消・方向／条件,承認,経過秒,進め方,期待,前 画面,前 書込,前 削除,前 原文一致,後 画面,後 書込,後 削除,後 原文一致,判定
+App,091,click,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,click,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,click,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,click,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,click,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,click,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,click,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,click,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,click,0.05,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.05,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.05,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.13333333333333333,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.13333333333333333,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.13333333333333333,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.5,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.5,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.5,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.9999,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.9999,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,0.9999,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,1.0005,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,1.0005,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,1.0005,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,1,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,1,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,click,1,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,direction,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,direction,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,direction,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,direction,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,direction,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,direction,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,direction,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,direction,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,click,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,click,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,click,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,091,directionEnter,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,directionEnter,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,enter,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,enter,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,enter,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,enter,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,enter,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,enter,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,enter,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,enter,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,enter,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,enter,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,091,esc,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,esc,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,click,0.05,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.05,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.05,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.13333333333333333,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.13333333333333333,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.13333333333333333,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.5,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.5,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.5,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.9999,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.9999,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,0.9999,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,1.0005,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,1.0005,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,1.0005,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,1,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,1,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,click,1,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,091,roundTrip,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,091,roundTrip,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,091,skipEsc,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,091,skipEnter,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,091,skipDir,-,-,-,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+実シーン,091,skipLate,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,091,skipFresh,-,-,-,承認,Play,1,0,False,Play,1,0,False,一致のまま
+実シーン,091,skipHeld,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,091,skipWait,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,091,sameEscEnter,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,091,sameEnterEsc,-,-,-,承認,Play,1,0,False,Play,1,0,False,一致のまま
+実シーン,091,focusEsc,-,-,-,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+実シーン,091,focusDir,-,-,-,書かない,Play,1,0,False,Play,1,0,False,未修正（3E9-03）
+実シーン,091,gapRemove,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,091,staleEsc,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,091,staleDir,-,-,-,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App,092,click,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,click,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,click,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,click,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,click,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,click,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,click,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,click,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,click,0.05,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.05,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.05,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.13333333333333333,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.13333333333333333,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.13333333333333333,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.5,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.5,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.5,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.9999,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.9999,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,0.9999,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,1.0005,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,1.0005,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,1.0005,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,1,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,1,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,click,1,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,direction,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,direction,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,direction,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,direction,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,direction,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,direction,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,direction,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,direction,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,click,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,click,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,click,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,directionEnter,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,directionEnter,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,enter,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,enter,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,enter,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,enter,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,enter,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,enter,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,enter,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,enter,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,enter,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,enter,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,092,esc,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,esc,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,click,0.05,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.05,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.05,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.13333333333333333,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.13333333333333333,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.13333333333333333,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.5,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.5,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.5,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.9999,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.9999,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,0.9999,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,1.0005,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,1.0005,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,1.0005,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,1,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,1,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,click,1,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,092,roundTrip,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,roundTrip,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,roundTrip,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,roundTrip,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,roundTrip,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,roundTrip,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,092,roundTrip,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,092,roundTrip,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,092,skipEsc,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,092,skipEnter,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,092,skipDir,-,-,-,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+実シーン,092,skipLate,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,092,skipFresh,-,-,-,承認,Play,1,0,False,Play,1,0,False,一致のまま
+実シーン,092,skipHeld,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,092,skipWait,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,092,sameEscEnter,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,092,sameEnterEsc,-,-,-,承認,Play,1,0,False,Play,1,0,False,一致のまま
+実シーン,092,focusEsc,-,-,-,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+実シーン,092,focusDir,-,-,-,書かない,Play,1,0,False,Play,1,0,False,未修正（3E9-03）
+実シーン,092,gapRemove,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,092,staleEsc,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,092,staleDir,-,-,-,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App,093,click,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,click,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,click,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,click,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,click,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,click,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,click,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,click,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,click,0.05,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.05,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.05,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.13333333333333333,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.13333333333333333,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.13333333333333333,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.5,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.5,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.5,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.9999,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.9999,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,0.9999,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,1.0005,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,1.0005,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,1.0005,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,1,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,1,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,click,1,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,direction,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,direction,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,direction,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,direction,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,direction,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,direction,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,direction,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,direction,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,click,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,click,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,click,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,directionEnter,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,directionEnter,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,enter,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,enter,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,enter,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,enter,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,enter,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,enter,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.05,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.05,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.13333333333333333,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.13333333333333333,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.5,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.5,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,enter,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,click,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,click,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,click,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,click,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,click,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,click,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,click,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,0.05,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,enter,0.05,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,0.13333333333333333,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,enter,0.13333333333333333,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,0.5,same,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,enter,0.5,split,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+App,093,esc,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,esc,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,click,0.05,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.05,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.05,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.13333333333333333,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.13333333333333333,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.13333333333333333,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.5,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.5,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.5,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.9999,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.9999,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,0.9999,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,1.0005,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,1.0005,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,1.0005,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,1,normal,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,1,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,click,1,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App,093,roundTrip,enter,0.05,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,0.05,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,roundTrip,enter,0.05,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,roundTrip,enter,0.13333333333333333,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,0.13333333333333333,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,roundTrip,enter,0.13333333333333333,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,roundTrip,enter,0.5,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,0.5,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,roundTrip,enter,0.5,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App,093,roundTrip,enter,0.9999,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,0.9999,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,0.9999,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,1.0005,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,1.0005,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,1.0005,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,1,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,1,same,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App,093,roundTrip,enter,1,split,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,093,skipEsc,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,093,skipEnter,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,093,skipDir,-,-,-,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+実シーン,093,skipLate,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,093,skipFresh,-,-,-,承認,Play,1,0,False,Play,1,0,False,一致のまま
+実シーン,093,skipHeld,-,-,-,書かない,Play,1,0,False,Title,0,0,True,誤承認を修正
+実シーン,093,skipWait,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,093,sameEscEnter,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,093,sameEnterEsc,-,-,-,承認,Play,1,0,False,Play,1,0,False,一致のまま
+実シーン,093,focusEsc,-,-,-,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+実シーン,093,focusDir,-,-,-,書かない,Play,1,0,False,Play,1,0,False,未修正（3E9-03）
+実シーン,093,gapRemove,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,093,staleEsc,-,-,-,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+実シーン,093,staleDir,-,-,-,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 leftSpace,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 leftSpace,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 leftSpace,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 leftSpace,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 leftSpace,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 leftSpace,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 leftSpace,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 leftSpace,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 leftSpace,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 before・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 leftSpace,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 other,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 same,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 leftSpace,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 other,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 same,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 leftSpace,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 other,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 before・端末 same,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 leftSpace,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 leftSpace,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 leftSpace,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter end・押下 unseen・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter end・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 before・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 fresh・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 leftSpace,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 leftSpace,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 leftSpace,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter later・押下 unseen・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter later・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 leftSpace,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 leftSpace,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 leftSpace,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 leftSpace,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 leftSpace,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 leftSpace,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 leftSpace,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,091,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter end・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter end・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter later・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter later・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,092,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,reversed,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,same,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,split,書かない,Confirm,0,0,True,Confirm,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter end・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter end・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter later・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter later・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 before・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,reversed,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,same,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,split,承認,Play,1,0,False,Play,1,0,False,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,reversed,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,same,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,093,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,split,書かない,Play,1,0,False,Confirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 before・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 before・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 sameTime・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter end・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter end・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 before・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 before・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 sameTime・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter later・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter later・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 before・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,099,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 before・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 sameTime・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter afterEnd・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 before・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 sameTime・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter beforeEnd・押下 unseen・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 before・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 other,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 same,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 third,click,-,reversed,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 other,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 same,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 third,click,-,same,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 other,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 same,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 sameTime・端末 third,click,-,split,書かない,RemakeConfirm,0,0,True,RemakeConfirm,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter end・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter end・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 before・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 before・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 sameTime・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter later・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter later・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 before・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,reversed,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,same,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 other,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 same,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 fresh・端末 third,click,-,split,承認,Title,1,0,False,Title,1,0,False,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 sameTime・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,normal,書かない,Title,0,0,True,Title,0,0,True,一致のまま
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,reversed,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,same,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 other,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 same,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正
+App 追加,100,方向の後のEnter nextFrame・押下 unseen・端末 third,click,-,split,書かない,Title,1,0,False,RemakeConfirm,0,0,True,誤承認を修正

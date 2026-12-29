@@ -146,6 +146,12 @@ namespace Game.App
         private double _confirmationBoundary = double.MinValue;
         private double _answerSince = double.MinValue;
 
+        // 進行中の Advance の終わり。ここまでの操作は、途中で変わった選択をまだ見ていない。
+        private double _frameEnd = double.MinValue;
+
+        // 曖昧な決定を承認にしなかったとき、ここまでに押し始めた承認のクリックも古い答えとして捨てる。
+        private double _unseenUntil = double.MinValue;
+
         /// <summary>この Tick に目標を達成したので、Tick の終わりに自動保存する。</summary>
         private bool _autosaveDue;
 
@@ -280,6 +286,8 @@ namespace Game.App
             _lastDirection = double.MinValue;
             _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
             _answerSince = double.MinValue;
+            _frameEnd = double.MinValue;
+            _unseenUntil = double.MinValue;
         }
 
         /// <summary>
@@ -354,6 +362,7 @@ namespace Game.App
         public void Advance(double now)
         {
             if (!double.IsFinite(now)) { return; }
+            _frameEnd = now;
             var due = Math.Floor(((now - _origin) * FlowSettings.TickRate) - Tick + BoundarySlack);
             if (due > FrameTickLimit)
             {
@@ -394,6 +403,10 @@ namespace Game.App
             }
         }
 
+        /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
+        private void RefuseEarlierClicks(Input input) =>
+            _unseenUntil = Math.Max(Math.Max(input.Time, _frameEnd), _unseenUntil);
+
         private bool NeedsReselection(Input input)
         {
             if (Screen != FlowScreen.Confirm) { return false; }
@@ -406,6 +419,7 @@ namespace Game.App
             // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
             if (Cursor == 0 || !IsConfirm(input.Key) || !_uncertainAt.HasValue) { return false; }
             _uncertainAt = null;
+            RefuseEarlierClicks(input);
             MoveCursor(-1);
             return true;
         }
@@ -489,7 +503,9 @@ namespace Game.App
                 if (input.Down || input.IsClick || input.IsLook || input.IsWheel)
                 {
                     if (input.PressedAt < _confirmationBoundary) { continue; }
-                    if (Screen == FlowScreen.Confirm && (skipping || input.ScreenVersion != ScreenVersion)) { continue; }
+                    if (Screen == FlowScreen.Confirm && input.ScreenVersion != ScreenVersion) { continue; }
+                    if (Screen == FlowScreen.Confirm && skipping) { SkipAnswer(input, until); continue; }
+                    if (Screen == FlowScreen.Confirm && input.ClickItem > 0 && input.PressedAt <= _unseenUntil) { continue; }
                     if (input.PressedAt < _answerSince && (input.IsClick || (input.Down && IsDecision(input.Key)))) { continue; }
                 }
 
@@ -539,6 +555,41 @@ namespace Game.App
                 _active.Add(physical);
                 if (++_activeCount[k] == 1) { Pressed(input.Key); }
             }
+        }
+
+        /// <summary>
+        /// 飛ばした区間で受けた確認への答え。取消だけをふだんと同じ経路で成立させ、承認は当てない。
+        /// 方向は当てずに選択を曖昧とし、画面を見ずに続けた方向でも解けないよう、区間の後も <see cref="GuardTicks"/> の間は残す。
+        /// </summary>
+        private void SkipAnswer(Input input, double until)
+        {
+            var physical = ((int)input.Key, input.Source, input.Device);
+            if (!input.IsClick && (!input.Down || _held.Contains(physical))) { return; }
+            if (!input.IsClick && Repeats(input.Key))
+            {
+                _uncertainAt = until + (GuardTicks / (double)FlowSettings.TickRate);
+                return;
+            }
+
+            // 受付待ちの間の決定は、飛ばした区間でも取消にせず、ふだんと同じく待ちを延ばす。
+            if (!input.IsClick && !IsDecision(input.Key)) { return; }
+            if (input.PressedAt < _answerSince || Suppressed(decision: true)) { return; }
+            if (input.IsClick)
+            {
+                if (input.ClickItem == 0) { Clicked(input.ClickItem); }
+                return;
+            }
+
+            if (IsConfirm(input.Key) && _uncertainAt.HasValue)
+            {
+                // 何を選んだ決定か分からないので、確認を残す。
+                RefuseEarlierClicks(input);
+                return;
+            }
+
+            if (input.Key != FlowKey.Back && !(IsConfirm(input.Key) && Cursor == 0)) { return; }
+            _held.Add(physical);
+            Act(input.Key);
         }
 
         private bool Active(FlowKey key) => _activeCount[(int)key] != 0;

@@ -1846,5 +1846,50 @@ namespace Game.Unity.Tests
             yield return Ticks(game, 4);
             Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
         }
+
+        /// <summary>
+        /// 承認のボタンを押したまま処理落ちし、飛ばした間の方向の後で、取消のつもりの Enter と離しが同じフレームか次のフレームに届く。
+        /// そのクリックは承認にならず、押し直したクリックは 1 回で効く。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStallDoesNotLetTheOlderClickApprove([Values] bool nextFrame)
+        {
+            using var keys = new TestKeyboard();
+            using var events = _devices = new EventDevices();
+            var store = new ProbeStore(Broken);
+            GripGame.UseStoreForTests(store);
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            Choose(flow, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 35);
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 4);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            using var trace = _pointer = new PointerTrace(yes);
+            PointerEvents.Down(yes);
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            System.Threading.Thread.Sleep(600);
+            events.Stroke(a, InputState.currentTime - 0.2, Key.UpArrow);
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 1)));
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            if (nextFrame) { yield return Ticks(game, 4); }
+            PointerEvents.Up(yes);
+            Assert.That((trace.Downs, trace.Ups, trace.Clicks), Is.EqualTo((1, 1, 1)), "UI には届いている");
+            yield return Ticks(game, 4);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, Broken)));
+            PointerEvents.Click(Item(game.Hud.Root, "つくりなおす"));
+            yield return Ticks(game, 4);
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
+        }
     }
 }

@@ -59,6 +59,12 @@ namespace Game.App
         private double? _uncertainAt;
         private double _lastDirection = double.MinValue;
         private double _answerSince = double.MinValue;
+
+        // 進行中の Advance の終わり。ここまでの操作は、途中で変わった選択をまだ見ていない。
+        private double _frameEnd = double.MinValue;
+
+        // 曖昧な決定を承認にしなかったとき、ここまでに押し始めた承認のクリックも古い答えとして捨てる。
+        private double _unseenUntil = double.MinValue;
         private FlowScreen _remakeFrom;
 
         public GripFlow(GripConfig config, FlowSettings settings, ISaveStore store)
@@ -116,6 +122,8 @@ namespace Game.App
             _stale.Clear();
             _confirmSince = Screen == FlowScreen.RemakeConfirm ? now : double.MinValue;
             _answerSince = double.MinValue;
+            _frameEnd = double.MinValue;
+            _unseenUntil = double.MinValue;
             _startTime = now;
             _tick = 0;
         }
@@ -204,6 +212,7 @@ namespace Game.App
 
         public void Advance(double now)
         {
+            _frameEnd = now;
             var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
             var steps = 0;
             while (_tick < target && steps < _settings.MaxTicksPerFrame)
@@ -435,7 +444,12 @@ namespace Game.App
         /// <summary>確認の答えとして古い：前の画面で押した、確認が始まる前か、決定なら解禁の前に押した。</summary>
         private bool IsOutdated(Input input) =>
             input.Version != _screenVersion || input.PressedAt < _confirmSince ||
-            ((input.IsClick || input.Key == FlowKey.Confirm) && input.PressedAt < _answerSince);
+            ((input.IsClick || input.Key == FlowKey.Confirm) && input.PressedAt < _answerSince) ||
+            (input.IsClick && input.X != 0 && input.PressedAt <= _unseenUntil);
+
+        /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
+        private void RefuseEarlierClicks(Input input) =>
+            _unseenUntil = Math.Max(Math.Max(input.Time, _frameEnd), _unseenUntil);
 
         /// <summary>
         /// 飛ばした区間で受けた確認への押下。取消だけを成立させ、つくりなおす答えは捨てる。
@@ -455,7 +469,7 @@ namespace Game.App
             if (!input.IsClick && input.Key == FlowKey.Confirm && _uncertainAt.HasValue)
             {
                 // 捨てた方向の後の決定は取消だったかもしれない。押している途中のクリックも承認にしない。
-                _answerSince = boundary;
+                RefuseEarlierClicks(input);
                 return;
             }
 
@@ -521,6 +535,7 @@ namespace Game.App
                     if (Screen == FlowScreen.RemakeConfirm && Cursor == 1 && _uncertainAt.HasValue)
                     {
                         _uncertainAt = null;
+                        RefuseEarlierClicks(input);
                         MoveCursor(-1);
                         break;
                     }
