@@ -264,6 +264,12 @@ namespace Game.App
         /// <summary>無効化では入力だけを捨て、探索や確認の進行は変えない。</summary>
         public void ResetInput()
         {
+            // 同じ確認が残る間は、捨てる入力に含まれる選択の不確かさだけを引き継ぐ。
+            foreach (var input in _queue)
+            {
+                if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); }
+            }
+
             _queue.Clear();
             _menuHeldDirection = 0;
             _menuRepeatTick = 0;
@@ -275,9 +281,25 @@ namespace Game.App
         /// <summary>確認で実際の押下と区別できない方向通知を受けた。古い保持から選択を動かさない。</summary>
         public void UncertainDirection(double time)
         {
-            if (Screen == FlowScreen.Confirm && time >= _confirmationBoundary && time >= _lastDirection)
+            if (double.IsFinite(time) && Screen == FlowScreen.Confirm && time >= _confirmationBoundary)
             {
-                _uncertainAt = Math.Max(time, _uncertainAt ?? time);
+                _queue.Add(new Input
+                {
+                    Time = time,
+                    Kind = InputKind.UncertainDirection,
+                    Version = _screenVersion,
+                    Seq = _inputSeq++,
+                });
+                SortQueue();
+            }
+        }
+
+        // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
+        private void MarkUncertain(Input input)
+        {
+            if (input.Version == _screenVersion && input.Time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
             }
         }
 
@@ -291,7 +313,7 @@ namespace Game.App
             }
 
             // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
-            if (Cursor == 0 || input.Key != FlowKey.Confirm || _uncertainAt is not { } at || input.Time < at) { return false; }
+            if (Cursor == 0 || input.Key != FlowKey.Confirm || !_uncertainAt.HasValue) { return false; }
             _uncertainAt = null;
             MoveCursor(-1);
             return true;
@@ -445,6 +467,7 @@ namespace Game.App
             {
                 var input = _queue[0];
                 _queue.RemoveAt(0);
+                if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
                 ping |= Apply(input);
             }
 
@@ -541,6 +564,7 @@ namespace Game.App
             {
                 var input = _queue[0];
                 _queue.RemoveAt(0);
+                if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
                 if (input.Kind != InputKind.Key)
                 {
                     // 視点とクリックは飛ばした区間の分を当てない。
@@ -1326,6 +1350,7 @@ namespace Game.App
 
         private enum InputKind
         {
+            UncertainDirection,
             Key,
             Look,
             MenuClick,

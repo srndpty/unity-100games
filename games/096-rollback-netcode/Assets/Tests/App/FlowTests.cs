@@ -23,6 +23,126 @@ namespace Game.App.Tests
         }
 
         [Test]
+        public void DeviceDirectionsDriveMatch([Values] bool useGuest)
+        {
+            var flow = NewFlow();
+            var peer = NewFlow();
+            SaveSteps.Begin(flow, useGuest ? MatchMode.Guest : MatchMode.Host);
+            SaveSteps.Begin(peer, useGuest ? MatchMode.Host : MatchMode.Guest);
+            for (var i = 0; i < 5; i++)
+            {
+                flow.StepOneTick();
+                peer.StepOneTick();
+                SaveSteps.Exchange(flow, peer);
+                SaveSteps.Exchange(peer, flow);
+            }
+
+            void Change(FlowKey key, bool down, long device, int expected)
+            {
+                flow.Key(SaveSteps.Now(flow), key, down, key == FlowKey.Up ? 0 : 2, device);
+                flow.StepOneTick();
+                Assert.That(flow.Session.RecentLocalInputs(1)[0].Input, Is.EqualTo(expected));
+            }
+
+            Change(FlowKey.Up, true, 1, 1);
+            Change(FlowKey.Up, true, 2, 1);
+            Change(FlowKey.Down, true, 3, 0);
+            Change(FlowKey.Up, false, 1, 0);
+            Change(FlowKey.Down, false, 3, 1);
+            Change(FlowKey.Up, false, 2, 0);
+            Change(FlowKey.Up, true, 4, 1);
+            flow.FocusLost();
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Session.RecentLocalInputs(1)[0].Input, Is.Zero);
+        }
+
+        // 接続別の押下世代と次の絶対リピート時刻だけからタイトルのカーソルを予測する。
+        [TestCase(7)]
+        [TestCase(2026)]
+        [TestCase(96)]
+        public void DeviceCursorModel(int seed)
+        {
+            var random = new System.Random(seed);
+            var flow = NewFlow();
+            var count = flow.CurrentItems.Length;
+            var settings = new FlowSettings();
+            var generations = new int[3, 4];
+            var devices = new long[] { 1, 2, 3 };
+            var epoch = 1;
+            var cursor = 0;
+            var direction = 0;
+            var next = long.MaxValue;
+            for (var step = 0; step < 2000; step++)
+            {
+                var board = random.Next(3);
+                var slot = random.Next(4);
+                var op = random.Next(24);
+                var time = SaveSteps.Now(flow);
+                void Send(int index, bool down)
+                {
+                    var delta = index < 2 ? -1 : 1;
+                    flow.Key(time, delta < 0 ? FlowKey.Up : FlowKey.Down, down, index, devices[board]);
+                    if (!down) { generations[board, index] = 0; }
+                    else if (generations[board, index] == 0)
+                    {
+                        generations[board, index] = epoch;
+                        direction = delta;
+                        cursor = (cursor + count + delta) % count;
+                        next = flow.Tick + settings.RepeatDelayTicks;
+                    }
+                }
+
+                if (op == 0)
+                {
+                    flow.MenuClick(time, flow.MenuVersion, 3);
+                    flow.StepOneTick();
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.HowTo));
+                    Tap(flow, FlowKey.Back);
+                    epoch++;
+                    cursor = direction = 0;
+                }
+                else if (op == 1)
+                {
+                    while (direction != 0 && next <= flow.Tick + settings.MaxTicksPerFrame)
+                    {
+                        cursor = (cursor + count + direction) % count;
+                        next += settings.RepeatIntervalTicks;
+                    }
+
+                    flow.Advance(flow.TimeOf(flow.Tick + 12) + 0.001);
+                    direction = 0;
+                }
+                else
+                {
+                    if (op == 2)
+                    {
+                        for (var i = 0; i < 4; i++) { Send(i, false); }
+                        devices[board] += 3;
+                    }
+                    else if (op < 14) { Send(slot, op < 9); }
+
+                    flow.StepOneTick();
+                    var active = false;
+                    var first = direction < 0 ? 0 : 2;
+                    for (var i = 0; i < 3; i++)
+                    {
+                        active |= generations[i, first] == epoch || generations[i, first + 1] == epoch;
+                    }
+
+                    if (!active) { direction = 0; }
+                    if (direction != 0 && flow.Tick == next)
+                    {
+                        cursor = (cursor + count + direction) % count;
+                        next += settings.RepeatIntervalTicks;
+                    }
+                }
+
+                Assert.That(flow.Cursor, Is.EqualTo(cursor), $"step {step}");
+            }
+        }
+
+        [Test]
         public void TitleToVirtualMatchAndPause()
         {
             var flow = NewFlow();

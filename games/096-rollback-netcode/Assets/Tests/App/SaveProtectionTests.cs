@@ -795,5 +795,131 @@ namespace Game.App.Tests
             Assert.That(store.WriteCalls, Is.Zero);
             Assert.That(store.Memory.Content, Is.EqualTo(SaveSteps.Broken));
         }
+
+        [TestCase("stale")]
+        [TestCase("skip")]
+        public void DeviceCannotReviveAnotherHold(string path)
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore(SaveSteps.Broken));
+            if (path == "stale")
+            {
+                flow.Key(SaveSteps.Now(flow), FlowKey.Down, true, 2, 8);
+                flow.StepOneTick();
+            }
+
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            if (path == "skip")
+            {
+                var now = SaveSteps.Now(flow);
+                flow.Key(now + 1, FlowKey.Down, true, 2, 8);
+                flow.Advance(now + 10);
+            }
+
+            flow.Key(SaveSteps.Now(flow), FlowKey.Down, true, 2, 9);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            flow.Key(SaveSteps.Now(flow), FlowKey.Down, false, 2, 9);
+            for (var i = 0; i < 15; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+        }
+
+        [TestCase("broken")]
+        [TestCase("missing")]
+        [TestCase("restore")]
+        public void DeviceCancelProtectsPendingWin(string path)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            Assert.That(SaveSteps.Win(flow, true), Is.Null);
+            SaveSteps.Rest(flow);
+            flow.Key(SaveSteps.Now(flow), FlowKey.Back, true, 6, 1);
+            flow.StepOneTick();
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var good = SaveSteps.Saved(7, 3, SaveSteps.Tuned);
+            if (path == "missing") { store.Memory.Content = null; }
+            if (path == "restore") { store.Memory.Content = good; }
+            var original = store.Memory.Content;
+            var now = SaveSteps.Now(flow);
+            flow.Key(now, FlowKey.Back, true, 6, 2);
+            flow.MenuClick(now, flow.MenuVersion, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(flow.HasUnsaved, Is.True);
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((0, 0)));
+            Assert.That(store.Memory.Content, Is.EqualTo(original));
+
+            store.Memory.Content = good;
+            SaveSteps.Rest(flow);
+            SaveSteps.Choose(flow, SaveSteps.Retry);
+            var again = SaveSteps.NewFlow(store);
+            Assert.That(SaveSteps.Shown(again), Is.EqualTo((8, 3)));
+            Assert.That(SaveSteps.Link(again), Is.EqualTo(SaveSteps.Tuned));
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
+            Assert.That(flow.HasUnsaved, Is.False);
+        }
+
+        [TestCase("between")]
+        [TestCase("both")]
+        [TestCase("same")]
+        [TestCase("split")]
+        [TestCase("resolved")]
+        [TestCase("after")]
+        [TestCase("focus")]
+        [TestCase("disable")]
+        [TestCase("lateAnswer")]
+        [TestCase("skip")]
+        [TestCase("boundary")]
+        public void AmbiguousOrder(string path)
+        {
+            var store = new SaveText.TestSupport.ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var original = store.Memory.Content;
+            var move = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(move, FlowKey.Down, true, 2, 1);
+            flow.Key(move, FlowKey.Down, false, 2, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var first = flow.TimeOf(flow.Tick) + 0.001;
+            var answer = path == "boundary" ? flow.TimeOf(flow.Tick + 1) : path == "same" ? first : first + 0.003;
+            flow.UncertainDirection(first);
+            if (path == "split") { flow.StepOneTick(); }
+            if (path == "focus") { flow.StepOneTick(); flow.FocusLost(); }
+            if (path == "disable") { flow.ResetInput(); }
+            if (path == "lateAnswer")
+            {
+                flow.UncertainDirection(answer + 0.001);
+                flow.StepOneTick();
+            }
+
+            if (path == "skip")
+            {
+                flow.Advance(flow.TimeOf(flow.Tick + 50));
+                answer = flow.TimeOf(flow.Tick) + 0.001;
+            }
+
+            if (path == "resolved")
+            {
+                flow.Key(first + 0.001, FlowKey.Up, true, 0, 3);
+                flow.Key(first + 0.002, FlowKey.Down, true, 2, 3);
+            }
+
+            if (path == "both") { flow.UncertainDirection(first + 0.001); }
+            flow.Key(answer, FlowKey.Confirm, true, 4, 2);
+            if (path == "after") { flow.Key(answer + 0.001, FlowKey.Down, true, 2, 3); }
+            if (path is not ("focus" or "disable"))
+            {
+                flow.UncertainDirection(path == "resolved" ? answer - 0.0005 : answer + 0.001);
+            }
+
+            flow.StepOneTick();
+            if (path == "boundary") { flow.StepOneTick(); }
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == "after" ? 1 : 0));
+        }
     }
 }

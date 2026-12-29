@@ -1,0 +1,54 @@
+種別,列,前結果,後結果,前観測,後観測
+APP,after,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,alias32,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,distinct,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,early,Passed,Passed,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334
+APP,exact,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,extend,Passed,Passed,RemakeConfirm|0|3|0|0|True|False|1.25,RemakeConfirm|0|3|0|0|True|False|1.25
+APP,fresh,Passed,Passed,Title|4|5|0|0|True|False|1.2333333333333334,Title|4|5|0|0|True|False|1.2333333333333334
+APP,late,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,max31,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,reenter,Passed,Passed,RemakeConfirm|0|7|0|0|True|False|1.2333333333333334,RemakeConfirm|0|7|0|0|True|False|1.2333333333333334
+APP,same,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+APP,sameRelease,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,separateRelease,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+APP,tieClick,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,tieKey,Passed,Passed,Title|4|5|0|0|True|False|1.2333333333333334,Title|4|5|0|0|True|False|1.2333333333333334
+APP,within,Passed,Passed,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334
+REC,broken,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False|(6, 3, 100, 100)","(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False|(6, 3, 100, 100)"
+REC,cancel,Passed,Passed,"(1, 0)|True|Title|0|True|broken|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)","(1, 0)|True|Title|0|True|broken|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)"
+REC,locked,Passed,Passed,"(1, 0)|True|Result|0|True|good|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)","(1, 0)|True|Result|0|True|good|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)"
+REC,lost,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False|(6, 3, 100, 100)","(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False|(6, 3, 100, 100)"
+REC,missing,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False|(6, 3, 100, 100)","(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False|(6, 3, 100, 100)"
+REC,restore,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)","(1, 0)|True|Title|1|False|changed|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)"
+REC,restoreDistinct,Passed,Passed,"(1, 0)|True|Title|0|True|good|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)","(1, 0)|True|Title|0|True|good|1|0|(8, 3)|(8, 3)|False|(9, 1, 40, 250)"
+eligible,after,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+eligible,alias32,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+eligible,distinct,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+eligible,early,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+eligible,exact,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+eligible,extend,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+eligible,fresh,Passed,Passed,Title|4|5|0|0|True|False|1.2333333333333334,Title|4|5|0|0|True|False|1.2333333333333334
+eligible,late,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+eligible,max31,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+eligible,reenter,Passed,Passed,RemakeConfirm|0|7|0|0|True|False|1.2333333333333334,RemakeConfirm|0|7|0|0|True|False|1.2333333333333334
+eligible,same,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+eligible,sameRelease,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+eligible,separateRelease,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+eligible,tieClick,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+eligible,tieKey,Passed,Passed,Title|4|5|0|0|True|False|1.2333333333333334,Title|4|5|0|0|True|False|1.2333333333333334
+eligible,within,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+ExtraAudit,manual,Passed,Passed,1.5610635|1.5691616|2.2786166|2.3346208|1/1|1/1/1| T37/MenuClick/Up/0/False@1.549196 QBack/6/True@2.311086 QBack/6/False@2.311086 T83/Key/Back/6/True@2.311086 T83/Key/Back/6/False@2.311086 T83/MenuClick/Up/0/False@2.325820|Title|0,1.5256634|1.5340829|2.2433497|2.2952617|1/1|1/1/1| T37/MenuClick/Up/0/0/False@1.514367 QBack/6/1/True@2.272631 QBack/6/1/False@2.272631 T82/Key/Back/6/1/True@2.272631 T82/Key/Back/6/1/False@2.272631 T83/MenuClick/Up/0/0/False@2.286364|Title|0
+ExtraAudit,auto,Passed,Passed,3.1422859|3.1428920|3.8601701|3.8765372|1/1|1/1/1| T37/MenuClick/Up/0/False@3.128365 QBack/6/True@3.861912 QBack/6/False@3.861912 T81/Key/Back/6/True@3.861912 T81/Key/Back/6/False@3.861912 T81/MenuClick/Up/0/False@3.863424|Title|0,3.1055555|3.1061663|3.8354225|3.8561266|1/1|1/1/1| T37/MenuClick/Up/0/0/False@3.091199 QBack/6/1/True@3.843750 QBack/6/1/False@3.843750 T82/Key/Back/6/1/True@3.843750 T82/Key/Back/6/1/False@3.843750 T82/MenuClick/Up/0/0/False@3.846153|Title|0
+ExtraAudit,alone,Passed,Passed,4.7377059|4.7383822|5.4553713|5.4717078|1/1|1/0/0| T37/MenuClick/Up/0/False@4.723302 QBack/6/True@5.456654 QBack/6/False@5.456654 T81/Key/Back/6/True@5.456654 T81/Key/Back/6/False@5.456654|Title|0,4.7229514|4.7234285|5.4407278|5.4568374|1/1|1/0/0| T37/MenuClick/Up/0/0/False@4.708257 QBack/6/1/True@5.441903 QBack/6/1/False@5.441903 T81/Key/Back/6/1/True@5.441903 T81/Key/Back/6/1/False@5.441903|Title|0
+ExtraAudit,after,Passed,Passed,6.2677368|6.2682008|6.9855195|7.0042168|1/1|1/1/1| T37/MenuClick/Up/0/False@6.253385 QBack/6/True@6.987549 QBack/6/False@6.987549 T81/MenuClick/Up/0/False@6.986911 T81/Key/Back/6/True@6.987549 T81/Key/Back/6/False@6.987549|Title|1,6.2454496|6.2460482|6.9630169|6.9817559|1/1|1/1/1| T37/MenuClick/Up/0/0/False@6.230831 QBack/6/1/True@6.964791 QBack/6/1/False@6.964791 T81/MenuClick/Up/0/0/False@6.964232 T81/Key/Back/6/1/True@6.964791 T81/Key/Back/6/1/False@6.964791|Title|1
+ExtraAudit,early,Passed,Passed,7.7921535|7.7926906|8.5097901|7.7926906|0/0|1/1/1| T37/MenuClick/Up/0/False@7.777873 T81/MenuClick/Up/0/False@8.509909|RemakeConfirm|0,7.7674390|7.7680771|8.4848967|7.7680771|0/0|1/1/1| T37/MenuClick/Up/0/0/False@7.752742 T81/MenuClick/Up/0/0/False@8.485007|RemakeConfirm|0
+ExtraAudit,draw,Passed,Passed,9.3172765|9.3178137|10.0348992|9.3178137|1/1|0/0/0| T37/MenuClick/Up/0/False@9.302783 QBack/6/False@9.317545 T81/Key/Back/6/False@9.317545|RemakeConfirm|0,9.2887228|9.2891462|10.0062920|9.2891462|1/1|0/0/0| T37/MenuClick/Up/0/0/False@9.274077|RemakeConfirm|0
+ExtraAudit,fresh,Passed,Passed,10.8397321|10.8404678|11.5575412|11.5738974|1/1|0/0/0| T37/MenuClick/Up/0/False@10.825284 QBack/6/True@11.557566 QBack/6/False@11.557566 T81/Key/Back/6/True@11.557566 T81/Key/Back/6/False@11.557566|Title|0,10.8179148|10.8184490|11.5372475|11.5517134|1/1|0/0/0| T37/MenuClick/Up/0/0/False@10.803640 QBack/6/1/True@11.537263 QBack/6/1/False@11.537263 T81/Key/Back/6/1/True@11.537263 T81/Key/Back/6/1/False@11.537263|Title|0
+ExtraAudit,focus,Passed,Passed,12.3638512|12.3649653|13.0815093|13.0822623|1/1|0/0/0| T37/MenuClick/Up/0/False@12.349288 QBack/6/False@13.081509 T87/Key/Back/6/False@13.081509|RemakeConfirm|0,12.3392314|12.3399607|13.0568182|13.0573822|1/1|0/0/0| T37/MenuClick/Up/0/0/False@12.324892|RemakeConfirm|0
+ExtraAudit,refocus,Passed,Passed,13.9924304|13.9930959|14.7099098|14.8264740|1/1|0/0/0| T37/MenuClick/Up/0/False@13.978033 QBack/6/True@14.810060 QBack/6/False@14.810060 T87/Key/Back/6/True@14.810060 T87/Key/Back/6/False@14.810060|Title|0,13.9598231|13.9603425|14.6774462|14.7938877|1/1|0/0/0| T37/MenuClick/Up/0/0/False@13.945494 QBack/6/1/True@14.777447 QBack/6/1/False@14.777447 T87/Key/Back/6/1/True@14.777447 T87/Key/Back/6/1/False@14.777447|Title|0
+ExtraAudit,Click,Failed,Failed,15.6159498|15.6165808|16.3337014|16.3499418|1/1|1/1/1| T37/MenuClick/Up/0/False@15.601330 QBack/6/True@16.334934 QBack/6/False@16.334934 T81/MenuClick/Up/0/False@16.333769 T81/Key/Back/6/True@16.334934 T81/Key/Back/6/False@16.334934|Title|1,15.5831801|15.5838969|16.3008420|16.3171833|1/1|1/1/1| T37/MenuClick/Up/0/0/False@15.568688 QBack/6/1/True@16.301956 QBack/6/1/False@16.301956 T81/MenuClick/Up/0/0/False@16.300923 T81/Key/Back/6/1/True@16.301956 T81/Key/Back/6/1/False@16.301956|Title|1
+ExtraAudit,AutoClick,Failed,Failed,17.1436215|17.1440200|17.8613459|17.8776974|1/1|1/1/1| T37/MenuClick/Up/0/False@17.128963 QBack/6/True@17.862544 QBack/6/False@17.862544 T81/MenuClick/Up/0/False@17.861416 T81/Key/Back/6/True@17.862544 T81/Key/Back/6/False@17.862544|Title|1,17.1082594|17.1086427|17.8260394|17.8421281|1/1|1/1/1| T37/MenuClick/Up/0/0/False@17.093700 QBack/6/1/True@17.827247 QBack/6/1/False@17.827247 T81/MenuClick/Up/0/0/False@17.826108 T81/Key/Back/6/1/True@17.827247 T81/Key/Back/6/1/False@17.827247|Title|1
+ExtraAudit,Draw,Failed,Failed,18.7333553|18.7338346|19.4508679|19.4672907|1/1|0/0/0| T37/MenuClick/Up/0/False@18.718809 QBack/6/True@18.733595 QBack/6/False@18.733595 T81/Key/Back/6/True@18.733595 T81/Key/Back/6/False@18.733595|Title|0,18.6949567|18.6956348|19.4123556|19.4288360|1/1|0/0/0| T37/MenuClick/Up/0/0/False@18.680550 QBack/6/1/True@18.695296 QBack/6/1/False@18.695296 T81/Key/Back/6/1/True@18.695296 T81/Key/Back/6/1/False@18.695296|Title|0
+ExtraAudit,Focus,Failed,Failed,20.2566410|20.2574012|20.9743517|21.0906320|1/1|0/0/0| T37/MenuClick/Up/0/False@20.242222 QBack/6/True@20.974352 QBack/6/False@20.974352 T87/Key/Back/6/True@20.974352 T87/Key/Back/6/False@20.974352|Title|0,20.2178367|20.2182640|20.9357828|21.0519829|1/1|0/0/0| T37/MenuClick/Up/0/0/False@20.203364 QBack/6/1/True@20.935783 QBack/6/1/False@20.935783 T87/Key/Back/6/1/True@20.935783 T87/Key/Back/6/1/False@20.935783|Title|0
+ExtraAudit,Eligible,Failed,Failed,21.8775763|21.8783335|22.5955709|22.6116420|0/0|1/1/1| T37/MenuClick/Up/0/False@21.862891 T81/MenuClick/Up/0/False@22.595690|Title|1,21.8400099|21.8404683|22.5578044|22.5741066|0/0|1/1/1| T37/MenuClick/Up/0/0/False@21.825313 T81/MenuClick/Up/0/0/False@22.557929|Title|1

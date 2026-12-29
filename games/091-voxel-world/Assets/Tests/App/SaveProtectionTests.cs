@@ -951,5 +951,69 @@ namespace Game.App.Tests
             Assert.That(Encode(flow.Run!), Is.EqualTo(Encode(control.Run!)));
             Assert.That(flow.Run!.Selected, Is.EqualTo(control.Run!.Selected));
         }
+
+        [TestCase("between")]
+        [TestCase("both")]
+        [TestCase("same")]
+        [TestCase("split")]
+        [TestCase("resolved")]
+        [TestCase("after")]
+        [TestCase("focus")]
+        [TestCase("disable")]
+        [TestCase("lateAnswer")]
+        [TestCase("skip")]
+        [TestCase("boundary")]
+        public void AmbiguousOrder(string path)
+        {
+            var store = new SaveText.TestSupport.ProbeStore(SaveSteps.World(7));
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Wait(flow);
+            flow.Click(flow.TimeOf(flow.Tick) + 0.001, flow.ScreenVersion, 1);
+            SaveSteps.Wait(flow);
+            var original = store.Memory.Content;
+            var move = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(move, FlowKey.Down, true, 2, 1);
+            flow.Key(move, FlowKey.Down, false, 2, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var first = flow.TimeOf(flow.Tick) + 0.001;
+            var answer = path == "boundary" ? flow.TimeOf(flow.Tick + 1) : path == "same" ? first : first + 0.003;
+            flow.UncertainDirection(first);
+            if (path == "split") { flow.StepOneTick(); }
+            if (path == "focus") { flow.StepOneTick(); flow.FocusLost(); }
+            if (path == "disable") { flow.ResetInput(); }
+            if (path == "lateAnswer")
+            {
+                flow.UncertainDirection(answer + 0.001);
+                flow.StepOneTick();
+            }
+
+            if (path == "skip")
+            {
+                flow.Advance(flow.TimeOf(flow.Tick + 50));
+                answer = flow.TimeOf(flow.Tick) + 0.001;
+            }
+
+            if (path == "resolved")
+            {
+                flow.Key(first + 0.001, FlowKey.Up, true, 0, 3);
+                flow.Key(first + 0.002, FlowKey.Down, true, 2, 3);
+            }
+
+            if (path == "both") { flow.UncertainDirection(first + 0.001); }
+            flow.Key(answer, FlowKey.Confirm, true, 4, 2);
+            if (path == "after") { flow.Key(answer + 0.001, FlowKey.Down, true, 2, 3); }
+            if (path is not ("focus" or "disable"))
+            {
+                flow.UncertainDirection(path == "resolved" ? answer - 0.0005 : answer + 0.001);
+            }
+
+            flow.StepOneTick();
+            if (path == "boundary") { flow.StepOneTick(); }
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == "after" ? 1 : 0));
+        }
     }
 }
