@@ -53,6 +53,8 @@ namespace Game.Unity
         private int _mouseFrame;
         private Button _pressed;
         private double _pressedAt;
+        private readonly Dictionary<Keyboard, int> _connections = new();
+        private int _nextConnection;
         private readonly Dictionary<UnityEngine.InputSystem.Controls.KeyControl, double> _menuDown = new();
         private float _yaw = 90f;
         private float _pitch;
@@ -141,6 +143,7 @@ namespace Game.Unity
             ReleaseJoint(Hand.Left);
             ReleaseJoint(Hand.Right);
             _menuDown.Clear();
+            _connections.Clear();
             _flow = new GripFlow(settings.Rules, settings.Flow, store);
             _drawnMenu = -1;
             _flow.Start(0);
@@ -242,6 +245,7 @@ namespace Game.Unity
             if (_focused == value) { return; }
             _pressed = null;
             _menuDown.Clear();
+            _connections.Clear();
             if (value && _flow?.Screen == FlowScreen.RemakeConfirm)
             {
                 _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
@@ -279,6 +283,7 @@ namespace Game.Unity
             Physics.IgnoreCollision(leftCollider, rightCollider);
             FirstStore = SaveIsolation.Choose(_storeForTests, CreateStore);
             _menuDown.Clear();
+            _connections.Clear();
             _flow = new GripFlow(settings.Rules, settings.Flow, FirstStore);
             _flow.Start(InputState.currentTime);
             _font = FontAsset.CreateFontAsset(FontFamily, "Regular");
@@ -315,6 +320,7 @@ namespace Game.Unity
 
             _pendingDowns = 0;
             _menuDown.Clear();
+            _connections.Clear();
             _pressed = null;
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
             RestorePhysicsClock();
@@ -505,11 +511,12 @@ namespace Game.Unity
 
         private void DeviceChanged(InputDevice device, InputDeviceChange change)
         {
-            if (device is Keyboard keyboard && _menuDown.Count != 0 &&
+            if (device is Keyboard keyboard && _connections.ContainsKey(keyboard) &&
                 change is InputDeviceChange.Disconnected or InputDeviceChange.Removed or
                     InputDeviceChange.Disabled or InputDeviceChange.SoftReset or InputDeviceChange.HardReset)
             {
                 ReadMenuKeys(keyboard, InputState.currentTime, reset: true);
+                _connections.Remove(keyboard);
             }
         }
 
@@ -565,12 +572,37 @@ namespace Game.Unity
             double now, InputEventPtr inputEvent, bool reset, bool menuOnly = false)
         {
             // 端末ごとに6つの割り当てを区別し、確認をまたぐときも同じ番号で離す。
-            var source = (key.device.deviceId << 3) | slot;
+            var keyboard = (Keyboard)key.device;
+            if (!_connections.TryGetValue(keyboard, out var connection))
+            {
+                if (reset) { return; }
+                connection = ++_nextConnection;
+                _connections.Add(keyboard, connection);
+            }
+
+            var source = (connection << 3) | slot;
             if (inputEvent.valid)
             {
                 if (!key.ReadValueFromEvent(inputEvent, out var value)) { return; }
                 var down = value >= 0.5f;
-                if (down == key.isPressed) { return; }
+                // 再追加直後は isPressed だけが押下のまま残ることがある。
+                if (down == (key.ReadValue() >= 0.5f)) { return; }
+                if (now < keyboard.lastUpdateTime)
+                {
+                    // 実値に反映されない過去の状態。解放は現在の保持に触れない。
+                    if (down && _flow.Screen == FlowScreen.RemakeConfirm && CanPress(now))
+                    {
+                        if (flowKey is FlowKey.Up or FlowKey.Down) { _flow.UncertainDirection(now); }
+                        if (flowKey == FlowKey.Back && !_menuDown.ContainsKey(key))
+                        {
+                            _flow.Key(now, flowKey, true, source);
+                            _flow.Key(now, flowKey, false, source);
+                        }
+                    }
+
+                    return;
+                }
+
                 if (down)
                 {
                     if (_flow.Screen == FlowScreen.RemakeConfirm && CanPress(now) && _menuDown.TryAdd(key, now))

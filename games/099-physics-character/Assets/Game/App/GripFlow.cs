@@ -56,6 +56,8 @@ namespace Game.App
         private int _screenVersion;
         private long _inputSeq;
         private int _guardTicks;
+        private double? _uncertainAt;
+        private double _lastDirection = double.MinValue;
         private double _answerSince = double.MinValue;
         private FlowScreen _remakeFrom;
 
@@ -107,6 +109,8 @@ namespace Game.App
         public void Start(double now)
         {
             // 原点が替わる。進行や確認内容は保ち、以前の時計の操作だけを切り離す。
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
@@ -117,6 +121,31 @@ namespace Game.App
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
+
+        /// <summary>確認中、短押しか保持の再通知か特定できない方向を記録する。</summary>
+        public void UncertainDirection(double time)
+        {
+            if (double.IsFinite(time) && Screen == FlowScreen.RemakeConfirm && time >= _confirmSince)
+            {
+                _queue.Add(new Input
+                {
+                    Time = time,
+                    IsUncertain = true,
+                    Version = _screenVersion,
+                    Seq = _inputSeq++,
+                });
+                SortQueue();
+            }
+        }
+
+        // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
+        private void MarkUncertain(Input input)
+        {
+            if (input.Version == _screenVersion && input.Time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
+            }
+        }
 
         public void Key(double time, FlowKey key, bool down, int source = 0)
         {
@@ -156,6 +185,12 @@ namespace Game.App
 
         public void FocusLost(double now)
         {
+            // 同じ確認に戻るため、未解決の選択だけを引き継ぐ。
+            foreach (var input in _queue)
+            {
+                if (input.IsUncertain) { MarkUncertain(input); }
+            }
+
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
@@ -185,6 +220,13 @@ namespace Game.App
                 {
                     var input = _queue[0];
                     _queue.RemoveAt(0);
+                    if (input.IsUncertain) { MarkUncertain(input); continue; }
+                    if (Screen == FlowScreen.RemakeConfirm && (input.IsClick || input.Down))
+                    {
+                        SkipAnswer(input, boundary);
+                        continue;
+                    }
+
                     if (input.IsClick)
                     {
                         continue;
@@ -193,7 +235,6 @@ namespace Game.App
                     var key = (input.Key, input.Source);
                     if (input.Down)
                     {
-                        if (Screen == FlowScreen.RemakeConfirm) { continue; }
                         _held.Add(key);
                         _stale.Add(key);
                     }
@@ -218,6 +259,7 @@ namespace Game.App
                 {
                     var input = _queue[0];
                     _queue.RemoveAt(0);
+                    if (input.IsUncertain) { MarkUncertain(input); continue; }
                     Apply(input);
                 }
             }
@@ -390,15 +432,41 @@ namespace Game.App
             return true;
         }
 
+        /// <summary>確認の答えとして古い：前の画面で押した、確認が始まる前か、決定なら解禁の前に押した。</summary>
+        private bool IsOutdated(Input input) =>
+            input.Version != _screenVersion || input.PressedAt < _confirmSince ||
+            ((input.IsClick || input.Key == FlowKey.Confirm) && input.PressedAt < _answerSince);
+
+        /// <summary>
+        /// 飛ばした区間で受けた確認への押下。取消だけを成立させ、つくりなおす答えは捨てる。
+        /// 方向は動かさずに捨てるので、画面を見て選び直すまで（<see cref="GuardTicks"/> の間に続けた方向も含めて）キーの承認を止める。
+        /// </summary>
+        private void SkipAnswer(Input input, double boundary)
+        {
+            if (IsOutdated(input) || (!input.IsClick && _held.Contains((input.Key, input.Source)))) { return; }
+            if (!input.IsClick && input.Key is (FlowKey.Up or FlowKey.Down))
+            {
+                _uncertainAt = boundary + (GuardTicks / (double)_settings.TickRate);
+                return;
+            }
+
+            var decision = input.IsClick || input.Key == FlowKey.Confirm;
+            if (decision && _guardTicks > 0) { return; }
+            if (!input.IsClick && input.Key == FlowKey.Confirm && _uncertainAt.HasValue)
+            {
+                // 捨てた方向の後の決定は取消だったかもしれない。押している途中のクリックも承認にしない。
+                _answerSince = boundary;
+                return;
+            }
+
+            var cancels = input.IsClick ? input.X == 0 : input.Key == FlowKey.Back || (decision && Cursor == 0);
+            if (cancels) { Apply(input); }
+        }
+
         private void Apply(Input input)
         {
             // 受信版が合っても発生時刻が古い押下は保持に入れない。解放は版・時刻を問わず通す。
-            if (Screen == FlowScreen.RemakeConfirm && (input.IsClick || input.Down) &&
-                (input.Version != _screenVersion || input.PressedAt < _confirmSince ||
-                 ((input.IsClick || input.Key == FlowKey.Confirm) && input.PressedAt < _answerSince)))
-            {
-                return;
-            }
+            if (Screen == FlowScreen.RemakeConfirm && (input.IsClick || input.Down) && IsOutdated(input)) { return; }
 
             if (input.IsClick)
             {
@@ -439,17 +507,25 @@ namespace Game.App
             switch (input.Key)
             {
                 case FlowKey.Up:
-                    MoveCursor(-1);
-                    break;
                 case FlowKey.Down:
-                    MoveCursor(1);
-                    break;
-                case FlowKey.Confirm:
-                    if (!Suppressed())
+                    if (Screen == FlowScreen.RemakeConfirm)
                     {
-                        Activate(input.Time);
+                        _lastDirection = Math.Max(input.Time, _lastDirection);
+                        if (input.Time >= _uncertainAt) { _uncertainAt = null; }
                     }
 
+                    MoveCursor(input.Key == FlowKey.Up ? -1 : 1);
+                    break;
+                case FlowKey.Confirm:
+                    if (Suppressed()) { break; }
+                    if (Screen == FlowScreen.RemakeConfirm && Cursor == 1 && _uncertainAt.HasValue)
+                    {
+                        _uncertainAt = null;
+                        MoveCursor(-1);
+                        break;
+                    }
+
+                    Activate(input.Time);
                     break;
                 case FlowKey.Back:
                     if (Screen == FlowScreen.HowTo)
@@ -595,6 +671,8 @@ namespace Game.App
             };
             // 項目の意味が替わった Tick の末から次の操作を受け付ける。
             if (Screen == FlowScreen.RemakeConfirm) { _confirmSince = TimeOf(_tick + 1); }
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _screenVersion++;
             foreach (var held in _held)
             {
@@ -619,6 +697,7 @@ namespace Game.App
             public int Version;
             public long Seq;
             public bool IsClick;
+            public bool IsUncertain;
         }
     }
 }

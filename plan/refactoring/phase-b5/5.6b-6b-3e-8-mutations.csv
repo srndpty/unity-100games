@@ -1,0 +1,65 @@
+作品,変異,試験,正常,結果,観測
+099,Cached,"ReaddedEscape(true,true,true)",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=physics-character version=1 fingerprint=39B33FA0 be"
+099,Reuse,ReconnectWithQueuedPress(),成功,検出,Expected: not equal to 50 But was: 50
+099,Life,ReconnectWithQueuedPress(),成功,検出,Expected: 3 But was: 1
+099,LateUp,"DelayedSnapshot(""release"")",成功,検出,Expected: 1 But was: 0
+099,Clamp,"AnswerPolledRelease(Key.DownArrow,""pending"")",成功,検出,Expected: 1 But was: 0
+099,Keep,"AnswerPhysicalKeys(""repeat"")",成功,検出,Expected: 0 But was: 1
+099,Twice,AnswerQueueKeepsEachEdgeOnce(),成功,検出,Expected: 4 But was: 6
+099,Enter,"DelayedSnapshot(""enter"") 初回",成功,未検出,
+099,Order,"AnswerCompletionOrder(""manual"")",成功,検出,Expected: 0 But was: 1
+099,Eligible,"AnswerCompletionOrder(""guard"")",成功,検出,Expected: RemakeConfirm But was: Title
+099,Enable,ReturnDuringQuestion(true),成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=physics-character version=1 fingerprint=39B33FA0 be"
+099,Qualify,ReturnDuringQuestion(false),成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=physics-character version=1 fingerprint=39B33FA0 be"
+099,Unsafe,"DelayedSnapshot(""single"")",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=physics-character version=1 fingerprint=39B33FA0 be"
+099,Latest,"DelayedSnapshot(""between"")",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=physics-character version=1 fingerprint=39B33FA0 be"
+099,Double,AnswerPendingRecovery(),成功,検出,Expected: 8 But was: 9
+099,NoWrite,"DelayedSnapshot(""fresh"")",成功,検出,Expected: 1 But was: 0
+099,All,"AnswerPhysicalKeys(""second"") 初回",成功,未検出,
+099,All,"DelayedSnapshot(""other"")",成功,検出,Expected: 1 But was: 0
+099,Enter,"DelayedSnapshot(""enter"")",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=physics-character version=1 fingerprint=39B33FA0 be"
+100,Cached,"ReaddedEscape(true,true,true)",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=systemic-action version=2 fingerprint=9D657284 clea"
+100,Reuse,ReconnectWithQueuedPress(),成功,検出,Expected: not equal to 50 But was: 50
+100,Life,ReconnectWithQueuedPress(),成功,検出,Expected: 3 But was: 1
+100,LateUp,"DelayedSnapshot(""release"")",成功,検出,Expected: 1 But was: 0
+100,Clamp,"AnswerPolledRelease(Key.DownArrow,""pending"")",成功,検出,Expected: 1 But was: 0
+100,Keep,"AnswerPhysicalKeys(""repeat"")",成功,検出,Expected: 0 But was: 1
+100,Twice,AnswerQueueKeepsEachEdgeOnce(),成功,検出,Expected: 4 But was: 6
+100,Enter,"DelayedSnapshot(""enter"") 初回",成功,未検出,
+100,Order,"AnswerCompletionOrder(""manual"")",成功,検出,Expected: 0 But was: 1
+100,Eligible,"AnswerCompletionOrder(""guard"")",成功,検出,Expected: RemakeConfirm But was: Title
+100,Enable,ReturnDuringQuestion(true),成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=systemic-action version=2 fingerprint=9D657284 clea"
+100,Qualify,ReturnDuringQuestion(false),成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=systemic-action version=2 fingerprint=9D657284 clea"
+100,Unsafe,"DelayedSnapshot(""single"")",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=systemic-action version=2 fingerprint=9D657284 clea"
+100,Latest,"DelayedSnapshot(""between"")",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=systemic-action version=2 fingerprint=9D657284 clea"
+100,Double,AnswerPendingRecovery(),成功,検出,Expected: 8 But was: 9
+100,NoWrite,"DelayedSnapshot(""fresh"")",成功,検出,Expected: 1 But was: 0
+100,All,"AnswerPhysicalKeys(""second"") 初回",成功,未検出,
+100,All,"DelayedSnapshot(""other"")",成功,検出,Expected: 1 But was: 0
+100,Enter,"DelayedSnapshot(""enter"")",成功,検出,"Expected: (0, 0, 壊れた記録) But was: (1, 0, kind=systemic-action version=2 fingerprint=9D657284 clea"
+099,Skip:NoBack,App 全件,成功,検出,"13/632件失敗 SkippedCancelStopsLaterApproval(""esc"",False,0.5d,""split"") / SkippedCancelStopsLaterApproval(""esc"",True,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""esc"",False,0.9999d,""split"")"
+100,Skip:NoBack,App 全件,成功,検出,"13/646件失敗 SkippedCancelStopsLaterApproval(""esc"",True,1.0d,""same"") / SkippedInputKeepsFreshAnswer(""reopen"") / SkippedCancelStopsLaterApproval(""esc"",False,0.5d,""split"")"
+099,Skip:NoEnter,App 全件,成功,検出,"6/632件失敗 SkippedCancelStopsLaterApproval(""enter"",True,0.13333333333333333d,""split"") / SkippedCancelStopsLaterApproval(""enter"",True,0.9999d,""same"") / SkippedCancelStopsLaterApproval(""enter"",True,0.5d,""same"")"
+100,Skip:NoEnter,App 全件,成功,検出,"6/646件失敗 SkippedCancelStopsLaterApproval(""enter"",True,0.13333333333333333d,""split"") / SkippedCancelStopsLaterApproval(""enter"",True,0.13333333333333333d,""same"") / SkippedCancelStopsLaterApproval(""enter"",True,0.5d,""same"")"
+099,Skip:NoClick,App 全件,成功,検出,"6/632件失敗 SkippedCancelStopsLaterApproval(""click"",True,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""click"",True,0.13333333333333333d,""split"") / SkippedCancelStopsLaterApproval(""click"",True,0.5d,""split"")"
+100,Skip:NoClick,App 全件,成功,検出,"6/646件失敗 SkippedCancelStopsLaterApproval(""click"",True,0.5d,""split"") / SkippedCancelStopsLaterApproval(""click"",True,0.13333333333333333d,""same"") / SkippedCancelStopsLaterApproval(""click"",True,0.13333333333333333d,""split"")"
+099,Skip:YesClick,App 全件,成功,検出,"1/634件失敗 SkippedInputKeepsFreshAnswer(""approveClick"")（初回は未検出。列を追加して再実行）"
+100,Skip:YesClick,App 全件,成功,検出,"1/648件失敗 SkippedInputKeepsFreshAnswer(""approveClick"")（初回は未検出。列を追加して再実行）"
+099,Skip:YesEnter,App 全件,成功,検出,"1/632件失敗 SkippedInputKeepsFreshAnswer(""enter"")"
+100,Skip:YesEnter,App 全件,成功,検出,"1/646件失敗 SkippedInputKeepsFreshAnswer(""enter"")"
+099,Skip:Barrier,App 全件,成功,検出,"6/632件失敗 SkippedCancelStopsLaterApproval(""directionEnter"",True,0.5d,""same"") / SkippedCancelStopsLaterApproval(""directionEnter"",True,1.0d,""split"") / SkippedCancelStopsLaterApproval(""directionEnter"",True,0.5d,""split"")"
+100,Skip:Barrier,App 全件,成功,検出,"6/646件失敗 SkippedCancelStopsLaterApproval(""directionEnter"",True,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""directionEnter"",True,1.0d,""same"") / SkippedCancelStopsLaterApproval(""directionEnter"",True,1.0d,""split"")"
+099,Skip:Window,App 全件,成功,検出,"6/632件失敗 SkippedCancelStopsLaterApproval(""roundTrip"",False,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""roundTrip"",False,0.5d,""same"") / SkippedCancelStopsLaterApproval(""roundTrip"",False,0.13333333333333333d,""split"")"
+100,Skip:Window,App 全件,成功,検出,"6/646件失敗 SkippedCancelStopsLaterApproval(""roundTrip"",False,0.5d,""split"") / SkippedCancelStopsLaterApproval(""roundTrip"",False,0.13333333333333333d,""split"") / SkippedCancelStopsLaterApproval(""roundTrip"",False,0.9999d,""split"")"
+099,Skip:NoMark,App 全件,成功,検出,"25/632件失敗 SkippedCancelStopsLaterApproval(""roundTrip"",False,0.5d,""split"") / SkippedCancelStopsLaterApproval(""roundTrip"",False,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""roundTrip"",False,0.13333333333333333d,""split"")"
+100,Skip:NoMark,App 全件,成功,検出,"25/646件失敗 SkippedCancelStopsLaterApproval(""directionEnter"",False,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""direction"",False,1.0d,""same"") / SkippedCancelStopsLaterApproval(""directionEnter"",True,1.0d,""same"")"
+099,Skip:Move,App 全件,成功,検出,"3/632件失敗 SkippedInputKeepsFreshAnswer(""reselect"") / SkippedInputKeepsFreshAnswer(""settled"") / SkippedAnswerDoesNotConsumeNextPress"
+100,Skip:Move,App 全件,成功,検出,"3/646件失敗 SkippedInputKeepsFreshAnswer(""reselect"") / SkippedAnswerDoesNotConsumeNextPress / SkippedInputKeepsFreshAnswer(""settled"")"
+099,Skip:Held,App 全件,成功,検出,"1/634件失敗 SkippedInputKeepsFreshAnswer(""repeatedDirection"")（初回は未検出。列を追加して再実行）"
+100,Skip:Held,App 全件,成功,検出,"1/648件失敗 SkippedInputKeepsFreshAnswer(""repeatedDirection"")（初回は未検出。列を追加して再実行）"
+099,Skip:Outdated,App 全件,成功,未検出（等価）,0/634件失敗
+100,Skip:Outdated,App 全件,成功,未検出（等価）,0/648件失敗
+099,Skip:Guard,App 全件,成功,検出,"1/634件失敗 SkippedInputKeepsFreshAnswer(""guard"")（初回は未検出。列を追加して再実行）"
+100,Skip:Guard,App 全件,成功,検出,"1/648件失敗 SkippedInputKeepsFreshAnswer(""guard"")（初回は未検出。列を追加して再実行）"
+099,Skip:Drop,App 全件,成功,検出,"50/632件失敗 SkippedInputKeepsFreshAnswer(""reopen"") / SkippedCancelStopsLaterApproval(""click"",True,0.9999d,""split"") / SkippedCancelStopsLaterApproval(""directionEnter"",False,0.9999d,""split"")"
+100,Skip:Drop,App 全件,成功,検出,"50/646件失敗 SkippedCancelStopsLaterApproval(""esc"",False,0.5d,""split"") / SkippedCancelStopsLaterApproval(""directionEnter"",False,0.5d,""split"") / SkippedCancelStopsLaterApproval(""esc"",False,1.0d,""same"")"
