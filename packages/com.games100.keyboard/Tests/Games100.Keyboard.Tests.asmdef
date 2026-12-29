@@ -1,0 +1,24 @@
+{
+  "name": "Games100.Keyboard.Tests",
+  "rootNamespace": "Games100.Keyboard.Tests",
+  "references": [
+    "Games100.Keyboard",
+    "Games100.TestSupport",
+    "Unity.InputSystem",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
