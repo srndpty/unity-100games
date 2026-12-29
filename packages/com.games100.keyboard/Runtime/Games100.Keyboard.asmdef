@@ -1,0 +1,6 @@
+{
+  "name": "Games100.Keyboard",
+  "rootNamespace": "Games100.Input",
+  "references": ["Unity.InputSystem"],
+  "autoReferenced": false
+}
