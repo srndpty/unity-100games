@@ -1,0 +1,331 @@
+作品,確認中の変化,回答,書込の故障,未保存で始める,回答後の画面,書込呼出,直後の成功,直後に元のまま,回答前の未保存,回答後の未保存,再試行後の成功,最終の成功,削除,最終に外部の内容のまま,読み直した値,最終の未保存,例外,判定
+091,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+091,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+091,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+091,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,vanished,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+091,none,approve,throw,False,Play,1,0,True,False,False,1,1,0,False,つづきから,False,NotSupportedException,期待どおり
+091,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,none,approve,fail,False,Play,1,0,True,False,False,1,1,0,False,つづきから,False,,期待どおり
+091,otherBroken,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+091,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,otherBroken,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+091,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,none,approve,ok,False,Play,1,1,False,False,False,1,1,0,False,つづきから,True,,期待どおり
+091,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+091,otherBroken,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+091,vanished,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+091,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,vanished,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+091,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+091,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+091,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,otherBroken,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+092,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+092,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,vanished,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,none,approve,throw,False,Play,1,0,True,False,True,1,1,0,False,つづきから,False,NotSupportedException,期待どおり
+092,otherBroken,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+092,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,none,approve,fail,False,Play,1,0,True,False,True,1,1,0,False,つづきから,False,,期待どおり
+092,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,otherBroken,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+092,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+092,vanished,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+092,vanished,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+092,none,approve,ok,False,Play,1,1,False,False,False,1,1,0,False,つづきから,True,,期待どおり
+092,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+092,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+093,vanished,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+093,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,none,approve,ok,False,Play,1,1,False,False,False,1,1,0,False,つづきから,True,,期待どおり
+093,otherBroken,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+093,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+093,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+093,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,vanished,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+093,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,none,approve,fail,False,Play,1,0,True,False,True,1,1,0,False,つづきから,False,,期待どおり
+093,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+093,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+093,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,none,approve,throw,False,Play,1,0,True,False,True,1,1,0,False,つづきから,False,NotSupportedException,期待どおり
+093,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,otherBroken,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+093,vanished,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,無,False,,期待どおり
+093,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,otherBroken,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+093,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,つづきから,False,,期待どおり
+093,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,セーブを読み直す,False,,期待どおり
+096,vanished,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 0)",False,,期待どおり
+096,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+096,otherBroken,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,unreadable,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,valid,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(8, 3)",False,NotSupportedException,期待どおり
+096,valid,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,"(7, 3)",True,,期待どおり
+096,valid,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(8, 3)",False,,期待どおり
+096,valid,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,"(7, 3)",True,,期待どおり
+096,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,vanished,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,none,approve,throw,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,NotSupportedException,期待どおり
+096,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,unreadable,approve,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,vanished,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+096,unreadable,approve,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,valid,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(8, 3)",False,,期待どおり
+096,vanished,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,otherBroken,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 0)",False,,期待どおり
+096,unreadable,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+096,none,approve,fail,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+096,otherBroken,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+096,none,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,valid,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,"(7, 3)",True,,期待どおり
+096,none,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(1, 0)",False,NotSupportedException,期待どおり
+096,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,none,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(1, 0)",False,,期待どおり
+096,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+096,vanished,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,otherBroken,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,vanished,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+096,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,vanished,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+096,none,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,otherBroken,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,vanished,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,none,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+096,vanished,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+096,unreadable,approve,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,none,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 0)",False,,期待どおり
+096,unreadable,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,otherBroken,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,otherBroken,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,契約どおり（壊れたままなら作り直す）
+096,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+096,none,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+096,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,otherBroken,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+096,otherBroken,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+096,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+096,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,vanished,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,otherBroken,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,vanished,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 0)",False,,期待どおり
+098,unreadable,approve,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,otherBroken,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 0)",False,,期待どおり
+098,none,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(1, 0)",False,NotSupportedException,期待どおり
+098,otherBroken,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,unreadable,approve,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,valid,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(8, 3)",False,,期待どおり
+098,none,approve,fail,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+098,none,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,vanished,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,valid,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,"(7, 3)",True,,期待どおり
+098,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,unreadable,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+098,valid,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(8, 3)",False,,期待どおり
+098,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,vanished,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,unreadable,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,vanished,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+098,unreadable,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,otherBroken,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,otherBroken,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+098,none,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+098,none,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 0)",False,,期待どおり
+098,none,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(1, 0)",False,,期待どおり
+098,vanished,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+098,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,otherBroken,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,valid,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,"(7, 3)",True,,期待どおり
+098,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,unreadable,approve,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,vanished,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,otherBroken,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,none,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+098,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,vanished,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+098,otherBroken,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,契約どおり（壊れたままなら作り直す）
+098,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+098,none,approve,throw,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,NotSupportedException,期待どおり
+098,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,vanished,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+098,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+098,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+098,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,"(7, 3)",False,,期待どおり
+098,otherBroken,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+098,valid,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(8, 3)",False,NotSupportedException,期待どおり
+098,none,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+098,valid,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,"(7, 3)",True,,期待どおり
+099,otherBroken,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,vanished,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+099,vanished,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+099,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,"(900, 3)",False,,期待どおり
+099,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,vanished,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,none,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(600, 1)",False,NotSupportedException,期待どおり
+099,unreadable,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,unreadable,approve,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,none,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+099,unreadable,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,valid,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(600, 4)",False,,期待どおり
+099,vanished,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(600, 1)",False,,期待どおり
+099,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,"(900, 3)",False,,期待どおり
+099,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,valid,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(600, 4)",False,NotSupportedException,期待どおり
+099,otherBroken,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(600, 1)",False,,期待どおり
+099,vanished,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,"(900, 3)",False,,期待どおり
+099,otherBroken,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,valid,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,"(900, 3)",True,,期待どおり
+099,otherBroken,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,"(900, 3)",False,,期待どおり
+099,valid,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,"(900, 3)",True,,期待どおり
+099,otherBroken,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,契約どおり（壊れたままなら作り直す）
+099,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,vanished,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+099,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,"(900, 3)",False,,期待どおり
+099,none,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(600, 1)",False,,期待どおり
+099,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,none,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,otherBroken,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,unreadable,approve,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,vanished,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,none,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(600, 1)",False,,期待どおり
+099,none,approve,fail,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+099,otherBroken,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+099,vanished,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+099,otherBroken,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,none,approve,throw,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,NotSupportedException,期待どおり
+099,otherBroken,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+099,none,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,unreadable,approve,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,none,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,"(900, 3)",False,,期待どおり
+099,valid,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(600, 4)",False,,期待どおり
+099,vanished,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,unreadable,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+099,valid,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,"(900, 3)",True,,期待どおり
+100,valid,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,"(3, 1)",True,,期待どおり
+100,vanished,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,otherBroken,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,vanished,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,none,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,unreadable,approve,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,otherBroken,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+100,unreadable,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,otherBroken,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,none,approve,fail,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+100,vanished,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,none,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 1)",False,,期待どおり
+100,unreadable,approve,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,valid,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,"(3, 1)",True,,期待どおり
+100,vanished,approve,fail,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,valid,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,"(3, 1)",False,,期待どおり
+100,otherBroken,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,valid,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,"(3, 1)",False,,期待どおり
+100,none,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(1, 1)",False,NotSupportedException,期待どおり
+100,none,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,none,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,otherBroken,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,vanished,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+100,unreadable,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,vanished,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 1)",False,,期待どおり
+100,none,approve,throw,False,Title,1,0,True,False,False,1,1,0,False,"(0, 0)",False,NotSupportedException,期待どおり
+100,unreadable,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,unreadable,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,valid,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,"(3, 1)",False,,期待どおり
+100,unreadable,approve,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,otherBroken,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,valid,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(4, 1)",False,,期待どおり
+100,vanished,approve,fail,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,otherBroken,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,otherBroken,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(1, 1)",False,,期待どおり
+100,unreadable,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,unreadable,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,none,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,unreadable,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,vanished,esc,throw,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,valid,approve,throw,True,Title,1,0,True,True,True,1,1,0,False,"(4, 1)",False,NotSupportedException,期待どおり
+100,none,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,none,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+100,valid,approve,throw,False,Title,0,0,True,False,False,0,0,0,True,"(3, 1)",False,,期待どおり
+100,unreadable,esc,ok,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,none,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,none,approve,fail,True,Title,1,0,True,True,True,1,1,0,False,"(1, 1)",False,,期待どおり
+100,vanished,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,unreadable,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,vanished,esc,throw,True,Title,0,0,True,True,True,0,0,0,True,読めない,True,,期待どおり
+100,otherBroken,esc,fail,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,valid,approve,ok,True,Title,1,1,False,True,False,1,1,0,False,"(4, 1)",False,,期待どおり
+100,vanished,approve,throw,False,Title,1,0,True,False,False,0,0,0,True,読めない,False,NotSupportedException,期待どおり
+100,vanished,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,期待どおり
+100,otherBroken,esc,ok,False,Title,0,0,True,False,False,0,0,0,True,読めない,False,,期待どおり
+100,otherBroken,approve,throw,True,Title,1,0,True,True,True,0,0,0,True,読めない,True,NotSupportedException,期待どおり
+100,otherBroken,approve,ok,False,Title,1,1,False,False,False,1,1,0,False,"(0, 0)",False,,契約どおり（壊れたままなら作り直す）
+100,valid,esc,fail,True,Title,0,0,True,True,True,0,0,0,True,"(3, 1)",True,,期待どおり
+100,valid,approve,ok,False,Title,0,0,True,False,False,0,0,0,True,"(3, 1)",False,,期待どおり
+100,valid,approve,fail,False,Title,0,0,True,False,False,0,0,0,True,"(3, 1)",False,,期待どおり

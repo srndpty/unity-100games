@@ -1,0 +1,89 @@
+作品,確認中の変化,書込の故障,未保存で始める,最初の書込呼出,失敗後に元のまま,失敗後の未保存,失敗後の項目,待つだけの書込,通常の再試行,通常の再試行の成功,再試行で確認が出る,再確認,最終の成功,削除,最終に置き換わった,最終の未保存,読み直した値,分類
+091,none,fail,False,1,True,False,Paused:つづける/保存する/保存してタイトルへ/保存せずにタイトルへ,0,確認が出る,0,True,再確認して承認,1,0,True,False,つづきから,再確認して承認すると成功（それまで保護継続）
+091,valid,throw,False,0,True,False,Title:つづきから/あたらしい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,つづきから,対象外（書込を呼んでいない）
+091,valid,fail,False,0,True,False,Title:つづきから/あたらしい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,つづきから,対象外（書込を呼んでいない）
+091,none,throw,False,1,True,False,Paused:つづける/保存する/保存してタイトルへ/保存せずにタイトルへ,0,確認が出る,0,True,再確認して承認,1,0,True,False,つづきから,再確認して承認すると成功（それまで保護継続）
+091,vanished,fail,False,0,True,False,Title:あたらしい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,無,対象外（書込を呼んでいない）
+091,otherBroken,fail,False,0,True,False,Title:セーブを読み直す/あたらしい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,セーブを読み直す,対象外（書込を呼んでいない）
+091,otherBroken,throw,False,0,True,False,Title:セーブを読み直す/あたらしい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,セーブを読み直す,対象外（書込を呼んでいない）
+091,vanished,throw,False,0,True,False,Title:あたらしい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,無,対象外（書込を呼んでいない）
+092,none,throw,False,1,True,True,Paused:つづける/保存する/保存してタイトルへ/保存せずにタイトルへ,0,確認が出る,0,True,再確認して承認,1,0,True,False,つづきから,再確認して承認すると成功（それまで保護継続）
+092,vanished,throw,False,0,True,False,Title:新しい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,無,対象外（書込を呼んでいない）
+092,valid,throw,False,0,True,False,Title:つづきから/新しい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,つづきから,対象外（書込を呼んでいない）
+092,vanished,fail,False,0,True,False,Title:新しい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,無,対象外（書込を呼んでいない）
+092,valid,fail,False,0,True,False,Title:つづきから/新しい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,つづきから,対象外（書込を呼んでいない）
+092,none,fail,False,1,True,True,Paused:つづける/保存する/保存してタイトルへ/保存せずにタイトルへ,0,確認が出る,0,True,再確認して承認,1,0,True,False,つづきから,再確認して承認すると成功（それまで保護継続）
+092,otherBroken,throw,False,0,True,False,Title:セーブを読み直す/新しい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,セーブを読み直す,対象外（書込を呼んでいない）
+092,otherBroken,fail,False,0,True,False,Title:セーブを読み直す/新しい世界/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,セーブを読み直す,対象外（書込を呼んでいない）
+093,vanished,fail,False,0,True,False,Title:最初から/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,無,対象外（書込を呼んでいない）
+093,none,fail,False,1,True,True,Paused:つづける/保存する/保存してタイトルへ/保存せずにタイトルへ,0,確認が出る,0,True,再確認して承認,1,0,True,False,つづきから,再確認して承認すると成功（それまで保護継続）
+093,vanished,throw,False,0,True,False,Title:最初から/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,無,対象外（書込を呼んでいない）
+093,valid,fail,False,0,True,False,Title:つづきから/最初から/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,つづきから,対象外（書込を呼んでいない）
+093,otherBroken,fail,False,0,True,False,Title:セーブを読み直す/最初から/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,セーブを読み直す,対象外（書込を呼んでいない）
+093,none,throw,False,1,True,True,Paused:つづける/保存する/保存してタイトルへ/保存せずにタイトルへ,0,確認が出る,0,True,再確認して承認,1,0,True,False,つづきから,再確認して承認すると成功（それまで保護継続）
+093,valid,throw,False,0,True,False,Title:つづきから/最初から/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,つづきから,対象外（書込を呼んでいない）
+093,otherBroken,throw,False,0,True,False,Title:セーブを読み直す/最初から/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,セーブを読み直す,対象外（書込を呼んでいない）
+096,none,fail,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+096,vanished,throw,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+096,valid,fail,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(8, 3)",通常の再試行で成功
+096,none,throw,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+096,vanished,fail,False,1,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+096,otherBroken,throw,False,1,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+096,none,fail,False,1,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+096,vanished,fail,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+096,valid,throw,False,0,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(7, 3)",対象外（書込を呼んでいない）
+096,valid,throw,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(8, 3)",通常の再試行で成功
+096,otherBroken,throw,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+096,otherBroken,fail,False,1,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+096,valid,fail,False,0,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(7, 3)",対象外（書込を呼んでいない）
+096,none,throw,False,1,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+096,otherBroken,fail,True,1,True,True,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+096,vanished,throw,False,1,True,False,Title:仮想相手と対戦（疑似回線）/ホスト（UDP 待ち受け）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+098,otherBroken,throw,False,1,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+098,none,fail,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+098,valid,fail,False,0,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(7, 3)",対象外（書込を呼んでいない）
+098,vanished,fail,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+098,otherBroken,fail,False,1,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+098,none,throw,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+098,otherBroken,throw,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+098,vanished,throw,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+098,otherBroken,fail,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 0)",再確認して承認すると成功（それまで保護継続）
+098,valid,throw,False,0,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(7, 3)",対象外（書込を呼んでいない）
+098,vanished,fail,False,1,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+098,none,fail,False,1,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+098,valid,fail,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(8, 3)",通常の再試行で成功
+098,valid,throw,True,1,True,True,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(8, 3)",通常の再試行で成功
+098,vanished,throw,False,1,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+098,none,throw,False,1,True,False,Title:AIと対戦（1台）/ホスト（UDP 待受）/参加（UDP 接続）/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+099,none,throw,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+099,none,fail,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+099,otherBroken,fail,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+099,none,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(600, 1)",再確認して承認すると成功（それまで保護継続）
+099,otherBroken,throw,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+099,otherBroken,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(600, 1)",再確認して承認すると成功（それまで保護継続）
+099,valid,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(600, 4)",通常の再試行で成功
+099,otherBroken,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(600, 1)",再確認して承認すると成功（それまで保護継続）
+099,vanished,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(600, 1)",再確認して承認すると成功（それまで保護継続）
+099,valid,fail,False,0,True,False,Title:スタート/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(900, 3)",対象外（書込を呼んでいない）
+099,none,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(600, 1)",再確認して承認すると成功（それまで保護継続）
+099,vanished,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(600, 1)",再確認して承認すると成功（それまで保護継続）
+099,vanished,fail,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+099,valid,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(600, 4)",通常の再試行で成功
+099,valid,throw,False,0,True,False,Title:スタート/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(900, 3)",対象外（書込を呼んでいない）
+099,vanished,throw,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+100,valid,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(4, 1)",通常の再試行で成功
+100,vanished,throw,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+100,none,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 1)",再確認して承認すると成功（それまで保護継続）
+100,otherBroken,throw,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+100,none,fail,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+100,none,throw,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+100,otherBroken,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 1)",再確認して承認すると成功（それまで保護継続）
+100,vanished,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 1)",再確認して承認すると成功（それまで保護継続）
+100,vanished,fail,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
+100,valid,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行,0,確認なし/書込呼出1,1,False,不要,1,0,True,False,"(4, 1)",通常の再試行で成功
+100,valid,throw,False,0,True,False,Title:スタート/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(3, 1)",対象外（書込を呼んでいない）
+100,vanished,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 1)",再確認して承認すると成功（それまで保護継続）
+100,valid,fail,False,0,True,False,Title:スタート/あそびかた,0,項目なし,0,False,再確認の項目なし,0,0,False,False,"(3, 1)",対象外（書込を呼んでいない）
+100,none,fail,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 1)",再確認して承認すると成功（それまで保護継続）
+100,otherBroken,throw,True,1,True,True,Title:スタート/あそびかた/保存を再試行/読めない記録をつくりなおす,0,確認なし/書込呼出0,0,False,再確認して承認,1,0,True,False,"(1, 1)",再確認して承認すると成功（それまで保護継続）
+100,otherBroken,fail,False,1,True,False,Title:スタート/あそびかた/読めない記録をつくりなおす,0,項目なし,0,False,再確認して承認,1,0,True,False,"(0, 0)",再確認して承認すると成功（それまで保護継続）
