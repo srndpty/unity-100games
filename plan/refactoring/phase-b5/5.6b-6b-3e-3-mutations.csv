@@ -1,0 +1,33 @@
+実行,変異,内容,通常成功,変異実行,失敗,判定,失敗試験
+App,Device,接続番号を無視,122,122,1,検出,TwoKeyboardsMatchLatestPressSchedule
+App,Mask,割当を下位5ビットへ短縮,122,122,1,検出,SourcesThirtyTwoApartRemainIndependent
+App,Cross,他端末の同じ割当も解放,122,122,1,検出,TwoKeyboardsMatchLatestPressSchedule
+App,Duplicate,保持中の再通知を再押下扱い,122,122,5,検出,"OnlyLatestDirectionRepeats(Down,Down,False) / OnlyLatestDirectionRepeats(Up,Down,False) / OnlyLatestDirectionRepeats(Up,Down,True) / OnlyLatestDirectionRepeats(Up,Up,False) / TwoKeyboardsMatchLatestPressSchedule"
+App,Owner,所有者の接続番号を無視,122,122,1,検出,TwoKeyboardsMatchLatestPressSchedule
+App,NonOwner,どの解放でも停止,122,122,5,検出,"OnlyLatestDirectionRepeats(Down,Down,False) / OnlyLatestDirectionRepeats(Up,Down,False) / OnlyLatestDirectionRepeats(Up,Up,False) / TwoKeyboardsMatchLatestPressSchedule / UnrelatedKeysDoNotChangeTheMenuRepeat"
+App,Unlock,解禁時刻の照合なし,122,122,4,検出,"AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True)"
+App,Click,成立時刻を押下時刻へ,122,122,8,検出,"AnswerCompletionOrder(""equalEscFirst"") / AnswerCompletionOrder(""same"") / AnswerCompletionOrder(""several"") / AnswerIsNotAppliedBeforeRelease / AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True)"
+App,Qualify,資格を成立時刻に変更,122,122,4,検出,"AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True)"
+App,Brush,新規ブラシの待ちを迂回,122,122,0,試験不足・追試で検出,
+App,Epoch,遷移後もリピート維持,122,122,0,試験不足・追試で検出,
+App,Screen,確認中の共通版検査を削除,122,122,0,後段でも版を判定,
+App追試,Brush,新規ブラシの待ちを迂回,123,123,1,検出,OpeningQuestionExpiresDirectionAndGuardsNewBrush
+App追試,Epoch,遷移後もリピート維持,123,123,1,検出,OpeningQuestionExpiresDirectionAndGuardsNewBrush
+mut,All,1台の除去で全入力を消去,1,1,1,検出,"MutAll(True,""removeA"")"
+mut,Brush,新規ブラシの待ちを迂回,2,2,0,試験不足・追試で検出,
+mut,Click,成立時刻を押下時刻へ,2,2,2,検出,"MutClick(True,""automatic"") / MutClick(True,""manual"")"
+mut,Disable,無効化時の破棄なし,2,2,2,検出,"MutDisable(True,""pendingClick"") / MutDisable(True,""pendingEnter"")"
+mut,Draw,描画照合なし,1,1,1,検出,"MutDraw(True,""draw"")"
+mut,Enable,再購読下限なし,2,2,2,検出,"MutEnable(True,""during"") / MutEnable(True,""mouse"")"
+mut,Late,未反映の遅配押下を保持,1,1,1,検出,"MutLate(True,""pair"")"
+mut,Pending,未適用列を保持,2,2,2,検出,"MutPending(True,""pendingClick"") / MutPending(True,""pendingEnter"")"
+mut,Readd,isPressed比較に戻す,3,3,0,観測した再追加の実値と一致,
+mut,Remove,除去時の解放なし,1,1,1,検出,"MutRemove(True,""lastRemove"")"
+mut,Reset,リセット時の解放なし,2,2,2,検出,"MutReset(True,""lastHard"") / MutReset(True,""lastReset"")"
+mut,Stale,他接続の失効済み保持でも拒否,2,2,2,検出,"MutStale(True,""click"") / MutStale(True,""direction"")"
+mut,Time,解放時刻補正なし,1,1,0,再押下が旧リピートを上書き,
+mutB,Brush,新規ブラシの待ちを迂回,2,2,2,検出,"MutBrush(True,""hold"") / MutBrush(True,""tap"")"
+mutB,Lost,再追加した端末からの押下を拒否,3,3,3,検出,"MutLost(True,""held"") / MutLost(True,""neutral"") / MutLost(True,""reconnect"")"
+mutB,Readd,isPressed比較に戻す,3,3,0,観測した再追加の実値と一致,
+mutB,Time,解放時刻補正なし,1,1,1,検出,"MutTime(True,""future"")"
+isolated,Direct,端末寿命通知を無視,3,3,3,検出,"DirectNotice(Disabled,True) / DirectNotice(Disconnected,True) / DirectNotice(SoftReset,True)"

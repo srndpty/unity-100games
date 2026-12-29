@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Game.App;
 using Game.Core;
@@ -105,6 +106,7 @@ namespace Game.Unity
             Manual = true;
             _drawnScreen = -1;
             Store = store;
+            _keyboards.Clear();
             _flow = new SandFlow(settings.Rules, settings.Flow, store, seed);
             _flow.Start(0);
             _shownRun = null;
@@ -172,6 +174,7 @@ namespace Game.Unity
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
             {
+                _keyboards.Clear();
                 _flow?.FocusLost();
             }
             else
@@ -236,13 +239,22 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                if (_flow?.Screen == FlowScreen.Confirm)
+                {
+                    _confirmDrawnAt = System.Math.Max(_confirmDrawnAt, InputState.currentTime);
+                }
+
                 InputSystem.onEvent += ReadInputEvent;
+                InputSystem.onDeviceChange += DeviceChanged;
             }
         }
 
         private void OnDisable()
         {
             InputSystem.onEvent -= ReadInputEvent;
+            InputSystem.onDeviceChange -= DeviceChanged;
+            _keyboards.Clear();
+            _flow?.ResetInput();
             _pressed = null;
             _pendingDowns = 0;
         }
@@ -301,6 +313,7 @@ namespace Game.Unity
 
             if (device is Keyboard keyboard)
             {
+                if (!keyboard.added || !keyboard.enabled) { return; }
                 ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, inputEvent);
                 ReadKey(keyboard.wKey, FlowKey.Up, 1, inputEvent);
                 ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, inputEvent);
@@ -341,12 +354,75 @@ namespace Game.Unity
             }
         }
 
+        private const int KeyboardBindings = 17;
+
+        private sealed class KeyboardHold
+        {
+            public KeyboardHold(long id) => Id = id;
+
+            public long Id { get; }
+            public readonly (FlowKey Key, double Time)?[] Down = new (FlowKey, double)?[KeyboardBindings];
+        }
+
+        private readonly Dictionary<Keyboard, KeyboardHold> _keyboards = new();
+        private long _nextKeyboard;
+
+        private void DeviceChanged(InputDevice device, InputDeviceChange change)
+        {
+            if (device is not Keyboard keyboard ||
+                change is not (InputDeviceChange.Removed or InputDeviceChange.Disconnected or
+                    InputDeviceChange.Disabled or InputDeviceChange.SoftReset or InputDeviceChange.HardReset) ||
+                !_keyboards.Remove(keyboard, out var owner)) { return; }
+
+            // 同じ端末がすぐ戻っても、新しい接続と古い解放は別。未適用の押下より前に離さない。
+            var now = InputState.currentTime;
+            for (var slot = 0; slot < owner.Down.Length; slot++)
+            {
+                if (owner.Down[slot] is { } press)
+                {
+                    _flow.Key(System.Math.Max(now, press.Time), press.Key, false, slot, owner.Id);
+                }
+            }
+        }
+
         private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
         {
-            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            if (!control.ReadValueFromEvent(inputEvent, out var value)) { return; }
+            var keyboard = (Keyboard)control.device;
+            // 同一端末の再追加後には isPressed が実値とずれることがある。
+            var down = value >= 0.5f;
+            if (down == (control.ReadValue() >= 0.5f)) { return; }
+            var time = inputEvent.time;
+            var late = time < keyboard.lastUpdateTime;
+            // 古い状態は端末に反映されない。解放で現在の保持を壊さず、
+            // 確認では保持の再通知と区別できない押下を取消に限って通す。
+            if (late && (!down || (_flow.Screen == FlowScreen.Confirm && key != FlowKey.Back))) { return; }
+            if (down)
             {
-                if (value >= 0.5f && !CanPress(inputEvent.time)) { return; }
-                _flow.Key(inputEvent.time, key, value >= 0.5f, source);
+                if (!CanPress(time)) { return; }
+                if (!_keyboards.TryGetValue(keyboard, out var owner))
+                {
+                    owner = new KeyboardHold(++_nextKeyboard);
+                    _keyboards.Add(keyboard, owner);
+                }
+
+                if (owner.Down[source] != null) { return; }
+                _flow.Key(time, key, true, source, owner.Id);
+                // 過去の状態通知は端末に反映されず、後続の解放も変化として届かない。
+                // 単発操作は発生時刻で届け、実際に押されていないキーを保持しない。
+                if (late)
+                {
+                    _flow.Key(time, key, false, source, owner.Id);
+                    return;
+                }
+
+                owner.Down[source] = (key, time);
+            }
+            else if (_keyboards.TryGetValue(keyboard, out var held) &&
+                held.Down[source] is { } press && time >= press.Time)
+            {
+                held.Down[source] = null;
+                _flow.Key(time, key, false, source, held.Id);
             }
         }
 

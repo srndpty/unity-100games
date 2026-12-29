@@ -802,5 +802,557 @@ namespace Game.Unity.Tests
                 StopObserving();
             }
         }
+
+        private static string EditedWorld()
+        {
+            var config = new SandConfig();
+            var run = new SandRun(config, 7);
+            for (var y = 5; y < 120 && run.World.EditedCells == 0; y++)
+            {
+                run.Paint(64, y, 3, Game.Core.Material.Water);
+            }
+
+            Assert.That(run.World.EditedCells, Is.EqualTo(29));
+            return SaveCodec.Encode(run, config);
+        }
+
+        private static IEnumerator AdvanceInput(SandFlow flow)
+        {
+            var start = flow.Tick;
+            yield return WaitFor(() => flow.Tick >= start + 4);
+            Assert.That(flow.Tick, Is.GreaterThanOrEqualTo(start + 4));
+        }
+
+        [UnityTest]
+        public IEnumerator CancelOnKeyboard(
+            [Values("click", "autoB", "direction", "bKey", "releaseA", "openEnter", "guardHold",
+                "reset", "hard", "reenabled", "reconnect", "neutral", "held", "clean", "missUp",
+                "remove", "dropAfter", "recycle", "enableLost", "fresh", "alternate", "pendingClick",
+                "pendingEnter", "replacement")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var original = EditedWorld();
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            var direction = path is "direction" or "alternate";
+            var key = direction ? Key.UpArrow : Key.Escape;
+            var inGuard = path is "guardHold" or "enableLost" or "recycle";
+            if (path == "openEnter")
+            {
+                events.Stroke(b, InputState.currentTime, Key.DownArrow);
+                yield return AdvanceInput(flow);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+                events.Keys(a, InputState.currentTime, Key.Enter);
+            }
+            else
+            {
+                if (!inGuard && path is not ("fresh" or "pendingClick" or "pendingEnter") && path != "dropAfter")
+                {
+                    events.Keys(a, InputState.currentTime, key);
+                    yield return AdvanceInput(flow);
+                }
+
+                if (path == "dropAfter")
+                {
+                    events.Keys(a, InputState.currentTime, key);
+                    InputSystem.Update();
+                    InputSystem.RemoveDevice(a);
+                }
+
+                PointerEvents.Click(Buttons(game)[1]);
+            }
+
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Confirming, Is.EqualTo(ConfirmKind.NewWorld));
+            if (inGuard)
+            {
+                events.Keys(a, InputState.currentTime, key);
+                yield return AdvanceInput(flow);
+            }
+
+            yield return Quiet(flow);
+            var yes = Buttons(game)[1];
+            if (path is "openEnter" or "bKey" or "direction" or "alternate" or "pendingClick" or "pendingEnter")
+            {
+                if (path != "openEnter")
+                {
+                    events.Stroke(b, InputState.currentTime, Key.DownArrow);
+                    yield return AdvanceInput(flow);
+                    Assert.That(flow.Cursor, Is.EqualTo(1));
+                }
+
+                if (path is "pendingClick" or "pendingEnter")
+                {
+                    if (path == "pendingClick") { PointerEvents.Click(Buttons(game)[1]); }
+                    else
+                    {
+                        events.Stroke(b, InputState.currentTime, Key.Enter);
+                        InputSystem.Update();
+                    }
+
+                    game.enabled = false;
+                    game.enabled = true;
+                    yield return AdvanceInput(flow);
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+                    events.Stroke(b, InputState.currentTime, Key.Escape);
+                }
+                else
+                {
+                    if (direction)
+                    {
+                        events.Stroke(b, InputState.currentTime, path == "alternate" ? Key.W : Key.UpArrow);
+                        yield return AdvanceInput(flow);
+                        Assert.That(flow.Cursor, Is.Zero);
+                    }
+
+                    if (path == "bKey")
+                    {
+                        events.Stroke(b, InputState.currentTime, Key.Escape);
+                        InputSystem.Update();
+                    }
+
+                    events.Stroke(b, InputState.currentTime, Key.Enter);
+                }
+            }
+            else
+            {
+                var cancel = b;
+                if (path is "releaseA" or "clean")
+                {
+                    events.Keys(a, InputState.currentTime);
+                    yield return AdvanceInput(flow);
+                }
+
+                if (path is "reset" or "hard" or "reenabled" or "missUp")
+                {
+                    cancel = a;
+                    if (path == "reenabled")
+                    {
+                        InputSystem.DisableDevice(a);
+                        InputSystem.EnableDevice(a);
+                    }
+                    else if (path != "missUp") { InputSystem.ResetDevice(a, path == "hard"); }
+                }
+
+                if (path is "enableLost" or "missUp")
+                {
+                    game.enabled = false;
+                    events.Keys(a, InputState.currentTime);
+                    InputSystem.Update();
+                    game.enabled = true;
+                }
+
+                if (path is "remove" or "recycle" or "replacement" or "reconnect" or "neutral" or "held" or "clean")
+                {
+                    InputSystem.RemoveDevice(a);
+                    if (path == "recycle")
+                    {
+                        for (var i = 0; i < 3; i++) { InputSystem.RemoveDevice(events.AddKeyboard()); }
+                    }
+
+                    if (path is "recycle" or "replacement") { cancel = events.AddKeyboard(); }
+                    else if (path != "remove")
+                    {
+                        InputSystem.AddDevice(a);
+                        cancel = a;
+                        var count = path == "held" ? 2 : path == "neutral" ? 1 : 0;
+                        for (var i = 0; i < count; i++)
+                        {
+                            events.Keys(a, InputState.currentTime);
+                            yield return AdvanceInput(flow);
+                        }
+                    }
+                }
+
+                yield return AdvanceInput(flow);
+                using var pointer = _pointer = new PointerTrace(yes);
+                using var trace = _escape = new KeyTrace(Key.Escape, cancel);
+                PointerEvents.Down(yes);
+                yield return null;
+                Assert.That(cancel.escapeKey.ReadValue(), Is.Zero);
+                if (path == "held") { events.Keys(cancel, InputState.currentTime, Key.Escape); }
+                else { events.Stroke(cancel, InputState.currentTime, Key.Escape); }
+                if (path == "autoB")
+                {
+                    _release = new AfterInputUpdate(() => trace.Presses > 0, () => PointerEvents.Up(yes));
+                    yield return AdvanceInput(flow);
+                }
+                else
+                {
+                    InputSystem.Update();
+                    PointerEvents.Up(yes);
+                }
+
+                Assert.That((trace.Presses, pointer.Downs, pointer.Ups, pointer.Clicks), Is.EqualTo((1, 1, 1, 1)));
+                StopObserving();
+            }
+
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That(flow.HasUnsaved, Is.False);
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(SaveCodec.TryDecode(store.Content, new SandConfig(), out var saved, out var error), Is.True, error);
+            Assert.That((saved.World.Seed, saved.World.EditedCells), Is.EqualTo((7, 29L)));
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardRepeat([Values("pair", "releaseB", "removeA", "duplicate")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = EditedWorld() }, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = path == "duplicate" ? a : events.AddKeyboard();
+            var at = InputState.currentTime;
+            flow.Start(at);
+            events.Keys(a, at, Key.DownArrow);
+            events.Keys(b, at, Key.DownArrow);
+            InputSystem.Update();
+            if (path == "removeA") { InputSystem.RemoveDevice(a); }
+            else
+            {
+                events.Keys(path == "releaseB" ? b : a, at);
+                InputSystem.Update();
+            }
+
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(path == "duplicate" ? 1 : 2));
+            for (var i = 1; i < game.Settings.Flow.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+            var expected = path == "duplicate" ? 1 : path == "releaseB" ? 2 : 3 % flow.CurrentItems.Length;
+            Assert.That(flow.Cursor, Is.EqualTo(expected));
+        }
+
+        [UnityTest]
+        public IEnumerator ResetBeforeApplyingPress([Values] bool pressAgain)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = EditedWorld() }, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var keyboard = events.AddKeyboard();
+            // 入力時計より先の押下を同じ更新で受け取り、適用前に端末をリセットする。
+            var at = InputState.currentTime + 1;
+            flow.Start(at);
+            events.Keys(keyboard, at, Key.DownArrow);
+            InputSystem.Update();
+            Assert.That(keyboard.downArrowKey.ReadValue(), Is.EqualTo(1f));
+            InputSystem.ResetDevice(keyboard);
+            if (pressAgain)
+            {
+                events.Stroke(keyboard, at, Key.DownArrow);
+                InputSystem.Update();
+            }
+
+            for (var i = 0; i < game.Settings.Flow.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(pressAgain ? 2 : 1));
+        }
+
+        [UnityTest]
+        public IEnumerator LastOwnerLeaves([Values("remove", "reset", "hard", "disable", "component")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = EditedWorld() }, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            var at = InputState.currentTime;
+            flow.Start(at);
+            events.Keys(a, at, Key.DownArrow);
+            InputSystem.Update();
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+
+            switch (path)
+            {
+                case "remove": InputSystem.RemoveDevice(a); break;
+                case "reset": InputSystem.ResetDevice(a); break;
+                case "hard": InputSystem.ResetDevice(a, true); break;
+                case "disable": InputSystem.DisableDevice(a); break;
+                case "component":
+                    game.enabled = false;
+                    game.enabled = true;
+                    break;
+            }
+
+            for (var i = 0; i < game.Settings.Flow.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(1), "離れた端末のリピート");
+            var next = InputState.currentTime;
+            events.Stroke(b, next, Key.DownArrow);
+            InputSystem.Update();
+            do { flow.StepOneTick(); } while (flow.TimeOf(flow.Tick) < next);
+            Assert.That(flow.Cursor, Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator DeliveryAfterEnable(
+            [Values("before", "during", "mouse", "escape", "direction", "fresh", "reopen", "inactive")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var original = EditedWorld();
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var keyboard = events.AddKeyboard();
+            PointerEvents.Click(Buttons(game)[1]);
+            yield return Quiet(flow);
+            events.Stroke(keyboard, InputState.currentTime, Key.DownArrow);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var version = flow.ScreenVersion;
+            var before = InputState.currentTime;
+            yield return null;
+            if (path == "inactive") { game.gameObject.SetActive(false); }
+            else { game.enabled = false; }
+            yield return null;
+            var during = InputState.currentTime;
+            yield return null;
+            if (path == "inactive") { game.gameObject.SetActive(true); }
+            else { game.enabled = true; }
+            yield return null;
+            Assert.That(flow.ScreenVersion, Is.EqualTo(version));
+            if (path == "reopen")
+            {
+                events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+                yield return Quiet(flow);
+                PointerEvents.Click(Buttons(game)[1]);
+                yield return Quiet(flow);
+                events.Stroke(keyboard, InputState.currentTime, Key.DownArrow);
+                yield return AdvanceInput(flow);
+            }
+
+            var at = path == "before" ? before : path == "fresh" ? InputState.currentTime : during;
+            if (path == "mouse")
+            {
+                var yes = Buttons(game)[1];
+                using var pointer = _pointer = new PointerTrace(yes);
+                events.Left(events.AddMouse(), Vector2.one, true, at);
+                InputSystem.Update();
+                PointerEvents.Click(yes);
+                Assert.That((pointer.Downs, pointer.Clicks), Is.EqualTo((1, 1)));
+            }
+            else
+            {
+                var key = path == "escape" ? Key.Escape : path == "direction" ? Key.UpArrow : Key.Enter;
+                // 先行する方向より古くなる場合も別の端末で実際の配送を確認する。
+                var source = events.AddKeyboard();
+                using var trace = _escape = new KeyTrace(key, source);
+                events.Stroke(source, at, key);
+                InputSystem.Update();
+                Assert.That((trace.Presses, trace.Releases), Is.EqualTo((1, 1)));
+            }
+
+            yield return AdvanceInput(flow);
+            if (path == "fresh") { Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play)); }
+            else
+            {
+                Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Confirm, 1)));
+                events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+                yield return AdvanceInput(flow);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+        }
+
+        [UnityTest]
+        public IEnumerator LateStateCannotBlockCancel([Values("pair", "down", "readd")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var original = EditedWorld();
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var keyboard = events.AddKeyboard();
+            PointerEvents.Click(Buttons(game)[1]);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            var during = InputState.currentTime;
+            yield return Quiet(flow);
+            if (path == "readd")
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.AddDevice(keyboard);
+            }
+
+            events.Keys(keyboard, InputState.currentTime, Key.Z);
+            InputSystem.Update();
+            using var trace = _escape = new KeyTrace(Key.Escape, keyboard);
+            events.Keys(keyboard, during, Key.Escape);
+            InputSystem.Update();
+            if (path != "down")
+            {
+                events.Keys(keyboard, during);
+                InputSystem.Update();
+            }
+
+            Assert.That(trace.Presses, Is.EqualTo(1));
+            Assert.That(keyboard.escapeKey.ReadValue(), Is.Zero);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            events.Stroke(keyboard, InputState.currentTime, Key.Escape);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+        }
+
+        [UnityTest]
+        public IEnumerator NewBrushDuringGuard([Values] bool hold)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            game.ReinitializeForCaptureOrTests(new MemorySaveStore { Content = EditedWorld() }, 42);
+            yield return Choose(game, 1);
+            yield return Live(game);
+            var flow = game.Flow;
+            yield return Quiet(flow);
+            using var devices = _devices = new EventDevices();
+            var mouse = devices.AddMouse();
+            var keyboard = devices.AddKeyboard();
+            var point = new Vector2(Screen.width * 0.4f, Screen.height * 0.9f);
+            PointerEvents.Click(Buttons(game)[1]);
+            for (var i = 0; i < 5 && flow.Screen == FlowScreen.Confirm; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            // 承認した Tick 末より後、30 Tick の待ちの内側で押す。
+            var during = flow.TimeOf(flow.Tick) + 0.001;
+            devices.Left(mouse, point, true, during);
+            InputSystem.Update();
+            Assert.That(mouse.leftButton.ReadValue(), Is.EqualTo(1f));
+            if (!hold)
+            {
+                devices.Left(mouse, point, false, during);
+                InputSystem.Update();
+            }
+
+            for (var i = 0; i <= SandFlow.GuardTicks; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Run!.World.EditedCells, Is.Zero);
+            var ready = flow.TimeOf(flow.Tick);
+            devices.Left(mouse, point, false, ready);
+            devices.Left(mouse, point, true, ready);
+            devices.Keys(keyboard, ready, Key.E);
+            InputSystem.Update();
+            InputSystem.RemoveDevice(keyboard);
+            flow.StepOneTick();
+            var edited = flow.Run.World.EditedCells;
+            Assert.That(edited, Is.Positive);
+            devices.Left(mouse, new Vector2(Screen.width * 0.6f, point.y), true, flow.TimeOf(flow.Tick));
+            InputSystem.Update();
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.EditedCells, Is.GreaterThan(edited));
+            devices.Left(mouse, point, false, flow.TimeOf(flow.Tick));
+            InputSystem.Update();
+        }
+
+        [UnityTest]
+        public IEnumerator DelayedSnapshot([Values("held", "duplicate", "plain", "guard", "num", "direction",
+            "cancel", "release", "fresh")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var original = EditedWorld();
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            PointerEvents.Click(Buttons(game)[1]);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            var key = path switch
+            {
+                "num" => Key.NumpadEnter,
+                "direction" or "release" => Key.DownArrow,
+                "cancel" => Key.Escape,
+                _ => Key.Enter,
+            };
+            var at = InputState.currentTime;
+            using var trace = _escape = new KeyTrace(key, a);
+            if (path == "release")
+            {
+                flow.Start(at);
+                events.Keys(a, at, key);
+                events.Keys(a, at + 0.003, key, Key.Z);
+                events.Keys(a, at + 0.002);
+                InputSystem.Update();
+                Assert.That(a[key].ReadValue(), Is.EqualTo(1f));
+                flow.StepOneTick();
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+                for (var i = 0; i < game.Settings.Flow.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+                Assert.That(flow.Cursor, Is.Zero, "端末に反映されない解放でリピートが停止した");
+                events.Keys(a, at + 0.01);
+                InputSystem.Update();
+                flow.StepOneTick();
+                for (var i = 0; i < game.Settings.Flow.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+                Assert.That(flow.Cursor, Is.Zero);
+            }
+            else
+            {
+                events.Keys(a, at, key);
+                yield return Quiet(flow);
+                if (path != "direction")
+                {
+                    events.Stroke(b, InputState.currentTime, Key.DownArrow);
+                    yield return AdvanceInput(flow);
+                    Assert.That(flow.Cursor, Is.EqualTo(1));
+                }
+
+                var snapshot = path == "guard" ? at + 0.001 : InputState.currentTime;
+                yield return null;
+                events.Keys(a, InputState.currentTime);
+                InputSystem.Update();
+                Assert.That(a[key].ReadValue(), Is.Zero);
+                yield return AdvanceInput(flow);
+                var cursor = flow.Cursor;
+                if (path == "plain") { events.Keys(a, snapshot, key); }
+                else { events.Keys(a, snapshot, key, Key.Z); }
+                if (path == "duplicate") { events.Keys(a, snapshot, key, Key.Z); }
+                InputSystem.Update();
+                Assert.That(trace.Presses, Is.EqualTo(path == "duplicate" ? 3 : 2));
+                Assert.That(a[key].ReadValue(), Is.Zero);
+                yield return AdvanceInput(flow);
+                if (path == "cancel") { Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title)); }
+                else
+                {
+                    Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Confirm, cursor)));
+                    if (path == "fresh")
+                    {
+                        events.Stroke(a, InputState.currentTime, key);
+                        yield return AdvanceInput(flow);
+                        Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+                    }
+                }
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+        }
     }
 }
