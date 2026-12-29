@@ -22,7 +22,10 @@ namespace Game.Unity.Tests
         }
 
         public IReadOnlyList<(Keyboard Device, double Time, bool Down, bool Changed)> Events => _events;
+        /// <summary>押下状態の生通知件数。同じ状態の再通知を含む。状態変化だけを調べるには <see cref="Events"/> の Changed を使う。</summary>
         public int Presses => _events.Count(item => item.Down);
+
+        /// <summary>解放状態の生通知件数。同じ状態の再通知を含む。状態変化だけを調べるには <see cref="Events"/> の Changed を使う。</summary>
         public int Releases => _events.Count - Presses;
 
         public void Dispose() => InputSystem.onEvent -= Record;

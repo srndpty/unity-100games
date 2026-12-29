@@ -31,14 +31,14 @@ namespace Game.Unity.Tests
         }
 
         private EventDevices _devices;
-        private Action _unsubscribe;
+        private PointerTrace _pointer;
 
         [TearDown]
         public void TearDown()
         {
             _devices?.Dispose();
-            _unsubscribe?.Invoke();
-            _unsubscribe = null;
+            _pointer?.Dispose();
+            _pointer = null;
             RallyGame.UseStoreForTests(null);
         }
 
@@ -944,19 +944,9 @@ namespace Game.Unity.Tests
             var yes = Item(game.Hud.Root, "つくりなおす");
             var at = InputState.currentTime;
             Assert.That(at, Is.LessThan(flow.TimeOf(RallyFlow.GuardTicks - 1)));
-            var downs = 0;
-            var clicks = 0;
-            void Down(PointerDownEvent e) => downs++;
-            void Clicked() => clicks++;
-            _unsubscribe = () =>
-            {
-                yes.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
-                yes.clicked -= Clicked;
-            };
-            yes.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
-            yes.clicked += Clicked;
             try
             {
+                _pointer = new PointerTrace(yes);
                 if (path == "direct") { PointerEvents.Down(yes); }
                 yield return Ticks(game, 40);
                 if (path == "mixed" || path == "freshMouse")
@@ -969,15 +959,15 @@ namespace Game.Unity.Tests
                 PointerEvents.Up(yes);
                 var fresh = path is "fresh" or "freshMouse";
                 yield return Ticks(game, 8);
-                Assert.That((downs, clicks), Is.EqualTo((1, 1)));
+                Assert.That((_pointer.Downs, _pointer.Clicks), Is.EqualTo((1, 1)));
                 Assert.That(_firstStore.Writes, Is.EqualTo(fresh ? 1 : 0));
                 Assert.That(flow.InConfirm, Is.EqualTo(!fresh));
                 if (flow.InConfirm) { Assert.That(_firstStore.Content, Is.EqualTo(Broken)); }
             }
             finally
             {
-                _unsubscribe();
-                _unsubscribe = null;
+                _pointer?.Dispose();
+                _pointer = null;
             }
         }
     }
