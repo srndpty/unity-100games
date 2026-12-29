@@ -1,0 +1,25 @@
+層,変異,試験,正常,変異後,失敗内容
+App,Ignore,IndependentSlots(release),成功,検出,Expected: 2 But was: 1
+App,All,IndependentSlots(release),成功,検出,Expected: 2 But was: 3
+App,Duplicate,IndependentSlots(release),成功,検出,Expected: 2 But was: 3
+App,Stale,IndependentSlots(screen),成功,検出,Expected: 1 But was: 0
+App,Skip,IndependentSlots(skip),成功,検出,Expected: 1 But was: 0
+App,Version,AnswerWaitsForCompletionAndRequiresCurrentVersion,成功,検出,Expected: 0 But was: 1
+App,Later,AmbiguousOrder(between),成功,検出,"Expected: (0, 0, ""壊れた記録"") But was: (1, 0, ""kind=social-deduction version=1 fingerprint=B76B9"
+App,Wins,NewWinsInvalidateQueuedApproval(false),成功,検出,Expected: Result But was: RemakeConfirm
+App,Double,NewWinsInvalidateQueuedApproval(false),成功,検出,"Expected: (1, 1) But was: (3, 1)"
+App,Deadline,受付中Down,成功,検出,Expected: 0 But was: 1
+App,Eligible,受付中Down,成功,検出,Expected: 0 But was: 1
+App,Order,取消後のUp,成功,検出,Expected: 0 But was: 1
+Unity,Life,IndependentCancel(reconnect),成功,検出,Expected: 0 But was: 1
+Unity,Queue,AnswerLifetime(pending),成功,検出,Expected: 0 But was: 1
+Unity,Enable,AnswerLifetime(during),成功,検出,Expected: 0 But was: 1
+Unity,Draw,LateSelection(draw),成功,検出,Expected: True But was: False
+Unity,Enter,LateSelection(held),成功,検出,Expected: 0 But was: 1
+Unity,Direction,LateSelection(up),成功,検出,Expected: 0 But was: 1
+Unity,Disabled,AnswerLifetime(disabled),成功,検出,Expected: 0 But was: 1
+Unity,Udp,UnfocusedHostContinuesWhilePaused,成功,検出,Expected: greater than 10 But was: 10
+Unity,Order,IndependentCancel(held),成功,検出,Expected: 0 But was: 1
+Unity,Focus,LateSelection(focus),成功,検出,Expected: True But was: False
+Unity,Mouse,AnswerLifetime(mouse),成功,検出,Expected: 0 But was: 1
+Unity,Replay,ReplayedStateIsNotAnotherAction(T),成功,検出,Expected: 1 But was: 2

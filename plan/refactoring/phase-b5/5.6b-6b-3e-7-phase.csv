@@ -1,0 +1,33 @@
+条件,前,後
+actionVote,3->3 Vote,3->3 Vote
+other,3->3,3->3 Move
+action,3->3 Say,3->3 Say
+meeting,3->3 Vote,3->3 Vote
+vote,3->3 Move,3->3 Move
+hold,3->3,3->3
+wait,2->3,2->3
+skip,3->3,3->3
+same,3->3 Move,3->3 Move
+newMatch,3->4,3->4
+emergency,False Meeting 1737880058,False Meeting 1737880058
+reverse,False Meeting 2525830565,False Meeting 2525830565
+host,True Action 699549527,True Action 699549527
+timeout,59 Voting,59 Voting
+crew,DoTask True,DoTask True
+crew,Kill False,Kill False
+crew,Report True,Report True
+crew,Emergency True,Emergency True
+crew,Say True,Say True
+crew,Vote True,Vote True
+impostor,DoTask False,DoTask False
+impostor,Kill True,Kill True
+impostor,Report True,Report True
+impostor,Emergency True,Emergency True
+impostor,Say True,Say True
+impostor,Vote True,Vote True
+dead,DoTask False,DoTask False
+dead,Kill False,Kill False
+dead,Report False,Report False
+dead,Emergency False,Emergency False
+dead,Say False,Say False
+dead,Vote False,Vote False

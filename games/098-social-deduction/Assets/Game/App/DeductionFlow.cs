@@ -63,13 +63,16 @@ namespace Game.App
         private readonly TallyRecovery<DeductionRecord> _records;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _held = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _held = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _stale = new();
         private readonly Queue<byte[]> _outgoing = new();
         private double _startTime;
+        private double? _uncertainAt;
+        private double _lastDirection = double.MinValue;
         private double _confirmSince = double.MinValue;
         private long _tick;
         private int _screenVersion;
+        private long _playVersion;
         private long _inputSeq;
         private int _seed;
         private long _actionSequence;
@@ -167,9 +170,9 @@ namespace Game.App
         public void Start(double now)
         {
             // 原点が替わる。進行や確認内容は保ち、以前の時計の操作だけを切り離す。
-            _queue.Clear();
-            _held.Clear();
-            _stale.Clear();
+            ResetInput();
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _confirmSince = Screen == FlowScreen.RemakeConfirm ? now : double.MinValue;
             _answerSince = double.MinValue;
             _startTime = now;
@@ -178,7 +181,11 @@ namespace Game.App
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
 
-        public void Key(double time, FlowKey key, bool down, int source = 0)
+        public void Key(double time, FlowKey key, bool down, int source = 0) =>
+            Key(time, key, down, source, 0);
+
+        /// <summary>割当番号は接続内で固定し、再接続では別の番号を device に使う。</summary>
+        public void Key(double time, FlowKey key, bool down, int source, long device)
         {
             _queue.Add(new Input
             {
@@ -187,6 +194,8 @@ namespace Game.App
                 Key = key,
                 Down = down,
                 Source = source,
+                Device = device,
+                PlayVersion = _playVersion,
                 Version = _screenVersion,
                 Seq = _inputSeq++,
                 IsClick = false,
@@ -214,11 +223,47 @@ namespace Game.App
             SortQueue();
         }
 
-        public void FocusLost()
+        /// <summary>確認中、短押しか保持の再通知か特定できない方向を記録する。</summary>
+        public void UncertainDirection(double time)
         {
+            if (double.IsFinite(time) && Screen == FlowScreen.RemakeConfirm && time >= _confirmSince)
+            {
+                _queue.Add(new Input
+                {
+                    Time = time,
+                    IsUncertain = true,
+                    Version = _screenVersion,
+                    Seq = _inputSeq++,
+                });
+                SortQueue();
+            }
+        }
+
+        // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
+        private void MarkUncertain(Input input)
+        {
+            if (input.Version == _screenVersion && input.Time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
+            }
+        }
+
+        /// <summary>購読停止時は保留入力と保持を破棄する。同じ確認の選択に残る不確かさは保つ。</summary>
+        public void ResetInput()
+        {
+            foreach (var input in _queue)
+            {
+                if (input.IsUncertain) { MarkUncertain(input); }
+            }
+
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
+        }
+
+        public void FocusLost()
+        {
+            ResetInput();
             if (Screen == FlowScreen.Play && Mode == MatchMode.Virtual)
             {
                 SetScreen(FlowScreen.Paused);
@@ -280,6 +325,7 @@ namespace Game.App
                 }
 
                 _connectionId = connectionId;
+                _playVersion++;
             }
 
             if (connectionId != _connectionId)
@@ -295,7 +341,7 @@ namespace Game.App
                     return false;
                 }
 
-                Session.Apply(action);
+                ApplyAction(action);
                 won = CheckFinished(View);
             }
 
@@ -328,6 +374,7 @@ namespace Game.App
 
             if (!_waitingForMatch)
             {
+                if (_guestView.Phase != view.Phase) { _playVersion++; }
                 _guestView = view;
                 CheckFinished(view);
             }
@@ -400,6 +447,7 @@ namespace Game.App
             {
                 var input = _queue[0];
                 _queue.RemoveAt(0);
+                if (input.IsUncertain) { MarkUncertain(input); continue; }
                 Apply(input, discardPress);
             }
         }
@@ -581,6 +629,7 @@ namespace Game.App
                 return;
             }
 
+            var before = Session.Phase;
             Session.Advance();
             if (--_aiCooldown <= 0)
             {
@@ -589,6 +638,7 @@ namespace Game.App
             }
 
             var view = View;
+            if (before != view.Phase) { _playVersion++; }
             if (view.Phase != _lastPhase)
             {
                 if (view.Phase == Phase.Meeting)
@@ -723,6 +773,14 @@ namespace Game.App
             return candidates[(int)(_aiVoteRandom % (uint)count)];
         }
 
+        // 同一Tickでも先行操作や受信で数字の意味が変わる。メニューや保持の版は変えない。
+        private void ApplyAction(PlayerAction action)
+        {
+            var phase = Session.Phase;
+            Session.Apply(action);
+            if (Session.Phase != phase) { _playVersion++; }
+        }
+
         private void SendAction(ActionKind kind, int arg)
         {
             var action = new PlayerAction(MyPlayer, ++_actionSequence, kind, arg);
@@ -735,7 +793,7 @@ namespace Game.App
             }
             else
             {
-                Session.Apply(action);
+                ApplyAction(action);
             }
         }
 
@@ -784,16 +842,17 @@ namespace Game.App
                 return;
             }
 
+            var id = (input.Key, input.Source, input.Device);
             if (!input.Down)
             {
-                _held.Remove((input.Key, input.Source));
-                _stale.Remove((input.Key, input.Source));
+                _held.Remove(id);
+                _stale.Remove(id);
                 return;
             }
 
             if (discardPress && Screen == FlowScreen.RemakeConfirm) { return; }
-            if (!_held.Add((input.Key, input.Source)) || discardPress ||
-                _stale.Contains((input.Key, input.Source)) ||
+            if (!_held.Add(id) || discardPress ||
+                _stale.Contains(id) ||
                 input.Version != _screenVersion)
             {
                 return;
@@ -801,24 +860,36 @@ namespace Game.App
 
             if (Screen == FlowScreen.Play)
             {
-                PlayKey(input.Key);
+                if (input.Key == FlowKey.Back || input.PlayVersion == _playVersion)
+                {
+                    PlayKey(input.Key);
+                }
+
                 return;
             }
 
             switch (input.Key)
             {
                 case FlowKey.Up:
-                    MoveCursor(-1);
-                    break;
                 case FlowKey.Down:
-                    MoveCursor(1);
-                    break;
-                case FlowKey.Confirm:
-                    if (!Suppressed())
+                    if (Screen == FlowScreen.RemakeConfirm)
                     {
-                        Activate();
+                        _lastDirection = Math.Max(input.Time, _lastDirection);
+                        if (input.Time >= _uncertainAt) { _uncertainAt = null; }
                     }
 
+                    MoveCursor(input.Key == FlowKey.Up ? -1 : 1);
+                    break;
+                case FlowKey.Confirm:
+                    if (Suppressed()) { break; }
+                    if (Screen == FlowScreen.RemakeConfirm && Cursor == 1 && _uncertainAt.HasValue)
+                    {
+                        _uncertainAt = null;
+                        MoveCursor(-1);
+                        break;
+                    }
+
+                    Activate();
                     break;
                 case FlowKey.Back:
                     if (Screen == FlowScreen.HowTo || Screen == FlowScreen.Paused)
@@ -1016,6 +1087,8 @@ namespace Game.App
             };
             // 項目の意味が替わった Tick の末から次の操作を受け付ける。
             if (Screen == FlowScreen.RemakeConfirm) { _confirmSince = TimeOf(_tick + 1); }
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _screenVersion++;
             foreach (var held in _held)
             {
@@ -1036,8 +1109,11 @@ namespace Game.App
             public FlowKey Key;
             public bool Down;
             public int Source;
+            public long Device;
+            public bool IsUncertain;
             public int X;
             public int Version;
+            public long PlayVersion;
             public long Seq;
             public bool IsClick;
         }
