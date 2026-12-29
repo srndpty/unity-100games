@@ -1,0 +1,29 @@
+実行,変異,内容,通常成功,変異実行,失敗,判定,失敗試験
+App,Device,接続番号を無視,390,390,9,検出,"CancelAcrossDevices(""before"") / CancelAcrossDevices(""direction"") / CancelAcrossDevices(""enter"") / CancelAcrossDevices(""escape"") / CancelAcrossDevices(""same"") / ConnectedKeysMatchIndependentAxes(2026) / ConnectedKeysMatchIndependentAxes(42) / ConnectedKeysMatchIndependentAxes(7) / RepeatUsesRemainingKey(False)"
+App,Cross,他接続の同じ割当まで解放,390,390,4,検出,ConnectedKeysMatchIndependentAxes(2026) / ConnectedKeysMatchIndependentAxes(42) / ConnectedKeysMatchIndependentAxes(7) / RepeatUsesRemainingKey(False)
+App,Shift,左右Shiftを一括解放,390,390,3,検出,ConnectedKeysMatchIndependentAxes(2026) / ConnectedKeysMatchIndependentAxes(42) / ConnectedKeysMatchIndependentAxes(7)
+App,Repeat,片方の解放でリピート終了,390,390,2,検出,RepeatUsesRemainingKey(False) / RepeatUsesRemainingKey(True)
+App,Alias,割当番号を統合,390,390,4,検出,ConnectedKeysMatchIndependentAxes(2026) / ConnectedKeysMatchIndependentAxes(42) / ConnectedKeysMatchIndependentAxes(7) / RepeatUsesRemainingKey(True)
+App,Screen,ApplyKeyで画面版を無視,390,390,0,試験不足、追試で検出,
+App,Unlock,解禁時刻を無視,390,390,13,検出,"AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True) / BoundaryAfterAnswer(True) / BoundaryDeadline(""extend"",-1) / BoundaryDeadline(""normal"",-1) / BoundaryDeadline(""restart"",-1) / BoundaryDeadline(""skip"",-1) / BoundaryGuard(0,True,False) / BoundaryGuard(0,True,True) / BoundaryGuard(28,True,False) / BoundaryGuard(28,True,True)"
+App,Click,成立時刻を押下時刻へ,390,390,11,検出,"AnswerCompletionOrder(""equalEscFirst"") / AnswerCompletionOrder(""same"") / AnswerCompletionOrder(""several"") / AnswerIsNotAppliedBeforeRelease / AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True) / CancelAcrossDevices(""before"") / CancelAcrossDevices(""escape"") / CancelAcrossDevices(""same"")"
+App,Qualify,受付資格を成立時刻へ,390,390,4,検出,"AnswerPressDeadline(False,-1,False) / AnswerPressDeadline(False,-1,True) / AnswerPressDeadline(True,-1,False) / AnswerPressDeadline(True,-1,True)"
+App追試,ScreenB,同上・旧画面のShiftを追加,391,391,1,検出,QueuedShiftFromTitleNeedsARelease
+mut,All,切断時に他の接続も破棄,1,1,1,検出,"MutAll(True,""removeA"")"
+mut,Click,成立時刻を押下時刻へ,2,2,2,検出,"MutClick(True,""automatic"") / MutClick(True,""manual"")"
+mut,Disable,無効化時ResetInputなし,3,3,3,検出,"MutDisable(True,""lastComponent"") / MutDisable(True,""pendingClick"") / MutDisable(True,""pendingEnter"")"
+mut,Draw,初回描画時刻を無視,1,1,1,検出,"MutDraw(True,""draw"")"
+mut,Enable,再購読下限なし,2,2,2,検出,"MutEnable(True,""during"") / MutEnable(True,""mouse"")"
+mut,LateDown,古い状態から決定や方向を復活,3,3,3,検出,"MutLateDown(True,""sdirection"") / MutLateDown(True,""sheld"") / MutLateDown(True,""snum"")"
+mut,LateUp,端末に反映されない解放を処理,1,1,1,検出,"MutLateUp(True,""srelease"")"
+mut,NoEsc,遅配Escも捨てる,1,1,1,検出,"MutNoEsc(True,""scancel"")"
+mut,Pending,未適用入力を保持,2,2,2,検出,"MutPending(True,""pendingClick"") / MutPending(True,""pendingEnter"")"
+mut,Readd,ReadValueをisPressedに戻す,3,3,0,未検出、異常な実値差を本列で識別できず,
+mut,Remove,Removed無視,1,1,1,検出,"MutRemove(True,""lastRemove"")"
+mut,Reset,両Reset無視,2,2,2,検出,"MutReset(True,""lastHard"") / MutReset(True,""lastReset"")"
+mut,Reuse,接続番号を1に固定,3,3,2,検出,"MutReuse(True,""click"") / MutReuse(True,""direction"")"
+mut,Time,合成解放の時刻補正なし,1,1,1,検出,"MutTime(True,""future"")"
+mutB,Readd,ReadValueをisPressedに戻す,1,1,0,未検出、異常な実値差を本列で識別できず,
+mutB,ReuseB,接続番号をdeviceIdで再利用,1,1,1,検出,"MutReuse(True,""recycleId"")"
+mutB,Time,合成解放の時刻補正なし,1,1,1,検出,"MutTime(True,""future"")"
+isolated,Direct,寿命通知の無視,3,3,3,検出,"DirectNotice(Disabled,True) / DirectNotice(Disconnected,True) / DirectNotice(SoftReset,True)"

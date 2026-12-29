@@ -268,6 +268,155 @@ namespace Game.App.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That(flow.Notice, Does.Contain("読めません"));
         }
+
+        [Test]
+        public void ConnectedKeysMatchIndependentAxes([Values(7, 42, 2026)] int seed)
+        {
+            var random = new System.Random(seed);
+            var flow = NewFlow(seed: seed);
+            var reference = new EchoRun(new EchoConfig(), seed);
+            Tap(flow, FlowKey.Confirm);
+            reference.Step(new MoveIntent(0, 0, 0, false, false));
+            var actions = new[] { FlowKey.Up, FlowKey.Down, FlowKey.Left, FlowKey.Right, FlowKey.Slow };
+            var connection = new long[] { 1, 2, 3 };
+            // 各接続の各割当を独立のスイッチとして扱う。0 は解放、1 は有効、-1 は遷移前からの保持。
+            var switches = new int[3, 10];
+            bool Active(int action)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    if (switches[i, action * 2] > 0 || switches[i, (action * 2) + 1] > 0) { return true; }
+                }
+
+                return false;
+            }
+
+            for (var tick = 0; tick < 1500; tick++)
+            {
+                var time = flow.TimeOf(flow.Tick);
+                var yaw = random.Next(-15, 16);
+                if (tick % 97 == 96)
+                {
+                    Tap(flow, FlowKey.Back);
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Paused));
+                    for (var i = 0; i < 3; i++)
+                    {
+                        for (var j = 0; j < 10; j++)
+                        {
+                            if (switches[i, j] != 0) { switches[i, j] = -1; }
+                        }
+                    }
+
+                    Tap(flow, FlowKey.Back);
+                    yaw = 0;
+                }
+                else
+                {
+                    for (var count = random.Next(1, 6); count > 0; count--)
+                    {
+                        var device = random.Next(3);
+                        if (random.Next(20) == 0)
+                        {
+                            for (var j = 0; j < 10; j++)
+                            {
+                                flow.Key(time, actions[j / 2], false, j % 2, connection[device]);
+                                switches[device, j] = 0;
+                            }
+
+                            connection[device] += 3;
+                        }
+
+                        var slot = random.Next(10);
+                        var down = random.Next(2) == 0;
+                        flow.Key(time, actions[slot / 2], down, slot % 2, connection[device]);
+                        if (!down) { switches[device, slot] = 0; }
+                        else if (switches[device, slot] == 0) { switches[device, slot] = 1; }
+                    }
+
+                    flow.Look(time, yaw);
+                    flow.StepOneTick();
+                }
+
+                var forward = (Active(0) ? 1 : 0) - (Active(1) ? 1 : 0);
+                var strafe = (Active(3) ? 1 : 0) - (Active(2) ? 1 : 0);
+                reference.Step(new MoveIntent(forward, strafe, yaw, Active(4), false));
+                Assert.That(flow.Slow, Is.EqualTo(Active(4)));
+                Assert.That(flow.Run!.Hash(), Is.EqualTo(reference.Hash()), $"Tick {tick}");
+            }
+        }
+
+        [Test]
+        public void QueuedShiftFromTitleNeedsARelease()
+        {
+            var flow = NewFlow();
+            flow.Key(0, FlowKey.Confirm, true);
+            flow.Key(0, FlowKey.Slow, true, 11, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            Assert.That(flow.Slow, Is.False);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Slow, true, 11, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Slow, Is.True);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Slow, false, 11, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Slow, Is.False);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Slow, false, 11, 1);
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Slow, true, 11, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Slow, Is.True);
+        }
+
+        [Test]
+        public void RepeatUsesRemainingKey([Values(true, false)] bool sameDevice)
+        {
+            var store = new MemorySaveStore { Content = SaveCodec.Encode(new EchoRun(new EchoConfig(), 7), new EchoConfig()) };
+            var flow = NewFlow(store);
+            flow.Key(0, FlowKey.Down, true, 2, 1);
+            flow.Key(0, FlowKey.Down, true, sameDevice ? 3 : 2, sameDevice ? 1 : 2);
+            flow.Key(0, FlowKey.Down, false, 2, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(2));
+            for (var i = 1; i < new FlowSettings().RepeatDelayTicks; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(3 % flow.CurrentItems.Length));
+            flow.Key(flow.TimeOf(flow.Tick), FlowKey.Up, true, 0, 1);
+            flow.StepOneTick();
+            var up = flow.Cursor;
+            for (var i = 1; i < new FlowSettings().RepeatDelayTicks; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo((up + flow.CurrentItems.Length - 1) % flow.CurrentItems.Length));
+        }
+
+        [Test]
+        public void CancelAcrossDevices([Values("escape", "direction", "enter", "same", "after", "before")] string path)
+        {
+            var original = SaveCodec.Encode(new EchoRun(new EchoConfig(), 7), new EchoConfig());
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            var flow = new EchoFlow(new EchoConfig(), new FlowSettings(), store, 42);
+            flow.Start(300);
+            var key = path switch
+            {
+                "direction" => FlowKey.Up,
+                "enter" => FlowKey.Confirm,
+                _ => FlowKey.Back,
+            };
+            if (path == "enter") { Tap(flow, FlowKey.Down); }
+            var at = flow.TimeOf(flow.Tick);
+            flow.Key(at, key, true, 0, 1);
+            if (path != "enter") { flow.MenuClick(at, flow.ScreenVersion, 1); }
+            for (var i = 0; i < 40; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            if (path == "direction") { Tap(flow, FlowKey.Down); }
+            var time = flow.TimeOf(flow.Tick);
+            var click = time + 0.005;
+            if (path is "before" or "after") { flow.MenuClick(click, flow.ScreenVersion, 1, time); }
+            flow.Key(path switch { "same" => click, "after" => click + 0.001, _ => time + 0.001 }, key, true, 0, 2);
+            if (path == "direction") { flow.Key(click, FlowKey.Confirm, true, 1, 2); }
+            else if (path is "escape" or "same") { flow.MenuClick(click, flow.ScreenVersion, 1, time); }
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(path == "after" ? FlowScreen.Play : FlowScreen.Title));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(SaveCodec.TryDecode(store.Content!, new EchoConfig(), out var saved, out var error), Is.True, error);
+            Assert.That(saved!.Seed, Is.EqualTo(7));
+        }
     }
 
     public sealed class SaveTests

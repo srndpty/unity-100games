@@ -370,7 +370,13 @@ namespace Game.Unity
                 var late = time < keyboard.lastUpdateTime;
                 // 古い状態は端末に反映されない。解放で現在の保持を壊さず、
                 // 確認では保持の再通知と区別できない押下を取消に限って通す。
-                if (late && (!down || (flow.Screen == FlowScreen.Confirm && key != FlowKey.Back))) { return; }
+                if (late && !down) { return; }
+                if (late && flow.Screen == FlowScreen.Confirm && key != FlowKey.Back)
+                {
+                    if (key is FlowKey.Up or FlowKey.Left && CanPress(time)) { flow.UncertainDirection(time); }
+                    return;
+                }
+
                 if (down)
                 {
                     if (!CanPress(time)) { return; }

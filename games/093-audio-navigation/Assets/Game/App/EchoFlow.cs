@@ -107,8 +107,8 @@ namespace Game.App
         private readonly List<FlowEvent> _events = new();
         private readonly List<PingRecord> _pingsForSound = new();
         private readonly List<PingRecord> _pingLog = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _held = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _held = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _stale = new();
         private int _nextSeed;
         private double _startTime;
         private long _tick;
@@ -120,6 +120,8 @@ namespace Game.App
         private int _stageClearWait = -1;
         private int _lastCollisions;
         private int _guardTicks;
+        private double? _uncertainAt;
+        private double _lastDirection = double.MinValue;
         private double _confirmationBoundary = double.MinValue;
         private double _answerSince = double.MinValue;
 
@@ -252,19 +254,56 @@ namespace Game.App
         {
             _startTime = now;
             _tick = 0;
+            ResetInput();
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
+            _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
+            _answerSince = double.MinValue;
+        }
+
+        /// <summary>無効化では入力だけを捨て、探索や確認の進行は変えない。</summary>
+        public void ResetInput()
+        {
             _queue.Clear();
             _menuHeldDirection = 0;
             _menuRepeatTick = 0;
             _held.Clear();
             _stale.Clear();
             _pendingYaw = 0;
-            _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
-            _answerSince = double.MinValue;
+        }
+
+        /// <summary>確認で実際の押下と区別できない方向通知を受けた。古い保持から選択を動かさない。</summary>
+        public void UncertainDirection(double time)
+        {
+            if (Screen == FlowScreen.Confirm && time >= _confirmationBoundary && time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(time, _uncertainAt ?? time);
+            }
+        }
+
+        private bool NeedsReselection(Input input)
+        {
+            if (Screen != FlowScreen.Confirm) { return false; }
+            if (input.Key is FlowKey.Up or FlowKey.Down)
+            {
+                _lastDirection = Math.Max(input.Time, _lastDirection);
+                if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+            }
+
+            // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
+            if (Cursor == 0 || input.Key != FlowKey.Confirm || _uncertainAt is not { } at || input.Time < at) { return false; }
+            _uncertainAt = null;
+            MoveCursor(-1);
+            return true;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
 
-        public void Key(double time, FlowKey key, bool down, int source = 0)
+        public void Key(double time, FlowKey key, bool down, int source = 0) =>
+            Key(time, key, down, source, 0);
+
+        /// <summary>接続ごとに割当を区別する。切断前の解放は再接続後の保持に触れない。</summary>
+        public void Key(double time, FlowKey key, bool down, int source, long device)
         {
             _queue.Add(new Input
             {
@@ -274,6 +313,7 @@ namespace Game.App
                 Key = key,
                 Down = down,
                 Source = source,
+                Device = device,
                 Version = _screenVersion,
                 Seq = _inputSeq++,
             });
@@ -317,10 +357,7 @@ namespace Game.App
 
         public void FocusLost()
         {
-            _queue.Clear();
-            _held.Clear();
-            _stale.Clear();
-            _pendingYaw = 0;
+            ResetInput();
             if (Screen == FlowScreen.Play)
             {
                 SetScreen(FlowScreen.Paused);
@@ -510,7 +547,7 @@ namespace Game.App
                     continue;
                 }
 
-                var id = (input.Key, input.Source);
+                var id = (input.Key, input.Source, input.Device);
                 if (input.Down)
                 {
                     // 押したことは覚えるが、離して押し直すまで効かせない。
@@ -589,9 +626,9 @@ namespace Game.App
 
         private bool IsHeld(FlowKey key)
         {
-            foreach (var (heldKey, source) in _held)
+            foreach (var id in _held)
             {
-                if (heldKey == key && !_stale.Contains((heldKey, source)))
+                if (id.Key == key && !_stale.Contains(id))
                 {
                     return true;
                 }
@@ -645,7 +682,7 @@ namespace Game.App
 
         private bool ApplyKey(Input input)
         {
-            var id = (input.Key, input.Source);
+            var id = (input.Key, input.Source, input.Device);
             if (!input.Down)
             {
                 _held.Remove(id);
@@ -659,6 +696,12 @@ namespace Game.App
             }
 
             if (input.Version != _screenVersion || (input.Key is FlowKey.Confirm or FlowKey.Back && Suppressed()))
+            {
+                _stale.Add(id);
+                return false;
+            }
+
+            if (NeedsReselection(input))
             {
                 _stale.Add(id);
                 return false;
@@ -1268,6 +1311,8 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = cursor;
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _screenVersion++;
             _stale.Clear();
             foreach (var id in _held)
@@ -1294,6 +1339,7 @@ namespace Game.App
             public FlowKey Key;
             public bool Down;
             public int Source;
+            public long Device;
             public int X;
             public int Version;
             public long Seq;

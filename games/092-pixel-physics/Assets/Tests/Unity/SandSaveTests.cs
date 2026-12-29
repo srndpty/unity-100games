@@ -1354,5 +1354,89 @@ namespace Game.Unity.Tests
 
             Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
         }
+
+        [UnityTest]
+        public IEnumerator UncertainSelection(
+            [Values("up", "w", "down", "s", "other", "held", "same", "split", "guard", "click",
+                "escape", "ordered", "fresh")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var original = EditedWorld();
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            PointerEvents.Click(Buttons(game)[1]);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            if (path != "guard") { yield return Quiet(flow); }
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+
+            var direction = path switch
+            {
+                "w" => Key.W,
+                "down" => Key.DownArrow,
+                "s" => Key.S,
+                _ => Key.UpArrow,
+            };
+            var answer = path switch
+            {
+                "escape" => Key.Escape,
+                "w" or "s" => Key.NumpadEnter,
+                _ => Key.Enter,
+            };
+            using var trace = _escape = new KeyTrace(direction, a);
+            var at = InputState.currentTime;
+            if (path == "held")
+            {
+                events.Keys(a, at, direction);
+                yield return AdvanceInput(flow);
+                Assert.That(flow.Cursor, Is.Zero);
+                at = InputState.currentTime;
+            }
+
+            yield return null;
+            var up = path == "same" ? at : InputState.currentTime;
+            if (path == "ordered") { events.Keys(a, at, direction); }
+            events.Keys(a, up);
+            if (path == "held") { events.Keys(a, at, direction, Key.Z); }
+            else if (path != "ordered") { events.Keys(a, at, direction); }
+            InputSystem.Update();
+            Assert.That(trace.Presses, Is.EqualTo(path == "held" ? 2 : 1));
+            if (path == "split") { yield return AdvanceInput(flow); }
+            if (path == "click") { PointerEvents.Click(Buttons(game)[1]); }
+            else
+            {
+                events.Stroke(path == "other" ? b : a, InputState.currentTime, answer);
+                InputSystem.Update();
+            }
+
+            yield return AdvanceInput(flow);
+            if (path == "click") { Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play)); }
+            else if (path is "ordered" or "escape" or "same" or "held")
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
+            }
+            else
+            {
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+                if (path == "fresh")
+                {
+                    events.Stroke(b, InputState.currentTime, Key.DownArrow);
+                    events.Stroke(b, InputState.currentTime, Key.Enter);
+                    yield return AdvanceInput(flow);
+                    Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+                }
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+        }
     }
 }
