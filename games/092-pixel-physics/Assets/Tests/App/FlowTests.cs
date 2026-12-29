@@ -376,6 +376,141 @@ namespace Game.App.Tests
             Assert.That(flow.Records[flow.Records.Count - 1].BrushApplied, Is.EqualTo(1), "動かずに離したら塗り直さない");
         }
 
+        [TestCase(FlowKey.Up, FlowKey.Up, false)]
+        [TestCase(FlowKey.Down, FlowKey.Down, false)]
+        [TestCase(FlowKey.Up, FlowKey.Down, false)]
+        [TestCase(FlowKey.Up, FlowKey.Down, true)]
+        public void OnlyLatestDirectionRepeats(FlowKey first, FlowKey next, bool releaseLatest)
+        {
+            var flow = PausedFlow();
+            var size = flow.CurrentItems.Length;
+            var cursor = flow.Cursor;
+            var delta = next == FlowKey.Up ? -1 : 1;
+            var time = flow.TimeOf(flow.Tick);
+            flow.Key(time, first, true, 0);
+            flow.Key(time, next, true, 1);
+            flow.Key(time, next, true, 1);
+            flow.Key(time, releaseLatest ? next : first, false, releaseLatest ? 1 : 0);
+            flow.StepOneTick();
+            var expected = (cursor + (2 * size) + (first == FlowKey.Up ? -1 : 1) + delta) % size;
+            Assert.That(flow.Cursor, Is.EqualTo(expected));
+            var delay = new FlowSettings().RepeatDelayTicks;
+            for (var i = 1; i < delay; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Cursor, Is.EqualTo(releaseLatest ? expected : (expected + size + delta) % size));
+        }
+
+        [Test]
+        public void SourcesThirtyTwoApartRemainIndependent()
+        {
+            var flow = PausedFlow();
+            var cursor = flow.Cursor;
+            var size = flow.CurrentItems.Length;
+            var time = flow.TimeOf(flow.Tick);
+            flow.Key(time, FlowKey.Down, true, 3);
+            flow.Key(time, FlowKey.Down, true, 35);
+            flow.Key(time, FlowKey.Down, false, 3);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo((cursor + 2) % size));
+        }
+
+        [Test]
+        public void TwoKeyboardsMatchLatestPressSchedule()
+        {
+            var flow = PausedFlow();
+            var cursor = flow.Cursor;
+            var size = flow.CurrentItems.Length;
+            var held = new bool[8];
+            var random = new System.Random(9242);
+            var owner = -1;
+            var next = -1;
+            var settings = new FlowSettings();
+            for (var tick = 0; tick < 3000; tick++)
+            {
+                if (tick % 5 == 0)
+                {
+                    var slot = random.Next(held.Length);
+                    var down = random.Next(2) == 0;
+                    var key = slot % 4 < 2 ? FlowKey.Up : FlowKey.Down;
+                    flow.Key(flow.TimeOf(flow.Tick), key, down, slot % 4, 1 + (slot / 4));
+                    if (down && !held[slot])
+                    {
+                        owner = slot;
+                        cursor = (cursor + size + (key == FlowKey.Up ? -1 : 1)) % size;
+                        next = tick + settings.RepeatDelayTicks - 1;
+                    }
+                    else if (!down && slot == owner)
+                    {
+                        owner = -1;
+                    }
+
+                    held[slot] = down;
+                }
+
+                if (owner >= 0 && tick == next)
+                {
+                    cursor = (cursor + size + (owner % 4 < 2 ? -1 : 1)) % size;
+                    next += settings.RepeatIntervalTicks;
+                }
+
+                flow.StepOneTick();
+                Assert.That(flow.Cursor, Is.EqualTo(cursor), $"Tick {tick}");
+            }
+        }
+
+        [Test]
+        public void RemovingKeyboardDoesNotCancelBrushButDisablingInputDoes()
+        {
+            var flow = PlayingFlow();
+            var time = flow.TimeOf(flow.Tick);
+            flow.Key(time, FlowKey.PauseToggle, true, 14, 1);
+            flow.BrushPointer(time, 128, 130, 0, true);
+            flow.StepOneTick();
+            Assert.That(flow.TimeFrozen, Is.True);
+            var count = flow.Run!.World.EditedCells;
+            Assert.That(count, Is.Positive);
+            time = flow.TimeOf(flow.Tick);
+            flow.Key(time, FlowKey.PauseToggle, false, 14, 1);
+            flow.BrushPointer(time, 100, 130, 0, false, isMove: true);
+            flow.StepOneTick();
+            Assert.That(flow.Run.World.EditedCells, Is.GreaterThan(count));
+            flow.ResetInput();
+            var hash = flow.Run.Hash();
+            flow.BrushPointer(flow.TimeOf(flow.Tick), 90, 130, 0, false, isMove: true);
+            flow.StepOneTick();
+            Assert.That(flow.Run.Hash(), Is.EqualTo(hash));
+            time = flow.TimeOf(flow.Tick);
+            flow.BrushPointer(time, 128, 130, 1, true);
+            flow.BrushPointer(time, 128, 130, 1, false);
+            flow.StepOneTick();
+            Assert.That(flow.Run.Hash(), Is.Not.EqualTo(hash));
+        }
+
+        [Test]
+        public void OpeningQuestionExpiresDirectionAndGuardsNewBrush()
+        {
+            var config = new SandConfig();
+            var store = new MemorySaveStore { Content = SaveCodec.Encode(new SandRun(config, 7), config) };
+            var flow = new SandFlow(new SandConfig(), new FlowSettings(), store, 42);
+            flow.Start(0);
+            flow.Key(0, FlowKey.Down, true, 2, 1);
+            flow.Key(0, FlowKey.Confirm, true, 4, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            for (var i = 0; i < SandFlow.GuardTicks; i++)
+            {
+                flow.StepOneTick();
+                Assert.That(flow.Cursor, Is.Zero);
+            }
+
+            flow.MenuClick(flow.TimeOf(flow.Tick), flow.ScreenVersion, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+            flow.BrushPointer(flow.TimeOf(flow.Tick) + 0.001, 128, 130, 0, true);
+            for (var i = 0; i <= SandFlow.GuardTicks; i++) { flow.StepOneTick(); }
+            Assert.That(flow.Run!.World.EditedCells, Is.Zero);
+            Assert.That(store.Writes, Is.Zero);
+        }
+
         private static SandFlow PausedFlow()
         {
             var flow = PlayingFlow();

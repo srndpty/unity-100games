@@ -367,6 +367,10 @@ namespace Game.Unity
                 var down = value >= 0.5f;
                 if (down == (control.ReadValue() >= 0.5f)) { return; }
                 var time = inputEvent.time;
+                var late = time < keyboard.lastUpdateTime;
+                // 古い状態は端末に反映されない。解放で現在の保持を壊さず、
+                // 確認では保持の再通知と区別できない押下を取消に限って通す。
+                if (late && (!down || (flow.Screen == FlowScreen.Confirm && key != FlowKey.Back))) { return; }
                 if (down)
                 {
                     if (!CanPress(time)) { return; }
@@ -380,7 +384,7 @@ namespace Game.Unity
                     flow.Key(time, key, true, source, owner.Id);
                     // 過去の状態通知は端末に反映されず、後続の解放も変化として届かない。
                     // 単発操作は発生時刻で届け、実際に押されていないキーを保持しない。
-                    if (time < keyboard.lastUpdateTime)
+                    if (late)
                     {
                         flow.Key(time, key, false, source, owner.Id);
                         return;

@@ -109,11 +109,11 @@ namespace Game.App
         private double _startTime;
         private long _tick;
         private int _screenVersion;
-        private uint _heldSources;
-        private uint _staleSources;
+        // 同じ操作でも割当が異なれば新規押下。画面をまたいだ保持は解放だけを待つ。
+        private readonly HashSet<(long Device, int Source)> _held = new();
         private int _menuRepeatTick;
         private int _menuHeldDirection;
-        private uint _menuHeldBit;
+        private (long Device, int Source)? _menuOwner;
         private int _goalWaitTicks = -1;
         private bool _timeFrozen;
 
@@ -251,20 +251,17 @@ namespace Game.App
         {
             _startTime = now;
             _tick = 0;
-            _queue.Clear();
-            _menuHeldDirection = 0;
-            _menuRepeatTick = 0;
-            _heldSources = 0;
-            _staleSources = 0;
-            _menuHeldBit = 0;
-            ReleaseAllButtons();
+            ResetInput();
             _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
             _answerSince = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
 
-        public void Key(double time, FlowKey key, bool down, int source = 0)
+        public void Key(double time, FlowKey key, bool down, int source = 0) =>
+            Key(time, key, down, source, 0);
+
+        public void Key(double time, FlowKey key, bool down, int source, long device)
         {
             _queue.Add(new Input
             {
@@ -274,6 +271,7 @@ namespace Game.App
                 Key = key,
                 Down = down,
                 Source = source,
+                Device = device,
                 Version = _screenVersion,
                 Seq = _inputSeq++,
             });
@@ -332,12 +330,18 @@ namespace Game.App
             SortQueue();
         }
 
-        public void FocusLost()
+        /// <summary>購読停止時に保留入力と保持を破棄。画面や時計は変えない。</summary>
+        public void ResetInput()
         {
             _queue.Clear();
-            _heldSources = 0;
-            _staleSources = 0;
+            _held.Clear();
+            StopRepeat();
             ReleaseAllButtons();
+        }
+
+        public void FocusLost()
+        {
+            ResetInput();
             if (Screen == FlowScreen.Play)
             {
                 SetScreen(FlowScreen.Paused);
@@ -568,9 +572,9 @@ namespace Game.App
                 {
                     case InputKind.Key when input.Down:
                         if (Screen == FlowScreen.Confirm || input.PressedAt < _confirmationBoundary) { break; }
-                        var bit = 1u << (input.Source & 31);
-                        _heldSources |= bit;
-                        _staleSources |= bit;
+                        var skipped = (input.Device, input.Source);
+                        _held.Add(skipped);
+                        if (_menuOwner == skipped) { StopRepeat(); }
                         break;
                     case InputKind.Key:
                     case InputKind.PointerMove:
@@ -602,29 +606,17 @@ namespace Game.App
 
         private void ApplyKey(Input input)
         {
-            var bit = 1u << (input.Source & 31);
+            var physical = (input.Device, input.Source);
             if (!input.Down)
             {
-                _heldSources &= ~bit;
-                _staleSources &= ~bit;
-                if (_menuHeldBit == bit)
-                {
-                    _menuHeldDirection = 0;
-                    _menuHeldBit = 0;
-                }
-
+                _held.Remove(physical);
+                if (_menuOwner == physical) { StopRepeat(); }
                 return;
             }
 
-            if ((_heldSources & bit) != 0)
-            {
-                return;
-            }
-
-            _heldSources |= bit;
+            if (!_held.Add(physical)) { return; }
             if (input.Version != _screenVersion || (input.Key is FlowKey.Confirm or FlowKey.Back && Suppressed()))
             {
-                _staleSources |= bit;
                 return;
             }
 
@@ -637,7 +629,7 @@ namespace Game.App
                 // 長押しのリピートを持つのは上下のキーだけ。他のキーの押下・解放でリピートの持ち主を替えない。
                 if (input.Key is FlowKey.Up or FlowKey.Down)
                 {
-                    _menuHeldBit = bit;
+                    _menuOwner = physical;
                 }
 
                 ApplyMenuKey(input.Key);
@@ -747,10 +739,16 @@ namespace Game.App
             _events.Add(FlowEvent.MenuMove);
         }
 
+        private void StopRepeat()
+        {
+            _menuOwner = null;
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+        }
+
         private void MenuRepeat()
         {
-            if (_menuHeldDirection == 0 || (_heldSources & _menuHeldBit) == 0 ||
-                (_staleSources & _menuHeldBit) != 0)
+            if (_menuOwner == null)
             {
                 return;
             }
@@ -1320,7 +1318,6 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = cursor;
-            _menuRepeatTick = 0;
             BeginInputEpoch();
         }
 
@@ -1328,7 +1325,7 @@ namespace Game.App
         private void BeginInputEpoch()
         {
             _screenVersion++;
-            _staleSources = _heldSources;
+            StopRepeat();
             ReleaseAllButtons();
         }
 
@@ -1395,6 +1392,7 @@ namespace Game.App
             public InputKind Kind;
             public FlowKey Key;
             public bool Down;
+            public long Device;
             public int Source;
             public int X;
             public int Y;

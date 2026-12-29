@@ -1093,5 +1093,93 @@ namespace Game.Unity.Tests
             Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title));
             Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
         }
+
+        [UnityTest]
+        public IEnumerator DelayedSnapshot([Values("held", "duplicate", "plain", "guard", "num", "direction",
+            "cancel", "release", "fresh")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<VoxelGame>();
+            var original = World(7);
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _events = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            // 確認は2項目で端を越えない。リピートの2歩目はタイトルで測る。
+            if (path != "release")
+            {
+                PointerEvents.Click(Buttons(game)[1]);
+                yield return AdvanceInput(flow);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            }
+            var key = path switch
+            {
+                "num" => Key.NumpadEnter,
+                "direction" => Key.UpArrow,
+                "release" => Key.DownArrow,
+                "cancel" => Key.Escape,
+                _ => Key.Enter,
+            };
+            var at = InputState.currentTime;
+            using var trace = _escape = new KeyTrace(key, a);
+            if (path == "release")
+            {
+                flow.Start(at);
+                events.Keys(a, at, key);
+                events.Keys(a, at + 0.003, key, Key.Z);
+                events.Keys(a, at + 0.002);
+                InputSystem.Update();
+                Assert.That(a[key].ReadValue(), Is.EqualTo(1f));
+                flow.StepOneTick();
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+                for (var i = 0; i < flow.Settings.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+                Assert.That(flow.Cursor, Is.EqualTo(2), "端末に反映されない解放でリピートが停止した");
+                events.Keys(a, at + 0.01);
+                InputSystem.Update();
+                flow.StepOneTick();
+                for (var i = 0; i < flow.Settings.RepeatDelayTicks; i++) { flow.StepOneTick(); }
+                Assert.That(flow.Cursor, Is.EqualTo(2));
+            }
+            else
+            {
+                events.Keys(a, at, key);
+                yield return Quiet(flow);
+                events.Stroke(b, InputState.currentTime, Key.DownArrow);
+                yield return AdvanceInput(flow);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+
+                var snapshot = path == "guard" ? at + 0.001 : InputState.currentTime;
+                yield return null;
+                events.Keys(a, InputState.currentTime);
+                InputSystem.Update();
+                Assert.That(a[key].ReadValue(), Is.Zero);
+                yield return AdvanceInput(flow);
+                var cursor = flow.Cursor;
+                if (path == "plain") { events.Keys(a, snapshot, key); }
+                else { events.Keys(a, snapshot, key, Key.Z); }
+                if (path == "duplicate") { events.Keys(a, snapshot, key, Key.Z); }
+                InputSystem.Update();
+                Assert.That(trace.Presses, Is.EqualTo(path == "duplicate" ? 3 : 2));
+                Assert.That(a[key].ReadValue(), Is.Zero);
+                yield return AdvanceInput(flow);
+                if (path == "cancel") { Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Title)); }
+                else
+                {
+                    Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Confirm, cursor)));
+                    if (path == "fresh")
+                    {
+                        events.Stroke(a, InputState.currentTime, key);
+                        yield return AdvanceInput(flow);
+                        Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Play));
+                    }
+                }
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+        }
     }
 }
