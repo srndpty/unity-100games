@@ -566,5 +566,168 @@ namespace Game.App.Tests
             flow.StepOneTick();
             Assert.That(flow.Cursor, Is.EqualTo(1));
         }
+        [TestCase("between")]
+        [TestCase("both")]
+        [TestCase("same")]
+        [TestCase("split")]
+        [TestCase("resolved")]
+        [TestCase("after")]
+        [TestCase("focus")]
+        [TestCase("disable")]
+        [TestCase("lateAnswer")]
+        [TestCase("skip")]
+        [TestCase("boundary")]
+        public void AmbiguousOrder(string path)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            SaveSteps.Choose(flow, SaveSteps.Remake);
+            SaveSteps.Rest(flow);
+            var original = store.Memory.Content;
+            var move = flow.TimeOf(flow.Tick) + 0.001;
+            flow.Key(move, FlowKey.Down, true, 2, 1);
+            flow.Key(move, FlowKey.Down, false, 2, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var first = flow.TimeOf(flow.Tick) + 0.001;
+            var answer = path == "boundary" ? flow.TimeOf(flow.Tick + 1) : path == "same" ? first : first + 0.003;
+            flow.UncertainDirection(first);
+            if (path == "split") { flow.StepOneTick(); }
+            if (path == "focus") { flow.StepOneTick(); flow.FocusLost(); }
+            if (path == "disable") { flow.ResetInput(); }
+            if (path == "lateAnswer")
+            {
+                flow.UncertainDirection(answer + 0.001);
+                flow.StepOneTick();
+            }
+
+            if (path == "skip")
+            {
+                flow.Advance(flow.TimeOf(flow.Tick + 50));
+                answer = flow.TimeOf(flow.Tick) + 0.001;
+            }
+
+            if (path == "resolved")
+            {
+                flow.Key(first + 0.001, FlowKey.Up, true, 0, 3);
+                flow.Key(first + 0.002, FlowKey.Down, true, 2, 3);
+            }
+
+            if (path == "both") { flow.UncertainDirection(first + 0.001); }
+            flow.Key(answer, FlowKey.Confirm, true, 4, 2);
+            if (path == "after") { flow.Key(answer + 0.001, FlowKey.Down, true, 2, 3); }
+            if (path is not ("focus" or "disable"))
+            {
+                flow.UncertainDirection(path == "resolved" ? answer - 0.0005 : answer + 0.001);
+            }
+
+            flow.StepOneTick();
+            if (path == "boundary") { flow.StepOneTick(); }
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == "after" ? 1 : 0));
+        }
+
+        [TestCase(3)]
+        [TestCase(98)]
+        [TestCase(2026)]
+        public void DeviceMenuModel(int seed)
+        {
+            var random = new Random(seed);
+            var store = new ProbeStore(SaveSteps.Broken);
+            var flow = SaveSteps.NewFlow(store);
+            var items = flow.CurrentItems;
+            var open = Array.IndexOf(items, SaveSteps.Remake);
+            var cursor = 0;
+            var asking = false;
+            var down = new bool[3, 4];
+            var connections = new long[] { 1, 2, 3 };
+            for (var step = 0; step < 2000; step++)
+            {
+                var board = random.Next(3);
+                var slot = random.Next(4);
+                var operation = random.Next(20);
+                var now = SaveSteps.Now(flow);
+                void Send(int key, bool press, double time)
+                {
+                    flow.Key(time, key < 2 ? FlowKey.Up : FlowKey.Down, press, key, connections[board]);
+                }
+
+                if (operation == 0)
+                {
+                    SaveSteps.Rest(flow);
+                    flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, asking ? 0 : open);
+                    asking = !asking;
+                    cursor = asking ? 0 : open; // 未保存分がなく、復旧項目は再作成だけ。
+                    flow.StepOneTick();
+                }
+                else if (operation == 1)
+                {
+                    for (var k = 0; k < 4; k++)
+                    {
+                        if (down[board, k]) { Send(k, false, now); }
+                        down[board, k] = false;
+                    }
+
+                    connections[board] += 3;
+                    flow.StepOneTick();
+                }
+                else if (operation == 2)
+                {
+                    flow.FocusLost();
+                    Array.Clear(down, 0, down.Length);
+                }
+                else
+                {
+                    var skip = operation is 3 or 4;
+                    var press = operation % 2 != 0;
+                    Send(slot, press, skip ? now + 0.3 : now);
+                    if (!skip && press && !down[board, slot])
+                    {
+                        var count = asking ? 2 : items.Length;
+                        cursor = (cursor + (slot < 2 ? -1 : 1) + count) % count;
+                    }
+
+                    if (!skip || !asking || !press) { down[board, slot] = press; }
+                    if (skip) { flow.Advance(now + 1); }
+                    else { flow.StepOneTick(); }
+                }
+
+                Assert.That(flow.Screen, Is.EqualTo(asking ? FlowScreen.RemakeConfirm : FlowScreen.Title));
+                Assert.That(flow.Cursor, Is.EqualTo(cursor), $"操作 {step}");
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, SaveSteps.Broken)));
+        }
+
+        [TestCase("skip")]
+        [TestCase("screen")]
+        [TestCase("release")]
+        public void IndependentSlots(string path)
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore(SaveSteps.Broken));
+            var at = SaveSteps.Now(flow);
+            flow.Key(path == "skip" ? at + 0.4 : at, FlowKey.Down, true, 2, 1);
+            if (path == "skip") { flow.Advance(at + 1); }
+            else { flow.StepOneTick(); }
+            if (path == "screen")
+            {
+                SaveSteps.Rest(flow);
+                flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, Array.IndexOf(flow.CurrentItems, SaveSteps.Remake));
+                flow.StepOneTick();
+            }
+
+            var now = SaveSteps.Now(flow);
+            var cursor = flow.Cursor;
+            flow.Key(now, FlowKey.Down, true, 2);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(cursor + 1));
+            now = SaveSteps.Now(flow);
+            flow.Key(now, FlowKey.Down, false, 2);
+            flow.Key(now, FlowKey.Down, true, 2, 1);
+            flow.StepOneTick();
+            Assert.That(flow.Cursor, Is.EqualTo(cursor + 1));
+        }
     }
 }

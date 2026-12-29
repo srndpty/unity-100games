@@ -1,0 +1,24 @@
+種別,列,前結果,後結果,前観測,後観測
+APP,after,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,alias32,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,distinct,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,early,Passed,Passed,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334
+APP,exact,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,extend,Passed,Passed,RemakeConfirm|0|3|0|0|True|False|1.25,RemakeConfirm|0|3|0|0|True|False|1.25
+APP,fresh,Passed,Passed,Title|4|5|0|0|True|False|1.2333333333333334,Title|4|5|0|0|True|False|1.2333333333333334
+APP,late,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,max31,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,reenter,Passed,Passed,RemakeConfirm|0|7|0|0|True|False|1.2333333333333334,RemakeConfirm|0|7|0|0|True|False|1.2333333333333334
+APP,same,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+APP,sameRelease,Passed,Passed,Title|4|5|0|0|True|False|1.25,Title|4|5|0|0|True|False|1.25
+APP,separateRelease,Passed,Passed,Title|0|5|1|0|False|False|1.25,Title|0|5|1|0|False|False|1.25
+APP,tieClick,Passed,Passed,Title|0|5|1|0|False|False|1.2333333333333334,Title|0|5|1|0|False|False|1.2333333333333334
+APP,tieKey,Passed,Passed,Title|4|5|0|0|True|False|1.2333333333333334,Title|4|5|0|0|True|False|1.2333333333333334
+APP,within,Passed,Passed,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334,RemakeConfirm|0|3|0|0|True|False|1.2333333333333334
+REC,broken,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False","(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False"
+REC,cancel,Passed,Passed,"(1, 0)|True|Title|0|True|broken|1|0|(8, 3)|(8, 3)|False","(1, 0)|True|Title|0|True|broken|1|0|(8, 3)|(8, 3)|False"
+REC,locked,Passed,Passed,"(1, 0)|True|Result|0|True|good|1|0|(8, 3)|(8, 3)|False","(1, 0)|True|Result|0|True|good|1|0|(8, 3)|(8, 3)|False"
+REC,lost,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False","(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False"
+REC,missing,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False","(1, 0)|True|Title|1|False|changed|1|0|(1, 0)|(1, 0)|False"
+REC,restore,Passed,Passed,"(1, 0)|True|Title|1|False|changed|1|0|(8, 3)|(8, 3)|False","(1, 0)|True|Title|1|False|changed|1|0|(8, 3)|(8, 3)|False"
+REC,restoreDistinct,Passed,Passed,"(1, 0)|True|Title|0|True|good|1|0|(8, 3)|(8, 3)|False","(1, 0)|True|Title|0|True|good|1|0|(8, 3)|(8, 3)|False"

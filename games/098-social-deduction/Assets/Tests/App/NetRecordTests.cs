@@ -380,5 +380,160 @@ namespace Game.App.Tests
             Assert.That(guest.TransportNotice, Is.Null, "次の対戦へ持ち越さない");
             Assert.That(guest.Notice, Is.EqualTo("未保存の勝敗があります。"));
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NewWinsInvalidateQueuedApproval(bool nextMatch)
+        {
+            var store = new ProbeStore(SaveSteps.Broken);
+            var (guest, host) = Asking(store);
+            var old = host.Next(true);
+            var time = SaveSteps.Now(guest);
+            guest.Key(time, FlowKey.Confirm, true, 4, 2);
+            guest.MenuClick(time, guest.MenuVersion, 1);
+            if (nextMatch) { host.NextMatch(); }
+            var arrival = host.Finish(false);
+            Assert.That(guest.ReceivePacket(arrival), Is.True);
+            Assert.That(guest.ReceivePacket(old), Is.False);
+            Assert.That(guest.ReceivePacket(arrival), Is.False);
+            Assert.That(guest.ReceivePacket(host.Next(false)), Is.True);
+            guest.StepOneTick();
+            Assert.That(guest.Screen, Is.EqualTo(FlowScreen.Result));
+            Assert.That(guest.WaitingForMatch, Is.False);
+            Assert.That(SaveSteps.Shown(guest), Is.EqualTo((1, 1)));
+            Assert.That(guest.HasUnsaved, Is.True);
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, SaveSteps.Broken)));
+
+            store.Memory.Content = SaveSteps.Saved(7, 3);
+            store.WriteFailure = NoWrite;
+            SaveSteps.Choose(guest, SaveSteps.Retry);
+            Assert.That(store.Content, Is.EqualTo(SaveSteps.Saved(7, 3)));
+            Assert.That(guest.HasUnsaved, Is.True);
+            host.NextMatch();
+            Assert.That(guest.ReceivePacket(host.Finish(true)), Is.True);
+            Assert.That(guest.HasUnsaved, Is.True);
+            store.WriteFailure = null;
+            SaveSteps.Choose(guest, SaveSteps.Retry);
+            Assert.That(guest.HasUnsaved, Is.False);
+            Assert.That(guest.ReceivePacket(host.Next(true)), Is.True);
+            Assert.That((store.SuccessfulWrites, store.DeleteCalls), Is.EqualTo((1, 0)));
+            Assert.That(SaveSteps.Shown(SaveSteps.NewFlow(store)), Is.EqualTo((9, 4)));
+        }
+
+        [Test]
+        public void NumberKeepsPhase([Values(1, 2, 3, 4, 5, 6)] int number,
+            [Values("meeting", "voting", "say", "move", "round", "next", "waiting", "skip")] string path)
+        {
+            var guest = SaveSteps.NewFlow(new ProbeStore());
+            SaveSteps.Begin(guest, MatchMode.Guest);
+            var host = FakeHost.Of(guest);
+            byte[] Packet(Phase phase)
+            {
+                var view = new DeductionSession(SaveSteps.Rules, 1).ViewFor(1);
+                view.Phase = phase;
+                return PacketCodec.EncodeView(view, host.Match, ++host.Sequence, host.Connection, default);
+            }
+
+            void Receive(Phase phase) => Assert.That(guest.ReceivePacket(Packet(phase)), Is.True);
+            var key = FlowKey.Button1 + (number - 1);
+            var start = path == "say" ? Phase.Meeting : path is "move" or "next" ? Phase.Voting : Phase.Action;
+            if (path != "waiting") { Receive(start); }
+            var old = Packet(start);
+            var at = SaveSteps.Now(guest);
+            guest.Key(path == "skip" ? at + 0.3 : at, key, true, number, 1);
+            if (path == "round")
+            {
+                Receive(Phase.Meeting);
+                Receive(Phase.Voting);
+            }
+
+            if (path == "next") { host.NextMatch(); }
+            var end = path == "meeting" ? Phase.Meeting : path is "voting" or "say" ? Phase.Voting : Phase.Action;
+            var packet = Packet(end);
+            Assert.That(guest.ReceivePacket(packet), Is.True);
+            Assert.That(guest.ReceivePacket(packet), Is.False);
+            Assert.That(guest.ReceivePacket(old), Is.False);
+            if (path == "skip") { guest.Advance(at + 1); }
+            else { guest.StepOneTick(); }
+            ActionKind[] Actions() => guest.TakeOutgoing().Select(bytes =>
+            {
+                Assert.That(PacketCodec.TryDecodeAction(bytes, out var action, out _, out _), Is.True);
+                return action.Kind;
+            }).Where(kind => kind != ActionKind.Heartbeat).ToArray();
+
+            Assert.That(Actions(), Is.Empty);
+            var now = SaveSteps.Now(guest);
+            guest.Key(now, key, true, number, 1);
+            guest.Key(now, key, true, number, 2);
+            guest.Key(now, key, false, number, 1);
+            guest.Key(now, key, true, number, 1);
+            guest.StepOneTick();
+            var kind = end == Phase.Action ? ActionKind.Move : end == Phase.Meeting ? ActionKind.Say : ActionKind.Vote;
+            Assert.That(Actions(), Is.EqualTo(Enumerable.Repeat(kind, number > 4 && end != Phase.Action ? 0 : 2)));
+        }
+
+        [Test]
+        public void BeforeJoin([Values(FlowKey.Button2, FlowKey.Task, FlowKey.Emergency, FlowKey.Back)] FlowKey key)
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore());
+            SaveSteps.Begin(flow, MatchMode.Host);
+            var at = SaveSteps.Now(flow);
+            flow.Key(at, key, true);
+            flow.Key(at, key, false);
+            Assert.That(flow.ReceivePacket(PacketCodec.EncodeAction(
+                new PlayerAction(1, 1, ActionKind.Heartbeat, 0), Guid.Empty, Guid.NewGuid())), Is.True);
+            flow.StepOneTick();
+            Assert.That(flow.Screen, Is.EqualTo(key == FlowKey.Back ? FlowScreen.Paused : FlowScreen.Play));
+            Assert.That(flow.View.Phase, Is.EqualTo(Phase.Action));
+            Assert.That(flow.View.Players[0].Room, Is.Zero);
+        }
+
+        [Test]
+        public void HostPhase([Values("remote", "first", "last")] string path)
+        {
+            var flow = SaveSteps.NewFlow(new ProbeStore());
+            SaveSteps.Begin(flow, MatchMode.Host);
+            var id = Guid.NewGuid();
+            Assert.That(flow.ReceivePacket(PacketCodec.EncodeAction(
+                new PlayerAction(1, 1, ActionKind.Heartbeat, 0), Guid.Empty, id)), Is.True);
+            Assert.That(PacketCodec.TryDecodeView(flow.TakeOutgoing().Last(), out _, out var match,
+                out _, out _, out _), Is.True);
+            void Press(FlowKey key)
+            {
+                flow.Key(SaveSteps.Now(flow), key, true);
+                flow.Key(SaveSteps.Now(flow), key, false);
+            }
+
+            if (path == "first") { Press(FlowKey.Emergency); }
+            Press(FlowKey.Button2);
+            if (path == "last") { Press(FlowKey.Emergency); }
+            if (path == "remote")
+            {
+                Assert.That(flow.ReceivePacket(PacketCodec.EncodeAction(
+                    new PlayerAction(1, 2, ActionKind.Emergency, 0), match, id)), Is.True);
+            }
+
+            flow.StepOneTick();
+            Assert.That(flow.View.Phase, Is.EqualTo(Phase.Meeting));
+            Assert.That(flow.View.Players[0].Room, Is.Zero, "会議で全員が集合");
+            var lines = flow.View.Log.Count;
+            Assert.That(flow.View.Log.Any(line => line.Contains("P1「P2", StringComparison.Ordinal)), Is.False);
+            Press(FlowKey.Button2);
+            flow.StepOneTick();
+            Assert.That(flow.View.Log.Count, Is.GreaterThan(lines));
+            while (flow.Session.PhaseTicksLeft > 1) { flow.StepOneTick(); }
+            var boundary = flow.TimeOf(flow.Tick + 1);
+            flow.Key(boundary, FlowKey.Button2, true);
+            flow.Key(boundary, FlowKey.Button2, false);
+            flow.StepOneTick();
+            flow.StepOneTick();
+            Assert.That(flow.View.IHaveVoted, Is.False);
+            Assert.That(flow.View.Phase, Is.EqualTo(Phase.Voting));
+            Press(FlowKey.Button2);
+            flow.StepOneTick();
+            Assert.That(flow.View.IHaveVoted, Is.True);
+            for (var i = 0; i < 65 && flow.View.Phase == Phase.Voting; i++) { flow.StepOneTick(); }
+            Assert.That(flow.View.Phase, Is.Not.EqualTo(Phase.Voting));
+        }
     }
 }
