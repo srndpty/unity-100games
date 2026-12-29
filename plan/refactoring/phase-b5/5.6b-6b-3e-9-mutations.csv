@@ -1,0 +1,99 @@
+作品,原因,層,変異,既存試験の失敗,既存で失敗した試験の例,追加監査の差（順序）,追加監査の差（省略）,追加監査の差（保存）,既存438列＋追加列の差,判定
+091,接続識別,App,接続識別,5,OldConnectionCannotReleaseNewKey；OnlyLastReleaseStopsRepeat；StaleKeyDoesNotBlockAnotherKeyboard,0,0,0,-,既存試験で検出
+091,解放所有権,App,解放所有権,3,PauseRightAfterGoalStillLeadsToResult；SaveFailureKeepsWorld；TitleToPlayToPauseToTitle,0,0,2,-,既存試験で検出
+091,時刻比較,App,時刻比較（到着順）,3,AmbiguousOrder；AnswerCompletionOrder；OldConnectionCannotReleaseNewKey,1,0,0,-,既存試験で検出
+091,時刻比較,App,時刻比較（解禁前の押下）,14,AnswerPressDeadline；BoundaryAfterAnswer；BoundaryDeadline；BoundaryGuard；BoundaryPlayGuard,0,0,0,-,既存試験で検出
+091,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+091,画面版,App,画面版,5,AClickMadeBeforeTheQuestion_DoesNotAnswerIt；AnswerRequiresCurrentVersion；ClickAimedAtTheOldItemsIsDropped；ClickSelectsMenuItem；StaleClicksAndLostFocusNeverAnswer,0,12,0,-,既存試験で検出
+091,Tick省略,App,Tick省略,0,,0,36,0,-,追加監査だけが検出（既存試験の不足）
+091,取消順序,App,取消順序（同時刻を逆順）,23,AmbiguousOrder；AnswerCompletionOrder；BoundaryAnswers；BoundaryReentry；FailedSaveNeverLeavesTheResult；GoalAutosaveWritesTheSameBytesAsBefore,2,24,0,-,既存試験で検出
+091,保存の全面禁止,App,保存の全面禁止,199,ACancelledConfirmation_LeavesNoPermission；AClickMadeBeforeTheQuestion_DoesNotAnswerIt；AFailedConfirmedWrite_StaysWithTheWorld；ASaveFoundOnTheResultScreen_StaysGuarded；ASaveThatComesBack_NeedsANewConfirmation；ASaveThatIsNotTheConfirmedOne_IsNeverReplaced,6,78,3,-,既存試験で検出
+092,接続識別,App,接続識別,1,TwoKeyboardsMatchLatestPressSchedule,0,0,0,-,既存試験で検出
+092,解放所有権,App,解放所有権,21,ExceptionInTheMiddleOfAFrameLosesNoTick；OnlyLatestDirectionRepeats；PressesInTheSkippedSpanDoNotApplyButReleasesDo；ResetInTheAchievementTickIsTheSameForEverySaveResult；SaveFailureKeepsWorld；SavingTheAchievedBoardDoesNotCoverTheNewWorld,14,0,2,-,既存試験で検出
+092,時刻比較,App,時刻比較（到着順）,2,AmbiguousOrder；AnswerCompletionOrder,4,0,0,-,既存試験で検出
+092,時刻比較,App,時刻比較（解禁前の押下）,14,AnswerPressDeadline；BoundaryAfterAnswer；BoundaryDeadline；BoundaryGuard；BoundaryPlayGuard,0,0,0,-,既存試験で検出
+092,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+092,画面版,App,画面版,15,AClickMadeBeforeTheQuestion_DoesNotAnswerIt；AnswerRequiresCurrentVersion；ClickAimedAtTheOldItemsIsDropped；HoldingTheBrushThroughResetDoesNotPaintTheNewWorld；ResetInTheAchievementTickIsTheSameForEverySaveResult；StaleClicksAndLostFocusNeverAnswer,0,12,0,-,既存試験で検出
+092,Tick省略,App,Tick省略,0,,0,42,0,-,追加監査だけが検出（既存試験の不足）
+092,取消順序,App,取消順序（同時刻を逆順）,37,AmbiguousOrder；AnswerCompletionOrder；BoundaryAnswers；BoundaryGuard；BoundaryOldPressCannotExtend；BoundaryOverwrite,4,22,0,-,既存試験で検出
+092,保存の全面禁止,App,保存の全面禁止,199,ACancelledConfirmation_LeavesNoPermission；AClickMadeBeforeTheQuestion_DoesNotAnswerIt；AFailedConfirmedWrite_StaysWithTheWorld；ASaveFoundOnTheResultScreen_StaysGuarded；ASaveThatComesBack_NeedsANewConfirmation；ASaveThatIsNotTheConfirmedOne_IsNeverReplaced,24,84,3,-,既存試験で検出
+093,接続識別,App,接続識別,10,CancelAcrossDevices；ConnectedKeysMatchIndependentAxes；QueuedShiftFromTitleNeedsARelease；RepeatUsesRemainingKey,0,0,0,-,既存試験で検出
+093,解放所有権,App,解放所有権,242,ACancelledConfirmation_LeavesNoPermission；AFailedConfirmedWrite_StaysWithTheRun；ALoadedRecordThatDidNotChange_IsStillMineAfterACancel；AReadExceptionOnReplay_KeepsTheResult；ARecordWrittenAfterAYes_CountsAsMine；ARestartOfASavedRun_ReplacesItsOwnSave（試験側の待ちループに上限を付けて測定。ほかに上限到達 157 件）,14,14,2,-,既存試験の Assert で検出。元の試験のままでは試験側のループが終わらず最後まで流れない
+093,時刻比較,App,時刻比較（到着順）,9,AmbiguousOrder；AnswerCompletionOrder；CancelAcrossDevices；SaveResultNeverChangesTheStageOrTheClock,4,0,0,-,既存試験で検出
+093,時刻比較,App,時刻比較（解禁前の押下）,13,AnswerPressDeadline；BoundaryAfterAnswer；BoundaryDeadline；BoundaryGuard,0,0,0,-,既存試験で検出
+093,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+093,画面版,App,画面版,5,AnswerRequiresCurrentVersion；ClickAimedAtTheOldItemsIsDropped；QueuedShiftFromTitleNeedsARelease；SaveNowOnAMenuKeepsTheCursorInTheItems,0,12,0,-,既存試験で検出
+093,Tick省略,App,Tick省略,0,,0,42,0,-,追加監査だけが検出（既存試験の不足）
+093,取消順序,App,取消順序（同時刻を逆順）,181,ALoadedRecordThatDidNotChange_IsStillMineAfterACancel；AReadExceptionOnReplay_KeepsTheResult；ARecordWrittenAfterAYes_CountsAsMine；ARestartOfASavedRun_ReplacesItsOwnSave；ARestart_DoesNotInheritThePermission；AResultThatWasOnlyLoaded_IsAskedAbout（試験側の待ちループに上限を付けて測定。ほかに上限到達 1 件）,4,22,0,-,既存試験の Assert で検出。元の試験のままでは試験側のループが終わらず最後まで流れない
+093,保存の全面禁止,App,保存の全面禁止,213,ACancelledConfirmation_LeavesNoPermission；AFailedConfirmedWrite_StaysWithTheRun；ARestartOfASavedRun_ReplacesItsOwnSave；ARestart_DoesNotInheritThePermission；AResultThatWasOnlyLoaded_IsAskedAbout；ASaveThatChangedOnTheResult_IsAskedAboutBeforeReplaying,24,84,3,-,既存試験で検出
+096,接続識別,App,接続識別,9,DeviceCancelProtectsPendingWin；DeviceCannotReviveAnotherHold；DeviceCursorModel；DeviceDirectionsDriveMatch,0,0,0,-,既存試験で検出
+096,解放所有権,App,解放所有権,410,AmbiguousOrder；AnswerAfterChangingExpiredClock；AnswerClickKeepsCompletionOrder；AnswerDeadline；AnswerDelivery；AnswerDoesNotLosePendingWin,28,216,60,-,既存試験で検出
+096,時刻比較,App,時刻比較（到着順）,2,AmbiguousOrder；AnswerClickKeepsCompletionOrder,4,0,0,-,既存試験で検出
+096,時刻比較,App,時刻比較（解禁前の押下）,16,AnswerDeadline；AnswerDelivery；AnswerDoesNotLosePendingWin；AnswerReleaseAndFirstNewPress,0,0,0,-,既存試験で検出
+096,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+096,画面版,App,画面版,10,ClickOnAnOldMenuIsIgnoredEvenAfterTheGuard；RegisteredBeforeOpeningCannotSelectEvenAtTheBoundary；ResultSurvivesFailedSaveAndReplayClearsHeldInput,0,24,0,-,既存試験で検出
+096,Tick省略,App,Tick省略,1,DeviceCannotReviveAnotherHold,0,42,0,-,既存試験で検出
+096,取消順序,App,取消順序（同時刻を逆順）,38,AmbiguousOrder；AnswerDeadline；AnswerDelivery；AnswerReleaseAndFirstNewPress；ClockChangeDropsPendingAnswers；DelayedRemakeCannotReplaceRecord,4,22,0,-,既存試験で検出
+096,保存の全面禁止,App,保存の全面禁止,138,AnswerAfterChangingExpiredClock；AnswerDeadline；AnswerDelivery；AnswerDoesNotLosePendingWin；AnswerReleaseAndFirstNewPress；ConfirmationDoesNotStopTheFinalPackets,24,84,21,-,既存試験で検出
+098,接続識別,App,接続識別,48,DeviceMenuModel；IndependentSlots；NumberKeepsPhase,0,0,0,-,既存試験で検出
+098,解放所有権,App,解放所有権,1,FrameStallDropsActionsAndKeepsOrderedKeyState,28,216,60,-,既存試験で検出
+098,時刻比較,App,時刻比較（到着順）,2,AmbiguousOrder；AnswerCompletionOrder,4,0,0,-,既存試験で検出
+098,時刻比較,App,時刻比較（解禁前の押下）,12,AnswerPressDeadline；DelayedAnswerUsesActualGuardEnd,0,0,0,-,既存試験で検出
+098,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+098,画面版,App,画面版,16,AnswerCompletionOrder；AnswerWaitsForCompletionAndRequiresCurrentVersion；ClickOnAnOldMenuIsIgnoredEvenAfterTheGuard；NumberKeepsPhase,0,24,0,-,既存試験で検出
+098,Tick省略,App,Tick省略,4,DeviceMenuModel；SkippedAnswerDoesNotConsumeNextPress,0,42,0,-,既存試験で検出
+098,取消順序,App,取消順序（同時刻を逆順）,20,AmbiguousOrder；AnswerCompletionOrder；DelayedRemakeCannotReplaceRecord；QuestionUsesTheOpeningTickEnd,4,24,0,-,既存試験で検出
+098,保存の全面禁止,App,保存の全面禁止,146,AnswerCompletionOrder；AnswerPressDeadline；AnswerTimes；AnswerWaitsForCompletionAndRequiresCurrentVersion；AnswerWithPendingRecord；DelayedAnswerUsesActualGuardEnd,24,84,21,-,既存試験で検出
+099,接続識別,App,接続識別,0,,0,0,0,-,App では到達しない（番号は Unity が付ける）
+099,解放所有権,App,解放所有権,548,"0005d,""normal"")；0005d,""same"")；0005d,""split"")；05d,""normal"")；05d,""same"")；05d,""split"")",28,216,60,-,既存試験で検出
+099,時刻比較,App,時刻比較（到着順）,2,AmbiguousOrder；AnswerCompletionOrder,4,0,0,-,既存試験で検出
+099,時刻比較,App,時刻比較（解禁前の押下）,12,AnswerPressDeadline；DelayedAnswerUsesActualGuardEnd,0,0,0,-,既存試験で検出
+099,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+099,画面版,App,画面版,12,AnswerCompletionOrder；AnswerWaitsForCompletionAndRequiresCurrentVersion；ClickOnAnOldMenuIsIgnoredEvenAfterTheGuard；SkippedInputKeepsFreshAnswer；TransitionRejectsQueuedConfirmFromPreviousScreen,0,24,0,-,既存試験で検出
+099,Tick省略,App,Tick省略,25,"0d,""same"")；0d,""split"")；13333333333333333d,""same"")；13333333333333333d,""split"")；5d,""same"")；5d,""split"")",0,24,0,-,既存試験で検出
+099,取消順序,App,取消順序（同時刻を逆順）,52,"0005d,""normal"")；0005d,""same"")；0005d,""split"")；05d,""normal"")；05d,""same"")；05d,""split"")",4,30,0,-,既存試験で検出
+099,保存の全面禁止,App,保存の全面禁止,192,"0005d,""normal"")；0005d,""same"")；0005d,""split"")；05d,""normal"")；05d,""same"")；05d,""split"")",24,36,21,-,既存試験で検出
+100,接続識別,App,接続識別,0,,0,0,0,-,App では到達しない（番号は Unity が付ける）
+100,解放所有権,App,解放所有権,567,"0005d,""normal"")；0005d,""same"")；0005d,""split"")；05d,""normal"")；05d,""same"")；05d,""split"")",28,216,60,-,既存試験で検出
+100,時刻比較,App,時刻比較（到着順）,2,AmbiguousOrder；AnswerCompletionOrder,4,0,0,-,既存試験で検出
+100,時刻比較,App,時刻比較（解禁前の押下）,12,AnswerPressDeadline；DelayedAnswerUsesActualGuardEnd,0,0,0,-,既存試験で検出
+100,曖昧方向,App,曖昧方向,11,AmbiguousOrder,0,0,0,-,既存試験で検出
+100,画面版,App,画面版,11,AnswerCompletionOrder；AnswerWaitsForCompletionAndRequiresCurrentVersion；ClickOnAnOldMenuIsIgnoredEvenAfterTheGuard；SkippedInputKeepsFreshAnswer,0,24,0,-,既存試験で検出
+100,Tick省略,App,Tick省略,25,"0d,""same"")；0d,""split"")；13333333333333333d,""same"")；13333333333333333d,""split"")；5d,""same"")；5d,""split"")",0,24,0,-,既存試験で検出
+100,取消順序,App,取消順序（同時刻を逆順）,52,"0005d,""normal"")；0005d,""same"")；0005d,""split"")；05d,""normal"")；05d,""same"")；05d,""split"")",4,30,0,-,既存試験で検出
+100,保存の全面禁止,App,保存の全面禁止,192,"0005d,""normal"")；0005d,""same"")；0005d,""split"")；05d,""normal"")；05d,""same"")；05d,""split"")",24,36,21,-,既存試験で検出
+091,接続識別,Unity,付け直しで接続番号を使い回す,9,CancelOnKeyboard；KeyboardRepeat,-,-,-,11,既存試験で検出
+091,解放所有権,Unity,端末の寿命で押下を解放しない,5,LastOwnerLeaves；ResetBeforeApplyingPress,-,-,-,0,既存試験で検出
+091,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,19,DelayedSnapshot；InterleavedDirections；LateStateCannotBlockCancel；UncertainSelection,-,-,-,1,既存試験で検出
+091,実値の比較,Unity,直前の値を isPressed で読む,0,,-,-,-,0,未検出
+091,曖昧方向,Unity,遅れた方向を Flow へ伝えない,9,InterleavedDirections；UncertainSelection,-,-,-,1,既存試験で検出
+092,接続識別,Unity,付け直しで接続番号を使い回す,9,CancelOnKeyboard；KeyboardRepeat,-,-,-,11,既存試験で検出
+092,解放所有権,Unity,端末の寿命で押下を解放しない,5,LastOwnerLeaves；ResetBeforeApplyingPress,-,-,-,0,既存試験で検出
+092,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,19,DelayedSnapshot；InterleavedDirections；LateStateCannotBlockCancel；UncertainSelection,-,-,-,1,既存試験で検出
+092,実値の比較,Unity,直前の値を isPressed で読む,0,,-,-,-,0,未検出
+092,曖昧方向,Unity,遅れた方向を Flow へ伝えない,9,InterleavedDirections；UncertainSelection,-,-,-,1,既存試験で検出
+093,接続識別,Unity,付け直しで接続番号を使い回す,11,CancelOnKeyboard；KeyboardRepeat；MovementAliasesAndShift；OldReleaseCannotEndReconnectedHold,-,-,-,11,既存試験で検出
+093,解放所有権,Unity,端末の寿命で押下を解放しない,7,LastOwnerLeaves；MovementAliasesAndShift；ResetBeforeApplyingPress,-,-,-,0,既存試験で検出
+093,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,19,DelayedSnapshot；InterleavedDirections；LateStateCannotBlockCancel；UncertainSelection,-,-,-,1,既存試験で検出
+093,実値の比較,Unity,直前の値を isPressed で読む,0,,-,-,-,0,未検出
+093,曖昧方向,Unity,遅れた方向を Flow へ伝えない,9,InterleavedDirections；UncertainSelection,-,-,-,1,既存試験で検出
+096,接続識別,Unity,付け直しで接続番号を使い回す,10,CancelWithPendingWin；IndependentCancel；UdpKeepsRunningWithoutFocus,-,-,-,10,既存試験で検出
+096,解放所有権,Unity,端末の寿命で押下を解放しない,0,,-,-,-,0,未検出
+096,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,11,InterleavedDirections；LateSelection,-,-,-,1,既存試験で検出
+096,実値の比較,Unity,直前の値を isPressed で読む,0,,-,-,-,0,未検出
+096,曖昧方向,Unity,遅れた方向を Flow へ伝えない,7,InterleavedDirections；LateSelection,-,-,-,1,既存試験で検出
+098,接続識別,Unity,付け直しで接続番号を使い回す,14,CancelWithPendingWin；IndependentCancel；ReplayedStateIsNotAnotherAction,-,-,-,10,既存試験で検出
+098,解放所有権,Unity,端末の寿命で押下を解放しない,0,,-,-,-,0,未検出
+098,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,13,InterleavedDirections；LateSelection；ReplayedStateIsNotAnotherAction,-,-,-,1,既存試験で検出
+098,実値の比較,Unity,直前の値を isPressed で読む,0,,-,-,-,0,未検出
+098,曖昧方向,Unity,遅れた方向を Flow へ伝えない,7,InterleavedDirections；LateSelection,-,-,-,1,既存試験で検出
+099,接続識別,Unity,付け直しで接続番号を使い回す,3,AnswerPhysicalKeys；AnswerQueueKeepsEachEdgeOnce；ReconnectWithQueuedPress,-,-,-,10,既存試験で検出
+099,解放所有権,Unity,端末の寿命で押下を解放しない,10,AnswerPhysicalKeys；ReaddedEscape；ReconnectWithQueuedPress,-,-,-,10,既存試験で検出
+099,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,6,DelayedSnapshot,-,-,-,1,既存試験で検出
+099,実値の比較,Unity,直前の値を isPressed で読む,6,ReaddedEscape,-,-,-,8,既存試験で検出
+099,曖昧方向,Unity,遅れた方向を Flow へ伝えない,4,DelayedSnapshot；StallKeepsCancel,-,-,-,1,既存試験で検出
+100,接続識別,Unity,付け直しで接続番号を使い回す,3,AnswerPhysicalKeys；AnswerQueueKeepsEachEdgeOnce；ReconnectWithQueuedPress,-,-,-,10,既存試験で検出
+100,解放所有権,Unity,端末の寿命で押下を解放しない,10,AnswerPhysicalKeys；ReaddedEscape；ReconnectWithQueuedPress,-,-,-,10,既存試験で検出
+100,時刻比較,Unity,遅れて届いた通知を今の入力として扱う,6,DelayedSnapshot,-,-,-,1,既存試験で検出
+100,実値の比較,Unity,直前の値を isPressed で読む,6,ReaddedEscape,-,-,-,8,既存試験で検出
+100,曖昧方向,Unity,遅れた方向を Flow へ伝えない,4,DelayedSnapshot；StallKeepsCancel,-,-,-,1,既存試験で検出
