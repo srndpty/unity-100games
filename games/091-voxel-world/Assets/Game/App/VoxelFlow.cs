@@ -119,10 +119,10 @@ namespace Game.App
         private const int NoClick = -1;
 
         private readonly List<Input> _queue = new();
-        private readonly uint[] _held = new uint[KeyCount];
-
-        /// <summary>押しているが、前の画面から押したままなので効かせない物理キー（操作ごとのビット集合）。</summary>
-        private readonly uint[] _stale = new uint[KeyCount];
+        // 画面をまたいだキーは物理保持だけ残す。操作の開始・終了は有効な保持の合計で決める。
+        private readonly HashSet<(int Key, int Source, long Device)> _held = new();
+        private readonly HashSet<(int Key, int Source, long Device)> _active = new();
+        private readonly int[] _activeCount = new int[KeyCount];
         private readonly bool[] _tapped = new bool[KeyCount];
         private readonly List<FlowKey> _repeatOrder = new();
         private readonly List<FlowEvent> _events = new();
@@ -273,8 +273,7 @@ namespace Game.App
         {
             _origin = now;
             Tick = 0;
-            _queue.Clear();
-            ClearHeld();
+            ResetInput();
             _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
             _answerSince = double.MinValue;
         }
@@ -283,12 +282,16 @@ namespace Game.App
         /// 物理キー <paramref name="source"/> の押下・解放。時刻の順でなくてもよい（当てるときに並べる）。
         /// 押下は受け取った時点の画面の版を持ち、当てる時に画面が変わっていたら効かせない。
         /// </summary>
-        public void Key(double time, FlowKey key, bool down, int source = 0)
+        public void Key(double time, FlowKey key, bool down, int source = 0) =>
+            Key(time, key, down, source, 0);
+
+        /// <summary>端末の接続ごとに異なる番号を使う。割当番号の範囲は端末ごとに共通。</summary>
+        public void Key(double time, FlowKey key, bool down, int source, long device)
         {
             if (!double.IsFinite(time) || source < 0 || source >= MaxKeySources) { return; }
             if (key < FlowKey.Left || key > FlowKey.Back) { return; }
             if (down && _queue.Count >= PendingLimit) { return; }
-            Insert(new Input(time, key, down, NoClick, 0, 0, ScreenVersion, source));
+            Insert(new Input(time, key, down, NoClick, 0, 0, ScreenVersion, source, device: device));
         }
 
         /// <summary>マウスの動き（ピクセル）。遊ぶ画面の Tick にまとめて当てる。</summary>
@@ -320,11 +323,17 @@ namespace Game.App
         /// <summary>まだ当てていないクリックを捨てる（フォーカスを取り戻すためのクリック）。</summary>
         public void DropPendingClicks() => _queue.RemoveAll(input => input.IsClick);
 
-        /// <summary>フォーカスを失った：まだ当てていない入力と押している状態を捨て、遊んでいたら一時停止にする。</summary>
-        public void FocusLost()
+        /// <summary>入力の購読終了。画面や時計を変えずに保留中の操作と保持を破棄する。</summary>
+        public void ResetInput()
         {
             _queue.Clear();
             ClearHeld();
+        }
+
+        /// <summary>フォーカスを失った：まだ当てていない入力と押している状態を捨て、遊んでいたら一時停止にする。</summary>
+        public void FocusLost()
+        {
+            ResetInput();
             if (Screen == FlowScreen.Play && Run != null)
             {
                 Enter(FlowScreen.Paused, 0);
@@ -470,33 +479,23 @@ namespace Game.App
                 }
 
                 var k = (int)input.Key;
-                var bit = 1u << input.Source;
-                var wasActive = ActiveMask(k) != 0;
+                var physical = (k, input.Source, input.Device);
                 if (!input.Down)
                 {
-                    if ((_held[k] & bit) == 0) { continue; }
-                    _held[k] &= ~bit;
-                    _stale[k] &= ~bit;
-                    if (wasActive && ActiveMask(k) == 0) { Released(input.Key); }
+                    _held.Remove(physical);
+                    if (_active.Remove(physical) && --_activeCount[k] == 0) { Released(input.Key); }
                     continue;
                 }
 
-                if ((_held[k] & bit) != 0) { continue; }
-                _held[k] |= bit;
-                if (skipping || input.ScreenVersion != ScreenVersion || Suppressed(IsDecision(input.Key)))
-                {
-                    _stale[k] |= bit;
-                    continue;
-                }
+                if (!_held.Add(physical)) { continue; }
+                if (skipping || input.ScreenVersion != ScreenVersion || Suppressed(IsDecision(input.Key))) { continue; }
 
-                _stale[k] &= ~bit;
-                if (!wasActive) { Pressed(input.Key); }
+                _active.Add(physical);
+                if (++_activeCount[k] == 1) { Pressed(input.Key); }
             }
         }
 
-        private bool Active(FlowKey key) => ActiveMask((int)key) != 0;
-
-        private uint ActiveMask(int key) => _held[key] & ~_stale[key];
+        private bool Active(FlowKey key) => _activeCount[(int)key] != 0;
 
         private static bool Repeats(FlowKey key) =>
             key == FlowKey.Left || key == FlowKey.Right || key == FlowKey.Up || key == FlowKey.Down;
@@ -543,8 +542,14 @@ namespace Game.App
 
         private void ClearHeld()
         {
-            Array.Clear(_held, 0, _held.Length);
-            Array.Clear(_stale, 0, _stale.Length);
+            _held.Clear();
+            InvalidateHeld();
+        }
+
+        private void InvalidateHeld()
+        {
+            _active.Clear();
+            Array.Clear(_activeCount, 0, KeyCount);
             ClearTaps();
             _repeatOrder.Clear();
         }
@@ -1198,9 +1203,7 @@ namespace Game.App
             Screen = screen;
             Cursor = cursor;
             ScreenVersion++;
-            Array.Copy(_held, _stale, KeyCount);
-            ClearTaps();
-            _repeatOrder.Clear();
+            InvalidateHeld();
         }
 
         /// <summary>手動の保存が済んだ後にすること。</summary>
@@ -1213,7 +1216,7 @@ namespace Game.App
 
         private readonly struct Input
         {
-            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null)
+            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null, long device = 0)
             {
                 Time = time;
                 PressedAt = pressedAt ?? time;
@@ -1224,6 +1227,7 @@ namespace Game.App
                 DeltaY = deltaY;
                 ScreenVersion = screenVersion;
                 Source = source;
+                Device = device;
             }
 
             public double Time { get; }
@@ -1243,6 +1247,8 @@ namespace Game.App
             public int ScreenVersion { get; }
 
             public int Source { get; }
+
+            public long Device { get; }
 
             public bool IsClick => ClickItem != NoClick;
 
