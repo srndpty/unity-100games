@@ -1438,5 +1438,46 @@ namespace Game.Unity.Tests
 
             Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
         }
+
+        [UnityTest]
+        public IEnumerator InterleavedDirections([Values(false, true)] bool pad)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<SandGame>();
+            var original = EditedWorld();
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _devices = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            PointerEvents.Click(Buttons(game)[1]);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return Quiet(flow);
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var c = events.AddKeyboard();
+            var first = InputState.currentTime;
+            yield return null;
+            var last = InputState.currentTime;
+            yield return null;
+            var stamp = InputState.currentTime;
+            Assert.That(stamp, Is.GreaterThan(last));
+            Assert.That(last, Is.GreaterThan(first));
+            events.Keys(a, stamp, Key.Z);
+            events.Keys(c, stamp, Key.Z);
+            events.Keys(a, first, Key.UpArrow);
+            events.Stroke(b, (first + last) / 2, pad ? Key.NumpadEnter : Key.Enter);
+            events.Keys(c, last, Key.W);
+            InputSystem.Update();
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+            Assert.That(flow.Cursor, Is.Zero);
+        }
     }
 }

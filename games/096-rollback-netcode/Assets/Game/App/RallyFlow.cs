@@ -57,8 +57,8 @@ namespace Game.App
         private readonly TallyRecovery<RallyRecord> _records;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _held = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _held = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _stale = new();
         private const int TimeoutTicks = 300;
         private byte[]? _outgoing;
         private long _lastSendTick = -1;
@@ -70,6 +70,8 @@ namespace Game.App
         private double _startTime;
         private long _tick;
         private int _screenVersion;
+        private double? _uncertainAt;
+        private double _lastDirection = double.MinValue;
         private double _confirmSince = double.MinValue;
         private double _answerSince = double.MinValue;
         private long _inputSeq;
@@ -165,11 +167,9 @@ namespace Game.App
         public void Start(double now)
         {
             // 旧時計の押下・予約・リピートを新しい時刻で再生しない。
-            _queue.Clear();
-            _held.Clear();
-            _stale.Clear();
-            _menuHeldDirection = 0;
-            _menuRepeatTick = 0;
+            ResetInput();
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _startTime = now;
             _tick = 0;
             // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
@@ -179,7 +179,11 @@ namespace Game.App
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
 
-        public void Key(double time, FlowKey key, bool down, int source = 0)
+        public void Key(double time, FlowKey key, bool down, int source = 0) =>
+            Key(time, key, down, source, 0);
+
+        /// <summary>割当番号は接続内で固定し、再接続では別の番号を device に使う。</summary>
+        public void Key(double time, FlowKey key, bool down, int source, long device)
         {
             _queue.Add(new Input
             {
@@ -189,6 +193,7 @@ namespace Game.App
                 Key = key,
                 Down = down,
                 Source = source,
+                Device = device,
                 Version = _screenVersion,
                 Seq = _inputSeq++,
             });
@@ -214,11 +219,25 @@ namespace Game.App
             SortQueue();
         }
 
-        public void FocusLost()
+        /// <summary>購読停止時に入力だけを破棄する。試合・通信・保存と確認の待ち時間は維持する。</summary>
+        public void ResetInput()
         {
+            // 同じ確認が残る間は、捨てる入力に含まれる選択の不確かさだけを引き継ぐ。
+            foreach (var input in _queue)
+            {
+                if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); }
+            }
+
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+        }
+
+        public void FocusLost()
+        {
+            ResetInput();
             if (Mode == MatchMode.Virtual && Screen == FlowScreen.Play)
             {
                 SetScreen(FlowScreen.Paused);
@@ -341,12 +360,13 @@ namespace Game.App
                 while (dropped < _queue.Count && _queue[dropped].Time < cutoff)
                 {
                     var input = _queue[dropped++];
+                    if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
                     if (input.Kind == InputKind.Key)
                     {
                         // 省略区間で押した方向が別のキーのリピートを引き継がないようにする。
                         if (TrackKey(input) && InConfirm)
                         {
-                            _stale.Add((input.Key, input.Source));
+                            _stale.Add((input.Key, input.Source, input.Device));
                         }
                     }
                 }
@@ -373,6 +393,7 @@ namespace Game.App
             {
                 var input = _queue[0];
                 _queue.RemoveAt(0);
+                if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
                 Apply(input);
             }
 
@@ -795,9 +816,9 @@ namespace Game.App
 
         private bool IsHeld(FlowKey key)
         {
-            foreach (var (heldKey, source) in _held)
+            foreach (var id in _held)
             {
-                if (heldKey == key && !_stale.Contains((heldKey, source)))
+                if (id.Key == key && !_stale.Contains(id))
                 {
                     return true;
                 }
@@ -819,6 +840,31 @@ namespace Game.App
             if (!InConfirm) { return true; }
             var answer = input.Kind == InputKind.MenuClick || input.Key == FlowKey.Confirm;
             return input.PressedAt >= _confirmSince && (!answer || input.PressedAt >= _answerSince);
+        }
+
+        /// <summary>確認中、短押しか保持の再通知か特定できない方向を記録する。</summary>
+        public void UncertainDirection(double time)
+        {
+            if (double.IsFinite(time) && InConfirm && time >= _confirmSince)
+            {
+                _queue.Add(new Input
+                {
+                    Time = time,
+                    Kind = InputKind.UncertainDirection,
+                    Version = _screenVersion,
+                    Seq = _inputSeq++,
+                });
+                SortQueue();
+            }
+        }
+
+        // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
+        private void MarkUncertain(Input input)
+        {
+            if (input.Version == _screenVersion && input.Time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
+            }
         }
 
         private void Apply(Input input)
@@ -853,14 +899,26 @@ namespace Game.App
                 {
                     case FlowKey.Up:
                     case FlowKey.Down:
+                        if (InConfirm)
+                        {
+                            _lastDirection = Math.Max(input.Time, _lastDirection);
+                            if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+                        }
+
                         _menuHeldDirection = input.Key == FlowKey.Up ? -1 : 1;
                         MoveCursor(_menuHeldDirection);
                         break;
                     case FlowKey.Confirm:
-                        if (!Suppressed())
+                        if (Suppressed()) { break; }
+                        if (InConfirm && Cursor == 1 && _uncertainAt.HasValue)
                         {
-                            ConfirmMenu();
+                            // 取消と明示クリックには介入せず、曖昧なキー選択だけやり直す。
+                            _uncertainAt = null;
+                            MoveCursor(-1);
+                            break;
                         }
+
+                        ConfirmMenu();
 
                         break;
                     case FlowKey.Back:
@@ -887,7 +945,7 @@ namespace Game.App
 
         private bool TrackKey(Input input)
         {
-            var id = (input.Key, input.Source);
+            var id = (input.Key, input.Source, input.Device);
             if (!input.Down)
             {
                 _held.Remove(id);
@@ -1030,6 +1088,8 @@ namespace Game.App
                 _ => Texts.ShortSaveNotice(HasUnsaved, IsProtected),
             };
             _screenVersion++;
+            _uncertainAt = null;
+            _lastDirection = double.MinValue;
             _stale.Clear();
             foreach (var id in _held)
             {
@@ -1042,6 +1102,7 @@ namespace Game.App
 
         private enum InputKind
         {
+            UncertainDirection,
             Key,
             MenuClick,
         }
@@ -1054,6 +1115,7 @@ namespace Game.App
             public FlowKey Key;
             public bool Down;
             public int Source;
+            public long Device;
             public int X;
             public int Version;
             public long Seq;

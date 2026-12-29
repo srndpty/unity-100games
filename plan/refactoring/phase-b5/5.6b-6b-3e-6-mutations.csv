@@ -1,0 +1,24 @@
+層,変異,変更,対照,変異結果,観測差
+Unity,"Wire(""Life"",True)",寿命通知を購読しない,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Queue"",True)",無効化前のキューを残す,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Enable"",True)",再購読時刻を更新しない,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Draw"",True)",描画境界を外す,Passed,Failed,Expected: True   But was:  False
+Unity,"Wire(""Enter"",True)",遅配保持を決定として受理,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Direction"",True)",不確実な方向を通知しない,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Disabled"",True)",無効中のUIを許可,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Udp"",True)",失焦でUDP進行停止,Passed,Failed,Expected: greater than 7   But was:  7
+Unity,"Wire(""Order"",True)",押下時刻で整列,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Focus"",True)",復帰境界を外す,Passed,Failed,Expected: True   But was:  False
+Unity,"Wire(""Mouse"",True)",物理押下の資格を外す,Passed,Failed,Expected: 0   But was:  1
+Unity,"Wire(""Eligible"",True)",成立時刻で資格を判定,Passed,Failed,Expected: 0   But was:  1
+App,"Mutant(""Deadline"",True)",解禁時刻を無視,Passed,Failed,Expected: 0   But was:  1
+App,"Mutant(""All"",True)",解放で他端末の同操作も消す,Passed,Failed,Expected: 0   But was:  -1
+App,"Mutant(""Ignore"",True)",接続番号を固定,Passed,Failed,Expected: True   But was:  False
+App,"Mutant(""Order"",True)",押下時刻で整列,Passed,Failed,Expected: 0   But was:  1
+App,"Mutant(""Eligible"",True)",成立時刻で資格を判定,Passed,Failed,Expected: 0   But was:  1
+App,"Mutant(""Version"",True)",画面版を無視,Passed,Failed,Expected: 0   But was:  1
+App,"Mutant(""Stale"",True)",遷移失効だけ番号固定,Passed,Failed,Expected: 1   But was:  0
+App,"Mutant(""Write"",True)",取消時も再作成,Passed,Failed,Expected: True   But was:  False
+App,"Mutant(""Alias"",True)",上方向で全割当を解除,Passed,Failed,Expected: 0   But was:  -1
+App,"Mutant(""Double"",True)",二重計上,Passed,Failed,"Expected: (8, 3)   But was:  (9, 3)"
+App,"Mutant(""Skip"",True)",省略区間だけ番号固定,Passed,Failed,Expected: 1   But was:  0

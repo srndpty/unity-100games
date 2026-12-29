@@ -330,6 +330,12 @@ namespace Game.App
         /// <summary>入力の購読終了。画面や時計を変えずに保留中の操作と保持を破棄する。</summary>
         public void ResetInput()
         {
+            // 同じ確認が残る間は、捨てる入力に含まれる選択の不確かさだけを引き継ぐ。
+            foreach (var input in _queue)
+            {
+                if (input.IsUncertain) { MarkUncertain(input); }
+            }
+
             _queue.Clear();
             ClearHeld();
         }
@@ -373,9 +379,18 @@ namespace Game.App
         /// <summary>確認で実際の押下と区別できない方向通知を受けた。古い保持から選択を動かさない。</summary>
         public void UncertainDirection(double time)
         {
-            if (Screen == FlowScreen.Confirm && time >= _confirmationBoundary && time >= _lastDirection)
+            if (double.IsFinite(time) && Screen == FlowScreen.Confirm && time >= _confirmationBoundary)
             {
-                _uncertainAt = Math.Max(time, _uncertainAt ?? time);
+                Insert(new Input(time, default, false, NoClick, 0, 0, ScreenVersion, 0, uncertain: true));
+            }
+        }
+
+        // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
+        private void MarkUncertain(Input input)
+        {
+            if (input.ScreenVersion == ScreenVersion && input.Time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
             }
         }
 
@@ -389,7 +404,7 @@ namespace Game.App
             }
 
             // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
-            if (Cursor == 0 || !IsConfirm(input.Key) || _uncertainAt is not { } at || input.Time < at) { return false; }
+            if (Cursor == 0 || !IsConfirm(input.Key) || !_uncertainAt.HasValue) { return false; }
             _uncertainAt = null;
             MoveCursor(-1);
             return true;
@@ -470,6 +485,7 @@ namespace Game.App
                 }
 
                 _queue.RemoveAt(0);
+                if (input.IsUncertain) { MarkUncertain(input); continue; }
                 if (input.Down || input.IsClick || input.IsLook || input.IsWheel)
                 {
                     if (input.PressedAt < _confirmationBoundary) { continue; }
@@ -1248,7 +1264,7 @@ namespace Game.App
 
         private readonly struct Input
         {
-            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null, long device = 0)
+            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null, long device = 0, bool uncertain = false)
             {
                 Time = time;
                 PressedAt = pressedAt ?? time;
@@ -1260,6 +1276,7 @@ namespace Game.App
                 ScreenVersion = screenVersion;
                 Source = source;
                 Device = device;
+                IsUncertain = uncertain;
             }
 
             public double Time { get; }
@@ -1281,6 +1298,8 @@ namespace Game.App
             public int Source { get; }
 
             public long Device { get; }
+
+            public bool IsUncertain { get; }
 
             public bool IsClick => ClickItem != NoClick;
 
