@@ -1047,5 +1047,104 @@ namespace Game.Unity.Tests
             Assert.That(Flow.HeldDirection, Is.Null);
             Assert.That(File.ReadAllText(Path.Combine(_dir, "records.txt")), Is.EqualTo(original));
         }
+
+        /// <summary>
+        /// 確認の間にフォーカスを失うと「やめる」へ戻り、復帰後の Enter だけでは承認しない（3E10-05）。描き直した後に選び直せば承認できる。
+        /// undrawn は描き直す前に実際に届いた操作、beforeDraw は描き直す前の時刻のまま後から届いた操作。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LosingFocusReturnsTheChoiceToNo(
+            [Values("record", "save")] string question,
+            [Values("nothing", "escape", "direction", "sameUpdate", "unprocessed", "inside", "heldDecision", "undrawn", "beforeDraw", "fresh")] string path)
+        {
+            var store = new MemorySaveStore { Content = "こわれた記録\n" };
+            if (question == "record") { KeeperGame.SetStoresForTests(new MemorySaveStore(), store); }
+            else { KeeperGame.SetStoresForTests(store, new MemorySaveStore()); }
+            yield return LoadScene();
+            if (question == "record") { yield return Press(Key.DownArrow); }
+            else
+            {
+                yield return StartToField();
+                Flow.World!.WarpForTest("town", 10, 4, Direction.Up);
+                yield return Press(Key.Enter);
+                for (var i = 0; i < 5 && Flow.InDialogue; i++) { yield return Press(Key.Enter); }
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.CenterMenu));
+            }
+
+            var from = Flow.Screen;
+            yield return Press(Key.Enter);
+            yield return null;
+            Assert.That(Flow.Screen, Is.EqualTo(question == "record" ? FlowScreen.RecordConfirm : FlowScreen.SaveOverwriteConfirm));
+            Flow.StepTicks(40);
+            var (original, writes) = (store.Content, store.Writes);
+            var asking = Flow.Screen;
+            using var devices = _events = new EventDevices();
+            var a = devices.AddKeyboard();
+            var b = devices.AddKeyboard();
+            static IEnumerator Settle()
+            {
+                for (var i = 0; i < 4; i++) { yield return null; }
+            }
+
+            devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Settle();
+            Assert.That(Flow.Cursor, Is.EqualTo(1));
+
+            if (path is "escape" or "sameUpdate" or "unprocessed" or "fresh") { devices.Stroke(a, InputState.currentTime, Key.Escape); }
+            if (path == "direction") { devices.Stroke(a, InputState.currentTime, Key.UpArrow); }
+            if (path == "heldDecision") { devices.Keys(a, InputState.currentTime, Key.Enter); }
+            if (path != "unprocessed") { InputSystem.Update(); }
+            _game.SendMessage("OnApplicationFocus", false);
+            if (path is not ("sameUpdate" or "unprocessed" or "heldDecision"))
+            {
+                if (path == "inside")
+                {
+                    devices.Stroke(a, InputState.currentTime, Key.DownArrow);
+                    devices.Stroke(a, InputState.currentTime, Key.Enter);
+                }
+
+                yield return null;
+            }
+
+            _game.SendMessage("OnApplicationFocus", true);
+            var returned = InputState.currentTime;
+            if (path == "undrawn")
+            {
+                devices.Stroke(b, returned, Key.DownArrow);
+                devices.Stroke(b, returned, Key.Enter);
+                InputSystem.Update();
+            }
+
+            yield return Settle();
+            Assert.That((Flow.Screen, Flow.Cursor), Is.EqualTo((asking, 0)));
+            Assert.That((store.Writes, store.Content), Is.EqualTo((writes, original)));
+            switch (path)
+            {
+                case "fresh":
+                    devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                    yield return Settle();
+                    break;
+                case "heldDecision":
+                    devices.Keys(a, InputState.currentTime);
+                    yield return Settle();
+                    Assert.That((Flow.Screen, store.Writes), Is.EqualTo((asking, writes)), "失う前から押していた決定");
+                    break;
+                case "beforeDraw":
+                    devices.Stroke(b, returned, Key.DownArrow);
+                    yield return Settle();
+                    Assert.That(Flow.Cursor, Is.Zero, "描き直す前の方向");
+                    break;
+            }
+
+            devices.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Settle();
+            if (path == "fresh") { AssertApproved(); }
+            else { Assert.That((Flow.Screen, store.Writes, store.Content), Is.EqualTo((from, writes, original))); }
+
+            void AssertApproved()
+            {
+                Assert.That((store.Writes, store.Content != original), Is.EqualTo((writes + 1, true)));
+            }
+        }
     }
 }

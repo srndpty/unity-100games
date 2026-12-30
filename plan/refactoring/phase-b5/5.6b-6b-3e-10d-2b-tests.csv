@@ -1,0 +1,21 @@
+層,試験,守るもの,045,046,050,061,064,修正前の失敗（045／046／050／061／064）
+App,ADirectionHeldIntoOrInsideTheShopDoesNotMoveOnTheFarm,061：農場で押したまま店に入り、店でも方向を押したまま失焦・復帰して店を出る。押し直すまで歩かない（確認ではない画面。今回直したものではなく、前から正しい動作の確認）,0,0,0,2,0,0／0／0／0／0
+App,AnAnswerWithoutChoosingAgainDoesNotApprove,失う直前の操作（なし・取消・方向・決定・押したまま）× 離れる長さ（間にUpdateなしを含む）× 失焦の回数。復帰後の決定だけでは取消になり、書込0・削除0・原文・進行・その後の自動保存まで見る,280,288,224,280,360,280／288／224／280／360
+App,InputWhileAwayIsIgnored,離れている間に届いた押下は、選択にも承認にもならない,5,4,4,5,5,5／4／4／5／5
+App,AFreshAnswerAfterTheReturnWorks,復帰後の選び直し・新しいクリック・Escは1回で効き、必要な書込は1回だけ。↓ ↑ と戻したら取消,30,32,32,30,40,20／16／16／20／20
+App,AskingAgainAfterCancellingWorks,やめた後に開き直した確認も、ふつうに承認できる,5,4,4,5,5,5／4／4／5／5
+App,AHeldDirectionDoesNotMoveAfterTheReturn,押したままの方向は復帰後に選択を動かさない。離して押し直せば効く,5,4,4,5,5,5／4／4／5／5
+App,TheWaitIsNeitherLongerNorShorter,受付待ちは失焦で延びも縮みもしない,10,8,0,10,10,0／0／0／0／0
+App,AWaitEndedByADirectionStaysEnded,方向で解けた待ちは、失焦の後も解けたまま,10,0,0,0,0,10／0／0／0／0
+App,AnOldClickDoesNotAnswerTheReopenedQuestion,前の確認で押したクリックは、開き直した確認に効かない,0,4,4,0,5,0／0／0／0／0
+App,PressesBeforeTheRedrawAreIgnored,復帰から描き直すまでの押下（描く前に配送・描いた後に遅配）は効かず、後の操作も妨げない,0,0,0,20,20,0／0／0／20／20
+App,AReplacedSaveIsNotOverwrittenAfterTheReturn,離れている間に別のセーブへ替わったら、選び直した承認でも書かない,1,1,1,1,1,0／0／0／0／0
+App,TheTitleKeepsItsRowAndDropsTheOldDecision,確認以外の画面では行を変えない。失う前に押した決定は、間にUpdateがなくても効かない（キュー破棄の削除を検出する）,4,4,4,4,4,0／0／0／0／0
+App,TheNextMorningKeepsTheOtherSave,やめた後の自動保存は、元のセーブを置き換えない（061のF19を含む）,0,0,0,2,2,0／0／0／2／2
+App,TheUnsavedClearIsKeptForTheNextTry,未保存のクリアを保ち、作り直しで1回だけ書く,2,0,0,0,0,2／0／0／0／0
+App,OtherKeysDoNothingWhileAsking,確認の間のF5・F9・S・Ctrlは、復帰の前後とも何も書かず、進めない,0,8,0,0,0,0／8／0／0／0
+App,UnsavedReadingSurvives,未保存の既読を保ち、作り直しで全て書く,0,4,0,0,0,0／0／0／0／0
+App,LeavingWithTheDetailOpenKeepsTheDay,詳細を開いたまま離れると一時停止になり、戻しても進行・保存・詳細は同じ,0,0,1,0,0,0／0／0／0／0
+App,AFailedFirstSaveDoesNotStart,1日目の保存に失敗したら始まらず、シードも進めない,0,0,4,0,0,0／0／0／0／0
+PlayMode,LosingFocusReturnsTheChoiceToNo,実際の仮想キーボードとマウスで、失う前の操作 → OnApplicationFocus → 復帰 → 描き直しの境界 → 新しい操作（10〜12経路 × 確認2種）,20,24,24,20,24,20／24／24／20／24
+PlayMode,UnloadingDuringTheConfirmationRestoresTheInputSettings,確認を開いたまま（失焦したままも含む）シーンが終わっても、確認の間だけ変える入力設定が元の値へ戻る。前から正しい動作の確認,―,4,4,―,―,―／0／0／―／―

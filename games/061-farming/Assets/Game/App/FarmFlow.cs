@@ -103,6 +103,7 @@ namespace Game.App
 
         private double _confirmSince = double.MinValue;
         private bool _confirmationDrawn;
+        private bool _awaitsRedraw;
         private readonly FarmRules _rules;
         private readonly SnapshotSave<FarmState> _save;
         private readonly FlowSettings _settings;
@@ -277,25 +278,30 @@ namespace Game.App
 
         private bool InConfirmation => Screen == FlowScreen.Confirm;
 
-        /// <summary>確認を初めて HUD に反映した時刻。再描画やカーソル移動では更新しない。</summary>
+        /// <summary>確認を初めて（フォーカスを取り戻したら、もう一度）HUD に反映した時刻。ふだんの再描画やカーソル移動では更新しない。</summary>
         public void MarkConfirmationDrawn(double time)
         {
-            if (!InConfirmation || _confirmationDrawn || !double.IsFinite(time)) { return; }
+            if (!InConfirmation || (_confirmationDrawn && !_awaitsRedraw) || !double.IsFinite(time)) { return; }
             _confirmationDrawn = true;
+            _awaitsRedraw = false;
             _confirmSince = Math.Max(_confirmSince, time);
         }
 
         /// <summary>フォーカスを失ったら保留の入力と押しているキーを捨て、農場なら一時停止にする（戻っても手で再開する）。</summary>
         public void OnFocusChanged(bool hasFocus, double time = double.NaN)
         {
+            // 復帰しても、描き直すまでは確認への押下を受け付けない（失う前の選択を見たままの操作を当てない）。
             if (hasFocus && !HasFocus && InConfirmation && double.IsFinite(time))
             {
                 _confirmSince = Math.Max(_confirmSince, time);
+                _awaitsRedraw = true;
             }
 
             HasFocus = hasFocus;
             if (hasFocus) { return; }
             _intents.Clear();
+            // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
+            if (InConfirmation) { MenuCursor = ConfirmNo; }
             ReleaseAll();
             if (Screen == FlowScreen.Farm) { Pause(); }
         }
@@ -409,7 +415,7 @@ namespace Game.App
         // ---- 内部：入力 ----
 
         private bool CanApply(Intent intent) =>
-            !InConfirmation || !intent.Pressed || !double.IsFinite(intent.Time) || intent.Time >= _confirmSince;
+            !InConfirmation || !intent.Pressed || !double.IsFinite(intent.Time) || (!_awaitsRedraw && intent.Time >= _confirmSince);
 
         private void ApplyOne(Intent intent)
         {

@@ -906,5 +906,138 @@ namespace Game.Unity.Tests
             yield return null;
             Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.Title));
         }
+
+        /// <summary>
+        /// 確認の間にフォーカスを失うと「やめる」へ戻り、復帰後の Enter だけでは承認しない（3E10-05）。描き直した後に選び直せば承認できる。
+        /// undrawn は描き直す前に実際に届いた操作、beforeDraw は描き直す前の時刻のまま後から届いた操作。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LosingFocusReturnsTheChoiceToNo(
+            [Values("valid", "broken")] string question,
+            [Values("nothing", "escape", "direction", "sameUpdate", "unprocessed", "inside", "heldDecision", "undrawn", "beforeDraw", "fresh", "yesClick", "freshClick")] string path)
+        {
+            var store = new MemorySaveStore { Content = question == "valid" ? WriteOldSave() : "壊れたデータ\n" };
+            SummerGame.SetOverridesForTests(store, Seed);
+            yield return LoadScene();
+            var from = Flow.Screen;
+            yield return Choose(SummerFlow.TitleNew);
+            if (Flow.Screen == FlowScreen.Title) { yield return Choose(SummerFlow.TitleNew); }
+            Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+            Flow.StepTicks(40);
+            var (original, writes) = (store.Content, store.Writes);
+            var asking = Flow.Screen;
+            using var devices = _events = new EventDevices();
+            var a = devices.AddKeyboard();
+            var b = devices.AddKeyboard();
+            var mouse = devices.AddMouse();
+            var yes = ScreenPointIn(Hud.Q("pause-row-1"));
+            static IEnumerator Settle()
+            {
+                for (var i = 0; i < 4; i++) { yield return null; }
+            }
+
+            devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Settle();
+            Assert.That(Flow.MenuCursor, Is.EqualTo(1));
+
+            if (path is "escape" or "sameUpdate" or "unprocessed" or "fresh") { devices.Stroke(a, InputState.currentTime, Key.Escape); }
+            if (path == "direction") { devices.Stroke(a, InputState.currentTime, Key.UpArrow); }
+            if (path == "heldDecision") { devices.Keys(a, InputState.currentTime, Key.Enter); }
+            if (path == "yesClick") { devices.Left(mouse, yes, true, InputState.currentTime); }
+            if (path != "unprocessed") { InputSystem.Update(); }
+            _game.SendMessage("OnApplicationFocus", false);
+            if (path is not ("sameUpdate" or "unprocessed" or "heldDecision"))
+            {
+                if (path == "inside")
+                {
+                    devices.Stroke(a, InputState.currentTime, Key.DownArrow);
+                    devices.Stroke(a, InputState.currentTime, Key.Enter);
+                }
+
+                yield return null;
+            }
+
+            _game.SendMessage("OnApplicationFocus", true);
+            var returned = InputState.currentTime;
+            if (path == "undrawn")
+            {
+                devices.Stroke(b, returned, Key.DownArrow);
+                devices.Stroke(b, returned, Key.Enter);
+                InputSystem.Update();
+            }
+
+            yield return Settle();
+            Assert.That((Flow.Screen, Flow.MenuCursor), Is.EqualTo((asking, 0)));
+            Assert.That((store.Writes, store.Content), Is.EqualTo((writes, original)));
+            switch (path)
+            {
+                case "fresh":
+                    devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                    yield return Settle();
+                    break;
+                case "yesClick":
+                    devices.Left(mouse, yes, false, InputState.currentTime);
+                    yield return Settle();
+                    Assert.That((Flow.Screen, store.Writes), Is.EqualTo((asking, writes)), "失う前に押したボタン");
+                    break;
+                case "freshClick":
+                    devices.Left(mouse, yes, true, InputState.currentTime);
+                    yield return Settle();
+                    devices.Left(mouse, yes, false, InputState.currentTime);
+                    AssertApproved();
+                    yield break;
+                case "heldDecision":
+                    devices.Keys(a, InputState.currentTime);
+                    yield return Settle();
+                    Assert.That((Flow.Screen, store.Writes), Is.EqualTo((asking, writes)), "失う前から押していた決定");
+                    break;
+                case "beforeDraw":
+                    devices.Stroke(b, returned, Key.DownArrow);
+                    yield return Settle();
+                    Assert.That(Flow.MenuCursor, Is.Zero, "描き直す前の方向");
+                    break;
+            }
+
+            devices.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Settle();
+            if (path == "fresh") { AssertApproved(); }
+            else { Assert.That((Flow.Screen, store.Writes, store.Content), Is.EqualTo((from, writes, original))); }
+
+            void AssertApproved()
+            {
+                Assert.That((store.Writes, store.Content != original), Is.EqualTo((writes + 1, true)));
+            }
+        }
+
+        /// <summary>確認の間だけ変える入力の設定は、確認を開いたままシーンが終わっても元に戻る。</summary>
+        [UnityTest]
+        public IEnumerator UnloadingDuringTheConfirmationRestoresTheInputSettings([Values(false, true)] bool original, [Values(false, true)] bool away)
+        {
+            var saved = InputSystem.settings.disableRedundantEventsMerging;
+            try
+            {
+                // 前のシーンの部品が残っている間に値を変えると、その部品が後で書き戻すので、読み込んでから変える
+                SummerGame.SetOverridesForTests(new MemorySaveStore { Content = "壊れたデータ\n" }, Seed);
+                yield return LoadScene();
+                InputSystem.settings.disableRedundantEventsMerging = original;
+                yield return Choose(SummerFlow.TitleNew);
+                if (Flow.Screen == FlowScreen.Title) { yield return Choose(SummerFlow.TitleNew); }
+                Assert.That(Flow.Screen, Is.EqualTo(FlowScreen.OverwriteConfirm));
+                yield return null;
+                Assert.That(InputSystem.settings.disableRedundantEventsMerging, Is.True, "確認の間");
+                if (away) { _game.SendMessage("OnApplicationFocus", false); }
+                yield return null;
+
+                var empty = SceneManager.CreateScene("Empty_" + Guid.NewGuid().ToString("N"));
+                SceneManager.SetActiveScene(empty);
+                yield return SceneManager.UnloadSceneAsync(SceneName);
+                Assert.That(Object.FindAnyObjectByType<SummerGame>(), Is.Null);
+                Assert.That(InputSystem.settings.disableRedundantEventsMerging, Is.EqualTo(original), "シーンの終了後");
+            }
+            finally
+            {
+                InputSystem.settings.disableRedundantEventsMerging = saved;
+            }
+        }
     }
 }

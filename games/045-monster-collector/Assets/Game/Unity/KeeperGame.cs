@@ -210,7 +210,8 @@ namespace Game.Unity
         {
             // 撮影中と眺める自動プレイの間は、フォーカスで止めない（038。自動プレイは人のキーで再開できないので止めない）。
             if (Flow == null || EvidenceCapture.IsRunning || IsAutoplaying) { return; }
-            if (hasFocus && !Flow.HasFocus) { _shownAt = InputState.currentTime; }
+            // 確認は、描き直すまで押下を受け付けない（失う前の選択を見たままの操作を当てない）。
+            if (hasFocus && !Flow.HasFocus && Confirming) { _shownVersion = -1; }
             Flow.OnFocusChanged(hasFocus);
         }
 

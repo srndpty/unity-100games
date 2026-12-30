@@ -183,7 +183,8 @@ namespace Game.Unity
             if (_hasFocus == hasFocus) { return; }
             _hasFocus = hasFocus;
             if (hasFocus) { _focusRestoredFrame = Time.frameCount; }
-            if (hasFocus && !Flow.HasFocus) { _shownAt = InputState.currentTime; }
+            // 確認は、描き直すまで押下を受け付けない（失う前の選択を見たままの操作を当てない）。
+            if (hasFocus && !Flow.HasFocus && Confirming) { _shownVersion = -1; }
             Flow.OnFocusChanged(hasFocus);
         }
 

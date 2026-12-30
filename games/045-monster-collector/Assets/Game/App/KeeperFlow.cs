@@ -370,6 +370,8 @@ namespace Game.App
             if (hasFocus) { return; }
             _intents.Clear();
             ClearHeld();
+            // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
+            if (IsConfirm(Screen)) { Cursor = 0; }
             if (InGame) { IsPaused = true; }
         }
 
