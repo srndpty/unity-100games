@@ -1,0 +1,95 @@
+作品,試験クラス,対象,変更前,変更後,変えたもの,理由
+096,SaveProtectionTests,FocusLossDropsPendingSaveInput,"SaveSteps.Rest(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Confirm);","SaveSteps.Rest(flow);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)), ""選択は「やめる」へ戻る"");
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            SaveSteps.Tap(flow, FlowKey.Confirm);",手順（選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+096,SaveProtectionTests,AmbiguousOrder,"Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == ""after"" ? 1 : 0));","// フォーカスを失うと選択が「やめる」へ戻るので、続く決定は取消になり、つくりなおす項目へ戻る。
+            Assert.That(flow.Screen, Is.EqualTo(path == ""focus"" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(path == ""focus"" ? SaveSteps.Remake : path == ""after"" ? SaveSteps.RemakeYes : SaveSteps.Cancel));",期待（失焦の後の画面と項目）,失焦で「やめる」へ戻す仕様にしたため、続く決定は取消になる。書込0・削除0・原文一致の期待は変えていない
+096,SkippedConfirmTests,AFreshAnswerStillWorks,"if (path == ""focus"") { flow.FocusLost(); }","if (path == ""focus"")
+                    {
+                        flow.FocusLost();
+                        Assert.That(flow.Cursor, Is.Zero, ""選択は「やめる」へ戻る"");
+                        Tap(flow, FlowKey.Down);
+                    }",手順（失焦の経路だけ選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+096,RallySceneTests,"IndependentCancel(""unsubscribe"")",game.enabled = true;,"game.enabled = true;
+                    game.Render();",手順だけ（有効に戻した後の描き直しを1回）,有効に戻してから描き直すまでの押下を受け付けない仕様にしたため。製品では同じフレームの終わりに必ず描く。Escで取り消せる期待は同じ
+097,SkippedConfirmTests,AFreshAnswerStillWorks,"if (path == ""focus"") { flow.FocusLost(); }","if (path == ""focus"")
+                    {
+                        flow.FocusLost();
+                        Assert.That(flow.Cursor, Is.Zero, ""選択は「やめる」へ戻る"");
+                        Tap(flow, FlowKey.Down);
+                    }",手順（失焦の経路だけ選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+098,SaveProtectionTests,FocusLossDropsPendingSaveInput,"SaveSteps.Rest(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Confirm);","SaveSteps.Rest(flow);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)), ""選択は「やめる」へ戻る"");
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            SaveSteps.Tap(flow, FlowKey.Confirm);",手順（選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+098,SaveMenuTests,AmbiguousOrder,"Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == ""after"" ? 1 : 0));","// フォーカスを失うと選択が「やめる」へ戻るので、続く決定は取消になり、つくりなおす項目へ戻る。
+            Assert.That(flow.Screen, Is.EqualTo(path == ""focus"" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(path == ""focus"" ? SaveSteps.Remake : path == ""after"" ? SaveSteps.RemakeYes : SaveSteps.Cancel));",期待（失焦の後の画面と項目）,失焦で「やめる」へ戻す仕様にしたため、続く決定は取消になる。書込0・削除0・原文一致の期待は変えていない
+098,SkippedConfirmTests,AFreshAnswerStillWorks,"if (path == ""focus"") { flow.FocusLost(); }","if (path == ""focus"")
+                    {
+                        flow.FocusLost();
+                        Assert.That(flow.Cursor, Is.Zero, ""選択は「やめる」へ戻る"");
+                        Tap(flow, FlowKey.Down);
+                    }",手順（失焦の経路だけ選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+098,SaveMenuTests,DeviceMenuModel,"flow.FocusLost();
+                    Array.Clear(down, 0, down.Length);","flow.FocusLost();
+                    if (asking) { cursor = 0; }
+                    Array.Clear(down, 0, down.Length);",参照モデルの規則,製品の新しい規則（確認中の失焦で選択を戻す）を参照モデルにも書いた。照合の相手は同じ
+098,DeductionSceneTests,"IndependentCancel(""unsubscribe"")",game.enabled = true;,"game.enabled = true;
+                    game.Render();",手順だけ（有効に戻した後の描き直しを1回）,有効に戻してから描き直すまでの押下を受け付けない仕様にしたため。製品では同じフレームの終わりに必ず描く。Escで取り消せる期待は同じ
+099,SaveProtectionTests,FocusLossDropsPendingSaveInput,"SaveSteps.Rest(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Confirm);","SaveSteps.Rest(flow);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)), ""選択は「やめる」へ戻る"");
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            SaveSteps.Tap(flow, FlowKey.Confirm);",手順（選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+099,SaveMenuTests,AmbiguousOrder,"Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == ""after"" ? 1 : 0));","// フォーカスを失うと選択が「やめる」へ戻るので、続く決定は取消になり、つくりなおす項目へ戻る。
+            Assert.That(flow.Screen, Is.EqualTo(path is ""focus"" or ""disable"" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(path is ""focus"" or ""disable"" ? SaveSteps.Remake : path == ""after"" ? SaveSteps.RemakeYes : SaveSteps.Cancel));",期待（失焦の後の画面と項目）,失焦で「やめる」へ戻す仕様にしたため、続く決定は取消になる。書込0・削除0・原文一致の期待は変えていない
+099,GripSceneTests,ReturnDuringQuestion,"events.Stroke(a, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }","Assert.That(flow.Cursor, Is.Zero, ""選択は「やめる」へ戻る"");
+            events.Stroke(a, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 4);
+            events.Stroke(a, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }",手順（最後の決定の前に選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+100,SaveProtectionTests,FocusLossDropsPendingSaveInput,"SaveSteps.Rest(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Confirm);","SaveSteps.Rest(flow);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)), ""選択は「やめる」へ戻る"");
+            Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Down);
+            SaveSteps.Tap(flow, FlowKey.Confirm);",手順（選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した
+100,SaveMenuTests,AmbiguousOrder,"Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That(flow.Cursor, Is.EqualTo(path == ""after"" ? 1 : 0));","// フォーカスを失うと選択が「やめる」へ戻るので、続く決定は取消になり、つくりなおす項目へ戻る。
+            Assert.That(flow.Screen, Is.EqualTo(path is ""focus"" or ""disable"" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(path is ""focus"" or ""disable"" ? SaveSteps.Remake : path == ""after"" ? SaveSteps.RemakeYes : SaveSteps.Cancel));",期待（失焦の後の画面と項目）,失焦で「やめる」へ戻す仕様にしたため、続く決定は取消になる。書込0・削除0・原文一致の期待は変えていない
+100,ShrineSceneTests,ReturnDuringQuestion,"events.Stroke(a, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }","Assert.That(flow.Cursor, Is.Zero, ""選択は「やめる」へ戻る"");
+            events.Stroke(a, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 4);
+            events.Stroke(a, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That(store.WriteCalls, Is.EqualTo(1));
+        }",手順（最後の決定の前に選び直しを1回）と期待を足した,失焦の後は選び直しを求める仕様にしたため。書込・削除・承認の期待は同じで、「やめる」へ戻ることの確認を足した

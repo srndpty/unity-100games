@@ -457,8 +457,9 @@ namespace Game.App.Tests
             flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
             flow.FocusLost();
             SaveSteps.Rest(flow);
-            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)), "選択は「やめる」へ戻る");
             Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Down);
             SaveSteps.Tap(flow, FlowKey.Confirm);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((1, SaveSteps.Plank)));
         }

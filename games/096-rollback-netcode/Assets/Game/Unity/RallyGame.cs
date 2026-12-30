@@ -172,9 +172,11 @@ namespace Game.Unity
                 return;
             }
 
-            if (value && !_focused && _flow != null && _flow.InConfirm)
+            if (_focused == value) { return; }
+            if (value && _flow != null && _flow.InConfirm)
             {
-                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
+                // 選択を戻した表示を描き直すまで、方向もクリックも選び直しと認めない。
+                _drawnMenu = -1;
             }
 
             if (!value) { ClearDevices(); }
@@ -237,10 +239,7 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
-                if (_flow?.InConfirm == true)
-                {
-                    _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
-                }
+                if (_flow?.InConfirm == true) { _drawnMenu = -1; }
 
                 InputSystem.onDeviceChange += DeviceChanged;
                 InputSystem.onEvent += ReadInputEvent;
@@ -254,7 +253,9 @@ namespace Game.Unity
             InputSystem.onEvent -= ReadInputEvent;
             InputSystem.onDeviceChange -= DeviceChanged;
             ClearDevices();
-            _flow?.ResetInput();
+            if (_flow?.InConfirm == true) { _flow.FocusLost(); }
+            else { _flow?.ResetInput(); }
+
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
 

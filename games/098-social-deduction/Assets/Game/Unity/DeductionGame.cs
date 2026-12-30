@@ -159,7 +159,8 @@ namespace Game.Unity
             _pressed = null;
             if (value && _flow?.Screen == FlowScreen.RemakeConfirm)
             {
-                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
+                // 選択を戻した表示を描き直すまで、方向もクリックも選び直しと認めない。
+                _drawnMenu = -1;
             }
 
             _focused = value;
@@ -228,10 +229,7 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
-                if (_flow?.Screen == FlowScreen.RemakeConfirm)
-                {
-                    _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
-                }
+                if (_flow?.Screen == FlowScreen.RemakeConfirm) { _drawnMenu = -1; }
 
                 _playSince = InputState.currentTime;
                 InputSystem.onDeviceChange += DeviceChanged;
@@ -246,7 +244,9 @@ namespace Game.Unity
             InputSystem.onEvent -= ReadInputEvent;
             InputSystem.onDeviceChange -= DeviceChanged;
             ClearDevices();
-            _flow?.ResetInput();
+            if (_flow?.Screen == FlowScreen.RemakeConfirm) { _flow.FocusLost(); }
+            else { _flow?.ResetInput(); }
+
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
 

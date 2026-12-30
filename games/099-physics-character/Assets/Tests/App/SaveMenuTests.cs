@@ -625,8 +625,9 @@ namespace Game.App.Tests
             flow.StepOneTick();
             if (path == "boundary") { flow.StepOneTick(); }
             Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, original)));
-            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
-            Assert.That(flow.Cursor, Is.EqualTo(path == "after" ? 1 : 0));
+            // フォーカスを失うと選択が「やめる」へ戻るので、続く決定は取消になり、つくりなおす項目へ戻る。
+            Assert.That(flow.Screen, Is.EqualTo(path is "focus" or "disable" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(path is "focus" or "disable" ? SaveSteps.Remake : path == "after" ? SaveSteps.RemakeYes : SaveSteps.Cancel));
         }
 
         /// <summary>

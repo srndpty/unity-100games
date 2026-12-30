@@ -1,0 +1,20 @@
+層,試験,守るもの,096,097,098,099,100,修正前の失敗（096／097／098／099／100）
+App,AnAnswerWithoutChoosingAgainDoesNotApprove,失う直前の操作（なし・取消・方向・方向＋決定・決定・両方のクリック・押したまま）× 離れる長さ（間にUpdateなしを含む）× 失焦の回数。復帰後の決定だけでは取消になり、書込0・削除0・原文・未保存を見た後、作り直すと1件ずつ数える,180,180,180,180,180,180／180／180／180／180
+App,AFreshAnswerAfterTheReturnWorks,復帰後の選び直し・新しいクリックは1回で承認し、Escは取り消す,30,30,30,30,30,10／10／10／10／10
+App,TheDoubtFromASkippedDirectionSurvivesTheLoss,処理落ちで飛ばした方向の印（_uncertainAt）が失焦で消えない,5,5,5,5,5,5／5／5／5／5
+App,AnUnappliedDoubtSurvivesTheLoss,未適用の「分からない方向」を失焦の後も覚え、それより前の時刻の遅配を選び直しにしない,5,0,5,5,5,5／0／5／5／5
+App,TheRedrawLimitSurvivesTheLoss,曖昧な決定を止めた結果を描く前の方向・クリック（_unseenUntil）は、失焦を挟んでも選び直しにしない,10,10,10,10,10,0／0／0／0／0
+App,AHeldDirectionDoesNotMoveAfterTheReturn,押したままの方向は復帰後に選択を動かさない。離して押し直せば効く,10,10,10,10,10,10／10／10／10／10
+App,TheGuardIsUnchangedByTheLoss,受付待ちは失焦で延びも縮みもしない,30,0,30,30,30,30／0／30／30／30
+App,EscapeWorksDuringTheGuardAfterTheReturn,受付待ちの間でも、復帰後のEscはすぐ取り消す,10,0,10,10,10,0／0／0／0／0
+App,AnOldClickDoesNotAnswerTheReopenedQuestion,前の確認で押したクリックは、開き直した確認に効かない,5,5,5,5,5,0／0／0／0／0
+App,ARecordRestoredWhileAwayIsKept,離れている間に正常な記録へ復旧したら、合算して残す。足す物がなければ1バイトも書かない,5,5,5,5,5,5／5／5／5／5
+App,ARecordLockedWhileAwayIsNotReplaced,離れている間に読めなくなった記録は、承認しても置き換えない,5,5,5,5,5,5／5／5／5／5
+App,AFailedRemakeCanBeRetriedAfterAnotherLoss,書込の失敗・保存領域の例外の後、もう一度離れて戻ってからのやり直しで1件ずつ数える,10,10,10,10,10,10／10／10／10／10
+App,RepeatedLossesKeepTheUnsavedRecordsOnce,失焦の繰り返し・取消・画面の往復で、未保存の件数が減らず二重にもならない,5,5,5,5,5,5／5／5／5／5
+App,OtherMenusKeepTheirRow,確認以外の画面では選んでいる行を変えない,3,3,3,3,3,0／0／0／0／0
+App,TheConnectionGoesOnWhileAway,096・098：確認を開いたまま離れても、通信は同じ間隔で続く,1,0,1,0,0,1／0／0／0／0
+App,WinsReceivedWhileAwayAreCountedOnce,098：離れている間に届いた勝敗を1回だけ数える。同じ試合の再送・次の試合の両方,0,0,2,0,0,0／0／1／0／0
+App（計）,,,314,268,316,313,313,266／230／266／265／265
+PlayMode,LosingFocusReturnsTheChoiceToNo,実際の仮想キーボードとマウス・UIのボタンで、失う前の操作 → OnApplicationFocus（または部品の無効化）→ 復帰 → 描き直しの前後 → 新しい操作。12経路 × 確認2種（タイトル・結果）,24,24,24,24,24,20／20／20／20／20
+PlayMode,RepeatedFocusNoticesKeepAcceptedInput,同じフォーカスの状態が重ねて届いても、受け取った取消・承認・メニューのクリックを捨てず、受付も止めない。本当に失って戻った時は、前のクリックを捨てて「やめる」へ戻す（6経路 × タイトル・結果）,12,―,―,―,―,12（レビュー前の2cでは8）

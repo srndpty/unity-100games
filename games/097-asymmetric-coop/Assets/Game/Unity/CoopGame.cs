@@ -151,7 +151,8 @@ namespace Game.Unity
             _pressed = null;
             if (value && _flow?.Screen == FlowScreen.RemakeConfirm)
             {
-                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
+                // 選択を戻した表示を描き直すまで、方向もクリックも選び直しと認めない。
+                _drawnMenu = -1;
             }
 
             _focused = value;
@@ -212,6 +213,7 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                if (_flow?.Screen == FlowScreen.RemakeConfirm) { _drawnMenu = -1; }
                 InputSystem.onEvent += ReadInputEvent;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
                 RebuildTone();
@@ -223,6 +225,12 @@ namespace Game.Unity
             InputSystem.onEvent -= ReadInputEvent;
             _pendingDowns = 0;
             _pressed = null;
+            if (_flow?.Screen == FlowScreen.RemakeConfirm)
+            {
+                // 無効の間の取消・方向は届かないので、フォーカスを失った時と同じに扱う。
+                _flow.FocusLost();
+            }
+
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
 
