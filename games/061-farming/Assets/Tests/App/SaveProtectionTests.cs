@@ -689,6 +689,7 @@ namespace Game.App.Tests
             {
                 flow.OnFocusChanged(false, 11.1);
                 flow.OnFocusChanged(true, 12);
+                flow.MarkConfirmationDrawn(12);
                 flow.OnFocusChanged(true, 13);
             }
 

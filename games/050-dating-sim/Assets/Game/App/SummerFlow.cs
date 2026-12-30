@@ -439,6 +439,8 @@ namespace Game.App
             HasFocus = hasFocus;
             if (hasFocus) { return; }
             _intents.Clear();
+            // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
+            if (Screen == FlowScreen.OverwriteConfirm) { MenuCursor = OverwriteCancel; }
             if (Screen == FlowScreen.Playing)
             {
                 MenuCursor = PauseResume;

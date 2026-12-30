@@ -835,6 +835,7 @@ namespace Game.App.Tests
             {
                 flow.OnFocusChanged(false, 11.1);
                 flow.OnFocusChanged(true, 12);
+                flow.MarkConfirmationDrawn(12);
                 flow.OnFocusChanged(true, 13);
             }
 
@@ -875,6 +876,7 @@ namespace Game.App.Tests
             flow.Advance(10);
             flow.OnFocusChanged(false, 11);
             flow.OnFocusChanged(true, 12);
+            flow.MarkConfirmationDrawn(12);
             flow.OnFocusChanged(true, 13);
             flow.Enqueue(Intent.Pick(PickTarget.Menu, ShopFlow.ConfirmYes, flow.PickVersion, at));
             flow.Advance(13.1);
@@ -892,6 +894,7 @@ namespace Game.App.Tests
             flow.Advance(10);
             flow.OnFocusChanged(false, 10.1);
             flow.OnFocusChanged(true, 10.2);
+            flow.MarkConfirmationDrawn(10.2);
             flow.OnFocusChanged(true, 11);
             foreach (var at in new[] { 10.25, 10.5 })
             {

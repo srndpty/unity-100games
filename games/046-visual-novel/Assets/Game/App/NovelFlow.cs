@@ -345,6 +345,9 @@ namespace Game.App
             _intents.Clear();
             _skipHeld = 0;
             SkipToggled = false;
+            // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
+            if (Screen == FlowScreen.ReadLogConfirm) { MenuCursor = RemakeCancel; }
+            else if (Screen == FlowScreen.QuickOverwriteConfirm) { MenuCursor = OverwriteCancel; }
         }
 
         /// <summary>

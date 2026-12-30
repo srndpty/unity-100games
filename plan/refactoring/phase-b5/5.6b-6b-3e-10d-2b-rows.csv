@@ -1,0 +1,647 @@
+作品,確認画面,列ID（操作/失焦時の状態/復帰後）,修正前,修正後,変わった理由
+045,冒険の上書き（読めない記録）,esc/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（読めない記録）,esc/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,esc/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,esc/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,heldUp/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（読めない記録）,heldUp/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,heldUp/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,heldUp/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,nothing/applied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（読めない記録）,nothing/applied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,nothing/applied/enter,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,nothing/applied/wait,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,nothing/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（読めない記録）,nothing/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,nothing/unapplied/enter,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,nothing/unapplied/wait,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,up/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（読めない記録）,up/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,up/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,up/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,upEnter/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（読めない記録）,upEnter/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（読めない記録）,upEnter/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（読めない記録）,upEnter/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,esc/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（正常な別の冒険）,esc/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,esc/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,esc/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,heldUp/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（正常な別の冒険）,heldUp/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,heldUp/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,heldUp/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,nothing/applied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（正常な別の冒険）,nothing/applied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,nothing/applied/enter,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,nothing/applied/wait,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,nothing/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（正常な別の冒険）,nothing/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,nothing/unapplied/enter,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,nothing/unapplied/wait,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,up/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（正常な別の冒険）,up/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,up/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,up/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,upEnter/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（正常な別の冒険）,upEnter/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（正常な別の冒険）,upEnter/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（正常な別の冒険）,upEnter/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,esc/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（消えた記録）,esc/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,esc/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,esc/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,heldUp/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（消えた記録）,heldUp/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,heldUp/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,heldUp/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,nothing/applied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（消えた記録）,nothing/applied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,nothing/applied/enter,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,nothing/applied/wait,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,nothing/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（消えた記録）,nothing/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,nothing/unapplied/enter,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,nothing/unapplied/wait,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,up/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（消えた記録）,up/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,up/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,up/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,upEnter/unapplied/again,CenterMenu・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,冒険の上書き（消えた記録）,upEnter/unapplied/backAndForth,承認,CenterMenu・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,冒険の上書き（消えた記録）,upEnter/unapplied/enter,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,冒険の上書き（消えた記録）,upEnter/unapplied/wait,誤承認,CenterMenu・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,esc/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（結果）,esc/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,esc/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,esc/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,heldUp/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（結果）,heldUp/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,heldUp/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,heldUp/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,nothing/applied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（結果）,nothing/applied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,nothing/applied/enter,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,nothing/applied/wait,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,nothing/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（結果）,nothing/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,nothing/unapplied/enter,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,nothing/unapplied/wait,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,up/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（結果）,up/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,up/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,up/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,upEnter/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（結果）,upEnter/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（結果）,upEnter/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（結果）,upEnter/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（タイトル）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（タイトル）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（タイトル）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（タイトル）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（タイトル）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+045,クリア記録の作り直し（タイトル）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+045,クリア記録の作り直し（タイトル）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+045,クリア記録の作り直し（タイトル）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,click/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,click/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,click/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,click/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,click/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,click/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,esc/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,esc/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,esc/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,esc/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,esc/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,esc/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,heldUp/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,heldUp/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,heldUp/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,heldUp/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,heldUp/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,heldUp/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,nothing/applied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,nothing/applied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,nothing/applied/enter,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,nothing/applied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,nothing/applied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,nothing/applied/wait,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,nothing/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,nothing/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,nothing/unapplied/enter,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,nothing/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,nothing/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,nothing/unapplied/wait,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,up/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,up/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,up/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,up/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,up/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,up/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,upEnter/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（読めない）,upEnter/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（読めない）,upEnter/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（読めない）,upEnter/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,upEnter/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（読めない）,upEnter/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,click/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,click/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,click/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,click/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,click/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,click/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,esc/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,esc/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,esc/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,esc/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,esc/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,esc/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,heldUp/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,heldUp/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,heldUp/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,heldUp/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,heldUp/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,heldUp/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,nothing/applied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,nothing/applied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,nothing/applied/enter,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,nothing/applied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,nothing/applied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,nothing/applied/wait,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,nothing/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,nothing/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,nothing/unapplied/enter,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,nothing/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,nothing/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,nothing/unapplied/wait,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,up/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,up/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,up/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,up/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,up/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,up/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,upEnter/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（正常）,upEnter/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（正常）,upEnter/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（正常）,upEnter/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,upEnter/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（正常）,upEnter/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,click/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,click/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,click/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,click/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,click/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,click/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,esc/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,esc/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,esc/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,esc/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,esc/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,esc/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,heldUp/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,heldUp/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,heldUp/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,heldUp/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,heldUp/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,heldUp/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,nothing/applied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,nothing/applied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,nothing/applied/enter,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,nothing/applied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,nothing/applied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,nothing/applied/wait,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,nothing/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,nothing/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,nothing/unapplied/enter,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,nothing/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,nothing/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,nothing/unapplied/wait,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,up/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,up/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,up/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,up/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,up/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,up/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,upEnter/unapplied/again,Reading・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,クイックの上書き（消えた）,upEnter/unapplied/backAndForth,承認,Reading・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,クイックの上書き（消えた）,upEnter/unapplied/enter,誤承認,Reading・選択0,誤承認が起きなくなった
+046,クイックの上書き（消えた）,upEnter/unapplied/esc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,upEnter/unapplied/stallEsc,Reading・選択1,Reading・選択0,結果は同じ（選択の行・途中の状態だけ）
+046,クイックの上書き（消えた）,upEnter/unapplied/wait,誤承認,Reading・選択0,誤承認が起きなくなった
+046,既読の作り直し,click/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,click/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,click/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,click/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+046,既読の作り直し,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+046,既読の作り直し,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+046,既読の作り直し,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,click/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,click/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,click/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,click/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（読めない）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（読めない）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（読めない）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（復旧後）,click/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,click/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,click/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,click/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,esc/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,esc/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,esc/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,esc/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,heldUp/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,heldUp/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,heldUp/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,heldUp/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,nothing/applied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,nothing/applied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,nothing/applied/enter,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,nothing/applied/wait,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,nothing/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,nothing/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,nothing/unapplied/enter,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,nothing/unapplied/wait,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,up/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,up/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,up/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,up/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,upEnter/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（復旧後）,upEnter/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（復旧後）,upEnter/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（復旧後）,upEnter/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,click/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,click/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,click/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,click/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,esc/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,esc/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,esc/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,esc/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,heldUp/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,heldUp/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,heldUp/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,heldUp/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,nothing/applied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,nothing/applied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,nothing/applied/enter,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,nothing/applied/wait,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,nothing/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,nothing/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,nothing/unapplied/enter,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,nothing/unapplied/wait,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,up/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,up/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,up/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,up/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,upEnter/unapplied/again,Title・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（正常）,upEnter/unapplied/backAndForth,承認,Title・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（正常）,upEnter/unapplied/enter,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（正常）,upEnter/unapplied/wait,誤承認,Title・選択1,誤承認が起きなくなった
+050,はじめから（消えた）,click/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,click/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,click/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,click/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+050,はじめから（消えた）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+050,はじめから（消えた）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+050,はじめから（消えた）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,保存せずにタイトルへ,esc/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+061,保存せずにタイトルへ,esc/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,esc/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,esc/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,heldUp/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+061,保存せずにタイトルへ,heldUp/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,heldUp/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,heldUp/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,nothing/applied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+061,保存せずにタイトルへ,nothing/applied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,nothing/applied/enter,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,nothing/applied/wait,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,nothing/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+061,保存せずにタイトルへ,nothing/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,nothing/unapplied/enter,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,nothing/unapplied/wait,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,up/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+061,保存せずにタイトルへ,up/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,up/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,up/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,upEnter/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+061,保存せずにタイトルへ,upEnter/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,保存せずにタイトルへ,upEnter/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+061,保存せずにタイトルへ,upEnter/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+061,新しい農場（読めない）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（読めない）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（読めない）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（読めない）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（読めない）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（読めない）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（読めない）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（読めない）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（読めない）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,esc/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（結果から）,esc/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,esc/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,esc/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,heldUp/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（結果から）,heldUp/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,heldUp/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,heldUp/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,nothing/applied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（結果から）,nothing/applied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,nothing/applied/enter,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,nothing/applied/wait,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,nothing/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（結果から）,nothing/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,nothing/unapplied/enter,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,nothing/unapplied/wait,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,up/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（結果から）,up/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,up/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,up/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,upEnter/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（結果から）,upEnter/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（結果から）,upEnter/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（結果から）,upEnter/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（正常）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（正常）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（正常）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（正常）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（正常）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+061,新しい農場（正常）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,新しい農場（正常）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+061,新しい農場（正常）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+061,セーブしてタイトルへ,esc/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+061,セーブしてタイトルへ,esc/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,esc/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,esc/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,heldUp/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+061,セーブしてタイトルへ,heldUp/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,heldUp/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,heldUp/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,nothing/applied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+061,セーブしてタイトルへ,nothing/applied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,nothing/applied/enter,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,nothing/applied/wait,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,nothing/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+061,セーブしてタイトルへ,nothing/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,nothing/unapplied/enter,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,nothing/unapplied/wait,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,up/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+061,セーブしてタイトルへ,up/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,up/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,up/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,upEnter/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+061,セーブしてタイトルへ,upEnter/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+061,セーブしてタイトルへ,upEnter/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+061,セーブしてタイトルへ,upEnter/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,click/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,click/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,click/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,click/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,esc/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,esc/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,esc/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,esc/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,heldUp/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,heldUp/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,heldUp/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,heldUp/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,nothing/applied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,nothing/applied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,nothing/applied/enter,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,nothing/applied/wait,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,nothing/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,nothing/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,nothing/unapplied/enter,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,nothing/unapplied/wait,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,up/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,up/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,up/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,up/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,upEnter/unapplied/again,Paused・選択1,承認,復帰後の ↓ が「はい」への選び直しになった
+064,保存せずにタイトルへ,upEnter/unapplied/backAndForth,承認,Paused・選択1,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,保存せずにタイトルへ,upEnter/unapplied/enter,誤承認,Paused・選択1,誤承認が起きなくなった
+064,保存せずにタイトルへ,upEnter/unapplied/wait,誤承認,Paused・選択1,誤承認が起きなくなった
+064,新しい店（読めない）,click/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,click/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,click/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,click/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（読めない）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（読めない）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（読めない）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,click/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,click/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,click/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,click/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,esc/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,esc/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,esc/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,esc/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,heldUp/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,heldUp/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,heldUp/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,heldUp/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,nothing/applied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,nothing/applied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,nothing/applied/enter,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,nothing/applied/wait,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,nothing/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,nothing/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,nothing/unapplied/enter,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,nothing/unapplied/wait,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,up/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,up/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,up/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,up/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,upEnter/unapplied/again,Result・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（結果から）,upEnter/unapplied/backAndForth,承認,Result・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（結果から）,upEnter/unapplied/enter,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（結果から）,upEnter/unapplied/wait,誤承認,Result・選択0,誤承認が起きなくなった
+064,新しい店（正常）,click/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,click/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,click/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,click/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,esc/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,esc/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,esc/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,esc/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,heldUp/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,heldUp/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,heldUp/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,heldUp/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,nothing/applied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,nothing/applied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,nothing/applied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,nothing/applied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,nothing/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,nothing/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,nothing/unapplied/enter,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,nothing/unapplied/wait,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,up/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,up/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,up/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,up/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,upEnter/unapplied/again,Title・選択0,承認,復帰後の ↓ が「はい」への選び直しになった
+064,新しい店（正常）,upEnter/unapplied/backAndForth,承認,Title・選択0,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,新しい店（正常）,upEnter/unapplied/enter,誤承認,Title・選択0,誤承認が起きなくなった
+064,新しい店（正常）,upEnter/unapplied/wait,誤承認,Title・選択0,誤承認が起きなくなった
+064,朝のセーブの上書き,click/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,click/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,click/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,click/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,esc/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,esc/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,esc/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,esc/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,heldUp/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,heldUp/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,heldUp/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,heldUp/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,nothing/applied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,nothing/applied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,nothing/applied/enter,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,nothing/applied/wait,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,nothing/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,nothing/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,nothing/unapplied/enter,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,nothing/unapplied/wait,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,up/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,up/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,up/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,up/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,upEnter/unapplied/again,Paused・選択2,承認,復帰後の ↓ が「はい」への選び直しになった
+064,朝のセーブの上書き,upEnter/unapplied/backAndForth,承認,Paused・選択2,復帰後に選び直さない決定・往復（最後は「やめる」）は承認しない（今回の仕様）
+064,朝のセーブの上書き,upEnter/unapplied/enter,誤承認,Paused・選択2,誤承認が起きなくなった
+064,朝のセーブの上書き,upEnter/unapplied/wait,誤承認,Paused・選択2,誤承認が起きなくなった

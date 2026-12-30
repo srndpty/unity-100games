@@ -164,6 +164,7 @@ namespace Game.App
 
         private double _confirmSince = double.MinValue;
         private bool _confirmationDrawn;
+        private bool _awaitsRedraw;
         private readonly ShopRules _rules;
         private readonly SnapshotSave<ShopRun> _save;
         private readonly FlowSettings _settings;
@@ -413,11 +414,12 @@ namespace Game.App
 
         private bool InConfirmation => Screen == FlowScreen.Confirm;
 
-        /// <summary>確認を初めて HUD に反映した時刻。再描画やカーソル移動では更新しない。</summary>
+        /// <summary>確認を初めて（フォーカスを取り戻したら、もう一度）HUD に反映した時刻。ふだんの再描画やカーソル移動では更新しない。</summary>
         public void MarkConfirmationDrawn(double time)
         {
-            if (!InConfirmation || _confirmationDrawn || !double.IsFinite(time)) { return; }
+            if (!InConfirmation || (_confirmationDrawn && !_awaitsRedraw) || !double.IsFinite(time)) { return; }
             _confirmationDrawn = true;
+            _awaitsRedraw = false;
             _confirmSince = Math.Max(_confirmSince, time);
         }
 
@@ -430,9 +432,11 @@ namespace Game.App
             // 起動時の最初の通知は従来どおり扱い、重複通知では復帰クリックの猶予を動かさない。
             if (_focusNotified && HasFocus == hasFocus) { return; }
             _focusNotified = true;
+            // 復帰しても、描き直すまでは確認への押下を受け付けない（失う前の選択を見たままの操作を当てない）。
             if (hasFocus && !HasFocus && InConfirmation && double.IsFinite(time))
             {
                 _confirmSince = Math.Max(_confirmSince, time);
+                _awaitsRedraw = true;
             }
 
             HasFocus = hasFocus;
@@ -443,6 +447,8 @@ namespace Game.App
             }
 
             _intents.Clear();
+            // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
+            if (InConfirmation) { MenuCursor = ConfirmNo; }
             if (IsTicking) { Pause(); }
         }
 
@@ -537,7 +543,7 @@ namespace Game.App
         // 無効なクリックは受付待ちの延長にも使わない。
         private bool CanApply(Intent intent)
         {
-            if (InConfirmation && double.IsFinite(intent.Time) && intent.Time < _confirmSince) { return false; }
+            if (InConfirmation && double.IsFinite(intent.Time) && (_awaitsRedraw || intent.Time < _confirmSince)) { return false; }
             if (!intent.IsPointer) { return true; }
             if (intent.Version != PickVersion) { return false; }
             if (double.IsFinite(_focusRegainedAt) && double.IsFinite(intent.Time) &&
