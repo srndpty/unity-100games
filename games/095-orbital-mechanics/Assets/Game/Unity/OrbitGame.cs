@@ -234,7 +234,8 @@ namespace Game.Unity
                 var now = InputState.currentTime;
                 if (AcceptInput && version == _flow.MenuVersion)
                 {
-                    _flow.MenuClick(now, item);
+                    // 確認は離した時に成立するが、受付の判定には押した時刻を渡す。
+                    _flow.MenuClick(now, item, _flow.InConfirm ? _pressedAt : now);
                 }
             }, ConnectAnswer);
             Render();

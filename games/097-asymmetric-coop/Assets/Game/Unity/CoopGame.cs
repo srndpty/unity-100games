@@ -199,7 +199,10 @@ namespace Game.Unity
             {
                 if (AcceptInput)
                 {
-                    _flow.MenuClick(InputState.currentTime, menuVersion, item);
+                    // 確認は離した時に成立するが、受付の判定には押した時刻を渡す。
+                    var now = InputState.currentTime;
+                    _flow.MenuClick(now, menuVersion, item,
+                        _flow.Screen == FlowScreen.RemakeConfirm ? _pressedAt : now);
                 }
             }, ConnectAnswer);
             Render();

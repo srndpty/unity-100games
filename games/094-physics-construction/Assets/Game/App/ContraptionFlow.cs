@@ -109,6 +109,15 @@ namespace Game.App
         private double _confirmationBoundary = double.MinValue;
         private double _answerSince = double.MinValue;
 
+        /// <summary>方向を飛ばしたので、キーの承認を止めている。この時刻以後の方向で選び直したら解く。</summary>
+        private double? _uncertainAt;
+
+        /// <summary>今の <see cref="Advance"/> の終わり。ここまでの結果は、まだ描かれていない。</summary>
+        private double _frameEnd = double.MinValue;
+
+        /// <summary>この時刻までに押し始めた承認のクリックは、曖昧な決定の結果を見ずに押したものとして効かせない。</summary>
+        private double _unseenUntil = double.MinValue;
+
         /// <summary>メニューのクリックで編集の画面へ移った後、盤と札のクリックだけを受け付けない残りの Tick。続けて押しても延ばさない。</summary>
         private int _boardGuardTicks;
         private double _boardSince = double.MinValue;
@@ -264,6 +273,9 @@ namespace Game.App
             _confirmationBoundary = Screen == FlowScreen.Confirm ? now : double.MinValue;
             _answerSince = double.MinValue;
             _boardSince = double.MinValue;
+            _uncertainAt = null;
+            _frameEnd = double.MinValue;
+            _unseenUntil = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -358,9 +370,11 @@ namespace Game.App
         /// 時刻まで Tick を進める。1 フレームに進めるのは上限まで。超えた区間は時計の原点だけを
         /// ずらして飛ばし（Tick の番号は実際に進めた分だけ）、飛ばした区間のセル・部品・ホイール・
         /// メニューのクリックと押下は当てず、解放は当てて押している状態を保つ（093 の EchoFlow と同じ）。
+        /// 確認の取消だけは飛ばした区間でも受け付ける（<see cref="CancelsInSkip"/>）。
         /// </summary>
         public void Advance(double now)
         {
+            _frameEnd = now;
             var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
             if (due > _settings.MaxTicksPerFrame)
             {
@@ -616,12 +630,78 @@ namespace Game.App
             return Challenge;
         }
 
+        /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
+        private void RefuseEarlierClicks(Input input) =>
+            _unseenUntil = Math.Max(Math.Max(input.Time, _frameEnd), _unseenUntil);
+
+        /// <summary>
+        /// 確認への方向で選び直しを受け付け、曖昧な選択への決定は「やめる」へ戻すだけにして止める。
+        /// 取消と明示的なクリックは止めない。
+        /// </summary>
+        private bool NeedsReselection(Input input)
+        {
+            if (Screen != FlowScreen.Confirm) { return false; }
+            if (input.Key is FlowKey.Up or FlowKey.Down)
+            {
+                if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
+                return false;
+            }
+
+            if (Cursor == 0 || input.Key != FlowKey.Confirm || !_uncertainAt.HasValue) { return false; }
+            RefuseEarlierClicks(input);
+            // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
+            _uncertainAt = _unseenUntil;
+            MoveCursor(-1);
+            return true;
+        }
+
+        /// <summary>
+        /// 飛ばした区間で受けた確認への入力が、取消として成り立つか。承認は成り立たせない。
+        /// 方向は動かさずに捨てるので、画面を見て選び直すまで（<see cref="GuardTicks"/> の間に続けた方向も含めて）キーの承認を止める。
+        /// </summary>
+        private bool CancelsInSkip(Input input, double until)
+        {
+            if (Screen != FlowScreen.Confirm || input.Kind is not (InputKind.Key or InputKind.MenuClick) ||
+                input.Version != _screenVersion || input.Time < _confirmationBoundary)
+            {
+                return false;
+            }
+
+            var click = input.Kind == InputKind.MenuClick;
+            if (!click && (!input.Down || _held.Contains((input.Key, input.Source)))) { return false; }
+            if (!click && input.Key is FlowKey.Up or FlowKey.Down)
+            {
+                _uncertainAt = until + (GuardTicks / (double)_settings.TickRate);
+                return false;
+            }
+
+            // 受付待ちの間の決定は、飛ばした区間でも取消にせず、ふだんと同じく待ちを延ばす。
+            if (!click && input.Key is not (FlowKey.Confirm or FlowKey.Back)) { return false; }
+            if (input.Time < _answerSince || Suppressed()) { return false; }
+            if (click) { return input.X == 0; }
+            if (input.Key == FlowKey.Back) { return true; }
+            if (_uncertainAt.HasValue)
+            {
+                // 何を選んだ決定か分からないので、確認を残す。押している途中のクリックも承認にしない。
+                RefuseEarlierClicks(input);
+                return false;
+            }
+
+            return Cursor == 0;
+        }
+
         private void SkipInputsBefore(double until)
         {
             while (_queue.Count > 0 && _queue[0].Time < until)
             {
                 var input = _queue[0];
                 _queue.RemoveAt(0);
+                if (CancelsInSkip(input, until))
+                {
+                    Apply(input);
+                    continue;
+                }
+
                 if (input.Kind != InputKind.Key)
                 {
                     // セル・部品・ホイール・メニューのクリックは飛ばした区間の分を当てない。
@@ -669,6 +749,7 @@ namespace Game.App
             {
                 if (input.Time < _confirmationBoundary) { return; }
                 if (Screen == FlowScreen.Confirm && input.Version != _screenVersion) { return; }
+                if (Screen == FlowScreen.Confirm && input.Kind == InputKind.MenuClick && input.X != 0 && input.Time <= _unseenUntil) { return; }
                 if (input.Time < _answerSince &&
                     (input.Kind is InputKind.MenuClick ||
                      (input.Kind == InputKind.Key && input.Key is FlowKey.Confirm or FlowKey.Back)))
@@ -769,6 +850,8 @@ namespace Game.App
                 _stale.Add(id);
                 return;
             }
+
+            if (NeedsReselection(input)) { return; }
 
             if (Screen == FlowScreen.Edit)
             {
@@ -1390,6 +1473,7 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = cursor;
+            _uncertainAt = null;
             BeginInputEpoch();
             _menuHeldDirection = 0;
             _menuRepeatTick = 0;

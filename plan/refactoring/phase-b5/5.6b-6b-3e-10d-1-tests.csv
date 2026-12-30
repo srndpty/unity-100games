@@ -1,0 +1,28 @@
+試験（App・SkippedConfirmTests）,対応する監査の列（3e-10c）,守るもの,選び方,094,095,097,修正前の失敗（094／095／097）
+LaterApprovalDoesNotWin,S1（esc・enter・click・direction・directionEnter・roundTrip）、S4の60 Tick,省略区間の取消・方向の後の承認。全ての確認画面 × 操作 × キー・クリック × 進め方4通り。逆順の登録、左右の方向は監査にない列,全確認画面を回し、時刻は代表の1点に絞った,392,504,144,210／287／82
+CancelAtTheEdgeOfTheSkippedSpan,S4（1・7・8・9・10・60 Tick × 始め・中・終わり）,Tick上限の直前・ちょうど・1超過・大幅超過と、区間の両端,上限と端だけ。確認画面は代表,40,40,40,12／12／8
+GuardStillRefusesASkippedCancel,S5（待ちの残り）,094の受付待ちの間に止まった場合。Esc・決定・クリックを拒否して待ちを延ばす,094だけの契約,12,0,0,11／―／―
+SkippedBoardInputsDoNotTouchTheMachine,なし（3e-10cの重点項目「094の盤」）,省略区間のセル・消去・部品・ホイールが盤も確認も変えない,094だけの操作,8,0,0,4／―／―
+ACancelFromBeforeTheQuestionIsRefused,F1の oldUp に近い,確認が開く前に押した取消・クリックを、確認への答えにしない,095・097だけ（押した時刻を渡す口）,0,12,12,―／6／2
+AClickCompletesWhenReleased,S2（pressed=before・fresh）,押した時刻と離した時刻がTick・区間をまたぐクリック,095・097だけ,0,4,4,―／0／0
+AnImpossibleClickIsIgnored,なし,押した時刻が離した時刻より後・有限でない,新しい口の境界,0,4,4,―／2／2
+AFreshAnswerStillWorks,S2の fresh、S3の nextFrame、S1の normal,描画の後の選び直し・新しいクリック・Esc、押したまま、失焦、時計の変更の後の正規の承認。拒否しすぎる変異を落とす,正規の操作ごとに1件,13,13,13,5／5／5
+OnlyTheFreshAnswerApproves,S2の fresh、S3の再選択（reselect.csv の520列）,最後が同じ承認でも、成立させたのが古い決定ではなく選び直しであること。最後の入力だけを除いた対は承認にならない,全確認画面 × キー・クリック × 古い決定の位置2通り,56,56,16,56／56／16
+TheChoiceStaysUncertainForThirtyTicks,S2の nextFrame、S5,区間の末＋30 Tickの直前・ちょうど・直後,境界の3点,3,3,3,1／1／1
+AnotherKeyCancelsInTheSkippedSpan,なし,別のキー（同じ操作の2本目）の取消が省略区間で効く,入力元の違い,1,1,1,1／1／1
+AHeldDirectionIsUncertainUntilReleased,S3の held,押したままの方向と、その解放,保持の2通り,2,2,2,2／2／2
+SameTimeKeepsTheRegisteredOrder,S2の sameTime・reversed、S3の sameTime,同時刻のEscとEnterは登録順,順序の2通り,2,2,2,1／1／1
+TheNextQuestionStartsClean,F1の backAndForth に近い,曖昧な印が次の確認・新しい時計へ残らない,寿命,2,2,2,1／1／1
+AnAnswerForTheOldQuestionDoesNotCount,F1の oldUp,画面版の変化と再入場の後に届く古い答え,097は項目の位置固定も含む,8,8,8,0／0／0
+NoSplitTurnsACancelIntoAnApproval,なし（乱択の複合入力）,Advanceの分け方を乱数で変えても、取消が承認に変わらない,6シード × 3操作,18,18,18,18／18／18
+AnOlderClickDoesNotOutliveTheAmbiguousNo,S2（Enterの時刻5 × 押した時刻 × 進め方4）,曖昧な決定の後の古い承認クリック（3E10-01）,S2をほぼ全て。確認画面は代表2つ,96,128,128,38／72／72
+AChoiceMadeBeforeTheRedrawDoesNotApprove,S3（sameTime・sameTick・sameFrame・nextFrame）,描画前の 方向 → Enter（3E10-02）。描画と同時刻を含む,S3の時刻の境界,40,80,80,32／64／64
+RepeatedAnswersBeforeTheRedrawDoNotApprove,なし,同じフレームの 方向 → Enter を2回以上繰り返す,3E10-02の延長,6,6,6,6／6／6
+ASkippedYesStillExtendsTheGuard,S5（「はい」を選んだ決定はない）,094の受付待ちの間に飛ばした「はい」の決定も待ちを延ばす,094だけの契約。変異検査で見つけた漏れ,1,0,0,1／―／―
+ADirectionFromBeforeTheQuestionLeavesNoDoubt,なし,確認の前の時刻の方向で、正規の承認を止めない,変異検査で見つけた漏れ,1,1,1,0／0／0
+ARepeatedPressIsNotANewDirection,なし,離さずに重ねて届いた方向で、正規の承認を止めない,変異検査で見つけた漏れ,1,1,1,0／0／0
+AClickPressedAsTheAnswerIsDrawnDoesNotApprove,S2の境界,描画とちょうど同時刻に押したクリックと、その直後,変異検査で見つけた漏れ,2,2,2,1／1／1
+AnEarlierClockDropsTheClickLimit,なし,時計を前の時刻から始め直した後の正規のクリック,変異検査で見つけた漏れ,1,1,1,0／0／0
+ConsentAfterASkipIsStillUsedOnce,なし,省略の後の承認が1回だけ効き、書き込みの失敗の後は改めて確かめる,同意の使い回し,1,1,1,1／1／1
+AStallDoesNotTurnACancelIntoAnApproval（PlayMode）,実シーンの stallEsc・stallUp・stallUpAgain・stallPress・stallClick,実際のキーボード2台とポインタ。確認2種 × 操作6通り（095・097は、押したまま停止をまたぐクリックを足して7通り）,確認ごとの残りは隔離コピーの実シーン監査,12,14,14,10／12／12
+合計（App）,,,,706,889,489,401／536／283

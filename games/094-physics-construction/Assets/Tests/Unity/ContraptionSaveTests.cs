@@ -1084,5 +1084,97 @@ namespace Game.Unity.Tests
             }
             RunToGoal(game);
         }
+
+        /// <summary>
+        /// 処理落ちで Tick を飛ばす間の取消と方向（「やめる」への選び直し）を失って、後の決定・クリックが承認にならない。
+        /// 画面を見て選び直した決定は 1 回で効く。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStallDoesNotTurnACancelIntoAnApproval(
+            [Values("new", "save")] string question,
+            [Values("escape", "noClick", "direction", "olderClick", "redraw", "fresh")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<ContraptionGame>();
+            var store = new MemorySaveStore { Content = question == "new" ? Save(true, false, false) : Broken };
+            var original = store.Content;
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            if (question == "save")
+            {
+                yield return Choose(game, Array.IndexOf(flow.CurrentItems, Texts.NewRun));
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Edit));
+                Tap(game, FlowKey.Back);
+            }
+
+            var from = flow.Screen;
+            const FlowScreen asking = FlowScreen.Confirm;
+            yield return Choose(game, Array.IndexOf(flow.CurrentItems, question == "new" ? Texts.NewRun : Texts.Save));
+            Assert.That((flow.Screen, flow.Confirming), Is.EqualTo((asking, question == "new" ? ConfirmKind.NewRun : ConfirmKind.Overwrite)));
+            yield return Live(game);
+            yield return Quiet(flow);
+            using var devices = _devices = new EventDevices();
+            var a = devices.AddKeyboard();
+            var b = devices.AddKeyboard();
+            if (path != "noClick")
+            {
+                devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                yield return Ticks(flow, 4);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+
+            var mouse = devices.AddMouse();
+            var yes = game.Hud.ScreenCenterOfItem(1);
+            var no = game.Hud.ScreenCenterOfItem(0);
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            System.Threading.Thread.Sleep(600);
+            var during = InputState.currentTime - 0.2;
+            if (path == "escape") { devices.Stroke(a, during, Key.Escape); }
+            if (path is "direction" or "olderClick" or "redraw") { devices.Stroke(a, during, Key.UpArrow); }
+            if (path is not ("escape" or "noClick"))
+            {
+                yield return null;
+                Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((asking, 1)), "方向は飛ばされた");
+            }
+
+            if (path != "noClick") { devices.Stroke(b, InputState.currentTime, Key.Enter); }
+            if (path == "redraw")
+            {
+                devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                devices.Stroke(b, InputState.currentTime, Key.Enter);
+            }
+
+            if (path == "noClick") { devices.Click(mouse, no, during); }
+            if (path is "noClick" or "olderClick") { devices.Click(mouse, yes, InputState.currentTime); }
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            yield return Ticks(flow, 4);
+            if (path == "fresh")
+            {
+                AssertApproved();
+                yield break;
+            }
+
+            Assert.That((store.Writes, store.Content), Is.EqualTo((0, original)));
+            if (path is "escape" or "noClick")
+            {
+                Assert.That(flow.Screen, Is.EqualTo(from));
+                yield break;
+            }
+
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((asking, 0)));
+            devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(flow, 4);
+            devices.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Ticks(flow, 4);
+            AssertApproved();
+
+            void AssertApproved()
+            {
+                Assert.That((flow.Screen, store.Writes), Is.EqualTo(question == "new" ? (FlowScreen.Edit, 0) : (FlowScreen.Paused, 1)));
+            }
+        }
     }
 }
