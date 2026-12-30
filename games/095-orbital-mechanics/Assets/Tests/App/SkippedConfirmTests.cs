@@ -26,7 +26,7 @@ namespace Game.App.Tests
         private static readonly string[] _kinds = { "NewValid", "NewFromResult", "OverValid", "OverBroken", "OverTitle", "Discard", "ResultDiscard" };
 
         /// <summary>確認ごとの、開き方・守る物・承認の結果。</summary>
-        private sealed class Case
+        internal sealed class Case
         {
             public ProbeStore Store { get; } = new();
             public OrbitFlow Flow = null!;
@@ -503,7 +503,13 @@ namespace Game.App.Tests
                 case "blind":
                 case "reselect":
                 case "focus":
-                    if (path == "focus") { flow.FocusLost(); }
+                    if (path == "focus")
+                    {
+                        flow.FocusLost();
+                        Assert.That(flow.Cursor, Is.Zero, "選択は「やめる」へ戻る");
+                        Tap(flow, FlowKey.Down);
+                    }
+
                     if (path == "blind") { Tap(flow, FlowKey.Up); Tap(flow, FlowKey.Down); }
                     Assert.That(flow.Cursor, Is.EqualTo(1));
                     Tap(flow, FlowKey.Confirm);

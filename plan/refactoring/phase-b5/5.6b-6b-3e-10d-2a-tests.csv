@@ -1,0 +1,12 @@
+層,試験,対応する監査の列,守るもの,091,092,093,094,095,修正前の失敗（091／092／093／094／095）
+App,AnAnswerWithoutChoosingAgainDoesNotApprove,esc・up・upEnter・click・heldUp・heldEnter・nothing／unapplied／enter・wait,失う直前の操作9通り × 復帰後の待ち × 失焦1・2回。間にUpdateはない。書込0・削除0・原文・進行・その後の自動保存まで見る,252,252,252,252,252,252／252／252／252／252
+App,TheGuardOutlivesTheLoss,S5（受付待ち）,待ちの残り20・1・0 Tickで失っても待ちは縮まない。待ちの後の決定も「やめる」,42,42,42,42,0,42／42／42／42／0
+App,TheDoubtFromASkippedDirectionSurvivesTheLoss,stallFocus（実シーン）,省略区間の方向 → 失焦 → すぐ↓ → Enter。_uncertainAtが残る,7,7,7,7,7,0／7／7／7／7
+App,AFreshAnswerAfterTheReturnWorks,again・newClick・esc,復帰後の選び直し・新しいクリック・Escは1回で効く。必要な書込は1回だけ,42,42,42,42,42,0／14／14／14／14
+App,TheRedrawLimitSurvivesTheLoss,3e-10d-1の描画の境界,_unseenUntilが残る。描画と同時刻の方向・クリック,14,14,14,14,14,0／0／0／0／0
+App,AnOldClickDoesNotAnswerTheReopenedQuestion,―（追加）,開き直した確認に、前の確認のクリックが効かない,7,7,7,7,7,0／0／0／0／0
+App,AHeldDirectionDoesNotMoveAfterTheReturn,heldUp,保持・リピート・解放後の押し直し,14,14,14,14,14,14／14／14／14／14
+App,AReplacedSaveIsNotOverwrittenAfterTheReturn,―（追加）,見ていない間に替わったセーブは、選び直した承認でも書かない,2,2,2,2,2,0／0／0／0／0
+App,OtherMenusKeepTheirRow,―（追加）,確認以外の画面の行は変えない,2,2,2,2,2,0／0／0／0／0
+App,AnAudioResetAlsoReturnsToNo,―（093だけ）,音声の作り直しも同じ扱い,0,0,14,0,0,0／0／14／0／0
+PlayMode,LosingFocusReturnsTheChoiceToNo,sameEsc・sameNone・undrawn・beforeDraw・inside・pressFocusほか（実シーン）,確認2種 × 経路。同一Update・失焦中の操作・押したままのボタン・描き直し前の方向・正規の承認2通り,20,20,24,18,20,18／18／22／18／18

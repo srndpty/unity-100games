@@ -280,6 +280,13 @@ namespace Game.App
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
+            if (InConfirm)
+            {
+                // 未適用の取消・方向が失われるので、選択を「やめる」へ戻し、承認には選び直しを求める。
+                // 飛ばした方向の曖昧さと描画の期限（_uncertainAt・_unseenUntil）は残す。
+                Cursor = 0;
+            }
+
             if (Screen == FlowScreen.Flight)
             {
                 SetScreen(FlowScreen.Paused);

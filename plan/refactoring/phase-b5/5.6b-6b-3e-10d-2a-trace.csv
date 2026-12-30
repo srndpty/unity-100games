@@ -1,0 +1,701 @@
+作品,版,列ID,確認画面,失焦前の選択,復帰直後の選択,描き直した時の選択,描き直した時刻（復帰から秒）,復帰後の方向（発生時刻・適用Tick・選択の前後）,結果,承認の判定,確認を閉じた入力,その時刻,そのTick,閉じる前の画面,閉じる前の保存,閉じる前の進行,閉じた後の画面,閉じた後の保存,閉じた後の進行,最後の画面
+091,修正前,focusUpAgain,Leave,1,1,―,描き直しなし,Up 発生+0.0617 Tick43 1→0 / Down 発生+0.1236 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1854,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,focusUpAgain,Leave,1,0,0,+0.0005,Up 発生+0.0619 Tick43 0→0 / Down 発生+0.1235 Tick46 0→1,承認,正規,Confirm 押,+0.1851,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,focusUpAgain,NewValid,1,1,―,描き直しなし,Up 発生+0.0617 Tick43 1→0 / Down 発生+0.1239 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1861,51,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,focusUpAgain,NewValid,1,0,0,+0.0004,Up 発生+0.0617 Tick43 0→0 / Down 発生+0.1235 Tick47 0→1,承認,正規,Confirm 押,+0.1855,51,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,focusUpAgain,OverBroken,1,1,―,描き直しなし,Up 発生+0.0615 Tick43 1→0 / Down 発生+0.1234 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1865,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,focusUpAgain,OverBroken,1,0,0,+0.0005,Up 発生+0.0618 Tick43 0→0 / Down 発生+0.1234 Tick46 0→1,承認,正規,Confirm 押,+0.1852,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,focusUpAgain,OverTitle,1,1,―,描き直しなし,Up 発生+0.0618 Tick43 1→0 / Down 発生+0.1235 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1852,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,focusUpAgain,OverTitle,1,0,0,+0.0004,Up 発生+0.0618 Tick43 0→0 / Down 発生+0.1234 Tick46 0→1,承認,正規,Confirm 押,+0.1851,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正前,focusUpAgain,OverValid,1,1,―,描き直しなし,Up 発生+0.0614 Tick43 1→0 / Down 発生+0.1232 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1852,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,focusUpAgain,OverValid,1,0,0,+0.0005,Up 発生+0.0621 Tick43 0→0 / Down 発生+0.1239 Tick46 0→1,承認,正規,Confirm 押,+0.1857,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,focusUpAgain,ResultLeave,1,1,―,描き直しなし,Up 発生+0.0616 Tick43 1→0 / Down 発生+0.1235 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1851,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,focusUpAgain,ResultLeave,1,0,0,+0.0005,Up 発生+0.0618 Tick43 0→0 / Down 発生+0.1235 Tick46 0→1,承認,正規,Confirm 押,+0.1876,50,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,focusUpAgain,ResultNew,1,1,―,描き直しなし,Up 発生+0.0617 Tick43 1→0 / Down 発生+0.1233 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1853,50,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,focusUpAgain,ResultNew,1,0,0,+0.0005,Up 発生+0.0618 Tick43 0→0 / Down 発生+0.1234 Tick46 0→1,承認,正規,Confirm 押,+0.1865,50,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,stallDownAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0618 Tick51 1→1 / Down 発生+0.1856 Tick58 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2473,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,stallDownAgain,Leave,1,0,0,+0.0005,Down 発生+0.0618 Tick50 0→1 / Down 発生+0.1852 Tick58 0→1,承認,正規,Confirm 押,+0.2470,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,stallDownAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0616 Tick49 1→1 / Down 発生+0.1853 Tick57 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2471,60,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,stallDownAgain,NewValid,1,0,0,+0.0004,Down 発生+0.0616 Tick49 0→1 / Down 発生+0.1852 Tick56 0→1,承認,正規,Confirm 押,+0.2487,60,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,stallDownAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0619 Tick51 1→1 / Down 発生+0.1856 Tick58 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2474,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,stallDownAgain,OverBroken,1,0,0,+0.0007,Down 発生+0.0623 Tick51 0→1 / Down 発生+0.1854 Tick58 0→1,承認,正規,Confirm 押,+0.2471,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,stallDownAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0618 Tick51 1→1 / Down 発生+0.1857 Tick59 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2474,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,stallDownAgain,OverTitle,1,0,0,+0.0006,Down 発生+0.0618 Tick51 0→1 / Down 発生+0.1850 Tick58 0→1,承認,正規,Confirm 押,+0.2468,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正前,stallDownAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0620 Tick50 1→1 / Down 発生+0.1860 Tick58 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2476,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,stallDownAgain,OverValid,1,0,0,+0.0006,Down 発生+0.0618 Tick51 0→1 / Down 発生+0.1851 Tick59 0→1,承認,正規,Confirm 押,+0.2468,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,stallDownAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0615 Tick51 1→1 / Down 発生+0.1856 Tick58 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2474,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,stallDownAgain,ResultLeave,1,0,0,+0.0005,Down 発生+0.0617 Tick51 0→1 / Down 発生+0.1867 Tick58 0→1,承認,正規,Confirm 押,+0.2483,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,stallDownAgain,ResultNew,1,1,―,描き直しなし,Down 発生+0.0618 Tick51 1→1 / Down 発生+0.1855 Tick58 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2472,62,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,stallDownAgain,ResultNew,1,0,0,+0.0004,Down 発生+0.0616 Tick51 0→1 / Down 発生+0.1855 Tick58 0→1,承認,正規,Confirm 押,+0.2470,62,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,freshAfterEsc,Leave,1,1,―,描き直しなし,Down 発生+0.0620 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1239,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,freshAfterEsc,Leave,1,0,0,+0.0005,Down 発生+0.0620 Tick43 0→1,承認,正規,Confirm 押,+0.1240,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,freshAfterEsc,NewValid,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1236,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,freshAfterEsc,NewValid,1,0,0,+0.0006,Down 発生+0.0618 Tick41 0→1,承認,正規,Confirm 押,+0.1233,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,freshAfterEsc,OverBroken,1,1,―,描き直しなし,Down 発生+0.0616 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1231,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,freshAfterEsc,OverBroken,1,0,0,+0.0004,Down 発生+0.0616 Tick43 0→1,承認,正規,Confirm 押,+0.1232,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,freshAfterEsc,OverTitle,1,1,―,描き直しなし,Down 発生+0.0617 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1233,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,freshAfterEsc,OverTitle,1,0,0,+0.0004,Down 発生+0.0618 Tick43 0→1,承認,正規,Confirm 押,+0.1236,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正前,freshAfterEsc,OverValid,1,1,―,描き直しなし,Down 発生+0.0616 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,freshAfterEsc,OverValid,1,0,0,+0.0005,Down 発生+0.0617 Tick43 0→1,承認,正規,Confirm 押,+0.1233,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,freshAfterEsc,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0616 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,freshAfterEsc,ResultLeave,1,0,0,+0.0005,Down 発生+0.0620 Tick43 0→1,承認,正規,Confirm 押,+0.1236,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,freshAfterEsc,ResultNew,1,1,―,描き直しなし,Down 発生+0.0617 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,freshAfterEsc,ResultNew,1,0,0,+0.0005,Down 発生+0.0621 Tick43 0→1,承認,正規,Confirm 押,+0.1238,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,undrawnAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0616 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1233,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,undrawnAgain,Leave,1,0,0,+0.0015,Down 発生+0.0628 Tick43 0→1,承認,正規,Confirm 押,+0.1247,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,undrawnAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0619 Tick41 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,undrawnAgain,NewValid,1,0,0,+0.0017,Down 発生+0.0631 Tick41 0→1,承認,正規,Confirm 押,+0.1247,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,undrawnAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0620 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1240,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,undrawnAgain,OverBroken,1,0,0,+0.0015,Down 発生+0.0634 Tick43 0→1,承認,正規,Confirm 押,+0.1252,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,undrawnAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0618 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1238,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,undrawnAgain,OverTitle,1,0,0,+0.0016,Down 発生+0.0631 Tick43 0→1,承認,正規,Confirm 押,+0.1250,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正前,undrawnAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0617 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1232,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,undrawnAgain,OverValid,1,0,0,+0.0017,Down 発生+0.0634 Tick43 0→1,承認,正規,Confirm 押,+0.1255,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,undrawnAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0617 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,undrawnAgain,ResultLeave,1,0,0,+0.0016,Down 発生+0.0628 Tick43 0→1,承認,正規,Confirm 押,+0.1244,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,undrawnAgain,ResultNew,1,1,―,描き直しなし,Down 発生+0.0616 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,undrawnAgain,ResultNew,1,0,0,+0.0019,Down 発生+0.0631 Tick43 0→1,承認,正規,Confirm 押,+0.1247,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,atDraw,Leave,1,1,―,描き直しなし,Down 発生-0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1230,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,atDraw,Leave,1,0,0,+0.0005,Down 発生+0.0005 Tick43 0→1,承認,正規,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,atDraw,NewValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1244,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,atDraw,NewValid,1,0,0,+0.0004,Down 発生+0.0004 Tick41 0→1,承認,正規,Confirm 押,+0.1238,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,atDraw,OverBroken,1,1,―,描き直しなし,Down 発生-0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1236,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,atDraw,OverBroken,1,0,0,+0.0005,Down 発生+0.0005 Tick43 0→1,承認,正規,Confirm 押,+0.1238,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,atDraw,OverTitle,1,1,―,描き直しなし,Down 発生-0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1238,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,atDraw,OverTitle,1,0,0,+0.0004,Down 発生+0.0004 Tick43 0→1,承認,正規,Confirm 押,+0.1232,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正前,atDraw,OverValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1235,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,atDraw,OverValid,1,0,0,+0.0004,Down 発生+0.0004 Tick43 0→1,承認,正規,Confirm 押,+0.1235,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,atDraw,ResultLeave,1,1,―,描き直しなし,Down 発生-0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1237,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,atDraw,ResultLeave,1,0,0,+0.0005,Down 発生+0.0005 Tick43 0→1,承認,正規,Confirm 押,+0.1237,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,atDraw,ResultNew,1,1,―,描き直しなし,Down 発生-0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,atDraw,ResultNew,1,0,0,+0.0004,Down 発生+0.0004 Tick43 0→1,承認,正規,Confirm 押,+0.1232,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,justAfter,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1236,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,justAfter,Leave,1,0,0,+0.0006,Down 発生+0.0006 Tick43 0→1,承認,正規,Confirm 押,+0.1233,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,justAfter,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1233,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,justAfter,NewValid,1,0,0,+0.0005,Down 発生+0.0005 Tick41 0→1,承認,正規,Confirm 押,+0.1233,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,justAfter,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1238,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,justAfter,OverBroken,1,0,0,+0.0004,Down 発生+0.0004 Tick43 0→1,承認,正規,Confirm 押,+0.1235,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,justAfter,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1236,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,justAfter,OverTitle,1,0,0,+0.0005,Down 発生+0.0005 Tick43 0→1,承認,正規,Confirm 押,+0.1235,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正前,justAfter,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1235,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,justAfter,OverValid,1,0,0,+0.0005,Down 発生+0.0005 Tick43 0→1,承認,正規,Confirm 押,+0.1236,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正前,justAfter,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,justAfter,ResultLeave,1,0,0,+0.0005,Down 発生+0.0006 Tick43 0→1,承認,正規,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正前,justAfter,ResultNew,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1235,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,justAfter,ResultNew,1,0,0,+0.0005,Down 発生+0.0005 Tick43 0→1,承認,正規,Confirm 押,+0.1233,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正前,beforeDraw,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1237,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,beforeDraw,Leave,1,0,0,+0.0015,,取消,,Confirm 押,+0.1246,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,beforeDraw,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1235,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,beforeDraw,NewValid,1,0,0,+0.0015,,取消,,Confirm 押,+0.1246,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+091,修正前,beforeDraw,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1237,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,beforeDraw,OverBroken,1,0,0,+0.0014,,取消,,Confirm 押,+0.1242,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,beforeDraw,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1232,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,beforeDraw,OverTitle,1,0,0,+0.0015,,取消,,Confirm 押,+0.1248,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,beforeDraw,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1233,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,beforeDraw,OverValid,1,0,0,+0.0016,,取消,,Confirm 押,+0.1253,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,beforeDraw,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1234,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,beforeDraw,ResultLeave,1,0,0,+0.0016,,取消,,Confirm 押,+0.1247,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+091,修正前,beforeDraw,ResultNew,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1239,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,beforeDraw,ResultNew,1,0,0,+0.0014,,取消,,Confirm 押,+0.1243,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+091,修正前,undrawn,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,undrawn,Leave,1,0,0,+0.0017,,取消,,Confirm 押,+0.0629,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawn,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0621,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,undrawn,NewValid,1,0,0,+0.0015,,取消,,Confirm 押,+0.0628,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+091,修正前,undrawn,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0620,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,undrawn,OverBroken,1,0,0,+0.0016,,取消,,Confirm 押,+0.0629,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawn,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,undrawn,OverTitle,1,0,0,+0.0018,,取消,,Confirm 押,+0.0632,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawn,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,undrawn,OverValid,1,0,0,+0.0017,,取消,,Confirm 押,+0.0630,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawn,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,undrawn,ResultLeave,1,0,0,+0.0020,,取消,,Confirm 押,+0.0633,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+091,修正前,undrawn,ResultNew,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,43,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,undrawn,ResultNew,1,0,0,+0.0017,,取消,,Confirm 押,+0.0629,43,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+091,修正前,undrawnSame,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0617,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,undrawnSame,Leave,1,0,0,+0.0007,,取消,,Confirm 押,+0.0630,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawnSame,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0619,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,undrawnSame,NewValid,1,0,0,+0.0008,,取消,,Confirm 押,+0.0638,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+091,修正前,undrawnSame,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0617,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,undrawnSame,OverBroken,1,0,0,+0.0007,,取消,,Confirm 押,+0.0632,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawnSame,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0617,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+091,修正後,undrawnSame,OverTitle,1,0,0,+0.0007,,取消,,Confirm 押,+0.0631,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawnSame,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+091,修正後,undrawnSame,OverValid,1,0,0,+0.0007,,取消,,Confirm 押,+0.0630,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+091,修正前,undrawnSame,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0619,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+091,修正後,undrawnSame,ResultLeave,1,0,0,+0.0007,,取消,,Confirm 押,+0.0635,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+091,修正前,undrawnSame,ResultNew,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0621,43,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+091,修正後,undrawnSame,ResultNew,1,0,0,+0.0007,,取消,,Confirm 押,+0.0634,43,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+091,修正前,undrawnEnter,Leave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正後,undrawnEnter,Leave,1,0,0,+0.0016,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正前,undrawnEnter,NewValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+091,修正後,undrawnEnter,NewValid,1,0,0,+0.0016,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+091,修正前,undrawnEnter,OverBroken,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正後,undrawnEnter,OverBroken,1,0,0,+0.0019,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正前,undrawnEnter,OverTitle,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正後,undrawnEnter,OverTitle,1,0,0,+0.0020,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正前,undrawnEnter,OverValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正後,undrawnEnter,OverValid,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正前,undrawnEnter,ResultLeave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正後,undrawnEnter,ResultLeave,1,0,0,+0.0017,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+091,修正前,undrawnEnter,ResultNew,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+091,修正後,undrawnEnter,ResultNew,1,0,0,+0.0015,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+092,修正前,focusUpAgain,Leave,1,1,―,描き直しなし,Up 発生+0.0709 Tick42 1→0 / Down 発生+0.1434 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2137,51,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正後,focusUpAgain,Leave,1,0,0,+0.0021,Up 発生+0.0684 Tick42 0→1 / Down 発生+0.1401 Tick47 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,focusUpAgain,NewValid,1,1,―,描き直しなし,Up 発生+0.0712 Tick45 1→0 / Down 発生+0.1417 Tick49 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2131,54,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正後,focusUpAgain,NewValid,1,0,0,+0.0024,Up 発生+0.0696 Tick45 0→1 / Down 発生+0.1399 Tick49 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+092,修正前,focusUpAgain,OverBroken,1,1,―,描き直しなし,Up 発生+0.0694 Tick42 1→0 / Down 発生+0.1383 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2119,51,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正後,focusUpAgain,OverBroken,1,0,0,+0.0029,Up 発生+0.0722 Tick43 0→1 / Down 発生+0.1435 Tick47 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,focusUpAgain,OverTitle,1,1,―,描き直しなし,Up 発生+0.0697 Tick42 1→0 / Down 発生+0.1404 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2088,51,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正後,focusUpAgain,OverTitle,1,0,0,+0.0023,Up 発生+0.0761 Tick43 0→1 / Down 発生+0.1544 Tick48 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,focusUpAgain,OverValid,1,1,―,描き直しなし,Up 発生+0.0734 Tick43 1→0 / Down 発生+0.1449 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2161,51,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正後,focusUpAgain,OverValid,1,0,0,+0.0024,Up 発生+0.0715 Tick43 0→1 / Down 発生+0.1439 Tick47 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,focusUpAgain,ResultLeave,1,1,―,描き直しなし,Up 発生+0.0719 Tick43 1→0 / Down 発生+0.1448 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2182,51,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正後,focusUpAgain,ResultLeave,1,0,0,+0.0029,Up 発生+0.0739 Tick43 0→1 / Down 発生+0.1470 Tick47 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,focusUpAgain,ResultNew,1,1,―,描き直しなし,Up 発生+0.0698 Tick42 1→0 / Down 発生+0.1397 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.2103,51,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正後,focusUpAgain,ResultNew,1,0,0,+0.0022,Up 発生+0.0718 Tick42 0→1 / Down 発生+0.1428 Tick47 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+092,修正前,stallDownAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0685 Tick51 1→0,取消,,Confirm 押,+0.1369,55,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,stallDownAgain,Leave,1,0,0,+0.0024,Down 発生+0.0718 Tick51 0→1 / Down 発生+0.2167 Tick60 0→1,承認,正規,Confirm 押,+0.2866,64,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,stallDownAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0704 Tick51 1→0,取消,,Confirm 押,+0.1408,55,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正後,stallDownAgain,NewValid,1,0,0,+0.0029,Down 発生+0.0733 Tick51 0→1 / Down 発生+0.2310 Tick61 0→1,承認,正規,Confirm 押,+0.3068,65,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,stallDownAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0679 Tick51 1→0,取消,,Confirm 押,+0.1387,55,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,stallDownAgain,OverBroken,1,0,0,+0.0019,Down 発生+0.0701 Tick51 0→1 / Down 発生+0.2145 Tick60 0→1,承認,正規,Confirm 押,+0.2846,64,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,stallDownAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0698 Tick51 1→0,取消,,Confirm 押,+0.1400,55,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,stallDownAgain,OverTitle,1,0,0,+0.0025,Down 発生+0.0695 Tick51 0→1 / Down 発生+0.2131 Tick59 0→1,承認,正規,Confirm 押,+0.2845,64,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正前,stallDownAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0696 Tick50 1→0,取消,,Confirm 押,+0.1421,55,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,stallDownAgain,OverValid,1,0,0,+0.0023,Down 発生+0.0692 Tick51 0→1 / Down 発生+0.2134 Tick59 0→1,承認,正規,Confirm 押,+0.2896,64,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,stallDownAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0701 Tick51 1→0,取消,,Confirm 押,+0.1416,55,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正後,stallDownAgain,ResultLeave,1,0,0,+0.0022,Down 発生+0.0692 Tick51 0→1 / Down 発生+0.2134 Tick59 0→1,承認,正規,Confirm 押,+0.2864,64,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,stallDownAgain,ResultNew,1,1,―,描き直しなし,Down 発生+0.0694 Tick50 1→0,取消,,Confirm 押,+0.1409,55,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正後,stallDownAgain,ResultNew,1,0,0,+0.0034,Down 発生+0.0717 Tick51 0→1 / Down 発生+0.2134 Tick59 0→1,承認,正規,Confirm 押,+0.2841,64,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,freshAfterEsc,Leave,1,1,―,描き直しなし,Down 発生+0.0686 Tick42 1→0,取消,,Confirm 押,+0.1385,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,freshAfterEsc,Leave,1,0,0,+0.0021,Down 発生+0.0694 Tick42 0→1,承認,正規,Confirm 押,+0.1411,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,freshAfterEsc,NewValid,1,1,―,描き直しなし,Down 発生+0.0696 Tick42 1→0,取消,,Confirm 押,+0.1429,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正後,freshAfterEsc,NewValid,1,0,0,+0.0026,Down 発生+0.0723 Tick43 0→1,承認,正規,Confirm 押,+0.1463,48,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,freshAfterEsc,OverBroken,1,1,―,描き直しなし,Down 発生+0.0689 Tick42 1→0,取消,,Confirm 押,+0.1387,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,freshAfterEsc,OverBroken,1,0,0,+0.0018,Down 発生+0.0684 Tick42 0→1,承認,正規,Confirm 押,+0.1394,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,freshAfterEsc,OverTitle,1,1,―,描き直しなし,Down 発生+0.0706 Tick42 1→0,取消,,Confirm 押,+0.1422,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,freshAfterEsc,OverTitle,1,0,0,+0.0025,Down 発生+0.0703 Tick42 0→1,承認,正規,Confirm 押,+0.1437,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正前,freshAfterEsc,OverValid,1,1,―,描き直しなし,Down 発生+0.0719 Tick42 1→0,取消,,Confirm 押,+0.1447,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,freshAfterEsc,OverValid,1,0,0,+0.0028,Down 発生+0.0708 Tick43 0→1,承認,正規,Confirm 押,+0.1420,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,freshAfterEsc,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0691 Tick42 1→0,取消,,Confirm 押,+0.1399,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正後,freshAfterEsc,ResultLeave,1,0,0,+0.0021,Down 発生+0.0685 Tick42 0→1,承認,正規,Confirm 押,+0.1402,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,freshAfterEsc,ResultNew,1,1,―,描き直しなし,Down 発生+0.0694 Tick42 1→0,取消,,Confirm 押,+0.1406,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正後,freshAfterEsc,ResultNew,1,0,0,+0.0021,Down 発生+0.0702 Tick43 0→1,承認,正規,Confirm 押,+0.1397,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,undrawnAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0693 Tick42 1→0,取消,,Confirm 押,+0.1396,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,undrawnAgain,Leave,1,0,0,+0.0036,Down 発生+0.0722 Tick42 0→1,承認,正規,Confirm 押,+0.1427,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,undrawnAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0681 Tick42 1→0,取消,,Confirm 押,+0.1365,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正後,undrawnAgain,NewValid,1,0,0,+0.0032,Down 発生+0.0712 Tick42 0→1,承認,正規,Confirm 押,+0.1414,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,undrawnAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0686 Tick42 1→0,取消,,Confirm 押,+0.1386,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,undrawnAgain,OverBroken,1,0,0,+0.0031,Down 発生+0.0702 Tick42 0→1,承認,正規,Confirm 押,+0.1432,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,undrawnAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0698 Tick42 1→0,取消,,Confirm 押,+0.1390,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,undrawnAgain,OverTitle,1,0,0,+0.0037,Down 発生+0.0732 Tick42 0→1,承認,正規,Confirm 押,+0.1451,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正前,undrawnAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0710 Tick43 1→0,取消,,Confirm 押,+0.1426,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,undrawnAgain,OverValid,1,0,0,+0.0030,Down 発生+0.0703 Tick42 0→1,承認,正規,Confirm 押,+0.1419,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,undrawnAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0680 Tick42 1→0,取消,,Confirm 押,+0.1366,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正後,undrawnAgain,ResultLeave,1,0,0,+0.0034,Down 発生+0.0703 Tick42 0→1,承認,正規,Confirm 押,+0.1397,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,undrawnAgain,ResultNew,1,1,―,描き直しなし,Down 発生+0.0704 Tick42 1→0,取消,,Confirm 押,+0.1414,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正後,undrawnAgain,ResultNew,1,0,0,+0.0033,Down 発生+0.0716 Tick42 0→1,承認,正規,Confirm 押,+0.1425,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,atDraw,Leave,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1410,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,atDraw,Leave,1,0,0,+0.0021,Down 発生+0.0021 Tick42 0→1,承認,正規,Confirm 押,+0.1425,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,atDraw,NewValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1441,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正後,atDraw,NewValid,1,0,0,+0.0027,Down 発生+0.0027 Tick43 0→1,承認,正規,Confirm 押,+0.1441,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,atDraw,OverBroken,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1395,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,atDraw,OverBroken,1,0,0,+0.0024,Down 発生+0.0025 Tick42 0→1,承認,正規,Confirm 押,+0.1468,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,atDraw,OverTitle,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1434,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,atDraw,OverTitle,1,0,0,+0.0026,Down 発生+0.0026 Tick42 0→1,承認,正規,Confirm 押,+0.1417,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正前,atDraw,OverValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1397,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,atDraw,OverValid,1,0,0,+0.0022,Down 発生+0.0023 Tick43 0→1,承認,正規,Confirm 押,+0.1432,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,atDraw,ResultLeave,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1411,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正後,atDraw,ResultLeave,1,0,0,+0.0022,Down 発生+0.0022 Tick42 0→1,承認,正規,Confirm 押,+0.1410,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,atDraw,ResultNew,1,1,―,描き直しなし,Down 発生-0.0000 Tick42 1→0,取消,,Confirm 押,+0.1376,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正後,atDraw,ResultNew,1,0,0,+0.0022,Down 発生+0.0022 Tick42 0→1,承認,正規,Confirm 押,+0.1411,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,justAfter,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1414,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,justAfter,Leave,1,0,0,+0.0028,Down 発生+0.0028 Tick43 0→1,承認,正規,Confirm 押,+0.1440,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,justAfter,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1441,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正後,justAfter,NewValid,1,0,0,+0.0031,Down 発生+0.0031 Tick43 0→1,承認,正規,Confirm 押,+0.1458,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,justAfter,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1469,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,justAfter,OverBroken,1,0,0,+0.0032,Down 発生+0.0033 Tick43 0→1,承認,正規,Confirm 押,+0.1480,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,justAfter,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick43 1→0,取消,,Confirm 押,+0.1444,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,justAfter,OverTitle,1,0,0,+0.0022,Down 発生+0.0023 Tick42 0→1,承認,正規,Confirm 押,+0.1407,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正前,justAfter,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1459,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,justAfter,OverValid,1,0,0,+0.0034,Down 発生+0.0035 Tick43 0→1,承認,正規,Confirm 押,+0.1442,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正前,justAfter,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1408,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正後,justAfter,ResultLeave,1,0,0,+0.0043,Down 発生+0.0043 Tick42 0→1,承認,正規,Confirm 押,+0.1400,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正前,justAfter,ResultNew,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1414,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正後,justAfter,ResultNew,1,0,0,+0.0027,Down 発生+0.0028 Tick43 0→1,承認,正規,Confirm 押,+0.1412,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正前,beforeDraw,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1382,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,beforeDraw,Leave,1,0,0,+0.0042,,取消,,Confirm 押,+0.1455,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,beforeDraw,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1407,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正後,beforeDraw,NewValid,1,0,0,+0.0036,,取消,,Confirm 押,+0.1476,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正前,beforeDraw,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1383,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,beforeDraw,OverBroken,1,0,0,+0.0029,,取消,,Confirm 押,+0.1410,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,beforeDraw,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1385,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,beforeDraw,OverTitle,1,0,0,+0.0028,,取消,,Confirm 押,+0.1416,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,beforeDraw,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1409,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正後,beforeDraw,OverValid,1,0,0,+0.0030,,取消,,Confirm 押,+0.1417,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,beforeDraw,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1378,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正後,beforeDraw,ResultLeave,1,0,0,+0.0038,,取消,,Confirm 押,+0.1442,47,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正前,beforeDraw,ResultNew,1,1,―,描き直しなし,Down 発生+0.0000 Tick42 1→0,取消,,Confirm 押,+0.1387,46,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正後,beforeDraw,ResultNew,1,0,0,+0.0031,,取消,,Confirm 押,+0.1413,47,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正前,undrawn,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0700,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正後,undrawn,Leave,1,0,0,+0.0038,,取消,,Confirm 押,+0.0737,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawn,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0715,42,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正後,undrawn,NewValid,1,0,0,+0.0044,,取消,,Confirm 押,+0.0733,42,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正前,undrawn,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0711,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正後,undrawn,OverBroken,1,0,0,+0.0035,,取消,,Confirm 押,+0.0716,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawn,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0717,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正後,undrawn,OverTitle,1,0,0,+0.0038,,取消,,Confirm 押,+0.0736,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawn,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0697,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正後,undrawn,OverValid,1,0,0,+0.0037,,取消,,Confirm 押,+0.0746,43,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawn,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0721,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正後,undrawn,ResultLeave,1,0,0,+0.0030,,取消,,Confirm 押,+0.0707,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正前,undrawn,ResultNew,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0723,43,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正後,undrawn,ResultNew,1,0,0,+0.0046,,取消,,Confirm 押,+0.0749,43,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正前,undrawnSame,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0700,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正後,undrawnSame,Leave,1,0,0,+0.0028,,取消,,Confirm 押,+0.0714,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawnSame,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0698,42,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正後,undrawnSame,NewValid,1,0,0,+0.0029,,取消,,Confirm 押,+0.0951,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+092,修正前,undrawnSame,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0687,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正後,undrawnSame,OverBroken,1,0,0,+0.0025,,取消,,Confirm 押,+0.0712,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawnSame,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0691,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+092,修正後,undrawnSame,OverTitle,1,0,0,+0.0026,,取消,,Confirm 押,+0.0719,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawnSame,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0697,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+092,修正後,undrawnSame,OverValid,1,0,0,+0.0021,,取消,,Confirm 押,+0.0701,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+092,修正前,undrawnSame,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0692,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+092,修正後,undrawnSame,ResultLeave,1,0,0,+0.0020,,取消,,Confirm 押,+0.0694,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+092,修正前,undrawnSame,ResultNew,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0692,42,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+092,修正後,undrawnSame,ResultNew,1,0,0,+0.0024,,取消,,Confirm 押,+0.0704,42,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+092,修正前,undrawnEnter,Leave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正後,undrawnEnter,Leave,1,0,0,+0.0040,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,undrawnEnter,NewValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+092,修正後,undrawnEnter,NewValid,1,0,0,+0.0030,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+092,修正前,undrawnEnter,OverBroken,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正後,undrawnEnter,OverBroken,1,0,0,+0.0039,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,undrawnEnter,OverTitle,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正後,undrawnEnter,OverTitle,1,0,0,+0.0039,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,undrawnEnter,OverValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正後,undrawnEnter,OverValid,1,0,0,+0.0031,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,undrawnEnter,ResultLeave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正後,undrawnEnter,ResultLeave,1,0,0,+0.0034,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+092,修正前,undrawnEnter,ResultNew,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+092,修正後,undrawnEnter,ResultNew,1,0,0,+0.0029,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+093,修正前,focusUpAgain,Leave,1,1,―,描き直しなし,Up 発生+0.0616 Tick41 1→0 / Down 発生+0.1235 Tick44 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1854,48,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正後,focusUpAgain,Leave,1,0,0,+0.0004,Up 発生+0.0618 Tick41 0→1 / Down 発生+0.1236 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,focusUpAgain,NewValid,1,1,―,描き直しなし,Up 発生+0.0620 Tick43 1→0 / Down 発生+0.1251 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1876,50,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正後,focusUpAgain,NewValid,1,0,0,+0.0008,Up 発生+0.0626 Tick43 0→1 / Down 発生+0.1247 Tick47 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+093,修正前,focusUpAgain,OverBroken,1,1,―,描き直しなし,Up 発生+0.0616 Tick41 1→0 / Down 発生+0.1236 Tick44 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1914,48,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正後,focusUpAgain,OverBroken,1,0,0,+0.0004,Up 発生+0.0616 Tick41 0→1 / Down 発生+0.1236 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,focusUpAgain,OverTitle,1,1,―,描き直しなし,Up 発生+0.0618 Tick41 1→0 / Down 発生+0.1240 Tick44 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1861,48,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正後,focusUpAgain,OverTitle,1,0,0,+0.0004,Up 発生+0.0618 Tick41 0→1 / Down 発生+0.1237 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,focusUpAgain,OverValid,1,1,―,描き直しなし,Up 発生+0.0618 Tick41 1→0 / Down 発生+0.1236 Tick44 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1855,48,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正後,focusUpAgain,OverValid,1,0,0,+0.0005,Up 発生+0.0620 Tick41 0→1 / Down 発生+0.1239 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,focusUpAgain,ResultLeave,1,1,―,描き直しなし,Up 発生+0.0617 Tick41 1→0 / Down 発生+0.1236 Tick44 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1853,48,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正後,focusUpAgain,ResultLeave,1,0,0,+0.0004,Up 発生+0.0617 Tick41 0→1 / Down 発生+0.1238 Tick44 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,focusUpAgain,ResultRestart,1,1,―,描き直しなし,Up 発生+0.0620 Tick41 1→0 / Down 発生+0.1240 Tick44 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1864,48,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正後,focusUpAgain,ResultRestart,1,0,0,+0.0005,Up 発生+0.0619 Tick41 0→1 / Down 発生+0.1241 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,stallDownAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0619 Tick49 1→0,取消,,Confirm 押,+0.1236,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,stallDownAgain,Leave,1,0,0,+0.0005,Down 発生+0.0621 Tick49 0→1 / Down 発生+0.1860 Tick56 0→1,承認,正規,Confirm 押,+0.2480,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,stallDownAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0619 Tick49 1→0,取消,,Confirm 押,+0.1238,53,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正後,stallDownAgain,NewValid,1,0,0,+0.0007,Down 発生+0.0622 Tick49 0→1 / Down 発生+0.1886 Tick57 0→1,承認,正規,Confirm 押,+0.2505,61,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正前,stallDownAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0620 Tick49 1→0,取消,,Confirm 押,+0.1237,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,stallDownAgain,OverBroken,1,0,0,+0.0006,Down 発生+0.0623 Tick49 0→1 / Down 発生+0.1856 Tick56 0→1,承認,正規,Confirm 押,+0.2479,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,stallDownAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0615 Tick49 1→0,取消,,Confirm 押,+0.1235,52,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,stallDownAgain,OverTitle,1,0,0,+0.0005,Down 発生+0.0620 Tick49 0→1 / Down 発生+0.1855 Tick56 0→1,承認,正規,Confirm 押,+0.2472,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正前,stallDownAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0617 Tick49 1→0,取消,,Confirm 押,+0.1236,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,stallDownAgain,OverValid,1,0,0,+0.0006,Down 発生+0.0619 Tick49 0→1 / Down 発生+0.1859 Tick56 0→1,承認,正規,Confirm 押,+0.2494,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,stallDownAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0614 Tick49 1→0,取消,,Confirm 押,+0.1234,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,stallDownAgain,ResultLeave,1,0,0,+0.0005,Down 発生+0.0621 Tick49 0→1 / Down 発生+0.1860 Tick56 0→1,承認,正規,Confirm 押,+0.2479,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,stallDownAgain,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0618 Tick49 1→0,取消,,Confirm 押,+0.1236,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,stallDownAgain,ResultRestart,1,0,0,+0.0005,Down 発生+0.0617 Tick49 0→1 / Down 発生+0.1867 Tick56 0→1,承認,正規,Confirm 押,+0.2490,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正前,freshAfterEsc,Leave,1,1,―,描き直しなし,Down 発生+0.0616 Tick41 1→0,取消,,Confirm 押,+0.1234,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,freshAfterEsc,Leave,1,0,0,+0.0005,Down 発生+0.0618 Tick41 0→1,承認,正規,Confirm 押,+0.1238,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,freshAfterEsc,NewValid,1,1,―,描き直しなし,Down 発生+0.0621 Tick41 1→0,取消,,Confirm 押,+0.1240,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正後,freshAfterEsc,NewValid,1,0,0,+0.0006,Down 発生+0.0620 Tick41 0→1,承認,正規,Confirm 押,+0.1236,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正前,freshAfterEsc,OverBroken,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→0,取消,,Confirm 押,+0.1238,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,freshAfterEsc,OverBroken,1,0,0,+0.0004,Down 発生+0.0618 Tick41 0→1,承認,正規,Confirm 押,+0.1236,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,freshAfterEsc,OverTitle,1,1,―,描き直しなし,Down 発生+0.0617 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,freshAfterEsc,OverTitle,1,0,0,+0.0004,Down 発生+0.0619 Tick41 0→1,承認,正規,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正前,freshAfterEsc,OverValid,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→0,取消,,Confirm 押,+0.1238,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,freshAfterEsc,OverValid,1,0,0,+0.0005,Down 発生+0.0620 Tick41 0→1,承認,正規,Confirm 押,+0.1237,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,freshAfterEsc,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→0,取消,,Confirm 押,+0.1238,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,freshAfterEsc,ResultLeave,1,0,0,+0.0006,Down 発生+0.0620 Tick41 0→1,承認,正規,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,freshAfterEsc,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0619 Tick41 1→0,取消,,Confirm 押,+0.1240,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,freshAfterEsc,ResultRestart,1,0,0,+0.0005,Down 発生+0.0619 Tick41 0→1,承認,正規,Confirm 押,+0.1239,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正前,undrawnAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→0,取消,,Confirm 押,+0.1237,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,undrawnAgain,Leave,1,0,0,+0.0017,Down 発生+0.0632 Tick41 0→1,承認,正規,Confirm 押,+0.1253,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,undrawnAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0620 Tick41 1→0,取消,,Confirm 押,+0.1240,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正後,undrawnAgain,NewValid,1,0,0,+0.0017,Down 発生+0.0632 Tick41 0→1,承認,正規,Confirm 押,+0.1252,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正前,undrawnAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,undrawnAgain,OverBroken,1,0,0,+0.0017,Down 発生+0.0632 Tick41 0→1,承認,正規,Confirm 押,+0.1254,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,undrawnAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0619 Tick41 1→0,取消,,Confirm 押,+0.1239,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,undrawnAgain,OverTitle,1,0,0,+0.0019,Down 発生+0.0633 Tick41 0→1,承認,正規,Confirm 押,+0.1252,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正前,undrawnAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0622 Tick41 1→0,取消,,Confirm 押,+0.1241,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,undrawnAgain,OverValid,1,0,0,+0.0020,Down 発生+0.0638 Tick41 0→1,承認,正規,Confirm 押,+0.1257,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,undrawnAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0618 Tick41 1→0,取消,,Confirm 押,+0.1237,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,undrawnAgain,ResultLeave,1,0,0,+0.0016,Down 発生+0.0631 Tick41 0→1,承認,正規,Confirm 押,+0.1252,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,undrawnAgain,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0619 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,undrawnAgain,ResultRestart,1,0,0,+0.0015,Down 発生+0.0629 Tick41 0→1,承認,正規,Confirm 押,+0.1248,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正前,atDraw,Leave,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,atDraw,Leave,1,0,0,+0.0005,Down 発生+0.0005 Tick41 0→1,承認,正規,Confirm 押,+0.1240,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,atDraw,NewValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1244,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正後,atDraw,NewValid,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1239,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正前,atDraw,OverBroken,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1239,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,atDraw,OverBroken,1,0,0,+0.0005,Down 発生+0.0005 Tick41 0→1,承認,正規,Confirm 押,+0.1239,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,atDraw,OverTitle,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,atDraw,OverTitle,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1238,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正前,atDraw,OverValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1239,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,atDraw,OverValid,1,0,0,+0.0004,Down 発生+0.0005 Tick41 0→1,承認,正規,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,atDraw,ResultLeave,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1239,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,atDraw,ResultLeave,1,0,0,+0.0004,Down 発生+0.0004 Tick41 0→1,承認,正規,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,atDraw,ResultRestart,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1237,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,atDraw,ResultRestart,1,0,0,+0.0005,Down 発生+0.0005 Tick41 0→1,承認,正規,Confirm 押,+0.1241,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正前,justAfter,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1235,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,justAfter,Leave,1,0,0,+0.0005,Down 発生+0.0005 Tick41 0→1,承認,正規,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,justAfter,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1237,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正後,justAfter,NewValid,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1241,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正前,justAfter,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,justAfter,OverBroken,1,0,0,+0.0006,Down 発生+0.0007 Tick41 0→1,承認,正規,Confirm 押,+0.1242,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,justAfter,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1237,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,justAfter,OverTitle,1,0,0,+0.0004,Down 発生+0.0004 Tick41 0→1,承認,正規,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正前,justAfter,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1241,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,justAfter,OverValid,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1245,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正前,justAfter,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1240,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,justAfter,ResultLeave,1,0,0,+0.0008,Down 発生+0.0009 Tick41 0→1,承認,正規,Confirm 押,+0.1243,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正前,justAfter,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,justAfter,ResultRestart,1,0,0,+0.0004,Down 発生+0.0004 Tick41 0→1,承認,正規,Confirm 押,+0.1240,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正前,beforeDraw,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1238,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,beforeDraw,Leave,1,0,0,+0.0017,,取消,,Confirm 押,+0.1249,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,beforeDraw,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1242,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正後,beforeDraw,NewValid,1,0,0,+0.0019,,取消,,Confirm 押,+0.1255,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正前,beforeDraw,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,beforeDraw,OverBroken,1,0,0,+0.0018,,取消,,Confirm 押,+0.1252,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,beforeDraw,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1235,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,beforeDraw,OverTitle,1,0,0,+0.0016,,取消,,Confirm 押,+0.1253,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,beforeDraw,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正後,beforeDraw,OverValid,1,0,0,+0.0019,,取消,,Confirm 押,+0.1253,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,beforeDraw,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,beforeDraw,ResultLeave,1,0,0,+0.0015,,取消,,Confirm 押,+0.1246,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正前,beforeDraw,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1236,44,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正後,beforeDraw,ResultRestart,1,0,0,+0.0018,,取消,,Confirm 押,+0.1251,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正前,undrawn,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0620,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正後,undrawn,Leave,1,0,0,+0.0016,,取消,,Confirm 押,+0.0630,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawn,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0619,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正後,undrawn,NewValid,1,0,0,+0.0017,,取消,,Confirm 押,+0.0634,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正前,undrawn,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0620,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正後,undrawn,OverBroken,1,0,0,+0.0019,,取消,,Confirm 押,+0.0635,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawn,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0619,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正後,undrawn,OverTitle,1,0,0,+0.0022,,取消,,Confirm 押,+0.0638,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawn,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0620,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正後,undrawn,OverValid,1,0,0,+0.0019,,取消,,Confirm 押,+0.0633,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawn,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0621,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正後,undrawn,ResultLeave,1,0,0,+0.0016,,取消,,Confirm 押,+0.0628,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正前,undrawn,ResultRestart,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0622,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正後,undrawn,ResultRestart,1,0,0,+0.0016,,取消,,Confirm 押,+0.0629,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正前,undrawnSame,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0617,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正後,undrawnSame,Leave,1,0,0,+0.0011,,取消,,Confirm 押,+0.0643,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawnSame,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Play,"W0,D0,原文一致","未保存なし,進行あり",Play
+093,修正後,undrawnSame,NewValid,1,0,0,+0.0008,,取消,,Confirm 押,+0.0634,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+093,修正前,undrawnSame,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0620,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正後,undrawnSame,OverBroken,1,0,0,+0.0008,,取消,,Confirm 押,+0.0642,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawnSame,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+093,修正後,undrawnSame,OverTitle,1,0,0,+0.0007,,取消,,Confirm 押,+0.0637,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawnSame,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0617,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+093,修正後,undrawnSame,OverValid,1,0,0,+0.0007,,取消,,Confirm 押,+0.0634,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+093,修正前,undrawnSame,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+093,修正後,undrawnSame,ResultLeave,1,0,0,+0.0007,,取消,,Confirm 押,+0.0634,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正前,undrawnSame,ResultRestart,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0618,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Play,"W0,D0,原文一致","未保存なし,進行を捨てた",Play
+093,修正後,undrawnSame,ResultRestart,1,0,0,+0.0007,,取消,,Confirm 押,+0.0632,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+093,修正前,undrawnEnter,Leave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正後,undrawnEnter,Leave,1,0,0,+0.0016,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,undrawnEnter,NewValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+093,修正後,undrawnEnter,NewValid,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+093,修正前,undrawnEnter,OverBroken,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正後,undrawnEnter,OverBroken,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,undrawnEnter,OverTitle,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正後,undrawnEnter,OverTitle,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,undrawnEnter,OverValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正後,undrawnEnter,OverValid,1,0,0,+0.0020,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,undrawnEnter,ResultLeave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正後,undrawnEnter,ResultLeave,1,0,0,+0.0016,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正前,undrawnEnter,ResultRestart,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+093,修正後,undrawnEnter,ResultRestart,1,0,0,+0.0019,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,focusUpAgain,Leave,1,1,―,描き直しなし,Up 発生+0.0626 Tick41 1→0 / Down 発生+0.1279 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1913,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正後,focusUpAgain,Leave,1,0,0,+0.0007,Up 発生+0.0629 Tick41 0→1 / Down 発生+0.1271 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,focusUpAgain,NewValid,1,1,―,描き直しなし,Up 発生+0.0625 Tick43 1→0 / Down 発生+0.1278 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1922,51,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正後,focusUpAgain,NewValid,1,0,0,+0.0006,Up 発生+0.0625 Tick44 0→1 / Down 発生+0.1282 Tick48 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+094,修正前,focusUpAgain,OverBroken,1,1,―,描き直しなし,Up 発生+0.0627 Tick41 1→0 / Down 発生+0.1252 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1882,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正後,focusUpAgain,OverBroken,1,0,0,+0.0008,Up 発生+0.0632 Tick41 0→1 / Down 発生+0.1258 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,focusUpAgain,OverTitle,1,1,―,描き直しなし,Up 発生+0.0655 Tick41 1→0 / Down 発生+0.1292 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1917,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正後,focusUpAgain,OverTitle,1,0,0,+0.0006,Up 発生+0.0624 Tick41 0→1 / Down 発生+0.1249 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,focusUpAgain,OverValid,1,1,―,描き直しなし,Up 発生+0.0625 Tick41 1→0 / Down 発生+0.1254 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1882,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正後,focusUpAgain,OverValid,1,0,0,+0.0009,Up 発生+0.0632 Tick41 0→1 / Down 発生+0.1261 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,focusUpAgain,ResultLeave,1,1,―,描き直しなし,Up 発生+0.0627 Tick41 1→0 / Down 発生+0.1279 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1904,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正後,focusUpAgain,ResultLeave,1,0,0,+0.0009,Up 発生+0.0633 Tick41 0→1 / Down 発生+0.1329 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,focusUpAgain,ResultRestart,1,1,―,描き直しなし,Up 発生+0.0629 Tick42 1→0 / Down 発生+0.1262 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1890,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正後,focusUpAgain,ResultRestart,1,0,0,+0.0008,Up 発生+0.0631 Tick41 0→1 / Down 発生+0.1258 Tick45 1→0,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,stallDownAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0625 Tick49 1→0,取消,,Confirm 押,+0.1250,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,stallDownAgain,Leave,1,0,0,+0.0007,Down 発生+0.0625 Tick49 0→1 / Down 発生+0.1895 Tick57 0→1,承認,正規,Confirm 押,+0.2523,61,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,stallDownAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0625 Tick49 1→0,取消,,Confirm 押,+0.1254,53,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正後,stallDownAgain,NewValid,1,0,0,+0.0011,Down 発生+0.0633 Tick49 0→1 / Down 発生+0.1915 Tick57 0→1,承認,正規,Confirm 押,+0.2551,61,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正前,stallDownAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0626 Tick49 1→0,取消,,Confirm 押,+0.1250,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,stallDownAgain,OverBroken,1,0,0,+0.0007,Down 発生+0.0651 Tick49 0→1 / Down 発生+0.2162 Tick58 0→1,承認,正規,Confirm 押,+0.2830,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,stallDownAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0623 Tick49 1→0,取消,,Confirm 押,+0.1250,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,stallDownAgain,OverTitle,1,0,0,+0.0006,Down 発生+0.0627 Tick49 0→1 / Down 発生+0.1886 Tick57 0→1,承認,正規,Confirm 押,+0.2511,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正前,stallDownAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0623 Tick49 1→0,取消,,Confirm 押,+0.1250,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,stallDownAgain,OverValid,1,0,0,+0.0007,Down 発生+0.0664 Tick49 0→1 / Down 発生+0.2118 Tick58 0→1,承認,正規,Confirm 押,+0.2743,62,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,stallDownAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0627 Tick49 1→0,取消,,Confirm 押,+0.1255,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,stallDownAgain,ResultLeave,1,0,0,+0.0008,Down 発生+0.0628 Tick49 0→1 / Down 発生+0.1892 Tick57 0→1,承認,正規,Confirm 押,+0.2524,60,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,stallDownAgain,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0649 Tick49 1→0,取消,,Confirm 押,+0.1278,53,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,stallDownAgain,ResultRestart,1,0,0,+0.0007,Down 発生+0.0628 Tick49 0→1 / Down 発生+0.1890 Tick57 0→1,承認,正規,Confirm 押,+0.2516,61,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正前,freshAfterEsc,Leave,1,1,―,描き直しなし,Down 発生+0.0623 Tick41 1→0,取消,,Confirm 押,+0.1249,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,freshAfterEsc,Leave,1,0,0,+0.0006,Down 発生+0.0626 Tick41 0→1,承認,正規,Confirm 押,+0.1256,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,freshAfterEsc,NewValid,1,1,―,描き直しなし,Down 発生+0.0622 Tick41 1→0,取消,,Confirm 押,+0.1259,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正後,freshAfterEsc,NewValid,1,0,0,+0.0008,Down 発生+0.0672 Tick41 0→1,承認,正規,Confirm 押,+0.1303,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正前,freshAfterEsc,OverBroken,1,1,―,描き直しなし,Down 発生+0.0656 Tick41 1→0,取消,,Confirm 押,+0.1283,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,freshAfterEsc,OverBroken,1,0,0,+0.0006,Down 発生+0.0624 Tick41 0→1,承認,正規,Confirm 押,+0.1249,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,freshAfterEsc,OverTitle,1,1,―,描き直しなし,Down 発生+0.0623 Tick41 1→0,取消,,Confirm 押,+0.1250,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,freshAfterEsc,OverTitle,1,0,0,+0.0007,Down 発生+0.0673 Tick41 0→1,承認,正規,Confirm 押,+0.1347,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正前,freshAfterEsc,OverValid,1,1,―,描き直しなし,Down 発生+0.0624 Tick41 1→0,取消,,Confirm 押,+0.1248,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,freshAfterEsc,OverValid,1,0,0,+0.0007,Down 発生+0.0626 Tick41 0→1,承認,正規,Confirm 押,+0.1253,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,freshAfterEsc,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0630 Tick41 1→0,取消,,Confirm 押,+0.1258,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,freshAfterEsc,ResultLeave,1,0,0,+0.0009,Down 発生+0.0634 Tick41 0→1,承認,正規,Confirm 押,+0.1301,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,freshAfterEsc,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0623 Tick41 1→0,取消,,Confirm 押,+0.1252,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,freshAfterEsc,ResultRestart,1,0,0,+0.0006,Down 発生+0.0632 Tick42 0→1,承認,正規,Confirm 押,+0.1267,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正前,undrawnAgain,Leave,1,1,―,描き直しなし,Down 発生+0.0627 Tick41 1→0,取消,,Confirm 押,+0.1251,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,undrawnAgain,Leave,1,0,0,+0.0020,Down 発生+0.0645 Tick41 0→1,承認,正規,Confirm 押,+0.1275,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,undrawnAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0625 Tick41 1→0,取消,,Confirm 押,+0.1254,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正後,undrawnAgain,NewValid,1,0,0,+0.0017,Down 発生+0.0640 Tick41 0→1,承認,正規,Confirm 押,+0.1269,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正前,undrawnAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0628 Tick41 1→0,取消,,Confirm 押,+0.1253,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,undrawnAgain,OverBroken,1,0,0,+0.0018,Down 発生+0.0638 Tick41 0→1,承認,正規,Confirm 押,+0.1263,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,undrawnAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0625 Tick41 1→0,取消,,Confirm 押,+0.1251,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,undrawnAgain,OverTitle,1,0,0,+0.0023,Down 発生+0.0647 Tick41 0→1,承認,正規,Confirm 押,+0.1274,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正前,undrawnAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0654 Tick41 1→0,取消,,Confirm 押,+0.1283,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,undrawnAgain,OverValid,1,0,0,+0.0020,Down 発生+0.0641 Tick42 0→1,承認,正規,Confirm 押,+0.1269,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,undrawnAgain,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0627 Tick41 1→0,取消,,Confirm 押,+0.1251,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,undrawnAgain,ResultLeave,1,0,0,+0.0020,Down 発生+0.0643 Tick41 0→1,承認,正規,Confirm 押,+0.1274,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,undrawnAgain,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0627 Tick41 1→0,取消,,Confirm 押,+0.1257,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,undrawnAgain,ResultRestart,1,0,0,+0.0027,Down 発生+0.0686 Tick42 0→1,承認,正規,Confirm 押,+0.1337,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正前,atDraw,Leave,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1252,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,atDraw,Leave,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1252,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,atDraw,NewValid,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1249,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正後,atDraw,NewValid,1,0,0,+0.0009,Down 発生+0.0010 Tick41 0→1,承認,正規,Confirm 押,+0.1323,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正前,atDraw,OverBroken,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1249,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,atDraw,OverBroken,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1255,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,atDraw,OverTitle,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1250,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,atDraw,OverTitle,1,0,0,+0.0009,Down 発生+0.0009 Tick41 0→1,承認,正規,Confirm 押,+0.1362,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正前,atDraw,OverValid,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1254,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,atDraw,OverValid,1,0,0,+0.0007,Down 発生+0.0007 Tick41 0→1,承認,正規,Confirm 押,+0.1276,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,atDraw,ResultLeave,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1288,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,atDraw,ResultLeave,1,0,0,+0.0008,Down 発生+0.0008 Tick41 0→1,承認,正規,Confirm 押,+0.1284,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,atDraw,ResultRestart,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1377,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,atDraw,ResultRestart,1,0,0,+0.0008,Down 発生+0.0008 Tick42 0→1,承認,正規,Confirm 押,+0.1263,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正前,justAfter,Leave,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1253,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,justAfter,Leave,1,0,0,+0.0008,Down 発生+0.0008 Tick41 0→1,承認,正規,Confirm 押,+0.1330,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,justAfter,NewValid,1,1,―,描き直しなし,Down 発生-0.0001 Tick41 1→0,取消,,Confirm 押,+0.1248,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正後,justAfter,NewValid,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1258,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正前,justAfter,OverBroken,1,1,―,描き直しなし,Down 発生-0.0001 Tick41 1→0,取消,,Confirm 押,+0.1248,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,justAfter,OverBroken,1,0,0,+0.0008,Down 発生+0.0008 Tick41 0→1,承認,正規,Confirm 押,+0.1267,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,justAfter,OverTitle,1,1,―,描き直しなし,Down 発生-0.0005 Tick41 1→0,取消,,Confirm 押,+0.1255,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,justAfter,OverTitle,1,0,0,+0.0008,Down 発生+0.0009 Tick41 0→1,承認,正規,Confirm 押,+0.1268,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正前,justAfter,OverValid,1,1,―,描き直しなし,Down 発生-0.0002 Tick41 1→0,取消,,Confirm 押,+0.1296,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,justAfter,OverValid,1,0,0,+0.0007,Down 発生+0.0008 Tick41 0→1,承認,正規,Confirm 押,+0.1259,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正前,justAfter,ResultLeave,1,1,―,描き直しなし,Down 発生-0.0002 Tick42 1→0,取消,,Confirm 押,+0.1265,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,justAfter,ResultLeave,1,0,0,+0.0008,Down 発生+0.0008 Tick41 0→1,承認,正規,Confirm 押,+0.1294,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正前,justAfter,ResultRestart,1,1,―,描き直しなし,Down 発生-0.0001 Tick42 1→0,取消,,Confirm 押,+0.1280,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,justAfter,ResultRestart,1,0,0,+0.0018,Down 発生+0.0018 Tick44 0→1,承認,正規,Confirm 押,+0.1560,49,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正前,beforeDraw,Leave,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1250,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,beforeDraw,Leave,1,0,0,+0.0020,,取消,,Confirm 押,+0.1302,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,beforeDraw,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1245,44,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正後,beforeDraw,NewValid,1,0,0,+0.0019,,取消,,Confirm 押,+0.1269,45,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正前,beforeDraw,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1252,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,beforeDraw,OverBroken,1,0,0,+0.0049,,取消,,Confirm 押,+0.1299,46,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,beforeDraw,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1247,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,beforeDraw,OverTitle,1,0,0,+0.0018,,取消,,Confirm 押,+0.1297,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,beforeDraw,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1275,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正後,beforeDraw,OverValid,1,0,0,+0.0018,,取消,,Confirm 押,+0.1348,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,beforeDraw,ResultLeave,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1276,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,beforeDraw,ResultLeave,1,0,0,+0.0019,,取消,,Confirm 押,+0.1274,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正前,beforeDraw,ResultRestart,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1256,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正後,beforeDraw,ResultRestart,1,0,0,+0.0016,,取消,,Confirm 押,+0.1336,45,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正前,undrawn,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0625,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正後,undrawn,Leave,1,0,0,+0.0022,,取消,,Confirm 押,+0.0661,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawn,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0629,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正後,undrawn,NewValid,1,0,0,+0.0018,,取消,,Confirm 押,+0.0637,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正前,undrawn,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0625,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正後,undrawn,OverBroken,1,0,0,+0.0019,,取消,,Confirm 押,+0.0639,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawn,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0626,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正後,undrawn,OverTitle,1,0,0,+0.0019,,取消,,Confirm 押,+0.0640,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawn,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0627,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正後,undrawn,OverValid,1,0,0,+0.0021,,取消,,Confirm 押,+0.0644,42,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawn,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0627,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正後,undrawn,ResultLeave,1,0,0,+0.0024,,取消,,Confirm 押,+0.0647,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正前,undrawn,ResultRestart,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0661,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正後,undrawn,ResultRestart,1,0,0,+0.0027,,取消,,Confirm 押,+0.0652,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正前,undrawnSame,Leave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0626,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正後,undrawnSame,Leave,1,0,0,+0.0012,,取消,,Confirm 押,+0.0653,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawnSame,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0658,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行あり",Run
+094,修正後,undrawnSame,NewValid,1,0,0,+0.0011,,取消,,Confirm 押,+0.0655,41,Confirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+094,修正前,undrawnSame,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0623,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正後,undrawnSame,OverBroken,1,0,0,+0.0011,,取消,,Confirm 押,+0.0650,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawnSame,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0630,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+094,修正後,undrawnSame,OverTitle,1,0,0,+0.0009,,取消,,Confirm 押,+0.0640,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawnSame,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0626,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+094,修正後,undrawnSame,OverValid,1,0,0,+0.0014,,取消,,Confirm 押,+0.0649,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+094,修正前,undrawnSame,ResultLeave,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0630,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+094,修正後,undrawnSame,ResultLeave,1,0,0,+0.0012,,取消,,Confirm 押,+0.0644,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正前,undrawnSame,ResultRestart,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0634,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Edit,"W0,D0,原文一致","未保存なし,進行を捨てた",Run
+094,修正後,undrawnSame,ResultRestart,1,0,0,+0.0010,,取消,,Confirm 押,+0.0667,41,Confirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+094,修正前,undrawnEnter,Leave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正後,undrawnEnter,Leave,1,0,0,+0.0019,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,undrawnEnter,NewValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+094,修正後,undrawnEnter,NewValid,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存なし,進行あり",,,,Confirm
+094,修正前,undrawnEnter,OverBroken,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正後,undrawnEnter,OverBroken,1,0,0,+0.0021,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,undrawnEnter,OverTitle,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正後,undrawnEnter,OverTitle,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,undrawnEnter,OverValid,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正後,undrawnEnter,OverValid,1,0,0,+0.0020,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,undrawnEnter,ResultLeave,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正後,undrawnEnter,ResultLeave,1,0,0,+0.0018,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正前,undrawnEnter,ResultRestart,1,1,―,描き直しなし,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+094,修正後,undrawnEnter,ResultRestart,1,0,0,+0.0019,,確認のまま,,,,,Confirm,"W0,D0,原文一致","未保存あり,進行あり",,,,Confirm
+095,修正前,focusUpAgain,Discard,1,1,―,描き直しなし,Up 発生+0.0623 Tick41 1→0 / Down 発生+0.1249 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1879,48,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正後,focusUpAgain,Discard,1,0,0,+0.0006,Up 発生+0.0648 Tick41 0→1 / Down 発生+0.1283 Tick45 1→0,確認のまま,,,,,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,DiscardConfirm
+095,修正前,focusUpAgain,NewFromResult,1,1,―,描き直しなし,Up 発生+0.0629 Tick41 1→0 / Down 発生+0.1276 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1917,49,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正後,focusUpAgain,NewFromResult,1,0,0,+0.0008,Up 発生+0.0634 Tick41 0→1 / Down 発生+0.1260 Tick45 1→0,確認のまま,,,,,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",,,,NewGameConfirm
+095,修正前,focusUpAgain,NewValid,1,1,―,描き直しなし,Up 発生+0.0639 Tick43 1→0 / Down 発生+0.1269 Tick47 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1897,51,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正後,focusUpAgain,NewValid,1,0,0,+0.0007,Up 発生+0.0626 Tick43 0→1 / Down 発生+0.1253 Tick47 1→0,確認のまま,,,,,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",,,,NewGameConfirm
+095,修正前,focusUpAgain,OverBroken,1,1,―,描き直しなし,Up 発生+0.0629 Tick42 1→0 / Down 発生+0.1291 Tick46 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1920,49,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正後,focusUpAgain,OverBroken,1,0,0,+0.0005,Up 発生+0.0625 Tick41 0→1 / Down 発生+0.1250 Tick45 1→0,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正前,focusUpAgain,OverTitle,1,1,―,描き直しなし,Up 発生+0.0627 Tick41 1→0 / Down 発生+0.1263 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1971,49,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正後,focusUpAgain,OverTitle,1,0,0,+0.0006,Up 発生+0.0625 Tick41 0→1 / Down 発生+0.1247 Tick45 1→0,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正前,focusUpAgain,OverValid,1,1,―,描き直しなし,Up 発生+0.0658 Tick41 1→0 / Down 発生+0.1308 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1949,49,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正後,focusUpAgain,OverValid,1,0,0,+0.0006,Up 発生+0.0627 Tick41 0→1 / Down 発生+0.1251 Tick45 1→0,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正前,focusUpAgain,ResultDiscard,1,1,―,描き直しなし,Up 発生+0.0623 Tick41 1→0 / Down 発生+0.1253 Tick45 0→1,承認,失焦前の「はい」が残っていた,Confirm 押,+0.1883,48,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正後,focusUpAgain,ResultDiscard,1,0,0,+0.0007,Up 発生+0.0625 Tick41 0→1 / Down 発生+0.1251 Tick45 1→0,確認のまま,,,,,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,DiscardConfirm
+095,修正前,stallDownAgain,Discard,1,1,―,描き直しなし,Down 発生+0.0625 Tick49 1→0,取消,,Confirm 押,+0.1250,53,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Flight
+095,修正後,stallDownAgain,Discard,1,0,0,+0.0007,Down 発生+0.0627 Tick49 0→1 / Down 発生+0.1877 Tick56 0→1,承認,正規,Confirm 押,+0.2524,60,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,stallDownAgain,NewFromResult,1,1,―,描き直しなし,Down 発生+0.0627 Tick49 1→0,取消,,Confirm 押,+0.1269,53,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正後,stallDownAgain,NewFromResult,1,0,0,+0.0006,Down 発生+0.0655 Tick49 0→1 / Down 発生+0.1910 Tick57 0→1,承認,正規,Confirm 押,+0.2576,61,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,stallDownAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0628 Tick49 1→0,取消,,Confirm 押,+0.1250,53,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",HowTo
+095,修正後,stallDownAgain,NewValid,1,0,0,+0.0005,Down 発生+0.0623 Tick49 0→1 / Down 発生+0.1900 Tick57 0→1,承認,正規,Confirm 押,+0.2524,60,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,stallDownAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0623 Tick49 1→0,取消,,Confirm 押,+0.1247,53,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",OverwriteConfirm
+095,修正後,stallDownAgain,OverBroken,1,0,0,+0.0007,Down 発生+0.0627 Tick49 0→1 / Down 発生+0.1876 Tick57 0→1,承認,正規,Confirm 押,+0.2501,60,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,stallDownAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0645 Tick49 1→0,取消,,Confirm 押,+0.1277,53,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",DiscardConfirm
+095,修正後,stallDownAgain,OverTitle,1,0,0,+0.0005,Down 発生+0.0622 Tick49 0→1 / Down 発生+0.1881 Tick57 0→1,承認,正規,Confirm 押,+0.2511,60,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正前,stallDownAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0624 Tick48 1→0,取消,,Confirm 押,+0.1264,52,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",OverwriteConfirm
+095,修正後,stallDownAgain,OverValid,1,0,0,+0.0006,Down 発生+0.0666 Tick49 0→1 / Down 発生+0.2009 Tick57 0→1,承認,正規,Confirm 押,+0.2635,61,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,stallDownAgain,ResultDiscard,1,1,―,描き直しなし,Down 発生+0.0630 Tick49 1→0,取消,,Confirm 押,+0.1264,53,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正後,stallDownAgain,ResultDiscard,1,0,0,+0.0006,Down 発生+0.0626 Tick49 0→1 / Down 発生+0.1876 Tick57 0→1,承認,正規,Confirm 押,+0.2502,60,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,freshAfterEsc,Discard,1,1,―,描き直しなし,Down 発生+0.0627 Tick41 1→0,取消,,Confirm 押,+0.1254,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,freshAfterEsc,Discard,1,0,0,+0.0005,Down 発生+0.0624 Tick41 0→1,承認,正規,Confirm 押,+0.1248,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,freshAfterEsc,NewFromResult,1,1,―,描き直しなし,Down 発生+0.0629 Tick41 1→0,取消,,Confirm 押,+0.1260,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正後,freshAfterEsc,NewFromResult,1,0,0,+0.0006,Down 発生+0.0657 Tick41 0→1,承認,正規,Confirm 押,+0.1285,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,freshAfterEsc,NewValid,1,1,―,描き直しなし,Down 発生+0.0625 Tick41 1→0,取消,,Confirm 押,+0.1255,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正後,freshAfterEsc,NewValid,1,0,0,+0.0006,Down 発生+0.0628 Tick41 0→1,承認,正規,Confirm 押,+0.1253,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,freshAfterEsc,OverBroken,1,1,―,描き直しなし,Down 発生+0.0620 Tick41 1→0,取消,,Confirm 押,+0.1243,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,freshAfterEsc,OverBroken,1,0,0,+0.0005,Down 発生+0.0623 Tick41 0→1,承認,正規,Confirm 押,+0.1278,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,freshAfterEsc,OverTitle,1,1,―,描き直しなし,Down 発生+0.0635 Tick41 1→0,取消,,Confirm 押,+0.1268,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,freshAfterEsc,OverTitle,1,0,0,+0.0007,Down 発生+0.0655 Tick41 0→1,承認,正規,Confirm 押,+0.1280,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正前,freshAfterEsc,OverValid,1,1,―,描き直しなし,Down 発生+0.0622 Tick41 1→0,取消,,Confirm 押,+0.1250,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,freshAfterEsc,OverValid,1,0,0,+0.0006,Down 発生+0.0621 Tick41 0→1,承認,正規,Confirm 押,+0.1247,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,freshAfterEsc,ResultDiscard,1,1,―,描き直しなし,Down 発生+0.0627 Tick42 1→0,取消,,Confirm 押,+0.1286,46,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正後,freshAfterEsc,ResultDiscard,1,0,0,+0.0006,Down 発生+0.0627 Tick41 0→1,承認,正規,Confirm 押,+0.1251,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,undrawnAgain,Discard,1,1,―,描き直しなし,Down 発生+0.0627 Tick41 1→0,取消,,Confirm 押,+0.1252,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,undrawnAgain,Discard,1,0,0,+0.0017,Down 発生+0.0637 Tick41 0→1,承認,正規,Confirm 押,+0.1260,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,undrawnAgain,NewFromResult,1,1,―,描き直しなし,Down 発生+0.0631 Tick41 1→0,取消,,Confirm 押,+0.1259,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正後,undrawnAgain,NewFromResult,1,0,0,+0.0021,Down 発生+0.0645 Tick41 0→1,承認,正規,Confirm 押,+0.1280,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,undrawnAgain,NewValid,1,1,―,描き直しなし,Down 発生+0.0625 Tick41 1→0,取消,,Confirm 押,+0.1286,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正後,undrawnAgain,NewValid,1,0,0,+0.0019,Down 発生+0.0638 Tick41 0→1,承認,正規,Confirm 押,+0.1266,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,undrawnAgain,OverBroken,1,1,―,描き直しなし,Down 発生+0.0649 Tick41 1→0,取消,,Confirm 押,+0.1310,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,undrawnAgain,OverBroken,1,0,0,+0.0017,Down 発生+0.0636 Tick41 0→1,承認,正規,Confirm 押,+0.1259,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,undrawnAgain,OverTitle,1,1,―,描き直しなし,Down 発生+0.0627 Tick41 1→0,取消,,Confirm 押,+0.1252,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,undrawnAgain,OverTitle,1,0,0,+0.0018,Down 発生+0.0635 Tick41 0→1,承認,正規,Confirm 押,+0.1259,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正前,undrawnAgain,OverValid,1,1,―,描き直しなし,Down 発生+0.0629 Tick41 1→0,取消,,Confirm 押,+0.1256,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,undrawnAgain,OverValid,1,0,0,+0.0021,Down 発生+0.0641 Tick41 0→1,承認,正規,Confirm 押,+0.1332,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,undrawnAgain,ResultDiscard,1,1,―,描き直しなし,Down 発生+0.0634 Tick41 1→0,取消,,Confirm 押,+0.1263,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正後,undrawnAgain,ResultDiscard,1,0,0,+0.0017,Down 発生+0.0636 Tick41 0→1,承認,正規,Confirm 押,+0.1264,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,atDraw,Discard,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1244,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,atDraw,Discard,1,0,0,+0.0005,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1280,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,atDraw,NewFromResult,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1272,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正後,atDraw,NewFromResult,1,0,0,+0.0005,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1250,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,atDraw,NewValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1259,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正後,atDraw,NewValid,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1254,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,atDraw,OverBroken,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1252,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,atDraw,OverBroken,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1251,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,atDraw,OverTitle,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1250,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,atDraw,OverTitle,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1252,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正前,atDraw,OverValid,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1259,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,atDraw,OverValid,1,0,0,+0.0005,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1251,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,atDraw,ResultDiscard,1,1,―,描き直しなし,Down 発生-0.0000 Tick41 1→0,取消,,Confirm 押,+0.1294,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正後,atDraw,ResultDiscard,1,0,0,+0.0007,Down 発生+0.0008 Tick41 0→1,承認,正規,Confirm 押,+0.1262,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,justAfter,Discard,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1248,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,justAfter,Discard,1,0,0,+0.0005,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1246,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,justAfter,NewFromResult,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1261,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正後,justAfter,NewFromResult,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1256,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,justAfter,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1253,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正後,justAfter,NewValid,1,0,0,+0.0006,Down 発生+0.0007 Tick41 0→1,承認,正規,Confirm 押,+0.1270,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正前,justAfter,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1279,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,justAfter,OverBroken,1,0,0,+0.0006,Down 発生+0.0006 Tick42 0→1,承認,正規,Confirm 押,+0.1254,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,justAfter,OverTitle,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1412,46,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,justAfter,OverTitle,1,0,0,+0.0006,Down 発生+0.0007 Tick42 0→1,承認,正規,Confirm 押,+0.1385,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正前,justAfter,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1251,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,justAfter,OverValid,1,0,0,+0.0006,Down 発生+0.0006 Tick41 0→1,承認,正規,Confirm 押,+0.1278,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正前,justAfter,ResultDiscard,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1305,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正後,justAfter,ResultDiscard,1,0,0,+0.0006,Down 発生+0.0007 Tick41 0→1,承認,正規,Confirm 押,+0.1252,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正前,beforeDraw,Discard,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1303,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,beforeDraw,Discard,1,0,0,+0.0015,,取消,,Confirm 押,+0.1262,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,beforeDraw,NewFromResult,1,1,―,描き直しなし,Down 発生+0.0001 Tick41 1→0,取消,,Confirm 押,+0.1288,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正後,beforeDraw,NewFromResult,1,0,0,+0.0017,,取消,,Confirm 押,+0.1312,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正前,beforeDraw,NewValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1255,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正後,beforeDraw,NewValid,1,0,0,+0.0020,,取消,,Confirm 押,+0.1268,45,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正前,beforeDraw,OverBroken,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1336,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,beforeDraw,OverBroken,1,0,0,+0.0017,,取消,,Confirm 押,+0.1257,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,beforeDraw,OverTitle,1,1,―,描き直しなし,Down 発生+0.0001 Tick41 1→0,取消,,Confirm 押,+0.1295,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,beforeDraw,OverTitle,1,0,0,+0.0017,,取消,,Confirm 押,+0.1260,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,beforeDraw,OverValid,1,1,―,描き直しなし,Down 発生+0.0000 Tick41 1→0,取消,,Confirm 押,+0.1312,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正後,beforeDraw,OverValid,1,0,0,+0.0019,,取消,,Confirm 押,+0.1265,45,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,beforeDraw,ResultDiscard,1,1,―,描き直しなし,Down 発生+0.0001 Tick41 1→0,取消,,Confirm 押,+0.1279,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正後,beforeDraw,ResultDiscard,1,0,0,+0.0016,,取消,,Confirm 押,+0.1256,45,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正前,undrawn,Discard,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0627,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正後,undrawn,Discard,1,0,0,+0.0018,,取消,,Confirm 押,+0.0637,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawn,NewFromResult,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0653,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正後,undrawn,NewFromResult,1,0,0,+0.0017,,取消,,Confirm 押,+0.0643,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正前,undrawn,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0626,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正後,undrawn,NewValid,1,0,0,+0.0017,,取消,,Confirm 押,+0.0634,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正前,undrawn,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0631,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正後,undrawn,OverBroken,1,0,0,+0.0018,,取消,,Confirm 押,+0.0638,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawn,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0628,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正後,undrawn,OverTitle,1,0,0,+0.0020,,取消,,Confirm 押,+0.0642,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawn,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0623,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正後,undrawn,OverValid,1,0,0,+0.0017,,取消,,Confirm 押,+0.0634,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawn,ResultDiscard,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0628,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正後,undrawn,ResultDiscard,1,0,0,+0.0053,,取消,,Confirm 押,+0.0793,42,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正前,undrawnSame,Discard,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0625,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正後,undrawnSame,Discard,1,0,0,+0.0010,,取消,,Confirm 押,+0.0640,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawnSame,NewFromResult,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0625,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正後,undrawnSame,NewFromResult,1,0,0,+0.0009,,取消,,Confirm 押,+0.0641,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Result,"W0,D0,原文一致","未保存なし,進行あり",Result
+095,修正前,undrawnSame,NewValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0652,41,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Flight,"W0,D0,原文一致","未保存なし,進行あり",Flight
+095,修正後,undrawnSame,NewValid,1,0,0,+0.0009,,取消,,Confirm 押,+0.0641,42,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",Title,"W0,D0,原文一致","未保存なし,進行あり",Title
+095,修正前,undrawnSame,OverBroken,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0627,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正後,undrawnSame,OverBroken,1,0,0,+0.0009,,取消,,Confirm 押,+0.0659,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawnSame,OverTitle,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0633,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W1,D0,変化","未保存なし,進行あり",Title
+095,修正後,undrawnSame,OverTitle,1,0,0,+0.0008,,取消,,Confirm 押,+0.0639,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawnSame,OverValid,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0652,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W1,D0,変化","未保存なし,進行あり",Paused
+095,修正後,undrawnSame,OverValid,1,0,0,+0.0009,,取消,,Confirm 押,+0.0640,41,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",Paused,"W0,D0,原文一致","未保存あり,進行あり",Paused
+095,修正前,undrawnSame,ResultDiscard,1,1,―,描き直しなし,,承認,失焦前の「はい」が残っていた,Confirm 押,+0.0652,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Title,"W0,D0,原文一致","未保存なし,進行を捨てた",Title
+095,修正後,undrawnSame,ResultDiscard,1,0,0,+0.0010,,取消,,Confirm 押,+0.0646,41,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",Result,"W0,D0,原文一致","未保存あり,進行あり",Result
+095,修正前,undrawnEnter,Discard,1,1,―,描き直しなし,,確認のまま,,,,,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,DiscardConfirm
+095,修正後,undrawnEnter,Discard,1,0,0,+0.0019,,確認のまま,,,,,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,DiscardConfirm
+095,修正前,undrawnEnter,NewFromResult,1,1,―,描き直しなし,,確認のまま,,,,,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",,,,NewGameConfirm
+095,修正後,undrawnEnter,NewFromResult,1,0,0,+0.0021,,確認のまま,,,,,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",,,,NewGameConfirm
+095,修正前,undrawnEnter,NewValid,1,1,―,描き直しなし,,確認のまま,,,,,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",,,,NewGameConfirm
+095,修正後,undrawnEnter,NewValid,1,0,0,+0.0021,,確認のまま,,,,,NewGameConfirm,"W0,D0,原文一致","未保存なし,進行あり",,,,NewGameConfirm
+095,修正前,undrawnEnter,OverBroken,1,1,―,描き直しなし,,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正後,undrawnEnter,OverBroken,1,0,0,+0.0018,,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正前,undrawnEnter,OverTitle,1,1,―,描き直しなし,,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正後,undrawnEnter,OverTitle,1,0,0,+0.0018,,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正前,undrawnEnter,OverValid,1,1,―,描き直しなし,,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正後,undrawnEnter,OverValid,1,0,0,+0.0017,,確認のまま,,,,,OverwriteConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,OverwriteConfirm
+095,修正前,undrawnEnter,ResultDiscard,1,1,―,描き直しなし,,確認のまま,,,,,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,DiscardConfirm
+095,修正後,undrawnEnter,ResultDiscard,1,0,0,+0.0018,,確認のまま,,,,,DiscardConfirm,"W0,D0,原文一致","未保存あり,進行あり",,,,DiscardConfirm

@@ -217,9 +217,10 @@ namespace Game.Unity
             }
 
             if (_focused == value) { return; }
-            if (value && _flow?.Screen == FlowScreen.Confirm)
+            if (value)
             {
-                _confirmDrawnAt = System.Math.Max(_confirmDrawnAt, InputState.currentTime);
+                // 復帰後に「やめる」を描き直すまでの操作は、選び直しとして受け付けない。
+                _drawnScreen = -1;
             }
 
             _focused = value;
