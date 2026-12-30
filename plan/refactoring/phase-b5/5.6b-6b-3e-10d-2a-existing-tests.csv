@@ -1,0 +1,11 @@
+作品,試験クラス,対象,変更前,変更後,変えたもの,理由
+091,SkippedConfirmTests,"AFreshAnswerStillWorks(""focus"")",失焦の後、「はい」のままのEnterで承認,失焦の後は「やめる」にいることを確かめ、↓で選び直してからEnterで承認,入力と期待,失焦で選択を「やめる」へ戻す仕様にしたため。処理落ちの後の正規の承認という目的は同じ
+092,SkippedConfirmTests,"AFreshAnswerStillWorks(""focus"")",失焦の後、「はい」のままのEnterで承認,失焦の後は「やめる」にいることを確かめ、↓で選び直してからEnterで承認,入力と期待,失焦で選択を「やめる」へ戻す仕様にしたため。処理落ちの後の正規の承認という目的は同じ
+093,SkippedConfirmTests,"AFreshAnswerStillWorks(""focus"")",失焦の後、「はい」のままのEnterで承認,失焦の後は「やめる」にいることを確かめ、↓で選び直してからEnterで承認,入力と期待,失焦で選択を「やめる」へ戻す仕様にしたため。処理落ちの後の正規の承認という目的は同じ
+094,SkippedConfirmTests,"AFreshAnswerStillWorks(""focus"")",失焦の後、「はい」のままのEnterで承認,失焦の後は「やめる」にいることを確かめ、↓で選び直してからEnterで承認,入力と期待,失焦で選択を「やめる」へ戻す仕様にしたため。処理落ちの後の正規の承認という目的は同じ
+095,SkippedConfirmTests,"AFreshAnswerStillWorks(""focus"")",失焦の後、「はい」のままのEnterで承認,失焦の後は「やめる」にいることを確かめ、↓で選び直してからEnterで承認,入力と期待,失焦で選択を「やめる」へ戻す仕様にしたため。処理落ちの後の正規の承認という目的は同じ
+091,SaveProtectionTests,"AmbiguousOrder(""focus"")",曖昧な方向 → 失焦 → Enter：確認に残り「やめる」（決定を1回止める）,同じ入力：取消が成立してタイトルへ戻る（書込0は同じ）,期待だけ,失焦で「やめる」にいるので、Enterは止める対象ではなく正規の取消になる。曖昧さが失焦をまたいで残ることは TheDoubtFromASkippedDirectionSurvivesTheLoss が見る
+092,SaveProtectionTests,"AmbiguousOrder(""focus"")",曖昧な方向 → 失焦 → Enter：確認に残り「やめる」（決定を1回止める）,同じ入力：取消が成立してタイトルへ戻る（書込0は同じ）,期待だけ,失焦で「やめる」にいるので、Enterは止める対象ではなく正規の取消になる。曖昧さが失焦をまたいで残ることは TheDoubtFromASkippedDirectionSurvivesTheLoss が見る
+093,SaveProtectionTests,"AmbiguousOrder(""focus"")",曖昧な方向 → 失焦 → Enter：確認に残り「やめる」（決定を1回止める）,同じ入力：取消が成立してタイトルへ戻る（書込0は同じ）,期待だけ,失焦で「やめる」にいるので、Enterは止める対象ではなく正規の取消になる。曖昧さが失焦をまたいで残ることは TheDoubtFromASkippedDirectionSurvivesTheLoss が見る
+094,SkippedConfirmTests,補助クラス Case,private,internal,可視性だけ,新しい試験から同じ補助を使うため。試験の内容は変えない
+095,SkippedConfirmTests,補助クラス Case,private,internal,可視性だけ,新しい試験から同じ補助を使うため。試験の内容は変えない

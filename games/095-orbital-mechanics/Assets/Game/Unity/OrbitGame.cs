@@ -183,9 +183,10 @@ namespace Game.Unity
                 return;
             }
 
-            if (value && !_focused && _flow != null && _flow.InConfirm)
+            if (value && !_focused)
             {
-                _confirmDrawnAt = Math.Max(_confirmDrawnAt, InputState.currentTime);
+                // 復帰後に「やめる」を描き直すまでの操作は、選び直しとして受け付けない。
+                _drawnMenu = -1;
             }
 
             if (!value) { _pressed = null; }
