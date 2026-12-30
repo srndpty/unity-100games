@@ -642,5 +642,121 @@ namespace Game.Unity.Tests
                 Assert.That(store.Writes, Is.Zero);
             }
         }
+
+        /// <summary>
+        /// 処理落ちで Tick を飛ばす間の取消と方向（「やめる」への選び直し）を失って、後の決定・クリックが承認にならない。
+        /// 画面を見て選び直した決定は 1 回で効く。
+        /// heldClick は止まる前から押していた承認のボタンを、曖昧な決定の結果を描いた後に離す。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStallDoesNotTurnACancelIntoAnApproval(
+            [Values("new", "discard")] string question,
+            [Values("escape", "noClick", "direction", "olderClick", "heldClick", "redraw", "fresh")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<OrbitGame>();
+            var store = new MemorySaveStore { Content = question == "new" ? ClearedSave() : null };
+            var original = store.Content;
+            game.ReinitializeForCaptureOrTests(store);
+            var flow = game.Flow;
+            if (question == "discard")
+            {
+                Tap(game, FlowKey.Confirm);
+                Tap(game, FlowKey.ThrustToggle);
+                Tap(game, FlowKey.Back);
+            }
+
+            var from = flow.Screen;
+            var flown = flow.TotalFlightTicks;
+            var asking = question == "new" ? FlowScreen.NewGameConfirm : FlowScreen.DiscardConfirm;
+            Choose(game, question == "new" ? Array.IndexOf(flow.CurrentItems, Texts.NewGame) : 3);
+            Assert.That(flow.Screen, Is.EqualTo(asking));
+            yield return Settle(game);
+            yield return Live(game);
+            yield return Ticks(flow, 4);
+            using var devices = _devices = new EventDevices();
+            var a = devices.AddKeyboard();
+            var b = devices.AddKeyboard();
+            if (path != "noClick")
+            {
+                devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                yield return Ticks(flow, 4);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+
+            var yes = Buttons(game)[1];
+            using var trace = new PointerTrace(yes);
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            if (path is "olderClick" or "heldClick") { PointerEvents.Down(yes); }
+            System.Threading.Thread.Sleep(400);
+            if (path == "noClick") { PointerEvents.Click(Buttons(game)[0]); }
+            System.Threading.Thread.Sleep(200);
+            var during = InputState.currentTime - 0.2;
+            if (path == "escape") { devices.Stroke(a, during, Key.Escape); }
+            if (path is "direction" or "olderClick" or "heldClick" or "redraw") { devices.Stroke(a, during, Key.UpArrow); }
+            if (path == "heldClick") { devices.Stroke(a, during + 0.001, Key.Enter); }
+            if (path is not ("escape" or "noClick"))
+            {
+                yield return null;
+                Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((asking, 1)), "方向は飛ばされた");
+            }
+
+            if (path is not ("noClick" or "heldClick")) { devices.Stroke(b, InputState.currentTime, Key.Enter); }
+            if (path == "redraw")
+            {
+                devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                devices.Stroke(b, InputState.currentTime, Key.Enter);
+            }
+
+            if (path is "olderClick" or "heldClick") { PointerEvents.Up(yes); }
+            if (path == "noClick") { PointerEvents.Click(yes); }
+            if (path is "olderClick" or "heldClick" or "noClick") { Assert.That((trace.Downs, trace.Ups, trace.Clicks), Is.EqualTo((1, 1, 1)), "UI には届いている"); }
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            yield return Ticks(flow, 4);
+            if (path == "fresh")
+            {
+                AssertApproved();
+                yield break;
+            }
+
+            Assert.That((store.Writes, store.Content), Is.EqualTo((0, original)));
+            Assert.That(flow.TotalFlightTicks, Is.EqualTo(flown));
+            if (path is "escape" or "noClick")
+            {
+                Assert.That(flow.Screen, Is.EqualTo(from));
+                yield break;
+            }
+
+            if (path == "heldClick")
+            {
+                Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((asking, 1)));
+                PointerEvents.Click(yes);
+                yield return Ticks(flow, 4);
+                AssertApproved();
+                yield break;
+            }
+
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((asking, 0)));
+            devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(flow, 4);
+            devices.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Ticks(flow, 4);
+            AssertApproved();
+
+            void AssertApproved()
+            {
+                Assert.That((flow.Screen, store.Writes, store.Content), Is.EqualTo((question == "new" ? FlowScreen.Flight : FlowScreen.Title, 0, original)));
+            }
+        }
+
+        private static IEnumerator Ticks(OrbitFlow flow, int count)
+        {
+            var until = flow.Tick + count;
+            yield return WaitFor(() => flow.Tick >= until);
+            Assert.That(flow.Tick, Is.GreaterThanOrEqualTo(until));
+        }
     }
 }

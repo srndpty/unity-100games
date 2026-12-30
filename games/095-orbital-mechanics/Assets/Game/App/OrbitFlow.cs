@@ -62,6 +62,9 @@ namespace Game.App
         /// <summary>条件を満たし続ける必要のある Tick 数（5 秒）。</summary>
         public const int HoldTicks = 300;
 
+        /// <summary>方向を飛ばした後、続けて押した方向を選び直しとみなさない長さ。</summary>
+        private const int UncertainTicks = 30;
+
         private readonly OrbitConfig _config;
         private readonly FlowSettings _settings;
         private readonly ISaveStore _store;
@@ -75,6 +78,16 @@ namespace Game.App
         private long _tick;
         private int _screenVersion;
         private double _confirmSince = double.MinValue;
+
+        /// <summary>方向を飛ばしたので、キーの承認を止めている。この時刻以後の方向で選び直したら解く。</summary>
+        private double? _uncertainAt;
+
+        /// <summary>今の <see cref="Advance"/> の終わり。ここまでの結果は、まだ描かれていない。</summary>
+        private double _frameEnd = double.MinValue;
+
+        /// <summary>この時刻までに押し始めた承認のクリックは、曖昧な決定の結果を見ずに押したものとして効かせない。</summary>
+        private double _unseenUntil = double.MinValue;
+
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
@@ -221,6 +234,9 @@ namespace Game.App
             _tick = 0;
             // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
             _confirmSince = InConfirm ? now : double.MinValue;
+            _uncertainAt = null;
+            _frameEnd = double.MinValue;
+            _unseenUntil = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -230,6 +246,7 @@ namespace Game.App
             _queue.Add(new Input
             {
                 Time = time,
+                PressedAt = time,
                 Kind = InputKind.Key,
                 Key = key,
                 Down = down,
@@ -240,11 +257,16 @@ namespace Game.App
             SortQueue();
         }
 
-        public void MenuClick(double time, int index)
+        public void MenuClick(double time, int index) => MenuClick(time, index, time);
+
+        /// <summary>同じ時計の押下秒で受付資格を、成立秒で処理順と適用 Tick を決める。</summary>
+        public void MenuClick(double completedAt, int index, double pressedAt)
         {
+            if (!double.IsFinite(completedAt) || !double.IsFinite(pressedAt) || pressedAt > completedAt) { return; }
             _queue.Add(new Input
             {
-                Time = time,
+                Time = completedAt,
+                PressedAt = pressedAt,
                 Kind = InputKind.MenuClick,
                 X = index,
                 Version = _screenVersion,
@@ -269,6 +291,7 @@ namespace Game.App
 
         public void Advance(double now)
         {
+            _frameEnd = now;
             var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
             if (due > _settings.MaxTicksPerFrame)
             {
@@ -278,7 +301,11 @@ namespace Game.App
                 {
                     var input = _queue[0];
                     _queue.RemoveAt(0);
-                    if (input.Kind == InputKind.Key)
+                    if (CancelsInSkip(input, until))
+                    {
+                        Apply(input);
+                    }
+                    else if (input.Kind == InputKind.Key)
                     {
                         if (input.Down)
                         {
@@ -451,14 +478,66 @@ namespace Game.App
 
         // 確認を開いた Tick 末を含める。同時刻でも、登録済みの押下は版で区別する。
         private bool CurrentPress(Input input) =>
-            input.Version == _screenVersion && (!InConfirm || input.Time >= _confirmSince);
+            input.Version == _screenVersion && (!InConfirm || input.PressedAt >= _confirmSince);
+
+        /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
+        private void RefuseEarlierClicks(Input input) =>
+            _unseenUntil = Math.Max(Math.Max(input.Time, _frameEnd), _unseenUntil);
+
+        /// <summary>
+        /// 確認への方向で選び直しを受け付け、曖昧な選択への決定は「やめる」へ戻すだけにして止める。
+        /// 取消と明示的なクリックは止めない。
+        /// </summary>
+        private bool NeedsReselection(Input input)
+        {
+            if (!InConfirm) { return false; }
+            if (input.Key is FlowKey.Up or FlowKey.Down or FlowKey.Left or FlowKey.Right)
+            {
+                if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
+                return false;
+            }
+
+            if (Cursor == 0 || input.Key != FlowKey.Confirm || !_uncertainAt.HasValue) { return false; }
+            RefuseEarlierClicks(input);
+            // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
+            _uncertainAt = _unseenUntil;
+            MoveCursor(-1);
+            return true;
+        }
+
+        /// <summary>
+        /// 飛ばした区間で受けた確認への入力が、取消として成り立つか。承認は成り立たせない。
+        /// 方向は動かさずに捨てるので、画面を見て選び直すまで（30 Tick の間に続けた方向も含めて）キーの承認を止める。
+        /// </summary>
+        private bool CancelsInSkip(Input input, double until)
+        {
+            if (!InConfirm || !CurrentPress(input)) { return false; }
+            if (input.Kind == InputKind.MenuClick) { return input.X == 0; }
+            if (!input.Down || _held.Contains((input.Key, input.Source))) { return false; }
+            if (input.Key is FlowKey.Up or FlowKey.Down or FlowKey.Left or FlowKey.Right)
+            {
+                _uncertainAt = until + (UncertainTicks / (double)_settings.TickRate);
+                return false;
+            }
+
+            if (input.Key != FlowKey.Confirm) { return input.Key == FlowKey.Back; }
+            if (_uncertainAt.HasValue)
+            {
+                // 何を選んだ決定か分からないので、確認を残す。押している途中のクリックも承認にしない。
+                RefuseEarlierClicks(input);
+                return false;
+            }
+
+            return Cursor == 0;
+        }
 
         private void Apply(Input input)
         {
             if (input.Kind == InputKind.MenuClick)
             {
                 if (Screen != FlowScreen.Flight && CurrentPress(input) &&
-                    input.X >= 0 && input.X < CurrentItems.Length)
+                    input.X >= 0 && input.X < CurrentItems.Length &&
+                    !(InConfirm && input.X != 0 && input.PressedAt <= _unseenUntil))
                 {
                     Cursor = input.X;
                     ConfirmMenu();
@@ -485,6 +564,8 @@ namespace Game.App
                 _stale.Add(id);
                 return;
             }
+
+            if (NeedsReselection(input)) { return; }
 
             if (Screen == FlowScreen.Victory)
             {
@@ -1143,6 +1224,7 @@ namespace Game.App
             _resaved = false;
             _reread = false;
             Cursor = 0;
+            _uncertainAt = null;
             BeginInputEpoch();
         }
 
@@ -1168,6 +1250,9 @@ namespace Game.App
         private struct Input
         {
             public double Time;
+
+            /// <summary>クリックを押し始めた時刻。キーは <see cref="Time"/> と同じ。</summary>
+            public double PressedAt;
             public InputKind Kind;
             public FlowKey Key;
             public bool Down;

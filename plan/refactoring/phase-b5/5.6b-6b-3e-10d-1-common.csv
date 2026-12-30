@@ -1,0 +1,28 @@
+観点,091,092,093,094,095,096,097,098,099,100
+確認で失うもの,正常なセーブ（P1）,正常なセーブ（P1）,正常なセーブ（P1）,正常なセーブ・未保存の進行（P1）,正常なセーブ・未保存の進行（P1）,読めない通算（P2）,読めない通算（P2）,読めない通算（P2）,読めない通算（P2）,読めない通算（P2）
+省略の順,省略が先,省略が先,省略が先,省略が先,省略が先,通常Tickが先,通常Tickが先,通常Tickが先,通常Tickが先,通常Tickが先
+省略の入り口,Consumeのskipping分岐,SkipInputsBefore,SkipInputsBefore,SkipInputsBefore,Advanceの中,まとめて数えて捨てる,Advanceの中,DrainInputsのdiscardPress,SkipAnswer,SkipAnswer
+曖昧さを記録するもの：飛ばした方向,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick,区間の末＋30 Tick
+曖昧さを記録するもの：区別できない方向の通知,あり（UncertainDirection）,あり（UncertainDirection）,あり（UncertainDirection）,なし,なし,あり（UncertainDirection）,なし,あり（UncertainDirection）,あり（UncertainDirection）,あり（UncertainDirection）
+通知と通常の方向の時刻の比較（_lastDirection）,あり,あり,あり,なし（通知がない）,なし（通知がない）,あり,なし（通知がない）,あり,あり,あり
+曖昧さを解く方向,↑・↓・←・→,↑・↓,↑・↓,↑・↓,↑・↓・←・→,↑・↓,↑・↓・←・→,↑・↓,↑・↓,↑・↓
+解く条件,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後,印の時刻以後、かつ_unseenUntilより後
+曖昧な時の決定（通常Tick）,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す,「やめる」へ戻し、印を_unseenUntilへ移す
+曖昧な時の決定（省略区間）,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない,確認を残し、古いクリックを失効。印は消さない
+決定のキー,Enter・Space,Enter,Enter,Enter,Enter,Enter,Enter,Enter,Enter,Enter
+古いクリックの失効（_unseenUntil）,あり。押した時刻で比べる,あり。押した時刻で比べる,あり。押した時刻で比べる,あり。押した時に成立するので成立時刻と同じ,あり。押した時刻で比べる,あり。押した時刻で比べる,あり。押した時刻で比べる,あり。押した時刻で比べる,あり。押した時刻で比べる,あり。押した時刻で比べる
+クリックの成立,離した時,離した時,離した時,押した時,離した時,離した時,離した時,離した時,離した時,離した時
+同じ描画フレームの再決定,止める,止める,止める,止める,止める,止める,止める,止める,止める,止める
+受付待ち,30 Tick,30 Tick,30 Tick,30 Tick,なし,30 Tick,なし,30 Tick,30 Tick,30 Tick
+待ち中のEsc,拒否して待ちを延ばす,拒否して待ちを延ばす,拒否して待ちを延ばす,拒否して待ちを延ばす,待ちがない,成立,待ちがない,成立,成立,成立
+待ち中の決定,拒否して待ちを延ばす,拒否して待ちを延ばす,拒否して待ちを延ばす,拒否して待ちを延ばす,待ちがない,拒否だけ,待ちがない,拒否だけ,拒否だけ,拒否だけ
+30 Tickの持ち方,受付待ちと同じ定数,受付待ちと同じ定数,受付待ちと同じ定数,受付待ちと同じ定数,専用の定数（UncertainTicks）,受付待ちと同じ定数,専用の定数（UncertainTicks）,受付待ちと同じ定数,受付待ちと同じ定数,受付待ちと同じ定数
+画面の変更,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す,印を消す。_unseenUntilは残す
+時計の変更（Start）,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す,印・_unseenUntil・_frameEndを消す
+失焦,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）,印は残す（未適用の方向は失う＝失焦の問題は未修正）
+候補APIで表せるか：Mark(time),表せる,表せる,表せる,表せる,表せる,表せる,表せる,表せる,表せる,表せる
+候補APIで表せるか：Select(time),表せる。_lastDirectionの比較は型の中に持つ,表せる。_lastDirectionの比較は型の中に持つ,表せる。_lastDirectionの比較は型の中に持つ,表せる。_lastDirectionは効かないだけで害はない,表せる。_lastDirectionは効かないだけで害はない,表せる。_lastDirectionの比較は型の中に持つ,表せる。_lastDirectionは効かないだけで害はない,表せる。_lastDirectionの比較は型の中に持つ,表せる。_lastDirectionの比較は型の中に持つ,表せる。_lastDirectionの比較は型の中に持つ
+候補APIで表せるか：TryBlockDestructiveChoice(),止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる,止めた後の印の時刻（_unseenUntil）を受け取れば表せる
+候補APIで表せるか：IsPending,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）,表せる（省略区間の決定で使う）
+候補APIで表せるか：Reset(),表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）,表せる（画面の変更・時計の変更）
+採用で消える行の見込み,約12行,約12行,約12行,約6行,約6行,約12行,約6行,約12行,約12行,約12行
