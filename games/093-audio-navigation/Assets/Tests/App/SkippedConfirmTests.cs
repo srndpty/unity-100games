@@ -521,5 +521,51 @@ namespace Game.App.Tests
             flow.Advance(start + 0.55);
             AssertApproved(flow, store);
         }
+
+        /// <summary>
+        /// 曖昧な選択への決定で「やめる」へ戻したことを、まだ描いていない間に押した方向では、選び直したことにしない（3E10-02）。
+        /// straddle は決定だけが次のフレーム、atDraw は描いた時刻とちょうど同じ時刻の方向。描いた後に選び直した方向（fresh）と、その後の押し直しは効く。
+        /// </summary>
+        [Test]
+        public void AChoiceMadeBeforeTheRedrawDoesNotApprove(
+            [Values("sameTime", "sameFrame", "straddle", "atDraw", "fresh")] string when,
+            [Values] bool skipped, [Values] bool otherKeyboard, [Values] bool held)
+        {
+            var store = new ProbeStore(_original);
+            var flow = Ask(store, yes: true);
+            var start = flow.TimeOf(flow.Tick);
+            void Send(double time, FlowKey key, bool down, int device) => flow.Key(time, key, down, (int)key + 1, device);
+            void Stroke(double time, FlowKey key, int device) { Send(time, key, true, device); Send(time, key, false, device); }
+            var first = start + (52 / 60d) + 0.003;
+            var drawn = start + 1.008;
+            var direction = when switch { "sameTime" => first, "atDraw" => drawn, "fresh" => drawn + 0.02, _ => first + 0.03 };
+            var answer = when switch { "sameTime" => first, "sameFrame" => first + 0.06, _ => drawn + 0.05 };
+            var device = otherKeyboard ? 2 : 1;
+            if (skipped) { Stroke(start + 0.5, FlowKey.Up, 1); } else { flow.UncertainDirection(first - 0.001); }
+            Stroke(first, FlowKey.Confirm, 1);
+            Send(direction, FlowKey.Down, true, device);
+            if (!held) { Send(direction, FlowKey.Down, false, device); }
+            Stroke(answer, FlowKey.Confirm, device);
+            flow.Advance(start + 1.008);
+            flow.Advance(start + 1.1);
+            flow.Advance(start + 1.2);
+            if (when != "fresh")
+            {
+                Assert.That((flow.Screen, store.WriteCalls, store.DeleteCalls, store.Memory.Content),
+                    Is.EqualTo((FlowScreen.Confirm, 0, 0, _original)));
+                if (!held) { Assert.That(flow.Cursor, Is.Zero); }
+                var now = start + 1.21;
+                Send(now, FlowKey.Down, false, device);
+                flow.Advance(start + 1.25);
+                if (flow.Cursor == 1) { Stroke(start + 1.26, FlowKey.Up, device); flow.Advance(start + 1.3); }
+                Stroke(start + 1.31, FlowKey.Down, device);
+                flow.Advance(start + 1.35);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+                Stroke(start + 1.36, FlowKey.Confirm, device);
+                flow.Advance(start + 1.4);
+            }
+
+            Assert.That((flow.Screen, store.WriteCalls, store.DeleteCalls), Is.EqualTo((FlowScreen.Play, 0, 0)));
+        }
     }
 }

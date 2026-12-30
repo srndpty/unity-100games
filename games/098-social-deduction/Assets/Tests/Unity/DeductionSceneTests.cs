@@ -1712,5 +1712,255 @@ namespace Game.Unity.Tests
                 Object.Destroy(panel);
             }
         }
+
+        /// <summary>処理落ちで Tick を飛ばす間に届いた取消と方向が失われて、後の承認が読めない記録を作り直さない。</summary>
+        [UnityTest]
+        public IEnumerator StallKeepsCancel(
+            [Values("escape", "held", "stale", "readded", "late", "enter", "cancelClick", "direction", "directionEnter", "staleDirection", "fresh")] string path)
+        {
+            using var settings = _keyboard = new TestKeyboard();
+            using var events = _devices = new EventDevices();
+            var store = new ProbeStore(Broken);
+            DeductionGame.UseStoreForTests(store);
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            Choose(game, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 35);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            var byKey = path is "direction" or "directionEnter" or "staleDirection";
+            if (byKey || path == "fresh")
+            {
+                events.Stroke(b, InputState.currentTime, Key.DownArrow);
+                yield return Ticks(game, 3);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+
+            if (path is "held" or "readded")
+            {
+                // もう 1 台の別のキーの保持と、同じ端末の付け直し。
+                events.Keys(b, InputState.currentTime, Key.Z);
+                events.Keys(a, InputState.currentTime, Key.Z);
+                yield return Ticks(game, 2);
+            }
+
+            if (path == "readded")
+            {
+                InputSystem.RemoveDevice(a);
+                InputSystem.AddDevice(a);
+            }
+
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            using var trace = _pointer = new PointerTrace(yes);
+            if (!byKey && path != "cancelClick") { PointerEvents.Down(yes); }
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            System.Threading.Thread.Sleep(400);
+            if (path == "cancelClick") { PointerEvents.Click(Item(game.Hud.Root, "やめる")); }
+            System.Threading.Thread.Sleep(200);
+            var during = InputState.currentTime - 0.2;
+            void Send()
+            {
+                switch (path)
+                {
+                    case "fresh":
+                    case "cancelClick": break;
+                    case "enter": events.Stroke(a, during, Key.Enter); break;
+                    case "direction": events.Stroke(a, during, Key.UpArrow); break;
+                    case "directionEnter":
+                        events.Stroke(a, during, Key.UpArrow);
+                        events.Stroke(a, during + 0.01, Key.Enter);
+                        break;
+                    case "stale":
+                    case "staleDirection":
+                        // 新しい状態の後に、過去の押下が届く。
+                        events.Keys(a, during + 0.1, Key.Z);
+                        events.Keys(a, during, path == "stale" ? Key.Escape : Key.UpArrow);
+                        break;
+                    default: events.Stroke(a, during, Key.Escape); break;
+                }
+            }
+
+            if (path != "late") { Send(); }
+            if (path == "cancelClick") { PointerEvents.Click(yes); }
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            if (path == "late") { Send(); InputSystem.Update(); }
+            if (byKey) { events.Stroke(b, InputState.currentTime, Key.Enter); }
+            else if (path != "cancelClick" && yes.panel != null) { PointerEvents.Up(yes); }
+            yield return Ticks(game, 5);
+            if (path is "fresh" or "cancelClick" or "late") { Assert.That((trace.Downs, trace.Clicks), Is.EqualTo((1, 1)), "UI には届いている"); }
+            if (path == "fresh")
+            {
+                Assert.That((store.WriteCalls, store.DeleteCalls, flow.IsProtected), Is.EqualTo((1, 0, false)));
+                yield break;
+            }
+
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, Broken)));
+            Assert.That((flow.Screen, flow.Cursor == 0 || !byKey), Is.EqualTo((byKey ? FlowScreen.RemakeConfirm : FlowScreen.Title, true)));
+            if (!byKey) { yield break; }
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
+        }
+
+        /// <summary>
+        /// 承認のボタンを押したまま処理落ちし、飛ばした間の方向の後で、取消のつもりの Enter と離しが同じフレームか次のフレームに届く。
+        /// そのクリックは承認にならず、押し直したクリックは 1 回で効く。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStallDoesNotLetTheOlderClickApprove([Values] bool nextFrame)
+        {
+            using var settings = _keyboard = new TestKeyboard();
+            using var events = _devices = new EventDevices();
+            var store = new ProbeStore(Broken);
+            DeductionGame.UseStoreForTests(store);
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            Choose(game, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 35);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 4);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            using var trace = _pointer = new PointerTrace(yes);
+            PointerEvents.Down(yes);
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            System.Threading.Thread.Sleep(600);
+            events.Stroke(a, InputState.currentTime - 0.2, Key.UpArrow);
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 1)));
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            if (nextFrame) { yield return Ticks(game, 4); }
+            PointerEvents.Up(yes);
+            Assert.That((trace.Downs, trace.Ups, trace.Clicks), Is.EqualTo((1, 1, 1)), "UI には届いている");
+            yield return Ticks(game, 4);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, Broken)));
+            PointerEvents.Click(Item(game.Hud.Root, "つくりなおす"));
+            yield return Ticks(game, 4);
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
+        }
+
+        /// <summary>
+        /// 1 台が押したまま離れても、もう 1 台の押下は 1 回ずつ効き、戻った端末の同じキーも 1 回目から効く。押したままでは動き続けない。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AKeyboardThatLeavesDoesNotBlockTheNextPress(
+            [Values("removed", "disabled", "reset")] string how, [Values] bool confirm)
+        {
+            using var settings = _keyboard = new TestKeyboard();
+            using var events = _devices = new EventDevices();
+            if (confirm) { _firstStore.Content = Broken; }
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            if (confirm) { Choose(game, Texts.RemakeItem); }
+            yield return PlayForReal(game);
+            if (confirm)
+            {
+                game.Render();
+                yield return Ticks(game, 35);
+                Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            }
+
+            var count = flow.CurrentItems.Length;
+            var expected = 0;
+            IEnumerator Moves(string what)
+            {
+                expected = (expected + 1) % count;
+                yield return Ticks(game, 3);
+                Assert.That(flow.Cursor, Is.EqualTo(expected), what);
+            }
+
+            events.Keys(a, InputState.currentTime, Key.DownArrow);
+            yield return Moves("1 台目を押したまま");
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Moves("1 台目が押している間の 2 台目");
+            events.Keys(b, InputState.currentTime, Key.DownArrow);
+            yield return Moves("2 台目も押したまま");
+            Leave(a, how);
+            yield return Ticks(game, 40);
+            Assert.That(flow.Cursor, Is.EqualTo(expected), "離れても、押したままでも動かない");
+            ComeBack(a, how);
+            events.Stroke(a, InputState.currentTime, Key.DownArrow);
+            yield return Moves("戻った端末の 1 回目");
+            events.Keys(b, InputState.currentTime);
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Moves("離して押し直した 2 台目");
+            Assert.That(_firstStore.Writes, Is.Zero);
+        }
+
+        private static void Leave(Keyboard keyboard, string how)
+        {
+            switch (how)
+            {
+                case "removed": InputSystem.RemoveDevice(keyboard); break;
+                case "disabled": InputSystem.DisableDevice(keyboard); break;
+                default: InputSystem.ResetDevice(keyboard, true); break;
+            }
+        }
+
+        private static void ComeBack(Keyboard keyboard, string how)
+        {
+            if (how == "removed") { InputSystem.AddDevice(keyboard); }
+            if (how == "disabled") { InputSystem.EnableDevice(keyboard); }
+        }
+
+        /// <summary>処理落ちで方向を捨てた後、「やめる」へ戻したことを描く前の ↓ → Enter は承認にならない（3E10-02）。描いた後に選び直せば効く。</summary>
+        [UnityTest]
+        public IEnumerator AChoiceMadeBeforeTheRedrawDoesNotApprove()
+        {
+            using var settings = _keyboard = new TestKeyboard();
+            using var events = _devices = new EventDevices();
+            var store = new ProbeStore(Broken);
+            DeductionGame.UseStoreForTests(store);
+            yield return Load();
+            var game = Find();
+            var flow = game.Flow;
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            Choose(game, Texts.RemakeItem);
+            game.Render();
+            yield return PlayForReal(game);
+            yield return Ticks(game, 35);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 4);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            System.Threading.Thread.Sleep(600);
+            events.Stroke(a, InputState.currentTime - 0.2, Key.UpArrow);
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 1)));
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, Broken)));
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return Ticks(game, 4);
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            Assert.That((store.WriteCalls, store.DeleteCalls), Is.EqualTo((1, 0)));
+        }
     }
 }
