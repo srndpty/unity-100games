@@ -74,6 +74,12 @@ namespace Game.App
         private double _lastDirection = double.MinValue;
         private double _confirmSince = double.MinValue;
         private double _answerSince = double.MinValue;
+
+        /// <summary>今の <see cref="Advance(double)"/> の終わり。ここまでの結果は、まだ描かれていない。</summary>
+        private double _frameEnd = double.MinValue;
+
+        /// <summary>この時刻までに押し始めた承認のクリックは、曖昧な決定の結果を見ずに押したものとして効かせない。</summary>
+        private double _unseenUntil = double.MinValue;
         private long _inputSeq;
         private int _menuHeldDirection;
         private int _menuRepeatTick;
@@ -175,6 +181,8 @@ namespace Game.App
             // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
             _confirmSince = InConfirm ? now : double.MinValue;
             _answerSince = double.MinValue;
+            _frameEnd = double.MinValue;
+            _unseenUntil = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
@@ -344,6 +352,7 @@ namespace Game.App
         /// </summary>
         public void Advance(double now, out ExceptionDispatchInfo? saveError)
         {
+            _frameEnd = now;
             var target = (long)Math.Floor((now - _startTime) * _settings.TickRate);
             var steps = 0;
             while (_tick < target && steps < _settings.MaxTicksPerFrame)
@@ -361,6 +370,7 @@ namespace Game.App
                 {
                     var input = _queue[dropped++];
                     if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
+                    if (InConfirm && CancelsInSkip(input, cutoff)) { Apply(input); continue; }
                     if (input.Kind == InputKind.Key)
                     {
                         // 省略区間で押した方向が別のキーのリピートを引き継がないようにする。
@@ -838,8 +848,10 @@ namespace Game.App
         {
             if (input.Version != _screenVersion) { return false; }
             if (!InConfirm) { return true; }
-            var answer = input.Kind == InputKind.MenuClick || input.Key == FlowKey.Confirm;
-            return input.PressedAt >= _confirmSince && (!answer || input.PressedAt >= _answerSince);
+            var click = input.Kind == InputKind.MenuClick;
+            var answer = click || input.Key == FlowKey.Confirm;
+            return input.PressedAt >= _confirmSince && (!answer || input.PressedAt >= _answerSince) &&
+                (!click || input.X == 0 || input.PressedAt > _unseenUntil);
         }
 
         /// <summary>確認中、短押しか保持の再通知か特定できない方向を記録する。</summary>
@@ -865,6 +877,41 @@ namespace Game.App
             {
                 _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
             }
+        }
+
+        /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
+        private void RefuseEarlierClicks(Input input) =>
+            _unseenUntil = Math.Max(Math.Max(input.Time, _frameEnd), _unseenUntil);
+
+        /// <summary>
+        /// 飛ばした区間で受けた確認への入力が、取消として成り立つか。つくりなおす答えは成り立たせない。
+        /// 方向は動かさずに捨てるので、画面を見て選び直すまで（<see cref="GuardTicks"/> の間に続けた方向も含めて）キーの承認を止める。
+        /// </summary>
+        private bool CancelsInSkip(Input input, double boundary)
+        {
+            if (!CurrentPress(input) || (input.Kind == InputKind.Key &&
+                (!input.Down || _held.Contains((input.Key, input.Source, input.Device)))))
+            {
+                return false;
+            }
+
+            if (input.Kind == InputKind.Key && input.Key is (FlowKey.Up or FlowKey.Down))
+            {
+                _uncertainAt = boundary + (GuardTicks / (double)_settings.TickRate);
+                return false;
+            }
+
+            if (input.Kind == InputKind.MenuClick) { return _guardTicks <= 0 && input.X == 0; }
+            if (input.Key != FlowKey.Confirm) { return input.Key == FlowKey.Back; }
+            if (_guardTicks > 0) { return false; }
+            if (_uncertainAt.HasValue)
+            {
+                // 捨てた方向の後の決定は取消だったかもしれない。押している途中のクリックも承認にしない。
+                RefuseEarlierClicks(input);
+                return false;
+            }
+
+            return Cursor == 0;
         }
 
         private void Apply(Input input)
@@ -902,7 +949,7 @@ namespace Game.App
                         if (InConfirm)
                         {
                             _lastDirection = Math.Max(input.Time, _lastDirection);
-                            if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+                            if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
                         }
 
                         _menuHeldDirection = input.Key == FlowKey.Up ? -1 : 1;
@@ -913,7 +960,9 @@ namespace Game.App
                         if (InConfirm && Cursor == 1 && _uncertainAt.HasValue)
                         {
                             // 取消と明示クリックには介入せず、曖昧なキー選択だけやり直す。
-                            _uncertainAt = null;
+                            RefuseEarlierClicks(input);
+                            // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
+                            _uncertainAt = _unseenUntil;
                             MoveCursor(-1);
                             break;
                         }

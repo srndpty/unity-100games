@@ -1462,5 +1462,49 @@ namespace Game.Unity.Tests
             Assert.That((flow.Screen, flow.Run.Seed), Is.EqualTo((FlowScreen.Play, 42)));
             Assert.That((store.WriteCalls, flow.SaveNow(), store.WriteCalls), Is.EqualTo((0, true, 1)));
         }
+
+        /// <summary>処理落ちで方向を捨てた後、「やめる」へ戻したことを描く前の ↓ → Enter は承認にならない（3E10-02）。描いた後に選び直せば効く。</summary>
+        [UnityTest]
+        public IEnumerator AChoiceMadeBeforeTheRedrawDoesNotApprove()
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Object.FindAnyObjectByType<VoxelGame>();
+            var original = World(7);
+            var store = new SaveText.TestSupport.ProbeStore(original);
+            game.ReinitializeForCaptureOrTests(store, 42);
+            yield return Live(game);
+            var flow = game.Flow;
+            using var events = _events = new EventDevices();
+            var a = events.AddKeyboard();
+            var b = events.AddKeyboard();
+            PointerEvents.Click(Buttons(game)[1]);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.Confirm));
+            yield return Quiet(flow);
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return AdvanceInput(flow);
+            Assert.That(flow.Cursor, Is.EqualTo(1));
+            var tick = flow.Tick;
+            var began = InputState.currentTime;
+            System.Threading.Thread.Sleep(600);
+            events.Stroke(a, InputState.currentTime - 0.2, Key.UpArrow);
+            yield return null;
+            Assert.That((flow.Tick - tick) / 60d, Is.LessThan(InputState.currentTime - began - 0.2), "Tick を飛ばしている");
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Confirm, 1)));
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return AdvanceInput(flow);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.Confirm, 0)));
+            Assert.That((flow.Run == null, flow.SaveNow()), Is.EqualTo((true, false)));
+            Assert.That((store.WriteCalls, store.DeleteCalls, store.Content), Is.EqualTo((0, 0, original)));
+            events.Stroke(b, InputState.currentTime, Key.DownArrow);
+            yield return AdvanceInput(flow);
+            events.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return AdvanceInput(flow);
+            Assert.That((flow.Screen, flow.Run.Seed), Is.EqualTo((FlowScreen.Play, 42)));
+            Assert.That((store.WriteCalls, flow.SaveNow(), store.WriteCalls), Is.EqualTo((0, true, 1)));
+        }
     }
 }

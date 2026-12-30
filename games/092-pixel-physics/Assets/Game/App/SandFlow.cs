@@ -303,13 +303,14 @@ namespace Game.App
             if (input.Key is FlowKey.Up or FlowKey.Down)
             {
                 _lastDirection = Math.Max(input.Time, _lastDirection);
-                if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+                if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
             }
 
             // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
             if (Cursor == 0 || input.Key != FlowKey.Confirm || !_uncertainAt.HasValue) { return false; }
-            _uncertainAt = null;
             RefuseEarlierClicks(input);
+            // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
+            _uncertainAt = _unseenUntil;
             MoveCursor(-1);
             return true;
         }

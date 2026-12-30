@@ -525,7 +525,7 @@ namespace Game.App
                     if (Screen == FlowScreen.RemakeConfirm)
                     {
                         _lastDirection = Math.Max(input.Time, _lastDirection);
-                        if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+                        if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
                     }
 
                     MoveCursor(input.Key == FlowKey.Up ? -1 : 1);
@@ -534,8 +534,9 @@ namespace Game.App
                     if (Suppressed()) { break; }
                     if (Screen == FlowScreen.RemakeConfirm && Cursor == 1 && _uncertainAt.HasValue)
                     {
-                        _uncertainAt = null;
                         RefuseEarlierClicks(input);
+                        // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
+                        _uncertainAt = _unseenUntil;
                         MoveCursor(-1);
                         break;
                     }
