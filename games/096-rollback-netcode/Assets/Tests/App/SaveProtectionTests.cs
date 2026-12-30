@@ -447,8 +447,9 @@ namespace Game.App.Tests
             flow.MenuClick(SaveSteps.Now(flow), flow.MenuVersion, 1);
             flow.FocusLost();
             SaveSteps.Rest(flow);
-            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((FlowScreen.RemakeConfirm, 0)), "選択は「やめる」へ戻る");
             Assert.That(store.WriteCalls, Is.Zero);
+            SaveSteps.Tap(flow, FlowKey.Down);
             SaveSteps.Tap(flow, FlowKey.Confirm);
             Assert.That(SaveSteps.Stored(store.Content), Is.EqualTo((0, 1)));
         }
@@ -918,8 +919,9 @@ namespace Game.App.Tests
             flow.StepOneTick();
             if (path == "boundary") { flow.StepOneTick(); }
             Assert.That((store.WriteCalls, store.DeleteCalls, store.Memory.Content), Is.EqualTo((0, 0, original)));
-            Assert.That(flow.Screen, Is.EqualTo(FlowScreen.RemakeConfirm));
-            Assert.That(flow.Cursor, Is.EqualTo(path == "after" ? 1 : 0));
+            // フォーカスを失うと選択が「やめる」へ戻るので、続く決定は取消になり、つくりなおす項目へ戻る。
+            Assert.That(flow.Screen, Is.EqualTo(path == "focus" ? FlowScreen.Title : FlowScreen.RemakeConfirm));
+            Assert.That(flow.CurrentItems[flow.Cursor], Is.EqualTo(path == "focus" ? SaveSteps.Remake : path == "after" ? SaveSteps.RemakeYes : SaveSteps.Cancel));
         }
     }
 }

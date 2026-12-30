@@ -298,7 +298,13 @@ namespace Game.App.Tests
                 case "reset":
                 case "focus":
                     if (path == "reset") { flow.ResetInput(); }
-                    if (path == "focus") { flow.FocusLost(); }
+                    if (path == "focus")
+                    {
+                        flow.FocusLost();
+                        Assert.That(flow.Cursor, Is.Zero, "選択は「やめる」へ戻る");
+                        Tap(flow, FlowKey.Down);
+                    }
+
                     if (path == "blind") { Tap(flow, FlowKey.Up); Tap(flow, FlowKey.Down); }
                     Assert.That(flow.Cursor, Is.EqualTo(1));
                     Tap(flow, FlowKey.Confirm);

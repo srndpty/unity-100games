@@ -246,6 +246,13 @@ namespace Game.App
         public void FocusLost()
         {
             ResetInput();
+            if (InConfirm)
+            {
+                // 未適用の取消・方向が失われるので、選択を「やめる」へ戻し、承認には選び直しを求める。
+                // 飛ばした方向の曖昧さと描画の期限（_uncertainAt・_unseenUntil）は残す。
+                Cursor = 0;
+            }
+
             if (Mode == MatchMode.Virtual && Screen == FlowScreen.Play)
             {
                 SetScreen(FlowScreen.Paused);

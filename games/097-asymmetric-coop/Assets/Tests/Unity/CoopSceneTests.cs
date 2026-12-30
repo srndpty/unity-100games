@@ -972,5 +972,121 @@ namespace Game.Unity.Tests
                 Assert.That((flow.Screen, store.Writes, store.Content), Is.EqualTo((asking, 1, SaveCodec.Encode(new CoopConfig(), 1))));
             }
         }
+
+        /// <summary>
+        /// 失うもののある確認でフォーカスを失うと、選択は「やめる」へ戻り、復帰後の決定だけでは承認にならない（未適用の取消・方向は失われるため）。
+        /// undrawn は描き直す前に届いた方向、beforeDraw は描き直す前の時刻を持ち、描き直した後に届いた方向。
+        /// どちらも選び直しにならない。描き直した後に選び直した決定・新しいクリックは 1 回で効く。
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LosingFocusReturnsTheChoiceToNo(
+            [Values(true, false)] bool fromTitle,
+            [Values("nothing", "escape", "direction", "sameUpdate", "inside", "heldClick", "undrawn", "beforeDraw", "disabled", "disabledUndrawn", "fresh", "freshClick")] string path)
+        {
+            using var settings = new TestKeyboard();
+            yield return Load();
+            var game = Find();
+            const string original = "壊れた記録";
+            var store = new MemorySaveStore { Content = original };
+            ShowUnsaved(game, store, fromTitle);
+            var flow = game.Flow;
+            var from = flow.Screen;
+            const FlowScreen asking = FlowScreen.RemakeConfirm;
+            SelectItem(game, Texts.RemakeItem);
+            Assert.That(flow.Screen, Is.EqualTo(asking));
+            game.Render();
+            yield return PlayForReal(game);
+            using var devices = _devices = new EventDevices();
+            var a = devices.AddKeyboard();
+            var b = devices.AddKeyboard();
+
+            // 押したままのボタンは、行が作り直されないよう「やめる」にいるまま押す。
+            var yes = Item(game.Hud.Root, "つくりなおす");
+            if (path != "heldClick")
+            {
+                devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                yield return Ticks(game, 4);
+                Assert.That(flow.Cursor, Is.EqualTo(1));
+            }
+
+            if (path is "escape" or "sameUpdate" or "fresh") { devices.Stroke(a, InputState.currentTime, Key.Escape); }
+            if (path == "direction") { devices.Stroke(a, InputState.currentTime, Key.UpArrow); }
+            if (path == "heldClick") { PointerEvents.Down(yes); }
+            InputSystem.Update();
+            if (path is "disabled" or "disabledUndrawn")
+            {
+                game.enabled = false;
+                yield return null;
+                game.enabled = true;
+            }
+            else
+            {
+                game.OnApplicationFocus(false);
+                if (path != "sameUpdate")
+                {
+                    if (path == "inside")
+                    {
+                        devices.Stroke(a, InputState.currentTime, Key.DownArrow);
+                        devices.Stroke(a, InputState.currentTime, Key.Enter);
+                    }
+
+                    yield return null;
+                }
+
+                game.OnApplicationFocus(true);
+            }
+
+            var returned = InputState.currentTime;
+            if (path is "undrawn" or "disabledUndrawn")
+            {
+                devices.Stroke(b, returned, Key.DownArrow);
+                InputSystem.Update();
+            }
+
+            yield return Ticks(game, 4);
+            Assert.That((flow.Screen, flow.Cursor), Is.EqualTo((asking, 0)));
+            AssertKept();
+            switch (path)
+            {
+                case "fresh":
+                    devices.Stroke(b, InputState.currentTime, Key.DownArrow);
+                    yield return Ticks(game, 4);
+                    break;
+                case "freshClick":
+                    PointerEvents.Click(Item(game.Hud.Root, "つくりなおす"));
+                    yield return Ticks(game, 4);
+                    AssertApproved();
+                    yield break;
+                case "heldClick":
+                    PointerEvents.Up(yes);
+                    yield return Ticks(game, 4);
+                    Assert.That(flow.Screen, Is.EqualTo(asking), "失う前から押していたボタン");
+                    break;
+                case "beforeDraw":
+                    devices.Stroke(b, returned, Key.DownArrow);
+                    yield return Ticks(game, 4);
+                    Assert.That(flow.Cursor, Is.Zero, "描き直す前の方向");
+                    break;
+            }
+
+            devices.Stroke(b, InputState.currentTime, Key.Enter);
+            yield return Ticks(game, 4);
+            if (path == "fresh") { AssertApproved(); }
+            else
+            {
+                Assert.That(flow.Screen, Is.EqualTo(from));
+                AssertKept();
+            }
+
+            void AssertKept()
+            {
+                Assert.That((store.Writes, store.Content), Is.EqualTo((0, original)));
+            }
+
+            void AssertApproved()
+            {
+                Assert.That((store.Writes, store.Content), Is.EqualTo((1, SaveCodec.Encode(new CoopConfig(), 1))));
+            }
+        }
     }
 }
