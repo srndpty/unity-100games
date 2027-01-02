@@ -71,8 +71,8 @@ namespace Game.App
         private readonly SnapshotSave<SavedWorld> _save;
         private readonly List<Input> _queue = new();
         private readonly List<FlowEvent> _events = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _held = new();
-        private readonly HashSet<(FlowKey Key, int Source)> _stale = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _held = new();
+        private readonly HashSet<(FlowKey Key, int Source, long Device)> _stale = new();
         private Spacecraft?[] _records;
         private double _startTime;
         private long _tick;
@@ -81,6 +81,12 @@ namespace Game.App
 
         /// <summary>方向を飛ばしたので、キーの承認を止めている。この時刻以後の方向で選び直したら解く。</summary>
         private double? _uncertainAt;
+
+        /// <summary>この確認で当てた最後の方向の時刻。これより古い曖昧な方向は、選び直した後なので印を残さない。</summary>
+        private double _lastDirection = double.MinValue;
+
+        /// <summary>この確認で「はい」への決定とみなして捨てた、遅れて届いた決定の時刻。これより前の方向が後から届いたら、取消だったかもしれない。</summary>
+        private double _lateConfirmAt = double.MinValue;
 
         /// <summary>今の <see cref="Advance"/> の終わり。ここまでの結果は、まだ描かれていない。</summary>
         private double _frameEnd = double.MinValue;
@@ -235,13 +241,19 @@ namespace Game.App
             // 手動進行から実時計へ切り替えたとき、旧時計の秒を持ち越さない。
             _confirmSince = InConfirm ? now : double.MinValue;
             _uncertainAt = null;
+            _lastDirection = double.MinValue;
+            _lateConfirmAt = double.MinValue;
             _frameEnd = double.MinValue;
             _unseenUntil = double.MinValue;
         }
 
         public double TimeOf(long tick) => _startTime + (tick / (double)_settings.TickRate);
 
-        public void Key(double time, FlowKey key, bool down, int source = 0)
+        public void Key(double time, FlowKey key, bool down, int source = 0) =>
+            Key(time, key, down, source, 0);
+
+        /// <summary><paramref name="device"/> は端末の接続の番号。同じキーでも、端末が違えば別の押下として扱う。</summary>
+        public void Key(double time, FlowKey key, bool down, int source, long device)
         {
             _queue.Add(new Input
             {
@@ -251,6 +263,7 @@ namespace Game.App
                 Key = key,
                 Down = down,
                 Source = source,
+                Device = device,
                 Version = _screenVersion,
                 Seq = _inputSeq++,
             });
@@ -275,11 +288,25 @@ namespace Game.App
             SortQueue();
         }
 
-        public void FocusLost()
+        /// <summary>画面と進行を保ち、まだ当てていない入力と、押しているキーを全て忘れる。</summary>
+        public void ResetInput()
         {
+            // 同じ確認が残る間は、捨てる入力に含まれる選択の曖昧さだけを引き継ぐ。
+            foreach (var input in _queue)
+            {
+                if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); }
+            }
+
             _queue.Clear();
             _held.Clear();
             _stale.Clear();
+            _menuHeldDirection = 0;
+            _menuRepeatTick = 0;
+        }
+
+        public void FocusLost()
+        {
+            ResetInput();
             if (InConfirm)
             {
                 // 未適用の取消・方向が失われるので、選択を「やめる」へ戻し、承認には選び直しを求める。
@@ -308,7 +335,7 @@ namespace Game.App
                 {
                     var input = _queue[0];
                     _queue.RemoveAt(0);
-                    if (CancelsInSkip(input, until))
+                    if (input.Kind is InputKind.UncertainDirection or InputKind.LateConfirm || CancelsInSkip(input, until))
                     {
                         Apply(input);
                     }
@@ -316,7 +343,7 @@ namespace Game.App
                     {
                         if (input.Down)
                         {
-                            var id = (input.Key, input.Source);
+                            var id = (input.Key, input.Source, input.Device);
                             _held.Add(id);
                             _stale.Add(id);
                         }
@@ -466,9 +493,9 @@ namespace Game.App
 
         private bool IsHeld(FlowKey key)
         {
-            foreach (var (heldKey, source) in _held)
+            foreach (var id in _held)
             {
-                if (heldKey == key && !_stale.Contains((heldKey, source)))
+                if (id.Key == key && !_stale.Contains(id))
                 {
                     return true;
                 }
@@ -482,6 +509,69 @@ namespace Game.App
             var byTime = a.Time.CompareTo(b.Time);
             return byTime != 0 ? byTime : a.Seq.CompareTo(b.Seq);
         });
+
+        /// <summary>
+        /// 端末が採用しない古い方向が確認に届いた。選択は動かさないが、何を選んだつもりか分からないので、選び直すまでキーの承認を止める。
+        /// </summary>
+        public void UncertainDirection(double time) => AddLate(time, InputKind.UncertainDirection);
+
+        /// <summary>
+        /// 端末が採用しない古い決定が確認に届いた。押した時に「やめる」を選んでいたと分かるときだけ取消にし、承認にはしない。
+        /// </summary>
+        public void LateConfirm(double time) => AddLate(time, InputKind.LateConfirm);
+
+        private void AddLate(double time, InputKind kind)
+        {
+            if (!double.IsFinite(time) || !InConfirm || time < _confirmSince) { return; }
+            _queue.Add(new Input
+            {
+                Time = time,
+                PressedAt = time,
+                Kind = kind,
+                Version = _screenVersion,
+                Seq = _inputSeq++,
+            });
+            SortQueue();
+        }
+
+        private void MarkUncertain(Input input)
+        {
+            if (input.Version == _screenVersion && input.Time >= _lastDirection)
+            {
+                _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
+                if (input.Time <= _lateConfirmAt)
+                {
+                    DoubtSelection(input);
+                    Cursor = 0;
+                }
+            }
+        }
+
+        /// <summary>取消を取りこぼしたかもしれない。結果が描かれる前のクリックでも方向でも承認させず、選び直しを求める。</summary>
+        private void DoubtSelection(Input input)
+        {
+            RefuseEarlierClicks(input);
+            _uncertainAt = Math.Max(_unseenUntil, _uncertainAt ?? _unseenUntil);
+        }
+
+        private void ApplyLateConfirm(Input input)
+        {
+            if (input.Version != _screenVersion) { return; }
+            if (_uncertainAt.HasValue || input.Time <= _lastDirection)
+            {
+                // 押した時に何を選んでいたか分からない。
+                DoubtSelection(input);
+                Cursor = 0;
+            }
+            else if (Cursor == 0)
+            {
+                ConfirmMenu();
+            }
+            else
+            {
+                _lateConfirmAt = Math.Max(input.Time, _lateConfirmAt);
+            }
+        }
 
         // 確認を開いた Tick 末を含める。同時刻でも、登録済みの押下は版で区別する。
         private bool CurrentPress(Input input) =>
@@ -500,6 +590,8 @@ namespace Game.App
             if (!InConfirm) { return false; }
             if (input.Key is FlowKey.Up or FlowKey.Down or FlowKey.Left or FlowKey.Right)
             {
+                _lastDirection = Math.Max(input.Time, _lastDirection);
+                if (input.Time <= _lateConfirmAt) { DoubtSelection(input); }
                 if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
                 return false;
             }
@@ -520,7 +612,7 @@ namespace Game.App
         {
             if (!InConfirm || !CurrentPress(input)) { return false; }
             if (input.Kind == InputKind.MenuClick) { return input.X == 0; }
-            if (!input.Down || _held.Contains((input.Key, input.Source))) { return false; }
+            if (!input.Down || _held.Contains((input.Key, input.Source, input.Device))) { return false; }
             if (input.Key is FlowKey.Up or FlowKey.Down or FlowKey.Left or FlowKey.Right)
             {
                 _uncertainAt = until + (UncertainTicks / (double)_settings.TickRate);
@@ -540,6 +632,18 @@ namespace Game.App
 
         private void Apply(Input input)
         {
+            if (input.Kind == InputKind.UncertainDirection)
+            {
+                MarkUncertain(input);
+                return;
+            }
+
+            if (input.Kind == InputKind.LateConfirm)
+            {
+                ApplyLateConfirm(input);
+                return;
+            }
+
             if (input.Kind == InputKind.MenuClick)
             {
                 if (Screen != FlowScreen.Flight && CurrentPress(input) &&
@@ -553,7 +657,7 @@ namespace Game.App
                 return;
             }
 
-            var id = (input.Key, input.Source);
+            var id = (input.Key, input.Source, input.Device);
             if (!input.Down)
             {
                 _held.Remove(id);
@@ -1232,6 +1336,8 @@ namespace Game.App
             _reread = false;
             Cursor = 0;
             _uncertainAt = null;
+            _lastDirection = double.MinValue;
+            _lateConfirmAt = double.MinValue;
             BeginInputEpoch();
         }
 
@@ -1251,6 +1357,8 @@ namespace Game.App
         private enum InputKind
         {
             Key,
+            UncertainDirection,
+            LateConfirm,
             MenuClick,
         }
 
@@ -1264,6 +1372,7 @@ namespace Game.App
             public FlowKey Key;
             public bool Down;
             public int Source;
+            public long Device;
             public int X;
             public int Version;
             public long Seq;

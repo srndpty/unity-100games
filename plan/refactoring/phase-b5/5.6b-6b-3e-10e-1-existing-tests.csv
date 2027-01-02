@@ -1,0 +1,2 @@
+作品,ファイル,対象,変更前,変更後,手順・期待値の変更,理由
+097,Assets/Tests/App/FocusConfirmTests.cs,入れ子の型 Case,private sealed class Case,internal sealed class Case,なし,新しい DeviceConfirmTests が、同じ確認の種別と状況の作り方を使うため

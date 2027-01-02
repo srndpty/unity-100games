@@ -4,10 +4,10 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using Games100.Input;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
@@ -33,6 +33,8 @@ namespace Game.Unity
         [SerializeField] private MeshFilter meshFilter;
         [SerializeField] private MeshRenderer meshRenderer;
 
+        private const int KeyboardBindings = 21;
+        private KeyboardHolds<FlowKey> _keyboards;
         private ContraptionFlow _flow;
         private ContraptionHud _hud;
         private FontAsset _font;
@@ -144,6 +146,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store)
         {
             Manual = true;
+            _keyboards?.Clear();
             _drawnScreen = -1;
             Store = store;
             _flow = new ContraptionFlow(settings.Rules, settings.Flow, store);
@@ -228,6 +231,7 @@ namespace Game.Unity
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
             {
+                _keyboards.Clear();
                 _flow?.FocusLost();
             }
             else
@@ -244,6 +248,8 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
+            _keyboards = new(KeyboardBindings, AcceptKey,
+                (time, key, down, slot, id) => _flow.Key(time, key, down, slot, id));
             BuildAudio();
 
             Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
@@ -274,7 +280,9 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                if (_flow?.Screen == FlowScreen.Confirm) { _drawnScreen = -1; }
                 SyncMouseEvents();
+                InputSystem.onDeviceChange += DeviceChanged;
                 InputSystem.onEvent += ReadInputEvent;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             }
@@ -284,6 +292,12 @@ namespace Game.Unity
         {
             ReleaseMouseEvents();
             InputSystem.onEvent -= ReadInputEvent;
+            InputSystem.onDeviceChange -= DeviceChanged;
+            _keyboards?.Clear();
+            // 無効の間の解放・取消・方向は届かないので、押しているキーを忘れ、確認ならフォーカスを失った時と同じに扱う。
+            if (_flow?.Screen == FlowScreen.Confirm) { _flow.FocusLost(); }
+            else { _flow?.ResetInput(); }
+
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
 
@@ -303,27 +317,27 @@ namespace Game.Unity
 
             if (device is Keyboard keyboard)
             {
-                ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, inputEvent);
-                ReadKey(keyboard.wKey, FlowKey.Up, 1, inputEvent);
-                ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, inputEvent);
-                ReadKey(keyboard.sKey, FlowKey.Down, 3, inputEvent);
-                ReadKey(keyboard.leftArrowKey, FlowKey.Left, 4, inputEvent);
-                ReadKey(keyboard.aKey, FlowKey.Left, 5, inputEvent);
-                ReadKey(keyboard.rightArrowKey, FlowKey.Right, 6, inputEvent);
-                ReadKey(keyboard.dKey, FlowKey.Right, 7, inputEvent);
-                ReadKey(keyboard.enterKey, FlowKey.Confirm, 8, inputEvent);
-                ReadKey(keyboard.numpadEnterKey, FlowKey.Confirm, 9, inputEvent);
-                ReadKey(keyboard.escapeKey, FlowKey.Back, 10, inputEvent);
-                ReadKey(keyboard.rKey, FlowKey.ToggleRun, 11, inputEvent);
-                ReadKey(keyboard.tabKey, FlowKey.NextChallenge, 12, inputEvent);
-                ReadKey(keyboard.digit1Key, FlowKey.Digit1, 13, inputEvent);
-                ReadKey(keyboard.digit2Key, FlowKey.Digit2, 14, inputEvent);
-                ReadKey(keyboard.digit3Key, FlowKey.Digit3, 15, inputEvent);
-                ReadKey(keyboard.digit4Key, FlowKey.Digit4, 16, inputEvent);
-                ReadKey(keyboard.digit5Key, FlowKey.Digit5, 17, inputEvent);
-                ReadKey(keyboard.digit6Key, FlowKey.Digit6, 18, inputEvent);
-                ReadKey(keyboard.digit7Key, FlowKey.Digit7, 19, inputEvent);
-                ReadKey(keyboard.digit8Key, FlowKey.Digit8, 20, inputEvent);
+                _keyboards.Read(keyboard.upArrowKey, FlowKey.Up, 0, inputEvent);
+                _keyboards.Read(keyboard.wKey, FlowKey.Up, 1, inputEvent);
+                _keyboards.Read(keyboard.downArrowKey, FlowKey.Down, 2, inputEvent);
+                _keyboards.Read(keyboard.sKey, FlowKey.Down, 3, inputEvent);
+                _keyboards.Read(keyboard.leftArrowKey, FlowKey.Left, 4, inputEvent);
+                _keyboards.Read(keyboard.aKey, FlowKey.Left, 5, inputEvent);
+                _keyboards.Read(keyboard.rightArrowKey, FlowKey.Right, 6, inputEvent);
+                _keyboards.Read(keyboard.dKey, FlowKey.Right, 7, inputEvent);
+                _keyboards.Read(keyboard.enterKey, FlowKey.Confirm, 8, inputEvent);
+                _keyboards.Read(keyboard.numpadEnterKey, FlowKey.Confirm, 9, inputEvent);
+                _keyboards.Read(keyboard.escapeKey, FlowKey.Back, 10, inputEvent);
+                _keyboards.Read(keyboard.rKey, FlowKey.ToggleRun, 11, inputEvent);
+                _keyboards.Read(keyboard.tabKey, FlowKey.NextChallenge, 12, inputEvent);
+                _keyboards.Read(keyboard.digit1Key, FlowKey.Digit1, 13, inputEvent);
+                _keyboards.Read(keyboard.digit2Key, FlowKey.Digit2, 14, inputEvent);
+                _keyboards.Read(keyboard.digit3Key, FlowKey.Digit3, 15, inputEvent);
+                _keyboards.Read(keyboard.digit4Key, FlowKey.Digit4, 16, inputEvent);
+                _keyboards.Read(keyboard.digit5Key, FlowKey.Digit5, 17, inputEvent);
+                _keyboards.Read(keyboard.digit6Key, FlowKey.Digit6, 18, inputEvent);
+                _keyboards.Read(keyboard.digit7Key, FlowKey.Digit7, 19, inputEvent);
+                _keyboards.Read(keyboard.digit8Key, FlowKey.Digit8, 20, inputEvent);
             }
             else if (device is Mouse mouse)
             {
@@ -380,14 +394,28 @@ namespace Game.Unity
                 ? position
                 : mouse.position.ReadValue();
 
-        private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
+        /// <summary>
+        /// 端末の最終更新より古い押下は、押し直しか前の状態の再通知かを区別できない。確認では、Escを当て、
+        /// 方向は選択が曖昧になった印だけを残し、決定は取消になる時だけ効かせる（<c>LateConfirm</c>）。
+        /// </summary>
+        private bool AcceptKey(FlowKey key, double time, PressTiming timing)
         {
-            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed)
+            if (!CanPress(time)) { return false; }
+            if (timing == PressTiming.Current) { return true; }
+            if (_flow.Screen == FlowScreen.Confirm)
             {
-                if (value >= 0.5f && !CanPress(inputEvent.time)) { return; }
-                _flow.Key(inputEvent.time, key, value >= 0.5f, source);
+                if (key is FlowKey.Up or FlowKey.Down) { _flow.UncertainDirection(time); }
+                else if (key == FlowKey.Confirm) { _flow.LateConfirm(time); }
+
+                return key == FlowKey.Back;
             }
+
+            // 遅れて届いた保持の通知を短押しにすると、編集・実行の切り替えや課題の変更を何度も繰り返せてしまう。
+            return _flow.Screen is not (FlowScreen.Edit or FlowScreen.Run) || key == FlowKey.Back;
         }
+
+        private void DeviceChanged(InputDevice device, InputDeviceChange change) =>
+            _keyboards.DeviceChanged(device, change, InputState.currentTime);
 
         private void Update()
         {

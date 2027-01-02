@@ -4,10 +4,10 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using Games100.Input;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
@@ -33,6 +33,8 @@ namespace Game.Unity
         [SerializeField] private MeshFilter meshFilter;
         [SerializeField] private MeshRenderer meshRenderer;
 
+        private const int KeyboardBindings = 21;
+        private KeyboardHolds<FlowKey> _keyboards;
         private OrbitFlow _flow;
         private OrbitHud _hud;
         private FontAsset _font;
@@ -102,6 +104,7 @@ namespace Game.Unity
         internal void ReinitializeForCaptureOrTests(ISaveStore store)
         {
             Manual = true;
+            _keyboards?.Clear();
             Store = store;
             _flow = new OrbitFlow(settings.Rules, settings.Flow, store);
             _drawnMenu = -1;
@@ -183,7 +186,8 @@ namespace Game.Unity
                 return;
             }
 
-            if (value && !_focused)
+            if (_focused == value) { return; }
+            if (value)
             {
                 // 復帰後に「やめる」を描き直すまでの操作は、選び直しとして受け付けない。
                 _drawnMenu = -1;
@@ -194,6 +198,7 @@ namespace Game.Unity
             _ignoreUntilFrame = Time.frameCount + 1;
             if (!value)
             {
+                _keyboards.Clear();
                 _flow?.FocusLost();
             }
             else
@@ -210,6 +215,8 @@ namespace Game.Unity
             }
 
             ValidateConfiguration();
+            _keyboards = new(KeyboardBindings, AcceptKey,
+                (time, key, down, slot, id) => _flow.Key(time, key, down, slot, id));
             Store = FirstStore = SaveIsolation.Choose(_storeOverride, CreateStore);
             _flow = new OrbitFlow(settings.Rules, settings.Flow, Store);
             _flow.Start(InputState.currentTime);
@@ -246,6 +253,8 @@ namespace Game.Unity
         {
             if (Application.isPlaying)
             {
+                if (_flow?.InConfirm == true) { _drawnMenu = -1; }
+                InputSystem.onDeviceChange += DeviceChanged;
                 InputSystem.onEvent += ReadInputEvent;
                 AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
                 RebuildTone();
@@ -255,6 +264,13 @@ namespace Game.Unity
         private void OnDisable()
         {
             InputSystem.onEvent -= ReadInputEvent;
+            InputSystem.onDeviceChange -= DeviceChanged;
+            _keyboards?.Clear();
+            _pressed = null;
+            // 無効の間の解放・取消・方向は届かないので、押しているキーを忘れ、確認ならフォーカスを失った時と同じに扱う。
+            if (_flow?.InConfirm == true) { _flow.FocusLost(); }
+            else { _flow?.ResetInput(); }
+
             AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
         }
 
@@ -281,7 +297,7 @@ namespace Game.Unity
         }
 
         private bool AcceptInput =>
-            Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
+            isActiveAndEnabled && Application.isPlaying && !Manual && !EvidenceCapture.IsRunning && _focused &&
             Time.frameCount > _ignoreUntilFrame && _flow != null;
 
         private void ObservePress(double time)
@@ -329,37 +345,51 @@ namespace Game.Unity
                 return;
             }
 
-            ReadKey(keyboard.upArrowKey, FlowKey.Up, 0, inputEvent);
-            ReadKey(keyboard.wKey, FlowKey.Up, 1, inputEvent);
-            ReadKey(keyboard.downArrowKey, FlowKey.Down, 2, inputEvent);
-            ReadKey(keyboard.sKey, FlowKey.Down, 3, inputEvent);
-            ReadKey(keyboard.leftArrowKey, FlowKey.Left, 4, inputEvent);
-            ReadKey(keyboard.aKey, FlowKey.Left, 5, inputEvent);
-            ReadKey(keyboard.rightArrowKey, FlowKey.Right, 6, inputEvent);
-            ReadKey(keyboard.dKey, FlowKey.Right, 7, inputEvent);
-            ReadKey(keyboard.enterKey, FlowKey.Confirm, 8, inputEvent);
-            ReadKey(keyboard.numpadEnterKey, FlowKey.Confirm, 9, inputEvent);
-            ReadKey(keyboard.escapeKey, FlowKey.Back, 10, inputEvent);
-            ReadKey(keyboard.leftShiftKey, FlowKey.ThrottleUp, 11, inputEvent);
-            ReadKey(keyboard.rightShiftKey, FlowKey.ThrottleUp, 12, inputEvent);
-            ReadKey(keyboard.leftCtrlKey, FlowKey.ThrottleDown, 13, inputEvent);
-            ReadKey(keyboard.rightCtrlKey, FlowKey.ThrottleDown, 14, inputEvent);
-            ReadKey(keyboard.spaceKey, FlowKey.ThrustToggle, 15, inputEvent);
-            ReadKey(keyboard.digit1Key, FlowKey.Warp1, 16, inputEvent);
-            ReadKey(keyboard.digit2Key, FlowKey.Warp2, 17, inputEvent);
-            ReadKey(keyboard.digit3Key, FlowKey.Warp3, 18, inputEvent);
-            ReadKey(keyboard.pKey, FlowKey.Prediction, 19, inputEvent);
-            ReadKey(keyboard.rKey, FlowKey.Retry, 20, inputEvent);
+            _keyboards.Read(keyboard.upArrowKey, FlowKey.Up, 0, inputEvent);
+            _keyboards.Read(keyboard.wKey, FlowKey.Up, 1, inputEvent);
+            _keyboards.Read(keyboard.downArrowKey, FlowKey.Down, 2, inputEvent);
+            _keyboards.Read(keyboard.sKey, FlowKey.Down, 3, inputEvent);
+            _keyboards.Read(keyboard.leftArrowKey, FlowKey.Left, 4, inputEvent);
+            _keyboards.Read(keyboard.aKey, FlowKey.Left, 5, inputEvent);
+            _keyboards.Read(keyboard.rightArrowKey, FlowKey.Right, 6, inputEvent);
+            _keyboards.Read(keyboard.dKey, FlowKey.Right, 7, inputEvent);
+            _keyboards.Read(keyboard.enterKey, FlowKey.Confirm, 8, inputEvent);
+            _keyboards.Read(keyboard.numpadEnterKey, FlowKey.Confirm, 9, inputEvent);
+            _keyboards.Read(keyboard.escapeKey, FlowKey.Back, 10, inputEvent);
+            _keyboards.Read(keyboard.leftShiftKey, FlowKey.ThrottleUp, 11, inputEvent);
+            _keyboards.Read(keyboard.rightShiftKey, FlowKey.ThrottleUp, 12, inputEvent);
+            _keyboards.Read(keyboard.leftCtrlKey, FlowKey.ThrottleDown, 13, inputEvent);
+            _keyboards.Read(keyboard.rightCtrlKey, FlowKey.ThrottleDown, 14, inputEvent);
+            _keyboards.Read(keyboard.spaceKey, FlowKey.ThrustToggle, 15, inputEvent);
+            _keyboards.Read(keyboard.digit1Key, FlowKey.Warp1, 16, inputEvent);
+            _keyboards.Read(keyboard.digit2Key, FlowKey.Warp2, 17, inputEvent);
+            _keyboards.Read(keyboard.digit3Key, FlowKey.Warp3, 18, inputEvent);
+            _keyboards.Read(keyboard.pKey, FlowKey.Prediction, 19, inputEvent);
+            _keyboards.Read(keyboard.rKey, FlowKey.Retry, 20, inputEvent);
         }
 
-        private void ReadKey(ButtonControl control, FlowKey key, int source, InputEventPtr inputEvent)
+        /// <summary>
+        /// 端末の最終更新より古い押下は、押し直しか前の状態の再通知かを区別できない。確認では、Escを当て、
+        /// 方向は選択が曖昧になった印だけを残し、決定は取消になる時だけ効かせる（<c>LateConfirm</c>）。
+        /// </summary>
+        private bool AcceptKey(FlowKey key, double time, PressTiming timing)
         {
-            if (control.ReadValueFromEvent(inputEvent, out var value) && (value >= 0.5f) != control.isPressed &&
-                (value < 0.5f || CanPress(inputEvent.time)))
+            if (!CanPress(time)) { return false; }
+            if (timing == PressTiming.Current) { return true; }
+            if (_flow.InConfirm)
             {
-                _flow.Key(inputEvent.time, key, value >= 0.5f, source);
+                if (key is FlowKey.Up or FlowKey.Down or FlowKey.Left or FlowKey.Right) { _flow.UncertainDirection(time); }
+                else if (key == FlowKey.Confirm) { _flow.LateConfirm(time); }
+
+                return key == FlowKey.Back;
             }
+
+            // 遅れて届いた保持の通知を短押しにすると、推力の切り替えややり直しを何度も繰り返せてしまう。
+            return _flow.Screen != FlowScreen.Flight || key == FlowKey.Back;
         }
+
+        private void DeviceChanged(InputDevice device, InputDeviceChange change) =>
+            _keyboards.DeviceChanged(device, change, InputState.currentTime);
 
         private void Update()
         {
