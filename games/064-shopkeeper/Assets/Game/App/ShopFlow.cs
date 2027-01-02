@@ -165,12 +165,20 @@ namespace Game.App
         private double _confirmSince = double.MinValue;
         private bool _confirmationDrawn;
         private bool _awaitsRedraw;
+
+        /// <summary>確認で最後に当てた方向と、「はい」を選んでいる間に届いた古い決定の時刻。どちらより前の入力も、後から届くことがある。</summary>
+        private double _lastDirection = double.MinValue;
+        private double _lateDecision = double.MinValue;
+
+        /// <summary>何を選んでいたか分からなくなり、「やめる」へ戻した。描き直すまでの決定は、その選択を見て押したものではない。</summary>
+        private bool _doubted;
+        private double _doubtDrawnAt = double.MinValue;
         private readonly ShopRules _rules;
         private readonly SnapshotSave<ShopRun> _save;
         private readonly FlowSettings _settings;
         private const int LogSize = 16;
 
-        private readonly Queue<Intent> _intents = new();
+        private readonly List<Intent> _intents = new();
         private readonly List<CommandRecord> _log = new();
 
         /// <summary>今の店が最後に書けた・引き継いだセーブを消す権限。1 度も書けていなければ null。</summary>
@@ -348,7 +356,10 @@ namespace Game.App
         public void Enqueue(Intent intent)
         {
             if (!HasFocus) { return; }
-            _intents.Enqueue(intent);
+            // 起きた順に当てる。同じ時刻と、時刻のない入力は受け取った順。
+            var at = _intents.Count;
+            while (at > 0 && _intents[at - 1].Time > intent.Time) { at--; }
+            _intents.Insert(at, intent);
         }
 
         /// <summary>1 フレームの処理：たまった入力を起きた順に、その時刻までの Tick を進めてから当てはめ、最後に <paramref name="now"/>（秒）までの Tick を進める。</summary>
@@ -359,7 +370,8 @@ namespace Game.App
             _frameBudget = _settings.MaxTicksPerFrame;
             while (_intents.Count > 0)
             {
-                var intent = _intents.Dequeue();
+                var intent = _intents[0];
+                _intents.RemoveAt(0);
                 var time = double.IsFinite(intent.Time) ? Math.Min(intent.Time, now) : _now;
                 var screen = Screen;
                 var serial = Serial;
@@ -401,7 +413,8 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var intent = _intents.Dequeue();
+                var intent = _intents[0];
+                _intents.RemoveAt(0);
                 if (!CanApply(intent)) { continue; }
                 var confirming = InConfirmation;
                 ApplyOne(intent);
@@ -417,7 +430,15 @@ namespace Game.App
         /// <summary>確認を初めて（フォーカスを取り戻したら、もう一度）HUD に反映した時刻。ふだんの再描画やカーソル移動では更新しない。</summary>
         public void MarkConfirmationDrawn(double time)
         {
-            if (!InConfirmation || (_confirmationDrawn && !_awaitsRedraw) || !double.IsFinite(time)) { return; }
+            if (!InConfirmation || !double.IsFinite(time)) { return; }
+            if (_doubted)
+            {
+                // 戻した選択が見えた。この後の決定は受け付ける。
+                _doubted = false;
+                _doubtDrawnAt = time;
+            }
+
+            if (_confirmationDrawn && !_awaitsRedraw) { return; }
             _confirmationDrawn = true;
             _awaitsRedraw = false;
             _confirmSince = Math.Max(_confirmSince, time);
@@ -446,10 +467,22 @@ namespace Game.App
                 return;
             }
 
+            DropInput();
+            if (IsTicking) { Pause(); }
+        }
+
+        /// <summary>入力の受け口が止まった（部品の無効化）。届かない解放・取消・方向があるので、フォーカスを失った時と同じに扱い、確認は描き直すまで受け付けない。</summary>
+        public void ResetInput()
+        {
+            DropInput();
+            if (InConfirmation) { _awaitsRedraw = true; }
+        }
+
+        private void DropInput()
+        {
             _intents.Clear();
             // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
             if (InConfirmation) { MenuCursor = ConfirmNo; }
-            if (IsTicking) { Pause(); }
         }
 
         /// <summary>
@@ -546,6 +579,9 @@ namespace Game.App
             if (InConfirmation && double.IsFinite(intent.Time) && (_awaitsRedraw || intent.Time < _confirmSince)) { return false; }
             if (!intent.IsPointer) { return true; }
             if (intent.Version != PickVersion) { return false; }
+
+            // 取消を取りこぼしたかもしれない間のクリックは、描き直した確認を見て押したものではない。
+            if (InConfirmation && double.IsFinite(intent.Time) && (_doubted || intent.Time < _doubtDrawnAt)) { return false; }
             if (double.IsFinite(_focusRegainedAt) && double.IsFinite(intent.Time) &&
                 intent.Time >= _focusRegainedAt - _settings.FocusGuardSeconds &&
                 intent.Time <= _focusRegainedAt + _settings.FocusGuardSeconds) { return false; }
@@ -567,6 +603,12 @@ namespace Game.App
         private void Apply(Intent intent)
         {
             if (!HasFocus) { return; }
+            if (intent.Late)
+            {
+                if (InConfirmation) { ApplyLate(intent.Key, intent.Time); }
+                return;
+            }
+
             switch (Screen)
             {
                 case FlowScreen.Title:
@@ -591,7 +633,7 @@ namespace Game.App
                     break;
                 case FlowScreen.Confirm:
                     if (IsKey(intent, InputKey.Cancel)) { CancelConfirm(); }
-                    else { Menu(intent, ConfirmCount, DecideConfirm); }
+                    else if (intent.IsPointer || FollowsChoice(intent.Key, intent.Time)) { Menu(intent, ConfirmCount, DecideConfirm); }
                     break;
                 case FlowScreen.Result:
                     Menu(intent, ResultCount, ConfirmResult);
@@ -781,6 +823,56 @@ namespace Game.App
             PickVersion++;
             if (deal.IsActive) { return; }
             SetVisit(Visit.Leaving, _settings.LeaveTicks);
+        }
+
+        /// <summary>
+        /// 確認への方向・決定が、今の選択に続けて押されたものか。違えば「やめる」へ戻して選び直しを求める。
+        /// 複数の端末の入力は、押した順に届くとは限らない。
+        /// </summary>
+        private bool FollowsChoice(InputKey key, double time)
+        {
+            if (!double.IsFinite(time)) { return true; }
+            var direction = key is InputKey.Up or InputKey.Down;
+            if (!direction && key != InputKey.Confirm) { return true; }
+            var follows = direction ? time > _lateDecision : time >= _lastDirection;
+            if (direction) { _lastDirection = Math.Max(_lastDirection, time); }
+
+            // 戻した「やめる」を描く前の方向・決定は、戻る前の選択を見て押したもの。届くのが描いた後でも使わない。
+            if (_doubted || time < _doubtDrawnAt) { return false; }
+            if (follows) { return true; }
+            DoubtChoice();
+            return false;
+        }
+
+        /// <summary>
+        /// 端末が採用しない古い押下。押し直しか前の状態の再通知かを区別できないので、方向は選択を戻し、
+        /// 決定は「やめる」を選んでいたと分かるときだけ取消にする。どちらも承認にはしない。
+        /// </summary>
+        private void ApplyLate(InputKey key, double time)
+        {
+            if (key is InputKey.Up or InputKey.Down)
+            {
+                if (time >= _lastDirection || time <= _lateDecision) { DoubtChoice(); }
+                return;
+            }
+
+            if (key != InputKey.Confirm) { return; }
+            if (_doubted || time <= _lastDirection) { DoubtChoice(); }
+            else if (MenuCursor == ConfirmNo) { CancelConfirm(); }
+            else { _lateDecision = Math.Max(_lateDecision, time); }
+        }
+
+        private void DoubtChoice()
+        {
+            MenuCursor = ConfirmNo;
+            _doubted = true;
+            Version++;
+        }
+
+        private void ForgetChoiceTimes()
+        {
+            _lastDirection = _lateDecision = _doubtDrawnAt = double.MinValue;
+            _doubted = false;
         }
 
         private void Menu(Intent intent, int count, Action confirm)
@@ -1045,6 +1137,7 @@ namespace Game.App
             _confirmTarget = overwrites ? _save.Content : null;
             _confirmFrom = Screen;
             _confirmationDrawn = false;
+            ForgetChoiceTimes();
             if (double.IsFinite(_now)) { _confirmSince = Math.Max(_confirmSince, _now); }
             Confirming = kind;
             ConfirmQuestion = Question(kind);

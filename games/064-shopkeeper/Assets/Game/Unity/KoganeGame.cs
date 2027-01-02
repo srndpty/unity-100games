@@ -5,9 +5,11 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using Games100.Input;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -30,6 +32,8 @@ namespace Game.Unity
         [SerializeField] private Camera? _camera;
         [SerializeField] private KoganeStage? _stage;
 
+        private const int KeyboardBindings = 18;
+        private KeyboardHolds<InputKey> _keyboards = null!;
         private readonly List<InputAction> _actions = new();
         private KoganeAudio? _audio;
         private KoganeHud? _hud;
@@ -84,6 +88,7 @@ namespace Game.Unity
         public void Reinitialize(int firstSeed, ISaveStore? store = null)
         {
             if (store != null) { Store = store; }
+            _keyboards.Clear();
             Flow = CreateFlow(firstSeed);
             _audio?.SyncBaseline(Flow.Cues);
             Render();
@@ -97,6 +102,11 @@ namespace Game.Unity
             {
                 throw new InvalidOperationException("KoganeGame の SerializeField が未設定です。");
             }
+
+            _keyboards = new(KeyboardBindings, AcceptKey, (time, key, down, _, _) =>
+            {
+                if (down) { Flow.Enqueue(Intent.Press(key, NotAfterNow(time))); }
+            });
 
             Settings.Validate();
             var stageError = _stage.Mismatch();
@@ -112,23 +122,29 @@ namespace Game.Unity
             _audio = new KoganeAudio(source);
             _audio.SyncBaseline(Flow.Cues);
 
-            Bind(InputKey.Up, "<Keyboard>/upArrow", "<Keyboard>/w");
-            Bind(InputKey.Down, "<Keyboard>/downArrow", "<Keyboard>/s");
-            Bind(InputKey.Left, "<Keyboard>/leftArrow", "<Keyboard>/a");
-            Bind(InputKey.Right, "<Keyboard>/rightArrow", "<Keyboard>/d");
-            Bind(InputKey.Confirm, "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space");
-            Bind(InputKey.Cancel, "<Keyboard>/escape");
-            Bind(InputKey.Buy, "<Keyboard>/z");
-            Bind(InputKey.Shelve, "<Keyboard>/x");
-            Bind(InputKey.Unshelve, "<Keyboard>/c");
-            Bind(InputKey.Accept, "<Keyboard>/y");
-            Bind(InputKey.Decline, "<Keyboard>/n", "<Keyboard>/backspace");
             BindMouse();
             foreach (var a in _actions) { a.Enable(); }
 
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Arial" }, 32);
             _hudRenderer.RegisterUIReloadCallback(OnHudReloaded);
             Render();
+        }
+
+        private void OnEnable()
+        {
+            InputSystem.onDeviceChange += DeviceChanged;
+            InputSystem.onEvent += ReadInputEvent;
+            SyncPressPosition();
+        }
+
+        /// <summary>無効の間の解放・取消・方向は届かないので、押しているキーを忘れ、確認は描き直すまで受け付けない。</summary>
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            InputSystem.onDeviceChange -= DeviceChanged;
+            _keyboards?.Clear();
+            Flow?.ResetInput();
+            SyncPressPosition();
         }
 
         private void OnDestroy()
@@ -145,15 +161,18 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            if (!hasFocus) { _keyboards?.Clear(); }
             // 撮影中はフォーカスで止めない（038）。
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             Flow.OnFocusChanged(hasFocus, Now);
+            SyncPressPosition();
         }
 
         private void Update()
         {
             // 撮影中とテストで実時間を止めた間（timeScale 0）は時計で進めない（台本とテストが Tick を進める）
             if (!EvidenceCapture.IsRunning && Time.timeScale > 0f) { Flow.Advance(Now); }
+            SyncPressPosition();
             if (Flow.QuitRequested && !_quitCalled)
             {
                 _quitCalled = true;
@@ -216,20 +235,75 @@ namespace Game.Unity
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>
-        private static double EventTime(InputAction.CallbackContext context) => Math.Min(context.time, Now);
+        private static double NotAfterNow(double time) => Math.Min(time, Now);
 
-        /// <summary>物理キーごとのアクション。押した瞬間だけ、時刻を付けて意図にする。</summary>
-        private void Bind(InputKey key, params string[] paths)
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
         {
-            foreach (var path in paths)
+            if (Flow == null || EvidenceCapture.IsRunning || device is not Keyboard keyboard ||
+                (!inputEvent.IsA<StateEvent>() && !inputEvent.IsA<DeltaStateEvent>())) { return; }
+
+            _keyboards.Read(keyboard.upArrowKey, InputKey.Up, 0, inputEvent);
+            _keyboards.Read(keyboard.wKey, InputKey.Up, 1, inputEvent);
+            _keyboards.Read(keyboard.downArrowKey, InputKey.Down, 2, inputEvent);
+            _keyboards.Read(keyboard.sKey, InputKey.Down, 3, inputEvent);
+            _keyboards.Read(keyboard.leftArrowKey, InputKey.Left, 4, inputEvent);
+            _keyboards.Read(keyboard.aKey, InputKey.Left, 5, inputEvent);
+            _keyboards.Read(keyboard.rightArrowKey, InputKey.Right, 6, inputEvent);
+            _keyboards.Read(keyboard.dKey, InputKey.Right, 7, inputEvent);
+            _keyboards.Read(keyboard.enterKey, InputKey.Confirm, 8, inputEvent);
+            _keyboards.Read(keyboard.numpadEnterKey, InputKey.Confirm, 9, inputEvent);
+            _keyboards.Read(keyboard.spaceKey, InputKey.Confirm, 10, inputEvent);
+            _keyboards.Read(keyboard.escapeKey, InputKey.Cancel, 11, inputEvent);
+            _keyboards.Read(keyboard.zKey, InputKey.Buy, 12, inputEvent);
+            _keyboards.Read(keyboard.xKey, InputKey.Shelve, 13, inputEvent);
+            _keyboards.Read(keyboard.cKey, InputKey.Unshelve, 14, inputEvent);
+            _keyboards.Read(keyboard.yKey, InputKey.Accept, 15, inputEvent);
+            _keyboards.Read(keyboard.nKey, InputKey.Decline, 16, inputEvent);
+            _keyboards.Read(keyboard.backspaceKey, InputKey.Decline, 17, inputEvent);
+        }
+
+        private void DeviceChanged(InputDevice device, InputDeviceChange change) =>
+            _keyboards.DeviceChanged(device, change, InputState.currentTime);
+
+        /// <summary>
+        /// 端末の最終更新より古い押下は、押し直しか前の状態の再通知かを区別できない。確認では、取消を当て、方向と決定は
+        /// 選択が確かかどうかの判断にだけ使う。ほかの画面では仕入れや値段の提示を何度も送ってしまうので、当てない。
+        /// </summary>
+        private bool AcceptKey(InputKey key, double time, PressTiming timing)
+        {
+            if (!Flow.HasFocus) { return false; }
+            if (timing == PressTiming.Current) { return true; }
+            if (Flow.Screen != FlowScreen.Confirm) { return false; }
+            if (key == InputKey.Cancel) { return true; }
+            Flow.Enqueue(Intent.LatePress(key, NotAfterNow(time)));
+            return false;
+        }
+
+        // 1 回の更新に届いた押下と移動が 1 つにまとめられると、押した位置が移動した先の項目になる。確認の間だけ、まとめない。
+        // 設定は全ての端末と部品で共通なので、最後の確認が終わった時に、自分で変えた値だけを戻す。
+        private static int _confirmations;
+        private static InputSettings? _changedSettings;
+        private bool _separatesPress;
+
+        private void SyncPressPosition()
+        {
+            var needed = isActiveAndEnabled && !EvidenceCapture.IsRunning && Flow is { Screen: FlowScreen.Confirm, HasFocus: true };
+            if (needed == _separatesPress) { return; }
+            _separatesPress = needed;
+            if (needed)
             {
-                var action = new InputAction($"{key}_{path}", InputActionType.Button, path);
-                action.performed += context =>
+                if (++_confirmations == 1 && !InputSystem.settings.disableRedundantEventsMerging)
                 {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Enqueue(Intent.Press(key, EventTime(context))); }
-                };
-                _actions.Add(action);
+                    _changedSettings = InputSystem.settings;
+                    _changedSettings.disableRedundantEventsMerging = true;
+                }
+
+                return;
             }
+
+            if (--_confirmations != 0) { return; }
+            if (_changedSettings != null && _changedSettings.disableRedundantEventsMerging) { _changedSettings.disableRedundantEventsMerging = false; }
+            _changedSettings = null;
         }
 
         private void BindMouse()
@@ -237,8 +311,11 @@ namespace Game.Unity
             var action = new InputAction("Mouse_left", InputActionType.Button, "<Mouse>/leftButton");
             action.performed += context =>
             {
-                if (Flow == null || EvidenceCapture.IsRunning || context.control.device is not Mouse mouse) { return; }
-                PressAt(mouse.position.ReadValue(), EventTime(context));
+                if (!isActiveAndEnabled || Flow == null || EvidenceCapture.IsRunning || context.control.device is not Mouse mouse) { return; }
+
+                // ほかの部品が設定を戻していたら、確認で押した位置が確かではない。
+                if (Flow.Screen == FlowScreen.Confirm && !InputSystem.settings.disableRedundantEventsMerging) { return; }
+                PressAt(mouse.position.ReadValue(), NotAfterNow(context.time));
             };
             _actions.Add(action);
         }

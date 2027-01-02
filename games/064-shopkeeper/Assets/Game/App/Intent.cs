@@ -73,7 +73,7 @@ namespace Game.App
     /// </summary>
     public readonly struct Intent : IEquatable<Intent>
     {
-        private Intent(IntentKind kind, InputKey key, PickTarget target, int value, int version, double time)
+        private Intent(IntentKind kind, InputKey key, PickTarget target, int value, int version, double time, bool late = false)
         {
             Kind = kind;
             Key = key;
@@ -81,6 +81,7 @@ namespace Game.App
             Value = value;
             Version = version;
             Time = time;
+            Late = late;
         }
 
         public IntentKind Kind { get; }
@@ -96,21 +97,26 @@ namespace Game.App
 
         public double Time { get; }
 
+        /// <summary>端末が採用しない古い押下。確認の選択が確かかどうかの判断にだけ使い、ふだんの操作には当てない。</summary>
+        public bool Late { get; }
+
         public bool IsPointer => Kind == IntentKind.Pick;
 
         public static Intent Press(InputKey key, double time = double.NaN) => new(IntentKind.Key, key, default, 0, -1, time);
 
+        public static Intent LatePress(InputKey key, double time) => new(IntentKind.Key, key, default, 0, -1, time, late: true);
+
         public static Intent Pick(PickTarget target, int value, int version, double time = double.NaN) => new(IntentKind.Pick, default, target, value, version, time);
 
         /// <summary>時刻だけを付け直した写し（HUD の照合は時刻なしで作る）。</summary>
-        public Intent At(double time) => new(Kind, Key, Target, Value, Version, time);
+        public Intent At(double time) => new(Kind, Key, Target, Value, Version, time, Late);
 
         public bool Equals(Intent other) =>
-            Kind == other.Kind && Key == other.Key && Target == other.Target && Value == other.Value && Version == other.Version && Time.Equals(other.Time);
+            Kind == other.Kind && Key == other.Key && Target == other.Target && Value == other.Value && Version == other.Version && Time.Equals(other.Time) && Late == other.Late;
 
         public override bool Equals(object? obj) => obj is Intent other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Kind, Key, Target, Value, Version, Time);
+        public override int GetHashCode() => HashCode.Combine(Kind, Key, Target, Value, Version, Time, Late);
 
         public override string ToString() => Kind == IntentKind.Key ? $"Key({Key}, {Time})" : $"Pick({Target}, {Value}, 版 {Version}, {Time})";
 

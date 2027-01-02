@@ -1,0 +1,181 @@
+作品,層,変異,流したPlayModeの試験数,失敗した新規試験（種類）,失敗した既存試験（種類）,共通部品自身の試験の失敗,差が出た監査列の数（―は対象外）,判定,検出したもの,新規試験,既存試験,差が出た監査列
+045,App,確認で別名キーを取りこぼす,,2,0,―,―,検出,新規,AFreshDirectionAfterTheRedrawApproves AnAliasOfOneKeyboardAlsoMoves,,
+045,App,別端末の保持も消す,,2,0,―,0,検出,新規,ReleasingOneKeyboardKeepsTheOther WalkingContinuesUntilEveryKeyboardReleases,,
+045,App,端末番号を無視（Flow）,,5,0,―,3,検出,新規・監査列,AFreshDirectionAfterTheRedrawApproves AnotherKeyboardMovesWhileTheFirstHolds OrdinaryMenusCountOneKeyboardOnce ReleasingOneKeyboardKeepsTheOther WalkingContinuesUntilEveryKeyboardReleases,,approveHold pressRelease twoUpIn
+045,App,今回：捨てた方向の保持を覚えない,,1,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotEndTheWait,,
+045,App,ふだんも別名キーを押し直しにする,,1,0,―,―,検出,新規,OrdinaryMenusCountOneKeyboardOnce,,
+045,App,遅配の版の照合を外す,,1,0,―,―,検出,新規,ALateDecisionQueuedBeforeTheQuestionIsStale,,
+045,App,押したままの重複を当てる,,1,0,―,―,検出,新規,ReleasingOneKeyboardKeepsTheOther,,
+045,App,別端末もふだんは押し直しにしない,,1,0,―,―,検出,新規,OrdinaryMenusCountOneKeyboardOnce,,
+045,App,離すと向きを必ず消す,,1,0,―,―,検出,新規,WalkingContinuesUntilEveryKeyboardReleases,,
+045,App,初期化・失焦で保持を消さない,,0,1,―,0,検出,既存,,HoldingKeepsWalking_AndFocusLossPausesAndDropsHeldKeys,
+045,App,遅配の受付待ちの照合を外す,,1,0,―,―,検出,新規,ALateDecisionFromTheWaitIsIgnored,,
+045,App,確認の外でも遅配を当てる,,1,0,―,―,検出,新規,ALateDecisionCancelsOnlyOnce,,
+045,App,遅配を今の入力として扱う,,11,0,―,3,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionCancelsOnlyOnce ALateDecisionOnYesDoesNothing ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,leDoubtAfter leYes leYesFresh
+045,App,画面版の照合を外す（決定）,,2,8,―,0,検出,新規・既存,ALateDecisionOnNoCancels ALateDecisionQueuedBeforeTheQuestionIsStale,FailedContinue_DoesNotStartANewAdventure FocusLossDropsWhatWasReceived InputQueuedBeforeTheQuestionOpens_NeverDestroys InputQueuedWithASuccessfulRetry_DoesNotLeave InputReceivedBeforeTheChange_DoesNothingAfterIt PauseIsNotReleasedByOldInput SplittingTheFrame_JudgesByWhenItWasReceived StarterIsChosenOnlyAfterSeeingTheList,
+045,App,受付待ちの照合を外す（決定）,,2,6,―,0,検出,新規・既存,ADirectionFromBeforeTheRedrawDoesNotEndTheWait ALateDecisionBelongsToItsOwnQuestion,ConfirmAfterARecordAction_WaitsForTheGuard DirectionHeldWhileOpening_DoesNotChoose DoubleTap_LeavesTheQuestionOnTheScreen InputQueuedBeforeTheQuestionOpens_NeverDestroys MashingAfterARetryOnTheTitle_DoesNotStartAGame TheWaitIsNeitherLongerNorShorter,
+045,App,離しても向きを残す,,20,61,―,0,検出,新規・既存,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionCancelsOnlyOnce ALateDecisionFromTheWaitIsIgnored ALateDecisionOnNoCancels ALateDecisionOnYesDoesNothing ALateDecisionQueuedBeforeTheQuestionIsStale ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAliasOfOneKeyboardAlsoMoves AnAnswerFromBeforeTheRedrawDoesNotApprove AnotherKeyboardMovesWhileTheFirstHolds CancelWorksDuringTheDoubt ReleasingOneKeyboardKeepsTheOther ResettingTheInputReturnsToNo TheSameTimeIsAlsoUnknown WalkingContinuesUntilEveryKeyboardReleases,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AWaitEndedByADirectionStaysEnded AnAnswerWithoutChoosingAgainDoesNotApprove AnotherClearWhileFailing_IsAlsoKept AskingAgainAfterCancellingWorks AutopilotLeavesTheQuestionWithoutOverwriting AutoplayClearWithProtectedRecords_OffersNoRecoveryOnTheResult AutoplayClearsDoNotTouchTheRecords BestTicksKeepTheWholeLong BothFail_AndEachRecoversAlone CancelAndReleaseQueuedWithTheOpening_StillWork CancellingInAnyWay_KeepsTheProtection ClearCountSaturates ClearingShowsTheResultSavesRecords_AndRematchUsesANewSeed ClearsWhileWritingFails_AreCountedOnceAcrossTheTitleAndReplays ConfirmAfterARecordAction_WaitsForTheGuard ConfirmedRemakeStillKeepsRecordsThatBecameReadable ContinuingFromASaveGivesTheSameFuture CountSaturates_ButBestsAndTheUnsavedCountStayRight DifferentBestsFromSeveralUnsavedClearsAreAllKept DirectionHeldWhileOpening_DoesNotChoose DirectionReleasedInTheSameFrameAsLeavingAMenu_DoesNotStick EveryTitleItemDoesWhatItSays ExceptionWhileRecording_StillShowsTheResultAndCountsOnce FailedRemakeDoesNotLeaveAPermission HumanPacedPilotAlsoClears_AndTakesLonger InputQueuedBeforeTheQuestionOpens_NeverDestroys InputQueuedWithASuccessfulRetry_DoesNotLeave InputWhileAwayIsIgnored KnownStates_DecideWhetherToAsk LoadedWorld_IsNotSharedWithTheSave LockedFilesAreKeptAndUsableAfterTheLock LongFailureReasonIsShortened MashingAfterARetryOnTheTitle_DoesNotStartAGame MashingOnTheResult_NeverRemakes MergedRecordsCanAlwaysBeReadBack OversizedFilesAreNeitherMissingNorOverwritten PermissionForOneFileIsNotUsedForTheOther RandomOperationsMatchTheModel ReadFailureOnRetryReplacesTheOldWriteFailure ReadFailureThenRecovery_AddsTheClearOnce RecordWriteFailureIsShownAndKeepsTheClearUnsaved RecordsThatComeBackWhileAsking_AreMergedOrLeftAlone RecordsThatVanishAfterAReadFailure_AreNotRecreatedSilently RecoveredReadThenThreeWriteFailures_StillAddsOnce RecoveringTheRecords_DoesNotTouchTheWorldOrTheAdventure RejectedRecordsAreNotErasedWithoutAsking RemakeThatFailsKeepsEverything ReplayingAnOldAdventure_AddsAClearAndNeverRewindsTheRecords SaveThatBecomesUnreadableAfterStart_IsProtected SeedOneClearsTheGame TappingADirectionWalksOneStep_EvenIfReleasedInTheSameFrame TheGameAdvancesTheSame_WhateverTheStoresDo TheUnsavedClearIsKeptForTheNextTry TheWaitIsNeitherLongerNorShorter TwentySeedsClear UnlockedBeforeTheClear_KeepsTheOldRecords UnsavedClearSurvivesTheTitle_AndRereadingDoesNotCountTwice VanishedRecordsAreNotRecreatedWithoutAsking WriteFailureReasonIsShownOnTheTitleAndTheResult_UntilSaved,
+045,App,全ての承認を禁止,,12,23,―,2,検出,新規・既存・監査列,ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionFromTheWaitIsIgnored ALateDecisionOnYesDoesNothing ALateDecisionQueuedBeforeTheQuestionIsStale ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove ResettingTheInputReturnsToNo TheSameTimeIsAlsoUnknown,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AWaitEndedByADirectionStaysEnded AskingAgainAfterCancellingWorks ConfirmAfterARecordAction_WaitsForTheGuard ConfirmedRemakeStillKeepsRecordsThatBecameReadable DoubleTap_LeavesTheQuestionOnTheScreen FailedOverwrite_AsksAgainNextTime FailedRemakeDoesNotLeaveAPermission FailedRemakeFromTheTitleShowsTheReason InputQueuedBeforeTheQuestionOpens_NeverDestroys KnownStates_DecideWhetherToAsk LockedFilesAreKeptAndUsableAfterTheLock MashingAfterARetryOnTheTitle_DoesNotStartAGame PermissionForOneFileIsNotUsedForTheOther RandomOperationsMatchTheModel RecordsThatComeBackWhileAsking_AreMergedOrLeftAlone RecordsThatVanishAfterAReadFailure_AreNotRecreatedSilently RejectedRecordsAreNotErasedWithoutAsking RemakeThatFailsKeepsEverything SaveThatChangesWhileAsking_IsKept TheUnsavedClearIsKeptForTheNextTry VanishedRecordsAreNotRecreatedWithoutAsking,approveHold leYesFresh
+045,App,後から届く古い方向（遅配）を無視,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,確認の初期化を外す,,1,0,―,0,検出,新規,ALateDecisionBelongsToItsOwnQuestion,,
+045,App,遅配方向の曖昧さを無視,,5,0,―,3,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotEndTheWait ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,doubtReversed lateDown leDoubtAfter
+045,App,順序を登録順に戻す,,2,0,―,0,検出,新規,ALateDecisionOnNoCancels ALateDirectionStopsTheApproval,,
+045,App,選び直しより古い方向でも戻す,,1,0,―,―,検出,新規,AFreshChoiceIsNotStoppedByAnOlderDirection,,
+045,App,同じ時刻の古い方向を無視,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,後から届く古い方向（今の入力）を無視,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,「はい」での遅配決定を忘れる,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,遅配決定を全て捨てる,,3,0,―,6,検出,新規・監査列,ALateDecisionCancelsOnlyOnce ALateDecisionOnNoCancels ALateDecisionWithAnUnknownChoiceStopsTheApproval,,leCancelOnly leDown leDownOne leFocus leReverse leStall
+045,App,「やめる」での遅配決定を捨てる,,2,0,―,―,検出,新規,ALateDecisionCancelsOnlyOnce ALateDecisionOnNoCancels,,
+045,App,選び直しより古い遅配決定を今の選択で扱う,,2,0,―,1,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ALateDecisionWithAnUnknownChoiceStopsTheApproval,,leReverse
+045,App,今回：方向の検査を外す,,6,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+045,App,描き直す前の時刻の決定を通す,,1,0,―,―,検出,新規,AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+045,App,方向より古い決定を通す,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,曖昧な間の遅配決定で取消にする,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,戻した後の決定を通す,,2,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval,,
+045,App,方向の時刻を覚えない,,3,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshChoiceIsNotStoppedByAnOlderDirection ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+045,App,今回：描いた後に届いた描く前の方向を通す,,2,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+045,App,今回：方向を描いた後も全て捨てる,,6,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,
+045,App,今回：戻した後・描く前に届いた方向を通す,,5,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval,,
+045,App,曖昧でも選択を戻さない,,6,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,
+045,App,描いても曖昧さを解かない,,7,0,―,0,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,
+045,App,初期化・失焦で「やめる」へ戻さない,,1,7,―,0,検出,新規・既存,ResettingTheInputReturnsToNo,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AWaitEndedByADirectionStaysEnded AnAnswerWithoutChoosingAgainDoesNotApprove AskingAgainAfterCancellingWorks InputWhileAwayIsIgnored TheUnsavedClearIsKeptForTheNextTry,
+045,App,初期化・失焦で列を消さない,,1,3,―,―,検出,新規・既存,ResettingTheInputReturnsToNo,AFreshAnswerAfterTheReturnWorks AnAnswerWithoutChoosingAgainDoesNotApprove TheTitleKeepsItsRowAndDropsTheOldDecision,
+045,App,今回：捨てた方向で受付待ちを解く,,2,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotEndTheWait AnIgnoredDirectionDoesNotHideAnOlderDecision,,
+045,App,今回：捨てた方向を待ちの解除時刻として覚える,,1,0,―,―,検出,新規,AnIgnoredDirectionDoesNotHideAnOlderDecision,,
+045,App,今回：描いた時刻ちょうどの入力を捨てる,,7,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ADirectionFromBeforeTheRedrawDoesNotEndTheWait AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnIgnoredDirectionDoesNotHideAnOlderDecision TheSameTimeIsAlsoUnknown,,
+045,Unity,端末番号を渡さない,98,4,0,―,3,検出,新規・監査列,AnotherKeyboardAnswersWhileTheFirstHolds DisablingReturnsTheChoiceToNo LateNotices WalkingContinuesUntilEveryKeyboardReleases,,approveHold pressRelease twoUpIn
+045,Unity,端末終了時に解放しない（購読しない）,98,2,0,―,2,検出,新規・監査列,AnotherKeyboardAnswersWhileTheFirstHolds WalkingFollowsOnlyItsOwnKeyboard,,readdUp softUp
+045,Unity,失焦で保持を消さない,98,0,0,―,0,未検出,,,,
+045,Unity,無効化で保持を消さない,98,1,0,―,2,検出,新規・監査列,DisablingReturnsTheChoiceToNo,,componentUp offRelease
+045,Unity,無効化で Flow を初期化しない,98,1,0,―,0,検出,新規,DisablingReturnsTheChoiceToNo,,
+045,Unity,無効化で購読を外さない,98,9,6,―,28,検出,新規・既存・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AHeldKeyActsOnce AnotherKeyboardAnswersWhileTheFirstHolds DisablingReturnsTheChoiceToNo LateNotices LateNoticesDoNotRepeatOrdinaryActions PressesWhileDisabledAreNotKept WalkingContinuesUntilEveryKeyboardReleases WalkingFollowsOnlyItsOwnKeyboard,AutoplayIgnoresFocusLoss_AndPauseResumesWithPOrEnter BrokenRecords_AreRemadeOnlyAfterConfirmingWithKeys FocusLossPauses_AndShowsThePausePanel LateConfirmation LosingFocusReturnsTheChoiceToNo TwoConfirmsInOneFrame_StopAtTheStarterList,altDecide approveHold componentUp currentOther disabledUp doubtReversed dupFocus enterHold lateDown leCancelOnly leDoubtAfter leDown leDownOne leEsc leFocus leHeldNotice leReverse leStall leYes leYesFresh offRelease pressRelease readdUp removedUp softUp threeEsc twoUpIn v3_focus
+045,Unity,古い通知を今の通知として扱う,98,3,0,―,3,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices LateNoticesDoNotRepeatOrdinaryActions,,leDoubtAfter leYes leYesFresh
+045,Unity,遅配を全て捨てる,98,2,0,―,10,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices,,doubtReversed lateDown leCancelOnly leDoubtAfter leDown leDownOne leEsc leFocus leReverse leStall
+045,Unity,遅配の取消を捨てる,98,1,0,―,1,検出,新規・監査列,LateNotices,,leEsc
+045,Unity,確認の外でも遅配を渡す,98,0,0,―,0,未検出,,,,
+045,Unity,無効化で描画の印を残す,98,1,0,―,0,検出,新規,DisablingReturnsTheChoiceToNo,,
+045,Unity,描いたことを Flow に伝えない,98,2,0,―,0,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices,,
+045,Unity,作り直しで保持を消さない,98,0,0,―,0,未検出,,,,
+045,共通部品,共通：ReadValueをisPressedに戻す,98,0,0,1,0,検出,部品自身,,,
+045,共通部品,共通：接続番号の再利用,98,4,0,4,2,検出,新規・部品自身・監査列,AnotherKeyboardAnswersWhileTheFirstHolds DisablingReturnsTheChoiceToNo LateNotices WalkingContinuesUntilEveryKeyboardReleases,,pressRelease twoUpIn
+045,共通部品,共通：再接続で同じ番号に戻す,98,0,0,3,0,検出,部品自身,,,
+045,共通部品,共通：端末終了時の解放を送らない,98,1,0,7,0,検出,新規・部品自身,WalkingFollowsOnlyItsOwnKeyboard,,
+045,共通部品,共通：端末終了時に他端末の保持も消す,98,1,0,5,0,検出,新規・部品自身,WalkingFollowsOnlyItsOwnKeyboard,,
+045,共通部品,共通：古い通知を今の通知として扱う,98,3,0,2,3,検出,新規・部品自身・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices LateNoticesDoNotRepeatOrdinaryActions,,leDoubtAfter leYes leYesFresh
+045,共通部品,共通：古い解放を適用する,98,1,0,2,0,検出,新規・部品自身,WalkingFollowsOnlyItsOwnKeyboard,,
+045,共通部品,共通：押したままの重複を送る,98,0,0,1,0,検出,部品自身,,,
+061,App,初期化で描き直しを求めない,,1,0,―,―,検出,新規,ResettingTheInputReturnsToNo,,
+061,App,順序を登録順に戻す,,2,0,―,0,検出,新規,ALateDecisionOnNoCancels ALateDirectionStopsTheApproval,,
+061,App,確認の外でも遅配を当てる,,1,0,―,―,検出,新規,ALateDecisionCancelsOnlyOnce,,
+061,App,遅配を今の入力として扱う,,11,0,―,3,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionCancelsOnlyOnce ALateDecisionOnYesDoesNothing ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount TheSameTimeIsAlsoUnknown,,leDoubtAfter leYes leYesFresh
+061,App,別端末の保持も消す,,1,0,―,0,検出,新規,WalkingContinuesUntilEveryKeyboardReleases,,
+061,App,端末番号を無視（Flow）,,1,0,―,0,検出,新規,WalkingContinuesUntilEveryKeyboardReleases,,
+061,App,確認の初期化を外す,,1,0,―,0,検出,新規,ALateDecisionBelongsToItsOwnQuestion,,
+061,App,初期化・失焦で保持を消さない,,1,0,―,0,検出,新規,WalkingContinuesUntilEveryKeyboardReleases,,
+061,App,描画境界の照合を外す,,2,5,―,0,検出,新規・既存,ResettingTheInputReturnsToNo TheDrawDecidesWhichDirectionsCount,LateDirectionAndDecision LateManualConfirmAndCancel LatePressBeforeHudOrFocus PressesBeforeTheRedrawAreIgnored ReopenedQuestionTime,
+061,App,全ての承認を禁止,,9,19,―,2,検出,新規・既存・監査列,AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionOnYesDoesNothing ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove ResettingTheInputReturnsToNo TheSameTimeIsAlsoUnknown,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AfterAnAbandonedGame_ThePilotPlaysTheNextGameTheSame AskingAgainAfterCancellingWorks ConfirmedStartThatCannotWrite_DoesNotStart_AndAsksAgain ExceptionWhileOverwriting_ClosesTheConfirm InputRightAfterTheConfirm_DoesNotLeak LateDirectionAndDecision LateManualConfirmAndCancel LeavingForTheTitle_StaysConsistent_AndCanGoOn LeavingWithoutSaving_AsksFirst_AndKeepsTheLastSave MatchesTheModel PendingDirectionAfterException PressesBeforeTheRedrawAreIgnored SaveReplacedWhileConfirming_IsNotOverwritten_AndTheAnswerIsNotReused SaveTitleConfirm_ThatFails_KeepsTheFarm StartNew_AsksBeforeReplacingAnything StartWhileLocked_PlaysWithoutTouchingTheFile_AndSaysSo TheWaitIsNeitherLongerNorShorter,approveHold leYesFresh
+061,App,後から届く古い方向（遅配）を無視,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,遅配方向の曖昧さを無視,,5,0,―,3,検出,新規・監査列,ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount TheSameTimeIsAlsoUnknown,,doubtReversed lateDown leDoubtAfter
+061,App,描き直し待ちの照合を外す,,1,1,―,―,検出,新規・既存,ResettingTheInputReturnsToNo,PressesBeforeTheRedrawAreIgnored,
+061,App,受付待ちの照合を外す（決定）,,1,2,―,0,検出,新規・既存,ALateDecisionBelongsToItsOwnQuestion,InputRightAfterTheConfirm_DoesNotLeak TheWaitIsNeitherLongerNorShorter,
+061,App,選び直しより古い方向でも戻す,,1,0,―,―,検出,新規,AFreshChoiceIsNotStoppedByAnOlderDirection,,
+061,App,同じ時刻の古い方向を無視,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,「はい」での遅配決定を忘れる,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,「やめる」での遅配決定を捨てる,,2,0,―,―,検出,新規,ALateDecisionCancelsOnlyOnce ALateDecisionOnNoCancels,,
+061,App,後から届く古い方向（今の入力）を無視,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,遅配決定を全て捨てる,,3,0,―,6,検出,新規・監査列,ALateDecisionCancelsOnlyOnce ALateDecisionOnNoCancels ALateDecisionWithAnUnknownChoiceStopsTheApproval,,leCancelOnly leDown leDownOne leFocus leReverse leStall
+061,App,選び直しより古い遅配決定を今の選択で扱う,,2,0,―,1,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ALateDecisionWithAnUnknownChoiceStopsTheApproval,,leReverse
+061,App,曖昧な間の遅配決定で取消にする,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,方向より古い決定を通す,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,方向の時刻を覚えない,,3,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshChoiceIsNotStoppedByAnOlderDirection ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+061,App,戻した後の決定を通す,,2,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval,,
+061,App,描き直す前の時刻の決定を通す,,1,0,―,―,検出,新規,AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+061,App,今回：方向の検査を外す,,6,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount,,
+061,App,今回：戻した後・描く前に届いた方向を通す,,4,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval,,
+061,App,曖昧でも選択を戻さない,,7,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount TheSameTimeIsAlsoUnknown,,
+061,App,描いても曖昧さを解かない,,7,0,―,0,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount TheSameTimeIsAlsoUnknown,,
+061,App,今回：描いた後に届いた描く前の方向を通す,,3,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount,,
+061,App,今回：方向を描いた後も全て捨てる,,6,0,―,―,検出,新規,AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheDrawDecidesWhichDirectionsCount TheSameTimeIsAlsoUnknown,,
+061,App,初期化・失焦で「やめる」へ戻さない,,1,7,―,0,検出,新規・既存,ResettingTheInputReturnsToNo,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AnAnswerWithoutChoosingAgainDoesNotApprove AskingAgainAfterCancellingWorks InputWhileAwayIsIgnored PressesBeforeTheRedrawAreIgnored TheNextMorningKeepsTheOtherSave,
+061,App,初期化・失焦で列を消さない,,0,2,―,―,検出,既存,,InputsOfOneFrame_StopAtTheConfirm TheTitleKeepsItsRowAndDropsTheOldDecision,
+061,App,今回：描いた時刻ちょうどの入力を捨てる,,1,0,―,―,検出,新規,TheDrawDecidesWhichDirectionsCount,,
+061,Unity,端末番号を渡さない,97,1,0,―,0,検出,新規,WalkingContinuesUntilEveryKeyboardReleases,,
+061,Unity,端末終了時に解放しない（購読しない）,97,2,0,―,2,検出,新規・監査列,AnotherKeyboardAnswersWhileTheFirstHolds WalkingFollowsOnlyItsOwnKeyboard,,readdUp softUp
+061,Unity,失焦で保持を消さない,97,0,0,―,0,未検出,,,,
+061,Unity,無効化で保持を消さない,97,1,0,―,2,検出,新規・監査列,DisablingReturnsTheChoiceToNo,,componentUp offRelease
+061,Unity,無効化で Flow を初期化しない,97,1,0,―,0,検出,新規,DisablingReturnsTheChoiceToNo,,
+061,Unity,無効化で購読を外さない,97,2,0,―,0,検出,新規,PressesWhileDisabledAreNotKept WalkingFollowsOnlyItsOwnKeyboard,,
+061,Unity,古い通知を今の通知として扱う,97,3,0,―,3,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices LateNoticesDoNotRepeatOrdinaryActions,,leDoubtAfter leYes leYesFresh
+061,Unity,遅配を全て捨てる,97,2,0,―,10,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices,,doubtReversed lateDown leCancelOnly leDoubtAfter leDown leDownOne leEsc leFocus leReverse leStall
+061,Unity,遅配の取消を捨てる,97,1,0,―,1,検出,新規・監査列,LateNotices,,leEsc
+061,Unity,確認の外でも遅配を渡す,97,1,0,―,0,検出,新規,LateNoticesDoNotRepeatOrdinaryActions,,
+061,Unity,作り直しで保持を消さない,97,0,0,―,0,未検出,,,,
+061,共通部品,共通：ReadValueをisPressedに戻す,97,0,0,1,0,検出,部品自身,,,
+061,共通部品,共通：接続番号の再利用,97,1,0,4,0,検出,新規・部品自身,WalkingContinuesUntilEveryKeyboardReleases,,
+061,共通部品,共通：再接続で同じ番号に戻す,97,0,0,3,0,検出,部品自身,,,
+061,共通部品,共通：端末終了時の解放を送らない,97,1,0,7,0,検出,新規・部品自身,WalkingFollowsOnlyItsOwnKeyboard,,
+061,共通部品,共通：端末終了時に他端末の保持も消す,97,1,0,5,0,検出,新規・部品自身,WalkingFollowsOnlyItsOwnKeyboard,,
+061,共通部品,共通：古い通知を今の通知として扱う,97,3,0,2,3,検出,新規・部品自身・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices LateNoticesDoNotRepeatOrdinaryActions,,leDoubtAfter leYes leYesFresh
+061,共通部品,共通：古い解放を適用する,97,1,0,2,0,検出,新規・部品自身,WalkingFollowsOnlyItsOwnKeyboard,,
+061,共通部品,共通：押したままの重複を送る,97,1,0,1,0,検出,新規・部品自身,TheDrawDecidesWhichDirectionsCount,,
+064,App,順序を登録順に戻す,,2,0,―,0,検出,新規,ALateDecisionOnNoCancels ALateDirectionStopsTheApproval,,
+064,App,初期化で描き直しを求めない,,1,0,―,―,検出,新規,ResettingTheInputReturnsToNo,,
+064,App,確認の外でも遅配を当てる,,1,0,―,―,検出,新規,ALateDecisionCancelsOnlyOnce,,
+064,App,確認の初期化を外す,,1,0,―,0,検出,新規,ALateDecisionBelongsToItsOwnQuestion,,
+064,App,遅配を今の入力として扱う,,11,0,―,4,検出,新規・監査列,AClickDuringTheDoubtIsRefused ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionCancelsOnlyOnce ALateDecisionOnYesDoesNothing ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,leDoubtAfter leDoubtClick leYes leYesFresh
+064,App,全ての承認を禁止,,10,21,―,4,検出,新規・既存・監査列,AClickDuringTheDoubtIsRefused AFreshChoiceIsNotStoppedByAnOlderDirection AFreshDirectionAfterTheRedrawApproves ALateDecisionBelongsToItsOwnQuestion ALateDecisionOnYesDoesNothing ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove ResettingTheInputReturnsToNo TheSameTimeIsAlsoUnknown,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AfterTheConfirm_TradeClicksWorkAgainWithinHalfASecond AnyThrowingCall_LeavesAValidState_AndCanGoOn AskingAgainAfterCancellingWorks ClickMashing_NeverConfirms ConfirmedStartThatCannotWrite_DoesNotStart_AndAsksAgain DuplicateRestoreDoesNotExtendConfirmation DuplicateRestoreKeepsClickBoundary LateDirectionAndDecision LateManualConfirmAndCancel LeavingWithoutThisMorningsSave_AsksFirst MatchesTheModel OnlyValidClicksExtendTheDeadline PressesBeforeTheRedrawAreIgnored Retry_AsksBeforeReplacingARecoveredSave Retry_KeepsTheTradeNotice SaveReplacedWhileConfirming_IsNotOverwritten_AndTheAnswerIsNotReused StartNew_AsksBeforeReplacingAnything StartNew_OutsideTheTitleAndResult_ChangesNothing TheWaitIsNeitherLongerNorShorter,approveHold leYesFresh posYesNoS v3_normal
+064,App,描画境界の照合を外す,,1,5,―,0,検出,新規・既存,ResettingTheInputReturnsToNo,LateDirectionAndDecision LateManualConfirmAndCancel LatePressBeforeHudOrFocus PressesBeforeTheRedrawAreIgnored ReopenedQuestionTime,
+064,App,描き直し待ちの照合を外す,,1,1,―,―,検出,新規・既存,ResettingTheInputReturnsToNo,PressesBeforeTheRedrawAreIgnored,
+064,App,古い承認クリックの失効を外す,,2,0,―,2,検出,新規・監査列,AClickDuringTheDoubtIsRefused ADirectionFromBeforeTheRedrawDoesNotChooseAgain,,leDoubtAfter leDoubtClick
+064,App,描き直す前の時刻のクリックを通す,,2,0,―,―,検出,新規,AClickDuringTheDoubtIsRefused ADirectionFromBeforeTheRedrawDoesNotChooseAgain,,
+064,App,戻した後・描く前のクリックを通す,,1,0,―,―,検出,新規,AClickDuringTheDoubtIsRefused,,
+064,App,クリックの画面版の照合を外す,,0,3,―,0,検出,既存,,AnOldClickDoesNotAnswerTheReopenedQuestion ClickMashing_NeverConfirms OnlyValidClicksExtendTheDeadline,
+064,App,選び直しより古い方向でも戻す,,1,0,―,―,検出,新規,AFreshChoiceIsNotStoppedByAnOlderDirection,,
+064,App,遅配方向の曖昧さを無視,,6,0,―,3,検出,新規・監査列,AClickDuringTheDoubtIsRefused ADirectionFromBeforeTheRedrawDoesNotChooseAgain ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,doubtReversed lateDown leDoubtAfter
+064,App,受付待ちの照合を外す（決定）,,1,5,―,0,検出,新規・既存,ALateDecisionBelongsToItsOwnQuestion,AfterTheConfirm_TradeClicksWorkAgainWithinHalfASecond ClickMashing_NeverConfirms OnlyValidClicksExtendTheDeadline RetryPressedTwice_StaysPaused TheWaitIsNeitherLongerNorShorter,
+064,App,同じ時刻の古い方向を無視,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,後から届く古い方向（遅配）を無視,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,後から届く古い方向（今の入力）を無視,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,「やめる」での遅配決定を捨てる,,2,0,―,―,検出,新規,ALateDecisionCancelsOnlyOnce ALateDecisionOnNoCancels,,
+064,App,遅配決定を全て捨てる,,4,0,―,8,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ALateDecisionCancelsOnlyOnce ALateDecisionOnNoCancels ALateDecisionWithAnUnknownChoiceStopsTheApproval,,leCancelOnly leClick leDirClick leDown leDownOne leFocus leReverse leStall
+064,App,選び直しより古い遅配決定を今の選択で扱う,,2,0,―,1,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain ALateDecisionWithAnUnknownChoiceStopsTheApproval,,leReverse
+064,App,「はい」での遅配決定を忘れる,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,曖昧な間の遅配決定で取消にする,,1,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,方向の時刻を覚えない,,3,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshChoiceIsNotStoppedByAnOlderDirection ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,描き直す前の時刻の決定を通す,,1,0,―,―,検出,新規,AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+064,App,今回：方向の検査を外す,,5,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+064,App,方向より古い決定を通す,,1,0,―,―,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval,,
+064,App,戻した後の決定を通す,,2,0,―,0,検出,新規,ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval,,
+064,App,今回：戻した後・描く前に届いた方向を通す,,4,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval,,
+064,App,今回：描いた後に届いた描く前の方向を通す,,2,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AnAnswerFromBeforeTheRedrawDoesNotApprove,,
+064,App,描いても曖昧さを解かない,,7,0,―,0,検出,新規,AClickDuringTheDoubtIsRefused ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,
+064,App,初期化・失焦で「やめる」へ戻さない,,1,7,―,0,検出,新規・既存,ResettingTheInputReturnsToNo,AFreshAnswerAfterTheReturnWorks AHeldDirectionDoesNotMoveAfterTheReturn AnAnswerWithoutChoosingAgainDoesNotApprove AskingAgainAfterCancellingWorks InputWhileAwayIsIgnored PressesBeforeTheRedrawAreIgnored TheNextMorningKeepsTheOtherSave,
+064,App,今回：方向を描いた後も全て捨てる,,5,0,―,―,検出,新規,AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,
+064,App,曖昧でも選択を戻さない,,6,0,―,―,検出,新規,ADirectionFromBeforeTheRedrawDoesNotChooseAgain AFreshDirectionAfterTheRedrawApproves ALateDecisionWithAnUnknownChoiceStopsTheApproval ALateDirectionStopsTheApproval AnAnswerFromBeforeTheRedrawDoesNotApprove TheSameTimeIsAlsoUnknown,,
+064,App,初期化・失焦で列を消さない,,0,1,―,―,検出,既存,,TheTitleKeepsItsRowAndDropsTheOldDecision,
+064,App,今回：描いた時刻ちょうどの入力を捨てる,,1,0,―,―,検出,新規,TheDrawDecidesWhichDirectionsCount,,
+064,Unity,端末終了時に解放しない（購読しない）,146,1,0,―,2,検出,新規・監査列,AnotherKeyboardAnswersWhileTheFirstHolds,,readdUp softUp
+064,Unity,失焦で保持を消さない,146,0,0,―,0,未検出,,,,
+064,Unity,無効化で保持を消さない,146,1,0,―,2,検出,新規・監査列,DisablingReturnsTheChoiceToNo,,componentUp offRelease
+064,Unity,無効化で Flow を初期化しない,146,1,0,―,0,検出,新規,DisablingReturnsTheChoiceToNo,,
+064,Unity,無効化で購読を外さない,146,1,0,―,0,検出,新規,PressesWhileDisabledAreNotKept,,
+064,Unity,古い通知を今の通知として扱う,146,3,0,―,4,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices LateNoticesDoNotRepeatOrdinaryActions,,leDoubtAfter leDoubtClick leYes leYesFresh
+064,Unity,遅配を全て捨てる,146,2,0,―,13,検出,新規・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices,,doubtReversed lateDown leCancelOnly leClick leDirClick leDoubtAfter leDoubtClick leDown leDownOne leEsc leFocus leReverse leStall
+064,Unity,遅配の取消を捨てる,146,1,0,―,1,検出,新規・監査列,LateNotices,,leEsc
+064,Unity,確認の外でも遅配を渡す,146,1,0,―,0,検出,新規,LateNoticesDoNotRepeatOrdinaryActions,,
+064,Unity,今回：無効の間のクリックを通す,146,1,0,―,―,検出,新規,ClicksWhileDisabledAreNotKept,,
+064,Unity,押下位置：統合を止めない,146,4,1,―,4,検出,新規・既存・監査列,APressCountsWhereItHappened ClicksWhileDisabledAreNotKept TheInputSettingIsSharedByEveryQuestion TheInputSettingReturnsAfterTheQuestion,LosingFocusReturnsTheChoiceToNo,posNoYesD posNoYesS posYesNoS v3_normal
+064,Unity,押下位置：設定を戻さない,146,2,0,―,0,検出,新規,TheInputSettingIsSharedByEveryQuestion TheInputSettingReturnsAfterTheQuestion,,
+064,Unity,押下位置：1 つ終わったら戻す,146,1,0,―,0,検出,新規,TheInputSettingIsSharedByEveryQuestion,,
+064,Unity,押下位置：統合中のクリックを通す,146,1,0,―,0,検出,新規,TheInputSettingIsSharedByEveryQuestion,,
+064,Unity,押下位置：無効化で戻さない,146,2,0,―,4,検出,新規・監査列,TheInputSettingIsSharedByEveryQuestion TheInputSettingReturnsAfterTheQuestion,,posNoYesD posNoYesS posYesNoS v3_normal
+064,Unity,押下位置：失焦で戻さない,146,1,0,―,0,検出,新規,TheInputSettingReturnsAfterTheQuestion,,
+064,Unity,作り直しで保持を消さない,146,0,0,―,0,未検出,,,,
+064,共通部品,共通：ReadValueをisPressedに戻す,146,0,0,1,0,検出,部品自身,,,
+064,共通部品,共通：接続番号の再利用,146,0,0,4,0,検出,部品自身,,,
+064,共通部品,共通：再接続で同じ番号に戻す,146,0,0,3,0,検出,部品自身,,,
+064,共通部品,共通：端末終了時の解放を送らない,146,0,0,7,0,検出,部品自身,,,
+064,共通部品,共通：端末終了時に他端末の保持も消す,146,0,0,5,0,検出,部品自身,,,
+064,共通部品,共通：古い通知を今の通知として扱う,146,3,0,2,4,検出,新規・部品自身・監査列,ADirectionFromBeforeTheRedrawDoesNotChooseAgain LateNotices LateNoticesDoNotRepeatOrdinaryActions,,leDoubtAfter leDoubtClick leYes leYesFresh
+064,共通部品,共通：古い解放を適用する,146,0,0,2,0,検出,部品自身,,,
+064,共通部品,共通：押したままの重複を送る,146,0,0,1,0,検出,部品自身,,,
