@@ -1,0 +1,10 @@
+層,試験,確かめること,094の件数,095の件数,097の件数,追加修正の前の失敗（094／095／097）
+App,ALateDecisionWithAnUnknownChoiceStopsTheApproval,押した時の選択が分からなければ「やめる」へ戻し、古いクリックと決定を止める。選び直した承認は1回で効く,70,70,50,70／70／50
+App,ALateDecisionOnNoCancels,「やめる」選択中の遅配の決定は取消。続くキー・クリック・処理落ち、登録順の入れ替えでも承認にならない,42,42,30,42／42／30
+App,ALateDecisionDuringTheGuardExtendsIt,（094）受付待ちの間の遅配の決定は捨てて待ちを延ばす。待ちの間に押した物は後から届いても効かない,7,0,0,7／0／0
+App,ALateDecisionCancelsOnlyOnce,同じフレームに遅配の決定が2つ届いても取消は1回。2つ目を戻った画面のメニューの決定にしない,7,7,5,7／7／5
+App,ALateDecisionOnYesDoesNothing,「はい」選択中の遅配の決定は何度届いても何もしない。今の決定・クリックは1回で承認,14,14,10,0／0／0
+App,ALateDecisionBelongsToItsOwnQuestion,前の確認の決定・確認を開く前の決定・不正な時刻は、今の確認に効かない,7,7,5,0／0／0
+App,ALateDecisionFromBeforeTheQuestionKeepsTheGuard,（094）確認を開く前の遅配の決定は受付待ちを延ばさない,7,0,0,0／0／0
+App,ALateDecisionInASkipKeepsTheWait,飛ばした区間の方向の後に遅配の決定が届いても、選び直しを止める期限を縮めない,7,7,5,0／0／0
+PlayMode,LateDecisions,仮想端末から実シーンへ送り、取消・何もしない・選び直しの3通りと、書込・原文を確かめる,16,18,18,12／14／14

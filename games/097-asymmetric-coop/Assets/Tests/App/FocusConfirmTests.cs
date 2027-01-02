@@ -24,7 +24,7 @@ namespace Game.App.Tests
         private static readonly string[] _merged = { "7", "8", "9" };
 
         /// <summary>確認の開き方・守る物・承認の結果。</summary>
-        private sealed class Case
+        internal sealed class Case
         {
             public ProbeStore Store { get; } = new(Broken);
             public CoopFlow Flow = null!;
