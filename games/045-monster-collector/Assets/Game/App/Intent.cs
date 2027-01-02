@@ -13,14 +13,16 @@ namespace Game.App
         Pause = 6,
     }
 
-    /// <summary>入力の意図。物理キーごとに番号（KeySlot）を付け、押下と解放を別に送る（035・037）。</summary>
+    /// <summary>入力の意図。物理キーごとに番号（KeySlot）を付け、押下と解放を別に送る（035・037）。<see cref="Device"/> は端末の接続の番号（0 は操縦役・テスト）。</summary>
     public readonly struct Intent : IEquatable<Intent>
     {
-        public Intent(InputButton button, int keySlot, bool pressed)
+        public Intent(InputButton button, int keySlot, bool pressed, long device = 0, bool late = false)
         {
             Button = button;
             KeySlot = keySlot;
             Pressed = pressed;
+            Device = device;
+            Late = late;
         }
 
         public InputButton Button { get; }
@@ -29,11 +31,16 @@ namespace Game.App
 
         public bool Pressed { get; }
 
-        public bool Equals(Intent other) => Button == other.Button && KeySlot == other.KeySlot && Pressed == other.Pressed;
+        public long Device { get; }
+
+        /// <summary>端末が採用しない古い押下。確認の選択が確かかどうかの判断にだけ使い、ふだんの操作には当てない。</summary>
+        public bool Late { get; }
+
+        public bool Equals(Intent other) => Button == other.Button && KeySlot == other.KeySlot && Pressed == other.Pressed && Device == other.Device && Late == other.Late;
 
         public override bool Equals(object? obj) => obj is Intent other && Equals(other);
 
-        public override int GetHashCode() => ((int)Button * 397) ^ (KeySlot * 31) ^ (Pressed ? 1 : 0);
+        public override int GetHashCode() => ((int)Button * 397) ^ (KeySlot * 31) ^ (Pressed ? 1 : 0) ^ (Device.GetHashCode() << 8) ^ (Late ? 2 : 0);
 
         public static bool operator ==(Intent left, Intent right) => left.Equals(right);
 

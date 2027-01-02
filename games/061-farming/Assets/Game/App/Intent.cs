@@ -31,18 +31,20 @@ namespace Game.App
     }
 
     /// <summary>
-    /// 入力の意図。押下と解放を物理キーごとに送る（<see cref="Key"/> は同じ操作に割り当てた別のキーを区別する番号）。
+    /// 入力の意図。押下と解放を物理キーごとに送る（<see cref="Key"/> は同じ操作に割り当てた別のキーを、<see cref="Device"/> は端末の接続を区別する番号）。
     /// 押している移動キーは Flow がキーごとに持ち、一時停止・フォーカス喪失・画面の切り替えで空にする（035・037）。
     /// <see cref="Time"/> は入力が起きた時刻（秒、<see cref="FarmFlow.Advance"/> に渡す時計と同じ）。NaN なら当てはめた時点に起きたとする。
     /// </summary>
     public readonly struct Intent : IEquatable<Intent>
     {
-        public Intent(InputButton button, bool pressed, int key = 0, double time = double.NaN)
+        public Intent(InputButton button, bool pressed, int key = 0, double time = double.NaN, long device = 0, bool late = false)
         {
             Button = button;
             Pressed = pressed;
             Key = key;
             Time = time;
+            Device = device;
+            Late = late;
         }
 
         public InputButton Button { get; }
@@ -53,15 +55,22 @@ namespace Game.App
 
         public double Time { get; }
 
-        public static Intent Press(InputButton button, int key = 0, double time = double.NaN) => new(button, true, key, time);
+        public long Device { get; }
 
-        public static Intent Release(InputButton button, int key = 0, double time = double.NaN) => new(button, false, key, time);
+        /// <summary>端末が採用しない古い押下。確認の選択が確かかどうかの判断にだけ使い、ふだんの操作には当てない。</summary>
+        public bool Late { get; }
 
-        public bool Equals(Intent other) => Button == other.Button && Pressed == other.Pressed && Key == other.Key && Time.Equals(other.Time);
+        public static Intent Press(InputButton button, int key = 0, double time = double.NaN, long device = 0) => new(button, true, key, time, device);
+
+        public static Intent Release(InputButton button, int key = 0, double time = double.NaN, long device = 0) => new(button, false, key, time, device);
+
+        public static Intent LatePress(InputButton button, double time) => new(button, true, 0, time, late: true);
+
+        public bool Equals(Intent other) => Button == other.Button && Pressed == other.Pressed && Key == other.Key && Time.Equals(other.Time) && Device == other.Device && Late == other.Late;
 
         public override bool Equals(object? obj) => obj is Intent other && Equals(other);
 
-        public override int GetHashCode() => ((int)Button * 397) ^ (Pressed ? 1 : 0) ^ (Key << 8);
+        public override int GetHashCode() => ((int)Button * 397) ^ (Pressed ? 1 : 0) ^ (Key << 8) ^ (Device.GetHashCode() << 16) ^ (Late ? 2 : 0);
 
         public static bool operator ==(Intent left, Intent right) => left.Equals(right);
 

@@ -5,9 +5,11 @@ using System.IO;
 using Game.App;
 using Game.Core;
 using Game.Unity.Evidence;
+using Games100.Input;
 using SaveText;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UIElements;
 
 namespace Game.Unity
@@ -30,7 +32,8 @@ namespace Game.Unity
         [SerializeField] private Camera? _camera;
         [SerializeField] private HidamariStage? _stage;
 
-        private readonly List<InputAction> _actions = new();
+        private const int KeyboardBindings = 21;
+        private KeyboardHolds<InputButton> _keyboards = null!;
         private HidamariAudio? _audio;
         private HidamariHud? _hud;
         private Font? _font;
@@ -92,6 +95,7 @@ namespace Game.Unity
         /// <summary>最初のシードを差し替えて Flow を作り直す（撮影・テスト）。</summary>
         public void Reinitialize(int firstSeed)
         {
+            _keyboards.Clear();
             Flow = CreateFlow(firstSeed);
             _audio?.SyncBaseline(Flow.Cues);
             Render();
@@ -105,6 +109,12 @@ namespace Game.Unity
             {
                 throw new InvalidOperationException("HidamariGame の SerializeField が未設定です。");
             }
+
+            _keyboards = new(KeyboardBindings, AcceptKey, (time, button, down, slot, id) =>
+            {
+                if (down) { Flow.Press(button, slot, NotAfterNow(time), id); }
+                else { Flow.Release(button, slot, NotAfterNow(time), id); }
+            });
 
             Settings.Validate();
             var stageError = _stage.Mismatch();
@@ -124,29 +134,28 @@ namespace Game.Unity
             _audio = new HidamariAudio(source);
             _audio.SyncBaseline(Flow.Cues);
 
-            Bind(InputButton.Up, "<Keyboard>/w", "<Keyboard>/upArrow");
-            Bind(InputButton.Down, "<Keyboard>/s", "<Keyboard>/downArrow");
-            Bind(InputButton.Left, "<Keyboard>/a", "<Keyboard>/leftArrow");
-            Bind(InputButton.Right, "<Keyboard>/d", "<Keyboard>/rightArrow");
-            Bind(InputButton.Use, "<Keyboard>/space", "<Keyboard>/j");
-            Bind(InputButton.Confirm, "<Keyboard>/enter", "<Keyboard>/numpadEnter");
-            Bind(InputButton.Cancel, "<Keyboard>/escape");
-            Bind(InputButton.ToolHoe, "<Keyboard>/1", "<Keyboard>/numpad1");
-            Bind(InputButton.ToolCan, "<Keyboard>/2", "<Keyboard>/numpad2");
-            Bind(InputButton.ToolSeeds, "<Keyboard>/3", "<Keyboard>/numpad3");
-            Bind(InputButton.PrevSeed, "<Keyboard>/q");
-            Bind(InputButton.NextSeed, "<Keyboard>/e");
-            foreach (var a in _actions) { a.Enable(); }
-
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Arial" }, 32);
             _hudRenderer.RegisterUIReloadCallback(OnHudReloaded);
             Render();
         }
 
+        private void OnEnable()
+        {
+            InputSystem.onDeviceChange += DeviceChanged;
+            InputSystem.onEvent += ReadInputEvent;
+        }
+
+        /// <summary>無効の間の解放・取消・方向は届かないので、押しているキーを忘れ、確認は描き直すまで受け付けない。</summary>
+        private void OnDisable()
+        {
+            InputSystem.onEvent -= ReadInputEvent;
+            InputSystem.onDeviceChange -= DeviceChanged;
+            _keyboards?.Clear();
+            Flow?.ResetInput();
+        }
+
         private void OnDestroy()
         {
-            foreach (var a in _actions) { a.Dispose(); }
-            _actions.Clear();
             _audio?.Dispose();
             if (_font != null)
             {
@@ -157,6 +166,7 @@ namespace Game.Unity
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            if (!hasFocus) { _keyboards?.Clear(); }
             // 撮影中はフォーカスで止めない（038）。
             if (Flow == null || EvidenceCapture.IsRunning) { return; }
             Flow.OnFocusChanged(hasFocus, Now);
@@ -200,25 +210,51 @@ namespace Game.Unity
         }
 
         /// <summary>入力イベントが起きた時刻。今より後にはしない。</summary>
-        private static double EventTime(InputAction.CallbackContext context) => Math.Min(context.time, Now);
+        private static double NotAfterNow(double time) => Math.Min(time, Now);
 
-        /// <summary>物理キーごとのアクション。押下と解放を、キーの番号と起きた時刻つきで送る。</summary>
-        private void Bind(InputButton button, params string[] paths)
+        private void ReadInputEvent(InputEventPtr inputEvent, InputDevice device)
         {
-            for (var key = 0; key < paths.Length; key++)
-            {
-                var id = key;
-                var action = new InputAction($"{button}_{paths[key]}", InputActionType.Button, paths[key]);
-                action.performed += context =>
-                {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Press(button, id, EventTime(context)); }
-                };
-                action.canceled += context =>
-                {
-                    if (Flow != null && !EvidenceCapture.IsRunning) { Flow.Release(button, id, EventTime(context)); }
-                };
-                _actions.Add(action);
-            }
+            if (Flow == null || EvidenceCapture.IsRunning || device is not Keyboard keyboard ||
+                (!inputEvent.IsA<StateEvent>() && !inputEvent.IsA<DeltaStateEvent>())) { return; }
+
+            _keyboards.Read(keyboard.wKey, InputButton.Up, 0, inputEvent);
+            _keyboards.Read(keyboard.upArrowKey, InputButton.Up, 1, inputEvent);
+            _keyboards.Read(keyboard.sKey, InputButton.Down, 2, inputEvent);
+            _keyboards.Read(keyboard.downArrowKey, InputButton.Down, 3, inputEvent);
+            _keyboards.Read(keyboard.aKey, InputButton.Left, 4, inputEvent);
+            _keyboards.Read(keyboard.leftArrowKey, InputButton.Left, 5, inputEvent);
+            _keyboards.Read(keyboard.dKey, InputButton.Right, 6, inputEvent);
+            _keyboards.Read(keyboard.rightArrowKey, InputButton.Right, 7, inputEvent);
+            _keyboards.Read(keyboard.spaceKey, InputButton.Use, 8, inputEvent);
+            _keyboards.Read(keyboard.jKey, InputButton.Use, 9, inputEvent);
+            _keyboards.Read(keyboard.enterKey, InputButton.Confirm, 10, inputEvent);
+            _keyboards.Read(keyboard.numpadEnterKey, InputButton.Confirm, 11, inputEvent);
+            _keyboards.Read(keyboard.escapeKey, InputButton.Cancel, 12, inputEvent);
+            _keyboards.Read(keyboard.digit1Key, InputButton.ToolHoe, 13, inputEvent);
+            _keyboards.Read(keyboard.numpad1Key, InputButton.ToolHoe, 14, inputEvent);
+            _keyboards.Read(keyboard.digit2Key, InputButton.ToolCan, 15, inputEvent);
+            _keyboards.Read(keyboard.numpad2Key, InputButton.ToolCan, 16, inputEvent);
+            _keyboards.Read(keyboard.digit3Key, InputButton.ToolSeeds, 17, inputEvent);
+            _keyboards.Read(keyboard.numpad3Key, InputButton.ToolSeeds, 18, inputEvent);
+            _keyboards.Read(keyboard.qKey, InputButton.PrevSeed, 19, inputEvent);
+            _keyboards.Read(keyboard.eKey, InputButton.NextSeed, 20, inputEvent);
+        }
+
+        private void DeviceChanged(InputDevice device, InputDeviceChange change) =>
+            _keyboards.DeviceChanged(device, change, InputState.currentTime);
+
+        /// <summary>
+        /// 端末の最終更新より古い押下は、押し直しか前の状態の再通知かを区別できない。確認では、取消を当て、方向と決定は
+        /// 選択が確かかどうかの判断にだけ使う。ほかの画面では道具や歩きを何度も効かせてしまうので、当てない。
+        /// </summary>
+        private bool AcceptKey(InputButton button, double time, PressTiming timing)
+        {
+            if (!Flow.HasFocus) { return false; }
+            if (timing == PressTiming.Current) { return true; }
+            if (Flow.Screen != FlowScreen.Confirm) { return false; }
+            if (button == InputButton.Cancel) { return true; }
+            Flow.Enqueue(Intent.LatePress(button, NotAfterNow(time)));
+            return false;
         }
     }
 }

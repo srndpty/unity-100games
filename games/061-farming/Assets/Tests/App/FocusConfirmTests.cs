@@ -15,7 +15,7 @@ namespace Game.App.Tests
         private static readonly string[] _pending = { "nothing", "escape", "direction", "directionNo", "decision", "heldDirection", "heldDecision" };
 
         /// <summary>確認ごとの、開き方・守る物・承認の結果。</summary>
-        private sealed class Case
+        internal sealed class Case
         {
             public ProbeStore Store { get; } = new();
             public ProbeStore Other { get; } = new();

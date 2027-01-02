@@ -1025,14 +1025,15 @@ namespace Game.Unity.Tests
             Assert.That(Flow.Cursor, Is.EqualTo(1));
             Assert.That(Flow.DecisionWaiting, Is.False);
 
-            // 確認を開き直すと Guard が保持を消す。同じ確認を再描画し、受付境界だけを更新する。
+            // 無効の間の解放・取消は届かないので、保持を忘れ、確認の選択を「やめる」へ戻す。
             var releasedAt = InputState.currentTime;
             _game.enabled = false;
             yield return null;
             _game.enabled = true;
             _game.Render();
             Assert.That(InputState.currentTime, Is.GreaterThan(releasedAt));
-            Assert.That(Flow.HeldDirection, Is.EqualTo(Direction.Down));
+            Assert.That(Flow.HeldDirection, Is.Null);
+            Assert.That(Flow.Cursor, Is.Zero);
 
             events.Keys(keyboard, releasedAt);
             yield return null;
@@ -1041,7 +1042,7 @@ namespace Game.Unity.Tests
             events.Keys(keyboard, InputState.currentTime, Key.DownArrow);
             yield return null;
             Assert.That(Flow.HeldDirection, Is.EqualTo(Direction.Down));
-            Assert.That(Flow.Cursor, Is.Zero);
+            Assert.That(Flow.Cursor, Is.EqualTo(1));
             events.Keys(keyboard, InputState.currentTime);
             yield return null;
             Assert.That(Flow.HeldDirection, Is.Null);

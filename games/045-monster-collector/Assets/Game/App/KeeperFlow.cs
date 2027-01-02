@@ -108,9 +108,9 @@ namespace Game.App
         private static readonly string[] _resultItems = { "タイトルへ" };
         private readonly FlowSettings _settings;
         private readonly RandomSeries _seedRng;
-        private readonly Queue<(Intent Intent, (int Menu, int Screen) Epoch, double Time)> _intents = new();
+        private readonly List<(Intent Intent, (int Menu, int Screen) Epoch, double Time)> _intents = new();
         private readonly Queue<string> _dialogue = new();
-        private readonly int[] _heldSlots = new int[4];
+        private readonly List<(Direction Dir, int KeySlot, long Device)> _heldKeys = new();
         private readonly List<Direction> _heldOrder = new();
         private List<MenuItem> _items = new();
         private Action? _afterDialogue;
@@ -171,6 +171,7 @@ namespace Game.App
             {
                 if (_screen == value) { return; }
                 ChangeInput(screen: !IsConfirm(_screen) && !IsConfirm(value));
+                ForgetChoiceTimes();
                 _screen = value;
             }
         }
@@ -271,7 +272,21 @@ namespace Game.App
 
         private double _unlockedAt = double.MinValue;
 
-        public void Enqueue(Intent intent, double time = double.NaN) => _intents.Enqueue((intent, _epoch, time));
+        /// <summary>確認で最後に当てた方向と、「はい」を選んでいる間に届いた古い決定の時刻。どちらより前の入力も、後から届くことがある。</summary>
+        private double _lastDirection = double.MinValue;
+        private double _lateDecision = double.MinValue;
+
+        /// <summary>何を選んでいたか分からなくなり、「やめる」へ戻した。描き直すまでの決定は、その選択を見て押したものではない。</summary>
+        private bool _doubted;
+        private double _doubtDrawnAt = double.MinValue;
+
+        public void Enqueue(Intent intent, double time = double.NaN)
+        {
+            // 起きた順に当てる。同じ時刻と、時刻のない入力は受け取った順。
+            var at = _intents.Count;
+            while (at > 0 && _intents[at - 1].Time > time) { at--; }
+            _intents.Insert(at, (intent, _epoch, time));
+        }
 
         public void Press(InputButton button, int keySlot = 0) => Enqueue(new Intent(button, keySlot, true));
 
@@ -323,7 +338,8 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var (intent, _, _) = _intents.Dequeue();
+                var intent = _intents[0].Intent;
+                _intents.RemoveAt(0);
                 if (!intent.Pressed || !InGame) { continue; }
                 if (intent.Button == InputButton.Pause) { IsPaused = !IsPaused; }
                 else if (intent.Button == InputButton.Confirm && IsPaused) { IsPaused = false; }
@@ -350,7 +366,8 @@ namespace Game.App
         {
             while (_intents.Count > 0)
             {
-                var (intent, epoch, time) = _intents.Dequeue();
+                var (intent, epoch, time) = _intents[0];
+                _intents.RemoveAt(0);
                 Apply(intent, epoch, time);
             }
         }
@@ -368,11 +385,25 @@ namespace Game.App
         {
             HasFocus = hasFocus;
             if (hasFocus) { return; }
+            ResetInput();
+            if (InGame) { IsPaused = true; }
+        }
+
+        /// <summary>入力を受け取れなくなった（フォーカス喪失・受け口の停止）。押しているキーと、まだ当てていない入力を捨てる。</summary>
+        public void ResetInput()
+        {
             _intents.Clear();
             ClearHeld();
             // 消えた入力が「やめる」のつもりだったかもしれないので、見ていない間に承認の選択を残さない（承認には選び直しを求める）。
             if (IsConfirm(Screen)) { Cursor = 0; }
-            if (InGame) { IsPaused = true; }
+        }
+
+        /// <summary>確認を描いた。戻した選択が見えたので、この後の決定は受け付ける。</summary>
+        public void MarkConfirmationDrawn(double time)
+        {
+            if (!_doubted) { return; }
+            _doubted = false;
+            _doubtDrawnAt = time;
         }
 
         private void ChangeInput(bool screen)
@@ -381,13 +412,62 @@ namespace Game.App
             if (screen) { _epoch.Screen++; }
         }
 
+        /// <summary>
+        /// 確認への方向・決定が、今の選択に続けて押されたものか。違えば「やめる」へ戻して選び直しを求める。
+        /// 複数の端末の入力は、押した順に届くとは限らない。
+        /// </summary>
+        private bool FollowsChoice(InputButton button, double time)
+        {
+            if (!double.IsFinite(time)) { return true; }
+            var direction = button <= InputButton.Left;
+            if (!direction && button != InputButton.Confirm) { return true; }
+            var follows = direction ? time > _lateDecision : time >= _lastDirection;
+            if (direction) { _lastDirection = Math.Max(_lastDirection, time); }
+
+            // 戻した「やめる」を描く前の方向・決定は、戻る前の選択を見て押したもの。届くのが描いた後でも使わない。
+            if (_doubted || time < _doubtDrawnAt) { return false; }
+            if (follows) { return true; }
+            DoubtChoice();
+            return false;
+        }
+
+        /// <summary>
+        /// 端末が採用しない古い押下。押し直しか前の状態の再通知かを区別できないので、方向は選択を戻し、
+        /// 決定は「やめる」を選んでいたと分かるときだけ取消にする。どちらも承認にはしない。
+        /// </summary>
+        private void ApplyLate(InputButton button, double time)
+        {
+            if (button <= InputButton.Left)
+            {
+                if (time >= _lastDirection || time <= _lateDecision) { DoubtChoice(); }
+                return;
+            }
+
+            if (button != InputButton.Confirm) { return; }
+            if (_doubted || time <= _lastDirection) { DoubtChoice(); }
+            else if (Cursor == 0) { OnConfirm(); }
+            else { _lateDecision = Math.Max(_lateDecision, time); }
+        }
+
+        private void DoubtChoice()
+        {
+            Cursor = 0;
+            _doubted = true;
+        }
+
+        private void ForgetChoiceTimes()
+        {
+            _lastDirection = _lateDecision = _doubtDrawnAt = double.MinValue;
+            _doubted = false;
+        }
+
         private static bool IsConfirm(FlowScreen screen) => screen is FlowScreen.RecordConfirm or FlowScreen.SaveOverwriteConfirm;
 
         private bool InGame => Screen != FlowScreen.Title && Screen != FlowScreen.HowTo && Screen != FlowScreen.Result && Screen != FlowScreen.RecordConfirm && Screen != FlowScreen.SaveOverwriteConfirm;
 
         private void ClearHeld()
         {
-            Array.Clear(_heldSlots, 0, _heldSlots.Length);
+            _heldKeys.Clear();
             _heldOrder.Clear();
             _tapStep = null;
             World?.Explorer.ClearBufferedInput();
@@ -401,30 +481,42 @@ namespace Game.App
             // 画面やメニューが替わる前に受け取った押下は、同じ入力の列でも、替わった後の画面には当てない。
             // 解放は必ず当てる。方向は、フィールドへ戻った後なら歩く。一時停止の切り替えは、どの画面でも意味が変わらないので当てる。
             var stale = epoch.Menu != _epoch.Menu;
+            if (intent.Late)
+            {
+                // 受付待ちの間に押した決定は、待ちを解いた方向の後に届いても効かない。
+                var waited = intent.Button == InputButton.Confirm && time < _unlockedAt;
+                if (IsConfirm(Screen) && !stale && !waited) { ApplyLate(intent.Button, time); }
+                return;
+            }
+
             if (intent.Button <= InputButton.Left)
             {
-                var d = (int)intent.Button;
-                var bit = 1 << (intent.KeySlot & 31);
-                var dir = (Direction)d;
+                var dir = (Direction)(int)intent.Button;
+                var key = (dir, intent.KeySlot, intent.Device);
                 if (intent.Pressed)
                 {
                     // 一時停止中に押した方向は登録しない（再開後に歩き出さない。離して押し直せば歩く）。
                     if (IsPaused || (stale && Screen != FlowScreen.Field)) { return; }
-                    var was = _heldSlots[d] != 0;
-                    _heldSlots[d] |= bit;
-                    if (!was)
-                    {
-                        _heldOrder.Remove(dir);
-                        _heldOrder.Add(dir);
-                        // 同じ列の後ろに、待ちを解除した方向より前の決定が届くことがある。
-                        if (DecisionWaiting && double.IsFinite(time)) { _unlockedAt = time; }
-                        if (!IsPaused) { OnDirection(dir); }
-                    }
+                    if (_heldKeys.Contains(key)) { return; }
+
+                    // 1 台のキーボードで同じ向きの別のキーを足しても、ふだんは押し直しにしない。確認では、取りこぼすと承認になるので選び直しとして当てる。
+                    var again = _heldKeys.Exists(h => h.Dir == dir && h.Device == intent.Device);
+                    _heldKeys.Add(key);
+                    var confirming = IsConfirm(Screen);
+                    if (again && !confirming) { return; }
+                    _heldOrder.Remove(dir);
+                    _heldOrder.Add(dir);
+                    // 選び直しに使わない方向でも、押していることは覚える。
+                    if (confirming && !FollowsChoice(intent.Button, time)) { return; }
+
+                    // 同じ列の後ろに、待ちを解除した方向より前の決定が届くことがある。
+                    if (DecisionWaiting && double.IsFinite(time)) { _unlockedAt = time; }
+                    if (!IsPaused) { OnDirection(dir); }
                 }
                 else
                 {
-                    _heldSlots[d] &= ~bit;
-                    if (_heldSlots[d] == 0) { _heldOrder.Remove(dir); }
+                    _heldKeys.Remove(key);
+                    if (!_heldKeys.Exists(h => h.Dir == dir)) { _heldOrder.Remove(dir); }
                 }
 
                 return;
@@ -458,6 +550,7 @@ namespace Game.App
             if (intent.Button == InputButton.Confirm)
             {
                 if (double.IsFinite(time) && time < _unlockedAt) { return; }
+                if (IsConfirm(Screen) && !FollowsChoice(intent.Button, time)) { return; }
                 OnConfirm();
             }
             else if (intent.Button == InputButton.Cancel) { OnCancel(); }

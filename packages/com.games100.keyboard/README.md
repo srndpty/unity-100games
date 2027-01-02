@@ -1,6 +1,6 @@
 # Games100.Keyboard
 
-091〜098 の Game.Unity が使う Input System 専用部品。導入時は manifest にローカル依存と testables、Game.Unity の asmdef に Games100.Keyboard を追加する。テスト用に com.games100.test-support も導入する。
+045・061・064・091〜098 の Game.Unity が使う Input System 専用部品。導入時は manifest にローカル依存と testables、Game.Unity の asmdef に Games100.Keyboard を追加する。テスト用に com.games100.test-support も導入する。
 
 ## 呼び出し側の契約
 

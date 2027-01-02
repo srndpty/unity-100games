@@ -1,0 +1,14 @@
+作品,試験,変更,旧仕様,新仕様,理由
+045,FocusConfirmTests.Case,private を internal にした（手順・期待値は同じ）,―,―,新しい試験と状況の作り方を共有する
+061,FocusConfirmTests.Case,private を internal にした（手順・期待値は同じ）,―,―,新しい試験と状況の作り方を共有する
+064,FocusConfirmTests.Case,private を internal にした（手順・期待値は同じ）,―,―,新しい試験と状況の作り方を共有する
+045,KeeperSceneTests.ControlProbeHeldReleaseAcrossRedraw,期待値3か所,部品を無効→有効にしても、押した方向の保持と「はい」の選択が残る,保持を忘れ「やめる」へ戻る。古い解放は無害。新しい押下は1回で効く,無効の間の解放・取消は届かない。残すと、消えた取消の後のEnterが承認になる。KeyboardHoldsを使う他の作品と同じ契約
+045,DeviceConfirmTests.ALateDirectionStopsTheApproval,追加レビュー：描く前の方向の後に「上」を押して「やめる」へ戻す補正を外し、カーソルが「やめる」のままであることを確かめる,描く前の方向で「はい」へ動くことを許していた,描く前の方向では動かない,補正が誤承認（3E10-13）を隠していた
+045,DeviceConfirmTests.AnAnswerFromBeforeTheRedrawDoesNotApprove,追加レビュー：「はい」にいたら「上」で戻す条件付きの補正を外し、カーソルが「やめる」であることを確かめる,同上,同上,同上
+045,DeviceConfirmTests.ALateDecisionWithAnUnknownChoiceStopsTheApproval,追加レビュー：最後に「上」で戻す補正を外し、カーソルが「やめる」のままであることを確かめる,同上,同上,同上
+061,DeviceConfirmTests.ALateDirectionStopsTheApproval,追加レビュー：描く前の方向の後に「上」を押して「やめる」へ戻す補正を外し、カーソルが「やめる」のままであることを確かめる,描く前の方向で「はい」へ動くことを許していた,描く前の方向では動かない,補正が誤承認（3E10-13）を隠していた
+061,DeviceConfirmTests.AnAnswerFromBeforeTheRedrawDoesNotApprove,追加レビュー：「はい」にいたら「上」で戻す条件付きの補正を外し、カーソルが「やめる」であることを確かめる,同上,同上,同上
+061,DeviceConfirmTests.ALateDecisionWithAnUnknownChoiceStopsTheApproval,追加レビュー：最後に「上」で戻す補正を外し、カーソルが「やめる」のままであることを確かめる,同上,同上,同上
+064,DeviceConfirmTests.ALateDirectionStopsTheApproval,追加レビュー：描く前の方向の後に「上」を押して「やめる」へ戻す補正を外し、カーソルが「やめる」のままであることを確かめる,描く前の方向で「はい」へ動くことを許していた,描く前の方向では動かない,補正が誤承認（3E10-13）を隠していた
+064,DeviceConfirmTests.AnAnswerFromBeforeTheRedrawDoesNotApprove,追加レビュー：「はい」にいたら「上」で戻す条件付きの補正を外し、カーソルが「やめる」であることを確かめる,同上,同上,同上
+064,DeviceConfirmTests.ALateDecisionWithAnUnknownChoiceStopsTheApproval,追加レビュー：最後に「上」で戻す補正を外し、カーソルが「やめる」のままであることを確かめる,同上,同上,同上
