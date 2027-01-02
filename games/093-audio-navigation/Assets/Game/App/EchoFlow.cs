@@ -131,6 +131,18 @@ namespace Game.App
         // 曖昧な決定を承認にしなかったとき、ここまでに押し始めた承認のクリックも古い答えとして捨てる。
         private double _unseenUntil = double.MinValue;
 
+        // 「はい」を選んでいると見て何もしなかった、遅れて届いた決定の時刻。それより前の方向が後から届いたら、選択は分からなくなる。
+        private double _lateConfirmAt = double.MinValue;
+
+        // 確認の選択が最後に動いた時刻。リピートも含む。これより前に押した決定は、何を選んでいたか分からない。
+        private double _choiceMovedAt = double.MinValue;
+
+        // 選択が曖昧になってから描き直すまで。ここまでに押した方向では、選び直したことにしない。
+        private double _redrawnAt = double.MinValue;
+
+        // 描き直す前の方向を捨てた。続く決定は、それが効いたつもりかもしれないので、1 回だけ断る。
+        private bool _directionDropped;
+
         /// <summary>この Tick に問をクリアした。Tick の終わりに 1 回だけ自動保存する。</summary>
         private bool _autoSaveDue;
 
@@ -267,12 +279,18 @@ namespace Game.App
             _answerSince = double.MinValue;
             _frameEnd = double.MinValue;
             _unseenUntil = double.MinValue;
+            _redrawnAt = double.MinValue;
+            _lateConfirmAt = double.MinValue;
+            _choiceMovedAt = double.MinValue;
+            _directionDropped = false;
         }
 
         /// <summary>無効化では入力だけを捨て、探索や確認の進行は変えない。</summary>
         public void ResetInput()
         {
             // 同じ確認が残る間は、捨てる入力に含まれる選択の不確かさだけを引き継ぐ。
+            // 描き直すのは次に進める時なので、それまでの操作は全て「描く前」になる。
+            _frameEnd = double.PositiveInfinity;
             foreach (var input in _queue)
             {
                 if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); }
@@ -302,13 +320,74 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 確認で、遅れて届いた決定（押した時に選んでいた項目が、今の選択と同じとは限らない）を受けた。
+        /// 取消には使うが、承認には決して使わない。
+        /// </summary>
+        public void LateConfirm(double time)
+        {
+            if (double.IsFinite(time) && Screen == FlowScreen.Confirm && time >= _confirmationBoundary)
+            {
+                _queue.Add(new Input
+                {
+                    Time = time,
+                    PressedAt = time,
+                    Kind = InputKind.LateConfirm,
+                    Version = _screenVersion,
+                    Seq = _inputSeq++,
+                });
+                SortQueue();
+            }
+        }
+
         // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
         private void MarkUncertain(Input input)
         {
-            if (input.Version == _screenVersion && input.Time >= _lastDirection)
+            if (input.Version != _screenVersion) { return; }
+            if (input.Time >= _lastDirection)
             {
                 _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
+                _redrawnAt = Math.Max(_frameEnd, _redrawnAt);
             }
+
+            if (input.Time <= _lateConfirmAt) { DoubtChoice(input); }
+        }
+
+        /// <summary>取消だったかもしれない決定が残った。「やめる」へ戻し、描き直した後の選び直しを求める。</summary>
+        private void DoubtChoice(Input input)
+        {
+            RefuseEarlierClicks(input);
+            _uncertainAt = Math.Max(_unseenUntil, _uncertainAt ?? _unseenUntil);
+            if (Cursor != 0) { MoveCursor(-1); }
+            _menuHeldDirection = 0;
+        }
+
+        /// <summary>遅れて届いた決定。押した時に「やめる」だったと分かるときだけ取消にし、分からなければ確認を残す。</summary>
+        private void ApplyLateConfirm(Input input)
+        {
+            if (input.Version != _screenVersion || input.Time < _answerSince || Suppressed()) { return; }
+            if (_uncertainAt.HasValue || input.Time <= _choiceMovedAt || input.Time <= _unseenUntil)
+            {
+                DoubtChoice(input);
+            }
+            else if (Cursor == 0)
+            {
+                ConfirmMenu();
+            }
+            else
+            {
+                _lateConfirmAt = Math.Max(input.Time, _lateConfirmAt);
+            }
+        }
+
+        /// <summary>止まっている間に曖昧になった選択は、ここで進めた結果として初めて描かれる。</summary>
+        private void SetRedraw(double time)
+        {
+            if (!double.IsPositiveInfinity(_frameEnd)) { return; }
+            _frameEnd = time;
+            if (double.IsPositiveInfinity(_redrawnAt)) { _redrawnAt = time; }
+            if (double.IsPositiveInfinity(_unseenUntil)) { _unseenUntil = time; }
+            if (_uncertainAt == double.PositiveInfinity) { _uncertainAt = time; }
         }
 
         /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
@@ -321,15 +400,32 @@ namespace Game.App
             if (input.Key is FlowKey.Up or FlowKey.Down)
             {
                 _lastDirection = Math.Max(input.Time, _lastDirection);
-                if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
+                if (input.Time <= _lateConfirmAt)
+                {
+                    DoubtChoice(input);
+                    return true;
+                }
+
+                if (_uncertainAt.HasValue && (input.Time <= _redrawnAt || input.Time <= _unseenUntil))
+                {
+                    _directionDropped = true;
+                    return true;
+                }
+
+                _directionDropped = false;
+                if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+                return false;
             }
 
             // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
-            if (Cursor == 0 || input.Key != FlowKey.Confirm || !_uncertainAt.HasValue) { return false; }
+            if (input.Key != FlowKey.Confirm) { return false; }
+            if (input.Time <= _unseenUntil) { return true; }
+            if (Cursor == 0 ? !_directionDropped : !_uncertainAt.HasValue && input.Time >= _choiceMovedAt) { return false; }
+            _directionDropped = false;
             RefuseEarlierClicks(input);
             // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
             _uncertainAt = _unseenUntil;
-            MoveCursor(-1);
+            if (Cursor != 0) { MoveCursor(-1); }
             return true;
         }
 
@@ -431,6 +527,7 @@ namespace Game.App
         /// </summary>
         public void Advance(double now)
         {
+            SetRedraw(now);
             _frameEnd = now;
             var due = (long)Math.Floor((now - _startTime) * _settings.TickRate) - _tick;
             if (due > _settings.MaxTicksPerFrame)
@@ -477,6 +574,7 @@ namespace Game.App
 
         public void StepOneTick()
         {
+            SetRedraw(TimeOf(_tick));
             StepWithoutAutoSave();
             AutoSave();
         }
@@ -490,6 +588,7 @@ namespace Game.App
                 var input = _queue[0];
                 _queue.RemoveAt(0);
                 if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
+                if (input.Kind == InputKind.LateConfirm) { ApplyLateConfirm(input); continue; }
                 ping |= Apply(input);
             }
 
@@ -587,6 +686,7 @@ namespace Game.App
                 var input = _queue[0];
                 _queue.RemoveAt(0);
                 if (input.Kind == InputKind.UncertainDirection) { MarkUncertain(input); continue; }
+                if (input.Kind == InputKind.LateConfirm) { ApplyLateConfirm(input); continue; }
                 var pressed = input.Kind == InputKind.MenuClick || (input.Kind == InputKind.Key && input.Down);
                 if (pressed && input.PressedAt < _confirmationBoundary) { continue; }
                 if (pressed && Screen == FlowScreen.Confirm) { SkipAnswer(input, until); continue; }
@@ -622,6 +722,7 @@ namespace Game.App
             if (input.Version != _screenVersion || (!click && _held.Contains(physical))) { return; }
             if (!click && input.Key is FlowKey.Up or FlowKey.Down)
             {
+                if (input.Time <= _lateConfirmAt) { DoubtChoice(input); }
                 _uncertainAt = until + (GuardTicks / (double)_settings.TickRate);
                 return;
             }
@@ -633,6 +734,12 @@ namespace Game.App
             {
                 // 何を選んだ決定か分からないので、確認を残す。
                 RefuseEarlierClicks(input);
+                return;
+            }
+
+            if (!click && input.Key == FlowKey.Confirm && Cursor != 0 && input.Time < _choiceMovedAt)
+            {
+                DoubtChoice(input);
                 return;
             }
 
@@ -810,6 +917,7 @@ namespace Game.App
                     case FlowKey.Down:
                         _menuHeldDirection = input.Key == FlowKey.Up ? -1 : 1;
                         MoveCursor(_menuHeldDirection);
+                        if (Screen == FlowScreen.Confirm) { _choiceMovedAt = Math.Max(input.Time, _choiceMovedAt); }
                         break;
                     case FlowKey.Confirm:
                         ConfirmMenu();
@@ -873,6 +981,7 @@ namespace Game.App
                 if (items.Length > 0)
                 {
                     Cursor = (Cursor + _menuHeldDirection + items.Length) % items.Length;
+                    if (Screen == FlowScreen.Confirm) { _choiceMovedAt = Math.Max(TimeOf(_tick + 1), _choiceMovedAt); }
                     _events.Add(FlowEvent.MenuMove);
                 }
             }
@@ -1388,6 +1497,9 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = cursor;
+            _lateConfirmAt = double.MinValue;
+            _choiceMovedAt = double.MinValue;
+            _directionDropped = false;
             _uncertainAt = null;
             _lastDirection = double.MinValue;
             _screenVersion++;
@@ -1404,6 +1516,7 @@ namespace Game.App
         private enum InputKind
         {
             UncertainDirection,
+            LateConfirm,
             Key,
             Look,
             MenuClick,
