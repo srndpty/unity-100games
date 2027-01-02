@@ -599,6 +599,7 @@ namespace Game.Unity
 
             // 保持の再通知と区別できない方向で、直後の決定が誤承認にならないようにする。
             if (key is FlowKey.Up or FlowKey.Down) { _flow.UncertainDirection(time); }
+            if (key == FlowKey.Confirm) { _flow.LateConfirm(time); }
             return key == FlowKey.Back;
         }
 

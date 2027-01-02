@@ -152,6 +152,18 @@ namespace Game.App
         // 曖昧な決定を承認にしなかったとき、ここまでに押し始めた承認のクリックも古い答えとして捨てる。
         private double _unseenUntil = double.MinValue;
 
+        // 「はい」を選んでいると見て何もしなかった、遅れて届いた決定の時刻。それより前の方向が後から届いたら、選択は分からなくなる。
+        private double _lateConfirmAt = double.MinValue;
+
+        // 確認の選択が最後に動いた時刻。リピートも含む。これより前に押した決定は、何を選んでいたか分からない。
+        private double _choiceMovedAt = double.MinValue;
+
+        // 選択が曖昧になってから描き直すまで。ここまでに押した方向では、選び直したことにしない。
+        private double _redrawnAt = double.MinValue;
+
+        // 描き直す前の方向を捨てた。続く決定は、それが効いたつもりかもしれないので、1 回だけ断る。
+        private bool _directionDropped;
+
         /// <summary>この Tick に目標を達成したので、Tick の終わりに自動保存する。</summary>
         private bool _autosaveDue;
 
@@ -288,6 +300,10 @@ namespace Game.App
             _answerSince = double.MinValue;
             _frameEnd = double.MinValue;
             _unseenUntil = double.MinValue;
+            _redrawnAt = double.MinValue;
+            _lateConfirmAt = double.MinValue;
+            _choiceMovedAt = double.MinValue;
+            _directionDropped = false;
         }
 
         /// <summary>
@@ -339,6 +355,8 @@ namespace Game.App
         public void ResetInput()
         {
             // 同じ確認が残る間は、捨てる入力に含まれる選択の不確かさだけを引き継ぐ。
+            // 描き直すのは次に進める時なので、それまでの操作は全て「描く前」になる。
+            _frameEnd = double.PositiveInfinity;
             foreach (var input in _queue)
             {
                 if (input.IsUncertain) { MarkUncertain(input); }
@@ -369,6 +387,7 @@ namespace Game.App
         public void Advance(double now)
         {
             if (!double.IsFinite(now)) { return; }
+            SetRedraw(now);
             _frameEnd = now;
             var due = Math.Floor(((now - _origin) * FlowSettings.TickRate) - Tick + BoundarySlack);
             if (due > FrameTickLimit)
@@ -388,6 +407,7 @@ namespace Game.App
         /// <summary>撮影・テスト用：入力を当てて 1 Tick だけ進める（実時間を使わない）。</summary>
         public void StepOneTick()
         {
+            SetRedraw(TimeOf(Tick));
             Consume(_origin + ((Tick + 1) / (double)FlowSettings.TickRate), skipping: false);
             StepTick();
         }
@@ -401,13 +421,71 @@ namespace Game.App
             }
         }
 
+        /// <summary>
+        /// 確認で、遅れて届いた決定（押した時に選んでいた項目が、今の選択と同じとは限らない）を受けた。
+        /// 取消には使うが、承認には決して使わない。
+        /// </summary>
+        public void LateConfirm(double time)
+        {
+            if (double.IsFinite(time) && Screen == FlowScreen.Confirm && time >= _confirmationBoundary)
+            {
+                Insert(new Input(time, FlowKey.Confirm, false, NoClick, 0, 0, ScreenVersion, 0, late: true));
+            }
+        }
+
         // 決定を挟む複数の通知を登録時にまとめない。省略区間でも選択の不確かさは残す。
         private void MarkUncertain(Input input)
         {
-            if (input.ScreenVersion == ScreenVersion && input.Time >= _lastDirection)
+            if (input.ScreenVersion != ScreenVersion) { return; }
+            if (input.Time >= _lastDirection)
             {
                 _uncertainAt = Math.Max(input.Time, _uncertainAt ?? input.Time);
+                _redrawnAt = Math.Max(_frameEnd, _redrawnAt);
             }
+
+            if (input.Time <= _lateConfirmAt) { DoubtChoice(input); }
+        }
+
+        /// <summary>取消だったかもしれない決定が残った。「やめる」へ戻し、描き直した後の選び直しを求める。</summary>
+        private void DoubtChoice(Input input)
+        {
+            RefuseEarlierClicks(input);
+            _uncertainAt = Math.Max(_unseenUntil, _uncertainAt ?? _unseenUntil);
+            if (Cursor != 0) { MoveCursor(-1); }
+            _repeatOrder.Clear();
+        }
+
+        /// <summary>遅れて届いた決定。押した時に「やめる」だったと分かるときだけ取消にし、分からなければ確認を残す。</summary>
+        private void ApplyLateConfirm(Input input)
+        {
+            if (input.ScreenVersion != ScreenVersion || input.Time < _answerSince || Suppressed(decision: true)) { return; }
+            if (_uncertainAt.HasValue || input.Time <= _choiceMovedAt || input.Time <= _unseenUntil)
+            {
+                DoubtChoice(input);
+            }
+            else if (Cursor == 0)
+            {
+                Act(FlowKey.Confirm);
+            }
+            else
+            {
+                _lateConfirmAt = Math.Max(input.Time, _lateConfirmAt);
+            }
+        }
+
+        private void ChoiceMoved(int before, double time)
+        {
+            if (Screen == FlowScreen.Confirm && Cursor != before) { _choiceMovedAt = Math.Max(time, _choiceMovedAt); }
+        }
+
+        /// <summary>止まっている間に曖昧になった選択は、ここで進めた結果として初めて描かれる。</summary>
+        private void SetRedraw(double time)
+        {
+            if (!double.IsPositiveInfinity(_frameEnd)) { return; }
+            _frameEnd = time;
+            if (double.IsPositiveInfinity(_redrawnAt)) { _redrawnAt = time; }
+            if (double.IsPositiveInfinity(_unseenUntil)) { _unseenUntil = time; }
+            if (_uncertainAt == double.PositiveInfinity) { _uncertainAt = time; }
         }
 
         /// <summary>曖昧な選択への決定は、取消だったかもしれない。結果が描かれる前に押し始めたクリックで承認しない。</summary>
@@ -420,15 +498,32 @@ namespace Game.App
             if (Repeats(input.Key))
             {
                 _lastDirection = Math.Max(input.Time, _lastDirection);
-                if (input.Time >= _uncertainAt && input.Time > _unseenUntil) { _uncertainAt = null; }
+                if (input.Time <= _lateConfirmAt)
+                {
+                    DoubtChoice(input);
+                    return true;
+                }
+
+                if (_uncertainAt.HasValue && (input.Time <= _redrawnAt || input.Time <= _unseenUntil))
+                {
+                    _directionDropped = true;
+                    return true;
+                }
+
+                _directionDropped = false;
+                if (input.Time >= _uncertainAt) { _uncertainAt = null; }
+                return false;
             }
 
             // 取消と明示的なクリックは通す。曖昧な選択へのキー決定だけを「やめる」に戻す。
-            if (Cursor == 0 || !IsConfirm(input.Key) || !_uncertainAt.HasValue) { return false; }
+            if (!IsConfirm(input.Key)) { return false; }
+            if (input.Time <= _unseenUntil) { return true; }
+            if (Cursor == 0 ? !_directionDropped : !_uncertainAt.HasValue && input.Time >= _choiceMovedAt) { return false; }
+            _directionDropped = false;
             RefuseEarlierClicks(input);
             // 戻した結果が描かれる前に押した方向では、選び直したことにしない。
             _uncertainAt = _unseenUntil;
-            MoveCursor(-1);
+            if (Cursor != 0) { MoveCursor(-1); }
             return true;
         }
 
@@ -501,13 +596,14 @@ namespace Game.App
                 var input = _queue[0];
                 // 解禁時刻ちょうどの決定は解禁後に処理する。同時刻の後続も順序を保つ。
                 if (!skipping && _guardTicks == 1 && input.Time == until &&
-                    input.ScreenVersion == ScreenVersion && (input.IsClick || (input.Down && IsDecision(input.Key))))
+                    input.ScreenVersion == ScreenVersion && (input.IsClick || input.IsLate || (input.Down && IsDecision(input.Key))))
                 {
                     break;
                 }
 
                 _queue.RemoveAt(0);
                 if (input.IsUncertain) { MarkUncertain(input); continue; }
+                if (input.IsLate) { ApplyLateConfirm(input); continue; }
                 if (input.Down || input.IsClick || input.IsLook || input.IsWheel)
                 {
                     if (input.PressedAt < _confirmationBoundary) { continue; }
@@ -561,7 +657,12 @@ namespace Game.App
 
                 if (NeedsReselection(input)) { continue; }
                 _active.Add(physical);
-                if (++_activeCount[k] == 1) { Pressed(input.Key); }
+                if (++_activeCount[k] == 1)
+                {
+                    var cursor = Cursor;
+                    Pressed(input.Key);
+                    ChoiceMoved(cursor, input.Time);
+                }
             }
         }
 
@@ -575,6 +676,7 @@ namespace Game.App
             if (!input.IsClick && (!input.Down || _held.Contains(physical))) { return; }
             if (!input.IsClick && Repeats(input.Key))
             {
+                if (input.Time <= _lateConfirmAt) { DoubtChoice(input); }
                 _uncertainAt = until + (GuardTicks / (double)FlowSettings.TickRate);
                 return;
             }
@@ -592,6 +694,12 @@ namespace Game.App
             {
                 // 何を選んだ決定か分からないので、確認を残す。
                 RefuseEarlierClicks(input);
+                return;
+            }
+
+            if (IsConfirm(input.Key) && Cursor != 0 && input.Time < _choiceMovedAt)
+            {
+                DoubtChoice(input);
                 return;
             }
 
@@ -718,7 +826,10 @@ namespace Game.App
             if (--_repeatCountdown > 0) { return; }
             _repeatCountdown = Settings.RepeatIntervalTicks;
             var key = _repeatOrder[_repeatOrder.Count - 1];
-            if (Active(key)) { Act(key); }
+            if (!Active(key)) { return; }
+            var cursor = Cursor;
+            Act(key);
+            ChoiceMoved(cursor, TimeOf(Tick + 1));
         }
 
         private void StepRun()
@@ -1307,6 +1418,9 @@ namespace Game.App
         {
             Screen = screen;
             Cursor = cursor;
+            _lateConfirmAt = double.MinValue;
+            _choiceMovedAt = double.MinValue;
+            _directionDropped = false;
             _uncertainAt = null;
             _lastDirection = double.MinValue;
             ScreenVersion++;
@@ -1323,7 +1437,7 @@ namespace Game.App
 
         private readonly struct Input
         {
-            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null, long device = 0, bool uncertain = false)
+            public Input(double time, FlowKey key, bool down, int clickItem, int deltaX, int deltaY, int screenVersion, int source, double? pressedAt = null, long device = 0, bool uncertain = false, bool late = false)
             {
                 Time = time;
                 PressedAt = pressedAt ?? time;
@@ -1336,6 +1450,7 @@ namespace Game.App
                 Source = source;
                 Device = device;
                 IsUncertain = uncertain;
+                IsLate = late;
             }
 
             public double Time { get; }
@@ -1359,6 +1474,8 @@ namespace Game.App
             public long Device { get; }
 
             public bool IsUncertain { get; }
+
+            public bool IsLate { get; }
 
             public bool IsClick => ClickItem != NoClick;
 
